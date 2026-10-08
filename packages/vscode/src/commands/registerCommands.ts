@@ -1,4 +1,4 @@
-/** Registers all user-facing extension commands against the VS Code command registry. @depends vscode, paperService, logger, themeManager, annotationManager. @dependents extension */
+/** Registers all user-facing extension commands against the VS Code command registry */
 import * as vscode from "vscode";
 
 import type { PaperService } from "../core/paperService.js";
@@ -29,7 +29,7 @@ export type ActiveServices = {
 
 export type RequireServices = () => Promise<ActiveServices | null>;
 
-/** Registers all labshelf.* commands onto the extension context subscriptions. @usedBy extension. @returns void */
+/** Registers all labshelf.* commands onto the extension context subscriptions */
 export function registerCommands(
   context: vscode.ExtensionContext,
   requireServices: RequireServices,
@@ -212,7 +212,6 @@ export function registerCommands(
  * reconciles the possibly stale flag, warns the user immediately (the VS Code
  * form of the "instant popup" asked for), offers the article page when a DOI or
  * URL is known, and returns false so the caller opens nothing.
- * @usedBy extension (labshelf.openPdfViewer), registerCommands (labshelf.openPaperPdfExternal)
  * @returns true when the PDF is present and the reader may open
  */
 export async function ensurePaperPdf(services: ActiveServices, paper: PaperRecord): Promise<boolean> {
@@ -242,7 +241,7 @@ function articleLink(paper: PaperRecord): string | undefined {
   return candidate && isSafeExternalUrl(candidate) ? candidate : undefined;
 }
 
-/** Returns the paper matching paperId if given, or presents a quick-pick for the user to choose from. @usedBy extension (labshelf.openPdfViewer, labshelf.exportAnnotations). @returns the paper, or undefined when cancelled or the library is empty */
+/** Returns the paper matching paperId if given, or presents a quick-pick for the user to choose from */
 export async function resolvePaper(
   paperService: PaperService,
   paperId: string | undefined,
@@ -298,7 +297,6 @@ function isPaper(value: PaperRecord | undefined): value is PaperRecord {
 
 /**
  * Summarizes the text layers across the library after a library-wide pass.
- * @usedBy commands/registerCommands.ts (labshelf.makeLibrarySearchable)
  * @returns e.g. "Library checked: 12 with text, 2 made searchable by OCR, 1 without text."
  */
 export function describeLibraryTextLayers(papers: PaperRecord[]): string {
