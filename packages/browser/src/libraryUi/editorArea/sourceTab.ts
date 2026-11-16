@@ -287,7 +287,7 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
     await previous?.dispose();
     await release?.();
     if (state.disposed) return;
-    body.replaceChildren(...(notes ? [notes.el] : []), toolbar.reset());
+    body.replaceChildren(...(notes?.parts ?? []), toolbar.reset());
     open(retried);
   };
   const stopShares = mountOnTakeover(context, () => state, () => void retry(false));
