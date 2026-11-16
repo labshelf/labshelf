@@ -1,6 +1,6 @@
 // The note bar (plan notebook-flow D10, D12): Run all, the Advanced switch and the ⋯ note menu over the editors of one note, and the run coordinator behind
 // them, which runs the cells of every editor in order and relays a cell's run to the editors after it (D7). Hosts pass actionsFor(itemId) to each editor.
-// With Advanced on (plan advanced-notes D7) the bar is a header that shows the menu's actions as buttons too.
+// The bar is Run all, the Advanced switch, a Tools toggle when the host has a Tools column (plan note-tools D1, D2) and ⋯; the menu keeps every action.
 import { renderElement } from "../../ui/dom/index.js";
 import { renderIcon, type IconName } from "../../ui/icons/index.js";
 import { showMenu, type MenuEntry } from "../../ui/dom/widgets/index.js";
@@ -18,22 +18,23 @@ export interface NoteBarEditor { readonly itemId: string; readonly handle: impor
 
 /** The title of a run control while the note has no runner. */
 export const NO_RUNNER_TITLE = "No runner for this note";
-const RUN_ALL_KEY = "Mod-Shift-Enter";
-const NEXT_PROBLEM_KEY = "F8";
-const PREVIOUS_PROBLEM_KEY = "Shift-F8";
+export const RUN_ALL_KEY = "Mod-Shift-Enter";
+export const NEXT_PROBLEM_KEY = "F8";
+export const PREVIOUS_PROBLEM_KEY = "Shift-F8";
 
 /**
  * The cells of every editor in order, as the run coordinator drives them: section keys prefixed with the item id, so a section never spans
  * items (D8), and a run that ended ok or with an error marked as an upstream change on every later editor (D7).
  */
-function noteCells(editors: readonly NoteBarEditor[]): NotebookCell[] {
+function noteCells(editors: readonly NoteBarEditor[], running: { language: string | null }): NotebookCell[] {
   return editors.flatMap(({ itemId, handle }, index) => handle.notebook(itemId).map((cell): NotebookCell => ({
     key: cell.key,
     itemId: cell.itemId,
     language: cell.language,
     sectionKeys: cell.sectionKeys.map((section) => `${itemId}#${section}`),
     run: async () => {
-      const end = await cell.run();
+      running.language = cell.language;
+      const end = await cell.run().finally(() => { running.language = null; });
       if (end === "ok" || end === "error") for (const later of editors.slice(index + 1)) later.handle.markUpstreamChange(cell.language, Date.now());
       return end;
     },
@@ -68,7 +69,7 @@ function jumpProblem(editors: () => readonly NoteBarEditor[], itemId: string, di
 }
 
 /** The note menu's Next / Previous problem: from the focused editor, else from the edge of the first (last) editor. */
-function jumpFromMenu(editors: () => readonly NoteBarEditor[], from: NoteBarEditor | undefined, dir: -1 | 1): void {
+export function jumpFromMenu(editors: () => readonly NoteBarEditor[], from: NoteBarEditor | undefined, dir: -1 | 1): void {
   if (from) { jumpProblem(editors, from.itemId, dir); return; }
   const list = editors();
   for (const editor of dir > 0 ? list : [...list].reverse()) if (editor.handle.revealProblem(dir, "edge")) return;
@@ -104,6 +105,7 @@ function createOutlinePanel(editors: () => readonly NoteBarEditor[]): { panel: H
 
 /** The entries of the ⋯ note menu, opened from `from`, the editor that held the focus. */
 function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, outline: { isOpen(): boolean; toggle(): void }, from?: NoteBarEditor): MenuEntry[] {
+  const { tools } = options;
   const can = options.canRun();
   const runEntry = (label: string, scope: RunScope, hint?: string): MenuEntry => ({
     label, ...(hint ? { hint } : {}), ...(can ? {} : { disabled: true, title: NO_RUNNER_TITLE }), onSelect: () => run(scope),
@@ -117,7 +119,9 @@ function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, ou
     { label: "Expand all", onSelect: () => { for (const handle of handles()) handle.expandAll(); } },
     { label: "Next problem", hint: shortcutLabel(NEXT_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, 1) },
     { label: "Previous problem", hint: shortcutLabel(PREVIOUS_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, -1) },
-    { label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle },
+    tools
+      ? { label: "Outline", checked: tools.isOpen() && tools.outlineShown(), onSelect: tools.openOutline }
+      : { label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle },
   ];
 }
 
@@ -139,72 +143,63 @@ function onPress(options: BarOptions, button: HTMLButtonElement, act: (from?: No
   });
 }
 
-/** The header's tools, shown with Advanced on: the note menu's actions as buttons, and Insert at the caret of the editor that held the focus (else the first). */
-function renderTools(options: BarOptions, run: (scope: RunScope) => void, outline: { isOpen(): boolean; toggle(): void }): { tools: HTMLElement; sync(): void } {
-  const handles = (): QmdEditorHandle[] => options.editors().map((editor) => editor.handle);
-  const restart = barButton("qmd-note-tool", "refresh", "Restart and run all");
-  restart.addEventListener("click", () => run({ kind: "restartAll" }));
-  const collapse = barButton("qmd-note-tool", "collapse-all", "Collapse all");
-  collapse.addEventListener("click", () => { for (const handle of handles()) handle.collapseAll(); });
-  const expand = barButton("qmd-note-tool", "layers", "Expand all");
-  expand.addEventListener("click", () => { for (const handle of handles()) handle.expandAll(); });
-  const previous = barButton("qmd-note-tool", "chevron-up", "Previous problem", `Previous problem (${shortcutLabel(PREVIOUS_PROBLEM_KEY)})`);
-  onPress(options, previous, (from) => jumpFromMenu(() => options.editors(), from, -1));
-  const next = barButton("qmd-note-tool", "chevron-down", "Next problem", `Next problem (${shortcutLabel(NEXT_PROBLEM_KEY)})`);
-  onPress(options, next, (from) => jumpFromMenu(() => options.editors(), from, 1));
-  const outlineButton = barButton("qmd-note-tool", "list", "Outline");
-  outlineButton.addEventListener("click", () => { outline.toggle(); sync(); });
-  const insert = barButton("qmd-note-tool", "plus", "Insert");
-  insert.setAttribute("aria-haspopup", "dialog");
-  onPress(options, insert, (from) => (from ?? options.editors()[0])?.handle.openInsertMenu(insert));
-  function sync(): void {
-    const can = options.canRun();
-    restart.disabled = !can;
-    restart.title = can ? "Restart and run all" : NO_RUNNER_TITLE;
-    outlineButton.setAttribute("aria-pressed", String(outline.isOpen()));
-  }
-  const tools = renderElement("div", { class: "qmd-note-tools", role: "group", "aria-label": "Note tools" }, insert, restart, collapse, expand, previous, next, outlineButton);
-  return { tools, sync };
-}
-
 /**
- * The bar: Run all, the Advanced switch and ⋯ (the header's tools go first while Advanced is on), whose menu lists `menuEntries(from)`, `from` being the
+ * The bar: Run all, the Advanced switch, the Tools toggle (with `options.tools`) and ⋯, whose menu lists `menuEntries(from)`, `from` being the
  * editor that held the focus before the press. `toggleAdvanced` flips the switch.
  */
-function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntries: (from?: NoteBarEditor) => MenuEntry[], toggleAdvanced: () => void): { bar: HTMLElement; runAll: HTMLButtonElement; advanced: HTMLButtonElement } {
+function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntries: (from?: NoteBarEditor) => MenuEntry[], toggleAdvanced: () => void): { bar: HTMLElement; runAll: HTMLButtonElement; advanced: HTMLButtonElement; tools: HTMLButtonElement | null } {
   const runAll = renderElement("button", { class: "qmd-note-run-all", type: "button", "aria-label": "Run all" },
     renderElement("span", { class: "qmd-note-run-icon", html: renderIcon("play"), "aria-hidden": "true" }), "Run all");
   runAll.addEventListener("click", () => run({ kind: "all" }));
-  const advanced = barButton("qmd-note-advanced", "code", "Advanced", "Show every cell's code, the line numbers and the note tools");
+  const advanced = barButton("qmd-note-advanced", "code", "Advanced", "Show every cell's code and the line numbers");
   advanced.setAttribute("aria-pressed", "false");
   advanced.addEventListener("click", toggleAdvanced);
   const more = renderElement("button", { class: "qmd-note-more", type: "button", "aria-label": "Note actions", title: "Note actions", "aria-haspopup": "menu" }, "⋯");
   onPress(options, more, (from) => showMenu(more, menuEntries(from), options.menuRoot ? { root: options.menuRoot } : {}));
-  return { bar: renderElement("div", { class: "qmd-note-bar" }, runAll, advanced, more), runAll, advanced };
+  const tools = options.tools ? barButton("qmd-note-tools-toggle", "panel-right", "Tools", "Show or hide the note's tools") : null;
+  tools?.setAttribute("aria-pressed", "false");
+  return { bar: renderElement("div", { class: "qmd-note-bar" }, runAll, advanced, ...(tools ? [tools] : []), more), runAll, advanced, tools };
 }
 
+/** The bar's run coordinator, with the language of the cell it runs now and a signal when a run starts, moves on or ends. */
+export type NoteBarRuns = ReturnType<typeof createNoteRuns> & { readonly language: string | null; onChange(listener: () => void): () => void };
+
+/** A host's Tools column as the bar drives it: the toggle, and the menu's Outline opening its Outline tab (checked while that tab shows). */
+export interface NoteBarTools { isOpen(): boolean; toggle(): void; openOutline(): void; outlineShown(): boolean }
+
 /**
- * Appends the note bar to `host`: Run all (Mod-Shift-Enter), the Advanced switch and the ⋯ note menu, and under it the note outline panel (D15) the
- * menu's Outline opens and closes. The switch sets every editor; the bar follows the first editor's flag and hands it to editors that differ (an item
+ * Appends the note bar to `host`: Run all (Mod-Shift-Enter), the Advanced switch, with `tools` the Tools toggle, and the ⋯ note menu; without `tools`
+ * the note outline panel (D15) under the bar, which the menu's Outline opens and closes. The switch sets every editor; the bar follows the first editor's flag and hands it to editors that differ (an item
  * added later). Mounting reads only the first editor; the handles are read on an action, when the menu opens, while the outline shows and on refresh().
  * Without a runner the run controls are disabled and say why; refresh() re-reads canRun, the first editor's outline and Advanced flags and the outline.
  */
-export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: ReturnType<typeof import("../noteRuns.js").createNoteRuns> } {
-  const runs = createNoteRuns({ cells: () => noteCells(options.editors()), flush: () => options.flush(), restart: (language) => options.restart(language) });
+export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
+  const running = { language: null as string | null };
+  const listeners = new Set<() => void>();
+  const coordinator = createNoteRuns({
+    cells: () => noteCells(options.editors(), running), flush: () => options.flush(), restart: (language) => options.restart(language),
+    onProgress: () => { for (const listener of [...listeners]) listener(); },
+  });
+  const runs: NoteBarRuns = {
+    run: (scope) => coordinator.run(scope), stop: () => coordinator.stop(),
+    get running() { return coordinator.running; },
+    get language() { return coordinator.running ? running.language : null; },
+    onChange(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
   const run = (scope: RunScope): void => { if (options.canRun()) void runs.run(scope); };
   const outline = createOutlinePanel(() => options.editors());
-  const tools = renderTools(options, run, outline);
   let on = false;
   const setAdvanced = (next: boolean): void => {
     on = next;
     for (const { handle } of options.editors()) if (handle.advanced() !== on) handle.setAdvanced(on);
     bar.classList.toggle("is-advanced", on);
-    // The tools are in the bar only while they show.
-    if (on) bar.prepend(tools.tools);
-    else tools.tools.remove();
     advanced.setAttribute("aria-pressed", String(on));
   };
-  const { bar, runAll, advanced } = renderBar(options, run, (from) => noteMenuEntries(options, run, { isOpen: outline.isOpen, toggle: () => { outline.toggle(); tools.sync(); } }, from), () => setAdvanced(!on));
+  const syncTools = (): void => toolsButton?.setAttribute("aria-pressed", String(options.tools?.isOpen() ?? false));
+  const barTools = options.tools && { ...options.tools, openOutline: () => { options.tools!.openOutline(); syncTools(); } };
+  const barOptions = { ...options, ...(barTools ? { tools: barTools } : {}) };
+  const { bar, runAll, advanced, tools: toolsButton } = renderBar(barOptions, run, (from) => noteMenuEntries(barOptions, run, outline, from), () => setAdvanced(!on));
+  toolsButton?.addEventListener("click", () => { options.tools!.toggle(); syncTools(); });
 
   function refresh(): void {
     const can = options.canRun();
@@ -213,11 +208,11 @@ export function mountNoteBar(host: HTMLElement, options: { editors(): readonly N
     setAdvanced(options.editors()[0]?.handle.advanced() ?? on);
     outline.sync();
     outline.refresh();
-    tools.sync();
+    syncTools();
   }
 
   refresh();
-  host.append(bar, outline.panel);
+  host.append(bar, ...(options.tools ? [] : [outline.panel]));
   return {
     refresh,
     destroy: () => { outline.destroy(); bar.remove(); },

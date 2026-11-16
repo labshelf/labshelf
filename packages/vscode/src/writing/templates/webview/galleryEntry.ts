@@ -4,6 +4,8 @@ import "@labshelf/core/styles/code-themes.css";
 import "@labshelf/core/styles/vscodeHost.css";
 import "@labshelf/core/styles/base.css";
 import "@labshelf/core/styles/toast.css";
+import "@labshelf/core/styles/page-widgets.css";
+import "@labshelf/core/styles/place-header.css";
 import "@labshelf/core/styles/template-gallery.css";
 import "@labshelf/core/styles/template-publish.css";
 import { findElement, mountTemplateGallery } from "@labshelf/core/dom";

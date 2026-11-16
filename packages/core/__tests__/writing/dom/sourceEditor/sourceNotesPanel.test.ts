@@ -54,7 +54,7 @@ describe("source notes panel", () => {
     expect(titles).not.toContain("Concordo");
     // Open, the panel is a card of its own and the editor's content starts right of it and the gap.
     expect(container.classList.contains("ls-notes-open")).toBe(true);
-    expect(container.style.paddingLeft).toBe("330px");
+    expect(container.style.paddingLeft).toBe("326px");
     panel.toggle();
     expect(container.classList.contains("ls-notes-open")).toBe(false);
     expect(container.style.paddingLeft).toBe("");

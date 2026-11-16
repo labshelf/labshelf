@@ -18,8 +18,8 @@ const DEFAULT_WIDTH = 320;
 const MIN_WIDTH = 220;
 /** The code keeps at least this many px beside the panel while it is dragged. */
 const MIN_CODE_WIDTH = 160;
-/** The px between the panel's card and the editor's, as between the reader's sidebar and its paper. */
-const CARD_GAP = 10;
+/** The px between the panel's card and the editor's when the page sets no --ls-card-margin, the gap between the code and the PDF. */
+const DEFAULT_CARD_GAP = 6;
 
 /** One `.qmd` file of the project, its path relative to the project folder. */
 export interface SourceNoteFile { path: string; text: string }
@@ -194,13 +194,15 @@ export function mountSourceNotesPanel(container: HTMLElement, options: SourceNot
   tab.el.hidden = false;
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
   const basePadding = parseFloat(getComputedStyle(container).paddingLeft) || 0;
+  // The gap is one card margin, as the divider between the code and the PDF.
+  const gap = parseFloat(getComputedStyle(container).getPropertyValue("--ls-card-margin")) || DEFAULT_CARD_GAP;
   let width = DEFAULT_WIDTH;
   let open = false;
   const layout = (): void => {
     el.style.width = `${width}px`;
     container.style.setProperty("--ls-notes-w", `${width}px`);
-    container.style.setProperty("--ls-notes-gap", `${CARD_GAP}px`);
-    if (open) container.style.paddingLeft = `${basePadding + width + CARD_GAP}px`; else container.style.removeProperty("padding-left");
+    container.style.setProperty("--ls-notes-gap", `${gap}px`);
+    if (open) container.style.paddingLeft = `${basePadding + width + gap}px`; else container.style.removeProperty("padding-left");
   };
   // The panel is a card of its own beside the editor's, as the reader's sidebar beside its paper: while it is open the container's
   // own card look (fill, border, radius, shadow) is drawn only to the right of the gap, and the panel takes the same look.

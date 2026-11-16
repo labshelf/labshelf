@@ -22,7 +22,7 @@ import { cellGroup } from "./qmdBlocks.js";
 export interface OutlineEntry { readonly kind: "heading" | "cell" | "figure"; readonly pos: number; readonly level: number; readonly label: string; readonly badges: readonly ("error" | "out-of-date" | "maybe-stale")[] }
 
 /** Fired (bubbling, composed) from an editor's root when what its outline shows may have changed: its document, or a class of an output's view. */
-const OUTLINE_CHANGE_EVENT = "qmd-outline-change";
+export const OUTLINE_CHANGE_EVENT = "qmd-outline-change";
 
 const REFRESH_DELAY_MS = 200;
 const CODE_CHARS = 60;
@@ -111,7 +111,8 @@ export function revealBlockIn(view: EditorView, pos: number): void {
   view.focus();
 }
 
-function renderBadge(problem: OutputProblem): HTMLElement {
+/** A problem's badge: its glyph and its word (the outline's entries and the Tools column's problems). */
+export function renderBadge(problem: OutputProblem): HTMLElement {
   const { text, icon } = BADGES[problem];
   return renderElement("span", { class: `qmd-outline-badge is-${problem}` },
     renderElement("span", { class: "qmd-outline-badge-icon", html: renderIcon(icon), "aria-hidden": "true" }), text);

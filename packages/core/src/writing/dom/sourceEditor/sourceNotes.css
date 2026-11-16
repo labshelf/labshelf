@@ -4,11 +4,14 @@
 
 /* While the panel is open the editor's card keeps its look only right of the gap (::before), so the panel reads as a card of its own,
    as the reader's sidebar beside its paper. The --ls-notes-card-* values are the card's own, taken when the panel opens. */
-.ls-notes-open { isolation: isolate; background: transparent !important; border-color: transparent !important; box-shadow: none !important; overflow: visible !important; }
+.ls-notes-open { isolation: isolate; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+/* The card still clips its right corners; its left ones now sit beside the panel, so the toolbar and the last child round them. */
+.ls-notes-open > .source-editor-toolbar { border-top-left-radius: var(--ls-notes-card-radius); border-top-right-radius: var(--ls-notes-card-radius); }
+.ls-notes-open > :last-child:not(.ls-source-notes, .ls-source-notes-resizer) { border-bottom-left-radius: var(--ls-notes-card-radius); }
 .ls-notes-open::before { content: ""; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; left: calc(var(--ls-notes-w) + var(--ls-notes-gap)); background: var(--ls-notes-card-bg); border: var(--ls-notes-card-border); border-radius: var(--ls-notes-card-radius); box-shadow: var(--ls-notes-card-shadow); pointer-events: none; }
 .ls-notes-open.ls-notes-full::before { display: none; }
 
-.ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--ls-reader-surface); color: var(--ls-reader-fg); border: var(--ls-notes-card-border, 1px solid var(--ls-reader-border)); border-radius: var(--ls-notes-card-radius, var(--ls-radius-lg)); box-shadow: var(--ls-notes-card-shadow, none); }
+.ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--ls-notes-card-bg, var(--ls-reader-surface)); color: var(--ls-reader-fg); border: var(--ls-notes-card-border, 1px solid var(--ls-reader-border)); border-radius: var(--ls-notes-card-radius, var(--ls-radius-lg)); box-shadow: var(--ls-notes-card-shadow, none); }
 .ls-source-notes[hidden] { display: none; }
 .ls-source-notes.is-full { right: 0; width: auto !important; }
 .ls-notes-full > :not(.ls-source-notes) { visibility: hidden; }
@@ -20,8 +23,11 @@
 .ls-source-notes-resizer:hover, .ls-notes-resizing .ls-source-notes-resizer { background: var(--ls-focus); }
 .ls-source-notes.is-full .ls-source-notes-resizer { display: none; }
 
-.ls-source-notes-head { display: flex; align-items: center; gap: var(--ls-space-2); flex-shrink: 0; padding: var(--ls-space-2) var(--ls-space-3) var(--ls-space-2) var(--ls-space-5); border-bottom: 1px solid var(--ls-reader-border); }
+/* The head takes the editor's own background, as the code's toolbar and the PDF's header beside it. */
+.ls-source-notes-head { background: var(--ls-bg); display: flex; align-items: center; gap: var(--ls-space-2); flex-shrink: 0; padding: var(--ls-space-2) var(--ls-space-3) var(--ls-space-2) var(--ls-space-5); border-bottom: 1px solid var(--ls-reader-border); }
 .ls-source-notes-title { flex: 1; min-width: 0; font-size: var(--ls-text-sm); font-weight: 600; }
+/* The sticky file headers take the panel's fill, so the list scrolls under them in the same tone. */
+.ls-source-notes .rd-notes-group { background: var(--ls-notes-card-bg, var(--ls-reader-surface)); }
 .ls-source-notes .rd-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
 .ls-source-notes .rd-panel[hidden] { display: none; }
 .ls-source-notes .rd-empty { padding: 14px 12px; font-size: 12px; line-height: 1.45; color: var(--ls-reader-desc); }

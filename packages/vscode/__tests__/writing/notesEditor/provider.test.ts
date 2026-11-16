@@ -2,7 +2,7 @@
 // what its init tells the page, and the note file and paper object requests it answers.
 import * as vscode from "vscode";
 import type { NoteFileIo, PaperObjectsPort } from "@labshelf/core";
-import { answerFileRequest, initMessage, itemMessageEdit, type NotesEditorProviderDeps } from "../../../src/writing/notesEditor/provider";
+import { answerFileRequest, createCellBridge, initMessage, itemMessageEdit, type NotesEditorProviderDeps } from "../../../src/writing/notesEditor/provider";
 
 const ID_A = "n-01JABCDEFGHJKMNPQRSTVWXYZ0";
 const ID_B = "n-01JABCDEFGHJKMNPQRSTVWXYZ1";
@@ -91,5 +91,38 @@ describe("the notes editor's host requests", () => {
   it("refuses both kinds of request on a host without them", async () => {
     expect(await answerFileRequest(base, document, { type: "paperObjects.request", requestId: "3", call: { op: "papers", query: "" } })).toHaveProperty("error");
     expect(await answerFileRequest(base, document, { type: "noteFile.read", requestId: "4", path: "a.csv" })).toHaveProperty("error");
+  });
+});
+
+describe("the notes editor's variables request", () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const request = (language: unknown) => ({ type: "request", id: 7, method: "variables", params: { language } }) as never;
+
+  it("answers from the cell hosts' variables with the note's own key", async () => {
+    const result = { state: "ok", variables: [{ name: "x", type: "int", preview: "1" }], truncated: false } as const;
+    const calls: Array<[string, string]> = [];
+    const posted: unknown[] = [];
+    const bridge = createCellBridge({ runCell: (async () => undefined) as never, variables: async (noteKey, language) => { calls.push([noteKey, language]); return result as never; } }, "file:note", (m) => posted.push(m));
+    bridge.receive(request("python"));
+    await settle();
+    expect(calls).toEqual([["file:note", "python"]]);
+    expect(posted).toEqual([{ type: "response", id: 7, ok: true, value: result }]);
+  });
+
+  it("answers none when the host has no variables", async () => {
+    const posted: unknown[] = [];
+    createCellBridge({ runCell: (async () => undefined) as never }, "file:note", (m) => posted.push(m)).receive(request("r"));
+    await settle();
+    expect(posted).toEqual([{ type: "response", id: 7, ok: true, value: { state: "none" } }]);
+  });
+
+  it("rejects a language that is not a cell language without asking the host", async () => {
+    const posted: Array<{ ok: boolean }> = [];
+    let asked = false;
+    createCellBridge({ variables: async () => { asked = true; return { state: "none" }; } }, "file:note", (m) => posted.push(m as never)).receive(request("cobol"));
+    await settle();
+    expect(asked).toBe(false);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]!.ok).toBe(false);
   });
 });

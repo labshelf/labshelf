@@ -12,8 +12,8 @@ const rejection = (raw: unknown, direction: "toHelper" | "toPage") => {
 
 
 describe("A9 the OCR message constants", () => {
-  it("A9 keeps the protocol version at 11, as helper#version says features are capabilities", () => {
-    expect(PROTOCOL_VERSION).toBe(11);
+  it("A9 keeps the protocol version at 12, as helper#version says features are capabilities", () => {
+    expect(PROTOCOL_VERSION).toBe(12);
   });
 
   it("A9 names the capability ocr", () => {
