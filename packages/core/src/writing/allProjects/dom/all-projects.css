@@ -1,7 +1,7 @@
 /*
  * Styles the All projects page on top of the Library sheets (library-ui.css, library-list.css, library-sidebar.css for the format badge): column tracks,
  * place tabs, rows and the files tray tree under .ls-all-projects, the Invitations block above the list (.ls-invitations), and the project details
- * under .ls-details (with library-detail.css, library-tabs.css).
+ * under .ls-details (with library-detail.css, library-tabs.css): head, Needs attention, Submission, Outline and the Bibliography tab.
  */
 /* ── Columns ────────────────────────────────────────────────────── */
 .ls-all-projects .paper-list {
@@ -85,29 +85,61 @@
 .ls-details .status-target.tone-near { color: var(--ls-warning); }
 .ls-details .status-target.tone-passed { opacity: .7; }
 
-/* ── Detail pane: Overview ──────────────────────────────────────── */
-.ls-details .kv-value > .ls-build-dot { vertical-align: middle; margin-right: var(--ls-space-1); }
+/* ── Detail pane: Submission ────────────────────────────────────── */
 .ls-details .kv-value code { font-family: var(--ls-mono); font-size: var(--ls-text-md); }
 .ls-details .ls-limit-bar { height: var(--ls-space-2); margin-top: var(--ls-space-5); border-radius: var(--ls-radius-pill); background: var(--ls-border-soft); overflow: hidden; }
 .ls-details .ls-limit-fill { height: 100%; border-radius: inherit; background: var(--ls-progress); transition: width var(--ls-normal); }
 .ls-details .ls-limit-bar.at-limit > .ls-limit-fill { background: var(--ls-warning); }
 .ls-details .ls-limit-bar.past-limit > .ls-limit-fill { background: var(--ls-error); }
 .ls-details .ls-limit-bar + .muted-note, .ls-all-projects .kv-grid + .muted-note { margin-top: var(--ls-space-3); }
-.ls-details .build-actions { display: flex; gap: var(--ls-space-3); flex-wrap: wrap; margin-top: var(--ls-space-4); }
 
-/* ── Detail pane: Citations and Versions ────────────────────────── */
-.ls-details :is(.ls-cite-row, .ls-version-row) {
-  display: flex; align-items: baseline; gap: var(--ls-space-1) var(--ls-space-4); padding: var(--ls-space-3) var(--pane-x);
+/* ── Detail pane: Needs attention ───────────────────────────────── */
+.ls-details .attention-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ls-space-3); }
+.ls-details .attention-item { display: flex; align-items: center; gap: var(--ls-space-3); font-size: var(--ls-font-size); line-height: 1.4; }
+.ls-details .attention-item::before { content: ""; flex-shrink: 0; width: var(--ls-space-3); height: var(--ls-space-3); border-radius: var(--ls-radius-pill); background: var(--ls-warning); }
+.ls-details .attention-item.tone-error::before { background: var(--ls-error); }
+.ls-details .attention-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ls-details .attention-actions { display: flex; flex-shrink: 0; gap: var(--ls-space-2); }
+/* A file:line or a count inside the sentence reads as a link, not a button. */
+.ls-details .attention-text .ls-btn { padding: 0; min-height: 0; border: 0; background: none; color: var(--ls-link); font-family: var(--ls-mono); text-decoration: underline; cursor: pointer; }
+
+/* ── Detail pane: Outline ───────────────────────────────────────── */
+.ls-details .outline-tree { display: flex; flex-direction: column; }
+.ls-details .outline-row {
+  display: flex; align-items: baseline; gap: var(--ls-space-4); width: 100%; padding: var(--ls-space-2) var(--ls-space-2) var(--ls-space-2) calc(var(--ls-space-2) + var(--depth, 0) * var(--ls-space-7));
+  border: 0; border-radius: var(--ls-radius-sm); background: none; color: var(--ls-fg); font: inherit; font-size: var(--ls-font-size); text-align: left; cursor: pointer;
+}
+.ls-details .outline-row:hover { background: var(--ls-list-hover); }
+.ls-details .outline-row:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
+.ls-details .outline-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-details .outline-words { flex-shrink: 0; color: var(--ls-desc); font-size: var(--ls-text-sm); font-variant-numeric: tabular-nums; }
+
+/* ── Detail pane: Bibliography ──────────────────────────────────── */
+.ls-details .bib-toolbar { display: flex; align-items: center; gap: var(--ls-space-3); padding: var(--ls-space-4) var(--pane-x); }
+.ls-details .bib-search { flex: 1; min-width: 0; }
+.ls-details .bib-toolbar .ls-btn { display: inline-flex; align-items: center; gap: var(--ls-space-2); flex-shrink: 0; }
+.ls-details .bib-results > .muted-note { padding: 0 var(--pane-x); }
+.ls-details .bib-group-head {
+  display: flex; align-items: baseline; gap: var(--ls-space-3); padding: var(--ls-space-4) var(--pane-x) var(--ls-space-2);
+  color: var(--ls-desc); font-size: var(--ls-text-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+}
+.ls-details .bib-missing .bib-group-head { color: var(--ls-error); }
+.ls-details .bib-group-count { font-weight: 400; font-variant-numeric: tabular-nums; }
+.ls-details .ls-cite-row {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ls-space-1) var(--ls-space-4); padding: var(--ls-space-3) var(--pane-x);
   border-bottom: 1px solid var(--ls-border-faint); font-size: var(--ls-font-size); line-height: 1.4; user-select: text;
 }
-.ls-details .ls-cite-row { flex-wrap: wrap; }
-.ls-details :is(.cite-key, .version-name) { font-family: var(--ls-mono); font-size: var(--ls-text-md); min-width: 0; overflow-wrap: anywhere; }
-.ls-details :is(.cite-text, .cite-source, .version-time) { color: var(--ls-desc); min-width: 0; overflow-wrap: anywhere; }
-.ls-details .cite-source { font-size: var(--ls-text-sm); }
-.ls-details .ls-cite-row.missing { color: var(--ls-error); }
-.ls-details .cite-missing { font-size: var(--ls-text-sm); font-weight: 600; }
-.ls-details .ls-version-row { justify-content: space-between; }
-.ls-details .version-time { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.ls-details .bib-row { position: relative; }
+.ls-details .bib-row[data-file] { cursor: pointer; }
+.ls-details .bib-row:hover { background: var(--ls-list-hover); }
+.ls-details .cite-key { font-family: var(--ls-mono); font-size: var(--ls-text-md); min-width: 0; overflow-wrap: anywhere; }
+.ls-details :is(.cite-text, .cite-source, .cite-uses) { color: var(--ls-desc); min-width: 0; overflow-wrap: anywhere; }
+.ls-details :is(.cite-source, .cite-uses) { font-size: var(--ls-text-sm); }
+.ls-details .cite-uses { font-variant-numeric: tabular-nums; }
+.ls-details .ls-cite-row.missing .cite-key { color: var(--ls-error); }
+/* The row's actions show where the pointer or the focus is. */
+.ls-details .bib-actions { display: inline-flex; gap: var(--ls-space-1); margin-left: auto; opacity: 0; }
+.ls-details .bib-row:hover .bib-actions, .ls-details .bib-row:focus-within .bib-actions { opacity: 1; }
 
 /* ── Invitations block (above the list, only while one is pending) ─ */
 .ls-all-projects .ls-invitations { flex-shrink: 0; border-bottom: 1px solid var(--ls-border-faint); font-size: var(--ls-font-size); }

@@ -98,6 +98,8 @@ export function createProjectMenuEntries(row: ProjectRow, ctx: ProjectMenuContex
     [open, rename,
       { label: "Duplicate…", icon: "copy", onSelect: () => void copyProject(row, post) },
       { label: "Move to folder…", icon: "folder-move", onSelect: () => void moveProject(row, ctx.rows, post) }],
+    [{ label: "Build now", onSelect: () => post({ type: "build", id: row.id }) },
+      { label: "Open build log", onSelect: () => post({ type: "openLog", id: row.id }) }],
     hostEntries(row, ctx),
     ctx.sharing ? createProjectShareMenuEntries(ctx.sharing, { id: row.id, shared: !!row.shared }) : [],
     [{ label: "Archive", onSelect: () => post({ type: "archive", id: row.id, archived: true }) }, toTrash],

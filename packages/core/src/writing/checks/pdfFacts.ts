@@ -2,7 +2,7 @@
 import type { PdfjsLoader } from "../../import/index.js";
 import type { LibraryFileSystem } from "../../ports/index.js";
 import { countWords, removeComments, resolveIncludePath, type ProjectSourceFile } from "../../latex/index.js";
-import { deriveLineOffsets } from "../../text/index.js";
+import { deriveLineOffsets, findLineOfOffset } from "../../text/index.js";
 import type { CountUpTo } from "../project/index.js";
 
 // --- PDF facts ---
@@ -217,11 +217,18 @@ export function countWordsUpTo(sources: readonly { text: string }[], countUpTo: 
   return countWords(stop < 0 ? text : text.slice(0, Math.max(body, 0) + stop));
 }
 
+/** A run of one source file's text in reading order; `line` is the zero-based line of `path` where the run starts. */
+export interface ReadingOrderPiece {
+  text: string;
+  path: string;
+  line: number;
+}
+
 /** `files` lists the main file first; a file reached twice is placed at its first include only. */
-export function deriveReadingOrderTexts(files: readonly ProjectSourceFile[], texts: ReadonlyMap<string, string>): { text: string }[] {
+export function deriveReadingOrderPieces(files: readonly ProjectSourceFile[], texts: ReadonlyMap<string, string>): ReadingOrderPiece[] {
   const byPath = new Map(files.map((file) => [file.path, file]));
   const placed = new Set<string>();
-  const pieces: { text: string }[] = [];
+  const pieces: ReadingOrderPiece[] = [];
   const place = (file: ProjectSourceFile): void => {
     placed.add(file.path);
     const text = texts.get(file.path) ?? "";
@@ -235,13 +242,18 @@ export function deriveReadingOrderTexts(files: readonly ProjectSourceFile[], tex
       // TRAP: the include range covers the path argument only, so the cut moves back to the command's backslash and past the closing brace.
       const argumentStart = (starts[start.line] ?? 0) + start.character;
       const argumentEnd = (starts[end.line] ?? 0) + end.character;
-      pieces.push({ text: text.slice(cursor, Math.max(cursor, text.lastIndexOf("\\", argumentStart))) });
+      pieces.push({ text: text.slice(cursor, Math.max(cursor, text.lastIndexOf("\\", argumentStart))), path: file.path, line: findLineOfOffset(starts, cursor) });
       place(child);
       cursor = text[argumentEnd] === "}" ? argumentEnd + 1 : argumentEnd;
     }
-    pieces.push({ text: text.slice(cursor) });
+    pieces.push({ text: text.slice(cursor), path: file.path, line: findLineOfOffset(starts, cursor) });
   };
   const main = files[0];
   if (main !== undefined) { place(main); }
   return pieces;
+}
+
+/** The texts of `deriveReadingOrderPieces` alone. */
+export function deriveReadingOrderTexts(files: readonly ProjectSourceFile[], texts: ReadonlyMap<string, string>): { text: string }[] {
+  return deriveReadingOrderPieces(files, texts).map(({ text }) => ({ text }));
 }

@@ -59,4 +59,19 @@ describe("parseAllProjectsMessage", () => {
       expect(parseAllProjectsMessage(raw)).toBeUndefined();
     }
   });
+
+  it("reads an optional zero-based line on openFile and rejects a bad one", () => {
+    expect(parseAllProjectsMessage({ type: "openFile", id: "p", path: "main.tex", line: 0 })).toEqual({ type: "openFile", id: "p", path: "main.tex", line: 0 });
+    for (const line of [-1, 1.5, "3", null]) {
+      expect(parseAllProjectsMessage({ type: "openFile", id: "p", path: "main.tex", line })).toBeUndefined();
+    }
+  });
+
+  it("reads libraryPapers and addPaper, which needs a non-blank key", () => {
+    expect(parseAllProjectsMessage({ type: "libraryPapers", id: "p" })).toEqual({ type: "libraryPapers", id: "p" });
+    expect(parseAllProjectsMessage({ type: "addPaper", id: "p", key: "vaswani2017" })).toEqual({ type: "addPaper", id: "p", key: "vaswani2017" });
+    for (const key of [undefined, "", "  ", 3]) {
+      expect(parseAllProjectsMessage({ type: "addPaper", id: "p", key })).toBeUndefined();
+    }
+  });
 });
