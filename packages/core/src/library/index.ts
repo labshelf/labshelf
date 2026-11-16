@@ -17,6 +17,7 @@ export * from "./citationStyles.js";
 export * from "./record.js";
 export { deriveCiteKeySlug, ensureCiteKey, createCiteKey, deriveUniqueCiteKey } from "./citeKey.js";
 export type { CiteKeyMetadata } from "./citeKey.js";
+export * from "./paperFieldsPatch.js";
 export { FOLDER_NAME_MAX_LENGTH, checkFolderName, scanLibrary } from "./folders.js";
 export type { ScanFileSystem } from "./folders.js";
 export {

@@ -168,16 +168,16 @@ describe("detail head tags (A13)", () => {
 });
 
 describe("detail tabs keep their content (A13)", () => {
-  it.each(["details", "annotations", "notes", "related"] as const)("renders the %s tab", (tab) => {
+  it.each(["details", "annotations", "related"] as const)("renders the %s tab", (tab) => {
     const t = mountForTest({ detailTab: tab }, ALL_CAPABILITIES);
     t.snapshot(library, [], folders);
     t.host.post({ type: "select", id: "a" });
     t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, notes: [] } });
     const tabs = [...t.detail().querySelectorAll('[data-action="tab"]')].map((e) => e.textContent?.trim());
-    expect(tabs).toEqual(expect.arrayContaining(["Details", "Annotations", "Notes", "Related"]));
+    expect(tabs).toEqual(expect.arrayContaining(["Details", "Annotations", "Related"]));
     expect(t.detail().querySelector(`[data-action="tab"][data-tab="${tab}"]`)).not.toBeNull();
     if (tab === "details") expect(t.detail().textContent).toContain("10.1/x");
-    if (tab === "notes") expect(t.detail().querySelector(".notes-tab .note-new")).not.toBeNull();
+    if (tab === "annotations") expect(t.detail().querySelector(".notes-tab .note-new")).not.toBeNull();
   });
 });
 

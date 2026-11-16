@@ -9,7 +9,7 @@ import type { PagePrefs } from "./prefs";
 import { createPageProjectChat } from "./projectChat";
 
 // ---- Page capabilities
-export const PAGE_CAPABILITIES: LibraryUiCapabilities = { findPdf: true, attachPdf: true, askAuthor: true, spaces: true };
+export const PAGE_CAPABILITIES: LibraryUiCapabilities = { findPdf: true, attachPdf: true, askAuthor: true, spaces: true, editFields: true };
 
 export const PAGE_LABELS: LibraryUiLabels = {
   addTooltip: "Add a paper from an open tab",

@@ -30,8 +30,9 @@ An empty `notes.qmd` is a paper without notes. Older versions kept the notes at 
 
 ## Paper identity
 
-- The paper id is the folder name and equals the cite key. It never changes, also when the paper moves. The sidecar is keyed by id and the notes live in the paper folder, so annotations and notes follow the paper and a move orphans nothing.
+- The paper id is the folder name and starts out equal to the cite key. It never changes, also when the paper moves or its cite key is edited. The sidecar is keyed by id and the notes live in the paper folder, so annotations and notes follow the paper and a move orphans nothing.
 - A new id is `authorYearWord` (`vaswani2017attention`). The surname comes only from a registry record or the PDF's XMP, never from a guess. A new id never collides, case-insensitively, with any paper or folder. Existing ids are never regenerated.
+- The user may edit the cite key (the Details tab): only `citekey` in metadata.yaml and the bib.bib entry change, never the folder, so the cite key may differ from the id afterwards. An edited key uses only `[A-Za-z0-9_:.-]` (the `labshelf:` link grammar) and must not equal, case-insensitively, another paper's cite key or id; a case-only change of the paper's own key is allowed.
 - When two papers share a cite key, the smallest id wins in every lookup.
 
 ## metadata.yaml

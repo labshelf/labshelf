@@ -9,6 +9,7 @@ import { checkFolderName } from "../folders.js";
 import { isUnderDir } from "../folderTree.js";
 import { describePaperFile, isHiddenPaperEntry } from "../paperFiles.js";
 import { deriveEditedTags, normalizeTags, type ReadingStatus } from "../record.js";
+import { applyPaperFieldsPatch, isPaperFieldsChange, type PaperFieldsPatch } from "../paperFieldsPatch.js";
 import {
   readPaperOnFileSystem,
   writePaperRecord,
@@ -118,6 +119,8 @@ export interface PaperFieldsUpdate {
   pdfRequestedAt?: string | null;
   /** When the paper went to the in-app Trash (ISO timestamp); null restores it. */
   trashedAt?: string | null;
+  /** Hand-edited bibliographic fields and the cite key; the folder (the id) never changes. */
+  fields?: PaperFieldsPatch;
 }
 
 export interface FieldsBatchOutcome extends BatchOutcome {
@@ -169,6 +172,8 @@ export function setPapersTrashed(ctx: MutationContext, papers: Reference[], tras
 }
 
 async function applyPatch(ctx: MutationContext, current: PaperRecord, patch: PaperFieldsUpdate): Promise<PaperRecord> {
+  const edited = patch.fields && isPaperFieldsChange(current, patch.fields);
+  const base = edited && patch.fields ? applyPaperFieldsPatch(current, patch.fields) : current;
   const owned: Pick<PaperRecord, "tags"> = {};
   if (patch.tags !== undefined) { owned.tags = normalizeTags(patch.tags); }
   const requested = patch.pdfRequestedAt === undefined ? {} : { pdfRequestedAt: patch.pdfRequestedAt };
@@ -177,8 +182,8 @@ async function applyPatch(ctx: MutationContext, current: PaperRecord, patch: Pap
   const stamp = patch.status !== undefined && patch.status !== current.status
     ? { status: patch.status, statusChangedAt: ctx.now?.() ?? new Date().toISOString() }
     : {};
-  const next: PaperRecord = { ...current, ...stamp, ...owned, ...requested, ...trash };
-  const changed = next.status !== current.status
+  const next: PaperRecord = { ...base, ...stamp, ...owned, ...requested, ...trash };
+  const changed = edited || next.status !== current.status
     || (owned.tags !== undefined && owned.tags.join("\n") !== (current.tags ?? []).join("\n"))
     || (patch.pdfRequestedAt !== undefined && patch.pdfRequestedAt !== (current.pdfRequestedAt ?? null))
     || (patch.trashedAt !== undefined && patch.trashedAt !== (current.trashedAt ?? null));
@@ -186,7 +191,8 @@ async function applyPatch(ctx: MutationContext, current: PaperRecord, patch: Pap
   // `current` was just read from the file, so its status is the file's: writing it back changes nothing.
   const written = await writePaperRecord(ctx, next, { ownsStatus: true, ...owned });
   if (written.trashedAt === null) { delete written.trashedAt; }
-  await ctx.logger.log("INFO", MUTATIONS_MODULE, "Paper updated", { id: current.id, fields: Object.keys(patch) });
+  const fields = [...Object.keys(patch).filter((key) => key !== "fields"), ...Object.keys(patch.fields ?? {})];
+  await ctx.logger.log("INFO", MUTATIONS_MODULE, "Paper updated", { id: current.id, fields });
   return written;
 }
 

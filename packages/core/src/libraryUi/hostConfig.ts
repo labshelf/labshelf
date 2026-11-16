@@ -17,6 +17,8 @@ export interface LibraryUiCapabilities {
   /** Drafts an email asking the authors for a copy of a paper without a PDF (`paper.askAuthor`). */
   askAuthor?: boolean;
   spaces?: boolean;
+  /** Edits the paper's bibliographic fields and cite key in the Details tab (`paper.setFields`). */
+  editFields?: boolean;
 }
 
 export interface LibraryUiLabels {

@@ -26,6 +26,8 @@ interface PaperDetailsRequests {
   ensureDetails(id: string): void;
   /** Asks for a paper's similar papers unless they are here or on the way. */
   ensureSimilar(id: string): void;
+  /** Asks for a paper's file listing unless it is here or on the way. */
+  ensureFiles(id: string): void;
   /** Notes that details arrived. */
   received(id: string): void;
   /**
@@ -108,6 +110,11 @@ function createPaperDetailsRequests({ store, transport, caps }: Pick<UiCompositi
       store.setSimilar(id, null);
       transport.post({ type: "paper.similar", id });
     },
+    ensureFiles(id) {
+      if (store.get().files[id]) return;
+      store.set({ files: { ...store.get().files, [id]: { status: "loading" } } });
+      transport.post({ type: "paper.files", id });
+    },
     received(id) { pending.delete(id); },
     invalidate(id) {
       const s = store.get();
@@ -116,7 +123,11 @@ function createPaperDetailsRequests({ store, transport, caps }: Pick<UiCompositi
       const details = id === null ? kept : Object.fromEntries(Object.entries(s.details).filter(([key]) => key !== id || key === shown));
       pending.clear();
       store.set({ details });
-      if (shown && (id === null || id === shown)) ask(shown);
+      if (shown && (id === null || id === shown)) {
+        ask(shown);
+        // An attached or removed file changes the listing the Attachments section shows; it keeps the old one meanwhile.
+        if (s.files[shown]?.status === "ready") transport.post({ type: "paper.files", id: shown });
+      }
     },
   };
 }

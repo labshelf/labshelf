@@ -43,8 +43,9 @@ describe("detail data from the host", () => {
   it("asks for a paper's details when it is shown, and again when its sidecar changes", () => {
     const t = showA();
     expect(t.sent.filter((m) => m.type === "paper.details")).toEqual([{ type: "paper.details", id: "a" }]);
-    t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: { size: 2_500_000, relPath: "a/paper.pdf" } } });
-    expect(t.detail().textContent).toContain("2.4 MB");
+    const highlight = { id: "h1", type: "highlight", color: "yellow", content: "x", pageNumber: 1, createdAt: "2026-10-01T00:00:00.000Z" };
+    t.host.post({ type: "details", id: "a", details: { annotations: [highlight], reading: null, pdf: { size: 2_500_000, relPath: "a/paper.pdf" } } } as never);
+    expect(t.detail().querySelector('[data-tab="annotations"] .tab-badge')?.textContent).toBe("1");
     t.host.post({ type: "sidecarChanged", id: "a" });
     expect(t.sent.filter((m) => m.type === "paper.details")).toHaveLength(2);
   });
@@ -89,10 +90,10 @@ describe("used in", () => {
     expect(t.detail().querySelectorAll('[data-action="openSpace"]')).toHaveLength(7);
   });
 
-  it("sits between Notes and Related with its count, and says when nothing uses the paper", () => {
+  it("sits between Annotations and Related with its count, and says when nothing uses the paper", () => {
     const t = showA({ detailTab: "usedIn" });
     t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, usedIn: none } });
-    expect([...t.detail().querySelectorAll(".detail-tab")].map((e) => e.getAttribute("data-tab"))).toEqual(["details", "annotations", "notes", "usedIn", "related"]);
+    expect([...t.detail().querySelectorAll(".detail-tab")].map((e) => e.getAttribute("data-tab"))).toEqual(["details", "annotations", "usedIn", "related"]);
     expect(t.detail().textContent).toContain("Not used anywhere yet.");
     const spaces = [{ id: "geo", name: "Geometry", folders: [], desk: false, reading: [], archived: false }];
     t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, usedIn: { ...none, spaces } } });
@@ -121,7 +122,7 @@ describe("detail tabs", () => {
   });
 
   it("lists the notes read-only, each with its title, excerpt and date, and opens them in the notes editor", () => {
-    const t = showA({ detailTab: "notes" });
+    const t = showA({ detailTab: "annotations" });
     const notes = [{ id: "n1", anchor: "", body: "## Proof strategy\nSeparate the majorant.", created: "2026-10-28T12:00:00Z", author: "" }];
     t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, notes } });
     const row = t.detail().querySelector(".note-row")!;
@@ -129,7 +130,7 @@ describe("detail tabs", () => {
     expect(row.querySelector(".note-row-excerpt")?.textContent).toBe("Separate the majorant.");
     expect(row.querySelector(".note-row-date")?.textContent).toBe("Oct 28");
     expect(t.detail().querySelector(".ProseMirror, [contenteditable], textarea")).toBeNull();
-    expect(t.detail().querySelector('[data-tab="notes"] .tab-badge')?.textContent).toBe("1");
+    expect(t.detail().querySelector('[data-tab="annotations"] .tab-badge')?.textContent).toBe("1");
     t.click(".note-row", t.detail());
     expect(t.sent.at(-1)).toEqual({ type: "paper.openNotes", id: "a" });
     t.click(".note-new", t.detail());
@@ -137,7 +138,7 @@ describe("detail tabs", () => {
   });
 
   it("offers New note when the host serves notes, and only a muted line without them", () => {
-    const t = showA({ detailTab: "notes" });
+    const t = showA({ detailTab: "annotations" });
     t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, notes: [] } });
     expect(t.detail().querySelector(".note-new")).not.toBeNull();
     t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null } });

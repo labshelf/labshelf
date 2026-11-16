@@ -42,4 +42,6 @@ export {
 } from "./citationScopes.js";
 export type { CitationScope, CitationScopeLookups, CitationScopeRecord } from "./citationScopes.js";
 export { deriveScopedCitationContent } from "./scopedContent.js";
+export { renameInSource, renameInNoteText, renameInListedPapers } from "./renameCiteKey.js";
+export type { RenameResult } from "./renameCiteKey.js";
 export type { ScopedCitationContent, ScopedCitationMark } from "./scopedContent.js";

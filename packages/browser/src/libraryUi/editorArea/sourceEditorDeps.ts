@@ -132,9 +132,9 @@ function paperDeps({ fs, logger, workspace, prefs, selection }: TabContext): Pic
     }),
     // Opens the paper's reader as a tab, at the cited page when the tab is not open yet.
     openPaper: (paperId, page) => workspace.openTab("paper", { paperId, ...(page === undefined ? {} : { page: String(page) }) }),
-    // Shows the paper in the Details pane on its Notes tab, the pane the library page lists a paper's notes in.
+    // Shows the paper in the Details pane on its Annotations tab, whose Notes section lists the paper's notes.
     openNotes: (paperId) => {
-      prefs.save({ detailTab: "notes" });
+      prefs.save({ detailTab: "annotations" });
       selection.publish("source-notes", { kind: "paper", ids: [paperId] });
       selection.activate("source-notes");
     },

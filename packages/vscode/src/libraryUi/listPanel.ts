@@ -5,7 +5,7 @@
  */
 import * as vscode from 'vscode';
 import { createNonce, isUnderDir } from '@labshelf/core';
-import type { Annotation, BacklinkMap, ILogger, LibrarySnapshot, LibraryUiHost, NoteFileIo, NoteLinkIndex, PaperFilesState, PaperNotesStore, PaperRecord, PaperService, PathOps, RunCellPort, SimilarPaper, SpaceStore, SpacesHostPort, TextLayerJobView } from '@labshelf/core';
+import type { Annotation, BacklinkMap, CiteKeyRenameIo, ILogger, LibrarySnapshot, LibraryUiHost, NoteFileIo, NoteLinkIndex, PaperFilesState, PaperNotesStore, PaperRecord, PaperService, PathOps, RunCellPort, SimilarPaper, SpaceStore, SpacesHostPort, TextLayerJobView } from '@labshelf/core';
 import type { LibraryEvents } from '../library/index.js';
 import { sharingWebviews } from '../share/index.js';
 import { createTabIcon, hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from '../ui/index.js';
@@ -85,6 +85,8 @@ export interface ListPanelDeps {
   noteLinks?: ListNoteLinks;
   /** The Spaces; without it "Used in" lists no Spaces and a Space or Space note cannot be opened. */
   spaces?: ListSpaces;
+  /** What renaming a cite key counts and rewrites; undefined (or absent) where only the key changes. */
+  citeKeyRename?: () => CiteKeyRenameIo | undefined;
   /** Papers with similar content, when the AI index is running. */
   findSimilar?: (paper: PaperRecord) => Promise<SimilarPaper[]>;
   /** A paper folder's files and their descriptions; `describe` resolves undefined when it refuses the name. */

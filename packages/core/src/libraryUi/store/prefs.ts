@@ -1,7 +1,7 @@
 // Declares the persisted library UI prefs, their defaults and validation, and the optional list columns they choose from.
 import type { SortDir, SortColumn } from "./libraryStore.js";
 
-export const DETAIL_TABS = ["details", "annotations", "notes", "usedIn", "related"] as const;
+export const DETAIL_TABS = ["details", "annotations", "usedIn", "related"] as const;
 export type DetailsTab = (typeof DETAIL_TABS)[number];
 
 export const CITE_FORMATS = ["bibtex", "apa", "mla", "chicago", "inText"] as const;
@@ -105,6 +105,8 @@ export function normalizePrefs(raw: unknown): LibraryUiPrefs {
   const sortKey = oneOf(r["sortKey"], SORT_KEYS, d.sortKey);
   // A sort by a hidden column would order the list by something the user cannot see.
   const sortHidden = sortKey !== "title" && !columns.includes(sortKey);
+  // The Notes tab was merged into Annotations, so a choice saved before still lands on the paper's notes.
+  const detailTab = r["detailTab"] === "notes" ? "annotations" : r["detailTab"];
   return {
     sortKey: sortHidden ? "title" : sortKey,
     sortDir: sortHidden || r["sortDir"] !== -1 ? 1 : -1,
@@ -114,7 +116,7 @@ export function normalizePrefs(raw: unknown): LibraryUiPrefs {
     detailWidth: num(r["detailWidth"], d.detailWidth, PANE_LIMITS.detail),
     detailCollapsed: bool(r["detailCollapsed"], d.detailCollapsed),
     secCollapsed: isBoolMap(r["secCollapsed"]) ? r["secCollapsed"] : { ...d.secCollapsed },
-    detailTab: oneOf(r["detailTab"], DETAIL_TABS, d.detailTab),
+    detailTab: oneOf(detailTab, DETAIL_TABS, d.detailTab),
     detailsPins: sanitizePins(r["detailsPins"]),
   };
 }

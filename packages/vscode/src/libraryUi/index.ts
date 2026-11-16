@@ -2,6 +2,7 @@
 export { ListWebviewPanel } from './listPanel.js';
 export type { ListPanelDeps } from './listPanel.js';
 export { createNoteSource } from './noteSource.js';
+export { createCiteKeyRenameIo } from './citeKeyRenameIo.js';
 export { NoteLinkIndexer } from './noteIndex.js';
 export { createLibraryPaths, createLibraryRootNode } from './paths.js';
 export type { LibraryPaths, LibraryNode } from './paths.js';

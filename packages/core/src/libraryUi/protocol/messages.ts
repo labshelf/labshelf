@@ -1,5 +1,5 @@
 // Declares the library UI protocol: the messages the UI and its host exchange, the data shapes they carry, the guard for untrusted UI messages, and the Details surface's channel envelope with its guard.
-import { type ReadingStatus, type FolderTreeNode, type PaperFilesState, PAPER_STATUSES } from "../../library/index.js";
+import { type ReadingStatus, type FolderTreeNode, type PaperFilesState, type PaperFieldsPatch, PAPER_STATUSES, isPaperFieldsPatch } from "../../library/index.js";
 import type { CitationEdge, MissingWork } from "../citationMap/index.js";
 import type { Annotation, PaperRecord } from "../../model/index.js";
 import type { NoteRef, PaperUses } from "./paperUses.js";
@@ -46,6 +46,10 @@ export type UiToHost =
   | { type: "paper.makeSearchable"; ids: string[] }
   | { type: "paper.setStatus"; ids: string[]; status: ReadingStatus }
   | { type: "paper.setTags"; ids: string[]; add: string[]; remove: string[] }
+  /** Changes the paper's hand-edited fields; null removes one. A cite key change never renames the folder (the id); with `updateReferences` the host also rewrites the citations, links and labshelf.yaml entries that use the old key. */
+  | { type: "paper.setFields"; id: string; fields: PaperFieldsPatch; updateReferences?: boolean }
+  /** Asks how many citations, files and notes use the paper's cite key; the host answers with `citeKeyUses`. */
+  | { type: "paper.citeKeyUses"; id: string }
   /** Adds a note item to the paper; `body` may be empty or multi-line. */
   | { type: "paper.addNote"; id: string; body: string }
   | { type: "paper.editNote"; id: string; itemId: string; body: string }
@@ -97,6 +101,8 @@ export type HostToUi =
   /** Answers a `paper.noteFile` with the same `requestId`. */
   | NoteFileReply
   | { type: "similar"; id: string; items: SimilarPaper[] }
+  /** Answers `paper.citeKeyUses`: the citations of the paper's cite key in project sources, the files holding them, and the notes linking to it. */
+  | { type: "citeKeyUses"; id: string; citations: number; files: number; notes: number }
   | { type: "sidecarChanged"; id: string | null }
   | { type: "jobs"; jobs: TextLayerJobView[] }
   | { type: "pdf.busy"; id: string; busy: boolean }
@@ -263,6 +269,8 @@ const SHAPES: Record<UiToHost["type"], Record<string, FieldCheck>> = {
   "paper.makeSearchable": { ids: isNonEmptyStringList },
   "paper.setStatus": { ids: isNonEmptyStringList, status: isStatus },
   "paper.setTags": { ids: isNonEmptyStringList, add: isStringArray, remove: isStringArray },
+  "paper.setFields": { id: isNonEmptyString, fields: isPaperFieldsPatch, updateReferences: isOptionalBoolean },
+  "paper.citeKeyUses": { id: isNonEmptyString },
   "paper.addNote": { id: isNonEmptyString, body: isString },
   "paper.editNote": { id: isNonEmptyString, itemId: isNonEmptyString, body: isString },
   "paper.removeNote": { id: isNonEmptyString, itemId: isNonEmptyString },

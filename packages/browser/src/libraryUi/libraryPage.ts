@@ -17,6 +17,7 @@ import { createPageRelay, openBrowserRelayAccountStore, type PageRelay } from ".
 import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, movePaperNotes, onPaperRecordsRebuilt } from "../storage";
 import { onLocalFileChanges, reportPageWrites } from "../collab";
 import { createBrowserProjectContent, showInOpenEditor } from "../writing";
+import { createBrowserCiteKeyRenameIo } from "./citeKeyRenameIo";
 import { attachDetailsReveal, createRightPane, mergeEndpoints, mountPageDetails, PAGE_CAPABILITIES, PAGE_LABELS, splitDetailsChannels } from "./details";
 import { attachLibraryHost, type UsedInSource } from "./host";
 import { attachPaperLinkHandling } from "./paperLink";
@@ -81,6 +82,7 @@ export function createUsedInSource({ fs, logger, spaces, workspace, projectsLoad
       workspace().openTab("source", { projectId: project, path: file }, 0);
       if (line !== undefined) showInOpenEditor(project, file, line);
     },
+    citeKeyRename: () => createBrowserCiteKeyRenameIo({ fs, logger, notes, spaceNotes: spaces.notes }),
   };
 }
 
