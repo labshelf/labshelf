@@ -1,10 +1,17 @@
-/* The source editor's Notes panel: the reader's notes list in a drawer over the code's left side, or over the whole editor when filled. */
+/* The source editor's Notes panel: the reader's notes list as a resizable column at the editor's left, or over the whole editor when filled. */
 @import "../../../reader/dom/styles/buttons.css";
 @import "../../../reader/dom/styles/notes.css";
 
-.ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; width: min(380px, 100%); min-width: 0; background: var(--ls-reader-surface); color: var(--ls-reader-fg); border-right: 1px solid var(--ls-reader-border); box-shadow: var(--ls-shadow-md, 0 4px 16px rgb(0 0 0 / .18)); }
+.ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; min-width: 0; background: var(--ls-reader-surface); color: var(--ls-reader-fg); border-right: 1px solid var(--ls-reader-border); }
 .ls-source-notes[hidden] { display: none; }
-.ls-source-notes.is-full { width: 100%; border-right: 0; box-shadow: none; }
+.ls-source-notes.is-full { right: 0; width: auto !important; border-right: 0; }
+.ls-notes-full > :not(.ls-source-notes) { visibility: hidden; }
+.ls-notes-resizing { cursor: col-resize; user-select: none; }
+
+.ls-source-notes-resizer { position: absolute; z-index: 1; top: 0; right: -3px; bottom: 0; width: 6px; cursor: col-resize; }
+.ls-source-notes-resizer:hover, .ls-notes-resizing .ls-source-notes-resizer { background: var(--ls-focus); }
+.ls-source-notes.is-full .ls-source-notes-resizer { display: none; }
+
 .ls-source-notes-head { display: flex; align-items: center; gap: var(--ls-space-2); flex-shrink: 0; padding: var(--ls-space-2) var(--ls-space-3) var(--ls-space-2) var(--ls-space-5); border-bottom: 1px solid var(--ls-reader-border); }
 .ls-source-notes-title { flex: 1; min-width: 0; font-size: var(--ls-text-sm); font-weight: 600; }
 .ls-source-notes .rd-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }

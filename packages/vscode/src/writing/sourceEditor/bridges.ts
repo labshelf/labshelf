@@ -2,7 +2,7 @@
 import * as vscode from "vscode";
 
 import {
-  SOURCE_EDITOR_ACTIONS, bytesToBase64, createPaperFiles, parseSelectionPopupMessage, parseTypingHelpers,
+  COMMENTS_PATH, SOURCE_EDITOR_ACTIONS, bytesToBase64, createPaperFiles, parseSelectionPopupMessage, parseTypingHelpers,
   type Annotation, type CitationScopeRecord, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type ProjectNotesStore, type SourceEditorAction, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
 import type { SourceFileComments, SourceFileSuggestions } from "../../collab/index.js";
@@ -276,8 +276,9 @@ async function saveCitationScope(deps: SourceBridgeDeps, record: CitationScopeRe
 async function answerSourceNotes(notes: SourceBridgeDeps["projectNotes"], method: string, params: unknown): Promise<unknown> {
   if (method === "sourceNotesList") {
     if (!notes) { return []; }
-    const entries = await notes.store.list(notes.projectId);
-    return Promise.all(entries.map(async ({ path }) => ({ path, text: (await notes.store.read(notes.projectId, path)) ?? "" })));
+    const paths = [...(await notes.store.list(notes.projectId)).map((entry) => entry.path), COMMENTS_PATH];
+    const files = await Promise.all(paths.map(async (path) => ({ path, text: await notes.store.read(notes.projectId, path) })));
+    return files.filter((file) => file.text !== null);
   }
   if (!notes) { throw new Error("This file is in no project, so its notes cannot be saved."); }
   const path = stringParam(params, "path");

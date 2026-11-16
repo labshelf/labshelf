@@ -56,6 +56,11 @@ describe("Notes panel requests", () => {
     expect(request("sourceNotesList", {})).toBeDefined();
   });
 
+  test("the project's comments.qmd can be written, since its threads are notes in the panel", () => {
+    expect(request("sourceNotesEdit", { path: ".labshelf/comments.qmd", id: "n-1", body: "x" })).toBeDefined();
+    expect(request("sourceNotesEdit", { path: ".labshelf/state.json", id: "n-1", body: "x" })).toBeUndefined();
+  });
+
   test("a path outside notes/ or climbing out of it is rejected", () => {
     expect(request("sourceNotesAdd", { path: "main.tex", body: "" })).toBeUndefined();
     expect(request("sourceNotesRemove", { path: "notes/../main.qmd", id: "n-1" })).toBeUndefined();

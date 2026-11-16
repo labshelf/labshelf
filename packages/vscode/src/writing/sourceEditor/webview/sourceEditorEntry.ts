@@ -268,7 +268,7 @@ const NOTES_BUTTON: SourceToolbarButton = { label: "Notes", glyph: "panel-left",
 
 function mountNotesPanel(init: Init, card: HTMLElement): void {
   if (notesPanel || init.projectId === "" || !isNotedSource(init.path)) { return; }
-  notesPanel = mountSourceNotesPanel(card, { path: init.path, port: ports.sourceNotes, logger, below: () => toolbar });
+  notesPanel = mountSourceNotesPanel(card, { path: init.path, port: ports.sourceNotes, logger });
 }
 
 /** Draws the toolbar again, as the dropdown shows the mode the editor reports and the eye whether the PDF is open. */

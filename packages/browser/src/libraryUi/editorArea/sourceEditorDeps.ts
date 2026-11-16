@@ -1,12 +1,12 @@
-// What a source tab hands its editor: the project's files, the notes, code and outputs it links to, the papers it cites, and the review mode kept per project.
+// What a source tab hands its editor: the project's files, the notes, code and outputs it links to, the papers it cites, the Notes panel's files and the review mode kept per project.
 import {
-  PDF_FILE, PaperNotesStore, PaperSidecarStore, createProjectNotesStore, deriveCodeLanguage, derivePapersByCiteKey, formatError, listProjectCiteKeys, listProjectFiles, posixPathOps,
+  COMMENTS_PATH, PDF_FILE, PaperNotesStore, PaperSidecarStore, createProjectNotesStore, deriveCodeLanguage, derivePapersByCiteKey, formatError, listProjectCiteKeys, listProjectFiles, posixPathOps,
   type ILogger, type LibraryFileSystem, type NoteInsertSource, type ProjectEntry,
 } from "@labshelf/core";
 import { showToast } from "@labshelf/core/dom";
 import type { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
 import type { Consult } from "@labshelf/core/consult";
-import type { CodeFileSource, ReviewMode, SourceEditorDeps, SourceFileAccess } from "@labshelf/core/sourceEditor";
+import type { CodeFileSource, ReviewMode, SourceEditorDeps, SourceFileAccess, SourceNotesPort } from "@labshelf/core/sourceEditor";
 import { browserDictionaryStore, createPaperNotesPort, createSidecarPort, createProjectNoteFiles, listCachedPaperRecords } from "../../storage";
 import { addProjectUpdateEvent, createLibraryCitationWiring, type LibraryCitationWiring, type SourceFileMode } from "../../writing";
 import { bx, createPdfWorker, extensionPdfAssets } from "../../platform";
@@ -190,5 +190,21 @@ export function editorDeps(context: TabContext, entry: ProjectEntry, file: Edito
     ...(!readOnly && entry.kind === "ready" ? { noteLinks: noteLinkSource(fs, logger, entry), codeLinks: codeLinkSource(fs, entry), outputLinks: outputLinkDeps(context, entry, projectId) } : {}),
     ...(readOnly ? { readOnly: true } : reviewDeps(context, file, review)),
     onSaved: () => void addProjectUpdateEvent({ fs, logger }, { id: projectId, folder: entry.folder }),
+  };
+}
+
+/** The Notes panel's files: the project's note files under notes/ and its comments.qmd, through the page's project notes store; a note's place button opens its file in a source tab. */
+export function createProjectNotesPort({ project, workspace }: Pick<TabContext, "project" | "workspace">, projectId: string): SourceNotesPort {
+  const store = () => project().notes;
+  return {
+    list: async () => {
+      const paths = [...(await store().list(projectId)).map((entry) => entry.path).filter((path) => path.startsWith("notes/")), COMMENTS_PATH];
+      const files = await Promise.all(paths.map(async (path) => ({ path, text: await store().read(projectId, path) })));
+      return files.filter((file): file is { path: string; text: string } => file.text !== null);
+    },
+    addItem: (path, body) => store().addItem(projectId, path, body),
+    editItem: (path, id, body) => store().editItem(projectId, path, id, body),
+    removeItem: (path, id) => store().removeItem(projectId, path, id),
+    openFile: (path) => workspace.openTab("source", { projectId, path }, 0),
   };
 }

@@ -7,6 +7,7 @@ import { isConsultReply, isConsultRequest, type ConsultRef, type ConsultReply, t
 import { parseTypingHelpers, type TypingHelpers } from "./typing/helpers.js";
 import { parseSelectionPopupMessage, type SelectionPopupPrefs } from "./selectionPopup/prefs.js";
 import { OUTPUT_REQUEST_PARAMS, type OutputRequestMethod } from "./outputRequests.js";
+import { isNotesPanelPath } from "../qmd/sourceNotes.js";
 import { formatCitationScopes, parseCitationScopes, type CitationScopeRecord } from "./citations/citationScopes.js";
 
 interface SourceProblem { line: number; severity: "error" | "warning" | "info"; message: string }
@@ -256,11 +257,6 @@ function parseWireImage(value: unknown): { name: string; base64: string } | unde
 }
 
 /** A file path with an optional line, as the requests that open a file take. */
-/** A project note file the Notes panel may write: under notes/, ending in .qmd, with no `..` or empty segment, so it never leaves the folder. */
-function isNoteFilePath(path: unknown): path is string {
-  return isString(path) && path.startsWith("notes/") && path.endsWith(".qmd") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
-}
-
 function parsePathAtLine(p: unknown): Record<string, unknown> | undefined {
   if (!isRecord(p) || !isString(p.path)) { return undefined; }
   if (p.line === undefined) { return { path: p.path }; }
@@ -306,9 +302,9 @@ const PARAMS: Record<SourceEditorRequestMethod, Parse<Record<string, unknown>>> 
   openCodeFile: parsePathAtLine,
   browseCodeFile: (p) => isRecord(p) ? {} : undefined,
   sourceNotesList: (p) => isRecord(p) ? {} : undefined,
-  sourceNotesAdd: (p) => isRecord(p) && isNoteFilePath(p.path) && isString(p.body) ? { path: p.path, body: p.body } : undefined,
-  sourceNotesEdit: (p) => isRecord(p) && isNoteFilePath(p.path) && isString(p.id) && isString(p.body) ? { path: p.path, id: p.id, body: p.body } : undefined,
-  sourceNotesRemove: (p) => isRecord(p) && isNoteFilePath(p.path) && isString(p.id) ? { path: p.path, id: p.id } : undefined,
+  sourceNotesAdd: (p) => isRecord(p) && isNotesPanelPath(p.path) && isString(p.body) ? { path: p.path, body: p.body } : undefined,
+  sourceNotesEdit: (p) => isRecord(p) && isNotesPanelPath(p.path) && isString(p.id) && isString(p.body) ? { path: p.path, id: p.id, body: p.body } : undefined,
+  sourceNotesRemove: (p) => isRecord(p) && isNotesPanelPath(p.path) && isString(p.id) ? { path: p.path, id: p.id } : undefined,
   dictionaryList: (p) => isRecord(p) ? {} : undefined,
   dictionaryRead: (p) => isRecord(p) && isString(p.tag) ? { tag: p.tag } : undefined,
   dictionaryInstall: (p) => isRecord(p) && isString(p.tag) ? { tag: p.tag } : undefined,
