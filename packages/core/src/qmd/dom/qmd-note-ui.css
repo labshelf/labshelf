@@ -101,22 +101,43 @@
   display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent;
   color: var(--ls-fg); font: var(--vscode-editor-font-size, 13px) / 1.6 var(--vscode-editor-font-family, var(--ls-code-font, var(--ls-mono))); white-space: pre-wrap; caret-color: var(--ls-editor-cursor);
 }
-/* A whole notes file (mountNoteFile): the note bar, then each item as its own card, one after another with a gap. */
-.qmd-note-file { --qmd-note-file-bar-h: 31px; display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; }
+/* A whole notes file (mountNoteFile), laid out as the LaTeX editor's tab: on the side bar's tone, the note's card (its bar over the items, which scroll
+   inside it) and, when open, the Tools card beside it with the resizer in the gap. Where the host gives no height the page scrolls instead and the bar
+   and the Tools card stick to its top. */
+.qmd-note-file { --qmd-note-file-bar-h: 31px; display: flex; flex: 1 1 auto; flex-direction: column; box-sizing: border-box; min-width: 0; height: 100%; background: var(--ls-sidebar-bg, var(--ls-bg)); }
+.qmd-note-file-body { display: flex; flex: 1 1 auto; align-items: stretch; min-width: 0; min-height: 0; }
+.qmd-note-file-main {
+  display: flex; flex: 1 1 auto; flex-direction: column; min-width: 320px; min-height: 0; margin: var(--ls-card-margin, 6px);
+  border: var(--ls-card-border-width, 1px) solid var(--ls-card-border, var(--ls-border-soft)); border-radius: var(--ls-card-radius, 8px);
+  background: var(--ls-bg); box-shadow: var(--ls-pane-shadow, none); overflow: clip;
+}
+.qmd-note-file-body:has(> .qmd-note-tools-column:not([hidden])) > .qmd-note-file-main { margin-right: 0; }
+.qmd-note-file-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 /* A notes file's bar is the editor toolbar of a LaTeX or Typst source (sourceEditor/toolbar.css): the editor's ground, a line under it, the same
-   height, type and buttons, stuck to the top while the items scroll. Run all and Advanced at the start; Tools and the ⋯ menu at the end. */
-.qmd-note-file-bar { position: sticky; top: 0; z-index: 20; }
+   height and 22 px icon buttons whose hover cards name them, stuck to the card's top. Run all and Advanced at the start, set off by a divider;
+   Tools and the ⋯ menu at the end. */
+.qmd-note-file-bar { position: sticky; top: 0; z-index: 20; flex-shrink: 0; }
 .qmd-note-file-bar > .qmd-note-bar {
   box-sizing: border-box; height: var(--qmd-note-file-bar-h); justify-content: flex-start; gap: 2px; padding: 4px 6px;
   border-bottom: 1px solid var(--ls-border); background: var(--ls-bg); color: var(--ls-fg); font: var(--ls-text-sm) / 1.4 var(--ls-font);
 }
-.qmd-note-file-bar > .qmd-note-bar button { height: var(--ls-row-h); min-height: 0; gap: var(--ls-space-2); }
+.qmd-note-file-bar > .qmd-note-bar button {
+  justify-content: center; box-sizing: border-box; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: var(--ls-radius); opacity: .8;
+  transition: background var(--ls-fast), opacity var(--ls-fast);
+}
+.qmd-note-file-bar > .qmd-note-bar button:hover:not(:disabled) { opacity: 1; }
+.qmd-note-file-bar > .qmd-note-bar button:disabled { opacity: .3; }
+.qmd-note-file-bar > .qmd-note-bar :is(.qmd-note-advanced, .qmd-note-tools-toggle)[aria-pressed="true"] { opacity: 1; background: var(--ls-toolbar-active, var(--ls-toolbar-hover)); color: var(--ls-link, var(--ls-fg)); }
+.qmd-note-file-bar > .qmd-note-bar.is-compact .qmd-note-bar-label { display: none; }
 .qmd-note-file-bar > .qmd-note-bar :is(.qmd-note-run-icon, .qmd-note-bar-icon) svg { width: 16px; height: 16px; }
-.qmd-note-file-bar > .qmd-note-bar > .qmd-note-advanced { margin-right: auto; }
-.qmd-note-file-bar > .qmd-note-bar > .qmd-note-more { width: var(--ls-row-h); justify-content: center; padding: 0; margin-left: var(--ls-space-3); }
-.qmd-note-file-items { display: flex; flex-direction: column; gap: var(--ls-space-4); padding: var(--ls-space-4); }
-.qmd-note-file-item { border: 1px solid var(--ls-border); border-radius: var(--ls-radius-lg); background: var(--ls-bg); padding: var(--ls-space-2) var(--ls-space-3); }
-.qmd-note-file-item.is-new { border-style: dashed; }
+.qmd-note-file-bar > .qmd-note-bar > .qmd-note-advanced { position: relative; margin-left: 5px; margin-right: auto; }
+.qmd-note-file-bar > .qmd-note-bar > .qmd-note-advanced::before { content: ""; position: absolute; left: -4px; top: 3px; bottom: 3px; width: 1px; background: var(--ls-border); }
+.qmd-note-file-bar > .qmd-note-bar > .qmd-note-more { margin-left: var(--ls-space-3); }
+/* The items read as one document inside the card: each item's author and date head it, a soft rule between items. */
+.qmd-note-file-items { display: flex; flex-direction: column; padding: var(--ls-space-4) var(--ls-space-5) var(--ls-space-8); }
+.qmd-note-file-item { padding: var(--ls-space-2) var(--ls-space-3); }
+.qmd-note-file-item + .qmd-note-file-item { margin-top: var(--ls-space-4); padding-top: var(--ls-space-6); border-top: 1px solid var(--ls-border-soft); }
+.qmd-note-file-item.is-new { border: 1px dashed var(--ls-border); border-radius: var(--ls-radius-lg); }
 .qmd-editor .qmd-block-source-input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
 /* From paper… (paperObjectPicker.ts): the cite popup's shell (cite-dialog.css) at a narrower size, the paper it lists with Change paper, the search or
    filter input, and a listbox of papers or of the paper's equations, figures and tables in sections, each row with its lazy preview, caption and page. */

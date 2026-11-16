@@ -3,7 +3,7 @@
 // The bar is Run all, the Advanced switch, a Tools toggle when the host has a Tools column (plan note-tools D1, D2) and ⋯; the menu keeps every action.
 import { renderElement } from "../../ui/dom/index.js";
 import { renderIcon, type IconName } from "../../ui/icons/index.js";
-import { showMenu, type MenuEntry } from "../../ui/dom/widgets/index.js";
+import { attachHoverCard, showMenu, type MenuEntry } from "../../ui/dom/widgets/index.js";
 import { createNoteRuns, type NotebookCell, type RunScope } from "../noteRuns.js";
 import type { QmdEditorHandle } from "./qmdEditor.js";
 import { renderNoteOutline } from "./noteOutline.js";
@@ -125,10 +125,20 @@ function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, ou
   ];
 }
 
-/** A bar button: its icon and its label. */
+/** A bar button: its icon and its label (a span, so a compact bar can show the icon alone). */
 function barButton(className: string, icon: IconName, label: string, title = label): HTMLButtonElement {
-  return renderElement("button", { class: className, type: "button", title },
-    renderElement("span", { class: "qmd-note-bar-icon", html: renderIcon(icon), "aria-hidden": "true" }), label);
+  return renderElement("button", { class: className, type: "button", title, "aria-label": label },
+    renderElement("span", { class: "qmd-note-bar-icon", html: renderIcon(icon), "aria-hidden": "true" }), renderElement("span", { class: "qmd-note-bar-label" }, label));
+}
+
+/** A compact bar's controls show their name, shortcut and what they do in a hover card, as the LaTeX editor's toolbar; the card replaces the title. */
+function attachBarCards(parts: { runAll: HTMLButtonElement; advanced: HTMLButtonElement; tools: HTMLButtonElement | null; more: HTMLButtonElement }, canRun: () => boolean): void {
+  attachHoverCard(parts.runAll, () => (canRun()
+    ? { label: `Run all (${shortcutLabel(RUN_ALL_KEY)})`, description: "Run every cell of the note in order, from the first item to the last." }
+    : { label: "Run all", description: NO_RUNNER_TITLE }));
+  attachHoverCard(parts.advanced, () => ({ label: "Advanced", description: "Show every cell's code and the line numbers." }));
+  if (parts.tools) attachHoverCard(parts.tools, () => ({ label: "Tools", description: "Show or hide the note's tools: runs, outline, insert, the cell at the caret and the variables." }));
+  attachHoverCard(parts.more, () => ({ label: "Note actions", description: "Run, collapse or expand every cell, go to a problem, open the outline." }));
 }
 
 /** Calls `act` with the editor that held the focus before a press on `button` (pressing moves the focus off the editor, so it is read on mousedown). */
@@ -149,7 +159,7 @@ function onPress(options: BarOptions, button: HTMLButtonElement, act: (from?: No
  */
 function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntries: (from?: NoteBarEditor) => MenuEntry[], toggleAdvanced: () => void): { bar: HTMLElement; runAll: HTMLButtonElement; advanced: HTMLButtonElement; tools: HTMLButtonElement | null } {
   const runAll = renderElement("button", { class: "qmd-note-run-all", type: "button", "aria-label": "Run all" },
-    renderElement("span", { class: "qmd-note-run-icon", html: renderIcon("play"), "aria-hidden": "true" }), "Run all");
+    renderElement("span", { class: "qmd-note-run-icon", html: renderIcon("play"), "aria-hidden": "true" }), renderElement("span", { class: "qmd-note-bar-label" }, "Run all"));
   runAll.addEventListener("click", () => run({ kind: "all" }));
   const advanced = barButton("qmd-note-advanced", "code", "Advanced", "Show every cell's code and the line numbers");
   advanced.setAttribute("aria-pressed", "false");
@@ -159,7 +169,9 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
   onPress(options, more, (from) => showMenu(more, menuEntries(from), options.menuRoot ? { root: options.menuRoot } : {}));
   const tools = options.tools ? barButton("qmd-note-tools-toggle", "panel-right", "Tools", "Show or hide the note's tools") : null;
   tools?.setAttribute("aria-pressed", "false");
-  return { bar: renderElement("div", { class: "qmd-note-bar" }, runAll, advanced, ...(tools ? [tools] : []), more), runAll, advanced, tools };
+  const bar = renderElement("div", { class: `qmd-note-bar${options.compact ? " is-compact" : ""}` }, runAll, advanced, ...(tools ? [tools] : []), more);
+  if (options.compact) attachBarCards({ runAll, advanced, tools, more }, () => options.canRun());
+  return { bar, runAll, advanced, tools };
 }
 
 /** The bar's run coordinator, with the language of the cell it runs now and a signal when a run starts, moves on or ends. */
@@ -173,8 +185,9 @@ export interface NoteBarTools { isOpen(): boolean; toggle(): void; openOutline()
  * the note outline panel (D15) under the bar, which the menu's Outline opens and closes. The switch sets every editor; the bar follows the first editor's flag and hands it to editors that differ (an item
  * added later). Mounting reads only the first editor; the handles are read on an action, when the menu opens, while the outline shows and on refresh().
  * Without a runner the run controls are disabled and say why; refresh() re-reads canRun, the first editor's outline and Advanced flags and the outline.
+ * `compact` (a notes file's bar, which looks like the LaTeX editor's toolbar) shows the controls as icons whose hover cards give their name and shortcut.
  */
-export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
+export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools; compact?: boolean }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
   const running = { language: null as string | null };
   const listeners = new Set<() => void>();
   const coordinator = createNoteRuns({
@@ -205,7 +218,8 @@ export function mountNoteBar(host: HTMLElement, options: { editors(): readonly N
   function refresh(): void {
     const can = options.canRun();
     runAll.disabled = !can;
-    runAll.title = can ? `Run all (${shortcutLabel(RUN_ALL_KEY)})` : NO_RUNNER_TITLE;
+    // A compact bar says this in Run all's hover card, which replaced the title.
+    if (!options.compact) runAll.title = can ? `Run all (${shortcutLabel(RUN_ALL_KEY)})` : NO_RUNNER_TITLE;
     setAdvanced(options.editors()[0]?.handle.advanced() ?? on);
     outline.sync();
     outline.refresh();
