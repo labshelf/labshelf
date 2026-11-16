@@ -10,8 +10,8 @@ import { READER_LOG_MODULE, type HostContext, type MessageAnswers, type ReaderHo
 
 const PREVIEW_NOTE_REFUSAL = "Notes are not saved in a build preview.";
 
-/** @returns the items of the file as the reader shows them, in file order. */
-function readerNotes(file: ItemFile): ReaderNote[] {
+/** @returns the items of the file as the reader shows them, in file order; the source editor's Notes panel lists project note files with it too. */
+export function readerNotes(file: ItemFile): ReaderNote[] {
   const notes: ReaderNote[] = [];
   for (const segment of file.segments) {
     if (segment.kind !== "item") { continue; }

@@ -22,7 +22,25 @@ type Filter = "all" | "page" | "highlights" | "boxes" | "unanchored";
 type PlacementKind = "highlight" | "point" | "box" | "none";
 interface Placement { page: number | null; kind: PlacementKind; label: string; annotation?: Annotation | undefined; quote?: string | undefined }
 interface ActiveNote { id: string; editor: QmdEditorHandle; bar: ReturnType<typeof mountNoteBar>; root: HTMLElement; latest: string; lastSent: string; save: Debouncer<[]> }
-const FILTERS: ReadonlyArray<[Filter, string]> = [["all", "All"], ["page", "This page"], ["highlights", "Highlights"], ["boxes", "Text boxes"], ["unanchored", "Unanchored"]];
+const FILTERS: ReadonlyArray<[string, string]> = [["all", "All"], ["page", "This page"], ["highlights", "Highlights"], ["boxes", "Text boxes"], ["unanchored", "Unanchored"]];
+/**
+ * How a notes list other than a paper's groups, filters and places its notes, as the source editor's notes of a whole project grouped by file.
+ * Without one the tab groups by page and its filters are the reader's.
+ */
+export interface NotesLayout {
+  filters: ReadonlyArray<[string, string]>;
+  /** Whether `note` shows under filter value `filter`. */
+  matches(filter: string, note: ReaderNote): boolean;
+  /** The list order; groups are drawn where the group label changes along it. */
+  order(a: ReaderNote, b: ReaderNote): number;
+  /** The group header of a note; `current` marks the group of the file in view. */
+  group(note: ReaderNote): { label: string; current: boolean };
+  /** The open note's place button: its label and what pressing it does; without `open` the button is disabled. */
+  source(note: ReaderNote): { label: string; title: string; open?: () => void };
+  /** The hint under "No notes yet". */
+  emptyHint: string;
+}
+
 const KIND_ICON: Partial<Record<PlacementKind, [string, string]>> = { point: ["pin", "Page note"], box: ["text-box", "Text box"] };
 
 export class NotesTab implements SidebarPanel {
@@ -52,16 +70,21 @@ export class NotesTab implements SidebarPanel {
   /** Runs this surface's note cells; readerUi routes the host's cellPreview to it. */
   readonly runs: ReaderCellRuns;
 
-  constructor(private readonly host: HostBridge, private readonly goToPage: (page: number) => void, private readonly currentPage: () => number, eventBus: ReaderContext["eventBus"], private readonly viewState?: QmdViewStatePort, private readonly paperId = "") {
+  constructor(private readonly host: HostBridge, private readonly goToPage: (page: number) => void, private readonly currentPage: () => number, eventBus: Pick<ReaderContext["eventBus"], "on"> | undefined, private readonly viewState?: QmdViewStatePort, private readonly paperId = "", private readonly layout?: NotesLayout) {
     this.runs = new ReaderCellRuns(host);
-    for (const [value, label] of FILTERS) { this.select.append(renderElement("option", { value }, label)); }
+    for (const [value, label] of layout?.filters ?? FILTERS) { this.select.append(renderElement("option", { value }, label)); }
     this.el.append(this.filters, this.list, this.pane);
     this.add.addEventListener("click", () => this.createUnanchored());
     this.select.addEventListener("change", () => this.renderList());
     this.search.addEventListener("input", () => this.renderList());
     this.list.addEventListener("scroll", () => { if (!this.list.hidden) { this.listScroll = this.list.scrollTop; } }, { passive: true });
-    eventBus.on("pagechanging", () => { if (this.select.value === "page") { this.renderList(); } });
-    this.source.addEventListener("click", () => { const page = Number(this.source.dataset["page"]); if (page) { this.goToPage(page); } });
+    eventBus?.on("pagechanging", () => { if (this.select.value === "page") { this.renderList(); } });
+    this.source.addEventListener("click", () => {
+      const note = this.layout && this.notes.find((item) => item.id === this.active?.id);
+      if (note) { this.layout?.source(note).open?.(); return; }
+      const page = Number(this.source.dataset["page"]);
+      if (page) { this.goToPage(page); }
+    });
     this.renderList();
   }
 
@@ -127,7 +150,7 @@ export class NotesTab implements SidebarPanel {
 
   /** The bodies (drafts where there are any) of the notes listed before note `id`, in the order the list shows them. */
   private bodiesBefore(id: string): string[] {
-    return listBodiesBefore(this.notes, this.drafts, id, compareNotesByPlace(this.annotations));
+    return listBodiesBefore(this.notes, this.drafts, id, this.order());
   }
 
   /** Opens the selected note; pending edits are sent before another editor is mounted. */
@@ -179,6 +202,14 @@ export class NotesTab implements SidebarPanel {
     active.editor.focus();
   }
 
+  private order(): (a: ReaderNote, b: ReaderNote) => number {
+    const layout = this.layout;
+    return layout ? (a, b) => layout.order(a, b) : compareNotesByPlace(this.annotations);
+  }
+
+  /** Redraws the list and the open note's place, keeping what is typed; the source editor calls it when the file in view changes. */
+  refresh(): void { this.renderList(); this.renderContext(); }
+
   private flush(): void { this.active?.editor.flush(); this.active?.save.flush(); }
 
   private closeEditor(save = true): void {
@@ -216,6 +247,7 @@ export class NotesTab implements SidebarPanel {
     const placement = this.place(note);
     const query = this.search.value.trim().toLowerCase();
     if (query && !(this.drafts.get(note.id) ?? note.body).toLowerCase().includes(query)) { return false; }
+    if (this.layout) { return this.layout.matches(this.select.value, note); }
     switch (this.select.value as Filter) {
       case "page": return placement.page === this.currentPage();
       case "highlights": return placement.kind === "highlight";
@@ -227,7 +259,7 @@ export class NotesTab implements SidebarPanel {
 
   private renderList(): void {
     const focused = this.list.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset["noteId"] : undefined;
-    const visible = this.notes.filter((note) => this.matches(note)).sort(compareNotesByPlace(this.annotations));
+    const visible = this.notes.filter((note) => this.matches(note)).sort(this.order());
     const filtered = visible.length !== this.notes.length;
     this.count.textContent = filtered ? `${visible.length}/${this.notes.length}` : String(this.notes.length);
     this.count.title = filtered ? `${visible.length} of ${this.notes.length} ${ITEMS} shown` : `${this.notes.length} ${this.notes.length === 1 ? ITEM : ITEMS}`;
@@ -235,8 +267,8 @@ export class NotesTab implements SidebarPanel {
     let previous = "";
     for (const note of visible) {
       const placement = this.place(note);
-      const group = placement.page === null ? "Unanchored" : `Page ${placement.page}`;
-      if (group !== previous) { children.push(renderElement("div", { class: "rd-notes-group" }, group)); previous = group; }
+      const { label: group, current } = this.layout?.group(note) ?? { label: placement.page === null ? "Unanchored" : `Page ${placement.page}`, current: false };
+      if (group !== previous) { children.push(renderElement("div", { class: `rd-notes-group${current ? " rd-notes-group-current" : ""}` }, group)); previous = group; }
       children.push(this.preview(note, placement));
     }
     if (!children.length) { children.push(this.renderEmpty()); }
@@ -248,7 +280,7 @@ export class NotesTab implements SidebarPanel {
   private renderEmpty(): HTMLElement {
     const icon = renderElement("span", { class: "rd-notes-empty-icon", html: renderIcon("note"), "aria-hidden": "true" });
     if (!this.notes.length) {
-      return renderElement("div", { class: "rd-empty rd-notes-empty" }, icon, renderElement("strong", {}, "No notes yet"), renderElement("span", {}, "Select a passage and add a note, use Add note in the toolbar to pin one to a page, or + for a note on the whole paper."));
+      return renderElement("div", { class: "rd-empty rd-notes-empty" }, icon, renderElement("strong", {}, "No notes yet"), renderElement("span", {}, this.layout?.emptyHint ?? "Select a passage and add a note, use Add note in the toolbar to pin one to a page, or + for a note on the whole paper."));
     }
     const clear = renderElement("button", { class: "rd-notes-clear", type: "button" }, "Show all notes");
     clear.addEventListener("click", () => { this.search.value = ""; this.select.value = "all"; this.renderList(); this.search.focus(); });
@@ -283,6 +315,14 @@ export class NotesTab implements SidebarPanel {
   private renderContext(): void {
     const note = this.notes.find((item) => item.id === this.active?.id);
     if (!note) { return; }
+    if (this.layout) {
+      const { label, title, open } = this.layout.source(note);
+      this.source.replaceChildren(renderElement("span", { class: "rd-note-source-label" }, label));
+      this.source.disabled = open === undefined;
+      this.source.title = title;
+      this.quote.render(undefined, undefined);
+      return;
+    }
     const placement = this.place(note);
     this.source.replaceChildren(renderElement("span", { class: "rd-note-source-label" }, placement.page === null ? placement.label : `Page ${placement.page}`));
     this.source.disabled = placement.page === null;

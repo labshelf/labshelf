@@ -12,11 +12,20 @@ export function createProjectNoteFiles(projects: Pick<WritingProjects, "fs" | "p
     return folder;
   };
   return {
+    // Recursive, since a source's note file keeps the source's folders (`notes/chapters/intro.tex.qmd`).
     async list(projectId) {
-      const dir = paths.join(folderOf(projectId), NOTES_DIR);
-      if (!(await fs.exists(dir))) { return []; }
-      const names = await fs.listDir(dir);
-      return names.filter((name) => name.endsWith(".qmd")).map((name) => `${NOTES_DIR}/${name}`);
+      const walk = async (relative: string): Promise<string[]> => {
+        const dir = paths.join(folderOf(projectId), relative);
+        if (!(await fs.exists(dir))) { return []; }
+        const found: string[] = [];
+        for (const name of await fs.listDir(dir)) {
+          if (name.startsWith(".")) { continue; }
+          const path = `${relative}/${name}`;
+          if (name.endsWith(".qmd")) { found.push(path); } else if ((await fs.stat(paths.join(dir, name)))?.isDirectory) { found.push(...await walk(path)); }
+        }
+        return found;
+      };
+      return walk(NOTES_DIR);
     },
     async read(projectId, path) {
       const file = paths.join(folderOf(projectId), path);

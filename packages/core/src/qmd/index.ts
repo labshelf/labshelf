@@ -3,6 +3,7 @@ export * from "./item/index.js";
 export * from "./editor/index.js";
 export * from "./paperNotes.js";
 export * from "./projectNotesStore.js";
+export * from "./sourceNotes.js";
 export * from "./sendTo.js";
 export * from "./projectNoteWriter.js";
 export * from "./recentTargets.js";
