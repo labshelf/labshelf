@@ -3,7 +3,7 @@
 // and width in the first editor's view state, and tells the shown tab when a run of the note ended or a session restarted.
 import type { CellLanguage, VariablesResult } from "../../compute/index.js";
 import { NOTE_TOOLS_TABS, type NoteToolsTab } from "../../noteViewState.js";
-import { renderElement } from "../../../ui/dom/index.js";
+import { headButton, renderElement } from "../../../ui/dom/index.js";
 import { mountPageTabs } from "../../../ui/dom/widgets/index.js";
 import type { NoteBarEditor, NoteBarRuns, NoteBarTools } from "../noteBar.js";
 import { holdsFocus } from "../problemNav.js";
@@ -25,6 +25,8 @@ export interface NoteToolsOptions {
   canRun(): boolean;
   /** The host's variables listing; without it the column has no Variables tab. */
   variables?(language: CellLanguage): Promise<VariablesResult>;
+  /** Called when the column opens or closes from inside (its close button), so the bar's Tools toggle follows. */
+  onToggle?(open: boolean): void;
 }
 
 /** What a tab reads: the note's editors, the active one, the runs and the host's run ports. */
@@ -129,7 +131,11 @@ class NoteToolsColumn implements NoteTools {
       this.layout();
       if (done) this.save();
     });
-    this.el.append(this.pageTabs.el, this.panel);
+    // The head is the LaTeX editor's Notes panel head: the editor's ground, the title and a close button at the end.
+    const close = headButton("ls-icon-btn qmd-note-tools-close", "Close tools", "x", () => { this.open_ = false; this.save(); this.show(); options.onToggle?.(false); });
+    close.addEventListener("mousedown", (event) => event.preventDefault());
+    const head = renderElement("div", { class: "qmd-note-tools-head" }, renderElement("span", { class: "qmd-note-tools-title" }, "Tools"), close);
+    this.el.append(head, this.pageTabs.el, this.panel);
     container.append(this.resizer, this.el);
     const doc = container.ownerDocument;
     const onFocus = (): void => this.focused();

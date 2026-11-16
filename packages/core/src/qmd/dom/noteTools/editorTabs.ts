@@ -116,7 +116,8 @@ export function mountCellTab(panel: HTMLElement, ctx: ToolsContext): ToolsTabVie
     const signature = JSON.stringify([editor?.itemId, block?.pos, details.map((el) => el.outerHTML), buttons.map((el) => el.outerHTML)]);
     if (signature === shown) return;
     shown = signature;
-    panel.replaceChildren(...details, ...(buttons.length > 0 ? [renderElement("div", { class: "qmd-note-tools-actions" }, ...buttons)] : []));
+    panel.replaceChildren(renderElement("div", { class: "qmd-note-tools-cell" }, ...details),
+      ...(buttons.length > 0 ? [toolsSection("Actions", renderElement("div", { class: "qmd-note-tools-stack" }, ...buttons))] : []));
   }
 
   refresh();
