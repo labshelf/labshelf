@@ -1,8 +1,8 @@
-// Tests the All projects library: where each project is listed, its build, cites and detail, and what its mutations write.
+// Tests the All projects library: where each project is listed, its build, cites and detail, what its mutations write, and the papers it adds to a bibliography.
 import { libraryHarness, readyEntry } from "../../../support/projectLibraryHarness";
 
 const readProjectCitations = jest.fn(async () => ({ cites: 5, unresolved: 2 }));
-const readProjectPaneContent = jest.fn(async (_context: unknown, request: { id: string }) => ({ id: request.id, citations: [] }));
+const readProjectPaneContent = jest.fn(async (_context: unknown, request: { id: string }) => ({ id: request.id, bibEntries: [] }));
 const readers = { citations: readProjectCitations as never, paneContent: readProjectPaneContent as never };
 
 const A = "/lib/projects/a";
@@ -134,5 +134,43 @@ describe("createProjectLibrary", () => {
       await library.openFile(A, "main.tex");
       expect(host.openProject).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("bibliography papers", () => {
+  const paper = (citeKey: string, title: string, doi?: string) => ({ id: citeKey, citeKey, title, path: `/lib/${citeKey}`, status: "done", authors: ["Ada Lovelace"], year: 1843, ...(doi ? { doi } : {}) });
+  const library = [paper("zeta", "Zeta"), paper("alpha", "Alpha", "10.1/a"), paper("", "No key"), paper("pinned", "Pinned"), paper("synced", "Synced")];
+  const listed = readyEntry(A, { settings: { id: "a", format: "latex", papers: [{ key: "pinned" }, { key: "synced", cited: true }] } });
+
+  it("lists the papers with a cite key the bibliography does not hold, synced ones included, by title", async () => {
+    const { library: port } = libraryHarness([listed], { listPapers: async () => library as never });
+    expect(await port.libraryPapers(A)).toEqual([
+      { key: "alpha", title: "Alpha", authors: "Lovelace", year: "1843" },
+      { key: "synced", title: "Synced", authors: "Lovelace", year: "1843" },
+      { key: "zeta", title: "Zeta", authors: "Lovelace", year: "1843" },
+    ]);
+  });
+
+  it("adds a paper to the papers list, reloads and regenerates the bibliography", async () => {
+    const { library: port, projects, host } = libraryHarness([listed], { listPapers: async () => library as never });
+    await port.addPaper(A, "alpha");
+    const papers = [{ key: "pinned" }, { key: "synced", cited: true }, { key: "alpha", doi: "10.1/a" }];
+    expect(projects.update).toHaveBeenCalledWith(A, { papers });
+    expect(projects.reload).toHaveBeenCalled();
+    expect(host.updateBibliography).toHaveBeenCalledWith(expect.objectContaining({ folder: A, settings: expect.objectContaining({ papers }) }));
+  });
+
+  it("writes nothing for a paper the user already listed and rejects an unknown key", async () => {
+    const { library: port, projects, host } = libraryHarness([listed], { listPapers: async () => library as never });
+    await port.addPaper(A, "pinned");
+    expect(projects.update).not.toHaveBeenCalled();
+    expect(host.updateBibliography).not.toHaveBeenCalled();
+    await expect(port.addPaper(A, "gone")).rejects.toThrow("No library paper has the cite key gone");
+  });
+
+  it("opens a file at a line", async () => {
+    const { library: port, host } = libraryHarness([readyEntry(A)]);
+    await port.openFile(A, "main.tex", 4);
+    expect(host.openFile).toHaveBeenCalledWith(expect.objectContaining({ folder: A }), "main.tex", 4);
   });
 });

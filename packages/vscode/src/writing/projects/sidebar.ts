@@ -8,6 +8,7 @@ import {
   countLinkedFolders,
   updateProjectSettings,
   createProjectLibrary as createCoreLibrary,
+  PROJECT_FILE,
   type ChecklistSignals,
   type ILogger,
   type ProjectEntry,
@@ -32,6 +33,7 @@ import { readBuiltPdf, readRawLogFile } from "../preview/index.js";
 import { OPEN_PROJECT_COMMAND, type ProjectSession, type WritingHost, type WritingProjects } from "./session.js";
 import { PROJECT_COMMANDS, isSidebarProjectCommand } from "../../libraryUi/index.js";
 import { disposeAll } from "../../disposables/index.js";
+import { UPDATE_BIBLIOGRAPHY_COMMAND } from "../citations/completionItems.js";
 
 const MODULE = "writing/projects";
 // Short enough to feel live, long enough that a build or a save burst costs one recount.
@@ -253,8 +255,9 @@ function createHostFunctions(deps: VscodeProjectLibraryDeps): ProjectHostFunctio
   return {
     openProject,
     createProject: async (kind) => { await vscode.commands.executeCommand(CREATE_COMMANDS[kind]); },
-    openFile: async (entry, file) => {
-      await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(projects.paths.join(entry.folder, ...file.split("/"))));
+    openFile: async (entry, file, line) => {
+      const uri = vscode.Uri.file(projects.paths.join(entry.folder, ...file.split("/")));
+      await vscode.commands.executeCommand("vscode.open", uri, ...(line === undefined ? [] : [{ selection: new vscode.Range(line, 0, line, 0) }]));
     },
     build: async (entry, root) => { await deps.recompile(entry.folder, root); },
     preview: async (entry) => {
@@ -262,6 +265,9 @@ function createHostFunctions(deps: VscodeProjectLibraryDeps): ProjectHostFunctio
       await vscode.commands.executeCommand(SHOW_PREVIEW_COMMAND);
     },
     openLog: async (path) => { await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(path)); },
+    updateBibliography: async (entry) => {
+      await vscode.commands.executeCommand(UPDATE_BIBLIOGRAPHY_COMMAND, vscode.Uri.file(projects.paths.join(entry.folder, PROJECT_FILE)));
+    },
     duplicate: (entry, title) => copyProjectEntry({ host: deps.host, projects }, entry, title),
     runCommand: runProjectCommand,
     commands: () => projectMenuCommands(),

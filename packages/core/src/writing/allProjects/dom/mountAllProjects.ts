@@ -13,7 +13,7 @@ import {
 import type { AllProjectsToHost, AllProjectsTransport, HostToAllProjects } from "../protocol.js";
 import { removeAllTrash, createProjectMenuEntries } from "./projectActions.js";
 import { mountProjectList, type ProjectListHandlers } from "./projectList.js";
-import { createPaneRequests, mountProjectPane, type ProjectDetailPane } from "./projectDetailPane.js";
+import { createPaneRequests, mountProjectPane, type PaneRequests, type ProjectDetailPane } from "./projectDetailPane.js";
 import { createProjectExpansion, type ProjectExpansion } from "./projectTray.js";
 import { runShareProjectDialog } from "../../../collab/dom/index.js";
 import { mountInvitations } from "./invitations.js";
@@ -94,12 +94,14 @@ type HostMessage<T extends HostToAllProjects["type"]> = Extract<HostToAllProject
 function routeMessages(transport: AllProjectsTransport, on: {
   files: (m: HostMessage<"files">) => void;
   detail: (m: HostMessage<"detail">) => void;
+  libraryPapers: (m: HostMessage<"libraryPapers">) => void;
   projects: (m: HostMessage<"projects">) => void;
 }): void {
   transport.subscribe((message) => {
     if (message.type === "error") showToast(message.message, "error");
     else if (message.type === "files") on.files(message);
     else if (message.type === "detail") on.detail(message);
+    else if (message.type === "libraryPapers") on.libraryPapers(message);
     else on.projects(message);
   });
 }
@@ -139,21 +141,21 @@ function buildPageFrame(root: HTMLElement, prefs: PanePrefsPort, sharing: ShareH
 }
 
 /** Fills the frame's detail column with the project pane. */
-function mountPaneColumn(column: HTMLElement, s: PageState, post: AllProjectsTransport["post"], sharing: ShareHost | undefined): ProjectDetailPane {
+function mountPaneColumn(column: HTMLElement, s: PageState, post: AllProjectsTransport["post"], sharing: ShareHost | undefined, details: PaneRequests): ProjectDetailPane {
   const slot = renderElement("aside", { class: "detail-pane", "aria-label": "Project details" });
   column.append(slot);
-  return mountProjectPane(slot, { post, menu: () => ({ rows: s.rows, commands: s.commands, post, sharing }) });
+  return mountProjectPane(slot, { post, libraryPapers: details.libraryPapers, menu: () => ({ rows: s.rows, commands: s.commands, post, sharing }) });
 }
 
 export function mountAllProjects(root: HTMLElement, { transport, prefs, sharing, withDetail = false }: AllProjectsChannel): void {
   const s: PageState = { view: DEFAULT_PROJECT_VIEW, rows: [], commands: [], newKinds: ["blank", "template", "folder"], selected: null, openLabel: "Open" };
   const post = transport.post.bind(transport);
   const frame = buildPageFrame(root, prefs, sharing, withDetail);
-  const pane = frame.detail ? mountPaneColumn(frame.detail, s, post, sharing) : null;
+  const details = createPaneRequests(post);
+  const pane = frame.detail ? mountPaneColumn(frame.detail, s, post, sharing, details) : null;
   const set = (view: Partial<ProjectViewState>): void => { s.view = { ...s.view, ...view }; render(); };
   const rowById = (id: string): ProjectRow | undefined => s.rows.find((r) => r.id === id);
   const onNew = (anchor: HTMLElement): void => showNewMenu(anchor, post, s.newKinds);
-  const details = createPaneRequests(post);
   const select = (id: string): void => { if (id !== s.selected) details.request(id); s.selected = id; render(); };
   const expansion = createProjectExpansion({ post, rowById, select, detailOf: details.get, render });
   details.onChange((id) => { if (id === s.selected || id === expansion.frame().expanded) render(); });
@@ -185,6 +187,7 @@ export function mountAllProjects(root: HTMLElement, { transport, prefs, sharing,
   routeMessages(transport, {
     files: expansion.receive,
     detail: details.receive,
+    libraryPapers: details.receivePapers,
     projects: (message) => {
       s.rows = message.rows; s.commands = message.commands; s.newKinds = message.newKinds; s.openLabel = message.openLabel;
       render();

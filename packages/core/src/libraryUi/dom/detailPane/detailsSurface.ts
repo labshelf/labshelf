@@ -120,7 +120,7 @@ function mountProjectSlot(el: HTMLElement, transport: MessageEnd<DetailsToHost, 
   const post = (msg: AllProjectsToHost): void => transport.post({ channel: "projects", msg });
   const s = { id: null as string | null, rows: [] as ProjectRow[], commands: [] as ProjectMenuCommand[], openLabel: "Open" };
   const details = createPaneRequests(post);
-  const pane = mountProjectPane(el, { post, menu: () => ({ rows: s.rows, commands: s.commands, post }) });
+  const pane = mountProjectPane(el, { post, libraryPapers: details.libraryPapers, menu: () => ({ rows: s.rows, commands: s.commands, post }) });
   let changed = (): void => undefined;
   const itemListeners = new Set<(ids: ReadonlySet<string>) => void>();
   const row = (): ProjectRow | undefined => s.rows.find((r) => r.id === s.id);
@@ -135,6 +135,7 @@ function mountProjectSlot(el: HTMLElement, transport: MessageEnd<DetailsToHost, 
     const msg = m.msg;
     if (msg.type === "error") showToast(msg.message, "error");
     else if (msg.type === "detail") details.receive(msg);
+    else if (msg.type === "libraryPapers") details.receivePapers(msg);
     else if (msg.type === "projects") {
       Object.assign(s, { rows: msg.rows, commands: msg.commands, openLabel: msg.openLabel });
       render();
