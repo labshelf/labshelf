@@ -103,11 +103,20 @@ describe("the Tools column of a notes file", () => {
   const toolsButton = (host: HTMLElement): HTMLButtonElement => host.querySelector<HTMLButtonElement>(".qmd-note-tools-toggle")!;
   const column = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".qmd-note-file-body > .qmd-note-tools-column")!;
 
-  it("has a bar of Run all, Advanced, Tools and ⋯, and a body row holding the items and the column", () => {
+  it("has a bar of Run all, Advanced, Tools and ⋯ in the note's card over its items, and the column beside the card", () => {
     const { host } = mount(FILE);
     expect(barButtons(host)).toEqual(["Run all", "Advanced", "Tools", "Note actions"]);
-    expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-items")).not.toBeNull();
+    expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-main > .qmd-note-file-bar .qmd-note-bar.is-compact")).not.toBeNull();
+    expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-main > .qmd-note-file-scroll > .qmd-note-file-items")).not.toBeNull();
     expect(column(host).hidden).toBe(true);
+  });
+
+  it("closes the column from its head's close button, and the bar's Tools toggle follows", () => {
+    const { host } = mount(FILE);
+    toolsButton(host).click();
+    column(host).querySelector<HTMLButtonElement>(".qmd-note-tools-head .qmd-note-tools-close")!.click();
+    expect(column(host).hidden).toBe(true);
+    expect(toolsButton(host).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("opens the column from Tools with Advanced off and on", () => {

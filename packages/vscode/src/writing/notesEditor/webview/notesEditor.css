@@ -1,11 +1,20 @@
-/* The notes editor tab: the note's items as cards on the page tone, one column that fills the webview and scrolls. */
+/* The notes editor tab, laid out as the LaTeX editor's: on the side bar's tone, the note's card fills the webview and its items scroll inside it,
+   the Tools card beside it (core qmd-note-ui.css and noteTools.css). */
 html,
-body {
+body,
+#root {
+  height: 100%;
   margin: 0;
   padding: 0;
 }
 
+body,
+#root {
+  background: var(--ls-sidebar-bg, var(--ls-bg));
+}
+
 #root {
   box-sizing: border-box;
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }

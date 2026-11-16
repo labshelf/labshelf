@@ -3,16 +3,16 @@
 import { renderElement } from "../../../ui/dom/index.js";
 import { cellLanguageLabel, type CellLanguage, type CellVariable, type VariablesResult } from "../../compute/index.js";
 import type { ToolsContext, ToolsTabView } from "./noteTools.js";
-import { createVariablesProbe, runnableLanguages, toolButton, toolsSection, type VariablesPort } from "./runTab.js";
+import { createVariablesProbe, runnableLanguages, sectionAside, toolButton, toolsSection, type VariablesPort } from "./runTab.js";
 
 /** A table cell whose full text is its title, so an ellipsised value can still be read. */
 const textCell = (text: string): HTMLElement => renderElement("td", { title: text }, text);
 
 /** The Name / Type / Value table of `variables`. */
 function variablesTable(variables: readonly CellVariable[]): HTMLElement {
-  return renderElement("table", { class: "qmd-note-tools-table" },
+  return renderElement("div", { class: "qmd-note-tools-box" }, renderElement("table", { class: "qmd-note-tools-table" },
     renderElement("thead", {}, renderElement("tr", {}, ...["Name", "Type", "Value"].map((head) => renderElement("th", { scope: "col" }, head)))),
-    renderElement("tbody", {}, ...variables.map((variable) => renderElement("tr", {}, textCell(variable.name), textCell(variable.type), textCell(variable.summary)))));
+    renderElement("tbody", {}, ...variables.map((variable) => renderElement("tr", {}, textCell(variable.name), textCell(variable.type), textCell(variable.summary))))));
 }
 
 const note = (text: string): HTMLElement => renderElement("p", { class: "qmd-note-tools-empty" }, text);
@@ -40,7 +40,8 @@ export function mountVariablesTab(panel: HTMLElement, ctx: ToolsContext, port: V
   const status = renderElement("p", { class: "qmd-note-tools-empty", hidden: true });
   const body = renderElement("div", { class: "qmd-note-tools-variables" });
   const refreshButton = toolButton("Refresh", "refresh");
-  panel.append(toolsSection("Variables", controls, status, body));
+  refreshButton.classList.add("is-quiet");
+  panel.append(sectionAside(toolsSection("Variables", controls, status, body), refreshButton));
   let languages: CellLanguage[] = [];
   let selected: CellLanguage | undefined;
   const probe = createVariablesProbe(port, (language, result) => {
@@ -67,7 +68,8 @@ export function mountVariablesTab(panel: HTMLElement, ctx: ToolsContext, port: V
     if (next.join() === languages.join()) return;
     languages = next;
     const keep = selected !== undefined && languages.includes(selected);
-    controls.replaceChildren(...(languages.length > 1 ? [languagePicker(languages, keep ? selected! : languages[0]!, pick)] : []), refreshButton);
+    controls.replaceChildren(...(languages.length > 1 ? [languagePicker(languages, keep ? selected! : languages[0]!, pick)] : []));
+    controls.hidden = languages.length <= 1;
     refreshButton.disabled = languages.length === 0;
     if (languages.length === 0) { selected = undefined; status.replaceChildren(); status.hidden = true; body.replaceChildren(note("No code cells")); }
     else if (!keep) pick(languages[0]!);
