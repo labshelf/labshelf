@@ -32,6 +32,7 @@ import { readBuiltPdf, readRawLogFile } from "../preview/index.js";
 import { OPEN_PROJECT_COMMAND, type ProjectSession, type WritingHost, type WritingProjects } from "./session.js";
 import { PROJECT_COMMANDS, isSidebarProjectCommand } from "../../libraryUi/index.js";
 import { disposeAll } from "../../disposables/index.js";
+import { projectShareFacts } from "./shareFacts.js";
 
 const MODULE = "writing/projects";
 // Short enough to feel live, long enough that a build or a save burst costs one recount.
@@ -244,6 +245,7 @@ export function createProjectLibrary(deps: VscodeProjectLibraryDeps): ProjectLib
       rawLog: (project, root) => readRawLogFile(projects, project, root),
     },
     host: createHostFunctions(deps),
+    shares: projectShareFacts,
   });
 }
 
@@ -269,7 +271,9 @@ function createHostFunctions(deps: VscodeProjectLibraryDeps): ProjectHostFunctio
     openLabel: () => "Open in VS Code",
     isOpen: (entry) => session.project?.folder === entry.folder,
     onChange(listener) {
-      const subscriptions = [source.onDidChange(listener), deps.outcomes.onDidChange(listener), deps.onDidChangeRootBuild(listener)];
+      const subscriptions = [
+        source.onDidChange(listener), deps.outcomes.onDidChange(listener), deps.onDidChangeRootBuild(listener), projectShareFacts.onDidChange(listener),
+      ];
       return () => disposeAll(subscriptions);
     },
   };

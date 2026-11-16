@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-// Tests the Invitations block above the All projects list: its visibility, the opt-in toggle, the rows with Accept and Decline, and the refresh on change.
+// Tests the Invitations block above the All projects list: shown only with a pending invitation, the rows with Accept and Decline, and the refresh on change.
 import type { PanePrefs } from "../../../../src/libraryUi/store/index";
 import type { InvitationView, JoinProjectResult, ShareHost } from "../../../../src/share/index";
 import { mountAllProjects } from "../../../../src/writing/allProjects/dom/index";
@@ -26,7 +26,6 @@ const fromBob = invitation({ id: "i2", title: "Paper", from: { email: "bob@examp
 
 const block = (root: HTMLElement): HTMLElement | null => root.querySelector<HTMLElement>(".ls-invitations");
 const rows = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(".ls-invitation-row")];
-const toggle = (root: HTMLElement): HTMLInputElement => root.querySelector<HTMLInputElement>('.ls-invitations input[type="checkbox"]')!;
 const textOf = (row: HTMLElement, selector: string): string | null => row.querySelector(selector)!.textContent;
 
 afterEach(() => { document.body.innerHTML = ""; });
@@ -36,12 +35,14 @@ describe("Invitations block", () => {
     expect(block(mountPage())).toBeNull();
   });
 
-  it("sits above the list and follows the host's project offers", async () => {
+  it("sits above the list, shows only with a pending invitation and follows the host's project offers", async () => {
     // The page follows the offers twice (header Share button and this block), so the fake keeps every listener.
     const offerListeners = new Set<() => void>();
     const onOffers = (): void => { for (const listener of offerListeners) listener(); };
     const offers = { projects: false, links: true };
-    const host = fakeHost({ offers: jest.fn(() => offers), onOffersChange: jest.fn((listener: () => void) => { offerListeners.add(listener); return () => { offerListeners.delete(listener); }; }) });
+    const host = fakeHost({
+      invitationsEnabled: jest.fn(async () => true), invitations: jest.fn(async () => [invitation()]),
+      offers: jest.fn(() => offers), onOffersChange: jest.fn((listener: () => void) => { offerListeners.add(listener); return () => { offerListeners.delete(listener); }; }) });
     const root = mountPage(host);
     const el = block(root)!;
     expect(el.nextElementSibling?.classList.contains("list-body")).toBe(true);
@@ -50,7 +51,13 @@ describe("Invitations block", () => {
     onOffers();
     await flush();
     expect(el.hidden).toBe(false);
-    expect(el.textContent).toContain("Receive invitations by email");
+    expect(el.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
+  it("takes no room without a pending invitation", async () => {
+    const root = mountPage(fakeHost({ invitationsEnabled: jest.fn(async () => true), invitations: jest.fn(async () => []) }));
+    await flush();
+    expect(block(root)!.hidden).toBe(true);
   });
 
   it("lists each invitation with its project, sender and Accept/Decline, and refreshes on change", async () => {
@@ -70,6 +77,7 @@ describe("Invitations block", () => {
     expect(rows(root).map((r) => textOf(r, ".ls-invitation-title"))).toEqual(["Paper"]);
     onChange([]);
     expect(rows(root)).toEqual([]);
+    expect(block(root)!.hidden).toBe(true);
   });
 
   it("shows no rows while invitations are off, whatever the host holds", async () => {
@@ -77,7 +85,7 @@ describe("Invitations block", () => {
     const root = mountPage(host);
     await flush();
     expect(rows(root)).toEqual([]);
-    expect(toggle(root).checked).toBe(false);
+    expect(block(root)!.hidden).toBe(true);
   });
 
   it("Accept calls acceptInvitation with the id and keeps both buttons disabled while it runs", async () => {
@@ -110,35 +118,5 @@ describe("Invitations block", () => {
     await flush();
     [...rows(root)[0]!.querySelectorAll("button")].find((b) => b.textContent === "Decline")!.click();
     expect(host.declineInvitation).toHaveBeenCalledWith("i1");
-  });
-
-  it("the toggle turns invitations on and off through the host and re-reads the setting", async () => {
-    let enabled = false;
-    const host = fakeHost({
-      invitationsEnabled: jest.fn(async () => enabled),
-      setInvitationsEnabled: jest.fn(async (on: boolean) => { enabled = on; }),
-    });
-    const root = mountPage(host);
-    await flush();
-    const box = toggle(root);
-    expect(box.checked).toBe(false);
-    box.click();
-    await flush();
-    expect(host.setInvitationsEnabled).toHaveBeenCalledWith(true);
-    expect(box.checked).toBe(true);
-    box.click();
-    await flush();
-    expect(host.setInvitationsEnabled).toHaveBeenLastCalledWith(false);
-    expect(box.checked).toBe(false);
-  });
-
-  it("keeps the toggle off and shows the host's message when turning invitations on fails", async () => {
-    const host = fakeHost({ setInvitationsEnabled: jest.fn(async () => { throw new Error("Connect Cloudflare first"); }) });
-    const root = mountPage(host);
-    await flush();
-    toggle(root).click();
-    await flush();
-    expect(toggle(root).checked).toBe(false);
-    expect(document.body.textContent).toContain("Connect Cloudflare first");
   });
 });

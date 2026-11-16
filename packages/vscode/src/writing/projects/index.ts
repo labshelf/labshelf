@@ -22,3 +22,4 @@ export { createProjectNoteFiles } from "./noteFiles.js";
 export { registerTypstLanguage } from "./typstLanguage.js";
 export { registerProjectValues } from "./projectValues.js";
 export { ProjectReadingLists, registerReadingListCommands } from "./readingList.js";
+export { provideProjectShareFacts } from "./shareFacts.js";

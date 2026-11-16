@@ -6,7 +6,7 @@ import { isInside, type PathOps } from "../../path/index.js";
 import type { ILogger, LibraryFileSystem } from "../../ports/index.js";
 import type { ProjectEntry, ProjectSettingsUpdate, ProjectSubmission, ReadyProject } from "../project/index.js";
 import type { ProjectContentPort } from "../projectService.js";
-import { createProjectPaneSource, type readProjectCitations, type readProjectPaneContent } from "./projectDetails.js";
+import { createProjectPaneSource, type readProjectPaneContent } from "./projectDetails.js";
 import type { CreateProjectKind, ProjectLibraryPort, ProjectMenuCommand, ProjectPaneContent, ProjectRow, BuildMark, ProjectPlace } from "./projectModel.js";
 
 export interface BuildProblem {
@@ -73,12 +73,36 @@ export interface ProjectLibraryDeps {
     rawLog(project: ReadyProject, root: string): Promise<string | undefined>;
   };
   host: ProjectHostFunctions;
+  /** What the project's share records of its owner and last editor; absent where the host has no shares. */
+  shares?: ProjectSharesPort | undefined;
   /** Replaces the core source readers; tests use it to count their calls. */
   readers?: Partial<ProjectSourceReaders> | undefined;
 }
 
+/** What a share tells the project list: who shared it, when not this user, and who made its newest recorded edit. */
+export interface ProjectShareFacts {
+  owner?: string | undefined;
+  modifiedBy?: { name: string; self: boolean } | undefined;
+}
+
+export interface ProjectSharesPort {
+  /** Undefined while the project's share is not known on this device, e.g. not connected yet. */
+  facts(shareId: string): Promise<ProjectShareFacts | undefined>;
+}
+
+/** A failure only leaves the facts out, so a share that cannot be read still lists its project. */
+async function shareFacts(deps: ProjectLibraryDeps, entry: ReadyProject): Promise<ProjectShareFacts | undefined> {
+  const shareId = entry.settings.shared;
+  if (!shareId || !deps.shares) { return undefined; }
+  try {
+    return await deps.shares.facts(shareId);
+  } catch (error) {
+    await deps.logger.error("projects", error, { action: "read the share facts", shareId });
+    return undefined;
+  }
+}
+
 interface ProjectSourceReaders {
-  citations: typeof readProjectCitations;
   paneContent: typeof readProjectPaneContent;
 }
 
@@ -86,8 +110,8 @@ const placeOf = (entry: Extract<ProjectEntry, { kind: "ready" }>): ProjectPlace 
   entry.settings.trashed ? "trash" : entry.settings.archived ? "archived" : "projects";
 
 interface ProjectRowExtras {
-  cites?: { cites: number; unresolved: number } | undefined;
   build?: BuildMark;
+  share?: ProjectShareFacts | undefined;
 }
 
 function deriveProjectRow(paths: PathOps, entry: ProjectEntry, modified: number | undefined, extras: ProjectRowExtras = {}): ProjectRow {
@@ -96,7 +120,7 @@ function deriveProjectRow(paths: PathOps, entry: ProjectEntry, modified: number 
     return { id: entry.folder, title: paths.basename(entry.folder), place: "projects", external, broken: entry.reason };
   }
   const { settings } = entry;
-  const { cites, build } = extras;
+  const { build, share } = extras;
   return {
     id: entry.folder,
     title: settings.title ?? settings.id,
@@ -106,10 +130,11 @@ function deriveProjectRow(paths: PathOps, entry: ProjectEntry, modified: number 
     place: placeOf(entry),
     ...(modified !== undefined ? { modified } : {}),
     ...(settings.trashed ? { trashedAt: settings.trashed } : {}),
-    ...(cites ? { cites: cites.cites, unresolvedCites: cites.unresolved } : {}),
     ...(build ? { build } : {}),
     ...(settings.target ? { target: settings.target } : {}),
     ...(settings.shared ? { shared: true } : {}),
+    ...(settings.shared && share?.owner ? { owner: share.owner } : {}),
+    ...(settings.shared && share?.modifiedBy ? { modifiedBy: share.modifiedBy } : {}),
     external,
   };
 }
@@ -232,8 +257,8 @@ function createRowsPort(deps: ProjectLibraryDeps): Pick<ProjectLibraryPort, "lis
       return Promise.all(projects.list().map(async (entry) => {
         const time = await modified(entry.folder);
         if (entry.kind !== "ready") { return deriveProjectRow(paths, entry, time); }
-        const [build, cites] = await Promise.all([details.build(entry), details.cites(entry, time)]);
-        return deriveProjectRow(paths, entry, time, { build, cites });
+        const [build, share] = await Promise.all([details.build(entry), shareFacts(deps, entry)]);
+        return deriveProjectRow(paths, entry, time, { build, share });
       }));
     },
     detail: (id): Promise<ProjectPaneContent> => details.detail(findReadyEntry(deps, id)),

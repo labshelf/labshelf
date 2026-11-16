@@ -9,7 +9,6 @@ export type { AllProjectsEndpoint, AllProjectsToHost, AllProjectsTransport, Host
 export { parseAllProjectsMessage } from "./protocol.js";
 export { serveAllProjects } from "./serveAllProjects.js";
 export { createProjectLibrary } from "./projectLibrary.js";
-export type { ProjectHostFunctions, ProjectLibraryDeps } from "./projectLibrary.js";
+export type { ProjectHostFunctions, ProjectLibraryDeps, ProjectShareFacts, ProjectSharesPort } from "./projectLibrary.js";
 export { readProjectPaneContent } from "./projectDetails.js";
 export type { ProjectPaneRequest } from "./projectDetails.js";
-export { readProjectCitations } from "./projectDetails.js";

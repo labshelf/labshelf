@@ -1,4 +1,4 @@
-// Reads what the All projects detail pane shows for one project, and the build summary and cites its list shows, from the core readers.
+// Reads what the All projects detail pane shows for one project, and the build summary its list shows, from the core readers.
 import { formatError } from "../../errors/index.js";
 import type { PdfjsLoader } from "../../import/index.js";
 import { readLatexProjectTexts } from "../../latex/index.js";
@@ -65,13 +65,6 @@ async function deriveProjectCitations(
     if (paper !== undefined) { return libraryCitation(paper); }
     return { key, source: bib.has(key) ? "bib" : "none" };
   });
-}
-
-export async function readProjectCitations(
-  context: ProjectReadContext, folder: string, settings: ProjectSettings, papers: readonly PaperRecord[],
-): Promise<{ cites: number; unresolved: number }> {
-  const citations = await deriveProjectCitations(context, folder, settings, await readProjectSources(context, folder, settings), papers);
-  return { cites: citations.length, unresolved: citations.filter((citation) => citation.source === "none").length };
 }
 
 /** Undefined when the project has no bibliography file yet. */
@@ -179,12 +172,8 @@ export async function deriveBuildReport(sources: BuildSources, project: ReadyPro
   return modified === undefined ? { state: "never", ...counts } : { state: "earlier", at: modified, ...counts };
 }
 
-interface ProjectCites { cites: number; unresolved: number }
-
 interface ProjectPaneSource {
   build(project: ReadyProject): Promise<ProjectBuildReport>;
-  /** Undefined when the sources cannot be read; the failure is logged. */
-  cites(project: ReadyProject, modified: number | undefined): Promise<ProjectCites | undefined>;
   detail(project: ReadyProject): Promise<ProjectPaneContent>;
 }
 
@@ -199,26 +188,9 @@ export function createProjectPaneSource(deps: ProjectLibraryDeps): ProjectPaneSo
     return pdf === undefined ? undefined : (await fs.stat(pdf))?.mtimeMs;
   };
   const build = (project: ReadyProject): Promise<ProjectBuildReport> => deriveBuildReport({ ...deps, pdfModified }, project);
-  // Reading the sources walks the project, so a count is kept until the project's modified time changes.
-  const cached = new Map<string, { modified: number; value: ProjectCites }>();
 
   return {
     build,
-    async cites(project, modified) {
-      const hit = cached.get(project.folder);
-      if (modified !== undefined && hit?.modified === modified) { return hit.value; }
-      try {
-        const { cites, unresolved } = await (deps.readers?.citations ?? readProjectCitations)(context, project.folder, withMain(project), await deps.listPapers());
-        const value = { cites, unresolved };
-        if (modified !== undefined) { cached.set(project.folder, { modified, value }); }
-        return value;
-      } catch (error) {
-        await logger.log("WARN", "writing.allProjects", "could not read the cites of a project", {
-          folder: project.folder, error: formatError(error),
-        });
-        return undefined;
-      }
-    },
     async detail(project) {
       const [papers, summary, pdf, log] = await Promise.all([
         deps.listPapers(), build(project), locate.pdf(project), project.main ? locate.rawLog(project, project.main) : undefined,

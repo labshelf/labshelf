@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import type { AccountPort, AccountRemoteDetails, AccountState } from "../../src/account/account.js";
 import { mountAccountView } from "../../src/account/dom/accountView.js";
-import { DETAILS, stateOf, viewPort } from "./accountFixtures.js";
+import { DETAILS, NO_INVITATIONS, stateOf, viewPort } from "./accountFixtures.js";
 
 const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
 
@@ -14,6 +14,7 @@ function fakePort(state: AccountState): AccountPort & { saved: string[] } {
     connectCloudflare: async () => undefined,
     disconnectCloudflare: async () => undefined,
     setRemoteAccess: async () => undefined,
+    setInvitations: async () => undefined,
     estimatePaperPdfs: async () => ({ bytes: 0, files: 0 }),
     setIncludePdfs: async () => undefined,
     setStorageLimit: async () => undefined,
@@ -29,7 +30,7 @@ const button = (root: HTMLElement, label: string): HTMLButtonElement | undefined
 describe("Account view", () => {
   it("shows Cloudflare as not connected with an enabled Connect", () => {
     const root = document.createElement("div");
-    mountAccountView(root, fakePort({ userName: "Ada", cloudflareAvailable: true, relayUrl: undefined, remoteAccess: NO_REMOTE }));
+    mountAccountView(root, fakePort({ userName: "Ada", cloudflareAvailable: true, relayUrl: undefined, remoteAccess: NO_REMOTE, invitations: NO_INVITATIONS }));
     expect(root.textContent).toContain("Not connected");
     expect(button(root, "Connect")?.disabled).toBe(false);
     expect((root.querySelector("input[type=text]") as HTMLInputElement).value).toBe("Ada");
@@ -37,7 +38,7 @@ describe("Account view", () => {
 
   it("shows the relay host when connected", () => {
     const root = document.createElement("div");
-    mountAccountView(root, fakePort({ userName: "Ada", cloudflareAvailable: true, relayUrl: "https://labshelf-relay.ada.workers.dev", remoteAccess: NO_REMOTE }));
+    mountAccountView(root, fakePort({ userName: "Ada", cloudflareAvailable: true, relayUrl: "https://labshelf-relay.ada.workers.dev", remoteAccess: NO_REMOTE, invitations: NO_INVITATIONS }));
     expect(root.textContent).toContain("Connected");
     expect(root.textContent).toContain("labshelf-relay.ada.workers.dev");
     expect(button(root, "Disconnect")?.disabled).toBe(false);
@@ -46,23 +47,23 @@ describe("Account view", () => {
   it("names the signed-in Cloudflare account beside the relay host", () => {
     const root = document.createElement("div");
     mountAccountView(root, fakePort({
-      userName: "Ada", cloudflareAvailable: true, relayUrl: "https://labshelf-relay.ada.workers.dev", cloudflareEmail: "ada@example.org", remoteAccess: NO_REMOTE,
+      userName: "Ada", cloudflareAvailable: true, relayUrl: "https://labshelf-relay.ada.workers.dev", cloudflareEmail: "ada@example.org", remoteAccess: NO_REMOTE, invitations: NO_INVITATIONS,
     }));
     expect(root.textContent).toContain("Connected as ada@example.org, with your relay at labshelf-relay.ada.workers.dev");
   });
 
   it("disables Connect with a Coming soon note when the app cannot connect yet, and keeps Remote access disabled", () => {
     const root = document.createElement("div");
-    mountAccountView(root, fakePort({ userName: "", cloudflareAvailable: false, relayUrl: undefined, remoteAccess: NO_REMOTE }));
+    mountAccountView(root, fakePort({ userName: "", cloudflareAvailable: false, relayUrl: undefined, remoteAccess: NO_REMOTE, invitations: NO_INVITATIONS }));
     expect(button(root, "Connect")?.disabled).toBe(true);
     expect(root.textContent).toContain("Coming soon");
-    const remote = root.querySelector("input[role=switch]") as HTMLInputElement;
+    const remote = root.querySelector("#account-remote-access") as HTMLInputElement;
     expect(remote.disabled).toBe(true);
   });
 
   it("saves the trimmed user name through the port", () => {
     const root = document.createElement("div");
-    const port = fakePort({ userName: "Ada", cloudflareAvailable: true, relayUrl: undefined, remoteAccess: NO_REMOTE });
+    const port = fakePort({ userName: "Ada", cloudflareAvailable: true, relayUrl: undefined, remoteAccess: NO_REMOTE, invitations: NO_INVITATIONS });
     mountAccountView(root, port);
     (root.querySelector("input[type=text]") as HTMLInputElement).value = "  Ada Lovelace  ";
     button(root, "Save")!.click();
@@ -70,7 +71,7 @@ describe("Account view", () => {
   });
 });
 
-const switchOf = (root: HTMLElement): HTMLInputElement => root.querySelector("input[role=switch]") as HTMLInputElement;
+const switchOf = (root: HTMLElement): HTMLInputElement => root.querySelector("#account-remote-access") as HTMLInputElement;
 
 describe("Account view remote access", () => {
   it("7.1a disables the switch and says to connect Cloudflare first when Cloudflare is not connected", () => {
@@ -246,5 +247,36 @@ describe("Account view remote store", () => {
     expect(pdfSwitch(root).disabled).toBe(true);
     port.push(withDetails({ store: "r2", r2Bound: true }));
     expect(buttonOf(root, "Move to Durable Object").disabled).toBe(false);
+  });
+});
+
+describe("Account view invitations", () => {
+  const invitationsSwitch = (root: HTMLElement): HTMLInputElement => root.querySelector("#account-invitations") as HTMLInputElement;
+  const mount = (invitations: AccountState["invitations"]): { root: HTMLElement; port: ReturnType<typeof viewPort> } => {
+    const root = document.createElement("div");
+    const port = viewPort(stateOf(NO_REMOTE, null, true, invitations));
+    mountAccountView(root, port);
+    return { root, port };
+  };
+
+  it("hides the section where the app cannot share projects", () => {
+    const { root } = mount(NO_INVITATIONS);
+    expect(invitationsSwitch(root).closest("section, .settings-section")?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("shows the switch with its value and asks the port to change it", () => {
+    const { root, port } = mount({ available: true, on: true, busy: false });
+    expect(root.textContent).toContain("Receive invitations by email");
+    expect(invitationsSwitch(root).checked).toBe(true);
+    invitationsSwitch(root).click();
+    expect(port.acted).toContainEqual({ invitations: false });
+  });
+
+  it("disables the switch while busy and shows the last failure", () => {
+    const { root, port } = mount({ available: true, on: false, busy: true });
+    expect(invitationsSwitch(root).disabled).toBe(true);
+    port.push(stateOf(NO_REMOTE, null, true, { available: true, on: false, busy: false, message: "Connect Cloudflare first" }));
+    expect(invitationsSwitch(root).disabled).toBe(false);
+    expect(root.textContent).toContain("Connect Cloudflare first");
   });
 });

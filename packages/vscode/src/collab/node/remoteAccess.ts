@@ -1,4 +1,4 @@
-// Wires the Account tab's connect, disconnect and Remote access on the desktop, and the Mirror trigger that follows the open library.
+// Wires the Account tab's connect, disconnect, invitations switch and Remote access on the desktop, and the Mirror trigger that follows the open library.
 import * as vscode from "vscode";
 
 import { bindMirrorBucket, readCloudflareEmail, systemRelayClock, unbindMirrorBucket, type Invitations, type RelayAccountDeps } from "@labshelf/core";
@@ -9,7 +9,7 @@ import { provideAccountDesktop } from "../../account/index.js";
 import type { CollabHost } from "./commands.js";
 
 export type RemoteAccessController = Pick<LibraryRootController, "currentServices"> & Partial<Pick<LibraryRootController, "onDidChangeRoot">>;
-export type RemoteAccessHost = Pick<CollabHost, "relay" | "logger" | "libraryRoot"> & { invitations: Pick<Invitations, "setInvitationsEnabled"> };
+export type RemoteAccessHost = Pick<CollabHost, "relay" | "logger" | "libraryRoot"> & { invitations: Pick<Invitations, "invitationsEnabled" | "setInvitationsEnabled"> };
 
 /** The Account tab's connect, disconnect and Remote access; the Mirror trigger follows the open library: on start, after each external-change batch and after a change of library. */
 export function registerRemoteAccess(
@@ -41,6 +41,11 @@ export function registerRemoteAccess(
       disconnect: async () => { await vscode.commands.executeCommand(DISCONNECT_RELAY_COMMAND); },
     },
     remoteAccess: remote.remoteAccess,
+    // Each library keeps its own switch, so there is none to show with no library open.
+    invitations: () => host.libraryRoot() === undefined ? undefined : {
+      enabled: () => host.invitations.invitationsEnabled(),
+      set: (on) => host.invitations.setInvitationsEnabled(on),
+    },
   });
   provideExternalChangeListener(remote.trigger.changed);
   context.subscriptions.push({ dispose: () => { provideAccountDesktop(undefined); provideExternalChangeListener(undefined); remote.trigger.dispose(); } });

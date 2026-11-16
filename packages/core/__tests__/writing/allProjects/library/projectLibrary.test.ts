@@ -1,9 +1,8 @@
-// Tests the All projects library: where each project is listed, its build, cites and detail, and what its mutations write.
+// Tests the All projects library: where each project is listed, its build, share facts and detail, and what its mutations write.
 import { libraryHarness, readyEntry } from "../../../support/projectLibraryHarness";
 
-const readProjectCitations = jest.fn(async () => ({ cites: 5, unresolved: 2 }));
 const readProjectPaneContent = jest.fn(async (_context: unknown, request: { id: string }) => ({ id: request.id, citations: [] }));
-const readers = { citations: readProjectCitations as never, paneContent: readProjectPaneContent as never };
+const readers = { paneContent: readProjectPaneContent as never };
 
 const A = "/lib/projects/a";
 
@@ -22,10 +21,10 @@ function setup() {
 describe("createProjectLibrary", () => {
   beforeEach(() => { jest.clearAllMocks(); });
 
-  it("lists each project in its place with its title, cites, build and target", async () => {
+  it("lists each project in its place with its title, build and target", async () => {
     const rows = await setup().library.list();
-    expect(rows.map((row) => [row.title, row.place, row.cites, row.unresolvedCites, row.build?.state])).toEqual([
-      ["a", "projects", 5, 2, "ok"], ["Bee", "archived", 5, 2, "never"], ["c", "trash", 5, 2, "never"], ["d", "projects", undefined, undefined, undefined],
+    expect(rows.map((row) => [row.title, row.place, row.build?.state])).toEqual([
+      ["a", "projects", "ok"], ["Bee", "archived", "never"], ["c", "trash", "never"], ["d", "projects", undefined],
     ]);
     expect(rows[0]).toMatchObject({ build: { state: "ok", at: 7000 }, target: { venue: "NeurIPS", deadline: "2027-05-01" } });
     expect(rows[1]).not.toHaveProperty("target");
@@ -41,23 +40,25 @@ describe("createProjectLibrary", () => {
     expect(rows[1]?.build).toMatchObject({ state: "earlier", at: 900 });
   });
 
-  it("reads cites with the main file filled into the settings", async () => {
-    await setup().library.list();
-    expect(readProjectCitations).toHaveBeenCalledWith(expect.anything(), A, expect.objectContaining({ id: "a", main: "main.tex" }), expect.anything());
+  it("fills the owner and the last editor of a shared project from its share, and nothing for an unshared one", async () => {
+    const facts = jest.fn(async (shareId: string) => (shareId === "s1" ? { owner: "Grace", modifiedBy: { name: "Grace", self: false } } : undefined));
+    const entries = [
+      readyEntry("/lib/projects/s", { settings: { id: "s", format: "latex", shared: "s1" } }),
+      readyEntry("/lib/projects/u", { settings: { id: "u", format: "latex" } }),
+    ];
+    const rows = await libraryHarness(entries, { readers, shares: { facts } }).library.list();
+    expect(rows[0]).toMatchObject({ shared: true, owner: "Grace", modifiedBy: { name: "Grace", self: false } });
+    expect(rows[1]).not.toHaveProperty("owner");
+    expect(rows[1]).not.toHaveProperty("modifiedBy");
+    expect(facts).toHaveBeenCalledTimes(1);
   });
 
-  it("reuses the cites of a project until its modified time changes", async () => {
-    const { library, data, listeners } = setup();
-    data.lastModified.mockResolvedValue(100);
-    await library.list();
-    library.onDidChange(() => {});
-    listeners.forEach((listener) => listener());
-    await library.list();
-    expect(readProjectCitations).toHaveBeenCalledTimes(3);
-    data.lastModified.mockResolvedValue(200);
-    listeners.forEach((listener) => listener());
-    await library.list();
-    expect(readProjectCitations).toHaveBeenCalledTimes(6);
+  it("still lists a shared project whose share cannot be read", async () => {
+    const facts = jest.fn(async () => { throw new Error("closed"); });
+    const entries = [readyEntry("/lib/projects/s", { settings: { id: "s", format: "latex", shared: "s1" } })];
+    const rows = await libraryHarness(entries, { readers, shares: { facts } }).library.list();
+    expect(rows[0]).toMatchObject({ id: "/lib/projects/s", shared: true });
+    expect(rows[0]).not.toHaveProperty("owner");
   });
 
   it("serves the detail of a project from the core reader with the library papers and the build summary", async () => {

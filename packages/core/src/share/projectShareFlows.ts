@@ -20,6 +20,8 @@ export interface StartShareRequest {
   shareId: string;
   /** The new share's index doc. */
   index: Doc;
+  /** The sharer's LabShelf user name, recorded as the share's owner. */
+  owner?: string | undefined;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface StartShareRequest {
 export async function startShare({ fs, paths, logger }: ProjectReadContext, request: StartShareRequest): Promise<void> {
   const file = paths.join(request.folder, PROJECT_FILE);
   const text = await fs.readText(file);
-  createShareIndexDoc(request.index);
+  createShareIndexDoc(request.index, "project", request.owner);
   // `id` is per user and only `title` is shared, so without one a joiner's copy would get the slug fallback name.
   const parsed = parseProjectFile(text);
   const title = parsed.ok && parsed.settings.title === undefined ? { title: parsed.settings.id } : {};

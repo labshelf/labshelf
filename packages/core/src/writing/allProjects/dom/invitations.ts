@@ -1,10 +1,10 @@
 /**
- * Mounts the Invitations block above the All projects list: the "Receive invitations by email" toggle and, while it is on, the inbox's
- * invitations with Accept and Decline. Hidden while the host offers no project sharing; both apps get it through mountAllProjects.
+ * Mounts the Invitations block above the All projects list: the inbox's pending invitations with Accept and Decline. The block shows only
+ * while there is one; the "Receive invitations by email" switch lives in the Account tab. Both apps get it through mountAllProjects.
  */
 import type { InvitationView, ShareHost } from "../../../share/index.js";
 import { reportFailure, showNoticeDialog } from "../../../share/dom/index.js";
-import { renderCheckboxField, renderElement, showToast } from "../../../ui/dom/index.js";
+import { renderElement, showToast } from "../../../ui/dom/index.js";
 
 export interface InvitationsBlock {
   root: HTMLElement;
@@ -12,13 +12,8 @@ export interface InvitationsBlock {
   dispose(): void;
 }
 
-const TOGGLE_LABEL = "Receive invitations by email";
-let blockCount = 0;
-
 /** The sender as the row names them: name, else email, else the card's fingerprint. */
 const senderOf = (invitation: InvitationView): string => invitation.from.name ?? invitation.from.email ?? invitation.from.fingerprint;
-
-type Checkbox = ReturnType<typeof renderCheckboxField>;
 
 async function acceptOne(sharing: ShareHost, invitation: InvitationView): Promise<void> {
   const result = await sharing.acceptInvitation(invitation.id, new AbortController().signal);
@@ -56,59 +51,39 @@ function renderRow(sharing: ShareHost, busy: Set<string>, invitation: Invitation
     renderElement("span", { class: "ls-invitation-actions" }, accept, decline));
 }
 
-/** Sends the box's new state to the host, then re-reads the setting and the list; the box stays disabled meanwhile. */
-function wireToggle(toggle: Checkbox, sharing: ShareHost, refresh: () => Promise<void>): void {
-  toggle.control.addEventListener("change", () => {
-    const on = toggle.control.checked;
-    toggle.control.disabled = true;
-    void (async () => {
-      try {
-        // The host's refusal (no relay, directory unavailable) reaches the user through reportFailure; the re-read puts the box back.
-        await reportFailure(`turn invitations by email ${on ? "on" : "off"}`, () => sharing.setInvitationsEnabled(on));
-        await refresh();
-      } finally {
-        toggle.control.disabled = false;
-      }
-    })();
-  });
-}
-
 export function mountInvitations(sharing: ShareHost): InvitationsBlock {
-  const toggle = renderCheckboxField({ id: `ls-invitations-toggle-${++blockCount}`, label: TOGGLE_LABEL });
   const list = renderElement("div", { class: "ls-invitations-list", role: "list", "aria-label": "Invitations" });
-  const root = renderElement("section", { class: "ls-invitations", "aria-label": "Invitations" },
-    renderElement("div", { class: "ls-invitations-toggle" }, toggle.element), list);
+  const root = renderElement("section", { class: "ls-invitations", "aria-label": "Invitations" }, list);
+  let offered = false;
+  // The switch lives in the Account tab, so it is read again with each list rather than followed.
   let enabled = false;
   let invitations: InvitationView[] = [];
   // Ids with an accept or decline in flight, so a re-render during the call keeps their buttons disabled.
   const busy = new Set<string>();
   let loaded = false;
 
+  // With no invitation the block takes no room, so the list starts right under the page header as the Library's does.
   const renderList = (): void => {
-    list.replaceChildren(...(enabled ? invitations.map((invitation) => renderRow(sharing, busy, invitation)) : []));
-    list.hidden = list.childElementCount === 0;
+    list.replaceChildren(...(offered && enabled ? invitations.map((invitation) => renderRow(sharing, busy, invitation)) : []));
+    root.hidden = list.childElementCount === 0;
   };
   const readEnabled = (): Promise<void> => reportFailure("read the invitations setting", async () => {
     enabled = await sharing.invitationsEnabled();
-    toggle.control.checked = enabled;
     renderList();
   });
   const readInvitations = (): Promise<void> => reportFailure("read the invitations", async () => {
+    await readEnabled();
     invitations = await sharing.invitations();
     renderList();
   });
-  const refresh = async (): Promise<void> => { await readEnabled(); await readInvitations(); };
-
-  wireToggle(toggle, sharing, refresh);
 
   const follow = (): void => {
-    const offered = sharing.offers().projects;
-    root.hidden = !offered;
-    if (offered && !loaded) { loaded = true; void refresh(); }
+    offered = sharing.offers().projects;
+    renderList();
+    if (offered && !loaded) { loaded = true; void readInvitations(); }
   };
   const stopOffers = sharing.onOffersChange(follow);
-  const stopInvitations = sharing.onInvitationsChange((next) => { invitations = next; renderList(); });
-  renderList();
+  const stopInvitations = sharing.onInvitationsChange((next) => { invitations = next; renderList(); void readEnabled(); });
   follow();
   return { root, dispose() { stopOffers(); stopInvitations(); root.remove(); } };
 }

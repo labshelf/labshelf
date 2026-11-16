@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { posixPathOps } from "../../../../src/path/index";
 import type { PaperRecord } from "../../../../src/model/index";
 import { BIBLIOGRAPHY_HEADER } from "../../../../src/writing/citations/index";
-import { readProjectCitations, readProjectPaneContent } from "../../../../src/writing/allProjects/index";
+import { readProjectPaneContent } from "../../../../src/writing/allProjects/index";
 import type { ProjectBuildReport } from "../../../../src/writing/allProjects/index";
 import type { ProjectSettings } from "../../../../src/writing/project/index";
 import { fakeLogger } from "../../../support/fakeLogger";
@@ -132,16 +132,5 @@ describe("readProjectPaneContent", () => {
     expect(detail.engine).toBe("Typst 0.13.1");
     expect(detail.sources).toEqual(["main.typ"]);
     expect(detail.citations.map((citation) => [citation.key, citation.source])).toEqual([["nobody", "none"], ["vaswani2017", "library"]]);
-  });
-});
-
-describe("readProjectCitations", () => {
-  it("counts the distinct cited keys and those found nowhere", async () => {
-    const { fs, folder, settings } = await latexProject();
-    expect(await readProjectCitations(reads(fs), folder, settings, papers)).toEqual({ cites: 4, unresolved: 1 });
-  });
-
-  it("is zero for a project without a main file", async () => {
-    expect(await readProjectCitations(reads(newFs()), FOLDER, { id: "p", format: "latex" }, papers)).toEqual({ cites: 0, unresolved: 0 });
   });
 });

@@ -2,6 +2,7 @@
 import {
   createBlankTemplate, createListeners, createProjectContent, createProjectLibrary, posixPathOps,
   type ILogger, type LibraryFileSystem, type PaperRecord, type PdfjsLoader, type PdfLoadingTask, type ProjectContentPort, type ProjectEntry, type ProjectLibraryPort,
+  type ProjectShareFactsSource,
 } from "@labshelf/core";
 import { askInputBox, pickQuickEntry } from "@labshelf/core/dom";
 import { loadPdfjs } from "../capture";
@@ -47,6 +48,8 @@ export interface BrowserProjectLibraryDeps {
   listPapers(): Promise<PaperRecord[]>;
   /** Asks the title and format of a blank project; undefined when the user cancels. */
   askBlank(): Promise<{ title: string; format: "latex" | "typst" } | undefined>;
+  /** The owner and last edit of the page's connected shares; the list refreshes when they change. */
+  shares?: Pick<ProjectShareFactsSource, "facts" | "onChange"> | undefined;
 }
 
 export function createBrowserProjectContent({ fs, logger }: Pick<BrowserProjectLibraryDeps, "fs" | "logger">): ProjectContentPort {
@@ -97,8 +100,12 @@ export function createBrowserProjectLibrary(deps: BrowserProjectLibraryDeps): Pr
       newKinds: () => ["blank"],
       openLabel: () => "Open",
       isOpen: (entry) => session.current()?.folder === entry.folder,
-      onChange: (listener) => listeners.add(listener),
+      onChange: (listener) => {
+        const stops = [listeners.add(listener), deps.shares?.onChange(listener)];
+        return () => stops.forEach((stop) => stop?.());
+      },
     },
+    shares: deps.shares,
   });
   void reload().catch((error: unknown) => logger.error("writing.project", error, { action: "listProjects" }));
   return library;
@@ -123,6 +130,7 @@ export interface PageProjectLibraryDeps {
   logger: ILogger;
   workspace: Pick<Workspace, "openTab">;
   session: Pick<ProjectSession, "openProject" | "current">;
+  shares?: BrowserProjectLibraryDeps["shares"];
 }
 
 export function createPageProjectLibrary(deps: PageProjectLibraryDeps): ProjectLibraryPort {

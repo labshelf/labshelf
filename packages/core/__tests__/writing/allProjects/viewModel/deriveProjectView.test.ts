@@ -29,12 +29,13 @@ describe("deriveProjectView", () => {
     expect(ids(deriveProjectView(titles, { ...DEFAULT_PROJECT_VIEW, sort: { key: "title", dir: "asc" } })).flat()).toEqual(["p2", "p10"]);
   });
 
-  it("sorts by cites like other numbers: missing last in both directions, ties by title", () => {
-    const rows = [row("a", { cites: 2 }), row("b"), row("c", { cites: 9 }), row("d", { cites: 2 }), row("e", { cites: 0 })];
-    const sorted = (dir: "asc" | "desc") => ids(deriveProjectView(rows, { ...DEFAULT_PROJECT_VIEW, sort: { key: "cites", dir } })).flat();
-    expect(sorted("desc")).toEqual(["c", "a", "d", "e", "b"]);
-    expect(sorted("asc")).toEqual(["e", "a", "d", "c", "b"]);
-    expect(deriveFirstProjectSortDir("cites")).toBe("desc");
+  it("sorts by owner with your own projects first ascending, ties by title in both directions", () => {
+    const rows = [row("a", { owner: "Zoe" }), row("b"), row("c", { owner: "Ana" }), row("d", { owner: "Ana" }), row("e")];
+    const sorted = (dir: "asc" | "desc") => ids(deriveProjectView(rows, { ...DEFAULT_PROJECT_VIEW, sort: { key: "owner", dir } })).flat();
+    expect(sorted("asc")).toEqual(["b", "e", "c", "d", "a"]);
+    expect(sorted("desc")).toEqual(["a", "c", "d", "b", "e"]);
+    expect(deriveFirstProjectSortDir("owner")).toBe("asc");
+    expect(deriveFirstProjectSortDir("modified")).toBe("desc");
   });
 
   it("puts top-level rows first, then one group per folder by path", () => {

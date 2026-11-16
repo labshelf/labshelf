@@ -17,9 +17,13 @@ export type ShareIndexDocKindResult =
 
 const shareMap = (doc: Doc): YMap<unknown> => doc.getMap("share");
 
-export function createShareIndexDoc(doc: Doc, kind: ShareKind = "project"): void {
+/** `owner` is the sharer's LabShelf user name, written only when the index names none yet. */
+export function createShareIndexDoc(doc: Doc, kind: ShareKind = "project", owner?: string): void {
   watchWrittenVersions(doc);
-  shareMap(doc).set("kind", kind);
+  doc.transact(() => {
+    shareMap(doc).set("kind", kind);
+    if (owner && !shareMap(doc).has("owner")) { shareMap(doc).set("owner", owner); }
+  });
 }
 
 /** The kind of share the index belongs to; a kind from a later version is an error the caller shows, not a project or Space. */
