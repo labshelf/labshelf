@@ -1,0 +1,84 @@
+schema: session/v1
+id: "2"
+goal: "The two mountNoteFile hosts with a runner carry Variables to the note (D12): the browser through the helper, VS Code desktop through the notes editor."
+depends_on: ["1"]
+owns:
+  - documents/plans/note-tools/
+  - packages/core/src/helper/
+  - packages/core/__tests__/helper/
+  - packages/browser/src/helper/
+  - packages/browser/src/libraryUi/editorArea/noteFileTab.ts
+  - packages/browser/__tests__/
+  - packages/vscode/src/activation/
+  - packages/vscode/src/writing/notesEditor/
+  - packages/vscode/__tests__/
+  - documents/contracts/helper.md
+status: pending
+packages:
+  - id: "2.1"
+    plan: note-tools
+    sha: 3e916d599
+    goal: "The helper answers listVariables {noteKey, language} with variablesResult from runner.variables, in its ordered queue; the helper client and the browser cell ports expose variables(noteKey, language); the browser note tab passes cells.variables to mountNoteFile; when the helper is not connected the browser port answers {state:'none'} without connecting."
+    level: contract
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: packages/core/src/helper/helperMessages.ts, lines: "70-100", why: "ToHelperMessage listVariables {noteKey, language} (beside restartCell / evalMath 83-84) and a FromHelper variablesResult reply envelope (see mathResult)"}
+      - {path: packages/core/src/helper/parseHelperMessage.ts, lines: "100-130", why: "body parser for listVariables (readNoteKey + a language check with isCellLanguage); reply reader beside readMathResult (packages/core/src/helper/evalMath.ts)"}
+      - {path: packages/core/src/helper/node/runHelperHost.ts, lines: "122-165", why: "a listVariables handler like createEvalMath (146-160): if runner.variables is missing answer {state:'none'}; no cwd needed (key is noteKey + language)"}
+      - {path: packages/core/src/helper/node/helperHandlers.ts, lines: "60-80", why: "register the handler; it must NOT be in UNQUEUED (73) so it stays behind queued runs"}
+      - {path: packages/core/src/helper/helperClient.ts, lines: "215-250", why: "listVariables(noteKey, language, signal?) using socket.request like evalMath (227-); add to ILatexHelper in packages/core/src/helper/helperPaths.ts (155-157)"}
+      - {path: packages/core/src/helper/helperMessages.ts, lines: "1-400", why: "bump it (contract helper.md#version)"}
+      - {path: packages/browser/src/helper/cellPorts.ts, lines: "14-70", why: "BrowserCellPorts.variables and createHelperCellRunner.variables; when the helper is not connected (do not call ready() / connect) answer {state:'none'}"}
+      - {path: packages/browser/src/libraryUi/editorArea/noteFileTab.ts, lines: "54-116", why: "cells.variables = (language) => ports.variables(noteKey, language) next to runMath (106-110)"}
+      - {path: documents/contracts/helper.md, lines: "30-40", why: "#messages: listVariables / variablesResult; #version bump"}
+      - {path: packages/core/__tests__/helper/helperCells.test.ts, lines: "1-80", why: "listVariables handler: with a fake runner, answers its result; without runner.variables answers none; parse rejects a bad language"}
+      - {path: packages/browser/__tests__/libraryUi/editorArea/noteFileTab.test.ts, lines: "1-80", why: "cells.variables reaches the port with the note key"}
+    read:
+      - {path: packages/core/src/qmd/compute/cellRunner.ts, lines: "1-60", why: "VariablesResult / CellVariable types and ICellRunner.variables? from session 1"}
+      - {path: packages/core/src/qmd/dom/mountNoteFile.ts, lines: "20-30", why: "NoteFileCells.variables?(language)"}
+      - {path: packages/core/__tests__/helper/evalMath.test.ts, lines: "1-80", why: "test pattern for a helper request/reply"}
+    decided:
+      - "Message names listVariables (to helper) and variablesResult (reply); body {noteKey: string, language: CellLanguage}; reply value is a VariablesResult validated on read (a bad reply becomes {state:'failed', error})."
+      - "Queued, not UNQUEUED."
+      - "The browser port never connects or launches the helper for a listing."
+      - "Testing policy: failing tests first; run only typecheck core, typecheck browser and the listed tests."
+    acceptance:
+      - {id: "2.1a", check: "the helper answers listVariables with the runner's VariablesResult, and {state:'none'} when the runner lacks variables"}
+      - {id: "2.1b", check: "the browser note tab's cells.variables calls the helper with the note key and language; with no helper connection it resolves {state:'none'}"}
+      - {id: A5, check: "(browser half of A5)"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core -- packages/core/__tests__/helper/helperCells.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+      - node scripts/agents/run.mjs typecheck browser
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/libraryUi/editorArea/noteFileTab.test.ts
+  - id: "2.2"
+    plan: note-tools
+    sha: 3e916d599
+    goal: "VS Code desktop's CellHosts gains variables over the node runner, and the notes editor webview's cells.variables reaches it through a 'variables' request method."
+    level: contract
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: packages/vscode/src/activation/extensionPlatform.ts, lines: "1-400", why: "CellHosts gains optional variables?(noteKey, language): Promise<VariablesResult>"}
+      - {path: packages/vscode/src/activation/node/desktopPlatform.ts, lines: "170-210", why: "createCellHosts returns variables: (noteKey, language) => runner.variables?.(noteKey, language) ?? Promise.resolve({state:'none'})"}
+      - {path: packages/vscode/src/writing/notesEditor/protocol.ts, lines: "10-30", why: "request method 'variables' with params {language}; response value VariablesResult added to the union"}
+      - {path: packages/vscode/src/writing/notesEditor/provider.ts, lines: "15-110", why: "the `cells` option type (22) gains variables; receive dispatch (85-100) answers method 'variables' with cells.variables(noteKey, language), {state:'none'} when absent; validate language with isCellLanguage"}
+      - {path: packages/vscode/src/writing/notesEditor/webview/notesEditorEntry.ts, lines: "55-80", why: "cells.variables = (language) => request<VariablesResult>({type:'request', method:'variables', params:{language}}) next to runMath (68); only when the host said it can run cells (same condition as runCell)"}
+      - {path: packages/vscode/__tests__/, lines: "1-400", why: "a 'variables' request is answered from cells.variables; a bad language is rejected"}
+    read:
+      - {path: packages/core/src/qmd/compute/cellRunner.ts, lines: "1-60", why: "VariablesResult and ICellRunner.variables? from session 1"}
+      - {path: packages/core/src/qmd/dom/mountNoteFile.ts, lines: "20-30", why: "NoteFileCells.variables?(language)"}
+    decided:
+      - "Method name 'variables', params {language}; the note key is the provider's own (as for runCell)."
+      - "Web VS Code (no node runner) gets no variables: the webview leaves cells.variables undefined there."
+      - "Testing policy: failing tests first where a test file for the provider exists; run only typecheck vscode and the tests you touch."
+    acceptance:
+      - {id: "2.2a", check: "the notes editor provider answers a 'variables' request with the desktop runner's result for its note key"}
+      - {id: "2.2b", check: "the webview passes cells.variables to mountNoteFile when it can run cells"}
+      - {id: A5, check: "(VS Code half of A5)"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs typecheck vscode
+    commands:
+      - node scripts/agents/run.mjs typecheck vscode

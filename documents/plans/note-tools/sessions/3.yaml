@@ -1,0 +1,139 @@
+schema: session/v1
+id: "3"
+goal: "The Tools sidebar: the editor handle seams (D7), the column with its tabs in mountNoteFile, the slim bar (D2), the Run, Outline and Insert tabs, then the Cell and Variables tabs."
+depends_on: ["1"]
+owns:
+  - documents/plans/note-tools/
+  - packages/core/src/qmd/dom/
+  - packages/core/src/qmd/noteViewState.ts
+  - packages/core/__tests__/qmd/
+  - packages/core/src/ui/icons/
+  - packages/core/__tests__/reader/dom/
+  - packages/core/__tests__/spaces/dom/
+status: pending
+packages:
+  - id: "3.1"
+    plan: note-tools
+    sha: 3e916d599
+    goal: "QmdEditorHandle gains currentBlock(), onToolsChange(listener), problems(), insertItems() and blockActions() exactly as plan D7, in a new module qmd/dom/editorTools.ts spread into the handle."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/core/src/qmd/dom/editorTools.ts, lines: "1-400", why: "toolMembers(session) returning the five members; types BlockInfo, ProblemEntry, InsertItem exported"}
+      - {path: packages/core/src/qmd/dom/qmdEditor.ts, lines: "1-400", why: "QmdEditorHandle (line 49) gains the members; spread toolMembers next to foldMembers / insertMembers (~317). The file is 385/400 lines: add at most the spread and the interface members; if that does not fit, move a cohesive part out first"}
+      - {path: packages/core/src/qmd/dom/currentBlock.ts, lines: "40-89", why: "export a currentBlockPos(state): number | null = nestedFocusOf(state) ?? blockAtSelection(state) (blockAtSelection is private today)"}
+      - {path: packages/core/src/qmd/dom/index.ts, lines: "1-40", why: "export the new types"}
+      - {path: packages/core/__tests__/qmd/dom/editorTools.test.ts, lines: "1-400", why: "tests for each member on a real editor (see qmdEditor.test.ts for mounting)"}
+    read:
+      - {path: packages/core/src/qmd/dom/currentBlock.ts, lines: "1-89", why: "plugin key qmdCurrentBlock, nestedFocusOf, blockAtSelection; decoration only in Advanced"}
+      - {path: packages/core/src/qmd/dom/problemNav.ts, lines: "1-73", why: "outputProblem(view, pos) per top-level output (DOM classes); trackEditorRoot"}
+      - {path: packages/core/src/qmd/dom/noteOutline.ts, lines: "30-110", why: "outlineOf: cell labels and badges; OUTLINE_CHANGE_EVENT 'qmd-outline-change' fired from the root when the doc or an output class changes (bindViewStateAndOutline ~171)"}
+      - {path: packages/core/src/qmd/dom/qmdControls.ts, lines: "33-66", why: "insertPanel: the insert items {label, icon, hint, disabled, run} and their groups; reuse it, do not copy the list"}
+      - {path: packages/core/src/qmd/dom/insertBlock.ts, lines: "20-92", why: "insertBlock: what happens with the caret inside a cell (nested CodeMirror): insert after that cell"}
+      - {path: packages/core/src/qmd/dom/cellMenu.ts, lines: "30-80", why: "cellMenuEntries(view, getPos, noteActions) for a cell's actions"}
+      - {path: packages/core/src/qmd/dom/cellRunStatus.ts, lines: "120-150", why: "CELL_RAN_EVENT 'qmd-cell-ran' (and the end/queued events) dispatched on the cell's DOM with CellRunInfo; check they bubble to the editor root, else listen in capture"}
+      - {path: packages/core/src/qmd/dom/cellLine.ts, lines: "150-170", why: "positionLabel(view, pos) fallback label; readCellLabel(options)"}
+    decided:
+      - "currentBlock() reads currentBlockPos(view.state) in both Advanced modes; kind from the node type (code cell -> 'cell'; heading; paragraph; bullet/ordered list -> 'list'; display math -> 'equation'; figure/image -> 'figure'; table -> 'table'; drawing -> 'drawing'; output -> 'output'; else 'other'); label: a cell's label or positionLabel, a heading's text, an equation's label or 'Equation', a figure's caption or label, else the first 40 characters of text; language for a cell is its fence language; lastRun from the latest run event seen for that cell key since mount (state, durationMs, at = Date.now()); problem = outputProblem of the cell's following output."
+      - "onToolsChange(listener) returns an unsubscribe; it coalesces to at most one call per animation frame (requestAnimationFrame, with a setTimeout fallback in jsdom) and fires on selection changes, nested CodeMirror focus changes, doc changes, run events and OUTLINE_CHANGE_EVENT."
+      - "problems() walks the doc's top-level outputs with outputProblem, label = the owning cell's label; in Source mode returns []."
+      - "insertItems() returns insertPanel's items bound to this view at its current selection, each with a group name; run() focuses the view first so the insert lands at the caret; read-only or destroyed editor -> []."
+      - "blockActions(): for a cell, a 'Run' entry (runs that cell like its own Run button) followed by cellMenuEntries; for a heading 'Run section' if the heading menu has it, else []; every entry is a MenuEntry {label, hint?, disabled?, onSelect}."
+      - "No change to codeCellView.ts (395/400): read what is needed from node attrs and events, never from the private view."
+      - "Testing policy: failing tests first; run only typecheck core and editorTools.test.ts, qmdEditor.test.ts, currentBlock.test.ts."
+    acceptance:
+      - {id: "3.1a", check: "currentBlock follows the caret (paragraph, heading, cell including a caret inside the cell's code) with Advanced off and on"}
+      - {id: "3.1b", check: "onToolsChange fires once after a selection move and after a run event, and not after unsubscribe"}
+      - {id: "3.1c", check: "problems lists an error output and an out-of-date output with their cell labels"}
+      - {id: "3.1d", check: "an insertItems item inserts its block after the caret's block; blockActions for a cell starts with Run and includes Run below"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core -- packages/core/__tests__/qmd/dom/editorTools.test.ts packages/core/__tests__/qmd/dom/qmdEditor.test.ts packages/core/__tests__/qmd/dom/currentBlock.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "3.2"
+    plan: note-tools
+    sha: 3e916d599
+    goal: "mountNoteFile shows the Tools column (D4) toggled from the bar, with tabs Run, Outline and Insert working and Cell and Variables as placeholders filled by 3.3; the bar slims to Run all, Advanced, Tools and ⋯ in every host (D2); open, tab and width are saved (D5); the sidebar acts on the last focused editor (D6)."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["3.1"]
+    edit:
+      - {path: packages/core/src/qmd/dom/noteTools/noteTools.ts, lines: "1-400", why: "mountNoteTools(container, {editors(), runs, flush, restart(language), canRun(), variables?}) -> {el, isOpen, toggle, open(tab?), tab, refresh, destroy}; column, resizer, tabs (mountPageTabs from the widgets barrel), active editor tracking, the view-state fields"}
+      - {path: packages/core/src/qmd/dom/noteTools/runTab.ts, lines: "1-400", why: "D8"}
+      - {path: packages/core/src/qmd/dom/noteTools/outlineTab.ts, lines: "1-400", why: "D9 outline part: Collapse all, Expand all, renderNoteOutline"}
+      - {path: packages/core/src/qmd/dom/noteTools/insertTab.ts, lines: "1-400", why: "D9 insert part"}
+      - {path: packages/core/src/qmd/dom/noteTools/noteTools.css, lines: "1-400", why: "column card, resizer, tabs, lists; --ls-* tokens only; import it where qmd-note-ui.css is imported"}
+      - {path: packages/core/src/qmd/dom/noteBar.ts, lines: "1-227", why: "remove renderTools / the Advanced header buttons (115-148, setAdvanced 193-200 keeps only the switch state); add an optional `tools` option {isOpen(), toggle(), openOutline()} that adds the Tools toggle button (aria-pressed, glyph + word) and makes the menu's Outline item call openOutline (checked when the Outline tab is shown) instead of the panel; without `tools` the Outline panel stays as today"}
+      - {path: packages/core/src/qmd/dom/mountNoteFile.ts, lines: "1-400", why: "root: bar, then a row div.qmd-note-file-body holding the items list and the tools column; showBar passes `tools` to mountNoteBar; mount the tools after the bar; destroy both. File is 362/400 lines: keep the additions small, put the wiring in noteTools/"}
+      - {path: packages/core/src/qmd/noteViewState.ts, lines: "1-22", why: "tools, toolsTab, toolsWidth fields and their normaliser (D5)"}
+      - {path: packages/core/src/qmd/dom/foldPlugin.ts, lines: "275-315", why: "the saver (306) writes the new fields; load applies them; follow how `outline` is kept in WeakMaps outside the plugin, and give the handle toolsState()/setToolsState() if needed (through editorTools.ts or foldMembers, not growing qmdEditor.ts past 400)"}
+      - {path: packages/core/__tests__/qmd/dom/noteBar.test.ts, lines: "1-400", why: "update for the slim bar: no header buttons; Tools toggle only with `tools`; menu Outline opens the Outline tab with tools"}
+      - {path: packages/core/__tests__/qmd/dom/noteTools.test.ts, lines: "1-400", why: "tabs, Run tab (buttons, sessions rows, problems + reveal), Outline tab, Insert tab inserting at the last focused editor, view state round trip, resizer width clamp"}
+      - {path: packages/core/__tests__/qmd/dom/mountNoteFile.test.ts, lines: "1-400", why: "bar has Run all, Advanced, Tools, ⋯; Tools opens the column in both modes"}
+    read:
+      - {path: packages/core/src/writing/dom/sourceEditor/sourceNotesPanel.ts, lines: "1-400", why: "the resizable card-column precedent (widths, resizer, classes); copy the pattern, do not import it (that file has uncommitted edits by the user: never edit it)"}
+      - {path: packages/core/src/ui/dom/widgets/page.ts, lines: "25-60", why: "mountPageTabs(panel, {label, tabs, selected, onSelect}) -> {el, select}"}
+      - {path: packages/core/src/qmd/dom/noteOutline.ts, lines: "30-182", why: "renderNoteOutline(host, editors) with destroy(); BADGES for problem wording and icons"}
+      - {path: packages/core/src/qmd/noteRuns.ts, lines: "1-110", why: "createNoteRuns: run(scope), stop(), running; mountNoteBar returns `runs`"}
+      - {path: packages/core/src/qmd/dom/editorTools.ts, lines: "1-400", why: "the handle members from 3.1"}
+      - {path: packages/core/src/qmd/dom/problemNav.ts, lines: "1-73", why: "jumpFromMenu / revealProblem and the F8 shortcut labels"}
+    decided:
+      - "Bar in every host: Run all, Advanced switch, Tools toggle (only with the tools option), ⋯ menu with all actions as today. Reader and Spaces hosts are not edited; their tests are updated only where they asserted the removed header buttons."
+      - "Tabs ids run, outline, insert, cell, variables; Variables shows only when the host passed cells.variables; Cell and Variables render an empty panel with their title in this package (3.3 fills them)."
+      - "Sessions rows: languages from the cells of every editor's notebook(); state Running while the note's runs are running a cell of that language, else blank (3.3 adds Ready / Not started from the variables probe); Restart calls restart(language) and is disabled with the bar's NO_RUNNER_TITLE when !canRun()."
+      - "Width: default 300, min 220, the note column keeps at least 320; double-click on the resizer resets; saved in toolsWidth."
+      - "The column is position: sticky; top: 0; max-height: 100vh (or the host scroll container's height); its body scrolls."
+      - "Every sidebar button that acts on the caret uses mousedown preventDefault; the active editor is the last one whose root received focusin, else the first."
+      - "Glyph + word for every state; no colour alone; English strings."
+      - "Testing policy: failing tests first; run only typecheck core and the listed tests plus reader/dom/notesTab.test.ts and spaces/dom/mountSpace.test.ts."
+    acceptance:
+      - {id: "3.2a", check: "mountNoteFile's bar has Run all, Advanced, Tools and ⋯ only; reader and Spaces bars have Run all, Advanced and ⋯"}
+      - {id: "3.2b", check: "Tools opens the column with Advanced on and off; the tab, open state and width are saved and restored through the view-state port"}
+      - {id: "3.2c", check: "Run tab: Run all, Restart and run all, Stop, a row per language with Restart, the problems of every editor, clicking one reveals it"}
+      - {id: "3.2d", check: "Outline tab lists headings and cells and its Collapse all / Expand all act on every editor; menu Outline opens this tab"}
+      - {id: "3.2e", check: "Insert tab: clicking Equation inserts after the caret's block of the last focused editor"}
+      - {id: A3, check: "Run tab"}
+      - {id: A1, check: "(minus Cell and Variables content)"}
+      - {id: A2, check: "reader and Spaces bars"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core -- packages/core/__tests__/qmd/dom/noteTools.test.ts packages/core/__tests__/qmd/dom/noteBar.test.ts packages/core/__tests__/qmd/dom/mountNoteFile.test.ts packages/core/__tests__/reader/dom/notesTab.test.ts packages/core/__tests__/spaces/dom/mountSpace.test.ts packages/core/__tests__/qmd/dom/foldViewState.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "3.3"
+    plan: note-tools
+    sha: 3e916d599
+    goal: "The Cell tab shows the active editor's caret block and its actions (D9); the Variables tab lists the session variables per language (D13); the Run tab's session rows show Ready / Not started from the variables probe (D8)."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["3.2"]
+    edit:
+      - {path: packages/core/src/qmd/dom/noteTools/cellTab.ts, lines: "1-400", why: "D9 cell part: title (kind + label), language, last run text ('Ran 0.4 s · 2 min ago' using the existing run time formatter from cellRunStatus/cellLine), 'Error', 'Not run', problem with the BADGES wording, blockActions() as buttons (mousedown preventDefault), empty state; re-render on the active editor's onToolsChange and on active editor change"}
+      - {path: packages/core/src/qmd/dom/noteTools/variablesTab.ts, lines: "1-400", why: "D13"}
+      - {path: packages/core/src/qmd/dom/noteTools/noteTools.ts, lines: "1-400", why: "plug the two tabs in; refresh triggers (tab shown, run end, restart)"}
+      - {path: packages/core/src/qmd/dom/noteTools/runTab.ts, lines: "1-400", why: "session state from the probe"}
+      - {path: packages/core/src/qmd/dom/noteTools/noteTools.css, lines: "1-400", why: "table styles"}
+      - {path: packages/core/__tests__/qmd/dom/noteTools.test.ts, lines: "1-400", why: "Cell tab follows the caret and runs its actions; Variables tab states (listing, none wording, ok table, failed, truncated, empty), language picker, refresh after a run end and not while hidden; Run tab Ready / Not started"}
+    read:
+      - {path: packages/core/src/qmd/compute/cellRunner.ts, lines: "1-60", why: "VariablesResult, CellVariable"}
+      - {path: packages/core/src/qmd/dom/editorTools.ts, lines: "1-400", why: "currentBlock, onToolsChange, blockActions"}
+      - {path: packages/core/src/qmd/dom/cellRunStatus.ts, lines: "1-150", why: "the run time formatter and the run end event"}
+    decided:
+      - "Variables fetch only while the sidebar is open on the Variables tab, or (for the Run tab session rows) when the Run tab is shown; triggers: tab shown, any run of the note ends, restart, Refresh button; a request in flight is not duplicated (the latest wins)."
+      - "Language picker: the note's runnable languages (python, r, mathematica) in order of first use, shown only when there are two or more; the choice is not saved."
+      - "Wording exactly: 'Listing…', 'No running <Language> session. Run a cell to see its variables.', 'No variables', 'Showing the first 200', failed shows 'Could not list variables: <error>'."
+      - "Table columns Name, Type, Value; Value is the summary; long text ellipsised with the full text in title."
+      - "Run tab session state: Running (in flight) > Ready (probe ok) > Not started (probe none); no probe without the port."
+      - "Testing policy: failing tests first; run only typecheck core and noteTools.test.ts, mountNoteFile.test.ts."
+    acceptance:
+      - {id: "3.3a", check: "Cell tab shows the caret's cell (label, language, last run) and its Run runs it; moving the caret to a heading updates the tab"}
+      - {id: "3.3b", check: "Variables tab renders the table from an ok result, the none wording, the failed text and the truncated line; it refetches after a run ends only while shown"}
+      - {id: "3.3c", check: "Run tab session rows say Ready / Not started from the probe"}
+      - {id: A1, check: "(Cell and Variables content)"}
+      - {id: A4, check: "(Cell half)"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core -- packages/core/__tests__/qmd/dom/noteTools.test.ts packages/core/__tests__/qmd/dom/mountNoteFile.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
