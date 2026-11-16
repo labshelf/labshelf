@@ -4,7 +4,7 @@ import type { AnnotationColor } from "../../model/index.js";
 import { AnnotationColorPicker, renderReaderIconButton, isPopoverOpen, onPopoverToggle, buildMenu, updatePopoverOpen, type MenuItem } from "./elements.js";
 import { renderIcon } from "../../ui/index.js";
 import { openQuoteMenu } from "./selectionBubble.js";
-import { findElement, renderElement } from "../../ui/dom/index.js";
+import { attachHoverCard, findElement, renderElement } from "../../ui/dom/index.js";
 import { formatZoomLabel } from "../viewNavigation.js";
 import type { ReaderContext } from "./readerSession.js";
 import { DOCUMENT_REPLACED } from "./pdfLoader.js";
@@ -35,11 +35,18 @@ export interface ToolbarActions {
   copyCitation?(): void;
 }
 
+/** A toolbar icon button whose name (and shortcut, when it has one) shows in a hover card, as in the editor's header. */
+function renderToolbarButton(icon: Parameters<typeof renderIcon>[0], label: string, shortcut?: string): HTMLButtonElement {
+  const button = renderReaderIconButton(renderIcon(icon), shortcut ? `${label} (${shortcut})` : label);
+  attachHoverCard(button, () => ({ label, ...(shortcut && { description: shortcut }) }));
+  return button;
+}
+
 /** The annotation tools (highlight, underline, note), each registered in `tools`, followed by the `rest` of the group. */
 function renderToolGroup(actions: ToolbarActions, tools: Map<string, HTMLButtonElement>, rest: HTMLElement[]): HTMLElement {
   const group = renderElement("div", { class: "rd-toolbar-group rd-toolbar-tools", role: "group", "aria-label": "Annotations" });
   for (const [tool, label, icon] of [["highlight", "Highlight", "highlighter"], ["underline", "Underline", "underline"], ["note", "Add note", "note"]] as const) {
-    const button = renderReaderIconButton(renderIcon(icon), label);
+    const button = renderToolbarButton(icon, label);
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => actions.selectTool(tool));
     tools.set(tool, button);
@@ -55,13 +62,13 @@ export interface ToolbarConsult { choose(): void; windows: FloatingWindows }
 
 /** The group at the toolbar's end: Consult and its chips (hidden until setConsult), Find, Cite when the host offers it, Appearance, the shortcuts and the details toggle. */
 function renderEndGroup(mod: string, actions: ToolbarActions, detailsBtn: HTMLButtonElement, consult: HTMLElement[]): HTMLElement {
-  const findBtn = renderReaderIconButton(renderIcon("search"), `Find (${mod}+F)`);
-  const appearanceBtn = renderReaderIconButton(renderIcon("text-size"), "Appearance");
-  const helpBtn = renderReaderIconButton(renderIcon("help"), "Keyboard shortcuts (?)");
+  const findBtn = renderToolbarButton("search", "Find", `${mod}+F`);
+  const appearanceBtn = renderToolbarButton("text-size", "Appearance");
+  const helpBtn = renderToolbarButton("help", "Keyboard shortcuts", "?");
   findBtn.addEventListener("click", actions.openFind);
   appearanceBtn.addEventListener("click", () => actions.openAppearance(appearanceBtn));
   helpBtn.addEventListener("click", actions.openCheatsheet);
-  const citeBtn = actions.citeInProject && renderReaderIconButton(renderIcon("quote"), "Cite…");
+  const citeBtn = actions.citeInProject && renderToolbarButton("quote", "Cite…");
   const { citeInProject, copyCitation } = actions;
   if (citeBtn && citeInProject) {
     citeBtn.addEventListener("click", () => openQuoteMenu(citeBtn, { label: "Copy citation", icon: "copy", run: () => copyCitation?.() }, citeInProject, "below"));
@@ -98,17 +105,17 @@ export class Toolbar {
     this.autoHide = autoHide;
     const mod = isMac ? "Cmd" : "Ctrl";
     const alt = isMac ? "Option" : "Alt";
-    this.sidebarBtn = renderReaderIconButton(renderIcon("panel-left"), "Toggle sidebar (F4)");
-    this.previousBtn = renderReaderIconButton(renderIcon("chevron-up"), "Previous page");
-    this.nextBtn = renderReaderIconButton(renderIcon("chevron-down"), "Next page");
-    this.boxBtn = renderReaderIconButton(renderIcon("text-box"), `Text box (${mod}+${alt}+B)`);
+    this.sidebarBtn = renderToolbarButton("panel-left", "Toggle sidebar", "F4");
+    this.previousBtn = renderToolbarButton("chevron-up", "Previous page");
+    this.nextBtn = renderToolbarButton("chevron-down", "Next page");
+    this.boxBtn = renderToolbarButton("text-box", "Text box", `${mod}+${alt}+B`);
     this.boxBtn.setAttribute("aria-pressed", "false");
-    this.equationBtn = renderReaderIconButton(renderIcon("sigma"), `Extract equation (${mod}+${alt}+E)`);
+    this.equationBtn = renderToolbarButton("sigma", "Extract equation", `${mod}+${alt}+E`);
     this.equationBtn.setAttribute("aria-pressed", "false");
-    this.detailsBtn = renderReaderIconButton(renderIcon("panel-right"), "Toggle LabShelf Details");
+    this.detailsBtn = renderToolbarButton("panel-right", "Toggle LabShelf Details");
     this.detailsBtn.addEventListener("click", actions.toggleDetails);
     this.colorPicker = new AnnotationColorPicker(actions.selectColor);
-    this.consultBtn = renderReaderIconButton(renderIcon("book"), "Consult");
+    this.consultBtn = renderToolbarButton("book", "Consult");
     this.consultBtn.hidden = true;
     this.consultBtn.addEventListener("click", () => this.consult?.value.choose());
     this.consultChips = renderElement("div", { class: "rd-toolbar-consult-chips" });

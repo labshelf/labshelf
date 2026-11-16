@@ -15,7 +15,7 @@ import { LibraryRootController } from "./libraryRootController.js";
 import { registerLibraryCommands } from "./registerLibraryCommands.js";
 import { registerLibrarySidebar } from "./registerLibrarySidebar.js";
 import { registerPanelCommands, type PanelCommandsDeps } from "./registerPanelCommands.js";
-import { registerSettingsMenu } from "./registerSettingsMenu.js";
+import { registerSettingsTab } from "./settingsPanel.js";
 import { registerWritingView } from "./registerWritingView.js";
 import { registerProjectNoteCommands } from "../writing/projects/index.js";
 import { registerNoteLens } from "../writing/citations/index.js";
@@ -62,7 +62,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   });
   refreshLibraryViews = refreshViews;
 
-  registerSettingsMenu(context, controller);
+  registerSettingsTab(context, controller);
 
   registerPanelCommands({
     ...cells,
