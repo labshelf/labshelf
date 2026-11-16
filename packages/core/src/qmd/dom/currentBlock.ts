@@ -48,6 +48,21 @@ export function nestedFocusOf(state: EditorState): number | null {
   return current?.focused ? current.nested : null;
 }
 
+/** The start of the top-level block the caret is in: the block whose nested editor has the focus, else the one holding the selection's head; null in an empty document. */
+export function currentBlockPos(state: EditorState): number | null {
+  return nestedFocusOf(state) ?? blockAtSelection(state);
+}
+
+const watchers = new WeakMap<EditorView, Set<() => void>>();
+
+/** Calls `listener` after every update of `view` that changes its document, its selection or the block whose nested editor has the focus; @returns what stops it. */
+export function watchCurrentBlock(view: EditorView, listener: () => void): () => void {
+  const set = watchers.get(view) ?? new Set<() => void>();
+  watchers.set(view, set);
+  set.add(listener);
+  return () => { set.delete(listener); };
+}
+
 export function currentBlockPlugin(): Plugin<Current> {
   return new Plugin<Current>({
     key,
@@ -79,7 +94,12 @@ export function currentBlockPlugin(): Plugin<Current> {
       view.dom.addEventListener("focusin", onFocusIn);
       view.dom.addEventListener("focusout", onFocusOut);
       return {
+        update(updated, prev) {
+          const { state } = updated;
+          if (prev.doc !== state.doc || !prev.selection.eq(state.selection) || key.getState(prev) !== key.getState(state)) for (const listener of watchers.get(updated) ?? []) listener();
+        },
         destroy() {
+          watchers.delete(view);
           view.dom.removeEventListener("focusin", onFocusIn);
           view.dom.removeEventListener("focusout", onFocusOut);
         },

@@ -3,13 +3,13 @@
 
 import type { DeckPageMap, LocatedProblem, TexInstallKind } from "../latex/index.js";
 import type { CellLanguage, CellResult, CellStatus } from "../qmd/compute/index.js";
-import type { MathOp, MathResult } from "../qmd/compute/index.js";
+import type { MathOp, MathResult, VariablesResult } from "../qmd/compute/index.js";
 import type { CellParamValue } from "../qmd/item/index.js";
 import type { HostToGallery, PublishDraft, PublishFromHost } from "../templates/index.js";
 import type { LatexEngine } from "../writing/project/index.js";
 
 export const HELPER_HOST_NAME = "dev.labshelf.helper";
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 // The helper program's version, kept beside the program so every app that bundles it reports the same one.
 export const HELPER_VERSION = "0.6.0";
 
@@ -82,6 +82,7 @@ export type ToHelperMessage =
   | Envelope<"cancelCell"> & { requestId: string }
   | Envelope<"restartCell"> & { noteKey: string; language: CellLanguage }
   | Envelope<"evalMath"> & { noteKey: string; cwd: string; op: MathOp; tex: string }
+  | Envelope<"listVariables"> & { noteKey: string; language: CellLanguage }
   | Envelope<"printPdf"> & { size: string }
   | Envelope<"cancelPrint"> & { requestId: string }
   | Envelope<"ocr"> & { bytes: number }
@@ -107,6 +108,7 @@ export type ToPageMessage =
   | Envelope<"pages"> & { pdfSha256: string; pageCount: number; changed: ChangedPage[] }
   | Envelope<"cellResult"> & { status: CellStatus; language: CellLanguage; restarted?: boolean; latex?: string; text?: string; error?: string; controls?: NonNullable<CellResult["controls"]>; plot?: string; warnings?: string[]; durationMs: number }
   | Envelope<"mathResult"> & { result: MathResult }
+  | Envelope<"variablesResult"> & { result: VariablesResult }
   | Envelope<"pdfPrinted"> & { bytes: number }
   | Envelope<"printFailed"> & { reason: HelperPrintFailure; message: string }
   | Envelope<"ocrResult"> & { latex: string }

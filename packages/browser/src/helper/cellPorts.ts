@@ -21,6 +21,8 @@ export interface BrowserCellPorts {
   restartCell(noteKey: string, language: CellLanguage): Promise<void>;
   /** Evaluates or checks one piece of TeX on the note's Mathematica session through the helper; aborting `signal` drops the reply. */
   runMath: NonNullable<ICellRunner["runMath"]>;
+  /** Lists the variables of the note's live `language` session; `none` without connecting or launching the helper when it is not connected. */
+  variables: NonNullable<ICellRunner["variables"]>;
   /** Installs the helper's Python and says when it is done; a second call while one runs does nothing. */
   installPython(): void;
   /** The page's shared helper client, built on first use and not connected; deck exports read its status. */
@@ -33,6 +35,7 @@ export function createHelperCellRunner(helper: ILatexHelper): ICellRunner {
     run: (request, opts) => helper.runCell({ code: request.code, cwd: opts.cwd, timeoutMs: opts.timeoutMs, language: request.language, noteKey: request.noteKey, ...(request.params !== undefined && { params: request.params }), ...(request.preview === true && { preview: true }) }, opts.signal),
     restart: (noteKey, language) => helper.restartCell(noteKey, language),
     runMath: (request, signal) => helper.evalMath({ noteKey: request.noteKey, cwd: TEMP_SCOPE, op: request.op, tex: request.tex }, signal ?? new AbortController().signal),
+    variables: (noteKey, language) => helper.listVariables(noteKey, language),
     // The helper disposes its sessions when its input closes.
     dispose: () => Promise.resolve(),
   };
@@ -65,6 +68,11 @@ function createCellPorts(createHelper: () => ILatexHelper, logger: ILogger): Bro
     async runMath(request, signal) {
       await ready();
       return createHelperCellRunner(use()).runMath!(request, signal);
+    },
+    async variables(noteKey, language) {
+      // A listing never connects or launches the helper: without a ready connection nothing lives to list.
+      if (helper?.status()?.state !== "ready") { return { state: "none" }; }
+      return createHelperCellRunner(helper).variables!(noteKey, language);
     },
     installPython() {
       if (installing) { return; }

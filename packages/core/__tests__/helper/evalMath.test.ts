@@ -1,4 +1,4 @@
-/** Pins helper protocol 11: evalMath runs the host's runMath and is answered with mathResult under its id, the tex is capped at 8 KiB, the client sends it without ever cancelling, and a version 10 page is refused. */
+/** Pins helper protocol 12: evalMath runs the host's runMath and is answered with mathResult under its id, the tex is capped at 8 KiB, the client sends it without ever cancelling, and a version 10 page is refused. */
 import { HELPER_VERSION, PROTOCOL_VERSION, createNativeLatexHelper, parseHelperMessage } from "../../src/helper/index";
 import { createHelperAnswerer, type HelperHandlers } from "../../src/helper/node/helperHandlers";
 import { createCellHandlers } from "../../src/helper/node/runHelperHost";
@@ -227,7 +227,7 @@ describe("2.1a evalMath message", () => {
 });
 
 describe("2.1b protocol version", () => {
-  it("2.1b is protocol version 11", () => { expect(PROTOCOL_VERSION).toBe(11); });
+  it("2.1b is protocol version 12", () => { expect(PROTOCOL_VERSION).toBe(12); });
 
   it("2.1b raises the helper's minor version above 0.4", () => { const [major, minor] = HELPER_VERSION.split(".").map(Number); expect(major > 0 || minor > 4).toBe(true); });
 
@@ -240,22 +240,22 @@ describe("2.1b protocol version", () => {
     expect(rejection({ v: 10, id: "old-2", type: "runCell", code: "1", cwd: "thesis", timeoutMs: 1000, language: "python", noteKey: "n" })).toBe("version");
   });
 
-  it("2.1b makes a client built for protocol 11 speak v 11 in the evalMath it posts", async () => {
+  it("2.1b makes a client built for protocol 12 speak v 12 in the evalMath it posts", async () => {
     const { fake, helper } = await connected();
     void helper.evalMath({ noteKey: "paper:p1", cwd: "paper:p1", op: "eval", tex: "x" }, new AbortController().signal).catch(() => undefined);
     await until(() => fake.receivedOfType("evalMath").length === 1);
-    expect(fake.receivedOfType("evalMath")[0]!.v).toBe(11);
+    expect(fake.receivedOfType("evalMath")[0]!.v).toBe(12);
   });
 });
 
 describe("A4 evalMath reaches the session through the Helper", () => {
-  it("A4 round-trips the client's evalMath through the host handler table to the runner's runMath and back to the caller on protocol 11", async () => {
+  it("A4 round-trips the client's evalMath through the host handler table to the runner's runMath and back to the caller on protocol 12", async () => {
     const { fake, helper } = await connected();
     const h = setup();
     const pending = helper.evalMath({ noteKey: "paper:p1", cwd: "thesis", op: "check", tex: "a=b" }, new AbortController().signal);
     await until(() => fake.receivedOfType("evalMath").length === 1);
     const frame = fake.receivedOfType("evalMath")[0]!;
-    expect(frame.v).toBe(11);
+    expect(frame.v).toBe(12);
     // The socket frame goes through the helper's parser, then the dispatcher and its handler table, as on the real host.
     const parsed = parseHelperMessage(frame, "toHelper");
     expect(parsed.ok).toBe(true);
@@ -267,7 +267,7 @@ describe("A4 evalMath reaches the session through the Helper", () => {
     await h.drain();
     expect(h.sent).toHaveLength(1);
     const reply = h.sent[0]!;
-    expect(reply).toMatchObject({ v: 11, id: frame.id, type: "mathResult" });
+    expect(reply).toMatchObject({ v: 12, id: frame.id, type: "mathResult" });
     expect(parseHelperMessage(roundTrip(reply), "toPage").ok).toBe(true);
     fake.sockets[0]!.deliver({ id: reply.id, type: reply.type, result: reply.result });
     expect(await pending).toEqual(result);

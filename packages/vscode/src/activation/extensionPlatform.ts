@@ -1,7 +1,7 @@
 // Declares what the desktop and the web composition roots hand the shared activation: adapters and the flows that differ.
 import type * as vscode from "vscode";
 
-import type { DictionaryStore, EquationPort, ILogger, LibraryUiHost, PaperObjectsPort, PdfTextSource, RunCellPort } from "@labshelf/core";
+import type { CellLanguage, DictionaryStore, EquationPort, ILogger, LibraryUiHost, PaperObjectsPort, PdfTextSource, RunCellPort, VariablesResult } from "@labshelf/core";
 
 import type { EquationPortDeps } from "../equations/equationPort.js";
 import type { VsCodePaperObjectsDeps } from "../library/index.js";
@@ -17,6 +17,8 @@ export interface CellHosts {
   runCell: RunCellPort;
   /** Stops the process of `language` that runs the cells of `noteKey`. */
   restartCell: NonNullable<LibraryUiHost["restartCell"]>;
+  /** The variables the process of `language` holds for `noteKey`; {state:"none"} when it has none. */
+  variables?(noteKey: string, language: CellLanguage): Promise<VariablesResult>;
   installPython: () => void;
 }
 
