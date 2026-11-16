@@ -204,6 +204,14 @@ describe('paperFiles', () => {
 describe('projectSource', () => {
   const link = { project: 'survey', file: 'sections/intro.tex', line: 11, section: 'Intro' };
 
+  const projectNote = { ref: { kind: 'project', id: 'survey', file: 'notes/ideas.qmd' }, title: 'Ideas', place: 'Survey', links: 2 };
+  const paperNote = { ref: { kind: 'paper', id: 'p1' }, title: 'T', place: 'Paper notes', links: 1 };
+  const heldSpace = {
+    state: 'ready',
+    space: { id: 'thesis', name: 'Thesis', papers: [{ id: 'p1' }], folders: [], dates: [], archived: false },
+  };
+  const openSpace = jest.fn(async () => undefined);
+
   function context(folder: string | undefined = '/lib/projects/survey') {
     const post = jest.fn(async () => undefined);
     const notice = jest.fn();
@@ -212,6 +220,8 @@ describe('projectSource', () => {
       deps: {
         pathOps: path, logger,
         projectBacklinks: { index: () => new Map([['smith2020', [link]]]), projectFolder: (id: string) => (id === 'survey' ? folder : undefined), onDidChange: jest.fn() },
+        noteLinks: { index: async () => new Map([['smith2020', [projectNote, paperNote]]]), onDidChange: jest.fn() },
+        spaces: { current: () => ({ store: { list: () => [heldSpace] }, port: { openSpace }, spaceDir: (id: string) => `/lib/spaces/${id}` }), onDidChangeSpaces: jest.fn() },
       },
       paths: () => ({ root: '/lib/papers' }),
       papers: async () => [{ id: 'p1', title: 'T', path: '/lib/papers/p1', citeKey: 'smith2020' }],
@@ -227,18 +237,80 @@ describe('projectSource', () => {
     (vscode.workspace.fs.stat as jest.Mock).mockResolvedValue({ type: vscode.FileType.File, size: 1 });
   });
 
-  describe('details citedIn', () => {
-    it('lists the projects citing the paper by its cite key', async () => {
+  describe('details usedIn', () => {
+    it('lists the projects citing the paper, the notes linking to it and the Spaces holding it', async () => {
       const { ctx, post } = context();
       await answerListMessage(ctx, { type: 'paper.details', id: 'p1' });
-      expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: 'details', details: expect.objectContaining({ citedIn: [link] }) }));
+      const [{ details }] = post.mock.calls[0] as unknown as [{ details: { usedIn: { projects: unknown[]; notes: unknown[]; spaces: unknown[] } } }];
+      const { usedIn } = details;
+      expect(usedIn.projects).toEqual([link]);
+      // The paper's own notes are not a use of the paper.
+      expect(usedIn.notes).toEqual([projectNote]);
+      expect(usedIn.spaces).toEqual([expect.objectContaining({ id: 'thesis', name: 'Thesis' })]);
     });
 
-    it('sends an empty list for a paper no project cites', async () => {
+    it('sends empty lists for a paper nothing uses', async () => {
       const { ctx, post } = context();
       (ctx.papers as unknown) = async () => [{ id: 'p2', title: 'T', path: '/lib/papers/p2', citeKey: 'nobody' }];
       await answerListMessage(ctx, { type: 'paper.details', id: 'p2' });
-      expect(post).toHaveBeenCalledWith(expect.objectContaining({ details: expect.objectContaining({ citedIn: [] }) }));
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ details: expect.objectContaining({ usedIn: { projects: [], notes: [], spaces: [] } }) }));
+    });
+
+    it('leaves out the notes and Spaces when their deps are missing', async () => {
+      const { ctx, post } = context();
+      delete (ctx.deps as { noteLinks?: unknown }).noteLinks;
+      delete (ctx.deps as { spaces?: unknown }).spaces;
+      await answerListMessage(ctx, { type: 'paper.details', id: 'p1' });
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ details: expect.objectContaining({ usedIn: { projects: [link], notes: [], spaces: [] } }) }));
+    });
+  });
+
+  describe('note.open', () => {
+    const openWith = (): unknown[][] => (vscode.commands.executeCommand as jest.Mock).mock.calls.filter(([command]) => command === 'vscode.openWith');
+
+    it('opens a project note below the project folder in the notes editor', async () => {
+      const { ctx } = context();
+      await answerListMessage(ctx, { type: 'note.open', ref: { kind: 'project', id: 'survey', file: 'notes/ideas.qmd' } });
+      expect(openWith()).toHaveLength(1);
+      expect((openWith()[0]![1] as vscode.Uri).fsPath).toBe('/lib/projects/survey/notes/ideas.qmd');
+    });
+
+    it('opens a Space note below the Space folder', async () => {
+      const { ctx } = context();
+      await answerListMessage(ctx, { type: 'note.open', ref: { kind: 'space', id: 'thesis', file: 'notes/plan.qmd' } });
+      expect((openWith()[0]![1] as vscode.Uri).fsPath).toBe('/lib/spaces/thesis/notes/plan.qmd');
+    });
+
+    it.each([
+      { kind: 'project', id: 'survey', file: '../secret.qmd' },
+      { kind: 'space', id: 'thesis', file: '../../x.qmd' },
+      { kind: 'space', id: '../other', file: 'notes/a.qmd' },
+    ])('refuses %j, which leaves its folder', async (ref) => {
+      const { ctx, logger } = context();
+      await answerListMessage(ctx, { type: 'note.open', ref } as never);
+      expect(openWith()).toHaveLength(0);
+      expect(logger.log).toHaveBeenCalledWith('WARN', expect.any(String), expect.any(String), expect.anything());
+    });
+
+    it('tells the user when the project is gone', async () => {
+      const { ctx, notice } = context();
+      await answerListMessage(ctx, { type: 'note.open', ref: { kind: 'project', id: 'deleted', file: 'notes/a.qmd' } });
+      expect(openWith()).toHaveLength(0);
+      expect(notice).toHaveBeenCalledWith('error', expect.stringContaining('deleted'));
+    });
+
+    it("opens a paper's notes in the notes editor", async () => {
+      const { ctx } = context();
+      await answerListMessage(ctx, { type: 'note.open', ref: { kind: 'paper', id: 'p1' } });
+      expect((openWith()[0]![1] as vscode.Uri).fsPath).toBe('/lib/papers/p1/notes.qmd');
+    });
+  });
+
+  describe('space.open', () => {
+    it('opens the Space on its papers tab through the Spaces port', async () => {
+      const { ctx } = context();
+      await answerListMessage(ctx, { type: 'space.open', id: 'thesis' });
+      expect(openSpace).toHaveBeenCalledWith('thesis', 'papers');
     });
   });
 

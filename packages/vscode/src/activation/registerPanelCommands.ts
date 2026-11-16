@@ -39,8 +39,11 @@ export interface PanelCommandsDeps {
   folderHost: FolderCommandHost;
   showFolderInSidebar: (folder?: LibraryNode) => void;
   getAiService: () => AiService | null;
-  /** The writing projects' backlink index, shown in the detail pane as "Cited in". */
+  /** The writing projects' backlink index, shown in the detail pane under "Used in". */
   projectBacklinks: NonNullable<ListPanelDeps["projectBacklinks"]>;
+  /** The notes linking to papers and the Spaces holding them, the rest of "Used in". */
+  noteLinks?: ListPanelDeps["noteLinks"];
+  spaces?: ListPanelDeps["spaces"];
   adapters: HostAdapters;
   /** The open library's services, or null while none is open. */
   currentServices: () => ActiveServices | null;
@@ -80,6 +83,7 @@ function listPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): ListP
     noteFileIo: createVsCodeNoteFileIo(services.fileSystem, adapters.paths.join),
     findSimilar: (paper) => findSimilarPapers(getAiService(), paper),
     projectBacklinks, ...(deps.addToSpace ? { addToSpace: deps.addToSpace } : {}),
+    ...(deps.noteLinks ? { noteLinks: deps.noteLinks } : {}), ...(deps.spaces ? { spaces: deps.spaces } : {}),
     ...(deps.runCell ? { runCell: deps.runCell } : {}), ...(deps.restartCell ? { restartCell: deps.restartCell } : {}),
     ...(deps.installPython ? { installPython: deps.installPython } : {}),
     paperFiles: new PaperFileService(

@@ -1,7 +1,7 @@
 // Declares the persisted library UI prefs, their defaults and validation, and the optional list columns they choose from.
 import type { SortDir, SortColumn } from "./libraryStore.js";
 
-export const DETAIL_TABS = ["details", "annotations", "notes", "related"] as const;
+export const DETAIL_TABS = ["details", "annotations", "notes", "usedIn", "related"] as const;
 export type DetailsTab = (typeof DETAIL_TABS)[number];
 
 export const CITE_FORMATS = ["bibtex", "apa", "mla", "chicago", "inText"] as const;
@@ -24,7 +24,6 @@ export interface LibraryUiPrefs {
   detailCollapsed: boolean;
   secCollapsed: Record<string, boolean>;
   detailTab: DetailsTab;
-  citeFormat: CitationFormat;
   detailsPins: PinnedItem[];
 }
 
@@ -65,7 +64,6 @@ export const DEFAULT_PREFS: LibraryUiPrefs = {
   detailCollapsed: false,
   secCollapsed: {},
   detailTab: "details",
-  citeFormat: "bibtex",
   detailsPins: [],
 };
 
@@ -117,7 +115,6 @@ export function normalizePrefs(raw: unknown): LibraryUiPrefs {
     detailCollapsed: bool(r["detailCollapsed"], d.detailCollapsed),
     secCollapsed: isBoolMap(r["secCollapsed"]) ? r["secCollapsed"] : { ...d.secCollapsed },
     detailTab: oneOf(r["detailTab"], DETAIL_TABS, d.detailTab),
-    citeFormat: oneOf(r["citeFormat"], CITE_FORMATS, d.citeFormat),
     detailsPins: sanitizePins(r["detailsPins"]),
   };
 }

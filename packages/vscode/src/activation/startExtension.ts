@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 
 import { createPaperFiles, createLibraryLayout, notesText, type AiService, type PaperObjectsPort } from "@labshelf/core";
 import { createReaderCite, createVsCodeNoteFileIo, type PdfjsLocator } from "../reader/index.js";
-import { ListWebviewPanel } from "../libraryUi/index.js";
+import { ListWebviewPanel, NoteLinkIndexer, createNoteSource } from "../libraryUi/index.js";
 import { registerCommands, registerAiCommands, type FolderCommandHost, type ActiveServices } from "../command/index.js";
 import {
   ConflictHandling, VscodeFileSystem, createLibraryEvents, moveLibraryRootToConfig, registerConflictCommand, registerSyncGuideCommand, resolveLibraryRoot, type LibraryEvents,
@@ -27,7 +27,7 @@ import { openPaperLinkText } from "../writing/index.js";
 import { registerDeckEditor } from "../writing/deckEditor/index.js";
 import { createDiskMerge, type DiskMerge } from "../localSync/index.js";
 import { registerProjectChat } from "../writing/projectChat/index.js";
-import { registerSpaces, addToSpace } from "../spaces/index.js";
+import { registerSpaces, addToSpace, type SpacesService } from "../spaces/index.js";
 import { startAiService } from "./startAiService.js";
 import { registerAccountCommand } from "../account/index.js";
 
@@ -56,6 +56,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   const { editorPrefs, diskMerge } = registerLibraryEditors(context, controller, adapters, writing, cells, paperObjects);
   registerProjectChat(context, { session: writing.session, projects: writing.projects, logger: writing.logger });
   const spaces = registerSpaces(context, controller, adapters, writing, async id => { await vscode.commands.executeCommand("labshelf.revealPaper", id); }, cells, paperObjects);
+  const noteLinks = registerNoteIndex(context, controller, writing, spaces);
   const { librarySidebar, showFolderInSidebar, refreshLibraryViews: refreshViews } = registerLibrarySidebar({
     context, events, controller, papersRootUri, folderHost, adapters, projects: writing.projectsSource, projectTrees: writing.projectTrees, spaces,
   });
@@ -66,7 +67,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   registerPanelCommands({
     ...cells,
     context, events, requireServices, papersRootUri, folderHost, showFolderInSidebar, adapters,
-    getAiService: () => aiService, projectBacklinks: writing.backlinks, addToSpace: ids => addToSpace(spaces, ids),
+    getAiService: () => aiService, projectBacklinks: writing.backlinks, addToSpace: ids => addToSpace(spaces, ids), noteLinks, spaces,
     editorPrefs, diskMerge, currentServices: () => controller.currentServices(), libraryRoot: () => controller.currentRoot(), logger: writing.logger,
     cite: createReaderCite({ projects: writing.projects, activeSource: writing.activeSource }), projects: writing.projects, activeSource: writing.activeSource,
     sourceEditor: { ...libraryEditorDeps(controller, noteSource, platform.createDictionaries?.(context, writing.logger)), ...(outputSources ? { outputSources } : {}) },
@@ -212,6 +213,23 @@ function registerLibraryNoteLinks(context: vscode.ExtensionContext, controller: 
       } : undefined;
     },
   });
+}
+
+/** The notes that link to papers, which the list panel's Used in section reads; built when it is first asked for. */
+function registerNoteIndex(
+  context: vscode.ExtensionContext, controller: LibraryRootController, writing: ReturnType<typeof registerWritingView>, spaces: SpacesService,
+): NoteLinkIndexer {
+  const indexer = new NoteLinkIndexer({
+    source: () => createNoteSource({ services: () => controller.currentServices() ?? undefined, projects: writing.projects, spaces, logger: writing.logger }),
+    folders: () => [
+      ...(controller.currentRoot() ? [controller.currentRoot()!.fsPath] : []),
+      ...writing.projects.list().flatMap((entry) => entry.kind === "ready" ? [entry.folder] : []),
+    ],
+    changes: [(listener) => controller.onDidChangeRoot(() => listener()), writing.projects.onDidChange, spaces.onDidChangeSpaces],
+    logger: writing.logger,
+  });
+  context.subscriptions.push(indexer);
+  return indexer;
 }
 
 /** Registers the note lens over the open project, reading the paper library through the active services. */

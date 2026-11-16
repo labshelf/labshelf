@@ -24,7 +24,7 @@ describe("stored prefs", () => {
     expect(deriveStringList(raw, "treeExpanded")).toEqual(["papers/A"]);
     expect(deriveStringList(raw, "collapsedSections")).toEqual(["projects"]);
     expect(Object.keys(raw).sort()).toEqual([
-      "citeFormat", "codeFont", "codeTheme", "collapsedSections", "columns", "detailCollapsed", "detailTab", "detailsPins", "rightPane", "secCollapsed", "sidebarCollapsed", "sidebarWidth", "sortDir", "sortKey",
+      "codeFont", "codeTheme", "collapsedSections", "columns", "detailCollapsed", "detailTab", "detailsPins", "rightPane", "secCollapsed", "sidebarCollapsed", "sidebarWidth", "sortDir", "sortKey",
       "treeExpanded",
     ]);
   });

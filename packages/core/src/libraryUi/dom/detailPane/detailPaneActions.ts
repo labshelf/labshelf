@@ -5,9 +5,9 @@
 import { deriveParentDir } from "../../../library/index.js";
 import type { AnnotationColor } from "../../../model/index.js";
 import { formatAnnotationsMarkdown, formatQuoteWithCitation } from "../../../reader/index.js";
-import { createAuthorQuery, createKeywordQuery, type CitationFormat, type DetailsTab } from "../../store/index.js";
+import { createAuthorQuery, createKeywordQuery, type DetailsTab } from "../../store/index.js";
 import {
-  sendCopyRequest, attachPdf, updateTags, askFindBetterPdf, copyCitation, copyText, findPdf, findFixablePapers, runHostFileAction, createTextLayer, openPaper, openSource, pickMoveFolder, showPaper,
+  sendCopyRequest, attachPdf, updateTags, askFindBetterPdf, copyText, findPdf, findFixablePapers, runHostFileAction, createTextLayer, openPaper, openSource, pickMoveFolder, showPaper,
 } from "../flows/index.js";
 import { openTagMenu, runHeadMenu } from "./detailHeader.js";
 import type { PaneState } from "./paneState.js";
@@ -40,7 +40,6 @@ function paperAction(pane: PaneState, a: string, el: HTMLElement): boolean {
     case "findBetterPdf": void askFindBetterPdf(ctx, id); return true;
     case "askAuthor": sendCopyRequest(ctx, id); return true;
     case "attachPdf": attachPdf(ctx, id); return true;
-    case "copyCite": copyCitation(ctx, sel, (data["format"] as CitationFormat | undefined) ?? pane.citeFormat); return true;
     case "copyField": copyText(ctx, data["text"] ?? "", data["label"] ?? "text"); return true;
     case "move": void pickMoveFolder(ctx, sel); return true;
     case "removeTag": updateTags(ctx, sel, [], [data["tag"] ?? ""]); return true;
@@ -48,6 +47,12 @@ function paperAction(pane: PaneState, a: string, el: HTMLElement): boolean {
     case "openRelated": showPaper(ctx, data["id"] ?? ""); return true;
     case "selectOnly": ctx.store.selectOnly(data["id"] ?? ""); return true;
     case "openSource": openSource(ctx, data["project"] ?? "", data["file"] ?? "", Number(data["line"] ?? 0)); return true;
+    case "openNote": {
+      const kind = data["kind"], id = data["id"] ?? "", file = data["file"] ?? "";
+      ctx.transport.post({ type: "note.open", ref: kind === "project" || kind === "space" ? { kind, id, file } : { kind: "paper", id } });
+      return true;
+    }
+    case "openSpace": ctx.transport.post({ type: "space.open", id: data["id"] ?? "" }); return true;
     default: return false;
   }
 }
@@ -98,8 +103,14 @@ function paneAction(pane: PaneState, a: string, el: HTMLElement, rerender: Reren
   const { ctx } = pane;
   switch (a) {
     case "tab": pane.tab = el.dataset["tab"] as DetailsTab; ctx.prefs.save({ detailTab: pane.tab }); break;
-    case "citeFormat": pane.citeFormat = el.dataset["format"] as CitationFormat; ctx.prefs.save({ citeFormat: pane.citeFormat }); break;
     case "toggleAbstract": pane.abstractOpen = !pane.abstractOpen; break;
+    case "toggleUses": {
+      const group = el.dataset["group"] ?? "";
+      const open = new Set(pane.usesOpen);
+      if (!open.delete(group)) open.add(group);
+      pane.usesOpen = open;
+      break;
+    }
     case "toggleAuthors": pane.authorsOpen = !pane.authorsOpen; break;
     case "addTag": pane.tagEditing = true; break;
     case "pickTag": openTagMenu(ctx, el); return true;

@@ -5,7 +5,7 @@
  */
 import * as vscode from 'vscode';
 import { createNonce, isUnderDir } from '@labshelf/core';
-import type { Annotation, BacklinkMap, ILogger, LibrarySnapshot, LibraryUiHost, NoteFileIo, PaperFilesState, PaperNotesStore, PaperRecord, PaperService, PathOps, RunCellPort, SimilarPaper, TextLayerJobView } from '@labshelf/core';
+import type { Annotation, BacklinkMap, ILogger, LibrarySnapshot, LibraryUiHost, NoteFileIo, NoteLinkIndex, PaperFilesState, PaperNotesStore, PaperRecord, PaperService, PathOps, RunCellPort, SimilarPaper, SpaceStore, SpacesHostPort, TextLayerJobView } from '@labshelf/core';
 import type { LibraryEvents } from '../library/index.js';
 import { sharingWebviews } from '../share/index.js';
 import { createTabIcon, hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from '../ui/index.js';
@@ -27,11 +27,24 @@ interface ListFolderActions {
   trash(dir: string): Promise<void>;
 }
 
-/** The writing projects that cite papers; the panel shows them as "Cited in" and opens their sources. */
+/** The writing projects that cite papers; the panel shows them under "Used in" and opens their sources. */
 interface ListProjectBacklinks {
   index(): BacklinkMap;
   /** The folder of the ready project with this id. */
   projectFolder(id: string): string | undefined;
+  onDidChange: vscode.Event<void>;
+}
+
+/** The open library's Spaces: the store whose Spaces hold papers and notes, the port that opens one and where a Space's folder is. */
+export interface ListSpaces {
+  current(): { store: SpaceStore; port: Pick<SpacesHostPort, 'openSpace'>; spaceDir(id: string): string } | undefined;
+  /** Fires when the Space list may differ. */
+  onDidChangeSpaces: vscode.Event<void>;
+}
+
+/** The notes that link to papers, for "Used in". */
+interface ListNoteLinks {
+  index(): Promise<NoteLinkIndex>;
   onDidChange: vscode.Event<void>;
 }
 
@@ -68,6 +81,10 @@ export interface ListPanelDeps {
   /** How the notes' noteFile requests read, write and pick files; without it they answer unsupported. */
   noteFileIo?: NoteFileIo;
   projectBacklinks?: ListProjectBacklinks;
+  /** The notes linking to papers; without it "Used in" lists no notes. */
+  noteLinks?: ListNoteLinks;
+  /** The Spaces; without it "Used in" lists no Spaces and a Space or Space note cannot be opened. */
+  spaces?: ListSpaces;
   /** Papers with similar content, when the AI index is running. */
   findSimilar?: (paper: PaperRecord) => Promise<SimilarPaper[]>;
   /** A paper folder's files and their descriptions; `describe` resolves undefined when it refuses the name. */

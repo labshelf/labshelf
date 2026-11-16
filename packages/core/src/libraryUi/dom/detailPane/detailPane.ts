@@ -9,7 +9,7 @@ import {
 } from "./detailHeader.js";
 import { derivePaperView, type PaneState } from "./paneState.js";
 import {
-  renderAnnotationListHtml, renderAnnotationsTabHtml, renderDetailsTabHtml, renderNotesTabHtml, renderPaperTabBarHtml, renderRelatedTabHtml, renderPaperLine,
+  renderAnnotationListHtml, renderAnnotationsTabHtml, renderDetailsTabHtml, renderNotesTabHtml, renderPaperTabBarHtml, renderRelatedTabHtml, renderUsedInTabHtml, renderPaperLine,
 } from "./detailTabs.js";
 import type { PaperRecord } from "../../../model/index.js";
 import { listPlacePapers } from "../../store/index.js";
@@ -47,6 +47,7 @@ function singleHtml(pane: PaneState, id: string): string {
   if (!v) return "";
   const body = tab === "annotations" ? renderAnnotationsTabHtml(pane, v)
     : tab === "notes" ? renderNotesTabHtml(pane, v)
+    : tab === "usedIn" ? renderUsedInTabHtml(pane, v)
     : tab === "related" ? renderRelatedTabHtml(pane, v)
     : renderDetailsTabHtml(pane, v);
   return renderPaperHeadHtml(pane, v) + renderPaperTabBarHtml(pane, v) + `<div class="tab-body">${body}</div>`;
@@ -63,7 +64,7 @@ function render(pane: Pane): void {
   const inPane = !!active && pane.el.contains(active);
   if (key === pane.key && pane.pointerDown) { pane.stale = true; return; }
   if (key !== pane.key) {
-    Object.assign(pane, { key, abstractOpen: false, authorsOpen: false, annFilter: "", annColor: null, tagEditing: false });
+    Object.assign(pane, { key, abstractOpen: false, authorsOpen: false, usesOpen: new Set(), annFilter: "", annColor: null, tagEditing: false });
     pane.el.scrollTop = 0;
   }
   pane.stale = false;
@@ -175,8 +176,8 @@ function wirePointer(pane: Pane): () => void {
 export function mountDetailPane(ctx: UiContext, container: HTMLElement): () => void {
   const saved = ctx.prefs.load();
   const pane: Pane = {
-    ctx, el: container, tab: saved.detailTab, citeFormat: saved.citeFormat, collapsed: saved.secCollapsed,
-    abstractOpen: false, authorsOpen: false, annFilter: "", annColor: null, tagEditing: false, key: "\u0000", stale: false, pointerDown: false,
+    ctx, el: container, tab: saved.detailTab, collapsed: saved.secCollapsed,
+    abstractOpen: false, authorsOpen: false, usesOpen: new Set(), annFilter: "", annColor: null, tagEditing: false, key: "\u0000", stale: false, pointerDown: false,
   };
   container.addEventListener("click", (e) => onClick(pane, e));
   container.addEventListener("dblclick", (e) => {

@@ -6,3 +6,5 @@ export type {
 export type { HostEndpoint, LibraryTransport, MessageEnd } from "./transport.js";
 export { createLoopbackTransport } from "./transport.js";
 export { parseUiMessage, parseDetailsMessage } from "./messages.js";
+export { indexNoteLinks, deriveNoteUses, deriveSpaceUses, countPaperUses, collectNoteTexts } from "./paperUses.js";
+export type { NoteRef, NoteText, NoteUse, NoteSource, SpaceUse, PaperUses, NoteLinkIndex } from "./paperUses.js";
