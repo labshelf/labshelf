@@ -66,14 +66,42 @@ export interface CountedLimit {
   limit?: number;
 }
 
-export interface ProjectCitation {
+/** A place in a project source: a project-relative "/"-separated path and a zero-based line. */
+export interface ProjectSourceLine {
+  file: string;
+  line: number;
+}
+
+/** A heading of the document in reading order, with the headings below it. */
+export interface ProjectOutlineSection extends ProjectSourceLine {
+  title: string;
+  /** Smaller is higher, as `findOutlineHeadings` reads it. */
+  level: number;
+  /** Words of the section, its subsections included. */
+  words: number;
+  children: ProjectOutlineSection[];
+}
+
+/** `missing` is cited and found nowhere, `cited` is cited and resolved, `unused` is a .bib entry the sources never cite. */
+export type ProjectBibEntryStatus = "missing" | "cited" | "unused";
+
+/** One row of the Bibliography tab. */
+export interface ProjectBibEntry {
   key: string;
-  /** Where the key resolves: a library paper, an entry of the project's bibliography, or nowhere. */
+  status: ProjectBibEntryStatus;
+  /** Where the key resolves: a library paper, an entry of a project .bib file, or nowhere. */
   source: "library" | "bib" | "none";
-  paperId?: string;
+  /** The project-relative .bib file holding the entry, and the entry's zero-based line there. */
+  bibFile?: string;
+  bibLine?: number;
+  /** The entry's BibTeX: its text in the .bib file, or generated from the library paper. */
+  bibtex?: string;
   title?: string;
   authors?: string;
   year?: string;
+  /** How many times the sources cite the key. */
+  uses: number;
+  firstUse?: ProjectSourceLine;
 }
 
 export interface ProjectPaneContent {
@@ -89,8 +117,10 @@ export interface ProjectPaneContent {
   /** Name of the last LaTeX log file when it exists, such as "main.log". */
   log?: string;
   bibliography?: { file: string; entries: number; generated: boolean; written?: number };
+  /** Headings in reading order across the include tree, nested by level. */
+  outline: ProjectOutlineSection[];
   /** In key order. */
-  citations: ProjectCitation[];
+  bibEntries: ProjectBibEntry[];
   /** Newest first. */
   versions: { name: string; created: string }[];
   /** Project-relative includes, main first. */
@@ -117,8 +147,8 @@ export interface ProjectLibraryPort {
   runCommand(id: string, command: string): Promise<void>;
   /** Every file of the project, relative to its folder, "/"-separated and sorted. */
   files(id: string): Promise<string[]>;
-  /** Opens one of `files(id)`, opening the project first when another one is open. */
-  openFile(id: string, path: string): Promise<void>;
+  /** Opens one of `files(id)` at a zero-based `line` when given, opening the project first when another one is open. */
+  openFile(id: string, path: string, line?: number): Promise<void>;
   detail(id: string): Promise<ProjectPaneContent>;
   build(id: string): Promise<void>;
   /** Opens the project's last PDF. */
@@ -129,8 +159,20 @@ export interface ProjectLibraryPort {
   createFile(id: string, path: string): Promise<void>;
   /** Writes the project's `target` to labshelf.yaml; `null` removes it. */
   setTarget(id: string, target: ProjectSubmission | null): Promise<void>;
+  /** Library papers with a cite key that the project's bibliography does not hold yet, sorted by title. */
+  libraryPapers(id: string): Promise<LibraryPaperChoice[]>;
+  /** Lists the library paper with cite key `key` in the project's papers and regenerates its bibliography. */
+  addPaper(id: string, key: string): Promise<void>;
   /** The host's name for opening a project in its editor, such as "Open in VS Code". */
   openLabel(): string;
+}
+
+/** A library paper the Bibliography tab offers to add. */
+export interface LibraryPaperChoice {
+  key: string;
+  title: string;
+  authors?: string;
+  year?: string;
 }
 
 export type ProjectSortField = "title" | "owner" | "modified";

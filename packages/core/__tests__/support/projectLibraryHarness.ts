@@ -34,6 +34,7 @@ export function libraryHarness(entries: ProjectEntry[], over: Partial<ProjectLib
     build: jest.fn(async () => {}),
     preview: jest.fn(async () => {}),
     openLog: jest.fn(async () => {}),
+    updateBibliography: jest.fn(async () => {}),
     duplicate: jest.fn(async () => {}),
     runCommand: jest.fn(async () => {}),
     commands: jest.fn(() => []),

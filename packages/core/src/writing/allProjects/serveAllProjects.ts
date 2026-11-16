@@ -28,9 +28,11 @@ const ACTION_LABELS: Record<AllProjectsToHost["type"], string> = {
   createFile: "Create file",
   setTarget: "Set target",
   "project.selected": "Select",
+  libraryPapers: "List library papers",
+  addPaper: "Add paper",
 };
 
-function run(port: ProjectLibraryPort, message: Exclude<AllProjectsToHost, { type: "files" | "detail" }>): Promise<void> {
+function run(port: ProjectLibraryPort, message: Exclude<AllProjectsToHost, { type: "files" | "detail" | "libraryPapers" }>): Promise<void> {
   switch (message.type) {
     // The apps route the selection to the Details surface themselves.
     case "ready": case "project.selected": return Promise.resolve();
@@ -44,12 +46,13 @@ function run(port: ProjectLibraryPort, message: Exclude<AllProjectsToHost, { typ
     case "deleteForever": return port.deleteForever(message.id);
     case "emptyTrash": return emptyTrash(port);
     case "command": return port.runCommand(message.id, message.command);
-    case "openFile": return port.openFile(message.id, message.path);
+    case "openFile": return message.line === undefined ? port.openFile(message.id, message.path) : port.openFile(message.id, message.path, message.line);
     case "build": return port.build(message.id);
     case "preview": return port.preview(message.id);
     case "openLog": return port.openLog(message.id);
     case "createFile": return port.createFile(message.id, message.path);
     case "setTarget": return port.setTarget(message.id, toTarget(message));
+    case "addPaper": return port.addPaper(message.id, message.key);
   }
 }
 
@@ -94,6 +97,15 @@ export function serveAllProjects(endpoint: AllProjectsEndpoint, port: ProjectLib
     }
   };
 
+  // The page shows a listing failure as its own toast, so the reply carries the reason instead.
+  const postLibraryPapers = async (id: string): Promise<void> => {
+    try {
+      endpoint.post({ type: "libraryPapers", id, papers: await port.libraryPapers(id) });
+    } catch (error) {
+      endpoint.post({ type: "libraryPapers", id, error: logFailure(ACTION_LABELS.libraryPapers, error, { type: "libraryPapers", id }) });
+    }
+  };
+
   const post = async (): Promise<void> => {
     if (!ready) { return; }
     try {
@@ -107,6 +119,7 @@ export function serveAllProjects(endpoint: AllProjectsEndpoint, port: ProjectLib
     if (message.type === "ready") { ready = true; void post(); return; }
     if (message.type === "files") { void postFiles(message.id); return; }
     if (message.type === "detail") { void postDetail(message.id); return; }
+    if (message.type === "libraryPapers") { void postLibraryPapers(message.id); return; }
     const context = { type: message.type, id: "id" in message ? message.id : undefined };
     run(port, message).catch((error: unknown) => fail(ACTION_LABELS[message.type], error, context));
   });

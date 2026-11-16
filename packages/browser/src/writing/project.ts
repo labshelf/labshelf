@@ -90,10 +90,12 @@ export function createBrowserProjectLibrary(deps: BrowserProjectLibraryDeps): Pr
         await reload();
         await open(entry);
       },
+      // The source tab takes no line yet, so the file opens at its top.
       openFile: async (entry, path) => { workspace.openTab("source", { projectId: entry.settings.id, path }, 0); },
       build: async () => undefined,
       preview: async (entry) => open(entry),
       openLog: async () => undefined,
+      updateBibliography: async (entry) => { await data.updateProjectBibliography(entry, await deps.listPapers()); },
       duplicate: async () => { throw new Error("Duplicate is not available in the browser yet."); },
       runCommand: async () => undefined,
       commands: () => [],

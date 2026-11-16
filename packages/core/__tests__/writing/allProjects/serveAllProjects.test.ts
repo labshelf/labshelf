@@ -12,7 +12,7 @@ const rows: ProjectRow[] = [
 
 const detail: ProjectPaneContent = {
   id: "a", location: "/p/a", limits: { countUpTo: "end" }, build: { state: "never", warnings: 0, errors: 0 },
-  citations: [], versions: [], sources: ["main.tex"],
+  outline: [], bibEntries: [], versions: [], sources: ["main.tex"],
 };
 
 function setup() {
@@ -35,6 +35,8 @@ function setup() {
     openLog: jest.fn(async () => undefined),
     createFile: jest.fn(async () => undefined),
     setTarget: jest.fn(async () => undefined),
+    libraryPapers: jest.fn(async (id: string) => (id === "bad" ? Promise.reject(new Error("no library")) : [{ key: "k", title: "T" }])),
+    addPaper: jest.fn(async () => undefined),
     openLabel: jest.fn(() => "Open in VS Code"),
   } as unknown as ProjectLibraryPort;
   const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) } as unknown as ILogger;
@@ -164,5 +166,22 @@ describe("serveAllProjects", () => {
     dispose();
     expect(stops.messages).toHaveBeenCalled();
     expect(stops.changes).toHaveBeenCalled();
+  });
+
+  it("replies to libraryPapers with the papers or the reason, without a toast", async () => {
+    const { posted, send } = setup();
+    send({ type: "libraryPapers", id: "a" });
+    send({ type: "libraryPapers", id: "bad" });
+    await flush();
+    expect(posted).toEqual([{ type: "libraryPapers", id: "a", papers: [{ key: "k", title: "T" }] }, { type: "libraryPapers", id: "bad", error: "no library" }]);
+  });
+
+  it("dispatches addPaper and openFile with its line to the port", async () => {
+    const { port, send } = setup();
+    send({ type: "addPaper", id: "a", key: "k" });
+    send({ type: "openFile", id: "a", path: "main.tex", line: 3 });
+    await flush();
+    expect(port.addPaper).toHaveBeenCalledWith("a", "k");
+    expect(port.openFile).toHaveBeenCalledWith("a", "main.tex", 3);
   });
 });
