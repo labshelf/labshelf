@@ -15,22 +15,30 @@ export const R = "r" as CellLanguage;
 export const MATH = "mathematica" as CellLanguage;
 
 // The fake driver speaks the D3 protocol: JSON lines {id, code} in, "\u0001LABSHELF\u0001" + JSON {id, text|latex|error} out, exit on stdin EOF.
+// A {id, variables: true} line answers the set variables as {name, type: "str", summary}; after the "badvars" command it answers a malformed list.
 const DRIVER_SOURCE = String.raw`
 const readline = require("node:readline");
 const { spawn } = require("node:child_process");
 const SENT = "\u0001LABSHELF\u0001";
 const vars = {};
 let eol = "\n";
+let badVars = false;
 function reply(obj) { process.stdout.write(SENT + JSON.stringify(obj) + eol); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function handle(line) {
   const req = JSON.parse(line);
   const id = req.id;
+  if (req.variables === true) {
+    if (badVars) { reply({ id, variables: "not a list" }); return; }
+    reply({ id, variables: Object.keys(vars).sort().map((name) => ({ name, type: "str", summary: vars[name] })), truncated: false });
+    return;
+  }
   const words = String(req.code).trim().split(" ");
   const cmd = words[0];
   const rest = words.slice(1);
   if (cmd === "set") { vars[rest[0]] = rest[1]; reply({ id, text: "set" }); }
   else if (cmd === "get") { reply({ id, text: vars[rest[0]] === undefined ? "undefined" : vars[rest[0]] }); }
+  else if (cmd === "badvars") { badVars = true; reply({ id, text: "bad" }); }
   else if (cmd === "echo") { reply({ id, text: rest.join(" ") }); }
   else if (cmd === "print") { process.stdout.write(rest.join(" ") + eol); reply({ id, text: "done" }); }
   else if (cmd === "printerr") { process.stderr.write(rest.join(" ") + "\n"); reply({ id, text: "done" }); }

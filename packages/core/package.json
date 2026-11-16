@@ -121,6 +121,7 @@
     "./styles/qmd-editor.css": "./src/qmd/dom/qmd-editor.css",
     "./styles/deck-editor.css": "./src/decks/dom/deck-editor.css",
     "./styles/qmd-note-ui.css": "./src/qmd/dom/qmd-note-ui.css",
+    "./styles/noteTools.css": "./src/qmd/dom/noteTools/noteTools.css",
     "./styles/qmd-drawing.css": "./src/qmd/dom/qmd-drawing.css",
     "./styles/figure-editor.css": "./src/qmd/dom/figureEditor/figure-editor.css",
     "./styles/tokens.css": "./src/ui/dom/tokens.css",

@@ -268,23 +268,61 @@ describe("the Advanced switch", () => {
     expect(b.fake.setAdvanced).toHaveBeenCalledWith(true);
   });
 
-  it("shows the header's tools while on: Insert, the note menu's actions and Outline", () => {
+  it("shows no header tools while on: the bar stays Run all, Advanced and ⋯", () => {
     const { host } = setup({ advancedA: true, advancedB: true });
     expect(host.querySelector(".qmd-note-bar")!.classList.contains("is-advanced")).toBe(true);
-    expect(toolLabels(host)).toEqual(["Insert", "Restart and run all", "Collapse all", "Expand all", "Previous problem", "Next problem", "Outline"]);
+    expect(toolLabels(host)).toEqual([]);
+    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent)).toEqual(["Run all", "Advanced", "⋯"]);
+  });
+});
+
+describe("the Tools toggle", () => {
+  function withTools(open = false, outlineShown = false) {
+    const state = { open, outlineShown };
+    const tools = {
+      isOpen: jest.fn(() => state.open), toggle: jest.fn(() => { state.open = !state.open; }),
+      openOutline: jest.fn(() => { state.open = true; state.outlineShown = true; }), outlineShown: jest.fn(() => state.outlineShown),
+    };
+    const host = document.body.appendChild(document.createElement("div"));
+    const a = fakeEditor("a", [{ local: "c1" }]);
+    mountNoteBar(host, { editors: () => [a], flush: () => undefined, restart: async () => undefined, canRun: () => true, tools });
+    return { host, a, tools, state };
+  }
+  const toolsButton = (host: HTMLElement): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>(".qmd-note-bar .qmd-note-tools-toggle");
+
+  it("is absent without the tools option", () => {
+    const { host } = setup();
+    expect(toolsButton(host)).toBeNull();
   });
 
-  it("runs the tools on every editor, and Insert at the first editor without a focused one", () => {
-    const { host, a, b } = setup({ advancedA: true, advancedB: true });
-    const tool = (label: string): HTMLButtonElement => [...host.querySelectorAll<HTMLButtonElement>(".qmd-note-tools button")].find((button) => button.textContent === label)!;
-    tool("Collapse all").click();
-    tool("Expand all").click();
-    expect([a.fake.collapseAll, b.fake.collapseAll, a.fake.expandAll, b.fake.expandAll].map((mock) => mock.mock.calls.length)).toEqual([1, 1, 1, 1]);
-    tool("Insert").click();
-    expect(a.fake.openInsertMenu).toHaveBeenCalledWith(tool("Insert"));
-    tool("Outline").click();
+  it("leaves the menu's Outline on the panel under the bar without the tools option", () => {
+    const { host, a } = setup();
+    moreButton(host).click();
+    menuItem("Outline").click();
     expect(a.fake.setOutlineOpen).toHaveBeenCalledWith(true);
-    expect(tool("Outline").getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector<HTMLElement>(".qmd-outline-panel")!.hidden).toBe(false);
+  });
+
+  it("sits between Advanced and ⋯ with its glyph and word, pressed while the column is open", () => {
+    const { host, tools } = withTools();
+    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent)).toEqual(["Run all", "Advanced", "Tools", "⋯"]);
+    expect(toolsButton(host)!.querySelector("svg")).not.toBeNull();
+    expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("false");
+    toolsButton(host)!.click();
+    expect(tools.toggle).toHaveBeenCalledTimes(1);
+    expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("makes the menu's Outline open the Outline tab, checked while that tab shows, and the panel under the bar stays shut", () => {
+    const { host, a, tools } = withTools();
+    moreButton(host).click();
+    expect(menuItem("Outline").getAttribute("aria-checked")).toBe("false");
+    menuItem("Outline").click();
+    expect(tools.openOutline).toHaveBeenCalledTimes(1);
+    expect(a.fake.setOutlineOpen).not.toHaveBeenCalled();
+    expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("true");
+    moreButton(host).click();
+    expect(menuItem("Outline").getAttribute("aria-checked")).toBe("true");
   });
 });
 

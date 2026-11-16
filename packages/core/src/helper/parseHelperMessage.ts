@@ -10,7 +10,7 @@ import { PUBLISH_CHECK_IDS } from "../templates/index.js";
 import { LATEX_ENGINES } from "../writing/project/index.js";
 import { CELL_STATUSES, COMPILE_MODES, HELPER_BUILD_STATUSES, HELPER_HOSTS, MAX_CELL_TIMEOUT_MS, MAX_EDIT_CHANGES, OCR_FAILURES, PRINT_FAILURES, PROGRESS_PHASES, PROTOCOL_VERSION, PYTHON_STATES, TEX_SOURCES, type ChangedPage, type HelperDirection, type HelperParseResult, type HelperRejection, type HelperRejectionKind, type TemplatePublishEvent, type TemplatePublishRequest, type TexToolchain, type TextChange, type ToHelperMessage, type ToPageMessage } from "./helperMessages.js";
 import { FieldError } from "./fieldError.js";
-import { readEvalMath, readMathResult } from "./evalMath.js";
+import { readEvalMath, readMathResult, readVariablesResult } from "./evalMath.js";
 import { SOURCE_REPLY_READERS, SOURCE_REQUEST_READERS } from "./sourceMessages.js";
 import { type Body, boundedText, isNonNegativeInteger, isPositiveInteger, readArray, readBody, readBoolean, readCapabilitiesLeniently, readCellCode, readCellScope, readChoice, readControls, readNoteKey, readNumber, readOptionalField, readPath, readPaths, readProjectId, readRunParams, readSha256, readString, readText, readWarningsLeniently } from "./helperFields.js";
 
@@ -115,6 +115,7 @@ const TO_HELPER_READERS: ToHelperReaders = {
   cancelCell: (body, envelope) => ({ ...envelope, type: "cancelCell", requestId: readText(body, "requestId") }),
   restartCell: (body, envelope) => ({ ...envelope, type: "restartCell", noteKey: readNoteKey(body, "noteKey"), language: readChoice(body, "language", CELL_LANGUAGES) }),
   evalMath: (body, envelope) => ({ ...envelope, type: "evalMath", noteKey: readNoteKey(body, "noteKey"), cwd: readCellScope(body, "cwd"), ...readEvalMath(body) }),
+  listVariables: (body, envelope) => ({ ...envelope, type: "listVariables", noteKey: readNoteKey(body, "noteKey"), language: readChoice(body, "language", CELL_LANGUAGES) }),
   // The handler checks size with parseDeckSize; the HTML is the frame's payload.
   printPdf: (body, envelope) => ({ ...envelope, type: "printPdf", size: readText(body, "size") }),
   cancelPrint: (body, envelope) => ({ ...envelope, type: "cancelPrint", requestId: readText(body, "requestId") }),
@@ -231,6 +232,7 @@ const TO_PAGE_READERS: ToPageReaders = {
     ...readWarningsLeniently(body, "warnings"),
   }),
   mathResult: (body, envelope) => ({ ...envelope, type: "mathResult", result: readMathResult(body) }),
+  variablesResult: (body, envelope) => ({ ...envelope, type: "variablesResult", result: readVariablesResult(body) }),
   pdfPrinted: (body, envelope) => ({ ...envelope, type: "pdfPrinted", bytes: readNumber(body, "bytes", isNonNegativeInteger) }),
   printFailed: (body, envelope) => ({ ...envelope, type: "printFailed", reason: readChoice(body, "reason", PRINT_FAILURES), message: readString(body, "message") }),
   ocrResult: (body, envelope) => ({ ...envelope, type: "ocrResult", latex: readString(body, "latex") }),

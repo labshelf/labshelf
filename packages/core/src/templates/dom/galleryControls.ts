@@ -1,6 +1,6 @@
-// Holds the template gallery's state and renders its header (source tabs, format filter, refresh and publish) and its facet bar (search, sort and category).
+// Holds the template gallery's state and renders its header (page heading, source tabs, search, refresh and publish, styled as the other pages' place header) and its facet bar (category, format and sort).
 import { renderIcon } from "../../ui/index.js";
-import { renderElement, showMenu } from "../../ui/dom/index.js";
+import { renderElement, renderPageHeading, showMenu } from "../../ui/dom/index.js";
 import { PROJECT_FORMATS, type ProjectFormat } from "../../writing/project/index.js";
 import type { SourceListing, TemplateAddress } from "../protocol.js";
 import { deriveFilteredTemplates, orderTemplates, TEMPLATE_SOURCES, type TemplateEntry, type TemplateFilter, type TemplateSort, type TemplateSourceId } from "../templateCatalog.js";
@@ -96,8 +96,8 @@ function noteNodes(listing: SourceListing): { nodes: Array<Node | string>; title
 
 function buildRow(choice: SourceChoice): Row {
   const label = choice === undefined ? "All sources" : SOURCE_LABELS[choice];
-  const note = choice === undefined ? null : renderElement("span", { class: "ls-tpl-source-note" });
-  const item = renderElement("li", { class: "ls-tpl-source", role: "option", "aria-selected": "false", tabindex: -1 }, renderElement("span", { class: "ls-tpl-source-label", text: label, title: label }), note);
+  const note = choice === undefined ? null : renderElement("span", { class: "ls-place-count ls-tpl-source-note" });
+  const item = renderElement("li", { class: "ls-place-tab ls-tpl-source", role: "option", "aria-selected": "false", tabindex: -1 }, renderElement("span", { class: "ls-tpl-source-label", text: label, title: label }), note);
   return { choice, item, note };
 }
 
@@ -132,27 +132,23 @@ function patchErrors(errors: HTMLElement, state: GalleryState): void {
   }));
 }
 
-function buildHeader(list: HTMLElement, errors: HTMLElement, refresh: HTMLElement, publish: HTMLElement, formats: HTMLElement): HTMLElement {
+function buildHeader(list: HTMLElement, errors: HTMLElement, search: HTMLElement, refresh: HTMLElement, publish: HTMLElement): HTMLElement {
   return renderElement("header", { class: "ls-tpl-header" },
-    renderElement("div", { class: "ls-tpl-heading-row" },
-      renderElement("div", { class: "ls-tpl-heading" },
-        renderElement("h1", { class: "ls-tpl-title", text: "Templates" }),
-        renderElement("p", { class: "ls-tpl-intro", text: "A starting point for your next paper." })),
+    renderPageHeading("Templates"),
+    renderElement("nav", { class: "ls-place-header ls-tpl-navigation", "aria-label": "Template filters" }, list, search,
       renderElement("div", { class: "ls-tpl-actions" }, refresh, publish)),
-    renderElement("nav", { class: "ls-tpl-navigation", "aria-label": "Template filters" }, list,
-      renderElement("div", { class: "ls-tpl-format-filter", role: "group", "aria-label": "Format" },
-        renderElement("span", { class: "ls-tpl-filter-label", text: "Format" }), formats)),
     errors);
 }
 
 export function createGalleryHeader(state: GalleryState, handlers: GalleryHeaderHandlers): GalleryHeader {
   const rows = SOURCE_CHOICES.map(buildRow);
-  const list = renderElement("ul", { class: "ls-tpl-sources", role: "listbox", "aria-label": "Sources", "aria-orientation": "horizontal" }, ...rows.map((row) => row.item));
+  const list = renderElement("ul", { class: "ls-place-tabs ls-tpl-sources", role: "listbox", "aria-label": "Sources", "aria-orientation": "horizontal" }, ...rows.map((row) => row.item));
   const errors = renderElement("div", { class: "ls-tpl-source-errors" });
   const refresh = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button", "aria-label": "Refresh templates", title: "Refresh templates" }, renderElement("span", { html: renderIcon("refresh") }), "Refresh");
-  const publish = renderElement("button", { class: "ls-btn", type: "button" }, renderElement("span", { html: renderIcon("arrow-up") }), "Publish a template");
+  const publish = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button" }, renderElement("span", { html: renderIcon("arrow-up") }), "Publish a template");
   publish.addEventListener("click", handlers.onPublish);
-  const element = buildHeader(list, errors, refresh, publish, buildFormats(state, handlers.onFilterChange));
+  const search = buildSearch((query) => { state.filter = { ...state.filter, query }; handlers.onFilterChange(); });
+  const element = buildHeader(list, errors, search, refresh, publish);
 
   const update = (): void => {
     patchRows(rows, state);
@@ -192,9 +188,10 @@ type CategoryChoice = TemplateKind | undefined;
 const CATEGORY_CHOICES: readonly CategoryChoice[] = [undefined, ...TEMPLATE_CATEGORIES];
 
 function buildSearch(onQuery: (query: string) => void): HTMLElement {
-  const input = renderElement("input", { type: "search", "aria-label": "Search templates", placeholder: "Search templates, classes or authors…" });
+  const input = renderElement("input", { type: "search", "aria-label": "Search templates", placeholder: "Search templates", title: "Search templates, classes or authors" });
   const clear = renderElement("button", { class: "ls-search-clear", type: "button", "aria-label": "Clear search", title: "Clear search (Esc)", html: renderIcon("x") });
-  const box = renderElement("div", { class: "ls-search" }, renderElement("span", { html: renderIcon("search") }), input, clear);
+  const box = renderElement("div", { class: "ls-search" }, input, clear);
+  box.insertAdjacentHTML("afterbegin", renderIcon("search"));
   const set = (query: string): void => {
     input.value = query;
     box.classList.toggle("has-query", query !== "");
@@ -246,13 +243,14 @@ function buildCategories(onCategory: (category: CategoryChoice) => void): HTMLEl
 
 export function createFacetBar(state: GalleryState, onFilterChange: () => void): FacetBar {
   const element = renderElement("div", { class: "ls-tpl-facets" },
-    renderElement("div", { class: "ls-tpl-facets-row" },
-      buildSearch((query) => { state.filter = { ...state.filter, query }; onFilterChange(); }),
-      buildSort(state, onFilterChange)),
     buildCategories((category) => {
       const { category: _previous, ...rest } = state.filter;
       state.filter = category === undefined ? rest : { ...rest, category };
       onFilterChange();
-    }));
+    }),
+    renderElement("div", { class: "ls-tpl-facets-end" },
+      renderElement("div", { class: "ls-tpl-format-filter", role: "group", "aria-label": "Format" },
+        renderElement("span", { class: "ls-tpl-filter-label", text: "Format" }), buildFormats(state, onFilterChange)),
+      buildSort(state, onFilterChange)));
   return { element };
 }

@@ -2,7 +2,7 @@
 // CONTRACT: documents/contracts/helper.md#messages
 
 import type { CellLanguage, CellRequest, CellResult } from "../qmd/compute/index.js";
-import type { MathRequest, MathResult } from "../qmd/compute/index.js";
+import type { MathRequest, MathResult, VariablesResult } from "../qmd/compute/index.js";
 import type { DeckPageMap, LocatedProblem, TexInstallKind } from "../latex/index.js";
 import type { LatexEngine } from "../writing/project/index.js";
 import {
@@ -155,6 +155,8 @@ export interface ILatexHelper {
   restartCell(noteKey: string, language: CellLanguage): Promise<void>;
   /** Evaluates or checks one piece of TeX on the note's Mathematica session. Aborting `signal` drops the reply; it never cancels the helper's work. */
   evalMath(request: HelperMathRequest, signal: AbortSignal): Promise<MathResult>;
+  /** Lists the variables of the note's live `language` session, queued behind the helper's earlier work; `none` when no session lives. Aborting `signal` drops the reply. */
+  listVariables(noteKey: string, language: CellLanguage, signal?: AbortSignal): Promise<VariablesResult>;
   /** Prints a deck's exported HTML to a PDF in the helper's Chromium; aborting `signal` cancels the run and resolves `cancelled` at once. */
   printPdf(request: HelperPrintRequest, signal: AbortSignal): Promise<HelperPrintResult>;
   /** Reads the equation in the PNG `png` as LaTeX; aborting `signal` cancels the run and resolves `cancelled` at once. */

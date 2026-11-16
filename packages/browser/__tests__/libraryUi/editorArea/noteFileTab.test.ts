@@ -14,9 +14,13 @@ jest.mock("@labshelf/core/dom", () => ({
   ...jest.requireActual("@labshelf/core/dom"),
   mountNoteFile: (_el: HTMLElement, options: Record<string, unknown>) => { mounts.push(options); return { editors: [], update: () => undefined, destroy: () => undefined }; },
 }));
+const portVariables = jest.fn(async () => ({ state: "none" }));
 jest.mock("../../../src/helper", () => ({
-  getBrowserCellPorts: () => ({ runCell: jest.fn(), runCellIn: () => jest.fn(), restartCell: jest.fn(), runMath: undefined, installPython: jest.fn() }),
+  getBrowserCellPorts: () => ({ runCell: jest.fn(), runCellIn: () => jest.fn(), restartCell: jest.fn(), runMath: undefined, variables: portVariables, installPython: jest.fn() }),
 }));
+// The cell ports build their client on first use; this one is never connected.
+const fakeClient = { status: jest.fn(() => undefined), connect: jest.fn(async () => ({ state: "ready" })), listVariables: jest.fn(async () => ({ state: "ok", variables: [], truncated: false })) };
+jest.mock("../../../src/helper/client", () => ({ createBrowserLatexHelper: () => fakeClient }));
 jest.mock("../../../src/storage", () => ({
   ...jest.requireActual("../../../src/storage"),
   createPaperNotesPort: () => ({}),
@@ -55,5 +59,32 @@ describe("note tabs and From paper…", () => {
   it("offers no From paper… when the page has no port", async () => {
     const options = await mounted(() => mountPaperNoteTab(document.createElement("div"), { paperId: "paper-1" }, context(false)));
     expect(options["paperObjects"]).toBeUndefined();
+  });
+});
+
+describe("note tabs and the variables listing", () => {
+  it("2.1b hands the note editor a cells.variables that asks the port with the note key and the language", async () => {
+    const options = await mounted(() => mountPaperNoteTab(document.createElement("div"), { paperId: "paper-1" }, context(false)));
+    const cells = options["cells"] as { variables(language: string): Promise<unknown> };
+    expect(await cells.variables("r")).toEqual({ state: "none" });
+    expect(portVariables).toHaveBeenCalledWith("paper:paper-1", "r");
+  });
+
+  it("2.1b answers none without connecting or asking the helper when it is not connected", async () => {
+    const { getBrowserCellPorts } = jest.requireActual("../../../src/helper/cellPorts") as typeof import("../../../src/helper/cellPorts");
+    const ports = getBrowserCellPorts(logger);
+    expect(await ports.variables("paper:p1", "python")).toEqual({ state: "none" });
+    expect(fakeClient.connect).not.toHaveBeenCalled();
+    expect(fakeClient.listVariables).not.toHaveBeenCalled();
+  });
+
+  it("2.1b asks the connected helper with the note key and the language", async () => {
+    const { getBrowserCellPorts } = jest.requireActual("../../../src/helper/cellPorts") as typeof import("../../../src/helper/cellPorts");
+    fakeClient.status.mockReturnValue({ state: "ready" } as never);
+    const ports = getBrowserCellPorts(logger);
+    ports.helper();
+    expect(await ports.variables("paper:p1", "wl")).toEqual({ state: "ok", variables: [], truncated: false });
+    expect(fakeClient.listVariables).toHaveBeenCalledWith("paper:p1", "wl");
+    expect(fakeClient.connect).not.toHaveBeenCalled();
   });
 });

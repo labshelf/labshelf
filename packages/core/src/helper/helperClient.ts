@@ -3,7 +3,7 @@ import { formatError } from "../errors/index.js";
 import type { ILogger } from "../ports/index.js";
 import { MAX_OCR_PNG_BYTES, MAX_PRINT_HTML_BYTES, PROTOCOL_VERSION, type TemplatePublishEvent, type TemplatePublishRequest, type ToPageMessage } from "./helperMessages.js";
 import type { CellLanguage, CellResult } from "../qmd/compute/index.js";
-import type { MathResult } from "../qmd/compute/index.js";
+import type { MathResult, VariablesResult } from "../qmd/compute/index.js";
 import {
   helperCanLinkOutputs, helperCanOcr, helperCanPrintPdf,
   type HelperSourcePick, type HelperSourceRunRequest, type HelperSourceRunResult, type HelperMathRequest, type HelperCellRequest, type HelperCompileRequest, type HelperChange, type HelperOcrResult, type HelperPrintRequest, type HelperPrintResult, type HelperState, type ILatexHelper, type OnHelperProgress,
@@ -110,6 +110,21 @@ function cellResultOf({ status, language, restarted, latex, text, error, control
     ...(latex !== undefined ? { latex } : {}), ...(text !== undefined ? { text } : {}), ...(error !== undefined ? { error } : {}),
     ...(plot !== undefined ? { plot } : {}), ...(warnings !== undefined ? { warnings } : {}),
   };
+}
+
+/** `reply`, or a rejection with `signal`'s reason (else `message`) once it aborts; the abort only drops the reply, the helper keeps working. */
+async function untilAborted<T>(reply: Promise<T>, signal: AbortSignal, message: string): Promise<T> {
+  let onAbort = () => undefined as void;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason ?? new Error(message));
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  reply.catch(() => undefined);
+  try {
+    return await Promise.race([reply, aborted]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
 }
 
 class NativeLatexHelper implements ILatexHelper {
@@ -230,17 +245,16 @@ class NativeLatexHelper implements ILatexHelper {
       signal.throwIfAborted();
       // The helper never cancels math: an abort only drops the reply, and the session keeps working.
       const reply = socket.request({ type: "evalMath", ...request }, (m) => m.type === "mathResult" ? { done: m.result } : undefined);
-      let onAbort = () => undefined as void;
-      const aborted = new Promise<never>((_, reject) => {
-        onAbort = () => reject(signal.reason ?? new Error("The math request was aborted"));
-        signal.addEventListener("abort", onAbort, { once: true });
-      });
-      reply.catch(() => undefined);
-      try {
-        return await Promise.race([reply, aborted]);
-      } finally {
-        signal.removeEventListener("abort", onAbort);
-      }
+      return untilAborted(reply, signal, "The math request was aborted");
+    });
+  }
+
+  listVariables(noteKey: string, language: CellLanguage, signal?: AbortSignal): Promise<VariablesResult> {
+    return this.logged("listVariables", { language }, async () => {
+      const socket = await this.session.readySocket();
+      signal?.throwIfAborted();
+      const reply = socket.request({ type: "listVariables", noteKey, language }, (m) => m.type === "variablesResult" ? { done: m.result } : undefined);
+      return signal ? untilAborted(reply, signal, "The variables request was aborted") : reply;
     });
   }
 

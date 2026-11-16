@@ -7,6 +7,7 @@
 @import "./positioned.css";
 @import "../../qmd/dom/qmd-editor.css";
 @import "../../qmd/dom/qmd-note-ui.css";
+@import "../../qmd/dom/noteTools/noteTools.css";
 @import "../../qmd/dom/qmd-drawing.css";
 @import "../../qmd/dom/figureEditor/figure-editor.css";
 /* After the editor styles, so a chat message and the composer override the note editor at equal specificity. */

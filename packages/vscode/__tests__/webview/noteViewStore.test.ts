@@ -3,7 +3,7 @@
 /// <reference path="../../src/webviewGlobals.d.ts" />
 import { createWebviewChannel, createWebviewNoteViewStore } from "../../src/webview";
 
-const view = (n: number) => ({ cells: [`cell-${n}`], sections: [], advanced: n % 2 === 0, outline: false });
+const view = (n: number) => ({ cells: [`cell-${n}`], sections: [], advanced: n % 2 === 0, outline: false, tools: false, toolsTab: "run" as const, toolsWidth: 0 });
 
 /** A VS Code api whose state is really kept, so what one call saves the next reads. */
 function statefulApi(initial: unknown = undefined) {

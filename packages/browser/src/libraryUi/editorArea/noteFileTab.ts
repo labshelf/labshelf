@@ -108,6 +108,7 @@ function noteCells(source: NoteFileSource, ports: ReturnType<typeof getBrowserCe
     runCell: source.runCell ? source.runCell(ports) : ports.runCell,
     restart: (language: CellLanguage) => ports.restartCell(source.noteKey, language),
     ...(runMath ? { runMath: (request: MathRequest) => runMath(request) } : {}),
+    variables: (language: CellLanguage) => ports.variables(source.noteKey, language),
     installPython: () => ports.installPython(),
   };
 }

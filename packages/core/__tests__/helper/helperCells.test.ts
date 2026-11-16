@@ -1,4 +1,4 @@
-/** Pins helper protocol 8: runCell and restartCell carry the cell language and note key, cellResult carries language and restarted, restartCell skips the queue, the host builds the runner with located tools and disposes it on shutdown. */
+/** Pins helper protocol 8 and the listVariables request (protocol 12): runCell and restartCell carry the cell language and note key, cellResult carries language and restarted, restartCell skips the queue, the host builds the runner with located tools and disposes it on shutdown. */
 import { PassThrough } from "node:stream";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -289,7 +289,7 @@ describe("3.1c helper shutdown", () => {
 });
 
 describe("3.1d protocol version", () => {
-  it("3.1d is protocol version 11", () => protocol8(() => { expect(PROTOCOL_VERSION).toBe(11); }));
+  it("3.1d is protocol version 12", () => protocol8(() => { expect(PROTOCOL_VERSION).toBe(12); }));
 });
 
 describe("A4 protocol 8 and older helpers", () => {
@@ -300,9 +300,9 @@ describe("A4 protocol 8 and older helpers", () => {
       .toEqual({ state: "update-helper", protocol: 7, host: "vscode" });
   }));
 
-  it("A4 treats a protocol 11 helper as ready for this page", () => protocol8(() => {
-    expect(deriveHelperStatus({ ...env("1"), type: "ready", protocol: 11, ...ready } as Extract<ToPageMessage, { type: "ready" }>, PROTOCOL_VERSION).state).toBe("ready");
-    expect(PROTOCOL_VERSION).toBe(11);
+  it("A4 treats a protocol 12 helper as ready for this page", () => protocol8(() => {
+    expect(deriveHelperStatus({ ...env("1"), type: "ready", protocol: 12, ...ready } as Extract<ToPageMessage, { type: "ready" }>, PROTOCOL_VERSION).state).toBe("ready");
+    expect(PROTOCOL_VERSION).toBe(12);
   }));
 
   it("A4 refuses a hello sent with protocol version 7", () => protocol8(() => {
@@ -311,8 +311,76 @@ describe("A4 protocol 8 and older helpers", () => {
   }));
 
   it("A4 carries language, noteKey and restartCell in the same version a runCell with them is accepted", () => protocol8(() => {
-    expect(PROTOCOL_VERSION).toBe(11);
+    expect(PROTOCOL_VERSION).toBe(12);
     expect(parseHelperMessage(runRaw({ language: "r" }), "toHelper").ok).toBe(true);
     expect(parseHelperMessage(restartRaw(), "toHelper").ok).toBe(true);
   }));
+});
+
+describe("2.1a listVariables", () => {
+  const listRaw = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ ...env("lv-1"), type: "listVariables", noteKey: "paper:p1", language: "python", ...over });
+  const OK = { state: "ok", variables: [{ name: "x", type: "int", summary: "3" }], truncated: false };
+
+  function listSetup(runnerOver: Record<string, unknown>) {
+    const fake = fakeRunner();
+    const runner = { ...fake.runner, ...runnerOver } as unknown as ICellRunner;
+    const cells = createCellHandlers({ runner, resolveCwd, logger }) as unknown as Record<string, HelperHandler>;
+    const sent: Array<Record<string, unknown>> = [];
+    const dispatcher = createHelperAnswerer({ runCell: cells.runCell, listVariables: cells.listVariables } as unknown as HelperHandlers, logger);
+    const handle = (envelope: unknown) => dispatcher.handle(envelope as Record<string, unknown>, new Uint8Array(), (m) => { sent.push(m as unknown as Record<string, unknown>); });
+    return { ...fake, sent, handle, drain: () => dispatcher.drain() };
+  }
+
+  it("2.1a reads a listVariables from the page and rejects a language that is not a cell language", () => {
+    expect(parseHelperMessage(listRaw(), "toHelper")).toEqual({ ok: true, message: listRaw() });
+    expect(rejection(listRaw({ language: "cobol" }))).toBe("invalid-field");
+    expect(rejection(listRaw({ noteKey: 3 }))).toBe("invalid-field");
+  });
+
+  it("2.1a answers variablesResult under the request id with the runner's result", async () => {
+    const variables = jest.fn(async () => OK);
+    const h = listSetup({ variables });
+    h.handle(listRaw());
+    await h.drain();
+    expect(variables).toHaveBeenCalledWith("paper:p1", "python");
+    expect(h.sent).toEqual([{ v: PROTOCOL_VERSION, id: "lv-1", type: "variablesResult", result: OK }]);
+    expect(parseHelperMessage(JSON.parse(JSON.stringify(h.sent[0])), "toPage")).toMatchObject({ ok: true, message: { type: "variablesResult", result: OK } });
+  });
+
+  it("2.1a answers none when the runner has no variables", async () => {
+    const h = listSetup({ variables: undefined });
+    h.handle(listRaw());
+    await h.drain();
+    expect(h.sent).toEqual([{ v: PROTOCOL_VERSION, id: "lv-1", type: "variablesResult", result: { state: "none" } }]);
+  });
+
+  it("2.1a waits behind a run still in flight, as the queue is ordered", async () => {
+    const variables = jest.fn(async () => OK);
+    const h = listSetup({ variables });
+    h.handle(runRaw());
+    h.handle(listRaw());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(variables).not.toHaveBeenCalled();
+    h.finish({ status: "ok", language: "python", durationMs: 1 });
+    await h.drain();
+    expect(variables).toHaveBeenCalledTimes(1);
+    expect(h.sent.map((m) => m.type)).toEqual(["cellResult", "variablesResult"]);
+  });
+
+  it("2.1a turns a reply the page cannot read into a failed result", () => {
+    const parsed = parseHelperMessage({ ...env("lv-2"), type: "variablesResult", result: { state: "ok", variables: [{ name: 1 }], truncated: false } }, "toPage");
+    expect(parsed).toMatchObject({ ok: true, message: { type: "variablesResult", result: { state: "failed" } } });
+  });
+
+  it("2.1a has the client send listVariables and resolve the reply's result", async () => {
+    const fake = new FakeHelper();
+    const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+    await helper.connect();
+    const pending = helper.listVariables("paper:p1", "r");
+    await until(() => fake.receivedOfType("listVariables").length === 1);
+    const frame = fake.receivedOfType("listVariables")[0]!;
+    expect(frame).toMatchObject({ v: PROTOCOL_VERSION, noteKey: "paper:p1", language: "r" });
+    fake.sockets[0]!.deliver({ id: frame.id, type: "variablesResult", result: OK });
+    expect(await pending).toEqual(OK);
+  });
 });

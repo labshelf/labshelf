@@ -28,6 +28,8 @@ jest.mock("../../../src/qmd/dom/qmdEditor", () => {
         foldState: jest.fn(() => ({ cells: new Set<string>(), sections: new Set<string>(), advanced })),
         revealProblem: jest.fn(() => false), outline: jest.fn(() => []), reveal: jest.fn(),
         outlineOpen: jest.fn(() => false), setOutlineOpen: jest.fn(), insertText: jest.fn(), insertInlineMath: jest.fn(), openInsertMenu: jest.fn(),
+        toolsState: jest.fn(() => ({ tools: false, toolsTab: "run", toolsWidth: 0 })), setToolsState: jest.fn(), onToolsChange: jest.fn(() => () => undefined),
+        currentBlock: jest.fn(() => null), problems: jest.fn(() => []), insertItems: jest.fn(() => []), blockActions: jest.fn(() => []),
       };
       mockMounts.push(mount);
       return mount.handle;

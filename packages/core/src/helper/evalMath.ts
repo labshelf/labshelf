@@ -2,7 +2,7 @@
 // CONTRACT: documents/contracts/helper.md#messages
 
 import { isRecord } from "../guards/index.js";
-import { isMathOp, type MathOp, type MathResult, type MathState } from "../qmd/compute/index.js";
+import { isMathOp, type CellVariable, type MathOp, type MathResult, type MathState, type VariablesResult } from "../qmd/compute/index.js";
 import { FieldError } from "./fieldError.js";
 
 const MAX_MATH_TEX_BYTES = 8 * 1024;
@@ -85,3 +85,22 @@ export function readMathResult(body: Body, key = "result"): MathResult {
   };
 }
 
+
+const MAX_VARIABLES = 200;
+
+function readVariable(raw: unknown): CellVariable | undefined {
+  if (!isRecord(raw) || typeof raw.name !== "string" || typeof raw.type !== "string" || typeof raw.summary !== "string") { return undefined; }
+  return { name: raw.name, type: raw.type, summary: raw.summary };
+}
+
+/** The `result` of a variablesResult reply. It never refuses the message: a result the page cannot read becomes `failed`, so the panel says so instead of the request erroring. */
+export function readVariablesResult(body: Body, key = "result"): VariablesResult {
+  const raw = body[key];
+  const unreadable: VariablesResult = { state: "failed", error: "LabShelf Helper sent a variables listing this page cannot read." };
+  if (!isRecord(raw)) { return unreadable; }
+  if (raw.state === "none") { return { state: "none" }; }
+  if (raw.state === "failed") { return typeof raw.error === "string" ? { state: "failed", error: raw.error } : unreadable; }
+  if (raw.state !== "ok" || !Array.isArray(raw.variables) || typeof raw.truncated !== "boolean" || raw.variables.length > MAX_VARIABLES) { return unreadable; }
+  const variables = raw.variables.map(readVariable);
+  return variables.every((v) => v !== undefined) ? { state: "ok", variables, truncated: raw.truncated } : unreadable;
+}
