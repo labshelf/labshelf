@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-// Tests the project detail pane: its empty, loading and error states, tab and fold memory across updates, and the actions it posts.
+// Tests the project detail pane: its empty, loading and error states, tab and fold memory across updates, the bibliography filter, and the actions it posts.
 import { mountProjectPane } from "../../../../../src/writing/allProjects/dom/projectDetailPane";
 import type { AllProjectsToHost } from "../../../../../src/writing/allProjects/protocol";
 import { detail, row, NOW } from "./fixtures";
@@ -13,9 +13,10 @@ function mount() {
   document.body.append(slot);
   const sent: AllProjectsToHost[] = [];
   const post = (m: AllProjectsToHost): void => { sent.push(m); };
-  const pane = mountProjectPane(slot, { post, menu: () => ({ rows: [row], commands: [], post }) });
+  const libraryPapers = jest.fn(async (_id: string) => [{ key: "lecun98", title: "Gradient-based learning", authors: "LeCun et al.", year: "1998" }]);
+  const pane = mountProjectPane(slot, { post, libraryPapers, menu: () => ({ rows: [row], commands: [], post }) });
   const show = (d: typeof detail | null = detail, error?: string): void => pane.update({ row, detail: d ?? undefined, error, openLabel: "Open in VS Code" });
-  return { slot, sent, pane, show };
+  return { slot, sent, pane, show, libraryPapers };
 }
 type T = ReturnType<typeof mount>;
 const click = (t: T, selector: string): void => t.slot.querySelector<HTMLElement>(selector)!.click();
@@ -37,7 +38,7 @@ describe("states", () => {
     t.show(null);
     expect(t.slot.querySelector(".detail-title")?.textContent).toBe("Attention <is> all");
     expect(t.slot.querySelector(".open-btn")?.textContent).toContain("Open in VS Code");
-    expect(t.slot.querySelectorAll('.detail-tabs [data-action="tab"]')).toHaveLength(3);
+    expect(t.slot.querySelectorAll('.detail-tabs [data-action="tab"]')).toHaveLength(2);
     expect(t.slot.querySelector(".tab-body .pane-loading")).not.toBeNull();
   });
 
@@ -55,13 +56,27 @@ describe("tabs and folds", () => {
     const t = mount();
     t.show();
     expect(t.slot.querySelector(".tab-body .detail-section")).not.toBeNull();
-    click(t, '[data-action="tab"][data-tab="citations"]');
+    click(t, '[data-action="tab"][data-tab="bibliography"]');
     expect(t.slot.querySelector(".tab-body .ls-cite-list")).not.toBeNull();
     expect(t.slot.querySelector(".tab-body .detail-section")).toBeNull();
     t.show();
     expect(t.slot.querySelector(".tab-body .ls-cite-list")).not.toBeNull();
-    click(t, '[data-action="tab"][data-tab="versions"]');
-    expect(t.slot.querySelector(".tab-body .ls-version-list")).not.toBeNull();
+  });
+
+  it("filters the bibliography as the user types, keeping the input and its focus", () => {
+    const t = mount();
+    t.show();
+    click(t, '[data-action="tab"][data-tab="bibliography"]');
+    const input = t.slot.querySelector<HTMLInputElement>(".bib-search")!;
+    input.focus();
+    input.value = "knuth";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(t.slot.querySelector(".bib-search")).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([...t.slot.querySelectorAll(".bib-row")].map((r) => r.getAttribute("data-key"))).toEqual(["knuth84"]);
+    t.show();
+    expect(t.slot.querySelector<HTMLInputElement>(".bib-search")?.value).toBe("knuth");
+    expect(document.activeElement).toBe(t.slot.querySelector(".bib-search"));
   });
 
   it("folds a section on click and keeps the fold across an update", () => {
@@ -77,25 +92,75 @@ describe("tabs and folds", () => {
     expect(t.slot.querySelector(`[data-sec-body="${sec}"]`)?.classList.contains("hidden")).toBe(true);
   });
 
-  it("opens the folded-by-default Location with Enter and keeps it open", () => {
+  it("folds a section with Enter on its head", () => {
     const t = mount();
     t.show();
-    const head = t.slot.querySelector<HTMLElement>('.sec-head[data-sec="location"]')!;
-    expect(head.getAttribute("aria-expanded")).toBe("false");
+    const head = t.slot.querySelector<HTMLElement>('.sec-head[data-sec="outline"]')!;
     pressOn(head, "Enter");
-    expect(head.getAttribute("aria-expanded")).toBe("true");
-    t.show();
-    expect(t.slot.querySelector('.sec-head[data-sec="location"]')?.getAttribute("aria-expanded")).toBe("true");
-    expect(t.slot.querySelector('[data-sec-body="location"]')?.classList.contains("hidden")).toBe(false);
+    expect(head.getAttribute("aria-expanded")).toBe("false");
   });
 });
 
 describe("actions", () => {
-  it.each(["open", "build", "openLog"] as const)("posts %s with the project id", (type) => {
+  it.each(["open", "openLog"] as const)("posts %s with the project id", (type) => {
     const t = mount();
     t.show();
     click(t, `[data-action="${type}"]`);
     expect(t.sent).toEqual([{ type, id: row.id }]);
+  });
+
+  it("opens an outline heading at its file and line", () => {
+    const t = mount();
+    t.show();
+    click(t, '.outline-row[data-line="6"]');
+    expect(t.sent).toEqual([{ type: "openFile", id: row.id, path: "sections/intro.tex", line: 6 }]);
+  });
+
+  it("switches to the Bibliography tab from the missing keys line", () => {
+    const t = mount();
+    t.show();
+    click(t, '.attention-item [data-action="tab"]');
+    expect(t.slot.querySelector(".bib-search")).not.toBeNull();
+  });
+
+  it("copies the cite in the project's format and says so", async () => {
+    const writeText = jest.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const t = mount();
+    t.show();
+    click(t, '[data-action="tab"][data-tab="bibliography"]');
+    click(t, '.bib-row[data-key="knuth84"] [data-action="copyCite"]');
+    click(t, '.bib-row[data-key="knuth84"] [data-action="copyBibtex"]');
+    await tick();
+    expect(writeText.mock.calls.map(([text]) => text)).toEqual(["\\cite{knuth84}", detail.bibEntries[0]!.bibtex]);
+    expect(document.querySelector(".ls-toasts")?.textContent).toContain("Copied \\cite{knuth84}");
+    t.pane.update({ row: { ...row, format: "typst" }, detail, error: undefined, openLabel: "Open" });
+    click(t, '.bib-row[data-key="knuth84"] [data-action="copyCite"]');
+    await tick();
+    expect(writeText).toHaveBeenLastCalledWith("@knuth84");
+  });
+
+  it("adds a library paper picked from the host's list", async () => {
+    const t = mount();
+    t.show();
+    click(t, '[data-action="tab"][data-tab="bibliography"]');
+    click(t, '[data-action="addPaper"]');
+    await tick();
+    expect(t.libraryPapers).toHaveBeenCalledWith(row.id);
+    pressOn(quickInput(), "Enter");
+    await tick();
+    expect(t.sent).toEqual([{ type: "addPaper", id: row.id, key: "lecun98" }]);
+  });
+
+  it("says so when every library paper is already in the bibliography", async () => {
+    const t = mount();
+    t.libraryPapers.mockResolvedValueOnce([]);
+    t.show();
+    click(t, '[data-action="tab"][data-tab="bibliography"]');
+    click(t, '[data-action="addPaper"]');
+    await tick();
+    expect(document.querySelector(".ls-quick")).toBeNull();
+    expect(document.querySelector(".ls-toasts")?.textContent).toContain("Every library paper is already in this project's bibliography.");
   });
 
   it("edits the venue then the deadline and posts setTarget", async () => {
@@ -151,7 +216,8 @@ describe("renderProjectPaneHeadHtml", () => {
   it("escapes the title and shows the meta line", () => {
     expect(head.querySelector(".detail-title")?.textContent).toBe("Attention <is> all");
     expect(head.innerHTML).not.toContain("<is>");
-    expect(head.querySelector(".detail-meta")?.textContent).toBe("LaTeX · main.tex · 8 pages · modified 2 h ago");
+    expect(head.querySelector(".detail-meta")?.textContent).toBe("LaTeX · main.tex · xelatex · 8 pages · 5,120 words · modified 2 h ago");
+    expect(head.querySelector(".detail-meta")?.getAttribute("title")).toBe("/lib/projects/attn");
   });
 
   it("offers the more menu, the open button with the host's label and Preview", () => {
@@ -168,9 +234,15 @@ describe("renderProjectPaneHeadHtml", () => {
     expect(status.textContent).toContain("ICLR 2027 · 41 d");
   });
 
-  it("drops the target without a venue or deadline and reads the status from the row before the detail arrives", () => {
-    const bare = render(renderProjectPaneHeadHtml({ id: "x", title: "t", place: "projects", build: { state: "ok" } }, undefined, { openLabel: "Open", now: NOW }));
+  it("reads the status from the row before the detail arrives and drops the target without a venue or deadline", () => {
+    const bare = render(renderProjectPaneHeadHtml({ id: "x", title: "t", place: "projects", build: { state: "failed" } }, undefined, { openLabel: "Open", now: NOW }));
     expect(bare.querySelector(".detail-status-row svg")).toBeNull();
-    expect(bare.querySelector(".detail-status-row")?.textContent).toBe("Built");
+    expect(bare.querySelector(".detail-status-row")?.textContent).toBe("Build failed");
+  });
+
+  it.each(["ok", "earlier"] as const)("hides the build chip when the build is %s", (state) => {
+    const quiet = render(renderProjectPaneHeadHtml({ id: "x", title: "t", place: "projects", build: { state } }, undefined, { openLabel: "Open", now: NOW }));
+    expect(quiet.querySelector(".status-build")).toBeNull();
+    expect(quiet.querySelector(".detail-status-row")).toBeNull();
   });
 });

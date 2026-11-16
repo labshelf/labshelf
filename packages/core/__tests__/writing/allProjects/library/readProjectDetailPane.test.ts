@@ -74,11 +74,21 @@ describe("readProjectPaneContent", () => {
       build,
       log: "main.log",
       bibliography: { file: "labshelf.bib", entries: 1, generated: true, written: 1_700_000_000_400 },
-      citations: [
-        { key: "ghost", source: "none" },
-        { key: "late", source: "bib" },
-        { key: "local2020", source: "bib" },
-        { key: "vaswani2017", source: "library", paperId: "vaswani2017", title: "Attention", authors: "Vaswani et al.", year: "2017" },
+      outline: [],
+      bibEntries: [
+        { key: "ghost", status: "missing", source: "none", uses: 1, firstUse: { file: "sections/intro.tex", line: 0 } },
+        {
+          key: "late", status: "cited", source: "bib", bibFile: "refs.bib", bibLine: 3, bibtex: "@book{late,\n  title = {Late},\n}", title: "Late",
+          uses: 1, firstUse: { file: "main.tex", line: 5 },
+        },
+        {
+          key: "local2020", status: "cited", source: "bib", bibFile: "refs.bib", bibLine: 0, bibtex: "@article{local2020,\n  title = {Local},\n}", title: "Local",
+          uses: 1, firstUse: { file: "main.tex", line: 3 },
+        },
+        {
+          key: "vaswani2017", status: "cited", source: "library", bibFile: "labshelf.bib", bibLine: 2, bibtex: "@article{vaswani2017,\n  title = {Attention},\n}",
+          title: "Attention", authors: "Vaswani et al.", year: "2017", uses: 1, firstUse: { file: "sections/intro.tex", line: 0 },
+        },
       ],
       versions: [{ name: "Revised", created: "2026-05-01T10:00:00Z" }, { name: "Submitted", created: "2026-03-01T10:00:00Z" }],
       sources: ["main.tex", "sections/intro.tex"],
@@ -103,7 +113,7 @@ describe("readProjectPaneContent", () => {
       reads(fs), { id: "p", folder: FOLDER, settings: { id: "p", format: "latex", main: "main.tex" }, papers, build, pdfjs: loader() },
     );
     expect(detail).toEqual({
-      id: "p", location: FOLDER, limits: { countUpTo: "references", words: { counted: 1 } }, build, citations: [], versions: [], sources: ["main.tex"],
+      id: "p", location: FOLDER, limits: { countUpTo: "references", words: { counted: 1 } }, build, outline: [], bibEntries: [], versions: [], sources: ["main.tex"],
     });
   });
 
@@ -113,7 +123,7 @@ describe("readProjectPaneContent", () => {
     const detail = await readProjectPaneContent(reads(fs, logger), { id: "paper", folder, settings, papers, build, pdf: `${folder}/missing.pdf`, pdfjs: loader() });
     expect(detail.pages).toBeUndefined();
     expect(detail.limits.pages).toBeUndefined();
-    expect(detail.citations).toHaveLength(4);
+    expect(detail.bibEntries).toHaveLength(4);
     expect(logger.logs).toEqual([{ level: "WARN", module: "writing/allProjects", message: expect.stringContaining("PDF") }]);
   });
 
@@ -131,6 +141,31 @@ describe("readProjectPaneContent", () => {
     const detail = await readProjectPaneContent(reads(fs), { id: "t", folder: FOLDER, settings, papers, build, pdfjs: loader() });
     expect(detail.engine).toBe("Typst 0.13.1");
     expect(detail.sources).toEqual(["main.typ"]);
-    expect(detail.citations.map((citation) => [citation.key, citation.source])).toEqual([["nobody", "none"], ["vaswani2017", "library"]]);
+    expect(detail.bibEntries.map((entry) => [entry.key, entry.status, entry.source])).toEqual([["nobody", "missing", "none"], ["vaswani2017", "cited", "library"]]);
+    expect(detail.bibEntries[1]!.bibtex).toContain("@article{vaswani2017,");
+    expect(detail.outline).toEqual([{ title: "Title", level: 1, file: "main.typ", line: 0, words: 4, children: [] }]);
+  });
+
+  it("nests the outline across includes, with each heading's file, line and words", async () => {
+    const fs = newFs();
+    await write(fs, FOLDER, "main.tex", "\\begin{document}\n\\section{Intro}\na b c\n\\input{sec}\n\\end{document}");
+    await write(fs, FOLDER, "sec.tex", "\\subsection{Sub}\nd e\n\\section{Two}\nf");
+    const settings: ProjectSettings = { id: "p", format: "latex", main: "main.tex" };
+    const detail = await readProjectPaneContent(reads(fs), { id: "p", folder: FOLDER, settings, papers, build, pdfjs: loader() });
+    expect(detail.outline).toEqual([
+      { title: "Intro", level: 1, file: "main.tex", line: 1, words: 5, children: [{ title: "Sub", level: 2, file: "sec.tex", line: 0, words: 2, children: [] }] },
+      { title: "Two", level: 1, file: "sec.tex", line: 2, words: 1, children: [] },
+    ]);
+  });
+
+  it("lists the .bib entries the sources never cite as unused", async () => {
+    const fs = newFs();
+    await write(fs, FOLDER, "main.tex", "\\begin{document}\\cite{used}\\end{document}");
+    await write(fs, FOLDER, "refs.bib", "@misc{used,\n  title = {Used},\n}\n@misc{spare,\n  title = {Spare},\n  author = {Ada Lovelace},\n}\n");
+    const settings: ProjectSettings = { id: "p", format: "latex", main: "main.tex" };
+    const detail = await readProjectPaneContent(reads(fs), { id: "p", folder: FOLDER, settings, papers, build, pdfjs: loader() });
+    expect(detail.bibEntries.map((entry) => [entry.key, entry.status, entry.uses])).toEqual([["spare", "unused", 0], ["used", "cited", 1]]);
+    expect(detail.bibEntries[0]).toMatchObject({ bibFile: "refs.bib", bibLine: 3, authors: "Lovelace" });
+    expect(detail.bibEntries[0]!.firstUse).toBeUndefined();
   });
 });
