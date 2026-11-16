@@ -73,18 +73,16 @@
 .qmd-outline-entry.is-level-3 { padding-left: calc(var(--ls-space-2) + 2 * var(--ls-space-3)); }
 .qmd-outline-entry.is-level-4, .qmd-outline-entry.is-level-5, .qmd-outline-entry.is-level-6 { padding-left: calc(var(--ls-space-2) + 3 * var(--ls-space-3)); }
 .qmd-outline-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qmd-outline-badge { display: inline-flex; align-items: center; gap: var(--ls-space-1); flex: none; padding: 0 var(--ls-space-1); border-radius: var(--ls-radius-sm); background: var(--ls-badge-bg); color: var(--ls-badge-fg); }
+/* The badge takes a faint ground of its own colour: the theme's badge ground (blue in VS Code) under red or yellow words is unreadable. */
+.qmd-outline-badge { display: inline-flex; align-items: center; gap: var(--ls-space-1); flex: none; padding: 0 var(--ls-space-1); border-radius: var(--ls-radius-sm); background: color-mix(in srgb, currentColor 14%, transparent); color: var(--ls-desc); }
 .qmd-outline-badge.is-error { color: var(--ls-error); }
 .qmd-outline-badge.is-out-of-date, .qmd-outline-badge.is-maybe-stale { color: var(--ls-warning); }
 .qmd-outline-badge-icon { display: inline-flex; }
 .qmd-outline-badge-icon svg { width: var(--ls-text-xs); height: var(--ls-text-xs); }
 .qmd-note-run-icon, .qmd-note-bar-icon { display: inline-flex; }
 .qmd-note-run-icon svg, .qmd-note-bar-icon svg { width: var(--ls-text-xs); height: var(--ls-text-xs); }
-/* The Advanced switch, pressed while on; with it on the bar is a header (D7) with the note tools on the left and a line under it. */
-.qmd-note-bar .qmd-note-advanced[aria-pressed="true"], .qmd-note-bar .qmd-note-tool[aria-pressed="true"] { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
-.qmd-note-bar.is-advanced { padding: var(--ls-space-1) 0; border-bottom: 1px solid var(--ls-border); color: var(--ls-fg); }
-.qmd-note-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-1); margin-right: auto; }
-.qmd-note-bar.is-advanced .qmd-note-run-all { background: var(--ls-toolbar-hover); }
+/* The Advanced switch and the Tools toggle, pressed while on. The bar looks the same with Advanced on or off. */
+.qmd-note-bar :is(.qmd-note-advanced, .qmd-note-tools-toggle)[aria-pressed="true"] { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
 /* With Advanced on every cell shows its code, so its Show code / Hide code is left out, and the block holding the caret (a cell with its outputs) gets a
    subtle ground that reaches past its edges without moving it (D6). */
 .qmd-editor.is-advanced .qmd-output-code { display: none; }
@@ -104,7 +102,18 @@
   color: var(--ls-fg); font: var(--vscode-editor-font-size, 13px) / 1.6 var(--vscode-editor-font-family, var(--ls-code-font, var(--ls-mono))); white-space: pre-wrap; caret-color: var(--ls-editor-cursor);
 }
 /* A whole notes file (mountNoteFile): the note bar, then each item as its own card, one after another with a gap. */
-.qmd-note-file { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; }
+.qmd-note-file { --qmd-note-file-bar-h: 31px; display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; }
+/* A notes file's bar is the editor toolbar of a LaTeX or Typst source (sourceEditor/toolbar.css): the editor's ground, a line under it, the same
+   height, type and buttons, stuck to the top while the items scroll. Run all and Advanced at the start; Tools and the ⋯ menu at the end. */
+.qmd-note-file-bar { position: sticky; top: 0; z-index: 20; }
+.qmd-note-file-bar > .qmd-note-bar {
+  box-sizing: border-box; height: var(--qmd-note-file-bar-h); justify-content: flex-start; gap: 2px; padding: 4px 6px;
+  border-bottom: 1px solid var(--ls-border); background: var(--ls-bg); color: var(--ls-fg); font: var(--ls-text-sm) / 1.4 var(--ls-font);
+}
+.qmd-note-file-bar > .qmd-note-bar button { height: var(--ls-row-h); min-height: 0; gap: var(--ls-space-2); }
+.qmd-note-file-bar > .qmd-note-bar :is(.qmd-note-run-icon, .qmd-note-bar-icon) svg { width: 16px; height: 16px; }
+.qmd-note-file-bar > .qmd-note-bar > .qmd-note-advanced { margin-right: auto; }
+.qmd-note-file-bar > .qmd-note-bar > .qmd-note-more { width: var(--ls-row-h); justify-content: center; padding: 0; margin-left: var(--ls-space-3); }
 .qmd-note-file-items { display: flex; flex-direction: column; gap: var(--ls-space-4); padding: var(--ls-space-4); }
 .qmd-note-file-item { border: 1px solid var(--ls-border); border-radius: var(--ls-radius-lg); background: var(--ls-bg); padding: var(--ls-space-2) var(--ls-space-3); }
 .qmd-note-file-item.is-new { border-style: dashed; }

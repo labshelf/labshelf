@@ -272,7 +272,7 @@ describe("the Advanced switch", () => {
     const { host } = setup({ advancedA: true, advancedB: true });
     expect(host.querySelector(".qmd-note-bar")!.classList.contains("is-advanced")).toBe(true);
     expect(toolLabels(host)).toEqual([]);
-    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent)).toEqual(["Run all", "Advanced", "⋯"]);
+    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent || button.getAttribute("aria-label"))).toEqual(["Run all", "Advanced", "Note actions"]);
   });
 });
 
@@ -305,7 +305,7 @@ describe("the Tools toggle", () => {
 
   it("sits between Advanced and ⋯ with its glyph and word, pressed while the column is open", () => {
     const { host, tools } = withTools();
-    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent)).toEqual(["Run all", "Advanced", "Tools", "⋯"]);
+    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent || button.getAttribute("aria-label"))).toEqual(["Run all", "Advanced", "Tools", "Note actions"]);
     expect(toolsButton(host)!.querySelector("svg")).not.toBeNull();
     expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("false");
     toolsButton(host)!.click();

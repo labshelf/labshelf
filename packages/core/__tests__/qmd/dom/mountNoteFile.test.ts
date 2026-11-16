@@ -99,13 +99,13 @@ describe("the Advanced switch of a notes file", () => {
 
 
 describe("the Tools column of a notes file", () => {
-  const barButtons = (host: HTMLElement): string[] => [...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent!);
+  const barButtons = (host: HTMLElement): string[] => [...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent || button.getAttribute("aria-label")!);
   const toolsButton = (host: HTMLElement): HTMLButtonElement => host.querySelector<HTMLButtonElement>(".qmd-note-tools-toggle")!;
   const column = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".qmd-note-file-body > .qmd-note-tools-column")!;
 
   it("has a bar of Run all, Advanced, Tools and ⋯, and a body row holding the items and the column", () => {
     const { host } = mount(FILE);
-    expect(barButtons(host)).toEqual(["Run all", "Advanced", "Tools", "⋯"]);
+    expect(barButtons(host)).toEqual(["Run all", "Advanced", "Tools", "Note actions"]);
     expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-items")).not.toBeNull();
     expect(column(host).hidden).toBe(true);
   });
