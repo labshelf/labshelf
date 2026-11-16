@@ -2,7 +2,7 @@
 import { type ReadingStatus, type FolderTreeNode, type PaperFilesState, PAPER_STATUSES } from "../../library/index.js";
 import type { CitationEdge, MissingWork } from "../citationMap/index.js";
 import type { Annotation, PaperRecord } from "../../model/index.js";
-import type { Backlink } from "../../writing/index.js";
+import type { NoteRef, PaperUses } from "./paperUses.js";
 import { isCellLanguage, type CellLanguage, type CellRequest, type CellResult, type CellRunState } from "../../qmd/compute/index.js";
 import { isMathOp, type MathOp, type MathResult } from "../../qmd/compute/index.js";
 import { readRequestParams } from "../../qmd/item/index.js";
@@ -69,6 +69,9 @@ export type UiToHost =
   | { type: "paper.addFrom"; folder: string; sourceId: string; ifNoPdf: MissingPdfAction; retryPdf: boolean }
   | { type: "annotations.export"; id: string }
   | { type: "project.openSource"; project: string; file: string; line: number }
+  /** Opens a note listed under Used in. */
+  | { type: "note.open"; ref: NoteRef }
+  | { type: "space.open"; id: string }
   | { type: "clipboard.write"; text: string; label?: string }
   | { type: "citationMap.refresh" }
   | { type: "citationMap.import"; workId: string; doi: string };
@@ -135,8 +138,8 @@ export interface PaperDetails {
   reading: { page: number; updatedAt: string } | null;
   /** The PDF on this device: its size and its path below the library root; null when it is not here. */
   pdf: { size: number; relPath: string } | null;
-  /** Where writing projects cite the paper; only hosts that answer `project.openSource` send it. */
-  citedIn?: Backlink[];
+  /** The projects, notes and Spaces that use the paper; only hosts that answer `project.openSource`, `note.open` and `space.open` send it. */
+  usedIn?: PaperUses;
   /** The paper's note items in file order; absent where the host serves no notes, and the pane is read-only then. */
   notes?: PaperNoteView[];
   /** The host can run code cells of the notes; absent means false. */
@@ -224,6 +227,14 @@ const isWebUrl = (v: unknown): boolean => typeof v === "string" && /^https?:\/\/
 const isAccess = (v: unknown): boolean =>
   !!v && typeof v === "object" && ((v as Raw)["kind"] === "login" || (v as Raw)["kind"] === "bot") && isWebUrl((v as Raw)["url"]);
 
+// A note reference: a paper's notes by id, or a project or Space note whose file is a safe relative `.qmd` path.
+const isNoteRef = (v: unknown): boolean => {
+  if (!v || typeof v !== "object" || !isNonEmptyString((v as Raw)["id"])) return false;
+  const { kind, file } = v as Raw;
+  if (kind === "paper") return file === undefined;
+  return (kind === "project" || kind === "space") && isProjectPath(file) && /\.qmd$/i.test(file);
+};
+
 // The fields each message must carry, and how each one is checked.
 const SHAPES: Record<UiToHost["type"], Record<string, FieldCheck>> = {
   "ready": {},
@@ -270,6 +281,8 @@ const SHAPES: Record<UiToHost["type"], Record<string, FieldCheck>> = {
   "paper.addFrom": { folder: isLibraryPath, sourceId: isNonEmptyString, ifNoPdf: (v) => v === "ask" || v === "save" || v === "open" || v === "author", retryPdf: isBoolean },
   "annotations.export": { id: isNonEmptyString },
   "project.openSource": { project: isNonEmptyString, file: isProjectPath, line: isCount },
+  "note.open": { ref: isNoteRef },
+  "space.open": { id: isNonEmptyString },
   "clipboard.write": { text: isString, label: (v) => v === undefined || isString(v) },
   "citationMap.refresh": {},
   "citationMap.import": { workId: isWorkId, doi: isDoi },

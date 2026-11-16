@@ -103,9 +103,10 @@ export class LibraryFeed implements vscode.Disposable {
       _deps.events.annotationChanged.event(this._onSidecarEvent),
       _deps.events.pdfViewerClosed.event(this._onSidecarEvent),
     );
-    // Which projects cite the shown paper changed: the pane asks for its details again.
-    if (_deps.projectBacklinks) {
-      this._subscriptions.push(_deps.projectBacklinks.onDidChange(() => void this.queue.post({ type: 'sidecarChanged', id: null })));
+    // What uses the shown paper changed (the projects citing it, the notes linking to it, the Spaces holding it): the pane asks for its details again.
+    const usesChanged = (): void => void this.queue.post({ type: 'sidecarChanged', id: null });
+    for (const event of [_deps.projectBacklinks?.onDidChange, _deps.noteLinks?.onDidChange, _deps.spaces?.onDidChangeSpaces]) {
+      if (event) { this._subscriptions.push(event(usesChanged)); }
     }
     // Job updates arrive every page or two; they patch the rows without re-reading the index.
     if (_deps.textLayerJobs) {

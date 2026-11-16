@@ -7,12 +7,12 @@
 
 /* Tabs stay in reach while a long tab scrolls; the active one carries an accent underline the width of its label. */
 .ls-details .detail-tabs {
-  position: sticky; top: 0; z-index: 2; display: flex; gap: var(--ls-space-8); padding: 0 var(--pane-x); flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
+  position: sticky; top: 0; z-index: 2; display: flex; gap: var(--ls-space-7); padding: 0 var(--pane-x); flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
   background: var(--ls-sidebar-bg); border-bottom: 1px solid var(--ls-border-soft);
 }
 .ls-details .detail-tab {
   position: relative; display: inline-flex; align-items: baseline; gap: var(--ls-space-3); padding: var(--ls-space-5) 0;
-  border: none; background: none; cursor: pointer; font: inherit; font-size: var(--ls-text-lg); color: var(--ls-desc); white-space: nowrap;
+  border: none; background: none; cursor: pointer; font: inherit; font-size: var(--ls-font-size); color: var(--ls-desc); white-space: nowrap;
 }
 .ls-details .detail-tab.active { font-weight: 500; }
 .ls-details .detail-tab:hover, .ls-details .detail-tab.active { color: var(--ls-fg); }
@@ -61,9 +61,9 @@
 .ls-details .kv-value:hover .kv-line .ls-icon-btn, .ls-details .kv-line .ls-icon-btn:focus-visible { opacity: .75; }
 .ls-details .detail-pane .kv-line .ls-icon-btn:hover { opacity: 1; }
 .ls-details .kv-line a.link-btn { color: var(--ls-link); }
-.ls-details .attach-actions { display: flex; gap: var(--ls-space-3); flex-wrap: wrap; margin-top: var(--ls-space-4); }
 
-.ls-details .detail-abstract { font-size: var(--ls-text-lg); line-height: 1.6; user-select: text; white-space: pre-wrap; }
+/* Long lines tire the eye in a wide pane: the abstract keeps a reading measure. */
+.ls-details .detail-abstract { max-width: 70ch; font-size: var(--ls-text-lg); line-height: 1.6; user-select: text; white-space: pre-wrap; }
 .ls-details .detail-abstract.clamped { -webkit-line-clamp: 7; -webkit-box-orient: vertical; display: -webkit-box; overflow: hidden; }
 .ls-details .abstract-actions { display: flex; gap: var(--ls-space-6); margin-top: var(--ls-space-4); }
 .ls-details .kw-list { display: flex; flex-wrap: wrap; gap: var(--ls-space-3); }
@@ -72,17 +72,7 @@
   background: none; cursor: pointer; font: inherit; font-size: var(--ls-text-md); line-height: 1.5; color: var(--ls-fg);
 }
 .ls-details .kw:hover { background: var(--ls-toolbar-hover); border-color: var(--ls-border); }
-.ls-details .seg-tabs { display: flex; flex-wrap: wrap; gap: var(--ls-space-1); margin-bottom: var(--ls-space-3); }
-.ls-details .seg-tab { padding: var(--ls-space-1) var(--ls-space-4); border-radius: var(--ls-radius); border: none; background: none; cursor: pointer; font-size: var(--ls-text-sm); color: var(--ls-desc); }
-.ls-details .seg-tab:hover { color: var(--ls-fg); background: var(--ls-toolbar-hover); }
-.ls-details .seg-tab.on { color: var(--ls-fg); background: var(--ls-list-inactive-bg); font-weight: 600; }
-.ls-details .cite-box {
-  margin: 0; padding: var(--ls-space-4) var(--ls-space-5); border-radius: var(--ls-radius); max-height: 220px; overflow: auto; user-select: text;
-  white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: var(--ls-text-md); line-height: 1.5;
-  background: var(--ls-code-bg); border: 1px solid var(--ls-border-soft);
-}
-.ls-details .cite-box.code { font-family: var(--ls-mono); font-size: var(--ls-text-sm); white-space: pre; }
-.ls-details .row-end { display: flex; justify-content: flex-end; margin-top: var(--ls-space-3); }
+.ls-details .sec-body > .kw-list { margin-top: var(--ls-space-6); }
 
 /* ── Annotations ────────────────────────────────────────────────── */
 .ls-details .mini-input {
@@ -154,4 +144,6 @@
 .ls-details .rel-why::before { content: "· "; }
 .ls-details .detail-pane .rel-row .ls-icon-btn { opacity: 0; width: 22px; height: 22px; }
 .ls-details .rel-row:hover .ls-icon-btn, .ls-details .rel-row .ls-icon-btn:focus-visible { opacity: .8; }
+/* Used in: Show all under a long section of places. */
+.ls-details .use-more { margin-top: var(--ls-space-2); }
 .ls-details .sel-list { padding: var(--ls-space-2) var(--pane-x) var(--ls-space-7); border-top: 1px solid var(--ls-border-soft); }

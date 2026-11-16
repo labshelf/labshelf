@@ -32,7 +32,7 @@ describe("detail head venue line (A12)", () => {
     expect(crumb.textContent).toBe("Deep");
     expect(crumb.querySelector("svg")).not.toBeNull();
     expect(crumb.compareDocumentPosition(h.querySelector(".detail-title")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(h.querySelector(".detail-meta")!.textContent).not.toContain("Deep");
+    expect(h.querySelector(".detail-byline")!.textContent).not.toContain("Deep");
     crumb.click();
     expect(t.lib.store.get().folder).toBe("papers/Deep");
   });

@@ -17,6 +17,7 @@ import type { UiContext } from "../uiContext.js";
 import { isPrePublication } from "../../../model/index.js";
 import { ASK_AUTHOR_LABEL, formatPdfRequestedLine } from "../../copy.js";
 import { renderVersionChipHtml } from "../list/index.js";
+import { formatDateTime, formatRelativeTime } from "../../../time/index.js";
 
 const POPUP = `aria-haspopup="menu" aria-expanded="false"`;
 
@@ -28,10 +29,15 @@ export function renderCitationMenuButton(): string {
 /** The status glyph the list's Status column shows, so the button and menu read the same as the list. */
 const mark = (status: ReadingStatus): string => `<span class="ls-status-mark s-${status}" aria-hidden="true">${renderReadingStatusMark(status)}</span>`;
 
-/** `null` is a selection whose papers have different statuses: the button says "Status" without a glyph. */
-export function renderReadingStatusMenuButton(current: ReadingStatus | null): string {
-  return `<button class="ls-btn ls-btn-ghost status-btn" type="button" ${POPUP} data-action="statusMenu" title="Reading status">` +
-    `${current ? mark(current) : ""}<span>${current ? STATUS_LABEL[current] : "Status"}</span>${renderIcon("chevron-down")}</button>`;
+/**
+ * `null` is a selection whose papers have different statuses: the button says "Status" without a glyph. `lastRead`, an ISO
+ * time, follows the label as "· 3 days ago" for a single paper that was opened.
+ */
+export function renderReadingStatusMenuButton(current: ReadingStatus | null, lastRead?: string): string {
+  const when = lastRead ? `<span class="status-when">· ${escapeHtml(formatRelativeTime(lastRead))}</span>` : "";
+  const title = lastRead ? `Reading status — last read ${formatDateTime(lastRead)}` : "Reading status";
+  return `<button class="ls-btn ls-btn-ghost status-btn" type="button" ${POPUP} data-action="statusMenu" title="${escapeHtml(title)}">` +
+    `${current ? mark(current) : ""}<span>${current ? STATUS_LABEL[current] : "Status"}</span>${when}${renderIcon("chevron-down")}</button>`;
 }
 
 export function renderMoreMenuButton(): string {
@@ -165,14 +171,14 @@ export function renderSelectionBanner(ctx: UiContext, ids: string[]): string {
 const FOLD_AUTHORS_ABOVE = 5;
 const FOLDED_AUTHORS = 3;
 
-function bylineHtml(pane: PaneState, authors: readonly string[]): string {
+function bylineHtml(pane: PaneState, authors: readonly string[], venue: string): string {
   const shown = pane.authorsOpen || authors.length <= FOLD_AUTHORS_ABOVE ? authors : authors.slice(0, FOLDED_AUTHORS);
   const names = shown.map((a) =>
     `<button class="link-btn" type="button" data-action="searchAuthor" data-q="${escapeHtml(deriveFamilyName(a))}" title="Show papers by ${escapeHtml(a)}">${escapeHtml(a)}</button>`).join(", ");
   const more = authors.length > shown.length
     ? ` <button class="link-btn more" type="button" data-action="toggleAuthors">+${authors.length - shown.length} more</button>`
     : pane.authorsOpen && authors.length > FOLD_AUTHORS_ABOVE ? ` <button class="link-btn more" type="button" data-action="toggleAuthors">less</button>` : "";
-  return `<div class="detail-byline">${names}${more}</div>`;
+  return `<div class="detail-byline">${names}${more}${venue ? `<span class="byline-venue"> · ${venue}</span>` : ""}</div>`;
 }
 
 /**
@@ -208,9 +214,13 @@ function crumbHtml(p: PaperView["p"]): string {
     `<span>${escapeHtml(dir.slice(dir.lastIndexOf("/") + 1))}</span>${renderIcon("chevron-right")}</button>`;
 }
 
-// The venue and year (and the PDF's version), then the volume, issue and pages on a line of their own.
-function metaHtml(p: PaperView["p"], version: string): string {
-  const venue = [escapeHtml([p.journal || p.publisher, p.year].filter(Boolean).join(" · ")), version].filter(Boolean).join(" · ");
+// The venue and year (and the PDF's version) follow the authors on their line; the volume, issue and pages get a line of their own.
+function venueHtml(p: PaperView["p"]): string {
+  const version = p.hasPdf ? renderVersionChipHtml(p.pdfVersion) : "";
+  return [escapeHtml([p.journal || p.publisher, p.year].filter(Boolean).join(" · ")), version].filter(Boolean).join(" · ");
+}
+
+function metaHtml(p: PaperView["p"], venue: string): string {
   const volume = p.volume ? `${p.volume}${p.issue ? `(${p.issue})` : ""}` : "";
   const where = escapeHtml([volume, p.pages].filter(Boolean).join(", "));
   return venue || where ? `<div class="detail-meta">${venue ? `<div>${venue}</div>` : ""}${where ? `<div>${where}</div>` : ""}</div>` : "";
@@ -218,13 +228,13 @@ function metaHtml(p: PaperView["p"], version: string): string {
 
 export function renderPaperHeadHtml(pane: PaneState, v: PaperView): string {
   const { p } = v;
-  const version = p.hasPdf ? renderVersionChipHtml(p.pdfVersion) : "";
+  const venue = venueHtml(p);
+  const byline = p.authors?.length ? bylineHtml(pane, p.authors, venue) : "";
   return `<div class="detail-head">` + renderMoreMenuButton() + crumbHtml(p) +
     `<div class="detail-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</div>` +
-    (p.authors?.length ? bylineHtml(pane, p.authors) : "") +
-    metaHtml(p, version) +
+    byline + metaHtml(p, byline ? "" : venue) +
     (!p.hasPdf && p.pdfRequestedAt ? `<div class="detail-meta">${escapeHtml(formatPdfRequestedLine(p.pdfRequestedAt))}</div>` : "") +
-    `<div class="detail-toolbar">${primaryButtons(pane, v)}${renderCitationMenuButton()}${renderReadingStatusMenuButton(p.status)}</div>` +
+    `<div class="detail-toolbar">${primaryButtons(pane, v)}${renderCitationMenuButton()}${renderReadingStatusMenuButton(p.status, v.stats?.lastRead)}</div>` +
     `<div class="detail-status-row">${renderTagRowHtml(pane.ctx, p.tags ?? [], pane.tagEditing)}</div>` +
     (pane.ctx.caps.textLayer ? renderTextLayerBanner(v) : "") +
   `</div>`;

@@ -1,7 +1,7 @@
 // Wires the library page host: what its handlers share (the channel to the UI, snapshots, mutations, logger, current folder), the dispatch of UI messages to them and adding papers to a Space.
 import {
   PAPERS_DIR, PaperNotesStore, addPaperNote, cancelPaperCell, evalPaperMath, installPaperPython, restartPaperCell, runPaperCell, editPaperNote, formatError, movePaperFolders, placeOfSpace, listFolderPaths, removePaperNote, removePapers, sendPaperDetails, setPapersInTrash, setPaperTags, answerNoteFileRequest, answerPaperNoteFile,
-  type HostEndpoint, type LibraryUiHost, type ILogger, type PaperRecord, type ProjectShareDeps, type ShareHost, type SpaceStore, type UiToHost,
+  type HostEndpoint, type LibraryUiHost, type ILogger, type PaperRecord, type ProjectShareDeps, type ShareHost, type SpaceStore, type SpacesHostPort, type UiToHost,
 } from "@labshelf/core";
 import { askInputBox, pickQuickEntry } from "@labshelf/core/dom";
 import { bx, type LibraryChangedEvent } from "../../platform";
@@ -11,6 +11,7 @@ import {
   renameFolder, setReadingStatus, writeClipboard, type PaperFileHandlers, type PdfHandlers,
 } from "./handlers";
 import { createBrowserShareHost, type ShareLinkRelay } from "./browserShareHost";
+import { createUsedIn, openNote, type UsedIn, type UsedInSource } from "./usedIn";
 import { createLibrarySnapshots, createSidecarReads, watchLibraryChanges, type LibrarySnapshots, type SidecarReads } from "./snapshots";
 
 
@@ -25,6 +26,8 @@ export interface HostContext {
   /** The folder the UI shows, kept from its navigate messages. */
   folder: string;
   notice(kind: "info" | "ok" | "error", text: string): void;
+  /** The detail pane's Used in lists; absent where the page cannot open projects, notes and Spaces. */
+  usedIn?: UsedIn;
   /** The records of `ids` that exist, in the order given. */
   papers(ids: readonly string[]): PaperRecord[];
 }
@@ -58,8 +61,10 @@ function watchChangeNotices(ctx: HostContext): () => void {
 
 export interface LibraryHostOptions {
   log: ILogger;
-  /** The page's Spaces, which papers are added to. */
-  spaces?: { store: SpaceStore };
+  /** The page's Spaces, which papers are added to; `port` opens one in a tab. */
+  spaces?: { store: SpaceStore; port?: Pick<SpacesHostPort, "openSpace"> };
+  /** What the detail pane's Used in section reads and opens; it is shown only together with `spaces`. */
+  usedIn?: UsedInSource;
   /** A paper to select once the library has loaded (the page opened from the popup or Scholar). */
   initialPaper?: string | null;
   /** Receives the ids the UI reports as selected (an empty list when nothing is). */
@@ -136,12 +141,21 @@ function dispatch(ctx: HostContext, { ui, pdf, files }: Handlers, loaded: () => 
     case "paper.restore": run(ctx, () => setPapersInTrash(ui, m.ids, false)); return;
     case "paper.add": run(ctx, () => offerOpenTabs(ctx, m.folder)); return;
     case "paper.addFrom": run(ctx, () => addTabPaper(ctx, m.folder, m.sourceId, m.ifNoPdf, m.retryPdf)); return;
+    case "project.openSource": options.usedIn?.openProjectFile(m.project, m.file, m.line); return;
+    case "note.open": openNoteRef(options, m.ref); return;
+    case "space.open": void options.spaces?.port?.openSpace(m.id, "papers"); return;
     case "clipboard.write": run(ctx, () => writeClipboard(ctx, m.text, m.label)); return;
     default:
       // The page declares none of the capabilities behind the other messages (text layer, similar content, reveal,
       // open in the default app, fetch metadata) and never shows the citation map, so the UI never sends them.
       void ctx.log.log("WARN", "libraryUi", "Unhandled library UI message", { type: m.type });
   }
+}
+
+function openNoteRef(options: LibraryHostOptions, ref: Parameters<typeof openNote>[0]): void {
+  const { usedIn, spaces } = options;
+  if (!usedIn || !spaces?.port) return;
+  openNote(ref, { openProjectFile: usedIn.openProjectFile, openSpace: (id, tab) => { void spaces.port?.openSpace(id, tab); }, openPaperNotes: options.openPaperNotes });
 }
 
 /** Adds papers to a Space through the page's Spaces store; pages without Spaces refuse. */
@@ -174,6 +188,8 @@ export function attachLibraryHost(
   endpoint: HostEndpoint, options: LibraryHostOptions,
 ): { reloadSnapshots(): Promise<void>; libraryFolders(): Array<{ label: string; path: string }>; paperIdAtPath(path: string): Promise<string | null>; paperTabName(id: string): string | undefined; papers(): Promise<PaperRecord[]>; sharing: ShareHost; addProjectSharing(deps: ProjectShareDeps): void } {
   const ctx = createHostCompositionRoot(endpoint, options.log);
+  // The pane shows Used in only where all three open messages are answered: Spaces open in a tab and the page can open projects.
+  if (options.usedIn && options.spaces?.port) ctx.usedIn = createUsedIn(options.usedIn, options.log, () => endpoint.post({ type: "sidecarChanged", id: null }));
   const pdf = createPdfHandlers(ctx, options.openPaper);
   const { host: sharing, addProjects } = createBrowserShareHost(ctx, options.shareRelay, options.log);
   const noteFileIo = createBrowserNoteFileIo(createLibraryFileSystem());

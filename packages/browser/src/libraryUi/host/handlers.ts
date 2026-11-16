@@ -48,7 +48,11 @@ export function createLibraryUiHost(ctx: HostContext): LibraryUiHost {
     setTrashed: (papers, trashed) => ctx.mutations.setTrashed(deriveReferences(papers), trashed),
     movePapers: (ids, target) => ctx.mutations.movePapers(deriveReferences(ctx.papers(ids)), target),
     folderName: (target) => (target === PAPERS_DIR ? undefined : deriveBaseName(target, "/")),
-    details: (paper) => ctx.sidecars.details(paper),
+    details: async (paper) => {
+      const details = await ctx.sidecars.details(paper);
+      const usedIn = await ctx.usedIn?.of(paper);
+      return usedIn ? { ...details, usedIn } : details;
+    },
   };
 }
 

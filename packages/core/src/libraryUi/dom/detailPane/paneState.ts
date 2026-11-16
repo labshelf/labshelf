@@ -6,7 +6,7 @@ import { PAPERS_DIR } from "../../../library/index.js";
 import type { AnnotationColor, PaperRecord } from "../../../model/index.js";
 import { listPapersUnder, type ListPaper } from "../../listModel.js";
 import type { PaperDetails, PaperStats, SimilarPaper, TextLayerJobView } from "../../protocol/index.js";
-import { listPlacePapers, type CitationFormat, type DetailsTab } from "../../store/index.js";
+import { listPlacePapers, type DetailsTab } from "../../store/index.js";
 import type { UiContext } from "../uiContext.js";
 import { escapeHtml, renderIcon, type IconName } from "../../../ui/index.js";
 
@@ -14,10 +14,11 @@ export interface PaneState {
   ctx: UiContext;
   el: HTMLElement;
   tab: DetailsTab;
-  citeFormat: CitationFormat;
   collapsed: Record<string, boolean>;
   abstractOpen: boolean;
   authorsOpen: boolean;
+  /** The Used in groups showing all their rows. */
+  usesOpen: ReadonlySet<string>;
   annFilter: string;
   annColor: AnnotationColor | null;
   /** The tag row shows its field rather than the Add tag button. */

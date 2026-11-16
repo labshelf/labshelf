@@ -1,7 +1,7 @@
 // Mounts the browser library workspace with its shared Details pane, and binds the open folder to the URL hash
 // (`#/papers/Project/Refs`) so back/forward walk the folder history and a reload lands on the same folder.
 import {
-  type TabKindName, type NoteViewState, type QmdViewStatePort, TAB_KIND_SPECS, parseTab, createFolderHash, createFolderTitle, deriveParentDir, parseFolderHash, type HostEndpoint, createLoopbackTransport, createSelectionHub, serveAllProjects, type AllProjectsEndpoint, type DetailsToHost, type HostToDetails, type LibraryFileSystem, type ProjectLibraryPort, type SelectionHub,
+  type TabKindName, type NoteViewState, type QmdViewStatePort, TAB_KIND_SPECS, parseTab, createFolderHash, createFolderTitle, deriveParentDir, parseFolderHash, type HostEndpoint, type ILogger, type NoteSource, type SpaceStore, PAPERS_DIR, PAPER_NOTES_FILE, posixPathOps, createLoopbackTransport, createSelectionHub, serveAllProjects, type AllProjectsEndpoint, type DetailsToHost, type HostToDetails, type LibraryFileSystem, type ProjectLibraryPort, type SelectionHub,
 } from "@labshelf/core";
 import { renderElement, mountLibraryUi } from "@labshelf/core/dom";
 import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
@@ -11,11 +11,14 @@ import { createAiCredentialStore } from "../platform/settings";
 import { getBrowserCellPorts } from "../helper";
 import { createPageRemoteAccess, type PageRemoteAccess } from "../remoteLibrary";
 import { mountMoveOffer, mountSourceBanner } from "../storage/library";
+import { createBrowserConsultIo } from "../consult/consultHost";
+import { createPickedFiles } from "../consult/pickedFile";
 import { createPageRelay, openBrowserRelayAccountStore, type PageRelay } from "../relay";
-import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, movePaperNotes } from "../storage";
-import { reportPageWrites } from "../collab";
+import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, movePaperNotes, onPaperRecordsRebuilt } from "../storage";
+import { onLocalFileChanges, reportPageWrites } from "../collab";
+import { createBrowserProjectContent, showInOpenEditor } from "../writing";
 import { attachDetailsReveal, createRightPane, mergeEndpoints, mountPageDetails, PAGE_CAPABILITIES, PAGE_LABELS, splitDetailsChannels } from "./details";
-import { attachLibraryHost } from "./host";
+import { attachLibraryHost, type UsedInSource } from "./host";
 import { attachPaperLinkHandling } from "./paperLink";
 import { focusCurrentTab, parseLibraryReadQuery } from "./reader";
 import { applyCodeStyle, createLocalStoragePrefs } from "./prefs";
@@ -27,6 +30,59 @@ import { derivePagePlan, type PagePlan } from "./pagePlan";
 import { createPageShell, createWorkspace, extractJoinInvite, JOIN_PREFIX, setPaperTabNames, type ProjectServices, type Workspace } from "./editorArea";
 
 const log = createBrowserLogger();
+
+/** What the detail pane's Used in section reads and opens on this page: paper and project notes, Spaces, project citations and the tabs. */
+export interface UsedInSourceDeps {
+  fs: LibraryFileSystem;
+  logger: ILogger;
+  spaces: SpaceStore;
+  workspace(): Workspace;
+  /** Whether the page loaded its Projects; without them no project file opens. */
+  projectsLoaded(): boolean;
+}
+
+const hasExtension = (path: string): boolean => /\.[^/]+$/.test(path);
+
+/** Whether a written library path can change a note, a project source or a Space; a bare folder (renamed or removed) can. */
+function isUsedInPath(path: string): boolean {
+  if (path === "" || path === "projects" || path === "spaces" || path.startsWith("projects/") || path.startsWith("spaces/")) return true;
+  return path.startsWith(`${PAPERS_DIR}/`) && (path.endsWith(`/${PAPER_NOTES_FILE}`) || !hasExtension(path));
+}
+
+export function createUsedInSource({ fs, logger, spaces, workspace, projectsLoaded }: UsedInSourceDeps): UsedInSource {
+  const io = createBrowserConsultIo({ fs, logger, picked: createPickedFiles() });
+  const content = createBrowserProjectContent({ fs, logger });
+  const notes: NoteSource = {
+    papers: io.listPapers,
+    paperIdsWithNotes: io.paperIdsWithNotes,
+    paperNotesText: io.paperNotesText,
+    projects: io.projects,
+    projectNotes: async (project) => await io.projectNotes?.(project) ?? [],
+    readProjectFile: (project, file) => fs.readText(posixPathOps.join(project.folder, file)),
+    spaces: () => spaces.list(),
+    spaceNotes: spaces.notes,
+    warn: (message) => { void logger.log("WARN", "libraryUi/usedIn", message); },
+  };
+  return {
+    notes,
+    backlinks: async () => content.projectBacklinks(await io.projects()),
+    spaces: () => spaces.list(),
+    available: projectsLoaded,
+    watch: (listener) => {
+      const stops = [
+        onLocalFileChanges((paths) => { if (paths.some(isUsedInPath)) listener(); }),
+        watchVisibility({ onVisible: listener, onMessage: (message) => { if ((message as { type?: unknown } | undefined)?.type === "library.changed") listener(); } }),
+        onPaperRecordsRebuilt(listener),
+        spaces.onChange(listener),
+      ];
+      return () => { for (const stop of stops) stop(); };
+    },
+    openProjectFile: (project, file, line) => {
+      workspace().openTab("source", { projectId: project, path: file }, 0);
+      if (line !== undefined) showInOpenEditor(project, file, line);
+    },
+  };
+}
 
 const NOTE_VIEW_PREFIX = "labshelf.noteView.";
 
@@ -292,7 +348,7 @@ async function boot(): Promise<void> {
   });
   await spaces.reload();
   const libraryHost = attachLibraryHost(mergeEndpoints(host, channels.library), {
-    log, spaces, initialPaper: new URLSearchParams(location.search).get("paper"),
+    log, spaces, usedIn: createUsedInSource({ fs, logger: log, spaces: spaces.store, workspace: () => workspace, projectsLoaded: () => project !== null }), initialPaper: new URLSearchParams(location.search).get("paper"),
     shareRelay: { requireRelay: () => relay.requireBrowserRelay(), connectedRelay: () => relayAccounts.get() },
     onSelection: (ids) => hub.publish("list", ids.length ? { kind: "paper", ids } : null),
     openPaper: async (paperId) => { workspace.openTab("paper", { paperId }); },

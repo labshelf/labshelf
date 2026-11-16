@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-// Tests the detail pane through the mounted library UI: head, host data, Cited in, tabs, multi-selection, and the read-only note list.
+// Tests the detail pane through the mounted library UI: head, host data, Used in, tabs, multi-selection, and the read-only note list.
 import type { Annotation } from "@labshelf/core";
 import { ALL_CAPABILITIES, mountForTest, paper } from "../mountHarness";
 
@@ -50,11 +50,13 @@ describe("detail data from the host", () => {
   });
 });
 
-describe("cited in", () => {
+describe("used in", () => {
+  const none = { projects: [], notes: [], spaces: [] };
+
   it("lists the projects citing the paper and opens the source at the line", () => {
-    const t = showA();
-    const citedIn = [{ project: "thesis", file: "ch/related.tex", line: 11, section: "Related work" }];
-    t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, citedIn } });
+    const t = showA({ detailTab: "usedIn" });
+    const projects = [{ project: "thesis", file: "ch/related.tex", line: 11, section: "Related work" }];
+    t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, usedIn: { ...none, projects } } });
     const row = t.detail().querySelector<HTMLElement>('[data-action="openSource"]')!;
     expect(row.textContent).toContain("thesis");
     expect(row.textContent).toContain("Related work");
@@ -63,10 +65,44 @@ describe("cited in", () => {
     expect(t.sent).toContainEqual({ type: "project.openSource", project: "thesis", file: "ch/related.tex", line: 11 });
   });
 
-  it("shows no section when the host sends no projects", () => {
+  it("lists notes and Spaces in their groups and opens them", () => {
+    const t = showA({ detailTab: "usedIn" });
+    const notes = [{ ref: { kind: "project" as const, id: "thesis", file: "notes/ideas.qmd" }, title: "Ideas", place: "thesis", links: 2 }];
+    const spaces = [{ id: "geo", name: "Geometry", folders: ["Reading"], desk: true, reading: [], archived: false }];
+    t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, usedIn: { ...none, notes, spaces } } });
+    const labels = [...t.detail().querySelectorAll(".sec-title")].map((e) => e.textContent);
+    expect(labels).toEqual(["Notes", "Spaces"]);
+    expect(t.detail().querySelector('[data-action="openNote"]')?.textContent).toContain("2 links");
+    expect(t.detail().querySelector('[data-action="openSpace"]')?.textContent).toContain("Reading · On the desk");
+    t.click('[data-action="openNote"]', t.detail());
+    expect(t.sent).toContainEqual({ type: "note.open", ref: { kind: "project", id: "thesis", file: "notes/ideas.qmd" } });
+    t.click('[data-action="openSpace"]', t.detail());
+    expect(t.sent).toContainEqual({ type: "space.open", id: "geo" });
+  });
+
+  it("folds a long group behind Show all", () => {
+    const t = showA({ detailTab: "usedIn" });
+    const spaces = Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, name: `Space ${i}`, folders: [], desk: false, reading: [], archived: false }));
+    t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, usedIn: { ...none, spaces } } });
+    expect(t.detail().querySelectorAll('[data-action="openSpace"]')).toHaveLength(5);
+    t.click('[data-action="toggleUses"]', t.detail());
+    expect(t.detail().querySelectorAll('[data-action="openSpace"]')).toHaveLength(7);
+  });
+
+  it("sits between Notes and Related with its count, and says when nothing uses the paper", () => {
+    const t = showA({ detailTab: "usedIn" });
+    t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, usedIn: none } });
+    expect([...t.detail().querySelectorAll(".detail-tab")].map((e) => e.getAttribute("data-tab"))).toEqual(["details", "annotations", "notes", "usedIn", "related"]);
+    expect(t.detail().textContent).toContain("Not used anywhere yet.");
+    const spaces = [{ id: "geo", name: "Geometry", folders: [], desk: false, reading: [], archived: false }];
+    t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, usedIn: { ...none, spaces } } });
+    expect(t.detail().querySelector('[data-tab="usedIn"] .tab-badge')?.textContent).toBe("1");
+  });
+
+  it("has no Used in tab where the host does not report uses", () => {
     const t = showA();
     t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null } });
-    expect(t.detail().textContent).not.toContain("Cited in");
+    expect(t.detail().querySelector('[data-tab="usedIn"]')).toBeNull();
   });
 });
 
@@ -123,15 +159,6 @@ describe("detail tabs", () => {
     t.click('.rel-row[data-id="a"]', t.detail());
     expect(t.lib.store.get().folder).toBe("papers");
     expect([...t.lib.store.get().selected]).toEqual(["a"]);
-  });
-
-  it("formats the citation in the chosen style and remembers it", () => {
-    const t = showA();
-    t.click('[data-action="citeFormat"][data-format="apa"]', t.detail());
-    expect(t.saved).toContainEqual({ citeFormat: "apa" });
-    expect(t.detail().querySelector(".cite-box")?.textContent).toBe("Vaswani, A., & Shazeer, N. (2017). Attention. NeurIPS. https://doi.org/10.1/x");
-    t.click('.row-end [data-action="copyCite"]', t.detail());
-    expect(t.sent.at(-1)).toMatchObject({ type: "clipboard.write", label: "APA reference" });
   });
 });
 

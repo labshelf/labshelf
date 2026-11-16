@@ -18,9 +18,9 @@ describe("sanitizePrefs", () => {
   });
 
   it("reads a width of 0 as never resized, and checks the tab and the citation style", () => {
-    expect(normalizePrefs({ sidebarWidth: 0, detailTab: "notes", citeFormat: "apa" }))
-      .toMatchObject({ sidebarWidth: DEFAULT_PREFS.sidebarWidth, detailTab: "notes", citeFormat: "apa" });
-    expect(normalizePrefs({ detailTab: "bogus", citeFormat: 3 })).toMatchObject({ detailTab: "details", citeFormat: "bibtex" });
+    expect(normalizePrefs({ sidebarWidth: 0, detailTab: "notes" }))
+      .toMatchObject({ sidebarWidth: DEFAULT_PREFS.sidebarWidth, detailTab: "notes" });
+    expect(normalizePrefs({ detailTab: "bogus" })).toMatchObject({ detailTab: "details" });
   });
 
   it("falls back to the default sort when the saved key is a removed column", () => {

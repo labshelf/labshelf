@@ -10,7 +10,9 @@ import {
   cancelPaperCell,
   createPaperFiles,
   createSidecarReader,
+  deriveNoteUses,
   derivePaperDetails,
+  deriveSpaceUses,
   editPaperNote,
   evalPaperMath,
   formatError,
@@ -42,8 +44,8 @@ import {
   type SidebarSpaceMessage,
 } from '@labshelf/core';
 import { createPaperNoteFiles, createUnavailableNoteFileIo } from '../reader/index.js';
-import { openInNotesEditor } from '../writing/notesEditor/index.js';
 import { LOG_MODULE, importCitationWork, showCitationMap } from './citationMap.js';
+import { onEntryMessage, openNote, openPaperNotes, openSpace, resolveBelow } from './noteOpen.js';
 import type { ListPanelDeps } from './listPanel.js';
 import type { LibraryPaths } from './paths.js';
 
@@ -71,11 +73,8 @@ export async function openProjectSource(ctx: ListHostContext, project: string, f
     ctx.notice('error', `The project "${project}" is not in the Writing view`);
     return;
   }
-  const path = ctx.deps.pathOps;
-  const target = path.resolve(folder, ...file.split('/'));
-  const relative = path.relative(folder, target);
-  // The webview is untrusted: a path that leaves the project folder is not opened.
-  if (relative === '' || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+  const target = resolveBelow(ctx, folder, file);
+  if (!target) {
     await ctx.deps.logger.log('WARN', LOG_MODULE, 'List asked for a source outside its project folder', { project, file });
     return;
   }
@@ -85,10 +84,6 @@ export async function openProjectSource(ctx: ListHostContext, project: string, f
 }
 
 const NO_PORT: PaperFilesState = { status: 'failed', message: 'This window cannot list paper files' };
-
-// The webview is untrusted; parseUiMessage already checks the name, and this keeps the path inside the paper folder
-// even if that guard changes.
-const isOneSegment = (name: string): boolean => name !== '' && name !== '.' && name !== '..' && !/[/\\]/.test(name);
 
 async function sendFiles(ctx: ListHostContext, id: string): Promise<void> {
   const port = ctx.deps.paperFiles;
@@ -114,44 +109,6 @@ async function describeFile(ctx: ListHostContext, id: string, name: string, desc
   const state = await port.describe(id, name, description);
   if (!state) { ctx.notice('error', `Could not describe "${name}" — it is not a file of this paper`); return; }
   await ctx.post({ type: 'files', id, state });
-}
-
-// The absolute path of one entry of a paper folder, or undefined (with a notice for a bad name) when it cannot be one.
-async function entryUri(ctx: ListHostContext, id: string, name: string): Promise<vscode.Uri | undefined> {
-  if (!isOneSegment(name)) {
-    await ctx.deps.logger.log('WARN', LOG_MODULE, 'List sent a file name that leaves the paper folder', { id, name });
-    ctx.notice('error', `"${name}" is not a file of this paper`);
-    return undefined;
-  }
-  const [paper] = await ctx.papers([id]);
-  return paper && vscode.Uri.file(ctx.deps.pathOps.join(paper.path, name));
-}
-
-async function openFile(ctx: ListHostContext, uri: vscode.Uri): Promise<void> {
-  const stat = await vscode.workspace.fs.stat(uri);
-  if ((stat.type & vscode.FileType.Directory) !== 0) {
-    await vscode.commands.executeCommand('revealInExplorer', uri);
-    return;
-  }
-  await vscode.commands.executeCommand('vscode.open', uri, vscode.ViewColumn.Beside);
-}
-
-/** Opens the paper's notes.qmd, at the path the library layout gives it, in the LabShelf notes editor. */
-async function openPaperNotes(ctx: ListHostContext, id: string): Promise<void> {
-  const [paper] = await ctx.papers([id]);
-  if (!paper) { return; }
-  await openInNotesEditor(vscode.Uri.file(createPaperFiles(paper.path, ctx.deps.pathOps.join).notes));
-}
-
-async function onEntryMessage(ctx: ListHostContext, m: UiToHost & { name: string; id: string }): Promise<void> {
-  const uri = await entryUri(ctx, m.id, m.name);
-  if (!uri) { return; }
-  if (m.type === 'paper.openFile') { await openFile(ctx, uri); }
-  if (m.type === 'paper.revealFile') { await vscode.commands.executeCommand('revealFileInOS', uri); }
-  if (m.type === 'paper.copyFilePath') {
-    await vscode.env.clipboard.writeText(uri.fsPath);
-    ctx.notice('ok', `Copied the path of ${m.name}`);
-  }
 }
 
 /** @returns whether the message was a file-tray message, which it then handled */
@@ -185,7 +142,14 @@ async function paperDetails(ctx: ListHostContext, paper: PaperRecord): Promise<P
   const sidecar = load ? await createSidecarReader(load, ctx.deps.logger, LOG_MODULE).summaryOf(paper.id) : { annotations: [] };
   const details = derivePaperDetails(sidecar, await pdfOnDevice(ctx, paper.path, paper.hasPdf));
   const backlinks = ctx.deps.projectBacklinks;
-  if (backlinks) { details.citedIn = [...backlinks.index().get(paper.citeKey) ?? []]; }
+  if (backlinks) {
+    const noteIndex = await ctx.deps.noteLinks?.index();
+    details.usedIn = {
+      projects: [...backlinks.index().get(paper.citeKey) ?? []],
+      notes: noteIndex ? deriveNoteUses(noteIndex, paper.citeKey, paper.id) : [],
+      spaces: deriveSpaceUses(ctx.deps.spaces?.current()?.store.list() ?? [], paper.id),
+    };
+  }
   return details;
 }
 
@@ -310,7 +274,7 @@ const FAILURE: Partial<Record<UiToHost['type'], string>> = {
   'paper.addToSpace': 'Could not add papers to Space',
   'folder.create': 'Could not create the folder', 'folder.rename': 'Could not rename the folder', 'folder.delete': 'Could not delete the folder',
   'paper.move': 'Could not move the papers', 'paper.remove': 'Could not remove the papers', 'paper.trash': 'Could not move the papers to the Trash', 'paper.restore': 'Could not restore the papers', 'paper.setStatus': 'Could not change the status',
-  'paper.setTags': 'Could not change the tags', 'project.openSource': 'Could not open the source', 'clipboard.write': 'Could not copy',
+  'paper.setTags': 'Could not change the tags', 'project.openSource': 'Could not open the source', 'note.open': 'Could not open the note', 'space.open': 'Could not open the Space', 'clipboard.write': 'Could not copy',
   'paper.describeFile': 'Could not save the file description', 'paper.openFile': 'Could not open the file',
   'paper.addNote': 'Could not add the note', 'paper.editNote': 'Could not save the note', 'paper.removeNote': 'Could not remove the note',
   'paper.revealFile': 'Could not reveal the file', 'paper.copyFilePath': 'Could not copy the path',
@@ -364,6 +328,8 @@ async function onPaperMessage(ctx: ListHostContext, m: UiToHost): Promise<boolea
     case 'paper.trash': await setPapersInTrash(libraryUiHost(ctx), m.ids, true); return true;
     case 'paper.restore': await setPapersInTrash(libraryUiHost(ctx), m.ids, false); return true;
     case 'project.openSource': await openProjectSource(ctx, m.project, m.file, m.line); return true;
+    case 'note.open': await (m.ref.kind === 'paper' ? openPaperNotes(ctx, m.ref.id) : openNote(ctx, m.ref)); return true;
+    case 'space.open': await openSpace(ctx, m.id); return true;
     case 'clipboard.write': await writeClipboard(ctx, m.text, m.label); return true;
     case 'citationMap.refresh': await showCitationMap(ctx); return true;
     case 'citationMap.import': await importCitationWork(ctx, m.workId, m.doi); return true;

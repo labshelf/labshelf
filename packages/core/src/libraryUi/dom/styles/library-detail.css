@@ -29,7 +29,7 @@
   flex-shrink: 0; font-size: var(--ls-text-xs); line-height: 15px; padding: 0 var(--ls-space-3); border-radius: var(--ls-radius-pill);
   color: var(--ls-desc); border: 1px dashed var(--ls-border-soft); cursor: default;
 }
-.ls-details .detail-meta .version-chip { padding: 0; border: none; border-radius: 0; font-size: inherit; line-height: inherit; }
+.ls-details :is(.detail-meta, .byline-venue) .version-chip { padding: 0; border: none; border-radius: 0; font-size: inherit; line-height: inherit; }
 .ls-details .link-btn {
   border: none; background: none; padding: 0; cursor: pointer; color: inherit; text-align: left; font: inherit;
   display: inline-flex; align-items: center; gap: var(--ls-space-2); max-width: 100%;
@@ -61,6 +61,7 @@
 .ls-details .cite-btn, .ls-details .status-btn { padding: 0 var(--ls-space-4); }
 .ls-details .detail-status-row .status-btn { margin-left: calc(-1 * var(--ls-space-4)); }
 .ls-details .status-btn svg:last-child, .ls-details .cite-btn svg:last-child { width: 12px; height: 12px; opacity: .6; }
+.ls-details .status-when { color: var(--ls-desc); }
 
 /* Tags: #tag links that search, an x that appears on hover or focus and removes, and Add tag that opens a field. */
 .ls-details .tag-row { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--ls-space-1) var(--ls-space-6); }
