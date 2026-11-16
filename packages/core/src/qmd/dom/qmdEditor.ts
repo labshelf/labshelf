@@ -56,7 +56,7 @@ export interface QmdEditorOptions { body: string; onChange(body: string): void; 
  * `revealProblem` selects the next (dir 1) or previous problem output searching from the selection ('caret') or the item's start / end ('edge'), expanding what hides it; false when there is none (plan D12).
  * `outline()` lists the headings, cells and figures in document order (empty once destroyed); `reveal(pos)` expands what hides the block at `pos`, selects it,
  * scrolls it into view and focuses the editor; `outlineOpen()` / `setOutlineOpen(open)` are the item's outline flag, saved through `viewState` like the folds (plan D15).
- * The {@link EditorTools} members (onToolsChange, problems, toolsState, setToolsState) serve the Tools column (plan note-tools D7).
+ * The {@link EditorTools} members (onToolsChange, toolsState, setToolsState, insertCell) serve the console column (plan note-tools D7).
  */
 export interface QmdEditorHandle extends EditorTools { setBody(body: string): void; flush(): void; focus(): void; destroy(): void; notebook(itemId?: string): readonly NotebookCell[]; sections(): readonly NoteSection[]; markUpstreamChange(language: string, at: number): void; collapseAll(): void; expandAll(): void; setAdvanced(advanced: boolean): void; advanced(): boolean; foldState(): FoldState; revealProblem(dir: -1 | 1, from: "caret" | "edge"): boolean; outline(): readonly OutlineEntry[]; reveal(pos: number): void; outlineOpen(): boolean; setOutlineOpen(open: boolean): void; insertText(text: string): void; insertInlineMath(): void; openInsertMenu(anchor: HTMLElement): void }
 
