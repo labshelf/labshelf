@@ -378,7 +378,7 @@
         "category": "LabShelf"
       },
       {
-        "command": "labshelf.settingsMenu",
+        "command": "labshelf.settings",
         "title": "Settings",
         "category": "LabShelf",
         "icon": "$(gear)"
@@ -970,7 +970,7 @@
           "group": "navigation@2"
         },
         {
-          "command": "labshelf.settingsMenu",
+          "command": "labshelf.settings",
           "when": "view == labshelf.library",
           "group": "navigation@3"
         }

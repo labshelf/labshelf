@@ -4,6 +4,7 @@ import { createBrowserNoteFileIo } from "../../storage";
 import type { AccountRemote, ProjectNotesStore, ILogger, QmdViewStatePort, LibraryFileSystem, SelectionHub, ShareHost, TabKindName, TabKindSpec, TabParams } from "@labshelf/core";
 import { renderElement, type EditorTabBody } from "@labshelf/core/dom";
 import { createReaderUrl } from "../reader";
+import { bx } from "../../platform";
 import type { CommentThreads, PageShare, ProjectSuggestions } from "../../collab";
 import type { HelperProject } from "@labshelf/core/helper";
 import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
@@ -138,6 +139,15 @@ const loadPaper = async (): Promise<TabModule> => ({
   },
 });
 
+/** Shows the Settings tab: the extension's options page in a frame, so it keeps its own autosave and sections. */
+const loadSettings = async (): Promise<TabModule> => ({
+  mountTab: (host) => {
+    const frame = renderElement("iframe", { class: "ls-workspace-fill ls-settings-frame", src: bx.runtime.getURL("options/index.html"), title: "Settings" });
+    host.append(frame);
+    return { dispose: () => frame.remove() };
+  },
+});
+
 /** Shows the Account tab: the shared Account view over the display name shared projects use, the page's Cloudflare relay and invitations switch; the body loads on first open. */
 async function loadAccount(): Promise<TabModule> {
   const [{ mountAccountView }, { followMemberName, readMemberName, writeMemberName }] = await Promise.all([
@@ -190,4 +200,5 @@ export const TAB_KINDS: Record<TabKindName, TabKind> = {
   },
   deck: define("deck", () => import("./deckTab.js")),
   account: define("account", loadAccount),
+  settings: define("settings", loadSettings),
 };
