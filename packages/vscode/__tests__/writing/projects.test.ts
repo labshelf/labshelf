@@ -30,7 +30,7 @@ function setup(initial: SourceView | undefined, entries: ProjectEntry[] = [a, b]
     update: jest.fn(async (key: string, value: unknown) => { if (value === undefined) { store.delete(key); } else { store.set(key, value); } }),
   } as unknown as vscode.Memento;
   const session = new ProjectSession({
-    workspaceState, projects: fakeProjects(entries), previews: { show: jest.fn(), close: jest.fn() }, host: fakeHost(), activeSource,
+    workspaceState, projects: fakeProjects(entries), previews: { setInlineShown: jest.fn() }, host: fakeHost(), activeSource,
   } as never);
   sessions.push(session);
   /** Focuses a source the way activeSource does: the current one changes, then the event fires. */

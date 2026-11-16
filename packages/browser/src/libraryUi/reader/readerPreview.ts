@@ -1,5 +1,6 @@
 // Reader page pieces that tests import without running the page: the browser-chord guards, the library-changed notice and the build-preview mode.
 import type { BuildState, DocumentMap, ILogger, PaperRecord, PreviewPorts, PreviewRequest, PreviewBuildRoots, ReaderHostController, SidecarChange } from "@labshelf/core";
+import { createWindowRailChannel, type ReaderRailChannel } from "@labshelf/core/dom";
 import { bx, type LibraryChangedEvent, type ReaderThemesChangedEvent } from "../../platform";
 
 /** @returns whether the page runs on an Apple platform, where the command key is the shortcut modifier. */
@@ -102,6 +103,11 @@ export function attachPreviewPage(host: Pick<ReaderHostController, "reloadDocume
     if (!response.ok) throw new Error(`Could not read the preview PDF (HTTP ${response.status}).`);
     return response.arrayBuffer();
   };
+}
+
+/** The reader's end of the channel to the document map rail the parent page draws in its split's sash; none when the page is not embedded. */
+export function createPreviewRailChannel(): ReaderRailChannel | undefined {
+  return window.parent === window ? undefined : createWindowRailChannel(() => window.parent);
 }
 
 /** The reader's preview ports: each request goes to the parent page, which carries it out. */

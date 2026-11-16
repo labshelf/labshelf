@@ -95,7 +95,7 @@ describe("projectSession", () => {
   function setup(entries: ProjectEntry[] = [a, b], state = memento()) {
     const changed = new vscode.EventEmitter<void>();
     const projects = { ...fakeProjects(entries), onDidChange: changed.event };
-    const previews = { show: jest.fn(), close: jest.fn() };
+    const previews = { setInlineShown: jest.fn() };
     const activeChanged = new vscode.EventEmitter<unknown>();
     const activeSource = nativeActiveSource(activeChanged.event);
     const session = new ProjectSession({ workspaceState: state, projects, previews, host: fakeHost(), activeSource: activeSource as never });
@@ -126,12 +126,12 @@ describe("projectSession", () => {
   afterEach(() => { sessions.splice(0).forEach((session) => session.dispose()); });
 
   describe("open", () => {
-    it("opens the main document and shows its built PDF beside it", async () => {
+    it("opens the main document and shows its built PDF in the article tab", async () => {
       const { session, previews } = setup();
       await session.open(a);
       expect(opened()).toEqual(["/code/a/main.tex"]);
-      expect(previews.show).toHaveBeenCalledTimes(1);
-      expect(previews.show).toHaveBeenCalledWith(a, "main.tex", "/code/a/main.pdf", { beside: true });
+      expect(previews.setInlineShown).toHaveBeenCalledTimes(1);
+      expect(previews.setInlineShown).toHaveBeenCalledWith(true);
       expect(contextKey("labshelf.writing.projectOpen")).toBe(true);
       expect(session.project?.folder).toBe("/code/a");
     });
@@ -141,16 +141,14 @@ describe("projectSession", () => {
       stat.mockRejectedValueOnce(new Error("ENOENT"));
       await session.open(a);
       expect(executeCommand).toHaveBeenCalledWith("labshelf.writing.build");
-      expect(previews.show).not.toHaveBeenCalled();
+      expect(previews.setInlineShown).not.toHaveBeenCalled();
     });
 
     it("keeps the same project open when it is opened again", async () => {
-      const { session, previews } = setup();
+      const { session } = setup();
       await session.open(a);
       await session.open(a);
       expect(tabGroups.close).not.toHaveBeenCalled();
-      expect(previews.close).not.toHaveBeenCalled();
-      expect(previews.show.mock.calls.every(([project]) => project.folder === "/code/a")).toBe(true);
     });
 
     it("tells the user when the project has no main file", async () => {
@@ -158,7 +156,7 @@ describe("projectSession", () => {
       const { session, previews } = setup([noMain]);
       await session.open(noMain);
       expect(opened()).toEqual([]);
-      expect(previews.show).not.toHaveBeenCalled();
+      expect(previews.setInlineShown).not.toHaveBeenCalled();
       expect(window["showInformationMessage"]).toHaveBeenCalledWith(expect.stringContaining("no main file"));
     });
 
@@ -182,7 +180,7 @@ describe("projectSession", () => {
 
   describe("close", () => {
     it("keeps the project open when the user cancels closing its tabs", async () => {
-      const { session, previews, state } = setup();
+      const { session, state } = setup();
       await session.open(a);
       tabGroups.all = [{ tabs: [tab("/code/a/main.tex")] }];
       tabGroups.close.mockResolvedValueOnce(false);
@@ -190,14 +188,13 @@ describe("projectSession", () => {
 
       expect(await session.close()).toBe(false);
 
-      expect(previews.close).not.toHaveBeenCalled();
       expect(executeCommand.mock.calls.filter(([command]) => command === "setContext")).toHaveLength(keysBefore);
       expect(session.project?.folder).toBe("/code/a");
       expect([...state.store.values()]).toEqual(["/code/a"]);
     });
 
     it("closes only the project's text tabs, then its preview, keys and saved state", async () => {
-      const { session, previews, state } = setup();
+      const { session, state } = setup();
       await session.open(a);
       const own = [tab("/code/a/main.tex"), tab("/code/a/ch/intro.tex")];
       tabGroups.all = [{ tabs: [own[0]!, tab("/code/b/main.tex"), { input: {} }] }, { tabs: [own[1]!] }];
@@ -205,7 +202,6 @@ describe("projectSession", () => {
       expect(await session.close()).toBe(true);
 
       expect(tabGroups.close).toHaveBeenCalledWith(own);
-      expect(previews.close).toHaveBeenCalledWith("/code/a");
       expect(contextKey("labshelf.writing.projectOpen")).toBe(false);
       expect(contextKey("labshelf.writing.inProject")).toBe(false);
       expect(state.store.size).toBe(0);
@@ -225,7 +221,7 @@ describe("projectSession", () => {
       expect(contextKey("labshelf.writing.projectOpen")).toBe(true);
       expect(session.project?.folder).toBe("/code/a");
       expect(opened()).toEqual([]);
-      expect(previews.show).not.toHaveBeenCalled();
+      expect(previews.setInlineShown).not.toHaveBeenCalled();
     });
 
     it("drops the open project when it leaves the list but keeps it saved", async () => {
@@ -287,7 +283,7 @@ describe("registerProjectSession", () => {
   function setup() {
     const context = { subscriptions: [] as vscode.Disposable[], workspaceState: { get: () => undefined, update: jest.fn(async () => {}) } };
     const projects = { ...fakeProjects([entry]), onDidChange: new vscode.EventEmitter<void>().event };
-    const previews = { show: jest.fn(), close: jest.fn() };
+    const previews = { setInlineShown: jest.fn() };
     const activeSource = nativeActiveSource(new vscode.EventEmitter<unknown>().event);
     const session = registerProjectSession({ context: context as never, host: fakeHost(), projects, previews, activeSource: activeSource as never });
     return { context, session, previews };
@@ -305,10 +301,9 @@ describe("registerProjectSession", () => {
   });
 
   it("closes the open project with the close command", async () => {
-    const { session, previews } = setup();
+    const { session } = setup();
     await commandHandler("labshelf.writing.openProject")(entry);
     await commandHandler("labshelf.writing.closeProject")();
-    expect(previews.close).toHaveBeenCalledWith("/code/a");
     expect(session.project).toBeUndefined();
     session.dispose();
   });

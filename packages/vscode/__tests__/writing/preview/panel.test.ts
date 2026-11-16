@@ -1,22 +1,21 @@
-// Tests the preview panel: the registry (reload or open after a build, failure counts, banner jump, Show Preview), the focus follower and which PDF a project shows. SyncTeX links are in synctex.test.ts.
+// Tests the inline build preview: the registry (reload after a build, failure counts, banner jump, Show Preview), the focus follower and which PDF a project shows. SyncTeX links are in synctex.test.ts.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
 import { CheckCounts, deriveBuildRootFolder } from "@labshelf/core";
-import { ReaderPanel } from "../../../src/reader";
 import { createActiveSource } from "../../../src/writing/activeSource";
 import { BuildPreviews } from "../../../src/writing/preview";
-import { FocusFollower, readBuiltPdf, registerShowPreview } from "../../../src/writing/preview/panel";
+import { FocusFollower } from "../../../src/writing/preview/focusFollower";
+import { readBuiltPdf } from "../../../src/writing/preview/panel";
+import { registerShowPreview } from "../../../src/writing/preview/synctex";
+import { inlineTab } from "../../support/inlinePreviewFixtures";
 import { commandHandler, fakeHost, fakeProjectData, fakeProjects, openInEditor, readyEntry } from "../../support/writingFixtures";
 
 import type { ReadyProject } from "../../../src/writing/projects/index";
 
-jest.mock("../../../src/reader", () => ({ ReaderPanel: { createOrShow: jest.fn() } }));
-
 describe("preview registry", () => {
-  const create = ReaderPanel.createOrShow as jest.Mock;
   const project = readyEntry("/p/paper") as Parameters<BuildPreviews["finished"]>[0];
   type Finished = Parameters<BuildPreviews["finished"]>[2];
   const failed: Extract<Finished, { status: "failed" }> = { status: "failed", problems: [
@@ -28,14 +27,11 @@ describe("preview registry", () => {
 
   function setup() {
     const host = fakeHost();
-    const controller = { setBuildStatus: jest.fn(), reloadDocument: jest.fn(), setPreviewRoots: jest.fn(), showLogs: jest.fn() };
-    let closed: (() => void) | undefined;
-    const panel = { controller, showDocument: jest.fn(), reveal: jest.fn(), dispose: jest.fn(() => closed?.()) };
-    create.mockImplementation((_deps, source) => { closed = source.onClosed; return panel; });
     const counts = new CheckCounts();
     const projects = fakeProjects([project]);
     const previews = new BuildPreviews({ projects, checkCounts: counts, host, paths: path, uriOf: (target: string) => vscode.Uri.file(target), data: fakeProjectData(), listPapers: async () => [], highlightsOf: async () => [], extensionUri: vscode.Uri.file("/ext"), locatePdfjs: () => null, isMac: false, buildRootOf: async (_folder: string, main: string) => main, recompile: async () => {}, setEngine: async () => {}, fixes: () => undefined });
-    return { previews, controller, host, panel, counts, projects, close: () => closed?.() };
+    const tab = inlineTab(previews, project);
+    return { previews, controller: tab.controller, tab, host, counts, projects, close: () => tab.close() };
   }
 
   beforeEach(() => { jest.clearAllMocks(); jest.spyOn(Date, "now").mockReturnValue(5000); });
@@ -43,67 +39,58 @@ describe("preview registry", () => {
 
   describe("BuildPreviews", () => {
     it("reloads an open preview and reports success", () => {
-      const { previews, controller } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      const { previews, controller, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
       previews.building("/p/paper", "main.tex");
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("building", 0, {});
       previews.finished(project, "main.tex", succeeded, "save");
       expect(controller.reloadDocument).toHaveBeenCalledTimes(1);
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("succeeded", 0, { stale: false, builtAt: 5000 });
-      expect(create).toHaveBeenCalledTimes(1);
     });
 
-    it("opens no preview after a save and none after the panel closed", () => {
-      const { previews, close } = setup();
-      previews.finished(project, "main.tex", succeeded, "save");
-      expect(create).not.toHaveBeenCalled();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+    it("reloads no preview after its last tab closed", () => {
+      const { previews, controller, close, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
       close();
       previews.finished(project, "main.tex", succeeded, "save");
-      expect(create).toHaveBeenCalledTimes(1);
-    });
-
-    it("opens a preview beside the editor without taking focus after the Build command", () => {
-      const { previews } = setup();
-      previews.finished(project, "main.tex", succeeded, "command");
-      expect(create).toHaveBeenCalledWith(expect.objectContaining({ logger: expect.anything() }), expect.objectContaining({
-        key: "preview:/p/paper",
-        show: { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-        pdfUri: expect.objectContaining({ fsPath: "/p/paper/main.pdf" }),
-        paper: expect.objectContaining({ id: "preview:paper", title: "main.pdf", path: "/p/paper" }),
-      }));
+      expect(controller.reloadDocument).not.toHaveBeenCalled();
+      expect(previews.hasPreview("/p/paper")).toBe(false);
     });
 
     it("reports a failed build with its error count and keeps the document", () => {
-      const { previews, controller } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      const { previews, controller, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
       previews.finished(project, "main.tex", failed, "save");
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 2, {});
       expect(controller.reloadDocument).not.toHaveBeenCalled();
     });
 
     it("shows the last failed or running build in a preview opened afterwards, and nothing after a success", () => {
-      const { previews, controller } = setup();
+      const { previews, controller, tab } = setup();
       previews.finished(project, "main.tex", failed, "save");
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      tab.show("main.tex", "/p/paper/main.pdf");
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 2, {});
       previews.building("/p/paper", "main.tex");
       previews.finished(project, "main.tex", succeeded, "save");
       controller.setBuildStatus.mockClear();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      tab.show("main.tex", "/p/paper/main.pdf");
       expect(controller.setBuildStatus).not.toHaveBeenCalled();
     });
 
     it("keeps the problems of each root: a root's success does not erase another root's failure", async () => {
-      const { previews, controller, host } = setup();
+      const { previews, controller, host, tab } = setup();
       const chapterFailure: Finished = { status: "failed", problems: [{ severity: "error", message: "in b", file: "/p/paper/b/main.tex", line: 4 }] };
       previews.finished(project, "main.tex", failed, "save");
       previews.finished(project, "b/main.tex", chapterFailure, "save");
       previews.finished(project, "b/main.tex", succeeded, "save");
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      tab.show("main.tex", "/p/paper/main.pdf");
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 2, {});
       (vscode.window as unknown as { visibleTextEditors: unknown[] }).visibleTextEditors = [{ viewColumn: 1 }];
-      await create.mock.calls[0][1].preview.openProblem("main.tex", 1);
+      const source = await tab.source();
+      // The attached tab loads the document map, which may warn about SyncTeX data; only opening the problem is checked here.
+      await new Promise((resolve) => setImmediate(resolve));
+      (host.session.logger.log as jest.Mock).mockClear();
+      await source.preview!.openProblem("main.tex", 1);
       expect((vscode.window.showTextDocument as jest.Mock).mock.calls[0][0].fsPath).toBe("/p/paper/main.tex");
       expect(host.session.logger.log).not.toHaveBeenCalledWith("WARN", "writing/preview", expect.any(String), expect.anything());
     });
@@ -112,12 +99,12 @@ describe("preview registry", () => {
 
   describe("BuildPreviews roots", () => {
     it("sends the roots again with the finding count when a check records one", async () => {
-      const { previews, controller, counts } = setup();
+      const { controller, counts, tab } = setup();
       // Publishing reads the roots' files from disk, so the test waits for each send rather than a fixed tick.
       const sent = async (count: number): Promise<void> => {
         for (let i = 0; i < 200 && controller.setPreviewRoots.mock.calls.length < count; i++) { await new Promise((resolve) => setTimeout(resolve, 5)); }
       };
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      tab.show("main.tex", "/p/paper/main.pdf");
       await sent(1);
       const before = controller.setPreviewRoots.mock.calls.length;
       counts.record("/p/paper", 3);
@@ -133,61 +120,45 @@ describe("preview registry", () => {
     const chapterFailure: Finished = { status: "failed", problems: [{ severity: "error", message: "in b", file: "/p/paper/b/main.tex", line: 4 }] };
     const chapterSucceeded: Finished = { status: "succeeded", pdf: chapterPdf, problems: [] };
 
-    it("shows another root's PDF in the open panel instead of opening a second one", () => {
-      const { previews, panel, controller } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
-      previews.show(project, "b/main.tex", chapterPdf, { beside: true });
-      expect(create).toHaveBeenCalledTimes(1);
-      expect(panel.showDocument).toHaveBeenCalledWith(expect.objectContaining({ fsPath: chapterPdf }), "main.pdf");
+    it("shows another root's PDF in the open tab", () => {
+      const { controller, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
+      tab.show("b/main.tex", chapterPdf);
+      expect(tab.endpoint.showDocument).toHaveBeenCalledWith(expect.objectContaining({ fsPath: chapterPdf }), "main.pdf");
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("succeeded", 0, {});
     });
 
-    it("switches the open panel to a root whose build was started by focus", async () => {
-      const { previews, panel, projects } = setup();
+    it("switches the open tab to a root whose build was started by focus", async () => {
+      const { previews, tab, projects } = setup();
       // The root's text comes from the fake, not a disk read, so the deck check settles before the timer below.
       jest.spyOn(projects.fs, "readText").mockResolvedValue("\\section{B}\n");
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      tab.show("main.tex", "/p/paper/main.pdf");
       previews.finished(project, "b/main.tex", chapterSucceeded, "save");
-      expect(panel.showDocument).not.toHaveBeenCalled();
+      expect(tab.endpoint.showDocument).not.toHaveBeenCalled();
       previews.finished(project, "b/main.tex", chapterSucceeded, "focus");
       // The switch waits for the root's text, which tells a talk or poster (shown by its own workspace) from a chapter.
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(panel.showDocument).toHaveBeenCalledWith(expect.objectContaining({ fsPath: chapterPdf }), "main.pdf");
+      expect(tab.endpoint.showDocument).toHaveBeenCalledWith(expect.objectContaining({ fsPath: chapterPdf }), "main.pdf");
     });
 
     it("replays the shown root's failed build when switching to it", () => {
-      const { previews, controller } = setup();
+      const { previews, controller, tab } = setup();
       previews.finished(project, "b/main.tex", chapterFailure, "save");
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
-      previews.show(project, "b/main.tex", chapterPdf, { beside: false });
+      tab.show("main.tex", "/p/paper/main.pdf");
+      tab.show("b/main.tex", chapterPdf);
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 1, {});
     });
 
     it("reloads on a build of the shown root only", () => {
-      const { previews, controller } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
-      previews.show(project, "b/main.tex", chapterPdf, { beside: false });
+      const { previews, controller, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
+      tab.show("b/main.tex", chapterPdf);
       previews.finished(project, "main.tex", succeeded, "save");
       expect(controller.reloadDocument).not.toHaveBeenCalled();
       previews.finished(project, "b/main.tex", chapterSucceeded, "save");
       expect(controller.reloadDocument).toHaveBeenCalledTimes(1);
     });
 
-    it("opens the panel on a built root after the Build command when none is open", () => {
-      const { previews } = setup();
-      previews.finished(project, "b/main.tex", chapterSucceeded, "command");
-      expect(create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ pdfUri: expect.objectContaining({ fsPath: chapterPdf }) }));
-    });
-
-    it("closes a project's panel by folder", () => {
-      const { previews, panel } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
-      previews.close("/p/paper");
-      expect(panel.dispose).toHaveBeenCalledTimes(1);
-      expect(previews.hasPreview("/p/paper")).toBe(false);
-      previews.close("/p/paper");
-      expect(panel.dispose).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe("BuildPreviews staleness", () => {
@@ -195,8 +166,8 @@ describe("preview registry", () => {
       ._fireTextDocumentChange({ document: { uri: { scheme: "file", fsPath: file } }, contentChanges: [{}] });
 
     it("sends when the shown root was built and that it is stale after a source edit", () => {
-      const { previews, controller } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      const { previews, controller, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
       previews.building("/p/paper", "main.tex");
       previews.finished(project, "main.tex", succeeded, "save");
       controller.setBuildStatus.mockClear();
@@ -208,8 +179,8 @@ describe("preview registry", () => {
     });
 
     it("does not resend for a root the preview does not show or for an edit without content changes", () => {
-      const { previews, controller } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      const { previews, controller, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
       previews.building("/p/paper", "b/main.tex");
       previews.finished(project, "b/main.tex", succeeded, "save");
       controller.setBuildStatus.mockClear();
@@ -222,8 +193,8 @@ describe("preview registry", () => {
     });
 
     it("keeps the stale mark on the status shown while a rebuild runs and replays it when the preview reopens", () => {
-      const { previews, controller, close } = setup();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      const { previews, controller, close, tab } = setup();
+      tab.show("main.tex", "/p/paper/main.pdf");
       previews.building("/p/paper", "main.tex");
       previews.finished(project, "main.tex", succeeded, "save");
       edit("/p/paper/main.tex");
@@ -232,7 +203,7 @@ describe("preview registry", () => {
       previews.finished(project, "main.tex", failed, "save");
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 2, { stale: true, builtAt: 5000 });
       close();
-      previews.show(project, "main.tex", "/p/paper/main.pdf", { beside: false });
+      tab.show("main.tex", "/p/paper/main.pdf");
       expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 2, { stale: true, builtAt: 5000 });
       previews.dispose();
     });
@@ -244,18 +215,18 @@ describe("preview registry", () => {
     afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
     function register(entries = [readyEntry(dir, { main: "chapters/main.tex" })]) {
-      const previews = { show: jest.fn(), hasPreview: jest.fn(() => false), close: jest.fn() };
+      const previews = { inlineShown: jest.fn(() => false), setInlineShown: jest.fn() };
       registerShowPreview({ context: { subscriptions: [] } as never, projects: fakeProjects(entries), previews });
       openInEditor(path.join(dir, "chapters/intro.tex"));
       return previews;
     }
 
-    it("opens the built PDF next to the main file, beside the editor", async () => {
+    it("shows the article tabs' panes when the main file has a built PDF", async () => {
       fs.mkdirSync(path.join(dir, "chapters"));
       fs.writeFileSync(path.join(dir, "chapters/main.pdf"), "%PDF");
       const previews = register();
       await commandHandler("labshelf.writing.showPreview")();
-      expect(previews.show).toHaveBeenCalledWith(expect.objectContaining({ folder: dir }), "chapters/main.tex", path.join(dir, "chapters/main.pdf"), { beside: true, reveal: true });
+      expect(previews.setInlineShown).toHaveBeenCalledWith(true);
       expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
     });
 
@@ -263,7 +234,7 @@ describe("preview registry", () => {
       (vscode.workspace.fs.stat as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("FileNotFound"), { code: "FileNotFound" }));
       const previews = register();
       await commandHandler("labshelf.writing.showPreview")();
-      expect(previews.show).not.toHaveBeenCalled();
+      expect(previews.setInlineShown).not.toHaveBeenCalled();
       expect(vscode.commands.executeCommand).toHaveBeenCalledWith("labshelf.writing.build");
     });
   });
@@ -286,7 +257,7 @@ describe("focus follower", () => {
       projects: fakeProjects([paper, other]),
       buildRootOf,
       builders: { latex: { request }, typst: { request: jest.fn() } },
-      previews: { show, close: jest.fn() },
+      previews: { showRoot: show },
       host: fakeHost(),
       activeSource: createActiveSource(vscode.window),
     });
@@ -299,14 +270,14 @@ describe("focus follower", () => {
     it("shows the PDF of a focused file that is its own root, without building", async () => {
       const { follower, show, request } = setup({ open: paper, pdfs: ["/p/paper/b/main.pdf"], roots: { "/p/paper/b/main.tex": "b/main.tex" } });
       await follower.follow("/p/paper/b/main.tex");
-      expect(show).toHaveBeenCalledWith(paper, "b/main.tex", "/p/paper/b/main.pdf", { beside: true });
+      expect(show).toHaveBeenCalledWith(paper, "b/main.tex", "/p/paper/b/main.pdf");
       expect(request).not.toHaveBeenCalled();
     });
 
     it("shows the main PDF for an included chapter", async () => {
       const { follower, show, request } = setup({ open: paper, pdfs: ["/p/paper/main.pdf"], roots: {} });
       await follower.follow("/p/paper/chapters/intro.tex");
-      expect(show).toHaveBeenCalledWith(paper, "main.tex", "/p/paper/main.pdf", { beside: true });
+      expect(show).toHaveBeenCalledWith(paper, "main.tex", "/p/paper/main.pdf");
       expect(request).not.toHaveBeenCalled();
     });
 
@@ -325,7 +296,7 @@ describe("focus follower", () => {
     it("shows the main PDF and requests a focus build when the focused root is not built", async () => {
       const { follower, show, request } = setup({ open: paper, pdfs: ["/p/paper/main.pdf"], roots: { "/p/paper/b/main.tex": "b/main.tex" } });
       await follower.follow("/p/paper/b/main.tex");
-      expect(show).toHaveBeenCalledWith(paper, "main.tex", "/p/paper/main.pdf", { beside: true });
+      expect(show).toHaveBeenCalledWith(paper, "main.tex", "/p/paper/main.pdf");
       expect(request).toHaveBeenCalledTimes(1);
       expect(request).toHaveBeenCalledWith("/p/paper", "b/main.tex", "focus");
     });
@@ -344,7 +315,7 @@ describe("focus follower", () => {
       await follower.follow("/p/paper/main.tex");
       await follower.follow("/p/paper/b/main.tex");
       expect(show).toHaveBeenCalledTimes(2);
-      expect(show).toHaveBeenLastCalledWith(paper, "b/main.tex", "/p/paper/b/main.pdf", { beside: true });
+      expect(show).toHaveBeenLastCalledWith(paper, "b/main.tex", "/p/paper/b/main.pdf");
       expect(request).not.toHaveBeenCalled();
     });
 

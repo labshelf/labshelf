@@ -7,13 +7,11 @@ import * as vscode from "vscode";
 
 import { CheckCounts, createProjectContent, deriveBuildRootFolder } from "@labshelf/core";
 import { NodeLibraryFileSystem, createDeviceLocalLayout } from "@labshelf/core/node";
-import { ReaderPanel } from "../../../src/reader";
 import { BuildPreviews } from "../../../src/writing/preview";
+import { inlineTab } from "../../support/inlinePreviewFixtures";
 import { fakeHost, fakeProjects, openInEditor, readyEntry } from "../../support/writingFixtures";
 
-jest.mock("../../../src/reader", () => ({ ReaderPanel: { createOrShow: jest.fn() } }));
 
-const create = ReaderPanel.createOrShow as jest.Mock;
 type Project = Parameters<BuildPreviews["finished"]>[0];
 type Finished = Parameters<BuildPreviews["finished"]>[2];
 
@@ -29,8 +27,6 @@ const opened = () => (vscode.window.showTextDocument as jest.Mock).mock.calls.ma
 
 function setup(type: "latex" | "typst" = "latex") {
   const host = fakeHost();
-  const controller = { setBuildStatus: jest.fn(), reloadDocument: jest.fn(), setPreviewRoots: jest.fn(), showLogs: jest.fn(), revealPoint: jest.fn() };
-  create.mockImplementation(() => ({ controller, showDocument: jest.fn(), reveal: jest.fn(), dispose: jest.fn() }));
   const recompile = jest.fn(async () => {});
   const project = (type === "latex" ? readyEntry(dir) : readyEntry(dir, { main: "main.typ", settings: { id: path.basename(dir), format: "typst" } })) as Project;
   const previews = new BuildPreviews({
@@ -38,9 +34,11 @@ function setup(type: "latex" | "typst" = "latex") {
     buildRootOf: async (_folder: string, main: string) => main, recompile,
     projects: fakeProjects(), checkCounts: new CheckCounts(),
   } as never);
+  const tab = inlineTab(previews, project);
+  const controller = tab.controller;
   const main = project.main!;
-  previews.show(project, main, path.join(dir, main.replace(/\.\w+$/, ".pdf")), { beside: false });
-  return { host, controller, recompile, previews, project, ports: () => create.mock.calls[0][1].preview };
+  tab.show(main, path.join(dir, main.replace(/\.\w+$/, ".pdf")));
+  return { host, controller, recompile, previews, project, tab, ports: async () => (await tab.source()).preview! };
 }
 
 function writeLog(root: string): string {
@@ -72,9 +70,9 @@ afterEach(() => {
 
 describe("recompile", () => {
   it("builds the shown root of the project once", async () => {
-    const { previews, project, ports, recompile } = setup();
-    previews.show(project, "b/main.tex", path.join(dir, "b/main.pdf"), { beside: false });
-    await ports().recompile();
+    const { ports, recompile, tab } = setup();
+    tab.show("b/main.tex", path.join(dir, "b/main.pdf"));
+    await (await ports()).recompile();
     expect(recompile).toHaveBeenCalledTimes(1);
     expect(recompile).toHaveBeenCalledWith(dir, "b/main.tex");
   });
@@ -97,7 +95,7 @@ describe("revealCursor", () => {
     const { ports, controller } = setup();
     openInEditor(path.join(dir, "main.tex"));
     (vscode.window.activeTextEditor as unknown as { selection: unknown }).selection = { active: { line: 2 } };
-    await ports().revealCursor();
+    await (await ports()).revealCursor();
     const point = controller.revealPoint.mock.calls[0][0];
     expect(point.page).toBe(1);
     expect(point.y).toBeCloseTo(134.76, 1);
@@ -105,11 +103,11 @@ describe("revealCursor", () => {
 
   it("says so when no project editor is active, without throwing", async () => {
     const { ports, controller } = setup();
-    await expect(ports().revealCursor()).resolves.toBeUndefined();
+    await expect((await ports()).revealCursor()).resolves.toBeUndefined();
     expect(vscode.window.showInformationMessage).toHaveBeenCalledTimes(1);
     expect(controller.revealPoint).not.toHaveBeenCalled();
     openInEditor("/elsewhere/other.tex");
-    await expect(ports().revealCursor()).resolves.toBeUndefined();
+    await expect((await ports()).revealCursor()).resolves.toBeUndefined();
     expect(vscode.window.showInformationMessage).toHaveBeenCalledTimes(2);
     expect(controller.revealPoint).not.toHaveBeenCalled();
   });
@@ -120,7 +118,7 @@ describe("openProblem", () => {
     const { previews, project, ports } = setup();
     previews.finished(project, "main.tex", failedWith({ file: "a.tex", line: 3 }, { file: "chapters/b.tex", line: 9 }), "save");
     await flush();
-    await ports().openProblem("main.tex", 1);
+    await (await ports()).openProblem("main.tex", 1);
     expect(opened()).toEqual([{ file: path.join(dir, "chapters/b.tex"), line: 9 }]);
   });
 
@@ -133,7 +131,7 @@ describe("openProblem", () => {
     const { previews, project, ports, host } = setup();
     previews.finished(project, "main.tex", failedWith({ file: "a.tex", line: 3 }, {}), "save");
     await flush();
-    await ports().openProblem(root, index);
+    await (await ports()).openProblem(root, index);
     expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
     expect(host.session.logger.log).toHaveBeenCalledWith("WARN", "writing/preview", expect.any(String), expect.anything());
   });
@@ -145,7 +143,7 @@ describe("openRawLog", () => {
     const { previews, project, ports } = setup();
     previews.finished(project, "b/main.tex", failedWith({ file: "b/main.tex", line: 1 }), "save");
     await flush();
-    await ports().openRawLog("b/main.tex");
+    await (await ports()).openRawLog("b/main.tex");
     expect(vscode.window.showTextDocument).toHaveBeenCalledTimes(1);
     expect((vscode.window.showTextDocument as jest.Mock).mock.calls[0][0].fsPath).toBe(log);
   });
@@ -154,7 +152,7 @@ describe("openRawLog", () => {
     const { previews, project, ports } = setup();
     previews.finished(project, "main.tex", failedWith({ file: "main.tex", line: 1 }), "save");
     await flush();
-    await ports().openRawLog("main.tex");
+    await (await ports()).openRawLog("main.tex");
     expect(vscode.window.showInformationMessage).toHaveBeenCalledTimes(1);
     expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
   });
@@ -164,14 +162,14 @@ describe("openRawLog", () => {
     const { previews, project, ports } = setup("typst");
     previews.finished(project, "main.typ", { status: "failed", problems: [] } as Finished, "save");
     await flush();
-    await ports().openRawLog("main.typ");
+    await (await ports()).openRawLog("main.typ");
     expect(vscode.window.showInformationMessage).toHaveBeenCalledTimes(1);
     expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
   });
 
   it("logs a warning for a root it never reported", async () => {
     const { ports, host } = setup();
-    await ports().openRawLog("nowhere/main.tex");
+    await (await ports()).openRawLog("nowhere/main.tex");
     expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
     expect(host.session.logger.log).toHaveBeenCalledWith("WARN", "writing/preview", expect.any(String), expect.anything());
   });
@@ -183,7 +181,7 @@ describe("a file that fails to open", () => {
     previews.finished(project, "main.tex", failedWith({ file: "a.tex", line: 3 }), "save");
     await flush();
     (vscode.window.showTextDocument as jest.Mock).mockRejectedValueOnce(new Error("cannot open"));
-    await expect(ports().openProblem("main.tex", 0)).resolves.toBeUndefined();
+    await expect((await ports()).openProblem("main.tex", 0)).resolves.toBeUndefined();
     expect(host.session.logger.error).toHaveBeenCalledWith("writing/preview", expect.any(Error), expect.objectContaining({ root: "main.tex", index: 0, file: path.join(dir, "a.tex") }));
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith("Could not open a.tex.");
   });
@@ -194,7 +192,7 @@ describe("a file that fails to open", () => {
     previews.finished(project, "main.tex", failedWith({ file: "main.tex", line: 1 }), "save");
     await flush();
     (vscode.window.showTextDocument as jest.Mock).mockRejectedValueOnce(new Error("cannot open"));
-    await expect(ports().openRawLog("main.tex")).resolves.toBeUndefined();
+    await expect((await ports()).openRawLog("main.tex")).resolves.toBeUndefined();
     expect(host.session.logger.error).toHaveBeenCalledWith("writing/preview", expect.any(Error), expect.objectContaining({ root: "main.tex", file: log }));
     expect(vscode.window.showErrorMessage).toHaveBeenCalledWith("Could not open main.log.");
   });

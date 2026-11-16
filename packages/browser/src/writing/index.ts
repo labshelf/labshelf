@@ -3,7 +3,7 @@ export { watchBuilds, createPreviewFrame, createPreviewRequestHandler, followDoc
 export { addProjectUpdateEvent, mountHistoryHost } from "./history";
 export { askProjectTitle, createBrowserProjectContent, createPageProjectLibrary, findProject } from "./project";
 export { createBrowserReaderCiteIo, createLibraryCitationWiring, createReaderCite, type LibraryCitationWiring } from "./libraryCitation";
-export { createProjectsSource, showPdfInTab, type BrowserProjectRow, type ProjectsSource } from "./projectList";
+export { createProjectsSource, type BrowserProjectRow, type ProjectsSource } from "./projectList";
 export { mountSearchHost } from "./searchHost";
 export { createBrowserPublish } from "./templates";
 export { createProjectSession, loadSourceEditor, openRestoredProject, showInOpenEditor, type ProjectSession } from "./session";

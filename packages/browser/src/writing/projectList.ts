@@ -1,9 +1,8 @@
-// Lists the library's writing projects as sidebar rows and opens their built PDF in a browser tab.
+// Lists the library's writing projects as sidebar rows for the sidebar.
 import {
   PaperSidecarStore, createBrokenProjectItem, buildReadingList, derivePapersByCiteKey, createReadyProjectItem,
   type ILogger, type LibraryFileSystem, type ProjectEntry, type ReadingList, type ReadyEntry, type SidebarProjectItem,
 } from "@labshelf/core";
-import { bx } from "../platform";
 import { createSidecarPort, listCachedPaperRecords, type BrowserProjects } from "../storage";
 
 const MODULE = "writing.projectList";
@@ -12,8 +11,6 @@ const MODULE = "writing.projectList";
 export interface BrowserProjectRow extends SidebarProjectItem {
   /** The id of the project to open; absent on a broken project. */
   projectId?: string;
-  /** The built PDF beside the main file, relative to the project folder. */
-  pdf?: string;
 }
 
 export interface ProjectsSource {
@@ -21,25 +18,15 @@ export interface ProjectsSource {
   rows(): Promise<BrowserProjectRow[]>;
   /** The entry of the project with this id; undefined when none matches or the listing failed (logged). */
   entryOf(projectId: string): Promise<ProjectEntry | undefined>;
-  openPdf(projectId: string, pdf: string): void;
 }
 
 export interface ProjectsSourceDeps {
-  projects: Pick<BrowserProjects, "listBrowserProjects" | "readProjectFile">;
+  projects: Pick<BrowserProjects, "listBrowserProjects">;
   fileSystem: LibraryFileSystem;
   logger: ILogger;
-  /** Shows a PDF's bytes in a browser tab. */
-  showPdf(bytes: Uint8Array): Promise<void>;
 }
 
 const NO_READING: ReadingList = { entries: [], neverOpened: 0 };
-
-/** The built PDF sits next to the main file with a .pdf extension, as the builders leave it. */
-async function builtPdf({ fileSystem }: ProjectsSourceDeps, entry: ReadyEntry): Promise<string | undefined> {
-  if (!entry.main) return undefined;
-  const pdf = entry.main.replace(/\.[^./]+$/, "") + ".pdf";
-  return (await fileSystem.stat(`${entry.folder}/${pdf}`))?.isFile ? pdf : undefined;
-}
 
 /** INVARIANT: the browser keeps no backlink index, so only the papers a project lists count, never the ones it merely cites. */
 async function readingListOf({ fileSystem, logger }: ProjectsSourceDeps, entry: ReadyEntry): Promise<ReadingList> {
@@ -60,13 +47,11 @@ async function readingListOf({ fileSystem, logger }: ProjectsSourceDeps, entry: 
 
 /** The browser runs no checklist or build, so a row carries no open-item count and no last-build line. */
 async function readyRow(deps: ProjectsSourceDeps, entry: ReadyEntry): Promise<BrowserProjectRow> {
-  const [pdf, reading] = await Promise.all([builtPdf(deps, entry), readingListOf(deps, entry)]);
-  return { ...createReadyProjectItem(entry, undefined, undefined, reading), projectId: entry.settings.id, ...(pdf ? { pdf } : {}) };
+  return { ...createReadyProjectItem(entry, undefined, undefined, await readingListOf(deps, entry)), projectId: entry.settings.id };
 }
 
 export function createProjectsSource(deps: ProjectsSourceDeps): ProjectsSource {
   const { projects, logger } = deps;
-  const report = (action: string, context: Record<string, unknown>) => (error: unknown): void => { void logger.error(MODULE, error, { action, ...context }); };
   return {
     async rows() {
       try {
@@ -85,17 +70,5 @@ export function createProjectsSource(deps: ProjectsSourceDeps): ProjectsSource {
         return undefined;
       }
     },
-    openPdf(projectId, pdf) {
-      void projects.readProjectFile(projectId, pdf).then((bytes) => deps.showPdf(bytes)).catch(report("openPdf", { project: projectId, pdf }));
-    },
   };
-}
-
-const URL_LIFETIME_MS = 60_000;
-
-export async function showPdfInTab(bytes: Uint8Array): Promise<void> {
-  const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type: "application/pdf" }));
-  // The tab needs the URL only while it loads the bytes.
-  setTimeout(() => URL.revokeObjectURL(url), URL_LIFETIME_MS);
-  await bx.tabs.create({ url });
 }

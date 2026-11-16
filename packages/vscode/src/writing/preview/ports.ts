@@ -108,6 +108,8 @@ export interface PreviewPortsDeps extends PreviewCitationDeps {
   projectActions?: ProjectActions;
   /** The citation-card fixes, when a library is open; cards carry no fix without it. */
   fixes?: () => CitationFixDeps | undefined;
+  /** Scrolls the project's inline previews to a source line (absolute file, 1-based). */
+  revealInPreviews?: (file: string, line: number) => Promise<void>;
   /** The open LabShelf editors a click in the preview reveals the source line in; absent, the source opens in a text editor. */
   activeSource?: Pick<ActiveSource, "openFor">;
 }
@@ -122,6 +124,8 @@ export function createPreviewPorts(deps: PreviewPortsDeps): PreviewPorts {
       const relative = deps.paths.relative(deps.projectFolder, target);
       if (relative.startsWith("..") || deps.paths.isAbsolute(relative)) { return; }
       await openProjectLine(target, line, deps.activeSource);
+      // The file may open in another article tab with its own inline PDF, so every tab of the project scrolls there.
+      await deps.revealInPreviews?.(target, line);
     },
     lookupCitation: async (query) => {
       const entries = await findCitation(deps, query);

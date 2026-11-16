@@ -24,11 +24,8 @@ export interface SidebarProjects {
 }
 
 function menuEntries(source: ProjectsSource, sharing: ShareHost, row: BrowserProjectRow): MenuEntry[] {
-  const { projectId, pdf } = row;
-  if (projectId === undefined) return [];
-  const open: MenuEntry[] = pdf ? [{ label: "Open PDF", icon: "file-text", onSelect: () => source.openPdf(projectId, pdf) }] : [];
-  const shared = createProjectShareMenuEntries(sharing, { id: row.id, shared: row.shared === true });
-  return open.length > 0 && shared.length > 0 ? [...open, "separator", ...shared] : [...open, ...shared];
+  if (row.projectId === undefined) return [];
+  return createProjectShareMenuEntries(sharing, { id: row.id, shared: row.shared === true });
 }
 
 /** The open project's panel: New Presentation and New Poster, and a shared project's sharing; an unshared project is shared from the editor's Share button. */

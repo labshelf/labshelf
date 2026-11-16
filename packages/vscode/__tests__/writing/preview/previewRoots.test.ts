@@ -1,17 +1,14 @@
-// Tests the build roots a project's preview panel is told after builds and root switches, and the logs view a failed main build opens.
+// Tests the build roots a project's inline preview is told after builds and root switches, and the logs view a failed main build opens.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
 import { CheckCounts, deriveBuildRootFolder } from "@labshelf/core";
-import { ReaderPanel } from "../../../src/reader";
 import { BuildPreviews } from "../../../src/writing/preview";
+import { inlineTab } from "../../support/inlinePreviewFixtures";
 import { fakeHost, fakeProjectData, fakeProjects, openInEditor, readyEntry } from "../../support/writingFixtures";
 
-jest.mock("../../../src/reader", () => ({ ReaderPanel: { createOrShow: jest.fn() } }));
-
-const create = ReaderPanel.createOrShow as jest.Mock;
 type Project = Parameters<BuildPreviews["finished"]>[0];
 type Finished = Parameters<BuildPreviews["finished"]>[2];
 
@@ -26,8 +23,6 @@ const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 function setup(project: Project, buildRootOf = async (_folder: string, main: string, _file: string) => main) {
   const host = fakeHost();
-  const controller = { setBuildStatus: jest.fn(), reloadDocument: jest.fn(), setPreviewRoots: jest.fn(), showLogs: jest.fn() };
-  create.mockImplementation(() => ({ controller, showDocument: jest.fn(), reveal: jest.fn(), dispose: jest.fn() }));
   const data = fakeProjectData();
   data.projectBuildDir.mockImplementation((id: string) => path.join(cache, id));
   const previews = new BuildPreviews({
@@ -35,7 +30,9 @@ function setup(project: Project, buildRootOf = async (_folder: string, main: str
     buildRootOf, recompile: jest.fn(async () => {}),
   projects: fakeProjects(), checkCounts: new CheckCounts(),
   } as never);
-  const show = (root: string) => previews.show(project, root, path.join(dir, root.replace(/\.\w+$/, ".pdf")), { beside: false });
+  const tab = inlineTab(previews, project);
+  const controller = tab.controller;
+  const show = (root: string) => tab.show(root, path.join(dir, root.replace(/\.\w+$/, ".pdf")));
   const lastRoots = () => controller.setPreviewRoots.mock.calls.at(-1)?.[0];
   return { previews, controller, show, lastRoots };
 }

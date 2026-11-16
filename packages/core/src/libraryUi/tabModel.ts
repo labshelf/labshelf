@@ -3,7 +3,7 @@ import { PAPERS_DIR } from "../library/index.js";
 import { baseName, isLibraryPath } from "../path/index.js";
 import type { IconName } from "../ui/index.js";
 
-export type TabKindName = "home" | "library" | "spaces" | "space" | "all-projects" | "templates" | "source" | "preview" | "comments" | "history" | "search" | "paper" | "paper-notes" | "deck" | "account";
+export type TabKindName = "home" | "library" | "spaces" | "space" | "all-projects" | "templates" | "source" | "comments" | "history" | "search" | "paper" | "paper-notes" | "deck" | "account";
 
 export type TabParams = Readonly<Record<string, string>>;
 
@@ -42,7 +42,6 @@ export const TAB_KIND_SPECS: Record<TabKindName, TabKindSpec> = {
   "all-projects": define("all-projects", [], () => "All projects", "folder"),
   templates: define("templates", [], () => "Templates", "grid"),
   source: define("source", ["projectId", "path"], (p) => baseName(p["path"] ?? ""), "file-text"),
-  preview: define("preview", ["projectId"], () => "Preview", "file"),
   comments: define("comments", ["projectId"], () => "Comments", "message"),
   history: define("history", ["projectId"], () => "History", "history"),
   search: define("search", ["projectId"], () => "Search", "search"),

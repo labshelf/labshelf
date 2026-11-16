@@ -65,7 +65,7 @@ const mainOf = (entry: ProjectEntry): string | undefined => (entry.kind === "rea
 function belongsTo(projectId: string): (tabId: string) => boolean {
   return (tabId) => {
     const tab = parseTab(tabId);
-    return tab !== null && (tab.kind === "source" || tab.kind === "preview" || tab.kind === "comments" || tab.kind === "history") && tab.params["projectId"] === projectId;
+    return tab !== null && (tab.kind === "source" || tab.kind === "comments" || tab.kind === "history") && tab.params["projectId"] === projectId;
   };
 }
 
@@ -122,9 +122,8 @@ async function openProject(context: SessionContext, session: ProjectSession, ent
   state.open = entry;
   const mine = ++state.generation;
   const main = mainOf(entry);
-  // The main source's tab carries the project's PDF beside its code; a project without one opens the preview on its own.
+  // The main source's tab carries the project's PDF beside its code; a project without a main opens nothing.
   if (main !== undefined) workspace.openTab("source", { projectId: id, path: main }, 0);
-  else workspace.openTab("preview", { projectId: id }, 1);
   await publish(context, entry, mine);
   await notifyProjectChange(context, entry);
   return true;
