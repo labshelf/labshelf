@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 
 import {
   SOURCE_EDITOR_ACTIONS, bytesToBase64, createPaperFiles, parseSelectionPopupMessage, parseTypingHelpers,
-  type Annotation, type CitationScopeRecord, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type SourceEditorAction, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
+  type Annotation, type CitationScopeRecord, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type ProjectNotesStore, type SourceEditorAction, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
 import type { SourceFileComments, SourceFileSuggestions } from "../../collab/index.js";
 import { appendCitationScope, readCitationScopesOf, type CitationScopeStoreDeps } from "../citations/citationScopeStore.js";
@@ -43,6 +43,8 @@ export interface SourceBridgeDeps {
   /** The open library's papers. */
   library: { listPapers(): Promise<PaperRecord[]> };
   notes: NoteInsertSource & Pick<PaperNotesStore, "read">;
+  /** The owning project's note files, for the Notes panel; undefined when the file is in no project, and the panel then lists nothing. */
+  projectNotes?: { store: ProjectNotesStore; projectId: string } | undefined;
   openNotes(paperId: string): void;
   /** A paper's highlights, for citing one and the cite hover. */
   highlightsOf?(paperId: string): Promise<Annotation[]>;
@@ -270,6 +272,22 @@ async function saveCitationScope(deps: SourceBridgeDeps, record: CitationScopeRe
   }
 }
 
+/** The Notes panel's requests over the project's note files; the protocol has checked that every path is a note file under notes/. */
+async function answerSourceNotes(notes: SourceBridgeDeps["projectNotes"], method: string, params: unknown): Promise<unknown> {
+  if (method === "sourceNotesList") {
+    if (!notes) { return []; }
+    const entries = await notes.store.list(notes.projectId);
+    return Promise.all(entries.map(async ({ path }) => ({ path, text: (await notes.store.read(notes.projectId, path)) ?? "" })));
+  }
+  if (!notes) { throw new Error("This file is in no project, so its notes cannot be saved."); }
+  const path = stringParam(params, "path");
+  switch (method) {
+    case "sourceNotesAdd": return await notes.store.addItem(notes.projectId, path, stringParam(params, "body"));
+    case "sourceNotesEdit": await notes.store.editItem(notes.projectId, path, stringParam(params, "id"), stringParam(params, "body")); return undefined;
+    default: await notes.store.removeItem(notes.projectId, path, stringParam(params, "id")); return undefined;
+  }
+}
+
 /** Answers one request of the page: the library, the notes, the project's files, comments, actions and the dictionaries. */
 async function answer(deps: SourceBridgeDeps, method: string, params: unknown): Promise<unknown> {
   const { uri, projectRoot, library, notes, openNotes, highlightsOf, openPaper } = deps;
@@ -277,6 +295,7 @@ async function answer(deps: SourceBridgeDeps, method: string, params: unknown): 
     case "papers": return await library.listPapers();
     case "readNote": return await notes.read(stringParam(params, "paperId"));
     case "listProjectNotes": return await notes.listProjectNotes();
+    case "sourceNotesList": case "sourceNotesAdd": case "sourceNotesEdit": case "sourceNotesRemove": return await answerSourceNotes(deps.projectNotes, method, params);
     case "readProjectNote": return await notes.readProjectNote(stringParam(params, "path"));
     case "listCitedPaperIds": return await notes.listCitedPaperIds();
     case "readPaperNote": return await notes.readPaperNote(stringParam(params, "paperId"));

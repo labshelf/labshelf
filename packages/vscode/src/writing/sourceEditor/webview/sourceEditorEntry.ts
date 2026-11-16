@@ -5,6 +5,7 @@ import "@labshelf/core/styles/vscodeHost.css";
 import "@labshelf/core/styles/base.css";
 import "../../webview/index.js";
 import "@labshelf/core/styles/source-editor-toolbar.css";
+import "@labshelf/core/styles/source-notes.css";
 import "@labshelf/core/styles/pill.css";
 import "@labshelf/core/styles/cite-dialog.css";
 import "@labshelf/core/styles/project-search.css";
@@ -23,8 +24,8 @@ import "./sourceEditor.css";
 import { createPeerCursors, findElement, mountFloatingSearch, type FloatingSearch, type IconName, type MenuEntry, type PeerCursor, type PeerCursorSource } from "@labshelf/core/dom";
 import { createConsult, createEditorConsultActions, type Consult } from "@labshelf/core/consult";
 import { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
-import { createDeckToolbarGroups, createSelectionListener, readDeckKindOf, mountSourceEditor, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, runTableDialog, showInOpenEditor, type ReviewMode, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
-import { createFilledTableSnippet, isConsultInbound, parseSourceEditorInbound, type HostToSearch, type ILogger, type SearchTransport, type SourceEditorAction, type SourceEditorInbound, type WrapKind, type SourceEditorOutbound } from "@labshelf/core";
+import { createDeckToolbarGroups, createSelectionListener, readDeckKindOf, mountSourceEditor, mountSourceNotesPanel, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, runTableDialog, showInOpenEditor, type ReviewMode, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
+import { createFilledTableSnippet, isConsultInbound, isNotedSource, parseSourceEditorInbound, type HostToSearch, type ILogger, type SearchTransport, type SourceEditorAction, type SourceEditorInbound, type WrapKind, type SourceEditorOutbound } from "@labshelf/core";
 import { createWebviewTransport } from "../../../webview/index.js";
 import { createCitationPorts, requestPdfAssets } from "./citationPorts.js";
 import { createWebviewConsult } from "./consultPorts.js";
@@ -258,7 +259,16 @@ function renderToolbar(withReview: boolean): HTMLElement {
   const shared = projectChatAvailable;
   const review = withReview && shared ? [reviewModeDropdown(() => reviewMode, (picked) => { keepReviewMode(picked); mountedEditor?.setReviewMode(picked); })] : [];
   const collaboration = [...review, ...(shared ? [CHAT] : []), ...SHARE];
-  return renderSourceToolbar([...createDeckToolbarGroups(editorPath, mountedEditor?.deck, DECK_HOOKS), ...TEXT_TOOLS], [projectTools(editorPath), collaboration], { edge: [PREVIEW_TOGGLE], more: moreEntries });
+  return renderSourceToolbar([...(notesPanel ? [[NOTES_BUTTON]] : []), ...createDeckToolbarGroups(editorPath, mountedEditor?.deck, DECK_HOOKS), ...TEXT_TOOLS], [projectTools(editorPath), collaboration], { edge: [PREVIEW_TOGGLE], more: moreEntries });
+}
+
+/** The project's notes beside a LaTeX or Typst source of a project, opened from the toolbar's start as the reader opens its sidebar. */
+let notesPanel: SourceNotesPanel | undefined;
+const NOTES_BUTTON: SourceToolbarButton = { label: "Notes", glyph: "panel-left", run: () => notesPanel?.toggle() };
+
+function mountNotesPanel(init: Init, card: HTMLElement): void {
+  if (notesPanel || init.projectId === "" || !isNotedSource(init.path)) { return; }
+  notesPanel = mountSourceNotesPanel(card, { path: init.path, port: ports.sourceNotes, logger, below: () => toolbar });
 }
 
 /** Draws the toolbar again, as the dropdown shows the mode the editor reports and the eye whether the PDF is open. */
@@ -302,7 +312,7 @@ function mount(init: Init, card: HTMLElement): (message: DocumentMessage) => voi
     // The tab shows the TextDocument's dirty state; the card only mirrors it.
     onDirty: (dirty) => { card.dataset.dirty = String(dirty); },
   }).then(async (editor) => {
-    mountedEditor = editor; commands.attach(editor); redrawToolbar();
+    mountedEditor = editor; commands.attach(editor); mountNotesPanel(init, card); redrawToolbar();
     if (deckFeed && init.projectId !== "") {
       await mountWorkspaceInWebview({ root: findElement("root"), card, path: init.path, editing: editor.deck, flush: () => editor.flush(), subscribe: deckFeed.subscribe, ports, builds: deckBuilds, state: vscodeApi });
     }

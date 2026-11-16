@@ -2,14 +2,14 @@
 import * as vscode from "vscode";
 
 import {
-  createNonce, isConsultOutbound, parseSourceEditorOutbound,
+  createNonce, createProjectNotesStore, isConsultOutbound, parseSourceEditorOutbound,
   type Annotation, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type SourceAuthority, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
 import type { EditorPrefsHost } from "./editorPrefsHost.js";
 import type { SourceFileComments, SourceFileSuggestions } from "../../collab/index.js";
 import { hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from "../../ui/index.js";
 import type { ActiveSource, SourceView } from "../activeSource.js";
-import { deriveBuildRootPath, findOwningProject, type WritingProjects } from "../projects/index.js";
+import { createProjectNoteFiles, deriveBuildRootPath, findOwningProject, type WritingProjects } from "../projects/index.js";
 import { ProjectSearchSession } from "../search/index.js";
 import { currentInlinePreviews, previewVisibility, type InlinePreviewEndpoint } from "../preview/index.js";
 import { buildReaderBoot, createReaderEndpoint, getReaderPrefs, readReaderBundleDir, type ReaderEndpoint } from "../../reader/index.js";
@@ -189,6 +189,7 @@ function createPanelBridges(deps: SourceEditorProviderDeps, document: vscode.Tex
     suggestions: deps.suggestions?.(), reviewMode: project && deps.state ? createReviewModeStore(deps.state, project.settings.id, deps.logger) : undefined,
     uri: document.uri, projectRoot: project ? vscode.Uri.file(project.folder) : undefined, library: deps.library,
     notes: { ...(project ? deps.noteSource(project) : NO_NOTES), read: (paperId) => deps.paperNotes.read(paperId) },
+    projectNotes: project ? { store: createProjectNotesStore(createProjectNoteFiles(deps.projects), deps.logger), projectId: project.settings.id } : undefined,
     openNotes: deps.openNotes, ...(deps.highlightsOf && { highlightsOf: deps.highlightsOf }), ...(deps.openPaper && { openPaper: deps.openPaper }), dictionaries: deps.dictionaries, editorPrefs: deps.editorPrefs, logger: deps.logger,
   });
 }

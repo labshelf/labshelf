@@ -12,6 +12,7 @@ export * from "./outputLinks/index.js";
 export * from "./consult/index.js";
 export * from "./history/index.js";
 export { createDeckShortcutRows, createProjectContent, createProjectFileRow, deriveDeckName, listVisibleEntries, listProjectFileTree, readFilesRowPath } from "./projectService.js";
+export { nestSourceNotes } from "./sourceNoteTree.js";
 export type {
   ProjectContentDeps, ProjectContentPort, ProjectDeviceDirs, DirEntry, ProjectFileContext, ProjectFileKind, ProjectFileRow,
 } from "./projectService.js";

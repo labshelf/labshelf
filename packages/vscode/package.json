@@ -65,6 +65,9 @@
           },
           {
             "filenamePattern": "**/notes/*.qmd"
+          },
+          {
+            "filenamePattern": "**/notes/**/*.qmd"
           }
         ],
         "priority": "default"

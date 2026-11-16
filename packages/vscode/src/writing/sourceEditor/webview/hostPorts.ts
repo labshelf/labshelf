@@ -1,5 +1,5 @@
 // The editor's dependencies inside the webview, each a request to the extension host (writing/sourceEditor/bridges.ts) or a feed of its messages.
-import type { DefinitionDeps, SourceEditorDeps } from "@labshelf/core/sourceEditor";
+import type { DefinitionDeps, SourceEditorDeps, SourceNoteFile, SourceNotesPort } from "@labshelf/core/sourceEditor";
 import { base64ToBytes, bytesToBase64, type NoteInsertSource, type OutputProjectFiles, type OutputRunResult, type OutputSourcePort, type PaperNotesStore, type SourceEditorAction, type SourceEditorInbound, type SourceEditorOutbound, type TextRange, type ThreadRange } from "@labshelf/core";
 
 type Request = Extract<SourceEditorOutbound, { type: "request" }>;
@@ -29,6 +29,8 @@ export interface HostPorts {
   papers: SourceEditorDeps["papers"];
   notes: Pick<PaperNotesStore, "read">;
   noteLinks: NoteInsertSource;
+  /** The project's note files, for the Notes panel. */
+  sourceNotes: SourceNotesPort;
   /** The project's code files, for Insert code and the listings' marks. */
   codeLinks: NonNullable<SourceEditorDeps["codeLinks"]>;
   /** Linked outputs: the project's files and this machine's sources, kept by the host. */
@@ -111,6 +113,20 @@ function dictionaryPort(ask: Ask): DictionaryStore {
     install: async (tag) => { await ask("dictionaryInstall", { tag }); },
     userWords: async () => strings(await ask("userWords", {})),
     addUserWord: async (word) => { await ask("addUserWord", { word }); },
+  };
+}
+
+/** The Notes panel's note files, kept by the host; a project file opens in its VS Code editor. */
+function sourceNotesPort(ask: Ask): SourceNotesPort {
+  return {
+    list: async () => {
+      const value = await ask("sourceNotesList", {});
+      return Array.isArray(value) ? value.filter((file): file is SourceNoteFile => typeof file?.path === "string" && typeof file?.text === "string") : [];
+    },
+    addItem: async (path, body) => String(await ask("sourceNotesAdd", { path, body })),
+    editItem: async (path, id, body) => { await ask("sourceNotesEdit", { path, id, body }); },
+    removeItem: async (path, id) => { await ask("sourceNotesRemove", { path, id }); },
+    openFile: (path) => { void ask("openFile", { path }).catch(() => undefined); },
   };
 }
 
@@ -276,6 +292,7 @@ export function createHostPorts(post: (message: SourceEditorOutbound) => void): 
     },
     notes: { read: async (paperId) => await ask("readNote", { paperId }) as Awaited<ReturnType<PaperNotesStore["read"]>> },
     noteLinks: noteLinksPort(ask),
+    sourceNotes: sourceNotesPort(ask),
     codeLinks: codeLinksPort(ask),
     outputs: { files: createOutputFilesPort(ask), sources: createOutputSourcesPort(ask) },
     openNotes: (paperId) => { void ask("openNotes", { paperId }).catch(() => undefined); },
