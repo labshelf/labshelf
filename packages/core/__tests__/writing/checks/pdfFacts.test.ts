@@ -1,7 +1,7 @@
 /** Verifies reading a PDF's facts through pdf.js, splitting the paper body at its references heading and counting the pages and words a venue limit applies to. */
 import type { PdfjsLoader } from "../../../src/import/index";
 import { readLatexProjectSources } from "../../../src/latex/sourceProject";
-import { countWordsUpTo, derivePaperBody, derivePdfTextLines, deriveReadingOrderTexts, readPdfFacts, walkOperators } from "../../../src/writing/checks/pdfFacts";
+import { countWordsUpTo, derivePaperBody, derivePdfTextLines, deriveReadingOrderPieces, deriveReadingOrderTexts, readPdfFacts, walkOperators } from "../../../src/writing/checks/pdfFacts";
 import { MemoryLibraryFs } from "../../support/memoryLibraryFs";
 
 describe("derivePdfTextLines", () => {
@@ -180,7 +180,7 @@ four five
 });
 
 describe("deriveReadingOrderTexts", () => {
-  async function flatten(files: Record<string, string>) {
+  async function readTree(files: Record<string, string>) {
     const texts = new Map<string, string>();
     const tree = await readLatexProjectSources("main.tex", {
       read: async (path) => {
@@ -189,6 +189,10 @@ describe("deriveReadingOrderTexts", () => {
         return text;
       },
     });
+    return { tree, texts };
+  }
+  async function flatten(files: Record<string, string>) {
+    const { tree, texts } = await readTree(files);
     return deriveReadingOrderTexts(tree.files, texts);
   }
 
@@ -215,6 +219,14 @@ describe("deriveReadingOrderTexts", () => {
       });
       expect(countWordsUpTo(parts, "references")).toBe(4);
       expect(countWordsUpTo(parts, "end")).toBe(8);
+    });
+  });
+
+  describe("deriveReadingOrderPieces", () => {
+    it("names each piece's file and the zero-based line it starts on", async () => {
+      const { tree, texts } = await readTree({ "main.tex": "A\n\\input{intro}\nB\nC", "intro.tex": "x\nI" });
+      const pieces = deriveReadingOrderPieces(tree.files, texts);
+      expect(pieces.map(({ path, line, text }) => [path, line, text.trim()])).toEqual([["main.tex", 0, "A"], ["intro.tex", 0, "x\nI"], ["main.tex", 1, "B\nC"]]);
     });
   });
 });

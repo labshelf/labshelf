@@ -6,8 +6,10 @@ import { isInside, type PathOps } from "../../path/index.js";
 import type { ILogger, LibraryFileSystem } from "../../ports/index.js";
 import type { ProjectEntry, ProjectSettingsUpdate, ProjectSubmission, ReadyProject } from "../project/index.js";
 import type { ProjectContentPort } from "../projectService.js";
+import { formatAuthors } from "../../library/index.js";
+import { isInProjectBibliography, withListedPaper } from "../citations/index.js";
 import { createProjectPaneSource, type readProjectCitations, type readProjectPaneContent } from "./projectDetails.js";
-import type { CreateProjectKind, ProjectLibraryPort, ProjectMenuCommand, ProjectPaneContent, ProjectRow, BuildMark, ProjectPlace } from "./projectModel.js";
+import type { CreateProjectKind, LibraryPaperChoice, ProjectLibraryPort, ProjectMenuCommand, ProjectPaneContent, ProjectRow, BuildMark, ProjectPlace } from "./projectModel.js";
 
 export interface BuildProblem {
   severity: "error" | "warning" | "info";
@@ -32,12 +34,15 @@ export interface BuildSources {
 export interface ProjectHostFunctions {
   openProject(entry: ProjectEntry): Promise<void>;
   createProject(kind: CreateProjectKind): Promise<void>;
-  openFile(entry: ReadyProject, file: string): Promise<void>;
+  /** `line` is zero-based; the host may open the file at its top when it cannot place the cursor. */
+  openFile(entry: ReadyProject, file: string, line?: number): Promise<void>;
   /** Saves the editors and builds one root of the project. */
   build(entry: ReadyProject, root: string): Promise<void>;
   /** Shows the project's last PDF, opening the project first when needed. */
   preview(entry: ReadyProject): Promise<void>;
   openLog(path: string): Promise<void>;
+  /** Regenerates the project's bibliography file from its papers list and sources. */
+  updateBibliography(entry: ReadyProject): Promise<void>;
   duplicate(entry: ReadyProject, title: string): Promise<void>;
   runCommand(command: string, entry: ProjectEntry): Promise<void>;
   commands(): ProjectMenuCommand[];
@@ -117,7 +122,7 @@ function deriveProjectRow(paths: PathOps, entry: ProjectEntry, modified: number 
 interface ProjectHostActionDeps extends Pick<ProjectLibraryDeps, "fs" | "paths" | "host" | "locate"> {
   /** Throws when the id is not a readable project of the library. */
   findReady(id: string): ReadyProject;
-  openFile(id: string, file: string): Promise<void>;
+  openFile(id: string, file: string, line?: number): Promise<void>;
   /** Writes the patch to the project's labshelf.yaml and reloads the project list. */
   edit(id: string, patch: { target: ProjectSubmission | null }): Promise<void>;
 }
@@ -167,10 +172,10 @@ export function createProjectLibrary(deps: ProjectLibraryDeps): ProjectLibraryPo
   const find = (id: string): ProjectEntry => findEntry(deps, id);
   const findReady = (id: string): ReadyProject => findReadyEntry(deps, id);
   const open = (id: string): Promise<void> => host.openProject(find(id));
-  const openFile = async (id: string, file: string): Promise<void> => {
+  const openFile = async (id: string, file: string, line?: number): Promise<void> => {
     const entry = findReady(id);
     if (!host.isOpen(entry)) { await host.openProject(entry); }
-    await host.openFile(entry, file);
+    await (line === undefined ? host.openFile(entry, file) : host.openFile(entry, file, line));
   };
   const edit = async (id: string, patch: ProjectSettingsUpdate): Promise<void> => {
     await projects.update(findReady(id).folder, patch);
@@ -202,6 +207,45 @@ export function createProjectLibrary(deps: ProjectLibraryDeps): ProjectLibraryPo
     runCommand: (id, command) => host.runCommand(command, find(id)),
     files: (id) => deps.data.listProjectFiles(findReady(id).folder),
     openFile,
+    ...createBibliographyActions(deps, findReady),
+  };
+}
+
+/** A paper the sync listed only because the sources cite it can still be added, which pins it in the bibliography. */
+function isPinnedInBibliography(project: ReadyProject, paper: PaperRecord): boolean {
+  const { settings } = project;
+  return isInProjectBibliography({ ...settings, papers: (settings.papers ?? []).filter((entry) => !entry.cited) }, paper);
+}
+
+function toChoice(paper: PaperRecord): LibraryPaperChoice {
+  const authors = formatAuthors(paper.authors);
+  return {
+    key: paper.citeKey, title: paper.title,
+    ...(authors === "" ? {} : { authors }), ...(paper.year === undefined ? {} : { year: String(paper.year) }),
+  };
+}
+
+function createBibliographyActions(deps: ProjectLibraryDeps, findReady: (id: string) => ReadyProject): Pick<ProjectLibraryPort, "libraryPapers" | "addPaper"> {
+  const { projects, host } = deps;
+  return {
+    async libraryPapers(id) {
+      const project = findReady(id);
+      return (await deps.listPapers())
+        .filter((paper) => paper.citeKey.trim() !== "" && !isPinnedInBibliography(project, paper))
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .map(toChoice);
+    },
+    async addPaper(id, key) {
+      const project = findReady(id);
+      const paper = (await deps.listPapers()).find((candidate) => candidate.citeKey === key);
+      if (!paper) { throw new Error(`No library paper has the cite key ${key}`); }
+      const papers = withListedPaper(project.settings.papers ?? [], paper);
+      if (!papers) { return; }
+      await projects.update(project.folder, { papers });
+      await projects.reload();
+      // A listed paper belongs in labshelf.bib, cited or not.
+      await host.updateBibliography({ ...project, settings: { ...project.settings, papers } });
+    },
   };
 }
 

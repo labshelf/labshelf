@@ -2,23 +2,24 @@
 import { formatError } from "../../errors/index.js";
 import type { PdfjsLoader } from "../../import/index.js";
 import { readLatexProjectTexts } from "../../latex/index.js";
-import { formatAuthors } from "../../library/index.js";
 import type { PaperRecord } from "../../model/index.js";
 import type { ILogger } from "../../ports/index.js";
-import { deriveCountedPages, derivePaperBody, readPdfFacts, countWordsUpTo, deriveReadingOrderTexts } from "../checks/index.js";
+import { deriveCountedPages, derivePaperBody, readPdfFacts, countWordsUpTo, deriveReadingOrderPieces, type ReadingOrderPiece } from "../checks/index.js";
 import { BIBLIOGRAPHY_HEADER, derivePapersByCiteKey, parseBibEntries, scanCiteKeys } from "../citations/index.js";
+import { deriveProjectBibEntries, type ProjectBibFile } from "./projectBibEntries.js";
+import { deriveProjectOutline } from "./projectOutline.js";
 import {
   DEFAULT_BIBLIOGRAPHY, listBuildRootFileNames, listVersions, readOptionalText, type ProjectReadContext, type ProjectSettings,
   type ReadyProject,
 } from "../project/index.js";
 import type { BuildProblem, BuildSources, ProjectLibraryDeps } from "./projectLibrary.js";
-import type { ProjectBuildReport, ProjectCitation, ProjectPaneContent } from "./projectModel.js";
+import type { ProjectBuildReport, ProjectPaneContent } from "./projectModel.js";
 
 interface ProjectSourceTexts {
   /** Project-relative paths, main first. */
   paths: string[];
-  /** The texts in reading order, each include placed where it is written. */
-  texts: { text: string }[];
+  /** The texts in reading order, each include placed where it is written, with its file and starting line. */
+  pieces: ReadingOrderPiece[];
 }
 
 /** A LaTeX project reads its include tree; a Typst project reads its main file alone. A missing main file gives no sources. */
@@ -26,52 +27,42 @@ async function readProjectSources(
   { fs, paths }: ProjectReadContext, folder: string, settings: ProjectSettings,
 ): Promise<ProjectSourceTexts> {
   const main = settings.main;
-  if (main === undefined) { return { paths: [], texts: [] }; }
+  if (main === undefined) { return { paths: [], pieces: [] }; }
   const read = (relativePath: string): Promise<string | undefined> => readOptionalText(fs, paths.join(folder, relativePath));
   if (settings.format === "typst") {
     const text = await read(main);
-    return text === undefined ? { paths: [], texts: [] } : { paths: [main], texts: [{ text }] };
+    return text === undefined ? { paths: [], pieces: [] } : { paths: [main], pieces: [{ text, path: main, line: 0 }] };
   }
   const { files, texts } = await readLatexProjectTexts(main, { read });
-  return { paths: files.map((file) => file.path), texts: deriveReadingOrderTexts(files, texts) };
+  return { paths: files.map((file) => file.path), pieces: deriveReadingOrderPieces(files, texts) };
 }
 
-/** Keys of the root .bib files and of the project's bibliography file. */
-async function bibKeys(context: ProjectReadContext, folder: string, settings: ProjectSettings): Promise<Set<string>> {
+/** The root .bib files and the project's bibliography file that exist, by project-relative name. */
+async function readBibFiles(context: ProjectReadContext, folder: string, settings: ProjectSettings): Promise<ProjectBibFile[]> {
   const { fs, paths } = context;
   const roots = (await listBuildRootFileNames(context, folder)).filter((name) => name.endsWith(".bib"));
-  const files = new Set([...roots, settings.bibliography ?? DEFAULT_BIBLIOGRAPHY].map((file) => paths.join(folder, file)));
-  const texts = await Promise.all([...files].map((file) => readOptionalText(fs, file)));
-  return new Set(texts.flatMap((text) => (text === undefined ? [] : parseBibEntries(text).map((entry) => entry.key))));
+  const files = [...new Set([...roots, settings.bibliography ?? DEFAULT_BIBLIOGRAPHY])];
+  const texts = await Promise.all(files.map((file) => readOptionalText(fs, paths.join(folder, file))));
+  return files.flatMap((file, index) => (texts[index] === undefined ? [] : [{ file, text: texts[index]! }]));
 }
 
-function libraryCitation(paper: PaperRecord): ProjectCitation {
-  const authors = formatAuthors(paper.authors);
-  return {
-    key: paper.citeKey, source: "library", paperId: paper.id, title: paper.title,
-    ...(authors === "" ? {} : { authors }), ...(paper.year === undefined ? {} : { year: String(paper.year) }),
-  };
-}
-
-/** One entry per distinct cited key, in key order. Rejects when a .bib file cannot be read. */
+/** Each distinct cited key and where it resolves, in key order. Rejects when a .bib file cannot be read. */
 async function deriveProjectCitations(
   context: ProjectReadContext, folder: string, settings: ProjectSettings, sources: ProjectSourceTexts, papers: readonly PaperRecord[],
-): Promise<ProjectCitation[]> {
-  const keys = [...new Set(sources.texts.flatMap(({ text }) => scanCiteKeys(settings.format, text)))].sort();
+): Promise<{ key: string; resolved: boolean }[]> {
+  const keys = [...new Set(sources.pieces.flatMap(({ text }) => scanCiteKeys(settings.format, text)))].sort();
   const library = derivePapersByCiteKey(papers);
-  const bib = keys.some((key) => !library.has(key)) ? await bibKeys(context, folder, settings) : new Set<string>();
-  return keys.map((key) => {
-    const paper = library.get(key);
-    if (paper !== undefined) { return libraryCitation(paper); }
-    return { key, source: bib.has(key) ? "bib" : "none" };
-  });
+  const bib = keys.some((key) => !library.has(key))
+    ? new Set((await readBibFiles(context, folder, settings)).flatMap(({ text }) => parseBibEntries(text).map((entry) => entry.key)))
+    : new Set<string>();
+  return keys.map((key) => ({ key, resolved: library.has(key) || bib.has(key) }));
 }
 
 export async function readProjectCitations(
   context: ProjectReadContext, folder: string, settings: ProjectSettings, papers: readonly PaperRecord[],
 ): Promise<{ cites: number; unresolved: number }> {
   const citations = await deriveProjectCitations(context, folder, settings, await readProjectSources(context, folder, settings), papers);
-  return { cites: citations.length, unresolved: citations.filter((citation) => citation.source === "none").length };
+  return { cites: citations.length, unresolved: citations.filter((citation) => !citation.resolved).length };
 }
 
 /** Undefined when the project has no bibliography file yet. */
@@ -128,10 +119,11 @@ export async function readProjectPaneContent(context: ProjectReadContext, reques
   const { id, folder, settings, papers, build } = request;
   const countUpTo = settings.check?.countUpTo ?? "references";
   const read = <T>(name: string, reader: () => Promise<T>): Promise<T | undefined> => part(context.logger, folder, name, reader);
-  const sources = (await read("sources", () => readProjectSources(context, folder, settings))) ?? { paths: [], texts: [] };
-  const [pdf, citations, bibliography, versions, log] = await Promise.all([
+  const sources = (await read("sources", () => readProjectSources(context, folder, settings))) ?? { paths: [], pieces: [] };
+  const [pdf, bibEntries, outline, bibliography, versions, log] = await Promise.all([
     request.pdf === undefined ? undefined : read("PDF", () => pdfPages(context, request.pdfjs, request.pdf!, countUpTo)),
-    read("citations", () => deriveProjectCitations(context, folder, settings, sources, papers)),
+    read("bibliography entries", async () => deriveProjectBibEntries(settings.format, sources.pieces, papers, await readBibFiles(context, folder, settings))),
+    read("outline", async () => deriveProjectOutline(settings.format, sources.pieces)),
     read("bibliography", () => bibliographySummary(context, folder, settings)),
     read("versions", () => listVersions(context, folder)),
     request.log === undefined ? undefined : read("log", () => logName(context, request.log!)),
@@ -145,11 +137,12 @@ export async function readProjectPaneContent(context: ProjectReadContext, reques
     limits: {
       countUpTo,
       ...(pdf === undefined ? {} : { pages: { counted: pdf.counted, ...(check?.pages === undefined ? {} : { limit: check.pages }) } }),
-      words: { counted: countWordsUpTo(sources.texts, countUpTo), ...(check?.words === undefined ? {} : { limit: check.words }) },
+      words: { counted: countWordsUpTo(sources.pieces, countUpTo), ...(check?.words === undefined ? {} : { limit: check.words }) },
     },
     ...(log === undefined ? {} : { log }),
     ...(bibliography === undefined ? {} : { bibliography }),
-    citations: citations ?? [],
+    outline: outline ?? [],
+    bibEntries: bibEntries ?? [],
     versions: (versions ?? []).map(({ name, created }) => ({ name, created })).reverse(),
     sources: sources.paths,
   };
