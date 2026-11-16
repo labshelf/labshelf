@@ -1,23 +1,24 @@
-// The build preview's document map layout: places the map's headings (with included files expanded) and marks (comments, suggested edits,
-// equations, figures, tables, images) as a fixed table of contents, scrolls the PDF to what the rail picks and links the PDF and the source
-// both ways. It draws nothing and does not follow the PDF's scroll:
+// The build preview's document map layout: lists the map's headings (with included files expanded) and the marks under them (comments,
+// suggested edits, equations, figures, tables, images) as a fixed table of contents, scrolls the PDF to what the rail picks and links the
+// PDF and the source both ways. It draws nothing and does not follow the PDF's scroll:
 // it publishes the layout over a rail channel to the rail in the split's sash (mountDocumentMapRail) and carries out what the rail asks.
 import type { PagePoint, WebviewToHost } from "../protocol/index.js";
 import {
-  deriveDocumentMapOrder, findDocumentMapLine, interpolateDocumentMap, invertDocumentMap, matchDocumentMapOutline,
+  deriveDocumentMapOrder, findDocumentMapLine, groupDocumentMapMarks, interpolateDocumentMap, invertDocumentMap, matchDocumentMapOutline,
   type DocumentMap, type DocumentMapHeading, type DocumentMapPlace,
 } from "../../writing/documentMap/index.js";
 import type { RailHeading, RailMark, RailToReader, ReaderRailChannel } from "../../ui/dom/index.js";
 import { deriveOutlineRows, type OutlineRow, type RawOutlineNode } from "../outline.js";
 import type { ReaderContext } from "./readerSession.js";
 import { DOCUMENT_REPLACED } from "./pdfLoader.js";
-import { derivePagePoint, derivePixelOffset, type PageViewportLike } from "./navigation.js";
+import { derivePagePoint, derivePixelOffset, deriveSelectionStartPoint, type PageViewportLike } from "./navigation.js";
+
+/** The event bus name of the reader's Show in source key (keymap.ts): the layout opens the source behind the selection or the view. */
+export const SHOW_IN_SOURCE = "labshelfshowinsource";
 
 // Where a reached place lands and where "here" is read, as a fraction of the view's height from its top; the same as SourceSync.
 const VIEW_LINE = 1 / 3;
-// Marks of one kind closer than this (fraction of the rail) show as one.
-const MARK_BUCKET = 0.004;
-// Heading depths the rail draws: numbered tick, short tick, dot. Deeper headings are left to the editor's outline.
+// Heading depths the rail draws, as dashes that shorten with depth. Deeper headings are left to the editor's outline.
 const SHOWN_DEPTHS = 3;
 
 interface SyncPageView {
@@ -51,7 +52,7 @@ export class DocumentMapLayout {
   private outlinePoints = new Map<number, PagePoint>();
   private outlineFor: unknown;
   private anchors: { at: number; y: number }[] = [];
-  // The places behind the last layout's headings and marks, in the rail's order, with the heights of those headings.
+  // The places behind the last layout's headings and marks, in the rail's order.
   private railHeadings: DocumentMapHeading[] = [];
   private railMarks: DocumentMapPlace[] = [];
   private readonly container: HTMLElement;
@@ -69,6 +70,7 @@ export class DocumentMapLayout {
     ctx.host.on("revealSourceLine", (msg) => this.revealSourceLine(msg.file, msg.line));
     // A root with SyncTeX data lets the arrows ask the host for exact positions.
     ctx.host.on("previewRoots", ({ roots }) => { this.linked = roots.roots.find((root) => root.path === roots.shown)?.sourceLinks ?? false; });
+    ctx.eventBus.on(SHOW_IN_SOURCE, () => this.syncToSource());
     this.rail.onMessage((message) => this.answer(message));
   }
 
@@ -165,39 +167,27 @@ export class DocumentMapLayout {
 
   private layout(): void {
     if (!this.map) { return; }
-    const headings = this.layoutHeadings();
-    this.rail.post({ type: "layout", headings, marks: this.layoutMarks(headings) });
+    this.rail.post({ type: "layout", headings: this.layoutHeadings(), marks: this.layoutMarks() });
   }
 
-  /** The headings of the top three depths, evenly spaced down the rail. */
+  /** The headings of the top three depths, in source order. */
   private layoutHeadings(): RailHeading[] {
     const all = this.map?.headings ?? [];
     const levels = [...new Set(all.map((heading) => heading.level))].sort((a, b) => a - b);
     this.railHeadings = all.filter((heading) => levels.indexOf(heading.level) < SHOWN_DEPTHS);
     let number = 0;
-    return this.railHeadings.map((heading, index) => {
+    return this.railHeadings.map((heading) => {
       const depth = levels.indexOf(heading.level);
       if (depth === 0) { number++; }
-      const top = (index + 0.5) / this.railHeadings.length;
-      return { top, depth, ...(depth === 0 ? { number } : {}), title: heading.title, file: heading.file, line: heading.line };
+      return { depth, ...(depth === 0 ? { number } : {}), title: heading.title, file: heading.file, line: heading.line };
     });
   }
 
-  /** The marks between the headings around them, by source order; marks of one kind that would touch show as one. */
-  private layoutMarks(headings: readonly RailHeading[]): RailMark[] {
-    const anchors = this.railHeadings.map((heading, index) => ({ at: heading.at, y: headings[index]!.top }));
-    const shown: RailMark[] = [];
-    const seen = new Set<string>();
-    this.railMarks = [];
-    for (const mark of this.map?.marks ?? []) {
-      const top = interpolateDocumentMap(anchors, mark.at, this.map!.body, 1);
-      const bucket = `${mark.kind}:${Math.round(top / MARK_BUCKET)}`;
-      if (seen.has(bucket)) { continue; }
-      seen.add(bucket);
-      this.railMarks.push(mark);
-      shown.push({ top, kind: mark.kind, ...(mark.label ? { label: mark.label } : {}) });
-    }
-    return shown;
+  /** The marks under the rail heading before each, in source order; a click on a folded one goes to its first. */
+  private layoutMarks(): RailMark[] {
+    const grouped = groupDocumentMapMarks(this.railHeadings, this.map?.marks ?? []);
+    this.railMarks = grouped.map(({ mark }) => mark);
+    return grouped.map(({ mark, under, count }) => ({ under, kind: mark.kind, ...(mark.label ? { label: mark.label } : {}), ...(count > 1 ? { count } : {}) }));
   }
 
   // --- Linking the PDF and the source ---
@@ -215,15 +205,36 @@ export class DocumentMapLayout {
     return undefined;
   }
 
-  /** Opens the source behind the view: exactly through the host's SyncTeX data, else the line the rail places there. */
+  /** Where the text selected in the pages starts, when that is in view: its height in the scrolled pages and its page point. */
+  private selectionStart(): { y: number; point: PagePoint | undefined } | undefined {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) { return undefined; }
+    const range = selection.getRangeAt(0);
+    const node = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+    const page = node?.closest<HTMLElement>(".page");
+    const pageNumber = Number(page?.dataset["pageNumber"]);
+    if (!page || !pageNumber || !this.container.contains(page)) { return undefined; }
+    const start = range.getClientRects()[0] ?? range.getBoundingClientRect();
+    const box = this.container.getBoundingClientRect();
+    const middle = start.top + start.height / 2;
+    // A selection scrolled out of view is not what the reader is looking at.
+    if (middle < box.top || middle > box.bottom) { return undefined; }
+    return { y: this.container.scrollTop + middle - box.top, point: deriveSelectionStartPoint(this.ctx.pdfViewer, { pageNumber, page, start }) };
+  }
+
+  /**
+   * Opens the source behind the text selected in the pages, else behind the view: exactly through the host's SyncTeX data,
+   * else the line the map places at that height.
+   */
   private syncToSource(): void {
     this.readAnchors();
-    const point = this.linked ? this.viewPoint() : undefined;
+    const selected = this.selectionStart();
+    const point = this.linked ? (selected ? selected.point : this.viewPoint()) : undefined;
     if (point) { this.post({ command: "showSource", point }); return; }
     if (!this.map) { return; }
     const { container } = this;
-    const at = invertDocumentMap(this.anchors, container.scrollTop + container.clientHeight * VIEW_LINE, this.map.body, container.scrollHeight);
-    const found = findDocumentMapLine(this.map.segments, Math.round(at));
+    const y = selected?.y ?? container.scrollTop + container.clientHeight * VIEW_LINE;
+    const found = findDocumentMapLine(this.map.segments, Math.round(invertDocumentMap(this.anchors, y, this.map.body, container.scrollHeight)));
     if (found) { this.post({ command: "openSourceLine", file: found.file, line: found.line }); }
   }
 }

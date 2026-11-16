@@ -197,8 +197,8 @@ describe('resolveShortcut - inTextInput', () => {
     // Outside a text field the same chords are history navigation.
     expect(resolveShortcut(left, ctx()).action).toBe('historyBack');
     expect(resolveShortcut(right, ctx()).action).toBe('historyForward');
-    // Every action blocked while typing is a history action, nothing else.
-    expect([...ACTIONS_BLOCKED_WHILE_TYPING].sort()).toEqual(['historyBack', 'historyForward']);
+    // Every action blocked while typing sits on a chord that moves by word in a text field, nothing else.
+    expect([...ACTIONS_BLOCKED_WHILE_TYPING].sort()).toEqual(['historyBack', 'historyForward', 'showInPdf', 'showInSource']);
   });
 
   it('still resolves F3 and Escape', () => {
@@ -275,6 +275,21 @@ describe('preview key bindings', () => {
   it('still fires from a text input, as function keys and modified chords do', () => {
     expect(resolveShortcut(key({ key: 'F8' }), ctx({ preview: true, inTextInput: true })).action).toBe('nextProblem');
     expect(resolveShortcut(key({ key: 's', ctrl: true }), ctx({ preview: true, inTextInput: true })).action).toBe('recompile');
+  });
+
+  it('resolves Ctrl+Arrow to the sync actions on every platform, with Control alone', () => {
+    for (const isMac of [false, true]) {
+      expect(resolveShortcut(key({ key: 'ArrowLeft', ctrl: true }), ctx({ preview: true, isMac })).action).toBe('showInSource');
+      expect(resolveShortcut(key({ key: 'ArrowRight', ctrl: true }), ctx({ preview: true, isMac })).action).toBe('showInPdf');
+      expect(resolveShortcut(key({ key: 'ArrowLeft', ctrl: true, shift: true }), ctx({ preview: true, isMac })).action).toBeNull();
+      expect(resolveShortcut(key({ key: 'ArrowLeft', ctrl: true, alt: true }), ctx({ preview: true, isMac })).action).toBeNull();
+    }
+    // Cmd+Arrow is not the chord, and a text field keeps Ctrl+Arrow to move by word.
+    expect(resolveShortcut(key({ key: 'ArrowLeft', meta: true }), ctx({ preview: true, isMac: true })).action).toBeNull();
+    expect(resolveShortcut(key({ key: 'ArrowLeft', ctrl: true }), ctx({ preview: true, inTextInput: true })).action).toBeNull();
+    expect(resolveShortcut(key({ key: 'ArrowLeft', ctrl: true }), ctx({ preview: false })).action).toBeNull();
+    const rows = deriveCheatsheetRows(ctx({ preview: true, isMac: true }) as never);
+    expect(rows.flatMap((r) => r.keys)).toEqual(expect.arrayContaining(['Ctrl+←', 'Ctrl+→']));
   });
 
   it('resolves nothing when the reader is not a preview', () => {

@@ -316,6 +316,23 @@ export function matchDocumentMapOutline(headings: readonly { title: string }[], 
   return pairs;
 }
 
+/**
+ * Places each mark under the last of `headings` at or before it, both in source order; neighbours of one kind without a label
+ * under one heading fold into the first, so a page of equations is one line of the outline.
+ * @returns each kept mark with the index of its heading (-1 before the first) and how many marks it stands for.
+ */
+export function groupDocumentMapMarks(headings: readonly { at: number }[], marks: readonly DocumentMapMark[]): { mark: DocumentMapMark; under: number; count: number }[] {
+  const grouped: { mark: DocumentMapMark; under: number; count: number }[] = [];
+  let under = -1;
+  for (const mark of marks) {
+    while (under + 1 < headings.length && headings[under + 1]!.at <= mark.at) { under++; }
+    const last = grouped[grouped.length - 1];
+    if (last && !mark.label && !last.mark.label && last.mark.kind === mark.kind && last.under === under) { last.count++; continue; }
+    grouped.push({ mark, under, count: 1 });
+  }
+  return grouped;
+}
+
 type Anchor = { at: number; y: number };
 
 /** The anchors with the body's start at height 0 and its end at `height` added around them. */

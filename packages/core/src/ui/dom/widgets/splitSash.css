@@ -5,11 +5,14 @@
 .ls-split-sash .ls-sash-grip { display: flex; pointer-events: none; }
 .ls-split-sash .ls-sash-grip svg { width: var(--ls-space-3); height: var(--ls-space-6); transform: rotate(90deg) scale(2); }
 
-/* A preview's sash carrying the document map (documentMapRail.ts): as wide as the rail, without the grip; the rail's tooltip opens over the PDF.
-   It stays a sash: a press on the rail's background drags the split, and a hairline on each side turns blue while it does. */
-.ls-split-sash.ls-split-sash--rail {
-  position: relative; z-index: 2; flex-basis: 28px; align-items: stretch; color: var(--ls-desc);
-  box-shadow: inset 1px 0 var(--ls-border), inset -1px 0 var(--ls-border);
-}
-.ls-split-sash.ls-split-sash--rail.dragging { box-shadow: inset 1px 0 var(--ls-focus), inset -1px 0 var(--ls-focus); }
+/* A preview's sash carrying the rail (documentMapRail.ts): as thin as any other, without the grip; the rail's bubbles rest over the
+   edges of both cards and its panel opens over the PDF, so the sash paints above them.
+   It stays a sash: a press on it drags the split, and a line down its middle shows where while the pointer rests there. */
+.ls-split-sash.ls-split-sash--rail { position: relative; z-index: 2; align-items: stretch; color: var(--ls-desc); }
 .ls-split-sash.ls-split-sash--rail .ls-sash-grip { display: none; }
+.ls-split-sash.ls-split-sash--rail::before {
+  content: ""; position: absolute; top: var(--ls-space-4); bottom: var(--ls-space-4); left: 50%; width: 2px; margin-left: -1px; border-radius: 1px;
+  background: var(--ls-sash-hover); opacity: 0; transition: opacity var(--ls-normal); pointer-events: none;
+}
+.ls-split-sash.ls-split-sash--rail:hover:not(:has(.ls-docmap-bubble:hover, .ls-docmap-panel:hover))::before { opacity: 1; transition-delay: 200ms; }
+.ls-split-sash.ls-split-sash--rail.dragging::before { opacity: 1; }

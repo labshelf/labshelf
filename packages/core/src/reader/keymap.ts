@@ -10,13 +10,15 @@ export type ReaderAction =
   | "zoomIn" | "zoomOut" | "zoomReset" | "fitWidth" | "fitPage"
   | "historyBack" | "historyForward"
   | "goToPage" | "toggleSidebar" | "toggleBoxTool" | "toggleEquationTool" | "cheatsheet" | "copyWithCitation" | "escape"
-  | "recompile" | "nextProblem" | "prevProblem";
+  | "recompile" | "nextProblem" | "prevProblem" | "showInPdf" | "showInSource";
 
 interface Binding {
   key: string;
   action: ReaderAction;
   /** Platform primary modifier: Cmd on macOS, Ctrl elsewhere. */
   mod?: boolean;
+  /** The Control key itself on every platform, with no other modifier. */
+  ctrl?: boolean;
   alt?: boolean;
   /** undefined = irrelevant (the shifted character is already in `key`, e.g. "?" or "N"). */
   shift?: boolean;
@@ -87,6 +89,9 @@ const PREVIEW: readonly Binding[] = [
   { key: "s", mod: true, action: "recompile", label: "Recompile", group: "Preview" },
   { key: "F8", shift: false, action: "nextProblem", label: "Next problem", group: "Preview" },
   { key: "F8", shift: true, action: "prevProblem", label: "Previous problem", group: "Preview" },
+  // The same keys send the editor's selection to the PDF from the source editor (documentMapRail.ts).
+  { key: "ArrowRight", ctrl: true, action: "showInPdf", label: "Show the editor's cursor in the PDF", group: "Preview" },
+  { key: "ArrowLeft", ctrl: true, action: "showInSource", label: "Show the selection, or this place, in the source", group: "Preview" },
 ];
 
 // Resolves keyboard bindings for the reader: a conventional table that is always active, a vim layer gated by `labshelf.reader.vimKeys` and a preview layer.
@@ -122,10 +127,10 @@ interface ShortcutResolution {
 export const CHORD_TIMEOUT_MS = 800;
 
 /**
- * Alt/Option+Arrow moves the caret by word inside a text field; navigating the reading history from there would
- * throw the page away mid-typing. Applies to keydown resolution and to the same chord delivered by a host keybinding.
+ * Alt/Option+Arrow and Ctrl+Arrow move the caret by word inside a text field; navigating the reading history or leaving for the
+ * source from there would throw the typing away. Applies to keydown resolution and to the same chord delivered by a host keybinding.
  */
-export const ACTIONS_BLOCKED_WHILE_TYPING: ReadonlySet<ReaderAction> = new Set<ReaderAction>(["historyBack", "historyForward"]);
+export const ACTIONS_BLOCKED_WHILE_TYPING: ReadonlySet<ReaderAction> = new Set<ReaderAction>(["historyBack", "historyForward", "showInPdf", "showInSource"]);
 
 function primaryMod(input: ShortcutInput, isMac: boolean): boolean {
   return isMac ? input.meta && !input.ctrl : input.ctrl && !input.meta;
@@ -133,6 +138,7 @@ function primaryMod(input: ShortcutInput, isMac: boolean): boolean {
 
 function matches(b: Binding, input: ShortcutInput, isMac: boolean): boolean {
   if (b.macOnly && !isMac) { return false; }
+  if (b.ctrl) { return input.ctrl && !input.meta && !input.alt && !input.shift && b.key === input.key; }
   const wantMod = b.mod === true;
   if (wantMod !== primaryMod(input, isMac)) { return false; }
   // A stray non-primary modifier (Ctrl on macOS, Cmd elsewhere) belongs to some other chord.
@@ -169,7 +175,7 @@ export function resolveShortcut(input: ShortcutInput, ctx: ShortcutContext): Sho
   }
 
   const previewBinding = ctx.preview ? PREVIEW.find((b) => matches(b, input, ctx.isMac)) : undefined;
-  if (previewBinding) { return { action: previewBinding.action, pendingPrefix: null }; }
+  if (previewBinding) { return ctx.inTextInput && ACTIONS_BLOCKED_WHILE_TYPING.has(previewBinding.action) ? none : { action: previewBinding.action, pendingPrefix: null }; }
 
   const conv = CONVENTIONAL.find((b) => matches(b, input, ctx.isMac));
   if (!conv || (ctx.inTextInput && ACTIONS_BLOCKED_WHILE_TYPING.has(conv.action))) { return none; }
@@ -189,6 +195,7 @@ function displayKey(b: Binding, isMac: boolean): string {
   };
   const parts: string[] = [];
   if (b.mod) { parts.push(isMac ? "Cmd" : "Ctrl"); }
+  if (b.ctrl) { parts.push("Ctrl"); }
   if (b.alt) { parts.push(isMac ? "Option" : "Alt"); }
   if (b.shift) { parts.push("Shift"); }
   const base = names[b.key] ?? b.key;

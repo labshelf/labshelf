@@ -1,9 +1,8 @@
 // The channel between a build preview's reader, which measures the document map, and the rail drawn in the split's sash: typed messages,
 // carried in the page (VS Code, where the reader and the sash share the page) or between a page and its reader iframe (the browser).
 
-/** A heading the rail draws; `top` is a share (0..1) of the document's height, `depth` 0 a numbered tick, 1 a short tick, 2 a dot. */
+/** A heading of the outline, in source order; `depth` 0 is the top level the document uses, and the rail draws 0 to 2. */
 export interface RailHeading {
-  top: number;
   depth: number;
   /** The top level's running number. */
   number?: number;
@@ -14,15 +13,19 @@ export interface RailHeading {
 
 export type RailMarkKind = "comment" | "edit" | "equation" | "figure" | "table" | "image";
 
+/** A mark of the outline, in source order. */
 export interface RailMark {
-  top: number;
+  /** The index of the heading the mark sits under; -1 before the first heading. */
+  under: number;
   kind: RailMarkKind;
   label?: string;
+  /** How many marks this one stands for, when neighbours of its kind without a label were folded into it. */
+  count?: number;
 }
 
 /**
  * What the reader sends: the whole layout when the map changes. The rail is a fixed table of contents, not a scroll bar:
- * headings sit evenly spaced and marks between them by source order, and nothing follows the PDF's scroll (user decision).
+ * headings and the marks under them in source order, and nothing follows the PDF's scroll (user decision).
  */
 export type ReaderToRail = { type: "layout"; headings: RailHeading[]; marks: RailMark[] };
 
