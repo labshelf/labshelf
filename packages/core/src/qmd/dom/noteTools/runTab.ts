@@ -19,9 +19,16 @@ export function toolButton(label: string, icon: IconName | null, hint?: string):
   return button;
 }
 
-/** A titled section of a tab. */
+/** A titled section of a tab: its title in bold over its content, with `aside` (a count, a button) at the title's end. */
 export function toolsSection(title: string, ...children: HTMLElement[]): HTMLElement {
-  return renderElement("section", { class: "qmd-note-tools-section" }, renderElement("h3", { class: "qmd-note-tools-section-title" }, title), ...children);
+  return renderElement("section", { class: "qmd-note-tools-section" },
+    renderElement("div", { class: "qmd-note-tools-section-head" }, renderElement("h3", { class: "qmd-note-tools-section-title" }, title)), ...children);
+}
+
+/** Puts `aside` at the end of `section`'s title line. */
+export function sectionAside(section: HTMLElement, ...aside: HTMLElement[]): HTMLElement {
+  section.querySelector(".qmd-note-tools-section-head")!.append(...aside);
+  return section;
 }
 
 /** The languages of every editor's cells, in note order. */
@@ -85,6 +92,12 @@ function sessionState(running: boolean, probed: "ready" | "none" | undefined): H
   return probed ? [renderElement("span", { class: `qmd-note-tools-session-state is-${probed}` }, probed === "ready" ? "Ready" : "Not started")] : [];
 }
 
+/** The dot before a session's name, coloured by its state; the state's word beside it says the same, so the colour is never alone. */
+function sessionDot(running: boolean, probed: "ready" | "none" | undefined): HTMLElement {
+  const state = running ? "running" : probed ?? "unknown";
+  return renderElement("span", { class: `qmd-note-tools-dot is-${state}`, "aria-hidden": "true" });
+}
+
 /** The Sessions list: a row per language with its state and Restart; with the host's variables port, probe() asks every runnable language's state. */
 function sessionList(ctx: ToolsContext): { el: HTMLElement; render(can: boolean): void; probe(): void; stop(): void } {
   const el = renderElement("div", { class: "qmd-note-tools-list", role: "list", "aria-label": "Sessions" });
@@ -110,9 +123,11 @@ function sessionList(ctx: ToolsContext): { el: HTMLElement; render(can: boolean)
         if (!ctx.canRun()) return;
         void (async () => { await ctx.flush(); await ctx.restart(language); })().catch(() => undefined);
       });
-      return renderElement("div", { class: "qmd-note-tools-session", role: "listitem" }, renderElement("span", { class: "qmd-note-tools-session-name" }, languageLabel(language)),
-        ...sessionState(language === running, probes.get(toCellLanguage(language) ?? language)), restart);
+      const probed = probes.get(toCellLanguage(language) ?? language);
+      return renderElement("div", { class: "qmd-note-tools-session", role: "listitem" }, sessionDot(language === running, probed),
+        renderElement("span", { class: "qmd-note-tools-session-name" }, languageLabel(language)), ...sessionState(language === running, probed), restart);
     }));
+    el.classList.toggle("qmd-note-tools-box", languages.length > 0);
     if (languages.length === 0) el.append(renderElement("p", { class: "qmd-note-tools-empty" }, "No code cells"));
   }
   const probe = (): void => { if (prober) for (const language of runnableLanguages(ctx.editors())) prober.request(language); };
@@ -120,14 +135,16 @@ function sessionList(ctx: ToolsContext): { el: HTMLElement; render(can: boolean)
 }
 
 /** The Problems list of every editor, each revealing its output, rebuilt only when it changed. */
-function problemList(ctx: ToolsContext): { el: HTMLElement; render(): void } {
+function problemList(ctx: ToolsContext): { el: HTMLElement; count: HTMLElement; render(): void } {
   const el = renderElement("div", { class: "qmd-note-tools-list", role: "list", "aria-label": "Problems" });
+  const count = renderElement("span", { class: "qmd-note-tools-count" });
   let shown = "";
   function render(): void {
     const rows = ctx.editors().flatMap((editor) => editor.handle.problems().map((entry) => ({ editor, entry })));
     const signature = JSON.stringify(rows.map(({ editor, entry }) => [editor.itemId, entry]));
     if (signature === shown) return;
     shown = signature;
+    count.textContent = rows.length > 0 ? String(rows.length) : "";
     el.replaceChildren(...rows.map(({ editor, entry }) => {
       const button = renderElement("button", { class: `qmd-note-tools-problem is-${entry.problem}`, type: "button" },
         renderBadge(entry.problem), renderElement("span", { class: "qmd-note-tools-problem-label" }, entry.label));
@@ -136,7 +153,7 @@ function problemList(ctx: ToolsContext): { el: HTMLElement; render(): void } {
     }));
     if (rows.length === 0) el.append(renderElement("p", { class: "qmd-note-tools-empty" }, "No problems"));
   }
-  return { el, render };
+  return { el, count, render };
 }
 
 /**
@@ -159,7 +176,7 @@ export function mountRunTab(panel: HTMLElement, ctx: ToolsContext): ToolsTabView
   panel.append(
     renderElement("div", { class: "qmd-note-tools-actions" }, runAll, restartAll, stop),
     toolsSection("Sessions", sessions.el),
-    toolsSection("Problems", renderElement("div", { class: "qmd-note-tools-actions" }, previous, next), problems.el),
+    sectionAside(toolsSection("Problems", problems.el, renderElement("div", { class: "qmd-note-tools-actions" }, previous, next)), problems.count),
   );
 
   function refresh(): void {

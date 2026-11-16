@@ -140,7 +140,7 @@ function barPorts(s: NoteFileState) {
 // The bar reads the editors only on an action, so it is mounted before them and hands each its actions; an empty file has it too, for the Advanced switch.
 function showBar(s: NoteFileState, shown: boolean): NoteBarActions | undefined {
   if (shown && !s.bar) {
-    s.bar = mountNoteBar(s.barHost, { ...barPorts(s), tools: barToolsOf(() => s.tools) });
+    s.bar = mountNoteBar(s.barHost, { ...barPorts(s), tools: barToolsOf(() => s.tools), compact: true });
   } else if (!shown && s.bar) { s.bar.destroy(); s.bar = undefined; s.barHost.replaceChildren(); }
   return s.bar;
 }
@@ -288,15 +288,18 @@ export function mountNoteFile(host: HTMLElement, options: NoteFileOptions): Note
   const root = host.appendChild(renderElement("div", { class: "qmd-note-file", role: "group", "aria-label": QMD_VOCABULARY.item }));
   const group = createCellRunGroup({ onCancel: (requestId) => runner.runs.cancel(requestId), onInstallPython: () => options.cells?.installPython?.() });
   const runner = createRunner(options, group);
+  // The note's card holds the bar over the scrolling items, as the LaTeX editor's card holds its toolbar over the text; the Tools card sits beside it.
+  const main = renderElement("div", { class: "qmd-note-file-main" });
   const s: NoteFileState = {
     options, latest: new Map(), mounted: [], items: [], numbering: createLineNumbering(), group, runner,
-    barHost: root.appendChild(renderElement("div", { class: "qmd-note-file-bar" })),
+    barHost: main.appendChild(renderElement("div", { class: "qmd-note-file-bar" })),
     list: renderElement("div", { class: "qmd-note-file-items" }), bar: undefined, empty: undefined, live: undefined,
   };
-  const body = root.appendChild(renderElement("div", { class: "qmd-note-file-body" }, s.list));
+  main.append(renderElement("div", { class: "qmd-note-file-scroll" }, s.list));
+  const body = root.appendChild(renderElement("div", { class: "qmd-note-file-body" }, main));
   render(s, options.text);
   const variables = options.cells?.variables?.bind(options.cells);
-  s.tools = mountNoteTools(body, { ...barPorts(s), runs: s.bar!.runs, ...(variables ? { variables } : {}) });
+  s.tools = mountNoteTools(body, { ...barPorts(s), runs: s.bar!.runs, ...(variables ? { variables } : {}), onToggle: () => s.bar?.refresh() });
   s.bar?.refresh();
   return {
     get editors() { return s.mounted; },
