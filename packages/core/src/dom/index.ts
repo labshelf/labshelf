@@ -13,6 +13,7 @@ export * from "../share/dom/index.js";
 export * from "../spaces/dom/index.js";
 export * from "../projectChat/dom/index.js";
 export * from "../account/dom/index.js";
+export * from "../settingsTab/dom/index.js";
 export * from "../qmd/dom/index.js";
 export * from "../writing/dom/sourceEditor/index.js";
 export { mountDeckTemplateGallery, type DeckTemplateGalleryOptions } from "../decks/dom/index.js";

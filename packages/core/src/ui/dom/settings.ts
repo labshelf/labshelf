@@ -64,7 +64,7 @@ export function renderSettingsPage(options: SettingsPageOptions, ...sections: No
   const head = renderElement(
     "header",
     { class: "settings-head" },
-    renderElement("span", { class: "ls-brand", html: renderIcon("logo") }),
+    renderElement("span", { class: "ls-brand", html: renderIcon("logo") }, renderElement("span", { text: "LabShelf" })),
     renderElement("h1", { text: options.title }),
     options.aside,
   );
