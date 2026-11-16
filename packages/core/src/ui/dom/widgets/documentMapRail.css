@@ -1,62 +1,86 @@
-/* The document map rail in the split's sash (documentMapRail.ts): a hairline track of headings and marks, the view band and the two sync arrows.
-   The rail's background is the sash's: a press there drags the split, so it keeps the sash's col-resize cursor; its buttons take the pointer. */
-.ls-docmap {
-  display: flex; flex-direction: column; align-items: center; align-self: stretch; flex: 1 1 auto; min-height: 0;
-  color: var(--ls-desc); font-size: var(--ls-text-xs); user-select: none;
-}
+/* The document map rail in the split's sash (documentMapRail.ts): two bubbles over the sash's middle, the sync arrows and under them
+   the outline as a short stack of dashes, and the panel of titles the stack opens toward the PDF. The bubbles are wider than the sash,
+   so they rest on the edges of both cards; around them the sash keeps its col-resize cursor and drags the split. */
+.ls-docmap { align-self: stretch; flex: 1 1 auto; min-width: 0; min-height: 0; color: var(--ls-desc); font-size: var(--ls-text-sm); user-select: none; }
 .ls-docmap[hidden] { display: none; }
 
-.ls-docmap-head { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--ls-space-1) 0; flex-shrink: 0; }
+/* The arrows' bubble is 48px tall and sits in the sash's exact middle whatever is under it: the column starts half of that above the
+   middle. The outline's bubble hangs under it and shrinks its rows before it would pass the sash's end. */
+.ls-docmap-bubbles {
+  position: absolute; top: 50%; left: 50%; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: var(--ls-space-3);
+  max-height: calc(50% + 24px - var(--ls-space-6)); margin-top: -24px; transform: translateX(-50%); pointer-events: none;
+}
+.ls-docmap-bubble {
+  display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 1px; padding: 2px; pointer-events: auto;
+  border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-pill); background: var(--ls-widget-bg); box-shadow: var(--ls-pane-shadow);
+  cursor: default;
+}
+.ls-docmap-bubble[hidden] { display: none; }
+.ls-docmap-outline { flex: 0 1 auto; min-height: 0; }
 .ls-docmap-button {
-  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
-  border: 0; border-radius: var(--ls-radius-sm); background: none; color: inherit; cursor: pointer;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: color var(--ls-fast), background-color var(--ls-fast);
 }
-.ls-docmap-button svg { width: 14px; height: 14px; }
-.ls-docmap-button:hover { color: var(--ls-fg); background: var(--ls-button-soft-bg); }
+.ls-docmap-button svg { width: 13px; height: 13px; }
+.ls-docmap-button:hover { color: var(--ls-fg); background: var(--ls-toolbar-hover); }
 .ls-docmap-button:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
-.ls-docmap-toggle { opacity: 0.7; }
+.ls-docmap-toggle svg { width: 12px; height: 12px; }
+.ls-docmap-toggle[aria-expanded="true"] { color: var(--ls-fg); }
 
-/* The track: a hairline down the middle, the band of the visible pages, and the items placed by `top` as a share of the document. */
-.ls-docmap-track { position: relative; flex: 1; width: 100%; margin: var(--ls-space-2) 0 var(--ls-space-3); }
-.ls-docmap[data-collapsed] .ls-docmap-track { display: none; }
-.ls-docmap-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--ls-border); pointer-events: none; }
-.ls-docmap-items { position: absolute; inset: 0; }
-
-/* Headings: the top level a numbered tick, the next a short tick, the third a dot; the one the view is in takes the focus colour. */
-.ls-docmap-heading {
-  position: absolute; left: 50%; display: flex; align-items: center; justify-content: center;
-  padding: 0; border: 0; background: none; color: inherit; cursor: pointer; transform: translate(-50%, -50%);
+/* The stack: a row for each heading and each comment or suggested edit, in source order, under a hairline. A long document's rows
+   shrink to fit, and what still does not fit is in the panel. */
+.ls-docmap-stack { display: flex; flex: 0 1 auto; flex-direction: column; width: 20px; min-height: 0; padding-bottom: var(--ls-space-3); overflow: hidden; }
+.ls-docmap[data-collapsed] .ls-docmap-stack { display: none; }
+.ls-docmap-stack::before { content: ""; flex: 0 0 1px; width: 10px; margin: 1px auto var(--ls-space-2); background: var(--ls-border-soft); }
+.ls-docmap-row { position: relative; flex: 0 1 8px; min-height: 3px; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+/* A heading is a dash that shortens with depth; a comment or a suggested edit is a dot in its colour. */
+.ls-docmap-row::before {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 2px; border-radius: 1px; transform: translate(-50%, -50%);
+  background: currentColor; opacity: 0.45; transition: opacity var(--ls-fast), background-color var(--ls-fast);
 }
-.ls-docmap-heading::before { content: ""; display: block; background: currentColor; }
-.ls-docmap-heading[data-depth="0"] { width: 22px; height: 12px; }
-.ls-docmap-heading[data-depth="0"]::before { position: absolute; left: 3px; right: 3px; top: 50%; height: 1px; opacity: 0.55; }
-.ls-docmap-number {
-  position: relative; padding: 0 2px; border-radius: var(--ls-radius-sm); background: var(--ls-bg);
-  font-size: 10px; font-variant-numeric: tabular-nums; line-height: 12px;
-}
-.ls-docmap-heading[data-depth="1"] { width: 14px; height: 7px; }
-.ls-docmap-heading[data-depth="1"]::before { width: 8px; height: 1px; }
-.ls-docmap-heading[data-depth="2"] { width: 8px; height: 7px; }
-.ls-docmap-heading[data-depth="2"]::before { width: 3px; height: 3px; border-radius: 50%; opacity: 0.7; }
-.ls-docmap-heading:hover { color: var(--ls-focus); }
-.ls-docmap-heading:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: 1px; }
+.ls-docmap-row[data-depth="1"]::before { width: 7px; }
+.ls-docmap-row[data-depth="2"]::before { width: 4px; }
+.ls-docmap-row[data-kind]::before { width: 4px; height: 4px; border-radius: 50%; opacity: 0.9; }
+.ls-docmap-row[data-kind="comment"]::before { background: var(--ls-warning); }
+.ls-docmap-row[data-kind="edit"]::before { background: var(--ls-green); }
+.ls-docmap-stack:hover .ls-docmap-row::before, .ls-docmap-stack:focus-within .ls-docmap-row::before { opacity: 0.65; }
+.ls-docmap-stack .ls-docmap-row:hover::before, .ls-docmap-stack .ls-docmap-row[data-active]::before { opacity: 1; }
+.ls-docmap-row:not([data-kind]):hover::before, .ls-docmap-row:not([data-kind])[data-active]::before { background: var(--ls-fg); }
+.ls-docmap-row:focus-visible { outline: none; }
+.ls-docmap-row:focus-visible::before { opacity: 1; box-shadow: 0 0 0 2px var(--ls-focus); }
 
-/* Marks: small dots at the track's right; a comment or an edit takes a colour, content marks stay neutral. */
-.ls-docmap-mark {
-  position: absolute; right: 2px; width: 4px; height: 4px; margin-top: -2px; padding: 0;
-  border: 0; border-radius: 50%; background: var(--ls-desc); opacity: 0.55; cursor: pointer;
+/* The panel: the outline with its titles, over the PDF beside the row that opened it (the rail sets its top). */
+.ls-docmap-panel {
+  position: absolute; top: var(--ls-space-4); left: calc(50% + 18px); z-index: 5;
+  display: flex; flex-direction: column; width: max-content; min-width: 180px; max-width: 300px; max-height: calc(100% - 2 * var(--ls-space-4));
+  padding: var(--ls-space-2); overflow-y: auto; overscroll-behavior: contain; cursor: default;
+  border: 1px solid var(--ls-border); border-radius: var(--ls-radius-lg); background: var(--ls-widget-bg); color: var(--ls-fg);
+  box-shadow: var(--ls-widget-shadow); animation: ls-docmap-in var(--ls-fast) ease-out;
 }
-.ls-docmap-mark[data-kind="equation"] { left: 2px; right: auto; border-radius: 1px; }
-.ls-docmap-mark[data-kind="figure"], .ls-docmap-mark[data-kind="image"], .ls-docmap-mark[data-kind="table"] { border-radius: 1px; width: 5px; height: 3px; margin-top: -1.5px; }
-.ls-docmap-mark[data-kind="comment"] { background: var(--ls-warning); opacity: 1; width: 5px; height: 5px; margin-top: -2.5px; }
-.ls-docmap-mark[data-kind="edit"] { background: var(--ls-green, var(--ls-focus)); opacity: 1; width: 5px; height: 5px; margin-top: -2.5px; }
-.ls-docmap-mark:hover { opacity: 1; transform: scale(1.6); }
-.ls-docmap-mark:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: 1px; }
+.ls-docmap-panel[hidden] { display: none; }
+@keyframes ls-docmap-in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
+.ls-docmap-item {
+  display: flex; flex-shrink: 0; align-items: center; gap: var(--ls-space-3); height: 24px;
+  padding: 0 var(--ls-space-5) 0 calc(var(--ls-space-4) + var(--ls-docmap-depth, 0) * var(--ls-space-6));
+  border: 0; border-radius: var(--ls-radius); background: none; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.ls-docmap-item[data-depth="0"] { font-weight: 600; }
+.ls-docmap-item[data-kind] { height: 22px; color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.ls-docmap-item:hover, .ls-docmap-item[data-active] { background: var(--ls-list-hover); }
+.ls-docmap-item[data-kind]:hover, .ls-docmap-item[data-kind][data-active] { color: var(--ls-fg); }
+.ls-docmap-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-docmap-number { flex-shrink: 0; min-width: 12px; color: var(--ls-desc); font-weight: 400; font-variant-numeric: tabular-nums; }
+.ls-docmap-glyph { display: inline-flex; flex-shrink: 0; }
+.ls-docmap-glyph svg { width: 12px; height: 12px; }
+.ls-docmap-item[data-kind="comment"] .ls-docmap-glyph { color: var(--ls-warning); }
+.ls-docmap-item[data-kind="edit"] .ls-docmap-glyph { color: var(--ls-green); }
 
-/* The tooltip opens over the PDF, to the rail's right. */
+/* The buttons' tooltip opens over the PDF, to the bubbles' right. */
 .ls-docmap-tip {
-  position: absolute; left: calc(100% + 6px); z-index: 4; width: max-content; max-width: 280px; padding: 3px 8px; transform: translateY(-50%);
-  border: 1px solid var(--ls-menu-border); border-radius: var(--ls-radius); background: var(--ls-menu-bg); color: var(--ls-menu-fg);
-  font-size: var(--ls-text-sm); line-height: 1.35; white-space: normal; pointer-events: none; box-shadow: var(--ls-page-shadow, none);
+  position: absolute; left: calc(50% + 20px); z-index: 5; display: flex; align-items: center; gap: var(--ls-space-4);
+  width: max-content; max-width: 280px; padding: var(--ls-space-2) var(--ls-space-4); transform: translateY(-50%);
+  border: 1px solid var(--ls-border); border-radius: var(--ls-radius); background: var(--ls-widget-bg); color: var(--ls-fg);
+  font-size: var(--ls-text-sm); line-height: 1.35; white-space: nowrap; pointer-events: none; box-shadow: var(--ls-pane-shadow);
 }
 .ls-docmap-tip[hidden] { display: none; }
+.ls-docmap-tip kbd { min-width: 0; padding: 0 var(--ls-space-2); border-bottom-width: 1px; color: var(--ls-desc); font-size: var(--ls-text-xs); }

@@ -49,6 +49,9 @@ export const SOURCE_SHORTCUTS: readonly Shortcut[] = [
   { keys: "Mod-Home", label: "Go to the start of the file (End: the end)", group: "Navigation" },
   { keys: "Mod-Shift-l", label: "Go to a line", group: "Navigation" },
   { keys: "Mod-Shift-\\", label: "Go to the matching bracket", group: "Navigation", extra: true },
+  // The article's preview rail reads these two before the editor (documentMapRail.ts); off a Mac the first needs a selection and the second works from the PDF.
+  { keys: "Ctrl-ArrowRight", label: "Show the selection in the PDF (on a Mac, the cursor too)", group: "Navigation", extra: true },
+  { keys: "Ctrl-ArrowLeft", label: "Show the PDF's place in the code (off a Mac, from the PDF)", group: "Navigation", extra: true },
   { keys: "Mod-f", label: "Find and replace", group: "Search" },
   { keys: "Mod-g", label: "Find next (Shift: previous)", group: "Search" },
   { keys: "F2", label: "Fold or unfold the section at the cursor", group: "Folding" },
@@ -61,8 +64,8 @@ export const SOURCE_SHORTCUTS: readonly Shortcut[] = [
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-const MAC_KEYS: Record<string, string> = { Mod: "⌘", Ctrl: "⌃", Alt: "⌥", Shift: "⇧", ArrowUp: "↑", ArrowDown: "↓", Enter: "↩", Space: "Space", Home: "Home", Click: "Click" };
-const PC_KEYS: Record<string, string> = { Mod: "Ctrl", ArrowUp: "↑", ArrowDown: "↓" };
+const MAC_KEYS: Record<string, string> = { Mod: "⌘", Ctrl: "⌃", Alt: "⌥", Shift: "⇧", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Enter: "↩", Space: "Space", Home: "Home", Click: "Click" };
+const PC_KEYS: Record<string, string> = { Mod: "Ctrl", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
 
 /** The keys as the platform writes them: ⌘⇧D on a Mac, Ctrl+Shift+D elsewhere. */
 export function formatShortcut(shortcut: Shortcut, mac = isMac): string {

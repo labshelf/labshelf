@@ -111,9 +111,9 @@ describe("inline preview pane", () => {
     starts[0]!.rail.onMessage((message) => heard.push(message));
     const sash = root.querySelector<HTMLElement>(".ls-split-sash")!;
     expect(sash.classList.contains("ls-split-sash--rail")).toBe(false);
-    starts[0]!.rail.post({ type: "layout", headings: [{ top: 0.5, depth: 0, number: 1, title: "Intro", file: "main.tex", line: 2 }], marks: [] });
+    starts[0]!.rail.post({ type: "layout", headings: [{ depth: 0, number: 1, title: "Intro", file: "main.tex", line: 2 }], marks: [] });
     expect(sash.classList.contains("ls-split-sash--rail")).toBe(true);
-    sash.querySelector<HTMLElement>(".ls-docmap-heading")!.click();
+    sash.querySelector<HTMLElement>(".ls-docmap-row")!.click();
     expect(heard).toEqual([{ type: "go", entry: "heading", index: 0 }]);
   });
 

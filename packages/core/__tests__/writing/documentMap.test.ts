@@ -1,8 +1,8 @@
 // Pins the document map of a preview's rail: included files expanded in place, headings and marks in expanded order, review marks
 // from comments and suggestions, SyncTeX points when given, and the rail's placing between known heights and back.
 import {
-  buildDocumentMap, deriveDocumentMapOrder, findDocumentMapLine, foldHeadingTitle as foldTitle, interpolateDocumentMap as interpolate,
-  invertDocumentMap as invert, matchDocumentMapOutline as matchOutline,
+  buildDocumentMap, deriveDocumentMapOrder, findDocumentMapLine, foldHeadingTitle as foldTitle, groupDocumentMapMarks as groupMarks,
+  interpolateDocumentMap as interpolate, invertDocumentMap as invert, matchDocumentMapOutline as matchOutline,
 } from "../../src/writing/documentMap";
 import type { CommentThread } from "../../src/collab/comments";
 
@@ -111,6 +111,13 @@ describe("the rail's placing", () => {
     expect(interpolate(anchors, 80, body, 1000)).toBe(900);
     expect(invert(anchors, 600, body, 1000)).toBe(40);
     expect(interpolate([], 50, body, 1000)).toBe(500);
+  });
+
+  it("places each mark under the heading before it and folds neighbours of one kind without a label into the first", () => {
+    const mark = (at: number, kind: "comment" | "equation" | "figure", label?: string) => ({ file: "main.tex", line: at + 1, at, kind, ...(label ? { label } : {}) });
+    const marks = [mark(2, "comment", "Ana: title?"), mark(11, "equation"), mark(12, "equation"), mark(13, "equation", "eq:e"), mark(14, "equation"), mark(20, "equation"), mark(25, "figure")];
+    const grouped = groupMarks([{ at: 10 }, { at: 20 }], marks);
+    expect(grouped.map(({ mark: kept, under, count }) => [kept.at, under, count])).toEqual([[2, -1, 1], [11, 0, 2], [13, 0, 1], [14, 0, 1], [20, 1, 1], [25, 1, 1]]);
   });
 
   it("matches headings to outline entries by folded title, in order, numbered entries included", () => {

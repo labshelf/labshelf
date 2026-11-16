@@ -9,6 +9,7 @@ import type { ReaderAction } from "../keymap.js";
 import type { Sidebar } from "./sidebar.js";
 import { closePopover, isPopoverOpen } from "./elements.js";
 import { isReaderKeyEvent } from "./scope.js";
+import { SHOW_IN_SOURCE } from "./documentMap.js";
 
 /**
  * Restores the stored reading position once both the laid-out pages and the host's init message are in, whichever arrives second.
@@ -237,6 +238,9 @@ export function createActionRunner({ ctx, ui, hover }: ActionDeps): (action: Rea
       case "recompile": ctx.host.post({ command: "recompile" }); break;
       case "nextProblem": ui.previewChrome?.problems.step(1); break;
       case "prevProblem": ui.previewChrome?.problems.step(-1); break;
+      // The host handles it as it handles the rail's arrow; the document map layout answers the other way.
+      case "showInPdf": ctx.host.post({ command: "revealCursor" }); break;
+      case "showInSource": ctx.eventBus.dispatch(SHOW_IN_SOURCE, { source: ctx }); break;
       case "copyWithCitation": bubble.copyWithCitation(); break;
       case "escape": closeInnermost(ui, hover); break;
       // Held-key scrolling is driven by Keyboard itself.
