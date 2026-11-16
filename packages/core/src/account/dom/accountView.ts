@@ -49,6 +49,8 @@ interface AccountSection { element: HTMLElement; show(state: AccountState): void
 /** The user name section: a field and a Save button. */
 function renderNameSection(port: AccountPort): AccountSection {
   const name = renderTextField({ id: "account-user-name", type: "text", placeholder: "Your name" });
+  // The section title already reads User name; the field carries it as its accessible name.
+  name.control.setAttribute("aria-label", "User name");
   const save = renderActionButton({
     label: "Save", icon: "check", primary: true,
     onClick: async () => {
@@ -59,7 +61,7 @@ function renderNameSection(port: AccountPort): AccountSection {
   name.control.addEventListener("keydown", (event) => { if (event.key === "Enter") save.click(); });
   const nameSection = renderSettingsSection(
     { title: "User name", description: "The name your collaborators see beside your edits, comments and cursor." },
-    renderSettingRow({ label: "User name", labelFor: name.control.id }, renderElement("div", { class: "settings-actions account-inline" }, name.element, save)),
+    renderSettingRow({}, renderElement("div", { class: "settings-actions account-inline" }, name.element, save)),
   );
   let shownName: string | undefined;
   const show = (state: AccountState): void => {
@@ -180,7 +182,7 @@ function renderStoreDetails(port: AccountPort): AccountSection {
   const limit = renderLimitRow(port);
   const include = renderIncludePdfs(port, () => syncDisabled());
 
-  const moveHint = renderElement("p", { class: "settings-desc", text: MOVE_TO_R2_HINT });
+  const moveHint = renderElement("p", { class: "settings-desc account-move-hint", text: MOVE_TO_R2_HINT });
   const toR2 = renderActionButton({ label: "Move to R2", icon: "cloud", onClick: () => port.moveStore("r2") });
   const toDurableObject = renderActionButton({ label: "Move to Durable Object", icon: "cloud", onClick: () => port.moveStore("do") });
 

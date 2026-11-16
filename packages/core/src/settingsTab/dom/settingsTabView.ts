@@ -88,7 +88,6 @@ function renderField(port: SettingsTabPort, field: SettingsTabField): FieldView 
     : field.kind === "pick" ? renderPickControl(port, field)
       : renderInputControl(port, field);
   const reset = renderActionButton({ label: "Reset", icon: "undo-2", onClick: () => port.set(field.key, undefined) });
-  reset.classList.add("settings-tab-reset");
   const control = renderElement("div", { class: "settings-tab-control" }, inner.control, reset);
   const row = field.kind === "boolean"
     ? renderSettingRow({ description: describe(field.description) }, control)
@@ -128,8 +127,7 @@ export function mountSettingsTabView(root: HTMLElement, port: SettingsTabPort): 
   const library = renderLibrarySection(port);
   const groups = renderElement("div", { class: "settings-tab-groups" });
   const openInEditor = renderActionButton({ label: "Open in VS Code settings", icon: "external", onClick: () => port.openInEditor() });
-  const footer = renderElement("section", { class: "settings-section" }, renderElement("div", { class: "settings-actions" }, openInEditor));
-  root.append(renderSettingsPage({ title: "Settings" }, library.element, groups, footer));
+  root.append(renderSettingsPage({ title: "Settings", aside: openInEditor }, library.element, groups));
 
   let shownLayout: string | undefined;
   let fields = new Map<string, FieldView>();

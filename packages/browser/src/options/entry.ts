@@ -72,7 +72,7 @@ async function init(): Promise<void> {
   const log = createLogSection(ring);
 
   findElement("root").replaceChildren(renderSettingsPage(
-    { title: "LabShelf Settings", aside: saved.element },
+    { title: "Settings", aside: saved.element },
     ...general.sections,
     proxies.element,
     resolvers.element,
