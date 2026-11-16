@@ -1,5 +1,6 @@
 # Persistent cell driver: reads one JSON request per stdin line and keeps one session (the global environment) for the life of the process.
 # Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|error, plot?, warnings?}; anything the cell prints goes to stdout before it.
+# A request {id, variables: true} is answered {id, variables: [{name, type, summary}], truncated} from the global environment, without running code.
 # Graphics: each cell runs with a png() device open; when the cell draws on it, text is the PNG as a data URL, and a ggplot
 # last value made only of line, path and point layers also returns plot, the labshelf-plot spec JSON as a string.
 # Run as: Rscript --vanilla cellDriver.R. Base R only: no package is loaded, so the driver needs no installed library
@@ -332,6 +333,29 @@ invalid_param_name <- function(params) {
   NULL
 }
 
+MAX_VARIABLES <- 200L
+
+cut_text <- function(text, limit) if (nchar(text, type = "chars") <= limit) text else paste0(substr(text, 1L, limit - 1L), "\u2026")
+
+summarise <- function(value) {
+  if (is.data.frame(value) || is.matrix(value)) return(paste0(nrow(value), " \u00d7 ", ncol(value)))
+  if (is.atomic(value) && length(value) == 1L) return(paste(format(value), collapse = " "))
+  paste("length", length(value))
+}
+
+# The global environment holds only the user's names: the driver's own live in this private environment, and dot names are skipped.
+list_variables <- function() {
+  names <- sort(method = "radix", Filter(function(name) !tryCatch(is.function(get(name, envir = .GlobalEnv)), error = function(e) FALSE), ls(.GlobalEnv)))
+  shown <- head(names, MAX_VARIABLES)
+  entries <- lapply(shown, function(name) {
+    value <- tryCatch(get(name, envir = .GlobalEnv), error = function(e) NULL)
+    kind <- tryCatch(class(value)[1L], error = function(e) "?")
+    summary <- tryCatch(summarise(value), error = function(e) "?")
+    json_object(list(name = name, type = cut_text(kind, 40L), summary = cut_text(summary, 80L)))
+  })
+  list(variables = json_array(entries), truncated = json_raw(if (length(names) > MAX_VARIABLES) "true" else "false"))
+}
+
 main <- function() {
   con <- file("stdin", open = "r")
   repeat {
@@ -339,6 +363,10 @@ main <- function() {
     if (length(line) == 0L) break
     if (!nzchar(trimws(line))) next
     request <- tryCatch(parse_json_line(line), error = function(e) NULL)
+    if (is.list(request) && isTRUE(request$variables) && is.numeric(request$id)) {
+      emit(format(request$id, scientific = FALSE), list_variables(), character(0))
+      next
+    }
     if (!is.list(request) || is.null(request$id) || !is.numeric(request$id) || !is.character(request$code)) next
     id_token <- format(request$id, scientific = FALSE)
     params <- if (is.list(request$params)) request$params else list()

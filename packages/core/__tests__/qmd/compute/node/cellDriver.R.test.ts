@@ -429,3 +429,21 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     expect(elapsed).toBeLessThan(6000);
   });
 });
+
+describe("1.1 the R driver lists the session's variables", () => {
+  it("1.1c lists values with their classes and summaries and hides functions", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const runner = makeRunner(rscript);
+    const code = "n0 <- 150; df <- data.frame(a = 1:4, b = 1:4, c = 1:4); f <- function() 1; xs <- c(1, 2, 3)";
+    expect((await runR(runner, code, undefined, "r-vars")).status).toBe("ok");
+    const result = await runner.variables?.("r-vars", "r" as Parameters<NonNullable<ICellRunner["variables"]>>[1]);
+    if (result?.state !== "ok") { throw new Error(`variables: ${JSON.stringify(result)}`); }
+    const byName = new Map(result.variables.map((variable) => [variable.name, variable]));
+    expect(byName.get("n0")).toEqual({ name: "n0", type: "numeric", summary: "150" });
+    expect(byName.get("df")).toEqual({ name: "df", type: "data.frame", summary: "4 × 3" });
+    expect(byName.get("xs")).toEqual({ name: "xs", type: "numeric", summary: "length 3" });
+    expect(byName.has("f")).toBe(false);
+    expect(result.truncated).toBe(false);
+  });
+});

@@ -6,7 +6,7 @@ import type { CellControl, CellResult, CellStatus } from "../cellRunner.js";
 
 export const SENTINEL = "\u0001LABSHELF\u0001";
 
-export interface DriverResponse { id: number; latex?: string; text?: string; error?: string; controls?: CellControl[]; plot?: string; math?: unknown; warnings?: string[] }
+export interface DriverResponse { id: number; latex?: string; text?: string; error?: string; controls?: CellControl[]; plot?: string; math?: unknown; variables?: unknown; truncated?: unknown; warnings?: string[] }
 
 const MAX_WARNINGS = 20;
 const MAX_WARNING_LENGTH = 500;

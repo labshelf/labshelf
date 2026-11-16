@@ -2,7 +2,7 @@
 // In live mode the items come from a qmd doc and each editor edits its item's fragment (followLiveItems follows the doc).
 import type * as Y from "yjs";
 import { formatError } from "../../errors/index.js";
-import { createCellRuns, type CellLanguage, type MathRequest, type MathResult, type RunCellPort } from "../compute/index.js";
+import { createCellRuns, type CellLanguage, type MathRequest, type MathResult, type RunCellPort, type VariablesResult } from "../compute/index.js";
 import { newItemId, parseItemFile, sameItemBody, type ItemSegment } from "../item/index.js";
 import type { NoteFilesPort } from "../noteFiles.js";
 import type { QmdViewStatePort } from "../noteViewState.js";
@@ -10,6 +10,7 @@ import { renderElement, showToast } from "../../ui/dom/index.js";
 import { createCellRunGroup, type CellRunGroup } from "./cellRunStatus.js";
 import { createCellsAbove, type OnEvalMath } from "./evalMathBridge.js";
 import { mountNoteBar, type NoteBarEditor } from "./noteBar.js";
+import { barToolsOf, mountNoteTools, type NoteTools } from "./noteTools/index.js";
 import { createLineNumbering, type LineNumbering } from "./lineGutter.js";
 import { mountQmdEditor, QMD_VOCABULARY, type QmdEditorHandle, type QmdEditorOptions } from "./qmdEditor.js";
 import type { QmdPopupOptions } from "./qmdBubble.js";
@@ -24,6 +25,8 @@ export interface NoteFileCells {
   restart?(language: CellLanguage): Promise<void>;
   /** Evaluates or checks prose math in the note's session. */
   runMath?(request: MathRequest): Promise<MathResult>;
+  /** Lists the variables of the note's live session for `language`; `none` when no session lives. */
+  variables?(language: CellLanguage): Promise<VariablesResult>;
   installPython?(): void;
 }
 
@@ -112,6 +115,8 @@ interface NoteFileState {
   barHost: HTMLElement;
   list: HTMLElement;
   bar: ReturnType<typeof mountNoteBar> | undefined;
+  /** The Tools column beside the items, mounted after the bar. */
+  tools?: NoteTools;
   /** The editor of an empty file until its first text makes it an item: the bar's switch reaches it too. */
   empty: Mounted | undefined;
   /** The follower of `options.live`'s items while mounted. */
@@ -120,17 +125,22 @@ interface NoteFileState {
 
 type NoteBarActions = ReturnType<typeof mountNoteBar>;
 
+/** The editors the bar and the Tools column act on (an empty file's editor until its first item), and the note's run ports. */
+function barPorts(s: NoteFileState) {
+  return {
+    editors: () => (s.mounted.length > 0 || !s.empty ? s.mounted : [s.empty]), flush: async () => {
+      for (const editor of s.mounted) editor.handle.flush();
+      const { live } = s.options;
+      await (live ? live.persist() : s.options.flush?.());
+    },
+    restart: (language: string) => s.runner.restart(language), canRun: s.runner.canRun,
+  };
+}
+
 // The bar reads the editors only on an action, so it is mounted before them and hands each its actions; an empty file has it too, for the Advanced switch.
 function showBar(s: NoteFileState, shown: boolean): NoteBarActions | undefined {
   if (shown && !s.bar) {
-    s.bar = mountNoteBar(s.barHost, {
-      editors: () => (s.mounted.length > 0 || !s.empty ? s.mounted : [s.empty]), flush: async () => {
-        for (const editor of s.mounted) editor.handle.flush();
-        const { live } = s.options;
-        await (live ? live.persist() : s.options.flush?.());
-      },
-      restart: (language) => s.runner.restart(language), canRun: s.runner.canRun,
-    });
+    s.bar = mountNoteBar(s.barHost, { ...barPorts(s), tools: barToolsOf(() => s.tools) });
   } else if (!shown && s.bar) { s.bar.destroy(); s.bar = undefined; s.barHost.replaceChildren(); }
   return s.bar;
 }
@@ -231,6 +241,7 @@ function showLive(s: NoteFileState, live: NoteFileLive, mounted: readonly Mounte
     placeLiveCards(s.list, mounted.map((editor) => editor.card));
   }
   s.bar?.refresh();
+  s.tools?.refresh();
 }
 
 function renderLive(s: NoteFileState, live: NoteFileLive): void {
@@ -254,6 +265,7 @@ function render(s: NoteFileState, text: string): void {
   else s.mounted = s.items.map((item) => mountItem(s, item, actions));
   // The editors have loaded their view state: the bar takes their Advanced flag and hands it to the ones that differ.
   s.bar?.refresh();
+  s.tools?.refresh();
 }
 
 /** Shows a new version of the file: a change of the items' ids or order mounts them again, else the bodies that differ are replaced. */
@@ -279,13 +291,17 @@ export function mountNoteFile(host: HTMLElement, options: NoteFileOptions): Note
   const s: NoteFileState = {
     options, latest: new Map(), mounted: [], items: [], numbering: createLineNumbering(), group, runner,
     barHost: root.appendChild(renderElement("div", { class: "qmd-note-file-bar" })),
-    list: root.appendChild(renderElement("div", { class: "qmd-note-file-items" })), bar: undefined, empty: undefined, live: undefined,
+    list: renderElement("div", { class: "qmd-note-file-items" }), bar: undefined, empty: undefined, live: undefined,
   };
+  const body = root.appendChild(renderElement("div", { class: "qmd-note-file-body" }, s.list));
   render(s, options.text);
+  const variables = options.cells?.variables?.bind(options.cells);
+  s.tools = mountNoteTools(body, { ...barPorts(s), runs: s.bar!.runs, ...(variables ? { variables } : {}) });
+  s.bar?.refresh();
   return {
     get editors() { return s.mounted; },
     update: (text) => updateFile(s, text),
-    destroy() { unmountAll(s); showBar(s, false); root.remove(); },
+    destroy() { s.tools?.destroy(); unmountAll(s); showBar(s, false); root.remove(); },
   };
 }
 

@@ -465,3 +465,51 @@ describe("4.2 the Python driver names the pip command for a missing module", () 
     expect(run.result.error).not.toContain("Install it with");
   });
 });
+
+describe("1.1 the Python driver lists the session's variables", () => {
+  it("1.1c lists values with their types and summaries and hides modules, functions and private names", async () => {
+    const runner = realRunner();
+    if (!provider) { return; }
+    const code = [
+      "import math",
+      "n0 = 150",
+      "k = 2.0",
+      "s = 'hi'",
+      "xs = [1, 2, 3]",
+      "def f(): pass",
+      "class Shaped:",
+      "    def __init__(self, shape): self.shape = shape",
+      "vec = Shaped((200,))",
+      "mat = Shaped((4, 3))",
+      "_hidden = 1",
+    ].join("\n");
+    expect((await runPy(runner, code, undefined, "py-vars")).status).toBe("ok");
+    const result = await runner.variables?.("py-vars", PY);
+    if (result?.state !== "ok") { throw new Error(`variables: ${JSON.stringify(result)}`); }
+    const byName = new Map(result.variables.map((variable) => [variable.name, variable]));
+    expect(byName.get("n0")).toEqual({ name: "n0", type: "int", summary: "150" });
+    expect(byName.get("k")).toEqual({ name: "k", type: "float", summary: "2.0" });
+    expect(byName.get("s")).toEqual({ name: "s", type: "str", summary: "'hi'" });
+    expect(byName.get("xs")).toEqual({ name: "xs", type: "list", summary: "len 3" });
+    expect(byName.get("vec")).toEqual({ name: "vec", type: "Shaped", summary: "(200,)" });
+    expect(byName.get("mat")).toEqual({ name: "mat", type: "Shaped", summary: "4 × 3" });
+    for (const hidden of ["math", "f", "Shaped", "_hidden", "__builtins__"]) { expect(byName.has(hidden)).toBe(false); }
+    expect(result.truncated).toBe(false);
+    const names = result.variables.map((variable) => variable.name);
+    expect(names).toEqual([...names].sort());
+  });
+
+  it("1.1c caps the list at 200 entries and cuts long summaries", async () => {
+    const runner = realRunner();
+    if (!provider) { return; }
+    expect((await runPy(runner, "for i in range(250): globals()[f'v{i:03d}'] = 'x' * 200", undefined, "py-cap")).status).toBe("ok");
+    const result = await runner.variables?.("py-cap", PY);
+    if (result?.state !== "ok") { throw new Error(`variables: ${JSON.stringify(result)}`); }
+    expect(result.truncated).toBe(true);
+    expect(result.variables).toHaveLength(200);
+    expect(result.variables[0]?.name).toBe("i");
+    expect(result.variables[0]?.summary).toBe("249");
+    expect(result.variables[1]?.summary.length).toBe(80);
+    expect(result.variables[1]?.summary.endsWith("…")).toBe(true);
+  });
+});

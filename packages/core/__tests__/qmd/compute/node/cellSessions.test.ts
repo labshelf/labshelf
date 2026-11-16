@@ -221,3 +221,40 @@ describe("1.1 durationMs is the driver round trip", () => {
     expect(result.durationMs).toBeLessThan(2_000);
   });
 });
+
+describe("createCellSessions variables", () => {
+  test("1.1a variables with no live session resolves none and starts no process", async () => {
+    const { sessions, launches } = makeSessions();
+    await expect(sessions.variables?.("note-a", PY)).resolves.toEqual({ state: "none" });
+    expect(launches).toEqual([]);
+    await run(sessions, "set x 1", "note-a", R);
+    await expect(sessions.variables?.("note-a", PY)).resolves.toEqual({ state: "none" });
+    expect(launches).toEqual([R]);
+  });
+
+  test("1.1b after a run variables answers the live session's variables", async () => {
+    const { sessions } = makeSessions();
+    await run(sessions, "set n0 150");
+    await expect(sessions.variables?.("note-a", PY)).resolves.toEqual({ state: "ok", variables: [{ name: "n0", type: "str", summary: "150" }], truncated: false });
+  });
+
+  test("1.1b a variables call made while a run is queued resolves after that run, with its variables", async () => {
+    const { sessions } = makeSessions({ launchDelayMs: 100 });
+    const order: string[] = [];
+    const first = run(sessions, "set a 1").then((result) => { order.push("run"); return result; });
+    const listed = sessions.variables?.("note-a", PY).then((result) => { order.push("variables"); return result; });
+    await first;
+    expect(await listed).toEqual({ state: "ok", variables: [{ name: "a", type: "str", summary: "1" }], truncated: false });
+    expect(order).toEqual(["run", "variables"]);
+  });
+
+  test("1.1d a malformed reply gives failed and the session stays alive", async () => {
+    const { sessions, launches } = makeSessions();
+    const pid = await pidOf(sessions);
+    await run(sessions, "badvars");
+    const result = await sessions.variables?.("note-a", PY);
+    expect(result?.state).toBe("failed");
+    expect(await pidOf(sessions)).toBe(pid);
+    expect(launches).toEqual([PY]);
+  });
+});
