@@ -2,13 +2,21 @@
 @import "../../../reader/dom/styles/buttons.css";
 @import "../../../reader/dom/styles/notes.css";
 
-.ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; min-width: 0; background: var(--ls-reader-surface); color: var(--ls-reader-fg); border-right: 1px solid var(--ls-reader-border); }
+/* While the panel is open the editor's card keeps its look only right of the gap (::before), so the panel reads as a card of its own,
+   as the reader's sidebar beside its paper. The --ls-notes-card-* values are the card's own, taken when the panel opens. */
+.ls-notes-open { isolation: isolate; background: transparent !important; border-color: transparent !important; box-shadow: none !important; overflow: visible !important; }
+.ls-notes-open::before { content: ""; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; left: calc(var(--ls-notes-w) + var(--ls-notes-gap)); background: var(--ls-notes-card-bg); border: var(--ls-notes-card-border); border-radius: var(--ls-notes-card-radius); box-shadow: var(--ls-notes-card-shadow); pointer-events: none; }
+.ls-notes-open.ls-notes-full::before { display: none; }
+
+.ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--ls-reader-surface); color: var(--ls-reader-fg); border: var(--ls-notes-card-border, 1px solid var(--ls-reader-border)); border-radius: var(--ls-notes-card-radius, var(--ls-radius-lg)); box-shadow: var(--ls-notes-card-shadow, none); }
 .ls-source-notes[hidden] { display: none; }
-.ls-source-notes.is-full { right: 0; width: auto !important; border-right: 0; }
+.ls-source-notes.is-full { right: 0; width: auto !important; }
 .ls-notes-full > :not(.ls-source-notes) { visibility: hidden; }
 .ls-notes-resizing { cursor: col-resize; user-select: none; }
 
-.ls-source-notes-resizer { position: absolute; z-index: 1; top: 0; right: -3px; bottom: 0; width: 6px; cursor: col-resize; }
+/* The handle sits in the gap between the two cards. */
+.ls-source-notes-resizer { position: absolute; z-index: 6; top: 0; bottom: 0; left: calc(var(--ls-notes-w) + var(--ls-notes-gap) / 2 - 3px); width: 6px; border-radius: 3px; cursor: col-resize; }
+.ls-source-notes-resizer[hidden] { display: none; }
 .ls-source-notes-resizer:hover, .ls-notes-resizing .ls-source-notes-resizer { background: var(--ls-focus); }
 .ls-source-notes.is-full .ls-source-notes-resizer { display: none; }
 

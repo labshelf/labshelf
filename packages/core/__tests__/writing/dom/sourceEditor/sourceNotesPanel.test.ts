@@ -52,8 +52,11 @@ describe("source notes panel", () => {
     expect(titles).toEqual(expect.arrayContaining(["Revisar a equação", "Nota do arquivo", "Outro arquivo"]));
     expect(titles).not.toContain("Já resolvido");
     expect(titles).not.toContain("Concordo");
-    expect(container.style.paddingLeft).toBe("320px");
+    // Open, the panel is a card of its own and the editor's content starts right of it and the gap.
+    expect(container.classList.contains("ls-notes-open")).toBe(true);
+    expect(container.style.paddingLeft).toBe("330px");
     panel.toggle();
+    expect(container.classList.contains("ls-notes-open")).toBe(false);
     expect(container.style.paddingLeft).toBe("");
     panel.dispose();
   });
