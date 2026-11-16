@@ -3,8 +3,9 @@ import { formatProjectBuildStateText, describeLimits, formatMetaLine, formatProj
 import { NOW, detail, row } from "./fixtures";
 
 describe("formatMetaLine", () => {
-  it("joins format, main file, pages and modified time", () => {
-    expect(formatMetaLine(row, 8, NOW)).toBe("LaTeX · main.tex · 8 pages · modified 2 h ago");
+  it("joins format, main file, engine, pages, words and modified time", () => {
+    expect(formatMetaLine(row, detail, NOW)).toBe("LaTeX · main.tex · xelatex · 8 pages · 5,120 words · modified 2 h ago");
+    expect(formatMetaLine(row, { limits: { countUpTo: "end", words: { counted: 1 } } }, NOW)).toBe("LaTeX · main.tex · 1 word · modified 2 h ago");
   });
 
   it("leaves out what the row does not know", () => {
