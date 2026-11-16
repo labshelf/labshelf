@@ -103,8 +103,14 @@ it("shows the selected project in the detail pane and asks the host for its deta
   const t = mountPage(undefined, true);
   t.deliver({ type: "projects", rows: [row], commands: [], newKinds: ["blank"], openLabel: "Open in VS Code" });
   const pane = t.frame.querySelector<HTMLElement>(".ls-library > .ls-tab-details > .detail-pane")!;
-  expect(pane.textContent).toContain("Select a project to see its details.");
+  const empty = t.frame.querySelector<HTMLElement>(".ls-tab-details > .detail-placeholder")!;
+  expect(pane.hidden).toBe(true);
+  expect(empty.hidden).toBe(false);
+  expect(empty.querySelector(".ls-empty-icon svg")).not.toBeNull();
+  expect(empty.textContent).toContain("Select a project to see its details.");
   t.frame.querySelector<HTMLElement>(`.paper-row[data-id="${row.id}"] .paper-row-main`)!.click();
+  expect(pane.hidden).toBe(false);
+  expect(empty.hidden).toBe(true);
   expect(pane.querySelector(".detail-title")?.textContent).toBe(row.title);
   expect(pane.querySelector('[data-action="open"]')?.textContent).toBe("Open in VS Code");
   expect(t.sent).toContainEqual(expect.objectContaining({ type: "detail", id: row.id }));

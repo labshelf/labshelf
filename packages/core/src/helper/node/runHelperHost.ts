@@ -157,14 +157,24 @@ function createEvalMath(options: CellHandlersOptions): HelperHandler {
   };
 }
 
-/** Runs, cancels and restarts code cells for the page: runCell answers cellResult under the request id, cancelCell aborts a run by that id, restartCell drops a note's session for a language and sends no reply, and evalMath answers mathResult under the request id. */
-export function createCellHandlers(options: CellHandlersOptions): { runCell: HelperHandler; cancelCell: HelperHandler; restartCell: HelperHandler; evalMath: HelperHandler } {
+// Queued behind the note's earlier runs. A runner without a listing answers none; no cwd is needed, as the session key is the note key and the language.
+function createListVariables(runner: ICellRunner): HelperHandler {
+  return async (message, send) => {
+    if (message.type !== "listVariables") { throw new Error(`listVariables handler received ${message.type}`); }
+    const result = runner.variables ? await runner.variables(message.noteKey, message.language) : { state: "none" as const };
+    send({ v: PROTOCOL_VERSION, id: message.id, type: "variablesResult", result });
+  };
+}
+
+/** Runs, cancels and restarts code cells for the page: runCell answers cellResult under the request id, cancelCell aborts a run by that id, restartCell drops a note's session for a language and sends no reply, evalMath answers mathResult and listVariables answers variablesResult under the request id. */
+export function createCellHandlers(options: CellHandlersOptions): { runCell: HelperHandler; cancelCell: HelperHandler; restartCell: HelperHandler; evalMath: HelperHandler; listVariables: HelperHandler } {
   const running = new Map<string, AbortController>();
   return {
     runCell: createRunCell(options, running),
     cancelCell: createCancelCell(options.logger, running),
     restartCell: createRestartCell(options.runner, options.logger),
     evalMath: createEvalMath(options),
+    listVariables: createListVariables(options.runner),
   };
 }
 
@@ -320,7 +330,7 @@ function createDispatcher(
       compile: builds.compile, cancel: builds.cancel,
       ...publishing.handlers,
       ...createTexInstallHandlers({ tex, helperVersion, host, logger }),
-      runCell: cells.runCell, cancelCell: cells.cancelCell, restartCell: cells.restartCell, evalMath: cells.evalMath,
+      runCell: cells.runCell, cancelCell: cells.cancelCell, restartCell: cells.restartCell, evalMath: cells.evalMath, listVariables: cells.listVariables,
       ...createPythonHandlers({ python, texStatus: () => tex.status(), helperVersion, host, logger }),
       ...createPrintHandlers(),
       ...createOcrHandlers({

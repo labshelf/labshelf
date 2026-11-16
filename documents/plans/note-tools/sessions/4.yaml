@@ -1,0 +1,37 @@
+schema: session/v1
+id: "4"
+goal: "Docs describe the Tools sidebar and Variables; the user checks A7 by hand."
+depends_on: ["2", "3"]
+owns:
+  - documents/plans/note-tools/
+  - documents/product.md
+  - documents/ui.md
+  - documents/code.md
+  - packages/core/src/spaces/dom/space.css
+  - packages/core/src/reader/dom/styles/reader.css
+  - website/src/open/openStyles.ts
+  - packages/browser/src/libraryPage/index.html
+  - packages/browser/build/vendorReader.mjs
+  - packages/core/package.json
+status: pending
+packages:
+  - id: "4.1"
+    plan: note-tools
+    sha: 3e916d599
+    goal: "product.md (Notebook flow), ui.md (#notebook-flow: note bar, Tools sidebar and its tabs, Variables states) and code.md (Math in notes / runner ops: the variables op on the same queue, helper listVariables/variablesResult, notes editor 'variables') say what plan D1-D13 built."
+    level: task
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: documents/ui.md, lines: "1-400", why: "Note bar bullet (no Advanced header buttons; Tools toggle), a Tools sidebar bullet"}
+      - {path: documents/product.md, lines: "1-400", why: "the Tools sidebar and Variables"}
+      - {path: documents/code.md, lines: "55-56", why: "variables op beside runMath"}
+    read:
+      - {path: documents/plans/note-tools/plan.yaml, lines: "1-400", why: "decisions"}
+    decided:
+      - "Fetch sections with node scripts/docs/doc.mjs <doc>#<anchor>; never read a whole doc."
+    acceptance:
+      - {id: "4.1a", check: "the three docs mention the Tools sidebar / variables op and no doc still lists the Advanced header buttons"}
+      - {id: A7, check: "by hand, the user"}
+    tests:
+      none: "docs only"
+    commands: []

@@ -2,9 +2,10 @@
 import * as vscode from "vscode";
 
 import {
-  answerNoteFileRequest, answerPaperObjectsRequest, createNonce, formatError, isNoteFileRequest, isPaperObjectsRequest, noteItemAddEdit, noteItemBodyEdit,
+  answerNoteFileRequest, answerPaperObjectsRequest, createNonce, formatError, isCellLanguage, isNoteFileRequest, isPaperObjectsRequest, noteItemAddEdit, noteItemBodyEdit,
   parsePaperLink, parseSelectionPopupMessage, unsupportedNoteFileReply, unsupportedPaperObjectsReply,
   type ILogger, type MathRequest, type MathResult, type NoteFileIo, type NoteFileReplacement, type NoteFileRequest, type PaperObjectsPort, type PaperObjectsRequest, type RunCellPort,
+  type VariablesResult,
 } from "@labshelf/core";
 import type { CellHosts } from "../../activation/index.js";
 import { hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from "../../ui/index.js";
@@ -19,7 +20,7 @@ export interface NotesEditorProviderDeps {
   extensionUri: vscode.Uri;
   logger: ILogger;
   /** Runs the notes' cells; absent where cells cannot run (the web), so the cells show their stored outputs. */
-  cells?: { runCell?: RunCellPort & { runMath?(request: MathRequest, signal?: AbortSignal): Promise<MathResult> }; restartCell?: CellHosts["restartCell"]; installPython?(): void };
+  cells?: { runCell?: RunCellPort & { runMath?(request: MathRequest, signal?: AbortSignal): Promise<MathResult> }; restartCell?: CellHosts["restartCell"]; variables?: CellHosts["variables"]; installPython?(): void };
   /** Serves the files beside a note (assets/, a chart's table) in `folderOf(document)`; absent, or a folder `io` cannot reach (undefined), means the page has no files port. */
   files?: { io: NoteFileIo; folderOf(uri: vscode.Uri): string | undefined };
   /** Offers From paper…; absent where PDF regions cannot be rendered (the web). */
@@ -73,7 +74,7 @@ export function itemMessageEdit(document: Pick<vscode.TextDocument, "uri" | "pos
 type Post = (message: NotesEditorInbound) => void;
 
 /** Answers the page's cell requests from the extension's cell hosts; each run can be cancelled by its request id. */
-function createCellBridge(cells: NotesEditorProviderDeps["cells"], noteKey: string, post: Post) {
+export function createCellBridge(cells: NotesEditorProviderDeps["cells"], noteKey: string, post: Post) {
   const running = new Map<number, AbortController>();
   const answer = (id: number, work: (signal: AbortSignal) => Promise<unknown>): void => {
     const controller = new AbortController();
@@ -94,6 +95,13 @@ function createCellBridge(cells: NotesEditorProviderDeps["cells"], noteKey: stri
       } else if (message.method === "runMath") {
         const runMath = runCell?.runMath;
         answer(message.id, (signal) => (runMath ? runMath.call(runCell, message.params, signal) : Promise.reject(new Error("This host has no math runner."))));
+      } else if (message.method === "variables") {
+        const { language } = message.params;
+        const variables = cells?.variables;
+        answer(message.id, async (): Promise<VariablesResult> => {
+          if (!isCellLanguage(language)) throw new Error(`Not a cell language: ${String(language)}`);
+          return variables ? variables(noteKey, language) : { state: "none" };
+        });
       } else {
         const { restartCell } = cells ?? {};
         answer(message.id, async () => { await restartCell?.(noteKey, message.params.language); });

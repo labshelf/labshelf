@@ -251,8 +251,8 @@ const rejection = (raw: unknown, direction: "toHelper" | "toPage") => {
 const DECK_HTML = "<!doctype html><html><head><style>@page { size: 1920px 1080px; }</style></head><body><section>Slide é</section></body></html>";
 
 describe("9.2a print messages at the parser", () => {
-  it("9.2a keeps the protocol version at 11", () => {
-    expect(PROTOCOL_VERSION).toBe(11);
+  it("9.2a keeps the protocol version at 12", () => {
+    expect(PROTOCOL_VERSION).toBe(12);
   });
 
   it("9.2a sets MAX_PRINT_HTML_BYTES to 15 MiB", () => {

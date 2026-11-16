@@ -45,6 +45,7 @@ import { FROM_PAPER_KEY } from "./qmdControls.js";
 import { mountQmdBubble, type QmdBubble, type QmdPopupOptions } from "./qmdBubble.js";
 import { openPaperObjectPicker, type EditorPaperObjects } from "./paperObjectPicker.js";
 import { mountLineGutter, type LineGutter, type LineNumbering } from "./lineGutter.js";
+import { toolMembers, type EditorTools } from "./editorTools.js";
 
 /** `noteActions` (from the note bar's actionsFor) adds Run section to headings, Run above / below to the cell menu and Mod-Shift-Enter (Run all). `onRunBelow` receives the item-local key of the cell whose Run below was pressed on a cell marked "May be out of date" (the cell label, else `cell-` and its ordinal); the host adds the item prefix. `status` is a host element (a save status, say) shown at the right of the row under the text. `gutter` shows the line gutter (numbers, and on an editable view the '+' of the hovered line); its `numbering` continues the numbers of the editors before this one. `files` reads and writes the note's assets/ files (a chart's CSV). `blocks: "text"` offers no block insertion (no empty-note choices, gap '+', Insert button or menu), for a surface that holds text and math only; existing blocks still render. `emptyChoices: false` gives an empty note the gap '+' instead of the row of block choices. `paperObjects` adds From paper… (Insert panel, gap menus and Mod-Alt-p) to an editable view that inserts blocks: a picker of a library paper's equations, figures and tables, starting on `defaultPaperId` when given; its image files go through `files`, and new equation labels avoid those of this body and of `otherBodies()`. `popup` gives the bubble the note hosts' settings, which add its click insertions and, with `setPrefs`, Customize popup…; without it the bubble formats selections only. With `onOpenLink` a selection by a paper link also offers Open in PDF. `collab` binds the view to a Y fragment (the fragment edit is the change); its `awareness`, when given, draws the peers' cursors. */
 export interface QmdEditorOptions { body: string; onChange(body: string): void; status?: HTMLElement; onRunCell?: RunCell; onRestartCell?(language: CellLanguage): void; onRunBelow?(cellKey: string): void; onEvalMath?: OnEvalMath; cellsAbove?: CellsAbove; onOpenLink?(href: string): void; readOnly?: boolean; placeholder?: string; meta?: { author?: string; date?: string }; collab?: { fragment: Y.XmlFragment; awareness?: Awareness }; viewState?: { port: QmdViewStatePort; key: string }; noteActions?: NoteActions; gutter?: { numbering?: LineNumbering }; files?: NoteFilesPort; blocks?: "all" | "text"; emptyChoices?: boolean; paperObjects?: EditorPaperObjects; popup?: QmdPopupOptions }
@@ -55,8 +56,9 @@ export interface QmdEditorOptions { body: string; onChange(body: string): void; 
  * `revealProblem` selects the next (dir 1) or previous problem output searching from the selection ('caret') or the item's start / end ('edge'), expanding what hides it; false when there is none (plan D12).
  * `outline()` lists the headings, cells and figures in document order (empty once destroyed); `reveal(pos)` expands what hides the block at `pos`, selects it,
  * scrolls it into view and focuses the editor; `outlineOpen()` / `setOutlineOpen(open)` are the item's outline flag, saved through `viewState` like the folds (plan D15).
+ * The {@link EditorTools} members (currentBlock, onToolsChange, problems, insertItems, blockActions) serve a sidebar (plan note-tools D7).
  */
-export interface QmdEditorHandle { setBody(body: string): void; flush(): void; focus(): void; destroy(): void; notebook(itemId?: string): readonly NotebookCell[]; sections(): readonly NoteSection[]; markUpstreamChange(language: string, at: number): void; collapseAll(): void; expandAll(): void; setAdvanced(advanced: boolean): void; advanced(): boolean; foldState(): FoldState; revealProblem(dir: -1 | 1, from: "caret" | "edge"): boolean; outline(): readonly OutlineEntry[]; reveal(pos: number): void; outlineOpen(): boolean; setOutlineOpen(open: boolean): void; insertText(text: string): void; insertInlineMath(): void; openInsertMenu(anchor: HTMLElement): void }
+export interface QmdEditorHandle extends EditorTools { setBody(body: string): void; flush(): void; focus(): void; destroy(): void; notebook(itemId?: string): readonly NotebookCell[]; sections(): readonly NoteSection[]; markUpstreamChange(language: string, at: number): void; collapseAll(): void; expandAll(): void; setAdvanced(advanced: boolean): void; advanced(): boolean; foldState(): FoldState; revealProblem(dir: -1 | 1, from: "caret" | "edge"): boolean; outline(): readonly OutlineEntry[]; reveal(pos: number): void; outlineOpen(): boolean; setOutlineOpen(open: boolean): void; insertText(text: string): void; insertInlineMath(): void; openInsertMenu(anchor: HTMLElement): void }
 
 const CHANGE_DELAY_MS = 300;
 const TOGGLE_KEY = "Mod-Alt-s";
@@ -353,6 +355,7 @@ export function mountQmdEditor(root: HTMLElement, options: QmdEditorOptions): Qm
   const handle: QmdEditorHandle = {
     ...foldMembers(session, root),
     ...insertMembers(session),
+    ...toolMembers(session, root, paperOpener(session)),
     setBody(body) {
       if (session.destroyed) return;
       changed.cancel();

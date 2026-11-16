@@ -1,0 +1,97 @@
+schema: session/v1
+id: "1"
+goal: "The runner can list a live session's variables per note and language (D10, D11): the port type, the queued never-spawning op in cellSessions, the three drivers, the NoteFileCells port type and the driver contract."
+depends_on: []
+owns:
+  - documents/plans/note-tools/
+  - packages/core/src/qmd/compute/
+  - packages/core/__tests__/qmd/compute/
+  - packages/core/src/qmd/dom/mountNoteFile.ts
+  - documents/contracts/qmd-items.md
+status: carried
+packages:
+  - id: "1.1"
+    plan: note-tools
+    sha: 3e916d599
+    goal: "ICellRunner.variables(noteKey, language) answers the variables of the note's live session for that language, queued behind its runs, 'none' without spawning when no session lives; the Python, R and Mathematica drivers answer {variables: true} requests (D10, D11)."
+    level: contract
+    runner:
+      agent: implementer
+      model: opus
+    edit:
+      - path: packages/core/src/qmd/compute/cellRunner.ts
+        lines: 1-400
+        why: "types CellVariable {name, type, summary}, VariablesResult ({state:'none'} | {state:'ok', variables, truncated} | {state:'failed', error}); optional ICellRunner.variables?(noteKey, language): Promise<VariablesResult> next to runMath? (20-29); also fix runMath's stale 'Optional until the helper and VS Code runners implement it' comment if you touch it"
+      - path: packages/core/src/qmd/compute/index.ts
+        lines: 1-10
+        why: export the new types
+      - path: packages/core/src/qmd/compute/node/cellDriverProtocol.ts
+        lines: 8-12
+        why: "DriverResponse gains variables?: unknown and truncated?: unknown"
+      - path: packages/core/src/qmd/compute/node/cellSessions.ts
+        lines: 93-225
+        why: "runVariables: enqueue on keyOf(noteKey, language) (enqueue 93-100); INSIDE the task read registry.sessions.get(key); absent or session.dead -> {state:'none'}; else sendRequest(session, {variables: true}, never-firing signal, VARIABLES_TIMEOUT_MS = 20000) like mathPort.exec (180-197) but WITHOUT acquire() and WITHOUT armIdle; parse the reply with a parseVariablesReply like parseMathReply (131-143): validate array of {name,type,summary} strings, keep truncated boolean, anything else -> {state:'failed', error}; an 'ended' outcome -> {state:'failed', error} (the session died). Wire `variables` into the object returned by createCellSessions next to runMath (206-225). Keep the file under 400 lines: if needed move the variables code to a sibling cellVariables.ts."
+      - path: packages/core/src/qmd/compute/node/cellDriver.py
+        lines: 256-291
+        why: "main(): right after json.loads and the id read, before the `request['code']` access (266) that silently drops code-less requests: `if request.get('variables') is True: emit(request_id, list_variables(scope)); continue`. list_variables(scope) per D11 returns {'variables': [...], 'truncated': bool}; each entry in try/except (on failure summary '?')."
+      - path: packages/core/src/qmd/compute/node/cellDriver.R
+        lines: 335-359
+        why: "main loop: handle `variables` (TRUE) with a numeric id before the `code` check at 343; list_variables() over ls(.GlobalEnv) per D11, each entry in tryCatch; reply with emit(id_token, list(variables = json_array(...), truncated = json_raw('true'|'false')), '') using the json_* helpers (116-162). All driver code is inside local({...}) so .GlobalEnv holds only user names."
+      - path: packages/core/src/qmd/compute/node/cellDriver.wl
+        lines: 231-295
+        why: 'main[]: a `variables` branch like the math branch (245-251), before the code check (252): emit[id, <|"variables" -> list, "truncated" -> bool|>, ""]; listing per D11 over Names["Global`*"] with OwnValues; driver symbols live in LabshelfDriver` so they are not listed; hold values (no re-evaluation side effects: use OwnValues / ToExpression with Unevaluated where needed); each entry in Check/Quiet.'
+      - path: packages/core/src/qmd/dom/mountNoteFile.ts
+        lines: 20-28
+        why: "NoteFileCells gains `variables?(language: CellLanguage): Promise<VariablesResult>;` with a one-line doc comment. Type only; nothing else in this file."
+      - path: documents/contracts/qmd-items.md
+        lines: 160-180
+        why: "driver protocol line: the {id, variables: true} request and the {id, variables, truncated} reply, the caps, and that it never starts a session"
+      - path: packages/core/__tests__/qmd/compute/node/cellSessions.test.ts
+        lines: 1-60
+        why: "with the fake driver (harness cellSessionsHarness.ts): variables with no session -> {state:'none'} and no spawn (no pid); after a run -> the fake's answer; a variables call made while a run is queued resolves after that run; a malformed reply -> failed. Extend the fake driver in the harness to answer {variables:true}."
+      - path: packages/core/__tests__/qmd/compute/node/cellDriver.py.test.ts
+        lines: 1-80
+        why: "real Python: after `import math; n0 = 150; k = 2.0; s = 'hi'; xs = [1,2,3]; def f(): pass`, variables lists n0 (int, '150'), k (float, '2.0'), s (str, \"'hi'\"), xs (list, 'len 3') and not math, f, __builtins__; an object with shape (200,) -> '(200,)' and with shape (4,3) -> '4 × 3' (use a tiny class with a shape attribute, no numpy)"
+      - path: packages/core/__tests__/qmd/compute/node/cellDriver.R.test.ts
+        lines: 1-60
+        why: "real Rscript (skipped when missing, as the file does): n0 <- 150; df <- data.frame(a=1:4,b=1:4,c=1:4); f <- function() 1 -> n0 numeric '150', df data.frame '4 × 3', no f"
+      - path: packages/core/__tests__/qmd/compute/node/cellDriver.wl.test.ts
+        lines: 1-60
+        why: "real WolframKernel (skipped when missing): x = 150; m = {{1,2},{3,4}}; g[y_] := y -> x Integer '150', m List '{2, 2}', no g"
+    read:
+      - path: packages/core/src/qmd/compute/node/cellSession.ts
+        lines: 1-400
+        why: "Session.dead, sendRequest (167-190): one pending request per session, a timeout or abort before the reply KILLS the session"
+      - path: packages/core/src/qmd/compute/node/cellSessions.ts
+        lines: 1-100
+        why: registry (sessions Map, chains, keyOf 52, hooksFor 54-60, acquire 71-86)
+      - path: packages/core/__tests__/qmd/compute/node/cellSessionsHarness.ts
+        lines: 1-200
+        why: the fake driver and helpers
+    decided:
+      - "Request line exactly {id, variables: true}; reply {id, variables: [{name, type, summary}], truncated: boolean}. At most 200 entries sorted by name; type cut to 40 chars, summary to 80 (cut ends with '…')."
+      - variables never spawns a session, never re-arms the idle timer and never kills on abort (there is no abort parameter); its timeout is 20 s (a timeout kills the session as sendRequest does; the drivers are bounded so this is a crash guard only).
+      - Liveness is checked inside the queued task, not at call time.
+      - Summaries per plan D11 exactly; no numpy/pandas import in Python; R and WL equivalents use only base functions.
+      - createNodeCellRunner is a pass-through to createCellSessions and needs no change unless its type requires it.
+      - "Testing policy: write the failing tests first; run only typecheck core and the listed test files."
+    acceptance:
+      - id: 1.1a
+        check: variables with no live session resolves {state:'none'} and starts no process
+      - id: 1.1b
+        check: a variables call made while a run of the same note and language is queued resolves after that run, with that run's variables
+      - id: 1.1c
+        check: Python and R (when installed) list values with the types and summaries of D11 and hide modules, functions and private names; Mathematica the same when installed
+      - id: 1.1d
+        check: a malformed driver reply gives {state:'failed'} and the session stays alive
+      - id: A6
+        check: typecheck and named tests
+      - id: A5
+        check: (runtime half of A5)
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core -- packages/core/__tests__/qmd/compute/node/cellSessions.test.ts packages/core/__tests__/qmd/compute/node/cellDriver.py.test.ts packages/core/__tests__/qmd/compute/node/cellDriver.R.test.ts packages/core/__tests__/qmd/compute/node/cellDriver.wl.test.ts packages/core/__tests__/qmd/compute/node/cellDriverProtocol.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+carried:
+  - "1.1: no report"

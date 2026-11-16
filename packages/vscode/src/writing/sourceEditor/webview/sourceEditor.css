@@ -13,6 +13,15 @@ body,
   background: var(--ls-sidebar-bg, var(--ls-bg));
 }
 
+/* The code's card, the PDF preview and the Notes panel all take the side bar's tone, as the LabShelf side bar, so the three cards
+   read as one surface; their headers and footers keep the editor's own background (--ls-bg). The reader's surface token covers the notes list. */
+#root {
+  --ls-reader-surface: var(--ls-sidebar-bg, var(--ls-bg));
+}
+#root .rd-preview #viewerContainer {
+  background: var(--ls-sidebar-bg, var(--ls-bg));
+}
+
 #root {
   box-sizing: border-box;
   display: flex;
@@ -25,9 +34,8 @@ body,
   min-height: 0;
   display: flex;
   flex-direction: column;
-  /* The editor background: the PDF preview's tone (core reader/dom/styles/preview.css), a step off the host's editor
-     background, so the code and the preview read as one surface with the rest of the app. */
-  background: color-mix(in srgb, var(--ls-bg) 92%, var(--ls-fg));
+  /* The side bar's tone, shared with the PDF preview and the Notes panel (the rules under #root above). */
+  background: var(--ls-sidebar-bg, var(--ls-bg));
   box-shadow: var(--ls-pane-shadow);
 }
 

@@ -138,11 +138,21 @@ function buildPageFrame(root: HTMLElement, prefs: PanePrefsPort, sharing: ShareH
   return frame;
 }
 
-/** Fills the frame's detail column with the project pane. */
+const DETAIL_EMPTY = `<div class="ls-empty-icon">${renderIcon("folder")}</div><div>Select a project to see its details.</div>`;
+
+/** Fills the frame's detail column with the project pane and the placeholder shown while no project is selected. */
 function mountPaneColumn(column: HTMLElement, s: PageState, post: AllProjectsTransport["post"], sharing: ShareHost | undefined): ProjectDetailPane {
   const slot = renderElement("aside", { class: "detail-pane", "aria-label": "Project details" });
-  column.append(slot);
-  return mountProjectPane(slot, { post, menu: () => ({ rows: s.rows, commands: s.commands, post, sharing }) });
+  const empty = renderElement("div", { class: "detail-placeholder", html: DETAIL_EMPTY });
+  column.append(slot, empty);
+  const pane = mountProjectPane(slot, { post, menu: () => ({ rows: s.rows, commands: s.commands, post, sharing }) });
+  return {
+    update(view) {
+      slot.hidden = !view.row;
+      empty.hidden = !!view.row;
+      pane.update(view);
+    },
+  };
 }
 
 export function mountAllProjects(root: HTMLElement, { transport, prefs, sharing, withDetail = false }: AllProjectsChannel): void {

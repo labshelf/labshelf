@@ -6,7 +6,7 @@ import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { createDebouncer } from "../../async/index.js";
 import { renderElement } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
-import { normaliseNoteViewState, type NoteViewState, type QmdViewStatePort } from "../noteViewState.js";
+import { normaliseNoteViewState, type NoteToolsState, type NoteViewState, type QmdViewStatePort } from "../noteViewState.js";
 import { cellSummary, type CellSummaryState } from "./cellSummary.js";
 import { scanDoc } from "./notebookCells.js";
 
@@ -275,20 +275,40 @@ export function setAdvanced(view: EditorView, advanced: boolean): void {
 
 const SAVE_DELAY_MS = 300;
 
-/** Whether the outline panel is open, per editor view; with its view-state port bound, the save to call after a change. */
-const outlineFlags = new WeakMap<EditorView, boolean>();
+/** The panels of the item behind each editor view (the outline under the bar, the Tools column); with its view-state port bound, the save to call after a change. */
+type PanelState = Pick<NoteViewState, "outline" | "tools" | "toolsTab" | "toolsWidth">;
+const CLOSED: PanelState = { outline: false, tools: false, toolsTab: "run", toolsWidth: 0 };
+const panels = new WeakMap<EditorView, PanelState>();
 const savers = new WeakMap<EditorView, () => void>();
+
+function setPanels(view: EditorView, next: Partial<PanelState>): void {
+  const current = panels.get(view) ?? CLOSED;
+  const merged = { ...current, ...next };
+  if ((Object.keys(merged) as (keyof PanelState)[]).every((field) => merged[field] === current[field])) return;
+  panels.set(view, merged);
+  savers.get(view)?.();
+}
 
 /** Whether the outline of the item behind `view` is open (false until set or loaded). */
 export function outlineOpenOf(view: EditorView): boolean {
-  return outlineFlags.get(view) ?? false;
+  return (panels.get(view) ?? CLOSED).outline;
 }
 
 /** Sets whether the outline of the item behind `view` is open, saved through its bound view-state port like the fold state. */
 export function setOutlineOpenOf(view: EditorView, open: boolean): void {
-  if (outlineOpenOf(view) === open) return;
-  outlineFlags.set(view, open);
-  savers.get(view)?.();
+  setPanels(view, { outline: open });
+}
+
+/** The Tools column of the item behind `view` (closed on the Run tab at the default width until set or loaded). */
+export function toolsStateOf(view: EditorView): NoteToolsState {
+  const { tools, toolsTab, toolsWidth } = panels.get(view) ?? CLOSED;
+  return { tools, toolsTab, toolsWidth };
+}
+
+/** Sets the Tools column of the item behind `view`, saved through its bound view-state port like the fold state. */
+export function setToolsStateOf(view: EditorView, state: NoteToolsState): void {
+  const { tools, toolsTab, toolsWidth } = normaliseNoteViewState(state);
+  setPanels(view, { tools, toolsTab, toolsWidth });
 }
 
 /**
@@ -299,11 +319,11 @@ export function bindFoldViewState(view: EditorView, viewState: { port: QmdViewSt
   const { port, key: stateKey } = viewState;
   const saved = normaliseNoteViewState(port.load(stateKey));
   if (saved.cells.length > 0 || saved.sections.length > 0 || saved.advanced) replaceFold(view, saved);
-  if (saved.outline) outlineFlags.set(view, true);
+  panels.set(view, { outline: saved.outline, tools: saved.tools, toolsTab: saved.toolsTab, toolsWidth: saved.toolsWidth });
   const save = createDebouncer(() => {
     if (view.isDestroyed) return;
     const fold = foldStateOf(view.state);
-    const state: NoteViewState = { cells: [...fold.cells], sections: [...fold.sections], advanced: fold.advanced, outline: outlineOpenOf(view) };
+    const state: NoteViewState = { cells: [...fold.cells], sections: [...fold.sections], advanced: fold.advanced, ...(panels.get(view) ?? CLOSED) };
     port.save(stateKey, state);
   }, SAVE_DELAY_MS);
   const stop = onFoldChange(view, () => save.call());

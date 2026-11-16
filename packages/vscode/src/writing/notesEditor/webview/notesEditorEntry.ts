@@ -7,13 +7,14 @@ import "@labshelf/core/styles/pill.css";
 import "../../webview/index.js";
 import "@labshelf/core/styles/qmd-editor.css";
 import "@labshelf/core/styles/qmd-note-ui.css";
+import "@labshelf/core/styles/noteTools.css";
 import "@labshelf/core/styles/qmd-drawing.css";
 import "@labshelf/core/styles/figure-editor.css";
 import "@labshelf/core/styles/cite-dialog.css";
 // The Customize Note Popup dialog (.ls-typing-*).
 import "@labshelf/core/styles/source-editor-toolbar.css";
 import "./notesEditor.css";
-import { DEFAULT_NOTE_POPUP, createNoteFilesClient, createPaperObjectsClient, type CellResult, type MathResult, type SelectionPopupPrefs } from "@labshelf/core";
+import { DEFAULT_NOTE_POPUP, createNoteFilesClient, createPaperObjectsClient, type CellResult, type MathResult, type SelectionPopupPrefs, type VariablesResult } from "@labshelf/core";
 import { mountNoteFile, type NoteFileHandle } from "@labshelf/core/dom";
 import { createWebviewNoteViewStore, createWebviewTransport } from "../../../webview/index.js";
 import type { NotesEditorInbound, NotesEditorOutbound } from "../protocol.js";
@@ -66,6 +67,7 @@ transport.subscribe((message) => {
         cells: {
           runCell: (params, signal) => request<CellResult>({ type: "request", method: "runCell", params }, signal),
           runMath: (params) => request<MathResult>({ type: "request", method: "runMath", params }),
+          variables: (language) => request<VariablesResult>({ type: "request", method: "variables", params: { language } }),
           restart: async (language) => { await request({ type: "request", method: "restartCell", params: { language } }); },
           installPython: () => post({ type: "installPython" }),
         },

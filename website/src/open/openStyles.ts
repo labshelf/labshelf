@@ -17,6 +17,7 @@ import placeHeaderCss from "@labshelf/core/styles/place-header.css";
 import qmdDrawingCss from "@labshelf/core/styles/qmd-drawing.css";
 import qmdEditorCss from "@labshelf/core/styles/qmd-editor.css";
 import qmdNoteUiCss from "@labshelf/core/styles/qmd-note-ui.css";
+import noteToolsCss from "@labshelf/core/styles/noteTools.css";
 import sourceToolbarCss from "@labshelf/core/styles/source-editor-toolbar.css";
 import spacesCatalogCss from "@labshelf/core/styles/spaces-catalog.css";
 import spacesOverviewCss from "@labshelf/core/styles/spaces-overview.css";
@@ -28,7 +29,7 @@ import tokensCss from "@labshelf/core/styles/tokens.css";
 // Each sheet arrives with its @imports inlined (the css-text plugin in build/build.mjs).
 const SHEETS = [
   tokensCss, codeThemesCss, baseCss, toastCss, libraryUiCss, listCss, detailCss, tabsCss, sidebarCss, editorAreaCss,
-  qmdEditorCss, qmdNoteUiCss, qmdDrawingCss, figureEditorCss, allProjectsCss, pageWidgetsCss, placeHeaderCss,
+  qmdEditorCss, qmdNoteUiCss, noteToolsCss, qmdDrawingCss, figureEditorCss, allProjectsCss, pageWidgetsCss, placeHeaderCss,
   spacesCatalogCss, spacesCss, spacesOverviewCss, discussionsCss, homeCss, sourceToolbarCss, pillCss, citeDialogCss,
 ];
 

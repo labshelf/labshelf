@@ -1,0 +1,84 @@
+schema: plan/v1
+slug: note-tools
+title: Tools sidebar for notes, with Variables
+status: approved
+level: N3
+goal: "A notes file (.qmd) opened in the VS Code notes editor or the browser note tab gets a Tools sidebar beside the note, open in both modes (Advanced only changes how text shows), with five tabs: Run (run all, restart, stop, one session row per language, the list of problems), Outline (the outline with Collapse all / Expand all), Insert (the insert panel as a palette), Cell (the block at the caret: kind, label, language, last run, problem, actions) and Variables (the names, types and short values of the note's live session per language). The note bar slims to Run all, the Advanced switch, a Tools toggle and the ⋯ menu."
+decisions:
+  - id: D1
+    text: "Where: the sidebar exists where mountNoteFile mounts a note (VS Code notes editor, browser note tab, consult editable view). The reader notes tab and Spaces notes are narrow rows with their own layout: they keep the bar (Run all, Advanced, ⋯) and the Outline panel under it as today, with no Tools toggle. mountNoteBar takes an optional `tools` option; without it the bar has no Tools toggle."
+    why: "Only mountNoteFile owns a full-width surface; the reader already has its own sidebar."
+  - id: D2
+    text: "Header: in every host the bar is Run all, the Advanced switch, the Tools toggle (only with `tools`, a pressed button with glyph and word) and the ⋯ menu. The Advanced header buttons (Insert, Restart and run all, Collapse all, Expand all, Previous problem, Next problem, Outline) are removed; the ⋯ menu keeps every action. In mountNoteFile the menu's Outline item opens the sidebar on the Outline tab (checked while that tab is shown) instead of the panel under the bar."
+    why: "The header overflowed and its controls left the bar; the sidebar groups them."
+  - id: D3
+    text: "Advanced and Tools are independent: Tools opens in both modes; Advanced keeps only its meaning for how blocks show (code, gutter, current block)."
+    why: "User request."
+  - id: D4
+    text: "Layout: mountNoteFile's root becomes the bar, then a row: the items column and, when open, a resizer and the Tools column (a card beside the note card, the sourceNotesPanel precedent: default 300 px, min 220, the note keeps at least 320, double-click on the resizer resets). The column is sticky to the viewport top and scrolls on its own. Tabs use mountPageTabs (text tabs: Run, Outline, Insert, Cell, Variables)."
+    why: "Same look as the source editor's Notes panel; a reusable tabs widget exists."
+  - id: D5
+    text: "View state: NoteViewState gains `tools: boolean` (open), `toolsTab: string` (one of run, outline, insert, cell, variables; default run) and `toolsWidth: number` (0 = default). Normaliser keeps them only when valid. Saved per item key like `outline`, written and read on the first editor (the outline precedent). Never written to the .qmd."
+    why: "Device-local view state, same port as Advanced."
+  - id: D6
+    text: "Active editor: a notes file has several item editors. The sidebar acts on the editor that last held the focus (focusin on each editor root), else the first. Clicks in the sidebar never steal the editor's selection: buttons that act on the caret use mousedown preventDefault."
+    why: "The bar falls back to the first editor today; the Cell and Insert tabs need the caret's editor."
+  - id: D7
+    text: "Editor handle additions (new module qmd/dom/editorTools.ts spread into the handle, qmdEditor.ts is at its limit): currentBlock(): BlockInfo | null; onToolsChange(listener): () => void (fires, coalesced to one call per animation frame, when the caret's block, the document, a cell's run state or an output's problem class changes); problems(): ProblemEntry[]; insertItems(): InsertItem[]; blockActions(): MenuEntry[]. BlockInfo = {pos, kind: 'cell'|'heading'|'paragraph'|'list'|'equation'|'figure'|'table'|'drawing'|'output'|'other', label, language?, lastRun?: {state: CellRunState, durationMs?: number, at: number}, problem?: OutputProblem}. ProblemEntry = {pos, label, problem}. InsertItem = the insertPanel item {label, icon, hint?, disabled?, group, run()} bound to this view. blockActions = cellMenuEntries for a cell (plus Run first), Run section for a heading, [] otherwise. The caret's block is nestedFocusOf(state) ?? the selection head's top-level block, in both modes (not the is-current-block decoration, which is Advanced only)."
+    why: "The sidebar must not reach into node views; the handle is the seam all hosts already share."
+  - id: D8
+    text: "Run tab: Run all, Restart and run all, Stop (enabled while the note's runs are running); a Sessions list with one row per language used by the note's cells: language label, state (Running while a run of it is in flight; else, when the host has `variables`, Ready or Not started from the probe of D10; else no state) and Restart; a Problems list (Error / Out of date / May be out of date with glyph and word, the cell label, click reveals) across all item editors, with Previous / Next problem buttons that show their shortcut. Empty state: 'No problems'."
+    why: "Groups the run controls and the F8 problem flow."
+  - id: D9
+    text: "Outline tab: Collapse all and Expand all, then renderNoteOutline over every item editor. Insert tab: the active editor's insertItems() grouped as the insert panel groups them, click inserts at the caret. Cell tab: the active editor's currentBlock(): kind and label as a title, language, last run ('Ran 0.4 s · 2 min ago', 'Error', 'Not run'), problem with its wording, and blockActions() as buttons; with no block 'Place the caret in a block to see it here'. Param sliders stay under the cell (not repeated in the tab)."
+    why: "Reuses what exists; the param strip lives inside the cell view and duplicating it is a later step."
+  - id: D10
+    text: "Variables: ICellRunner gains optional variables(noteKey, language): Promise<VariablesResult>; VariablesResult = {state:'none'} | {state:'ok', variables: CellVariable[], truncated: boolean} | {state:'failed', error: string}; CellVariable = {name, type, summary}. It is queued on the note's (language, note) chain behind runs, checks for a live session inside the queued task and answers 'none' without spawning, never re-arms the idle timer, and uses a 20 s timeout. Drivers answer the request line {id, variables: true} with {id, variables: [...], truncated}; at most 200 entries sorted by name, type cut to 40 and summary to 80 characters; each value summarised in a try so one bad object never fails the list."
+    why: "Read-only, never starts or keeps alive a session, never delays a run."
+  - id: D11
+    text: "What is listed. Python: the scope names not starting with '_', skipping modules, functions, builtins and classes; type = type(v).__name__; summary: bool/int/float/complex/None → repr; str → repr cut; an object with a tuple `shape` → '4 × 3' for two dimensions else the tuple ('(200,)'); list/tuple/dict/set/frozenset → 'len n'; else repr cut. No numpy/pandas import. R: ls(.GlobalEnv) skipping functions; type = class(x)[1]; summary: data.frame/matrix → 'r × c'; length-1 atomic → its formatted value; other vectors and lists → 'length n'. Mathematica: Names[\"Global`*\"] with OwnValues (skip DownValues-only functions and symbols without a value); type = Head; summary: atomic → InputForm cut; List → Dimensions as '{200}' or '{4, 3}'; else Short cut. Params set by sliders are ordinary variables."
+    why: "Matches the mockup (int · 150, ndarray · (200,), DataFrame · 4 × 3) without depending on libraries."
+  - id: D12
+    text: "Hosts for Variables: VS Code desktop (CellHosts.variables over the node runner; notes editor protocol method 'variables') and the browser (helper message listVariables / variablesResult, helper PROTOCOL_VERSION bumped; when the helper is not connected the port answers 'none' without connecting). NoteFileCells gains variables?(language). Hosts without it (web VS Code, consult view, reader, Spaces) show no Variables tab and no session state."
+    why: "Only mountNoteFile hosts show the sidebar (D1)."
+  - id: D13
+    text: "Variables tab: a language picker when the note uses more than one runnable language (python, r, mathematica), a table Name / Type / Value, a Refresh button. Refresh happens when the tab shows, after any run of the note ends, after a restart, and on Refresh; only while the sidebar is open on that tab. States in words: 'Listing…', 'No running Python session. Run a cell to see its variables.', 'No variables', the error text, and 'Showing the first 200' when truncated."
+    why: "Never polls; costs nothing while hidden."
+  - id: D14
+    text: "Non-goals: dependency graph, history, data previews of a variable (rows of a DataFrame), editing variables, Variables in the reader / Spaces / library paper notes, param sliders in the Cell tab, the terminal app, i18n."
+    why: "User scope."
+  - id: D15
+    text: "Files over the 400-line limit are never raised: qmdEditor.ts (385), codeCellView.ts (395), mountNoteFile.ts (362). New code goes in qmd/dom/noteTools/ and qmd/dom/editorTools.ts. The working tree has unrelated uncommitted edits in writing/dom/sourceEditor and the vscode source editor CSS: packages never touch them."
+    why: "Lint limits and a dirty tree."
+acceptance:
+  - id: A1
+    check: "In mountNoteFile the bar has Run all, Advanced, Tools and ⋯ only; Tools opens a column beside the note with tabs Run, Outline, Insert, Cell, Variables (Variables only with a host port) in both Advanced on and off; open, tab and width survive a reopen (tests)"
+  - id: A2
+    check: "Reader notes and Spaces notes bars have Run all, Advanced and ⋯, no Tools, and the Outline panel still opens from ⋯ (tests)"
+  - id: A3
+    check: "Run tab: Run all, Restart and run all, Stop, one session row per language with Restart, and the problems of every item editor; clicking a problem reveals it (tests)"
+  - id: A4
+    check: "Insert tab inserts the chosen block at the caret of the editor that last had the focus; Cell tab follows the caret, in cells too, and its actions run on that cell (tests)"
+  - id: A5
+    check: "Variables: a live Python and R session lists its variables with type and summary as D11; with no session the answer is 'none' and no process is started; a listing waits behind a queued run; the browser helper and VS Code notes editor carry it (tests; R and Mathematica driver tests skip when the tool is missing)"
+  - id: A6
+    check: "Typecheck core, vscode and browser and the named test files pass"
+  - id: A7
+    check: "By hand (the user): VS Code notes editor and the browser note tab, light and dark, a note with Python cells: open Tools, use every tab, run a cell and see Variables update"
+sessions:
+  - id: "1"
+    file: sessions/1.yaml
+    depends_on: []
+    owns: [documents/plans/note-tools/, packages/core/src/qmd/compute/, packages/core/__tests__/qmd/compute/, packages/core/src/qmd/dom/mountNoteFile.ts, documents/contracts/qmd-items.md]
+  - id: "2"
+    file: sessions/2.yaml
+    depends_on: ["1"]
+    owns: [documents/plans/note-tools/, packages/core/src/helper/, packages/core/__tests__/helper/, packages/browser/src/helper/, packages/browser/src/libraryUi/editorArea/noteFileTab.ts, packages/browser/__tests__/, packages/vscode/src/activation/, packages/vscode/src/writing/notesEditor/, packages/vscode/__tests__/, documents/contracts/helper.md]
+  - id: "3"
+    file: sessions/3.yaml
+    depends_on: ["1"]
+    owns: [documents/plans/note-tools/, packages/core/src/qmd/dom/, packages/core/src/qmd/noteViewState.ts, packages/core/__tests__/qmd/, packages/core/src/ui/icons/, packages/core/__tests__/reader/dom/, packages/core/__tests__/spaces/dom/]
+  - id: "4"
+    file: sessions/4.yaml
+    depends_on: ["2", "3"]
+    owns: [documents/plans/note-tools/, documents/product.md, documents/ui.md, documents/code.md, packages/core/package.json, packages/browser/build/vendorReader.mjs, packages/browser/src/libraryPage/index.html, website/src/open/openStyles.ts, packages/core/src/reader/dom/styles/reader.css, packages/core/src/spaces/dom/space.css]

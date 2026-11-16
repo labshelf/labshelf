@@ -186,6 +186,7 @@ function createCellHosts(context: vscode.ExtensionContext, logger: ILogger): Cel
   return {
     runCell: createRunCellPort(runner),
     restartCell: (noteKey, language) => runner.restart(noteKey, language),
+    variables: (noteKey, language) => runner.variables?.(noteKey, language) ?? Promise.resolve({ state: "none" }),
     installPython: createInstallPython(python, logger),
   };
 }
