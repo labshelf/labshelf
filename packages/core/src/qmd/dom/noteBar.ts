@@ -154,7 +154,8 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
   const advanced = barButton("qmd-note-advanced", "code", "Advanced", "Show every cell's code and the line numbers");
   advanced.setAttribute("aria-pressed", "false");
   advanced.addEventListener("click", toggleAdvanced);
-  const more = renderElement("button", { class: "qmd-note-more", type: "button", "aria-label": "Note actions", title: "Note actions", "aria-haspopup": "menu" }, "⋯");
+  const more = renderElement("button", { class: "qmd-note-more", type: "button", "aria-label": "Note actions", title: "Note actions", "aria-haspopup": "menu" },
+    renderElement("span", { class: "qmd-note-bar-icon", html: renderIcon("more"), "aria-hidden": "true" }));
   onPress(options, more, (from) => showMenu(more, menuEntries(from), options.menuRoot ? { root: options.menuRoot } : {}));
   const tools = options.tools ? barButton("qmd-note-tools-toggle", "panel-right", "Tools", "Show or hide the note's tools") : null;
   tools?.setAttribute("aria-pressed", "false");
