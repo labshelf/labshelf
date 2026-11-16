@@ -1,9 +1,10 @@
 /** @jest-environment jsdom */
 /**
- * Tests the editor handle's tool members (plan note-tools D7, spec 3.1): onToolsChange coalesces, follows a run end and unsubscribes, and problems
- * lists the problem outputs with their cell labels.
+ * Tests the editor handle's tool members (plan note-tools D7, spec 3.1): onToolsChange coalesces, follows a run end and unsubscribes;
+ * insertCell adds a code cell after the caret or at the end, and cellMarkdown fences it safely.
  */
 import { mountQmdEditor, type QmdEditorHandle, type QmdEditorOptions } from "../../../src/qmd/dom/qmdEditor";
+import { cellMarkdown } from "../../../src/qmd/dom/editorTools";
 import { CELL_END_EVENT } from "../../../src/qmd/dom/cellRunStatus";
 import { bodyToDoc } from "../../../src/qmd/editor";
 import { deriveCodeHash, formatOutput } from "../../../src/qmd/item/cellOutput";
@@ -78,30 +79,34 @@ describe("onToolsChange", () => {
   });
 });
 
-describe("problems", () => {
-  it("3.1c lists an error output and an out-of-date output with their cell labels", async () => {
-    const body = [
-      "intro\n",
-      cellText("a", "a = 1"), await outputText("a", "a = 1", "Traceback\n", "error"),
-      cellText("b", "b = 2"), await outputText("b", "something else", "2\n"),
-      cellText("c", "c = 3"), await outputText("c", "c = 3", "3\n"),
-      "end\n",
-    ].join("\n");
-    const { handle } = setup(body);
-    await settle();
-    await settle();
-    const found = handle.problems();
-    expect(found.map(({ label, problem }) => ({ label, problem }))).toEqual([{ label: "a", problem: "error" }, { label: "b", problem: "out-of-date" }]);
-    expect(found.every((entry) => typeof entry.pos === "number")).toBe(true);
+describe("cellMarkdown", () => {
+  it("fences the code as a cell of the language, trimmed at the end", () => {
+    expect(cellMarkdown("python", "x = 1\n\n")).toBe("```{python}\nx = 1\n```\n");
   });
 
-  it("3.1c lists nothing in Source mode", async () => {
-    const body = ["intro\n", cellText("a", "a = 1"), await outputText("a", "a = 1", "Traceback\n", "error")].join("\n");
-    const { handle, root } = setup(body, { readOnly: true });
-    await settle();
-    expect(handle.problems()).toHaveLength(1);
-    const toggle = [...root.querySelectorAll("button")].find((button) => /source/i.test(button.textContent ?? ""))!;
-    toggle.click();
-    expect(handle.problems()).toEqual([]);
+  it("makes the fence longer than any run of backticks in the code", () => {
+    expect(cellMarkdown("r", "s <- \"````\"")).toBe("`````{r}\ns <- \"````\"\n`````\n");
+  });
+});
+
+describe("insertCell", () => {
+  it("adds the cell after the caret's block", () => {
+    const { handle, changes, at } = setup("First\n\nLast\n");
+    at.caretIn("First");
+    expect(handle.insertCell("python", "x = 1")).toBe(true);
+    handle.flush();
+    expect(changes.at(-1)).toMatch(/^First\n\n```\{python\}\nx = 1\n```\n\nLast/);
+  });
+
+  it("adds it at the end of the item with 'end'", () => {
+    const { handle, changes } = setup("First\n\nLast\n");
+    expect(handle.insertCell("r", "y <- 2", "end")).toBe(true);
+    handle.flush();
+    expect(changes.at(-1)).toMatch(/Last\n\n```\{r\}\ny <- 2\n```\n/);
+  });
+
+  it("refuses in a read-only editor", () => {
+    const { handle } = setup("Text\n", { readOnly: true });
+    expect(handle.insertCell("python", "x = 1")).toBe(false);
   });
 });

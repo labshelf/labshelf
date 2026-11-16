@@ -1,5 +1,5 @@
 /* The Tools column of a notes file (plan note-tools D4): a card beside the note's card, as the LaTeX editor's Notes panel beside its code. Its head is
-   that panel's head (the editor's ground, the title, a close button), then one scrolling body of sections: Sessions, Problems and Outline. */
+   that panel's head (the editor's ground, the title, a close button), then the note console, which fills the column and scrolls its own transcript. */
 .qmd-note-file-body.is-resizing-tools { cursor: col-resize; user-select: none; }
 
 .qmd-note-tools-column {
@@ -14,7 +14,7 @@
   padding: 0 var(--ls-space-3) 0 var(--ls-space-5); border-bottom: 1px solid var(--ls-border); background: var(--ls-bg);
 }
 .qmd-note-tools-title { flex: 1; min-width: 0; font-size: var(--ls-text-sm); font-weight: 600; }
-.qmd-note-tools-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--ls-space-5); display: flex; flex-direction: column; gap: var(--ls-space-6); }
+.qmd-note-tools-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
 /* The handle sits in the gap between the two cards. */
 .qmd-note-tools-resizer {
@@ -24,59 +24,94 @@
 .qmd-note-tools-resizer[hidden] { display: none; }
 .qmd-note-tools-resizer:hover, .is-resizing-tools > .qmd-note-tools-resizer { background: var(--ls-focus); }
 
-/* A section: a bold title, a count at its end, then its content. A soft rule sets each section off from the one before; the outline takes the rest. */
-.qmd-note-tools-section { display: flex; flex-direction: column; gap: var(--ls-space-3); }
-.qmd-note-tools-section + .qmd-note-tools-section { padding-top: var(--ls-space-5); border-top: 1px solid var(--ls-border-soft); }
-.qmd-note-tools-section.is-outline { flex: 1 0 auto; }
-.qmd-note-tools-section-head { display: flex; align-items: center; gap: var(--ls-space-2); min-height: var(--ls-row-h); }
-.qmd-note-tools-section-title { flex: 1; min-width: 0; margin: 0; color: var(--ls-fg); font: 600 var(--ls-text-md, var(--ls-text-sm)) / 1.3 var(--ls-font); }
-.qmd-note-tools-count:not(:empty) { padding: 0 var(--ls-space-2); border-radius: 999px; background: color-mix(in srgb, var(--ls-fg) 10%, transparent); color: var(--ls-desc); font-size: var(--ls-text-xs); font-variant-numeric: tabular-nums; }
-.qmd-note-tools-list { display: flex; flex-direction: column; }
-.qmd-note-tools-empty { margin: 0; color: var(--ls-desc); }
-.qmd-note-tools-icon { display: inline-flex; flex: none; width: 14px; height: 14px; }
-.qmd-note-tools-icon svg { width: 100%; height: 100%; }
+/* The console: the session picker over the transcript, the variables drawer, then the input pinned at the bottom. */
+.qmd-console { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+:where(.qmd-console) button { font: inherit; color: inherit; }
+.qmd-console-icon { display: inline-flex; flex: none; width: 13px; height: 13px; }
+.qmd-console-icon svg { width: 100%; height: 100%; }
+.qmd-console-muted { margin: 0; color: var(--ls-desc); }
 
-/* A box: the bordered, rounded frame of a list, on the editor's ground, rows divided by soft rules. */
-.qmd-note-tools-box { overflow: hidden; border: 1px solid var(--ls-border); border-radius: var(--ls-radius-lg, 8px); background: var(--ls-bg); }
-
-/* A session: its row (a disclosure chevron, the state's dot, the language, the state in words and an icon Restart that shows when the row is hovered
-   or focused), then its variables when unfolded. */
-.qmd-note-tools-session-item + .qmd-note-tools-session-item { border-top: 1px solid var(--ls-border-soft); }
-.qmd-note-tools-session { display: flex; align-items: center; gap: var(--ls-space-3); min-height: calc(var(--ls-row-h) + var(--ls-space-4)); padding: 0 var(--ls-space-2) 0 var(--ls-space-3); }
-.qmd-note-tools-disclosure {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; margin-right: calc(-1 * var(--ls-space-1)); padding: 0;
-  border: 0; border-radius: var(--ls-radius-sm); background: transparent; color: var(--ls-desc); cursor: pointer;
+/* The head: a segment per session (its state's dot and its name), the selected session's state, Restart and Clear. */
+.qmd-console-head { display: flex; flex-shrink: 0; align-items: center; gap: var(--ls-space-2); padding: var(--ls-space-3) var(--ls-space-3) var(--ls-space-3) var(--ls-space-4); border-bottom: 1px solid var(--ls-border-soft); }
+.qmd-console-sessions { display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.qmd-console-session {
+  display: inline-flex; flex: none; align-items: center; gap: var(--ls-space-2); height: var(--ls-row-h); padding: 0 var(--ls-space-3);
+  border: 0; border-radius: var(--ls-radius); background: transparent; color: var(--ls-desc); cursor: pointer;
 }
-.qmd-note-tools-disclosure svg { width: 12px; height: 12px; transition: transform 0.1s ease; }
-.qmd-note-tools-disclosure[aria-expanded="false"] svg { transform: rotate(-90deg); }
-.qmd-note-tools-disclosure:hover:not(.is-spacer) { color: var(--ls-fg); }
-.qmd-note-tools-disclosure.is-spacer { cursor: default; }
-.qmd-note-tools-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ls-desc); opacity: 0.6; }
-.qmd-note-tools-dot.is-ready { background: var(--ls-mark-ok, var(--ls-green)); opacity: 1; }
-.qmd-note-tools-dot.is-running { background: var(--ls-focus); opacity: 1; }
-.qmd-note-tools-session-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.qmd-note-tools-session-state { display: inline-flex; align-items: center; gap: var(--ls-space-1); color: var(--ls-desc); font-size: var(--ls-text-xs); }
-.qmd-note-tools-restart { flex: none; color: var(--ls-desc); opacity: 0; }
-.qmd-note-tools-session:is(:hover, :focus-within) > .qmd-note-tools-restart { opacity: 1; }
-.qmd-note-tools-restart:hover:not(:disabled) { color: var(--ls-fg); }
-.qmd-note-tools-restart:disabled { cursor: default; }
-.qmd-note-tools-session:is(:hover, :focus-within) > .qmd-note-tools-restart:disabled { opacity: 0.5; }
-.qmd-note-tools-disclosure:focus-visible, .qmd-note-tools-problem:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
+.qmd-console-session:hover { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
+.qmd-console-session[aria-selected="true"] { background: color-mix(in srgb, var(--ls-fg) 9%, transparent); color: var(--ls-fg); font-weight: 500; }
+.qmd-console-session:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
+.qmd-console-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ls-desc); opacity: 0.45; }
+.qmd-console-dot.is-ready { background: var(--ls-mark-ok, var(--ls-green)); opacity: 1; }
+.qmd-console-dot.is-running { background: var(--ls-focus); opacity: 1; animation: qmd-console-pulse 1.2s ease-in-out infinite; }
+@keyframes qmd-console-pulse { 50% { opacity: 0.35; } }
+.qmd-console-state { flex: none; color: var(--ls-desc); font-size: var(--ls-text-xs); white-space: nowrap; }
+.qmd-console-head .ls-icon-btn { flex: none; }
 
-/* A session's variables: a row each, the name in mono at the start and the value muted, ellipsised at the end (its full text in the row's title). */
-.qmd-note-tools-variables { display: flex; flex-direction: column; gap: var(--ls-space-1); padding: 0 var(--ls-space-3) var(--ls-space-3) calc(var(--ls-space-3) + 16px + var(--ls-space-2)); }
-.qmd-note-tools-variables-list { display: flex; flex-direction: column; }
-.qmd-note-tools-variable { display: flex; align-items: baseline; gap: var(--ls-space-3); min-height: var(--ls-row-h); padding: 0 var(--ls-space-2); border-radius: var(--ls-radius-sm); }
-.qmd-note-tools-variable:hover { background: var(--ls-list-hover); }
-.qmd-note-tools-variable-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-family: var(--ls-mono, monospace); text-overflow: ellipsis; white-space: nowrap; }
-.qmd-note-tools-variable-value { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--ls-desc); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.qmd-note-tools-variables > .qmd-note-tools-empty { font-size: var(--ls-text-xs); }
-
-/* A problem: a list row like the outline's, its badge then the cell's label. */
-.qmd-note-tools-problem {
-  display: flex; align-items: center; gap: var(--ls-space-3); width: 100%; min-height: calc(var(--ls-row-h) + var(--ls-space-2)); padding: 0 var(--ls-space-2);
-  border: 0; border-radius: var(--ls-radius); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+/* The transcript: each entry is the code on a tinted ground, then its result, then a foot with the time and the actions, shown on hover or focus. */
+.qmd-console-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ls-space-4); padding: var(--ls-space-4); }
+.qmd-console-entry { display: flex; flex-direction: column; gap: var(--ls-space-2); }
+.qmd-console-code {
+  margin: 0; padding: var(--ls-space-2) var(--ls-space-3); overflow-x: auto; border-left: 2px solid var(--ls-border); border-radius: 0 var(--ls-radius) var(--ls-radius) 0;
+  background: color-mix(in srgb, var(--ls-fg) 5%, transparent); font: var(--ls-text-sm) / 1.45 var(--ls-mono, monospace); white-space: pre-wrap; word-break: break-word;
 }
-.qmd-note-tools-problem:hover { background: var(--ls-list-hover); }
-.qmd-note-tools-problem-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qmd-note-tools-column .qmd-outline { font-size: inherit; }
+.qmd-console-entry.is-running .qmd-console-code { border-left-color: var(--ls-focus); }
+.qmd-console-entry.is-error .qmd-console-code { border-left-color: var(--ls-error, #d9534f); }
+.qmd-console-output { min-width: 0; overflow-x: auto; padding: 0 var(--ls-space-1); }
+.qmd-console-output .qmd-output-text { margin: 0; font: var(--ls-text-sm) / 1.45 var(--ls-mono, monospace); white-space: pre-wrap; word-break: break-word; }
+.qmd-console-entry.is-error .qmd-console-output .qmd-output-text { color: var(--ls-error, #d9534f); }
+.qmd-console-image { display: block; max-width: 100%; height: auto; border-radius: var(--ls-radius); background: #fff; }
+.qmd-console-entry-foot { display: flex; align-items: center; gap: var(--ls-space-2); min-height: var(--ls-row-h); }
+.qmd-console-time { display: inline-flex; flex: 1; align-items: center; gap: var(--ls-space-1); color: var(--ls-desc); font-size: var(--ls-text-xs); font-variant-numeric: tabular-nums; }
+.qmd-console-entry.is-error .qmd-console-time { color: var(--ls-error, #d9534f); }
+.qmd-console-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 0.1s; }
+.qmd-console-entry:is(:hover, :focus-within, :last-child) .qmd-console-actions { opacity: 1; }
+.qmd-console-action {
+  display: inline-flex; align-items: center; gap: var(--ls-space-1); height: calc(var(--ls-row-h) - 2px); padding: 0 var(--ls-space-2);
+  border: 0; border-radius: var(--ls-radius); background: transparent; color: var(--ls-desc); font-size: var(--ls-text-xs); cursor: pointer;
+}
+.qmd-console-action:hover { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
+.qmd-console-action:first-child:not(:only-child) { color: var(--ls-link, var(--ls-fg)); }
+.qmd-console-action.is-done { color: var(--ls-mark-ok, var(--ls-green)); }
+.qmd-console-action:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; opacity: 1; }
+.qmd-console-mark { display: flex; align-items: center; gap: var(--ls-space-3); color: var(--ls-desc); font-size: var(--ls-text-xs); }
+.qmd-console-mark::before, .qmd-console-mark::after { content: ""; flex: 1; border-top: 1px dashed var(--ls-border); }
+.qmd-console-empty { margin: auto 0; padding: var(--ls-space-4); color: var(--ls-desc); text-align: center; }
+.qmd-console-empty p { margin: 0 0 var(--ls-space-2); }
+.qmd-console-empty-title { color: var(--ls-fg); font-weight: 600; }
+
+/* The variables drawer: a head that folds it, then the variables as rows (name, type, value), at most a third of the column. */
+.qmd-console-drawer { flex-shrink: 0; display: flex; flex-direction: column; border-top: 1px solid var(--ls-border-soft); }
+.qmd-console-drawer-head {
+  display: flex; align-items: center; gap: var(--ls-space-2); height: calc(var(--ls-row-h) + var(--ls-space-2)); padding: 0 var(--ls-space-4);
+  border: 0; background: transparent; color: var(--ls-desc); font-weight: 600; text-align: left; cursor: pointer;
+}
+.qmd-console-drawer-head:hover { color: var(--ls-fg); }
+.qmd-console-chevron { display: inline-flex; width: 12px; height: 12px; transition: transform 0.1s; }
+.qmd-console-chevron svg { width: 100%; height: 100%; }
+.qmd-console-drawer-head[aria-expanded="false"] .qmd-console-chevron { transform: rotate(-90deg); }
+.qmd-console-count:not(:empty) { padding: 0 var(--ls-space-2); border-radius: 999px; background: color-mix(in srgb, var(--ls-fg) 10%, transparent); font-size: var(--ls-text-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
+.qmd-console-variables { max-height: 33vh; overflow-y: auto; padding: 0 var(--ls-space-2) var(--ls-space-3); }
+.qmd-console-variables[hidden] { display: none; }
+.qmd-console-variables > .qmd-console-muted { padding: 0 var(--ls-space-2); }
+.qmd-console-variable {
+  display: grid; grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr); align-items: baseline; gap: var(--ls-space-3); width: 100%;
+  padding: var(--ls-space-1) var(--ls-space-2); border: 0; border-radius: var(--ls-radius); background: transparent; text-align: left; cursor: pointer;
+}
+.qmd-console-variable:hover { background: var(--ls-list-hover); }
+.qmd-console-variable:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
+.qmd-console-variable-name { overflow: hidden; font-family: var(--ls-mono, monospace); text-overflow: ellipsis; white-space: nowrap; }
+.qmd-console-variable-type { color: var(--ls-desc); font-size: var(--ls-text-xs); opacity: 0.8; }
+.qmd-console-variable-value { overflow: hidden; color: var(--ls-desc); font-family: var(--ls-mono, monospace); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The input: a code box that grows with its lines, Run at its end, and the keys under it. */
+.qmd-console-compose { flex-shrink: 0; display: flex; align-items: flex-end; gap: var(--ls-space-2); margin: var(--ls-space-3) var(--ls-space-3) 0; padding: var(--ls-space-2);
+  border: 1px solid var(--ls-border); border-radius: var(--ls-radius-lg, 8px); background: var(--ls-bg); }
+.qmd-console-compose:focus-within { border-color: var(--ls-focus); }
+.qmd-console-input {
+  flex: 1; min-width: 0; min-height: var(--ls-row-h); max-height: 40vh; margin: 0; padding: var(--ls-space-1) var(--ls-space-2); resize: none; overflow-y: auto;
+  border: 0; outline: none; background: transparent; color: var(--ls-fg); font: var(--ls-text-sm) / 1.45 var(--ls-mono, monospace);
+}
+.qmd-console-input::placeholder { color: var(--ls-desc); opacity: 0.7; }
+.qmd-console-run { flex: none; color: var(--ls-link, var(--ls-fg)); }
+.qmd-console-hint { flex-shrink: 0; padding: var(--ls-space-2) var(--ls-space-4) var(--ls-space-3); color: var(--ls-desc); font-size: var(--ls-text-xs); text-align: right; opacity: 0.8; }

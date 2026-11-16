@@ -1,46 +1,34 @@
-// The editor handle's tool members (plan note-tools D7): the note's problems, a coalesced change signal and the Tools column's saved state, so a sidebar
-// reads the editor without reaching into its node views.
+// The editor handle's tool members (plan note-tools D7): a coalesced change signal, the console column's saved state and adding a code cell at the
+// caret, so the column follows and edits the editor without reaching into its node views.
+import { Selection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import type { Node as ProseNode } from "prosemirror-model";
 import { CELL_END_EVENT } from "./cellRunStatus.js";
-import { positionLabel } from "./cellLine.js";
 import { watchCurrentBlock } from "./currentBlock.js";
 import { setToolsStateOf, toolsStateOf } from "./foldPlugin.js";
 import type { NoteToolsState } from "../noteViewState.js";
-import { readCellLabel } from "./outputView.js";
 import { OUTLINE_CHANGE_EVENT } from "./noteOutline.js";
-import { outputProblem, type OutputProblem } from "./problemNav.js";
-import { cellGroup } from "./qmdBlocks.js";
-
-/** A top-level output with a problem, labelled with its cell's label. */
-export interface ProblemEntry { pos: number; label: string; problem: OutputProblem }
+import { insertBlocksAfterCaret, markdownBlocks } from "./insertBlock.js";
 
 export interface EditorTools {
   /** Calls `listener` at most once per animation frame after the caret's block, the document, a cell's run end or an output's problem class changes; @returns what unsubscribes. */
   onToolsChange(listener: () => void): () => void;
-  /** The problem outputs in document order; [] in Source mode. */
-  problems(): ProblemEntry[];
   /** The item's Tools column (open, width), saved through `viewState` like the folds (plan note-tools D5). */
   toolsState(): NoteToolsState;
   setToolsState(state: NoteToolsState): void;
+  /** Adds a `language` code cell holding `code` after the caret's block (in place of an empty paragraph), or with `at` 'end' at the end of the item,
+   * and scrolls to it; false in Source mode, read-only, or where it cannot go. */
+  insertCell(language: string, code: string, at?: "caret" | "end"): boolean;
+}
+
+/** The fenced code cell of `code`, its fence one backtick longer than the longest run of backticks inside, so the code never closes it. */
+export function cellMarkdown(language: string, code: string): string {
+  const longest = Math.max(0, ...[...code.matchAll(/`+/g)].map((match) => match[0].length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}{${language}}\n${code.replace(/\s+$/, "")}\n${fence}\n`;
 }
 
 /** What the tool members read of the editor's session. */
 export interface ToolsSession { readonly view: EditorView; readonly mode: "visual" | "source"; readonly destroyed: boolean }
-
-/** A cell's label, else its `cell-<n>` address. */
-function cellLabelAt(view: EditorView, node: ProseNode, pos: number): string {
-  return readCellLabel(node.attrs.options as string) || positionLabel(view, pos);
-}
-
-/** The label of the cell that owns the output at `pos`, else the output's own cell attribute, else 'Output'. */
-function ownerLabel(view: EditorView, pos: number): string {
-  const { doc } = view.state;
-  const from = cellGroup(doc, pos).from;
-  const owner = doc.nodeAt(from);
-  if (owner?.type.name === "code_cell") return cellLabelAt(view, owner, from);
-  return (doc.nodeAt(pos)?.attrs.cell as string | undefined) || "Output";
-}
 
 const isVisual = (session: ToolsSession): boolean => !session.destroyed && session.mode === "visual";
 
@@ -71,16 +59,12 @@ export function toolMembers(session: ToolsSession, root: HTMLElement): EditorToo
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    problems() {
-      if (!isVisual(session)) return [];
-      const found: ProblemEntry[] = [];
-      view.state.doc.forEach((_node, pos) => {
-        const problem = outputProblem(view, pos);
-        if (problem) found.push({ pos, label: ownerLabel(view, pos), problem });
-      });
-      return found;
-    },
     toolsState: () => toolsStateOf(view),
     setToolsState(state) { if (!session.destroyed) setToolsStateOf(view, state); },
+    insertCell(language, code, at = "caret") {
+      if (!isVisual(session) || !view.editable) return false;
+      if (at === "end") view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+      return insertBlocksAfterCaret(markdownBlocks(cellMarkdown(language, code)))(view.state, view.dispatch.bind(view));
+    },
   };
 }

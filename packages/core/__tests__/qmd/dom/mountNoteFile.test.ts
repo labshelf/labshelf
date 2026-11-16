@@ -105,7 +105,7 @@ describe("the Tools column of a notes file", () => {
 
   it("has a bar of Run all, Advanced, Tools and ⋯ in the note's card over its items, and the column beside the card", () => {
     const { host } = mount(FILE);
-    expect(barButtons(host)).toEqual(["Run all", "Advanced", "Tools", "Note actions"]);
+    expect(barButtons(host)).toEqual(["Run all", "Advanced", "Console", "Note actions"]);
     expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-main > .qmd-note-file-bar .qmd-note-bar.is-compact")).not.toBeNull();
     expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-main > .qmd-note-file-scroll > .qmd-note-file-items")).not.toBeNull();
     expect(column(host).hidden).toBe(true);
@@ -137,15 +137,14 @@ describe("the Tools column of a notes file", () => {
     const store = new Map<string, unknown>();
     const viewState = { load: (key: string) => store.get(key), save: (key: string, state: unknown) => { store.set(key, state); } };
     const first = mount(FILE, { viewState });
-    first.host.querySelector<HTMLButtonElement>(".qmd-note-more")!.click();
-    [...document.querySelectorAll<HTMLButtonElement>(".ls-menu-item")].find((entry) => entry.textContent!.includes("Outline"))!.click();
+    first.host.querySelector<HTMLButtonElement>(".qmd-note-tools-toggle")!.click();
     jest.runOnlyPendingTimers();
     expect(store.get(`paper:p1\n${ID_A}`)).toMatchObject({ tools: true, toolsWidth: 0 });
     first.handle.destroy();
     const again = mount(FILE, { viewState });
     expect(column(again.host).hidden).toBe(false);
     expect(column(again.host).querySelector('[role="tab"]')).toBeNull();
-    expect(column(again.host).textContent).toContain("Outline");
+    expect(column(again.host).querySelector(".qmd-console")).not.toBeNull();
   });
 
   it("removes the column with the rest on destroy", () => {
