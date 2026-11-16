@@ -1,5 +1,6 @@
 /* Styles the reader chrome on the --ls-* tokens, which tokens.css defines with the reader themes.
    Loaded after pdf.js' pdf_viewer.css so these rules win. */
+@import "./buttons.css";
 @import "./citation-card.css";
 @import "./floating-notes.css";
 @import "./notes.css";
@@ -76,18 +77,8 @@ button { font: inherit; color: inherit; }
 }
 .rd-resizing, .rd-resizing * { cursor: col-resize !important; user-select: none !important; }
 
-/* ── Buttons ────────────────────────────────────────────────── */
-.rd-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 5px;
-  background: none; color: var(--ls-reader-fg); cursor: pointer;
-}
-.rd-btn-sm { width: 24px; height: 24px; }
-.rd-btn svg, .rd-tab svg { width: 16px; height: 16px; }
-.rd-btn-sm svg { width: 14px; height: 14px; }
-.rd-btn:hover:not(:disabled) { background: var(--ls-reader-hover); }
-.rd-btn:active:not(:disabled), .rd-btn[aria-pressed="true"], .rd-btn[aria-expanded="true"] { background: var(--ls-reader-active); }
-.rd-btn:disabled { opacity: .35; cursor: default; }
+/* ── Buttons ──────────────────────────────────────────────────
+   .rd-btn itself is in buttons.css, imported above. */
 .rd-btn:focus-visible, .rd-toggle:focus-visible, .rd-tab:focus-visible, .rd-menu-item:focus-visible,
 .rd-zoom-label:focus-visible, .rd-color-btn:focus-visible,
 .rd-ann-item:focus-visible, .rd-outline-item:focus-visible, .rd-thumb:focus-visible {

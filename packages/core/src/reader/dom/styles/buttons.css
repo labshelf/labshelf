@@ -1,0 +1,12 @@
+/* The reader's icon buttons, shared with the source editor's Notes panel, which shows the reader's notes list. */
+.rd-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 5px;
+  background: none; color: var(--ls-reader-fg); cursor: pointer;
+}
+.rd-btn-sm { width: 24px; height: 24px; }
+.rd-btn svg, .rd-tab svg { width: 16px; height: 16px; }
+.rd-btn-sm svg { width: 14px; height: 14px; }
+.rd-btn:hover:not(:disabled) { background: var(--ls-reader-hover); }
+.rd-btn:active:not(:disabled), .rd-btn[aria-pressed="true"], .rd-btn[aria-expanded="true"] { background: var(--ls-reader-active); }
+.rd-btn:disabled { opacity: .35; cursor: default; }

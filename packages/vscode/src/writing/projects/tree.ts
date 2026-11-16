@@ -1,7 +1,7 @@
 // The Files view of the open project (rows marking its talks and posters, watcher, commands) and the registration of the project's views: Figures, Files, Outline and Checklist.
 import * as vscode from "vscode";
 
-import { createDebouncer, createDeckShortcutRows, createProjectFileRow, formatError, isDeckFileCandidate, readFilesRowPath, listProjectDeckFiles, listVisibleEntries, type DeckKind, type ILogger, type LibraryFileSystem, type PaperRecord, type ProjectNotesStore, type ReadingStatus } from "@labshelf/core";
+import { createDebouncer, createDeckShortcutRows, createProjectFileRow, formatError, isDeckFileCandidate, isNotedSource, readFilesRowPath, sourceNotePath, sourceOfNotePath, listProjectDeckFiles, listVisibleEntries, type DeckKind, type ILogger, type LibraryFileSystem, type PaperRecord, type ProjectNotesStore, type ReadingStatus } from "@labshelf/core";
 import type { ArcIcon } from "../../ui/index.js";
 import type { ActiveSource } from "../activeSource.js";
 import type { BuildOutcomes } from "../build/index.js";
@@ -23,6 +23,10 @@ export interface ProjectFileNode {
   uri: vscode.Uri;
   type: vscode.FileType;
   shortcut?: { label: string; description: string; kind: DeckKind };
+  /** The note file of a LaTeX or Typst source that has one: the source's row folds open on it. */
+  notes?: vscode.Uri;
+  /** Marks the note file shown inside its source's row. */
+  sourceNote?: boolean;
 }
 
 const DECK_EDITOR_VIEW_TYPE = "labshelf.deckEditor";
@@ -67,7 +71,9 @@ export class ProjectFilesProvider implements vscode.TreeDataProvider<ProjectFile
   async getChildren(parent?: ProjectFileNode): Promise<ProjectFileNode[]> {
     const project = this.deps.session.project;
     if (!project) { return []; }
-    const folder = parent?.uri ?? createProjectFolderUri(project);
+    if (parent?.notes) { return [{ uri: parent.notes, type: vscode.FileType.File, sourceNote: true }]; }
+    const root = createProjectFolderUri(project);
+    const folder = parent?.uri ?? root;
     if (!parent) { this.decks = await this.readDecks(project); }
     // The talks and posters come first as one-click rows, then the folder tree marking the same files.
     const shortcuts: ProjectFileNode[] = parent ? [] : createDeckShortcutRows(this.decks).map((row) => ({
@@ -76,12 +82,49 @@ export class ProjectFilesProvider implements vscode.TreeDataProvider<ProjectFile
     }));
     try {
       const entries = await vscode.workspace.fs.readDirectory(folder);
-      return [...shortcuts, ...listVisibleEntries(entries.map(([name, type]) => ({ name, type, folder: isFolder(type) })))
-        .map(({ name, type }) => ({ uri: vscode.Uri.joinPath(folder, name), type }))];
+      const nodes = listVisibleEntries(entries.map(([name, type]) => ({ name, type, folder: isFolder(type) })))
+        .map(({ name, type }): ProjectFileNode => ({ uri: vscode.Uri.joinPath(folder, name), type }));
+      return [...shortcuts, ...await this.placeSourceNotes(root, nodes)];
     } catch (error) {
       await this.deps.logger.error("writing/tree", error, { action: "read-folder", uri: folder.fsPath });
       return [];
     }
+  }
+
+  /**
+   * A source with a note file gets it as its child, and that note file leaves `notes/`, as does a folder of `notes/` left with nothing else.
+   * CONTRACT: documents/contracts/qmd-items.md#source-notes
+   */
+  private async placeSourceNotes(root: vscode.Uri, nodes: ProjectFileNode[]): Promise<ProjectFileNode[]> {
+    const placed: ProjectFileNode[] = [];
+    for (const node of nodes) {
+      const path = relativePath(root, node.uri);
+      if (isFolder(node.type)) {
+        if (!(path === "notes" || path.startsWith("notes/")) || await this.holdsOwnNotes(root, node.uri)) placed.push(node);
+        continue;
+      }
+      const source = sourceOfNotePath(path);
+      if (source !== undefined && await exists(vscode.Uri.joinPath(root, ...source.split("/")))) continue;
+      if (isNotedSource(path)) {
+        const notes = vscode.Uri.joinPath(root, ...sourceNotePath(path).split("/"));
+        placed.push(await exists(notes) ? { ...node, notes } : node);
+        continue;
+      }
+      placed.push(node);
+    }
+    return placed;
+  }
+
+  /** Whether a folder of `notes/` holds a file other than the note file of an existing source. */
+  private async holdsOwnNotes(root: vscode.Uri, folder: vscode.Uri): Promise<boolean> {
+    const entries = await Promise.resolve(vscode.workspace.fs.readDirectory(folder)).catch((): [string, vscode.FileType][] => []);
+    for (const [name, type] of entries) {
+      const uri = vscode.Uri.joinPath(folder, name);
+      if (isFolder(type)) { if (await this.holdsOwnNotes(root, uri)) return true; continue; }
+      const source = sourceOfNotePath(relativePath(root, uri));
+      if (source === undefined || !(await exists(vscode.Uri.joinPath(root, ...source.split("/"))))) return true;
+    }
+    return false;
   }
 
   private async readDecks(project: ReadyProject): Promise<ReadonlyMap<string, DeckKind>> {
@@ -95,11 +138,13 @@ export class ProjectFilesProvider implements vscode.TreeDataProvider<ProjectFile
 
   getTreeItem(node: ProjectFileNode): vscode.TreeItem {
     if (node.shortcut) { return shortcutItem(node.uri, node.shortcut); }
+    if (node.sourceNote) { return sourceNoteItem(node.uri); }
     const project = this.deps.session.project;
     const folder = isFolder(node.type);
     const path = project ? relativePath(createProjectFolderUri(project), node.uri) : node.uri.path;
     const { kind, node: row } = createProjectFileRow(path, folder, { format: project?.settings.format, main: project?.main, decks: this.decks });
-    const item = new vscode.TreeItem(row.label, folder ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+    // A source with notes folds like a folder, but a click on its row still opens it; only the arrow folds.
+    const item = new vscode.TreeItem(row.label, folder || node.notes ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
     item.resourceUri = node.uri;
     item.id = node.uri.toString();
     item.contextValue = { folder: "labshelfProjectFolder", file: "labshelfProjectFile", source: "labshelfProjectSource" }[kind];
@@ -113,6 +158,18 @@ export class ProjectFilesProvider implements vscode.TreeDataProvider<ProjectFile
     disposeAll(this.subscriptions);
     this.changeEmitter.dispose();
   }
+}
+
+/** The note file inside its source's row, opened in the notes editor like any project note. */
+function sourceNoteItem(uri: vscode.Uri): vscode.TreeItem {
+  const item = new vscode.TreeItem("Notes", vscode.TreeItemCollapsibleState.None);
+  item.id = `notes:${uri.toString()}`;
+  item.resourceUri = uri;
+  item.tooltip = uri.fsPath;
+  item.iconPath = new vscode.ThemeIcon("note");
+  item.contextValue = "labshelfProjectFile";
+  item.command = { command: "vscode.open", title: "Open Notes", arguments: [uri] };
+  return item;
 }
 
 /** A talk's or poster's one-click row: an HTML deck opens in the deck editor, a LaTeX or Typst one in its editor. */

@@ -1,6 +1,6 @@
 // Builds the sidebar snapshot of an open project: its files, outline and checklist trees, and the talks and posters it marks.
 import {
-  buildChecklist, deriveChecklistSidebarNodes, deriveCitationSections, deriveNestedHeadings, findOutlineHeadings, posixPathOps, createDeckShortcutRows, listProjectDeckFiles, listProjectFileTree, readChecklistSignals, createSectionPlacer, createLibraryCodeSource,
+  buildChecklist, deriveChecklistSidebarNodes, deriveCitationSections, deriveNestedHeadings, findOutlineHeadings, nestSourceNotes, posixPathOps, createDeckShortcutRows, listProjectDeckFiles, listProjectFileTree, readChecklistSignals, createSectionPlacer, createLibraryCodeSource,
   type ChecklistGrouping, type DeckKind, type HeadingNode, type NoteTask, type ProjectNotesStore, type ILogger, type LibraryFileSystem, type OutlineHeading, type ProjectEntry, type ProjectReadContext,
   type SidebarOpenProject, type SidebarProjectTree, type SidebarTreeNode,
 } from "@labshelf/core";
@@ -71,7 +71,7 @@ export function createOpenProjectSnapshot({ fs, logger, notes }: OpenProjectSnap
       guard("files", entry, async () => {
         // The talks and posters come first as one-click rows, then the folder tree marking the same files.
         const decks = await readDeckKinds(context, entry, logger);
-        return [...createDeckShortcutRows(decks), ...(await listProjectFileTree(context, entry, entry.folder, "", decks))];
+        return [...createDeckShortcutRows(decks), ...nestSourceNotes(await listProjectFileTree(context, entry, entry.folder, "", decks))];
       }),
       guard("outline", entry, () => readOutline(context, entry)),
       guard("checklist", entry, () => checklistNodes(context, entry, grouping, notes)),

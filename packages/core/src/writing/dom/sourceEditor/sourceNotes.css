@@ -1,0 +1,20 @@
+/* The source editor's Notes panel: the reader's notes list in a drawer over the code's left side, or over the whole editor when filled. */
+@import "../../../reader/dom/styles/buttons.css";
+@import "../../../reader/dom/styles/notes.css";
+
+.ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; width: min(380px, 100%); min-width: 0; background: var(--ls-reader-surface); color: var(--ls-reader-fg); border-right: 1px solid var(--ls-reader-border); box-shadow: var(--ls-shadow-md, 0 4px 16px rgb(0 0 0 / .18)); }
+.ls-source-notes[hidden] { display: none; }
+.ls-source-notes.is-full { width: 100%; border-right: 0; box-shadow: none; }
+.ls-source-notes-head { display: flex; align-items: center; gap: var(--ls-space-2); flex-shrink: 0; padding: var(--ls-space-2) var(--ls-space-3) var(--ls-space-2) var(--ls-space-5); border-bottom: 1px solid var(--ls-reader-border); }
+.ls-source-notes-title { flex: 1; min-width: 0; font-size: var(--ls-text-sm); font-weight: 600; }
+.ls-source-notes .rd-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
+.ls-source-notes .rd-panel[hidden] { display: none; }
+.ls-source-notes .rd-empty { padding: 14px 12px; font-size: 12px; line-height: 1.45; color: var(--ls-reader-desc); }
+.ls-source-notes .rd-notes-editor-pane { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.ls-source-notes .rd-notes-editor-pane[hidden] { display: none; }
+.ls-source-notes .rd-note-editor { flex: 1; min-height: 0; overflow: auto; }
+.ls-source-notes.is-full .rd-note-editor > * { max-width: 860px; margin-inline: auto; }
+
+/* The file in view leads the list and its header is marked, so the other files' notes read as the rest of the project. */
+.rd-notes-group-current { color: var(--ls-reader-fg); }
+.rd-notes-group-current::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: var(--ls-space-2); border-radius: 50%; background: var(--ls-accent, var(--ls-focus)); vertical-align: middle; }

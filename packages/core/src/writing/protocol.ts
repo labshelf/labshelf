@@ -58,6 +58,8 @@ type SourceEditorRequestMethod =
   | "dictionaryList" | "dictionaryRead" | "dictionaryInstall" | "userWords" | "addUserWord" | "disableSpelling" | "setSpelling"
   // setTyping ({ typing }): the typing helpers' switches, stored in the library's editor-prefs.json for both apps.
   | "setTyping"
+  // The Notes panel: every note file of the project with its text, and item writes to one of them (a path under notes/ ending in .qmd).
+  | "sourceNotesList" | "sourceNotesAdd" | "sourceNotesEdit" | "sourceNotesRemove"
   // setSelectionPopup ({ selectionPopup }): the selection popup's settings, stored in the library's editor-prefs.json for both apps.
   | "setSelectionPopup"
   // Cite from Library and the cite hover: the pdf.js assets (the talk and poster workspace's too), a paper's PDF as base64,
@@ -254,6 +256,11 @@ function parseWireImage(value: unknown): { name: string; base64: string } | unde
 }
 
 /** A file path with an optional line, as the requests that open a file take. */
+/** A project note file the Notes panel may write: under notes/, ending in .qmd, with no `..` or empty segment, so it never leaves the folder. */
+function isNoteFilePath(path: unknown): path is string {
+  return isString(path) && path.startsWith("notes/") && path.endsWith(".qmd") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+}
+
 function parsePathAtLine(p: unknown): Record<string, unknown> | undefined {
   if (!isRecord(p) || !isString(p.path)) { return undefined; }
   if (p.line === undefined) { return { path: p.path }; }
@@ -298,6 +305,10 @@ const PARAMS: Record<SourceEditorRequestMethod, Parse<Record<string, unknown>>> 
   readCodeFile: (p) => isRecord(p) && isString(p.path) ? { path: p.path } : undefined,
   openCodeFile: parsePathAtLine,
   browseCodeFile: (p) => isRecord(p) ? {} : undefined,
+  sourceNotesList: (p) => isRecord(p) ? {} : undefined,
+  sourceNotesAdd: (p) => isRecord(p) && isNoteFilePath(p.path) && isString(p.body) ? { path: p.path, body: p.body } : undefined,
+  sourceNotesEdit: (p) => isRecord(p) && isNoteFilePath(p.path) && isString(p.id) && isString(p.body) ? { path: p.path, id: p.id, body: p.body } : undefined,
+  sourceNotesRemove: (p) => isRecord(p) && isNoteFilePath(p.path) && isString(p.id) ? { path: p.path, id: p.id } : undefined,
   dictionaryList: (p) => isRecord(p) ? {} : undefined,
   dictionaryRead: (p) => isRecord(p) && isString(p.tag) ? { tag: p.tag } : undefined,
   dictionaryInstall: (p) => isRecord(p) && isString(p.tag) ? { tag: p.tag } : undefined,
