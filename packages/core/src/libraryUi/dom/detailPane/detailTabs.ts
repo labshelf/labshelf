@@ -1,17 +1,20 @@
 /**
  * Renders the detail tabs: the tab bar, the paper tab bar with its counts, and the body of each tab (Details, Annotations,
- * Notes, Related) with the annotation and paper-line pieces other views reuse. Notes only lists the paper's notes; they open in the notes editor.
+ * Used in, Related) with the annotation and paper-line pieces other views reuse. Annotations also lists the paper's notes;
+ * they open in the notes editor.
  */
 import { deriveRelatedGroups } from "../../listModel.js";
 import { describeTextLayer } from "../../folderModel.js";
 import type { DetailsTab } from "../../store/index.js";
 import { countPaperUses, type NoteUse, type PaperNoteView, type SpaceUse } from "../../protocol/index.js";
-import { type PaneState, type PaperView, renderIconButton, renderLoading, renderMuted, renderSection, copyBtn, renderField } from "./paneState.js";
+import { type PaneState, type PaperView, renderIconButton, renderLoading, renderMuted, renderSection, renderField } from "./paneState.js";
 import { formatRelativeTime, formatDateTime, formatShortDate } from "../../../time/index.js";
 import { ANNOTATION_COLORS, type Annotation, type PaperRecord } from "../../../model/index.js";
 import { compareAnnotations } from "../../../reader/index.js";
 import { escapeHtml, renderIcon } from "../../../ui/index.js";
-import { PDF_FILE, formatBytes, formatAuthors, STATUS_LABEL } from "../../../library/index.js";
+import { formatAuthors, STATUS_LABEL } from "../../../library/index.js";
+import { renderAttachmentsSectionHtml } from "./attachments.js";
+import { canEditFields, renderAbstractEditorHtml, renderRecordSectionsHtml } from "./fieldEditor.js";
 import type { Backlink } from "../../../writing/index.js";
 
 export interface TabSpec {
@@ -31,15 +34,15 @@ export function renderTabBarHtml(tabs: readonly TabSpec[], active: string): stri
 export function renderPaperTabBarHtml(pane: PaneState, v: PaperView): string {
   const annotations = v.details?.annotations.length ?? v.stats?.annotations ?? 0;
   const related = deriveRelatedGroups(v.p, v.library, v.similar ?? []).total;
-  const notes = (v.details?.notes ?? []).filter((n) => n.body.trim()).length;
+  // The tab holds both the PDF's annotations and the paper's notes, so its count is theirs together.
+  const marks = annotations + noteItems(v).length;
   const usedIn = v.details?.usedIn;
   const uses = usedIn ? countPaperUses(usedIn) : 0;
   // A host that does not report uses gets no Used in tab, unless it is the open one (a saved choice), which then says so.
   const showUses = !v.details || usedIn !== undefined || pane.tab === "usedIn";
   const tabs: (TabSpec & { id: DetailsTab })[] = [
     { id: "details", label: "Details" },
-    { id: "annotations", label: "Annotations", ...(annotations ? { badge: String(annotations) } : {}) },
-    { id: "notes", label: "Notes", ...(notes ? { badge: String(notes) } : {}) },
+    { id: "annotations", label: "Annotations", ...(marks ? { badge: String(marks) } : {}) },
     ...(showUses ? [{ id: "usedIn" as const, label: "Used in", ...(uses ? { badge: String(uses) } : {}) }] : []),
     { id: "related", label: "Related", ...(related ? { badge: String(related) } : {}) },
   ];
@@ -78,9 +81,10 @@ export function renderAnnotationListHtml(pane: PaneState, all: readonly Annotati
   return html;
 }
 
-function emptyTab(v: PaperView): string {
-  return `<div class="tab-empty">${renderIcon("highlighter")}<div>No annotations yet.</div><div class="muted-text">Highlights and notes you make in the reader appear here, by page.</div>` +
-    (v.p.hasPdf ? `<button class="ls-btn ls-btn-primary" type="button" data-action="open">${renderIcon("book-open")}<span>Open PDF</span></button>` : "") + `</div>`;
+// One line inside its section, as the Notes section under it may still have content.
+function emptyHighlights(v: PaperView): string {
+  return `<div class="ann-empty"><span class="muted-text">No highlights yet. Highlights and notes you make in the reader appear here, by page.</span>` +
+    (v.p.hasPdf ? `<button class="link-btn" type="button" data-action="open">${renderIcon("book-open")}<span>Open PDF</span></button>` : "") + `</div>`;
 }
 
 function toolbar(pane: PaneState, all: readonly Annotation[]): string {
@@ -94,11 +98,23 @@ function toolbar(pane: PaneState, all: readonly Annotation[]): string {
     renderIconButton("exportAnnotations", "download", "Export to a Markdown file…") + `</div>`;
 }
 
+function highlightsBody(pane: PaneState, v: PaperView, all: readonly Annotation[]): string {
+  if (!all.length) return emptyHighlights(v);
+  return toolbar(pane, all) + `<div class="ann-list">${renderAnnotationListHtml(pane, all)}</div>`;
+}
+
+const noteItems = (v: PaperView): PaperNoteView[] => (v.details?.notes ?? []).filter((n) => n.body.trim());
+
+/**
+ * The Annotations tab: what the reader marked in the PDF (sticky notes among them) under Highlights, and the paper's own
+ * notes under Notes. The two are sections rather than tabs so both show at once and each folds on its own.
+ */
 export function renderAnnotationsTabHtml(pane: PaneState, v: PaperView): string {
   if (!v.details) return renderLoading("Loading annotations…");
   const all = v.details.annotations;
-  if (!all.length) return emptyTab(v);
-  return toolbar(pane, all) + `<div class="ann-list">${renderAnnotationListHtml(pane, all)}</div>`;
+  const notes = noteItems(v);
+  return renderSection("annHighlights", "Highlights", highlightsBody(pane, v, all), pane.collapsed, { count: all.length }) +
+    renderSection("annNotes", "Notes", notesBody(pane, v, notes), pane.collapsed, { count: notes.length });
 }
 
 // A note's first line is its title (a heading loses its #s), and the rest, flattened, its excerpt.
@@ -117,33 +133,17 @@ function renderNoteRow(item: PaperNoteView, id: string): string {
     (excerpt ? `<span class="note-row-excerpt">${escapeHtml(excerpt)}</span>` : "") + `</button>`;
 }
 
-export function renderNotesTabHtml(pane: PaneState, v: PaperView): string {
-  if (!v.details) return renderLoading("Loading notes…");
-  const items = (v.details.notes ?? []).filter((n) => n.body.trim());
-  const pdfNotes = v.details.annotations.filter((a) => a.type !== "highlight");
-  const canAdd = !pane.ctx.readOnly && !!v.details.notes;
+// The PDF's sticky notes are not repeated here: Highlights already lists them by page.
+function notesBody(pane: PaneState, v: PaperView, items: readonly PaperNoteView[]): string {
+  const canAdd = !pane.ctx.readOnly && !!v.details?.notes;
   const add = canAdd ? `<button class="link-btn note-new" type="button" data-action="openNotes" data-id="${escapeHtml(v.p.id)}">${renderIcon("plus")}<span>New note</span></button>` : "";
-  if (!items.length && !pdfNotes.length) return add ? `<div class="notes-tab">${add}</div>` : renderMuted("No notes.");
-  return `<div class="notes-tab">${items.map((n) => renderNoteRow(n, v.p.id)).join("")}${add}</div>` +
-    (pdfNotes.length ? renderSection("pdfnotes", "Notes in the PDF", pdfNotes.map(renderAnnotationCard).join(""), pane.collapsed, { count: pdfNotes.length }) : "");
+  if (!items.length && !add) return renderMuted("No notes.");
+  return `<div class="notes-tab">${items.map((n) => renderNoteRow(n, v.p.id)).join("")}${add}</div>`;
 }
 
-function pdfLine(pane: PaneState, v: PaperView): string {
-  const caps = pane.ctx.caps;
-  const pdf = v.details?.pdf;
-  if (v.details && !pdf) return `<span class="muted-text">Not on this device yet</span>`;
-  const link = `<button class="link-btn" type="button" data-action="open" title="${escapeHtml(pdf?.relPath ?? PDF_FILE)}">${PDF_FILE}</button>`;
-  const size = pdf ? `<span class="muted-text">${formatBytes(pdf.size)}</span>` : `<span class="muted-text">…</span>`;
-  return `<span class="kv-line">${link}${size}` +
-    (caps.openExternal ? renderIconButton("openExternal", "external", "Open in the default PDF app") : "") +
-    (caps.reveal ? renderIconButton("reveal", "folder", pane.ctx.labels.revealPaper ?? "Reveal folder") : "") + `</span>`;
-}
-
-// The PDF and its text layer; without a PDF the head already offers Find PDF and Attach PDF.
-function fileFields(pane: PaneState, v: PaperView): string {
-  if (!v.p.hasPdf) return renderField("PDF", `<span class="muted-text">Not attached</span>`);
-  return renderField("PDF", pdfLine(pane, v)) +
-    (pane.ctx.caps.textLayer ? renderField("Text", `<span class="tl-field">${escapeHtml(describeTextLayer(v.p, v.job))}</span>`) : "");
+// The PDF's text layer; the PDF itself is a row of Attachments.
+function textField(pane: PaneState, v: PaperView): string {
+  return v.p.hasPdf && pane.ctx.caps.textLayer ? renderField("Text", `<span class="tl-field">${escapeHtml(describeTextLayer(v.p, v.job))}</span>`) : "";
 }
 
 function projectUseRow(link: Backlink): string {
@@ -202,12 +202,19 @@ export function renderUsedInTabHtml(pane: PaneState, v: PaperView): string {
 const ABSTRACT_CLAMP_AT = 300;
 
 // The keywords close the abstract as chips: they describe the same text and are too short for a section of their own.
+// An editable abstract is clicked (or Enter on it) to edit, as the record's fields are.
 function abstractBody(pane: PaneState, v: PaperView): string {
   const summary = v.p.summary;
   const keywords = v.p.keywords?.length ? keywordsBody(v.p.keywords) : "";
-  if (!summary) return renderMuted(pane.ctx.caps.fetchMetadata ? "No abstract. Fetch Metadata Online in the paper menu can often find one." : "No abstract.") + keywords;
+  const editor = renderAbstractEditorHtml(pane);
+  if (editor) return editor + keywords;
+  const edit = canEditFields(pane) ? ` data-action="editField" data-field="summary" role="button" tabindex="0" title="Edit the abstract"` : "";
+  if (!summary) {
+    const hint = pane.ctx.caps.fetchMetadata ? "No abstract. Fetch Metadata Online in the paper menu can often find one." : "No abstract.";
+    return (edit ? `<div class="muted-note kv-editable"${edit}>${escapeHtml(hint)} Click to add one.</div>` : renderMuted(hint)) + keywords;
+  }
   const long = summary.length > ABSTRACT_CLAMP_AT;
-  return `<div class="detail-abstract${long && !pane.abstractOpen ? " clamped" : ""}">${escapeHtml(summary)}</div>` +
+  return `<div class="detail-abstract${long && !pane.abstractOpen ? " clamped" : ""}${edit ? " kv-editable" : ""}"${edit}>${escapeHtml(summary)}</div>` +
     (long ? `<div class="abstract-actions"><button class="link-btn more-link" type="button" data-action="toggleAbstract">${pane.abstractOpen ? "Show less" : "Show more"}</button></div>` : "") + keywords;
 }
 
@@ -216,28 +223,11 @@ function keywordsBody(keywords: readonly string[]): string {
     `<button class="kw" type="button" data-action="searchKeyword" data-keyword="${escapeHtml(k)}" title="Find papers with this keyword">${escapeHtml(k)}</button>`).join("")}</div>`;
 }
 
-function linkLine(href: string, text: string, cls: string, label: string, copy: string): string {
-  return `<span class="kv-line"><a class="link-btn ${cls}" href="${escapeHtml(href)}" target="_blank" rel="noopener" title="${escapeHtml(href)}">${escapeHtml(text)}</a>${copyBtn(copy, label)}</span>`;
-}
-
-// What the head does not show: the venue, year, volume, pages and folder are left out, as the head carries them.
-function infoBody(pane: PaneState, v: PaperView): string {
-  const p = v.p;
-  let html = "";
-  if (p.journal && p.publisher && p.publisher !== p.journal) html += renderField("Publisher", escapeHtml(p.publisher));
-  if (p.doi) html += renderField("DOI", linkLine(`https://doi.org/${p.doi}`, p.doi, "mono", "DOI", p.doi));
-  if (p.url && !(p.doi && p.url.includes(p.doi))) html += renderField("URL", linkLine(p.url, p.url.replace(/^https?:\/\/(www\.)?/, ""), "url", "URL", p.url));
-  if (p.issn) html += renderField("ISSN", escapeHtml(p.issn));
-  if (p.language) html += renderField("Language", escapeHtml(p.language));
-  html += renderField("Cite key", `<span class="kv-line"><span class="mono">${escapeHtml(p.citeKey)}</span>${copyBtn(p.citeKey, "cite key")}</span>`);
-  html += fileFields(pane, v);
-  return `<div class="kv-grid">${html}</div>`;
-}
-
 export function renderDetailsTabHtml(pane: PaneState, v: PaperView): string {
   const copyAbstract = v.p.summary ? renderIconButton("copyAbstract", "copy", "Copy abstract") : "";
   return renderSection("abstract", "Abstract", abstractBody(pane, v), pane.collapsed, { actions: copyAbstract }) +
-    renderSection("info", "Info", infoBody(pane, v), pane.collapsed);
+    renderRecordSectionsHtml(pane, v, textField(pane, v)) +
+    renderAttachmentsSectionHtml(pane, v);
 }
 
 /** One paper in a list of papers, as Related and a multi-selection show them. */

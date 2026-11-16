@@ -5,7 +5,7 @@
  */
 import {
   collectNoteTexts, deriveNoteUses, deriveSpaceUses, indexNoteLinks, formatError,
-  type BacklinkMap, type ILogger, type NoteLinkIndex, type NoteRef, type NoteSource, type PaperRecord, type PaperUses, type SpaceReadResult,
+  type BacklinkMap, type CiteKeyRenameIo, type ILogger, type NoteLinkIndex, type NoteRef, type NoteSource, type PaperRecord, type PaperUses, type SpaceReadResult,
 } from "@labshelf/core";
 
 /** What the lists read and what the notes open in; the page supplies it. */
@@ -20,6 +20,8 @@ export interface UsedInSource {
   watch(listener: () => void): () => void;
   /** Opens a project file in an editor tab, at the zero-based `line` when given. */
   openProjectFile(project: string, file: string, line?: number): void;
+  /** What renaming a cite key counts and rewrites, but the paper notes, which the host adds; absent where only the key changes. */
+  citeKeyRename?(): Omit<CiteKeyRenameIo, "paperNotes">;
 }
 
 export interface UsedIn {

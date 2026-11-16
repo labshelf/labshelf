@@ -1,20 +1,20 @@
 /**
  * @jest-environment jsdom
  */
-// Tests what the library detail pane's Notes tab asks of the host: opening the paper's notes from a row or New note, and nothing else.
+// Tests what the Notes section of the library detail pane's Annotations tab asks of the host: opening the paper's notes from a row or New note, and nothing else.
 import { ALL_CAPABILITIES, mountForTest, paper } from "./mountHarness";
 
 const notes = [{ id: "n1", anchor: "", body: "## First\nText", created: "2026-10-01T00:00:00.000Z", author: "Ana" }];
 
 function open(prefs: { readOnly?: boolean } = {}) {
-  const t = mountForTest({ detailTab: "notes" }, ALL_CAPABILITIES);
+  const t = mountForTest({ detailTab: "annotations" }, ALL_CAPABILITIES);
   t.snapshot([paper("a", "papers")], ["papers/a"]);
   t.host.post({ type: "select", id: "a" });
   t.host.post({ type: "details", id: "a", details: { annotations: [], reading: null, pdf: null, notes }, ...prefs } as never);
   return t;
 }
 
-describe("library detail pane Notes tab", () => {
+describe("library detail pane Notes section", () => {
   it("posts paper.openNotes from a note row and from New note", () => {
     const t = open();
     t.click(".note-row", t.detail());

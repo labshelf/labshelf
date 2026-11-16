@@ -1,7 +1,7 @@
 /** Changes and reads papers already in the library, and lists and describes the files of a paper folder: disk first through the core mutations, then the index and its events. */
 import { formatError } from "../../errors/index.js";
 import type { ILogger, LibraryFileSystem } from "../../ports/index.js";
-import type { PaperRecord } from "../../model/index.js";
+import { BIBLIOGRAPHIC_FIELDS, type PaperRecord } from "../../model/index.js";
 import type { LibraryStore } from "../libraryStore.js";
 import { createPaperFiles } from "../layout.js";
 import { listPaperFiles } from "../paperFiles.js";
@@ -15,6 +15,9 @@ import { writePaperRecord, type BatchOutcome, type MutationContext } from "./pap
 export interface PaperUpdateSink {
   paperUpdated: { fire(paper: PaperRecord): void };
 }
+
+// The hand-edited fields (paper.setFields): a change to any of them is a change to announce.
+const EDITED_FIELDS = [...BIBLIOGRAPHIC_FIELDS, "title", "citeKey"] as const;
 
 /** Tells whether a paper's `paper.pdf` is present; asked at action time, so the app decides how it treats symlinks. */
 export type PdfPresence = (pdfPath: string) => Promise<boolean>;
@@ -184,7 +187,8 @@ export class PaperService {
     const { hasPdf: _diskHasPdf, ...fields } = written;
     const next: PaperRecord = { ...fields, ...(current.hasPdf === undefined ? {} : { hasPdf: current.hasPdf }) };
     const same = next.status === current.status
-      && (next.tags ?? []).join("\n") === (current.tags ?? []).join("\n");
+      && (next.tags ?? []).join("\n") === (current.tags ?? []).join("\n")
+      && EDITED_FIELDS.every((key) => JSON.stringify(next[key]) === JSON.stringify(current[key]));
     return { next, changed: !same };
   }
 

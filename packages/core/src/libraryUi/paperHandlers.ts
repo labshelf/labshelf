@@ -1,5 +1,8 @@
 // Answers the library UI's paper changes shared by every host (tags, note, move, remove, the detail pane) over the LibraryUiHost port each app builds.
 import type { PaperRecord } from "../model/index.js";
+import { formatError } from "../errors/index.js";
+import { checkCiteKey, type PaperFieldsPatch } from "../library/index.js";
+import { countCiteKeyUses, formatRenameNotice, renameCiteKeyUses, type CiteKeyRenameIo } from "./citeKeyRename.js";
 import { createCellRuns, unsupportedNoteFileReply, type CellLanguage, type CellRequest, type NoteFileReply, type NoteFileRequest, type PaperNotesStore, type RunCellPort } from "../qmd/index.js";
 import type { MathRequest, MathResult } from "../qmd/compute/index.js";
 import { paperNoteKey } from "./paperEvalMath.js";
@@ -16,6 +19,12 @@ export interface LibraryUiHost {
   refresh(): Promise<void>;
   /** `add` and `remove` are already trimmed. */
   editTags(ids: readonly string[], add: string[], remove: string[]): Promise<{ failed: readonly BatchError[] }>;
+  /** Writes the hand-edited fields of one paper (metadata.yaml and bib.bib); throws when it cannot. */
+  setFields?(id: string, patch: PaperFieldsPatch): Promise<void>;
+  /** Every paper of the library, for the cite key's uniqueness; without it a cite key change is refused. */
+  library?(): Promise<readonly PaperRecord[]>;
+  /** The IO that counts and rewrites a cite key's uses; undefined (or absent) where the host cannot, and only the key changes. */
+  citeKeyRename?(): CiteKeyRenameIo | undefined;
   /** The paper notes; a host without it serves read-only notes. */
   readonly notes?: PaperNotesStore;
   trashPapers(papers: readonly PaperRecord[]): Promise<{ done: readonly string[]; failed: readonly BatchError[] }>;
@@ -47,6 +56,53 @@ export async function setPaperTags(host: LibraryUiHost, ids: readonly string[], 
   await host.refresh();
   const first = failed[0];
   if (first) host.notice("error", formatKeptFieldNotice("tags", failed.length, first.error));
+}
+
+// The new cite key checked against the whole library, as the pane checked it; undefined when it can be used.
+async function citeKeyProblem(host: LibraryUiHost, old: PaperRecord | undefined, id: string, key: string): Promise<string | undefined> {
+  if (old?.citeKey === key) return undefined;
+  if (!host.library) return "this app cannot check the cite key";
+  return checkCiteKey(key, id, await host.library());
+}
+
+/** Answers `paper.citeKeyUses` with how many citations, files and notes use the paper's cite key; zeros where the host cannot look. */
+export async function sendCiteKeyUses(host: LibraryUiHost, id: string): Promise<void> {
+  const [paper] = await host.papers([id]);
+  const io = paper ? host.citeKeyRename?.() : undefined;
+  let uses = { citations: 0, files: 0, notes: 0 };
+  if (paper && io) {
+    try { uses = await countCiteKeyUses(io, paper.citeKey); } catch (error) { host.notice("error", `Could not count the uses of the cite key — ${formatError(error)}`); }
+  }
+  await host.post({ type: "citeKeyUses", id, ...uses });
+}
+
+/**
+ * Writes the paper's edited fields, then pushes the library and the paper's details again; a failure is a notice and the
+ * list shows the stored values. With `updateReferences`, a changed cite key is then rewritten in project sources, notes
+ * and labshelf.yaml; the record is written first and a file that fails is named in the notice.
+ */
+export async function setPaperFields(host: LibraryUiHost, id: string, patch: PaperFieldsPatch, updateReferences = false): Promise<void> {
+  let failure: string | undefined;
+  const [old] = await host.papers([id]);
+  const key = patch.citeKey ?? undefined;
+  if (!host.setFields) { failure = "this app cannot edit paper fields"; } else {
+    try {
+      const problem = key === undefined ? undefined : await citeKeyProblem(host, old, id, key);
+      if (problem) throw new Error(problem);
+      await host.setFields(id, patch);
+    } catch (error) { failure = formatError(error); }
+  }
+  const io = updateReferences && !failure && old && key !== undefined && key !== old.citeKey ? host.citeKeyRename?.() : undefined;
+  if (io && old && key !== undefined) {
+    const library = host.library ? await host.library() : [];
+    const papers = library.map((p) => (p.id === id ? { ...p, citeKey: key } : p));
+    const notice = formatRenameNotice(await renameCiteKeyUses(io, old.citeKey, key, papers));
+    host.notice(notice.kind, notice.text);
+    await host.post({ type: "sidecarChanged", id: null });
+  }
+  await host.refresh();
+  await sendPaperDetails(host, id);
+  if (failure) host.notice("error", `The paper could not be saved — ${failure}`);
 }
 
 async function changeNotes(host: LibraryUiHost, run: (notes: PaperNotesStore) => Promise<void>): Promise<boolean> {

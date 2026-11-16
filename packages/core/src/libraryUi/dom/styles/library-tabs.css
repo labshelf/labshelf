@@ -61,6 +61,18 @@
 .ls-details .kv-value:hover .kv-line .ls-icon-btn, .ls-details .kv-line .ls-icon-btn:focus-visible { opacity: .75; }
 .ls-details .detail-pane .kv-line .ls-icon-btn:hover { opacity: 1; }
 .ls-details .kv-line a.link-btn { color: var(--ls-link); }
+/* The editable record: a value is clicked (or Enter) to edit; an empty one shows a muted dash. */
+.ls-details .kv-editable { cursor: text; border-radius: var(--ls-radius-sm); margin: 0 calc(-1 * var(--ls-space-3)); padding: 0 var(--ls-space-3); }
+.ls-details .kv-editable:hover { background: var(--ls-list-hover); }
+.ls-details .kv-editable:focus-visible { outline: thin solid var(--ls-focus); outline-offset: -1px; }
+.ls-details .kv-editable .kv-line { flex-wrap: wrap; column-gap: var(--ls-space-4); }
+.ls-details .kv-author { display: block; width: 100%; }
+.ls-details .kv-empty { color: var(--ls-desc); opacity: .7; }
+.ls-details .detail-abstract.kv-editable { margin: 0; padding: 0; }
+.ls-details .field-input.mini-input { width: 100%; box-sizing: border-box; font-family: inherit; }
+.ls-details textarea.field-input.mini-input { height: auto; padding: var(--ls-space-3) var(--ls-space-4); line-height: 1.4; resize: vertical; }
+.ls-details .field-error { margin-top: var(--ls-space-2); color: var(--ls-error); font-size: var(--ls-text-sm); }
+.ls-details .field-hint { margin-top: var(--ls-space-2); font-size: var(--ls-text-sm); }
 
 /* Long lines tire the eye in a wide pane: the abstract keeps a reading measure. */
 .ls-details .detail-abstract { max-width: 70ch; font-size: var(--ls-text-lg); line-height: 1.6; user-select: text; white-space: pre-wrap; }
@@ -110,7 +122,11 @@
 .ls-details .tab-empty .ls-btn { margin-top: var(--ls-space-4); }
 
 /* ── Notes: a read-only list; a row opens the notes editor ─────── */
-.ls-details .tab-body:has(> .notes-tab) { padding-top: 0; }
+/* Highlights and Notes are sections of one tab; their toolbar, list and note rows keep their full width, out to the pane's edges. */
+.ls-details .sec-body > .tab-toolbar, .ls-details .sec-body > .ann-list, .ls-details .sec-body > .notes-tab { margin: 0 calc(-1 * var(--pane-x)); }
+.ls-details .ann-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-3); }
+.ls-details .ann-empty .link-btn { display: inline-flex; align-items: center; gap: var(--ls-space-3); }
+.ls-details .ann-empty .link-btn svg { width: 14px; height: 14px; }
 .ls-details .notes-tab { display: flex; flex-direction: column; }
 .ls-details .note-row {
   display: flex; flex-direction: column; gap: var(--ls-space-3); width: 100%; padding: var(--ls-space-7) var(--pane-x);
@@ -127,7 +143,42 @@
 }
 .ls-details .note-new { align-self: flex-start; gap: var(--ls-space-4); margin: var(--ls-space-7) var(--pane-x); color: var(--ls-link); font-size: var(--ls-font-size); }
 .ls-details .note-new svg { width: 14px; height: 14px; opacity: 1; }
-.ls-details .notes-tab + .detail-section { margin-top: var(--ls-space-7); }
+
+/* ── Attachments: the files tray's rows (library-list.css), laid out like the Related rows ── */
+.ls-details .attach-files { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--ls-space-4)); }
+.ls-details .attach-files .file-row {
+  position: relative; display: flex; align-items: baseline; gap: var(--ls-space-4); min-height: var(--ls-row-h);
+  padding: var(--ls-space-3) var(--ls-space-4); border-radius: var(--ls-radius); cursor: pointer;
+}
+.ls-details .attach-files .file-row:hover { background: var(--ls-list-hover); }
+.ls-details .attach-files .file-row:focus-visible { outline: thin solid var(--ls-focus); outline-offset: -1px; }
+.ls-details .attach-files .file-row > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ls-details .attach-files .file-type {
+  flex: none; width: 28px; align-self: center; display: flex; align-items: center;
+  font-family: var(--ls-mono); font-size: var(--ls-text-xs); font-weight: 600; color: var(--ls-desc);
+}
+.ls-details .attach-files .file-type svg { width: var(--ls-space-6); height: var(--ls-space-6); }
+.ls-details .attach-files .file-type.tone-pdf { color: var(--ls-file-pdf); }
+.ls-details .attach-files .file-type.tone-md { color: var(--ls-file-md); }
+.ls-details .attach-files .file-type.tone-dir { color: var(--ls-file-dir); }
+.ls-details .attach-files .file-name { flex: none; max-width: 45%; }
+.ls-details .attach-files .file-fact { flex: 1; font-style: italic; color: var(--ls-desc); }
+.ls-details .attach-files .file-fact-btn {
+  display: block; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ls-details .attach-files .file-fact-btn:hover, .ls-details .attach-files .file-fact-btn:focus-visible { text-decoration: underline dotted; }
+.ls-details .attach-files .file-fact-input {
+  box-sizing: border-box; width: 100%; padding: 0 var(--ls-space-2); font: inherit; font-style: italic; color: var(--ls-input-fg);
+  background: var(--ls-input-bg); border: 1px solid var(--ls-focus); border-radius: var(--ls-radius-sm); outline: none;
+}
+.ls-details .attach-files .file-actions {
+  position: absolute; right: var(--ls-space-2); top: 50%; transform: translateY(-50%); display: flex; gap: var(--ls-space-1); visibility: hidden;
+}
+.ls-details .attach-files .file-row:hover .file-actions, .ls-details .attach-files .file-row:focus-within .file-actions { visibility: visible; }
+.ls-details .attach-files .file-actions .ls-icon-btn { width: 22px; height: 22px; background: var(--ls-list-hover); }
+.ls-details .attach-files .file-state { color: var(--ls-desc); cursor: default; }
+.ls-details .attach-files .file-state.failed .file-type { color: var(--ls-warning); }
 
 /* ── Related papers, and the list of a multi-selection ──────────── */
 .ls-details .rel-row {

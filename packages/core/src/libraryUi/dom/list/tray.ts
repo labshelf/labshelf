@@ -1,4 +1,5 @@
 // The files tray under an open paper: its rows from the paper's record and file listing, the hover buttons and context menu of a row, and the request for the files.
+// The detail pane's Attachments section builds its rows here too, so a file row behaves the same in both places.
 import type { PaperRecord } from "../../../model/index.js";
 import { openPaper } from "../flows/index.js";
 import type { UiContext } from "../uiContext.js";
@@ -76,17 +77,25 @@ function activate(ctx: UiContext, id: string, e: TrayEntry): void {
   else ctx.transport.post({ type: "paper.openNotes", id });
 }
 
-function trayRows(ctx: UiContext, id: string, record: PaperRecord): HTMLElement[] {
-  const state = ctx.store.get().files[id];
-  if (!state || state.status === "loading") return [buildLoadingRow()];
-  if (state.status === "failed") return [buildFailedRow(state.message)];
-  return deriveTrayEntries(record, state.files, ctx.store.get().details[id]?.notes).map((e) => {
+/**
+ * The rows of a paper's files, each opening on click with its hover buttons, context menu and, on paper.pdf, the short
+ * note. The tray and the detail pane's Attachments section both show their files with these.
+ */
+export function buildPaperFileRows(ctx: UiContext, id: string, entries: readonly TrayEntry[]): HTMLElement[] {
+  return entries.map((e) => {
     const open = (): void => activate(ctx, id, e);
     const row = buildTrayRow(e, open);
     addRowActions(ctx, id, e, row, open);
     addShortNote(ctx, id, e, row);
     return row;
   });
+}
+
+function trayRows(ctx: UiContext, id: string, record: PaperRecord): HTMLElement[] {
+  const state = ctx.store.get().files[id];
+  if (!state || state.status === "loading") return [buildLoadingRow()];
+  if (state.status === "failed") return [buildFailedRow(state.message)];
+  return buildPaperFileRows(ctx, id, deriveTrayEntries(record, state.files, ctx.store.get().details[id]?.notes));
 }
 
 function rowKey(el: Element | null): string | null {
@@ -191,6 +200,15 @@ export function deriveTrayEntries(record: PaperRecord, listed: readonly PaperFil
   const pdf = shown.filter((f) => isFile(f, PDF_NAME)).map(toEntry);
   const rest = shown.filter((f) => !isFile(f, PDF_NAME) && !isFile(f, NOTES_NAME)).map(toEntry);
   return [...pdf, noteEntry(notes, shown.find((f) => isFile(f, NOTES_NAME))), ...rest];
+}
+
+/**
+ * The tray's entries as the detail pane lists them: notes.qmd only once it exists, since the pane's Annotations tab
+ * already offers a new note, so a paper with no files says so.
+ */
+export function deriveAttachmentEntries(record: PaperRecord, listed: readonly PaperFile[], notes: readonly PaperNoteView[] = []): TrayEntry[] {
+  const hasNotes = listed.some((f) => f.kind === "file" && f.name === NOTES_NAME);
+  return deriveTrayEntries(record, listed, notes).filter((e) => e.kind !== "note" || hasNotes);
 }
 
 const cell = (cls: string, html: string): string => `<div class="${cls}" role="gridcell">${html}</div>`;

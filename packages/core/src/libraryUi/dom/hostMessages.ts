@@ -6,6 +6,7 @@ import { showToast } from "../../ui/dom/index.js";
 import type { HostToUi } from "../protocol/index.js";
 import { onAddNoPdf, onAddSources, onFindMiss, onPdfMissing, showPaper } from "./flows/index.js";
 import type { UiContext } from "./uiContext.js";
+import { receiveCiteKeyUses } from "./detailPane/fieldEditor.js";
 
 // PLATFORM: the webview has no ILogger; the console goes to the host's webview log, so a failure carries its context there.
 function reportFilesFailure(ctx: UiContext, id: string, message: string): void {
@@ -31,6 +32,7 @@ function applyData(ctx: UiContext, m: HostToUi): boolean {
       ctx.store.setFiles(m.id, m.state);
       return true;
     case "similar": ctx.store.setSimilar(m.id, m.items); return true;
+    case "citeKeyUses": receiveCiteKeyUses(m); return true;
     case "sidecarChanged": ctx.data.invalidate(m.id); return true;
     case "jobs": ctx.store.setJobs(m.jobs); return true;
     case "citationMap.show": ctx.store.showCitationMap(m.state); return true;

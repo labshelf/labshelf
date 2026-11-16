@@ -18,9 +18,13 @@ describe("sanitizePrefs", () => {
   });
 
   it("reads a width of 0 as never resized, and checks the tab and the citation style", () => {
-    expect(normalizePrefs({ sidebarWidth: 0, detailTab: "notes" }))
-      .toMatchObject({ sidebarWidth: DEFAULT_PREFS.sidebarWidth, detailTab: "notes" });
+    expect(normalizePrefs({ sidebarWidth: 0, detailTab: "usedIn" }))
+      .toMatchObject({ sidebarWidth: DEFAULT_PREFS.sidebarWidth, detailTab: "usedIn" });
     expect(normalizePrefs({ detailTab: "bogus" })).toMatchObject({ detailTab: "details" });
+  });
+
+  it("opens a saved Notes tab, now merged into Annotations, on Annotations", () => {
+    expect(normalizePrefs({ detailTab: "notes" })).toMatchObject({ detailTab: "annotations" });
   });
 
   it("falls back to the default sort when the saved key is a removed column", () => {

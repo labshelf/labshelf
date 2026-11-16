@@ -43,6 +43,15 @@ export function createLibraryUiHost(ctx: HostContext): LibraryUiHost {
     notice: ctx.notice,
     refresh: () => ctx.snapshots.refresh(),
     editTags: (ids, add, remove) => ctx.mutations.editTags(deriveReferences(ctx.papers(ids)), add, remove),
+    setFields: async (id, fields) => {
+      const [paper] = deriveReferences(ctx.papers([id]));
+      if (!paper || !(await ctx.mutations.setFields(paper, fields))) throw new Error("the paper is not in the library");
+    },
+    library: async () => ctx.snapshots.current().papers,
+    citeKeyRename: () => {
+      const io = ctx.citeKeyRename?.();
+      return io && { ...io, paperNotes: ctx.notes };
+    },
     notes: ctx.notes,
     trashPapers: (papers) => ctx.mutations.trashPapers(deriveReferences(papers)),
     setTrashed: (papers, trashed) => ctx.mutations.setTrashed(deriveReferences(papers), trashed),

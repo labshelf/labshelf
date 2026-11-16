@@ -7,6 +7,7 @@ import { PdfReaderPanel, ReaderPanel, createVsCodeExportPorts, createVsCodeNoteF
 import {
   ListWebviewPanel,
   createCitationMapPorts,
+  createCiteKeyRenameIo,
   type LibraryNode,
   type ListPanelDeps,
 } from "../libraryUi/index.js";
@@ -84,6 +85,7 @@ function listPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): ListP
     findSimilar: (paper) => findSimilarPapers(getAiService(), paper),
     projectBacklinks, ...(deps.addToSpace ? { addToSpace: deps.addToSpace } : {}),
     ...(deps.noteLinks ? { noteLinks: deps.noteLinks } : {}), ...(deps.spaces ? { spaces: deps.spaces } : {}),
+    citeKeyRename: () => createCiteKeyRenameIo({ services: () => services, projects: deps.projects, spaces: deps.spaces, logger: deps.logger }),
     ...(deps.runCell ? { runCell: deps.runCell } : {}), ...(deps.restartCell ? { restartCell: deps.restartCell } : {}),
     ...(deps.installPython ? { installPython: deps.installPython } : {}),
     paperFiles: new PaperFileService(

@@ -1,6 +1,6 @@
 // Wires the library page host: what its handlers share (the channel to the UI, snapshots, mutations, logger, current folder), the dispatch of UI messages to them and adding papers to a Space.
 import {
-  PAPERS_DIR, PaperNotesStore, addPaperNote, cancelPaperCell, evalPaperMath, installPaperPython, restartPaperCell, runPaperCell, editPaperNote, formatError, movePaperFolders, placeOfSpace, listFolderPaths, removePaperNote, removePapers, sendPaperDetails, setPapersInTrash, setPaperTags, answerNoteFileRequest, answerPaperNoteFile,
+  PAPERS_DIR, PaperNotesStore, addPaperNote, cancelPaperCell, evalPaperMath, installPaperPython, restartPaperCell, runPaperCell, editPaperNote, formatError, movePaperFolders, placeOfSpace, listFolderPaths, removePaperNote, removePapers, sendCiteKeyUses, sendPaperDetails, setPapersInTrash, setPaperFields, setPaperTags, answerNoteFileRequest, answerPaperNoteFile,
   type HostEndpoint, type LibraryUiHost, type ILogger, type PaperRecord, type ProjectShareDeps, type ShareHost, type SpaceStore, type SpacesHostPort, type UiToHost,
 } from "@labshelf/core";
 import { askInputBox, pickQuickEntry } from "@labshelf/core/dom";
@@ -28,6 +28,8 @@ export interface HostContext {
   notice(kind: "info" | "ok" | "error", text: string): void;
   /** The detail pane's Used in lists; absent where the page cannot open projects, notes and Spaces. */
   usedIn?: UsedIn;
+  /** What renaming a cite key rewrites besides the paper notes; absent where only the key changes. */
+  citeKeyRename?: UsedInSource["citeKeyRename"];
   /** The records of `ids` that exist, in the order given. */
   papers(ids: readonly string[]): PaperRecord[];
 }
@@ -124,6 +126,8 @@ function dispatch(ctx: HostContext, { ui, pdf, files }: Handlers, loaded: () => 
     case "paper.copyFilePath": run(ctx, () => files.copyPath(m.id, m.name)); return;
     case "paper.details": run(ctx, () => sendPaperDetails(ui, m.id)); return;
     case "paper.setTags": run(ctx, () => setPaperTags(ui, m.ids, m.add, m.remove)); return;
+    case "paper.setFields": run(ctx, () => setPaperFields(ui, m.id, m.fields, m.updateReferences)); return;
+    case "paper.citeKeyUses": run(ctx, () => sendCiteKeyUses(ui, m.id)); return;
     case "paper.addNote": run(ctx, async () => { requirePaper(ctx, m.id); await addPaperNote(ui, m.id, m.body); }); return;
     case "paper.editNote": run(ctx, async () => { requirePaper(ctx, m.id); await editPaperNote(ui, m.id, m.itemId, m.body); }); return;
     case "paper.removeNote": run(ctx, async () => { requirePaper(ctx, m.id); await removePaperNote(ui, m.id, m.itemId); }); return;
@@ -189,6 +193,7 @@ export function attachLibraryHost(
 ): { reloadSnapshots(): Promise<void>; libraryFolders(): Array<{ label: string; path: string }>; paperIdAtPath(path: string): Promise<string | null>; paperTabName(id: string): string | undefined; papers(): Promise<PaperRecord[]>; sharing: ShareHost; addProjectSharing(deps: ProjectShareDeps): void } {
   const ctx = createHostCompositionRoot(endpoint, options.log);
   // The pane shows Used in only where all three open messages are answered: Spaces open in a tab and the page can open projects.
+  if (options.usedIn?.citeKeyRename) ctx.citeKeyRename = options.usedIn.citeKeyRename;
   if (options.usedIn && options.spaces?.port) ctx.usedIn = createUsedIn(options.usedIn, options.log, () => endpoint.post({ type: "sidecarChanged", id: null }));
   const pdf = createPdfHandlers(ctx, options.openPaper);
   const { host: sharing, addProjects } = createBrowserShareHost(ctx, options.shareRelay, options.log);

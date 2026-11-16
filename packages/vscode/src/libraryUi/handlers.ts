@@ -26,7 +26,9 @@ import {
   setPapersInTrash,
   restartPaperCell,
   runPaperCell,
+  sendCiteKeyUses,
   sendPaperDetails,
+  setPaperFields,
   setPaperTags,
   type HostToUi,
   type ILogger,
@@ -238,6 +240,11 @@ function libraryUiHost(ctx: ListHostContext): LibraryUiHost {
     notice: (kind, text) => ctx.notice(kind, text),
     refresh: async () => {},
     editTags: (ids, add, remove) => service.editTags([...ids], add, remove),
+    setFields: async (id, fields) => {
+      if (!(await service.updatePaperFields(id, { fields }))) { throw new Error('the paper is not in the library'); }
+    },
+    library: () => service.listPapers(),
+    ...(ctx.deps.citeKeyRename ? { citeKeyRename: ctx.deps.citeKeyRename } : {}),
     ...(ctx.deps.paperNotes ? { notes: ctx.deps.paperNotes } : {}),
     noteFiles: createPaperNoteFiles(ctx.noteFileIo ?? createUnavailableNoteFileIo(ctx.deps.pathOps.join), ctx.papers),
     ...(ctx.deps.runCell ? { runCell: ctx.deps.runCell } : {}),
@@ -274,7 +281,7 @@ const FAILURE: Partial<Record<UiToHost['type'], string>> = {
   'paper.addToSpace': 'Could not add papers to Space',
   'folder.create': 'Could not create the folder', 'folder.rename': 'Could not rename the folder', 'folder.delete': 'Could not delete the folder',
   'paper.move': 'Could not move the papers', 'paper.remove': 'Could not remove the papers', 'paper.trash': 'Could not move the papers to the Trash', 'paper.restore': 'Could not restore the papers', 'paper.setStatus': 'Could not change the status',
-  'paper.setTags': 'Could not change the tags', 'project.openSource': 'Could not open the source', 'note.open': 'Could not open the note', 'space.open': 'Could not open the Space', 'clipboard.write': 'Could not copy',
+  'paper.setTags': 'Could not change the tags', 'paper.setFields': 'Could not save the paper', 'project.openSource': 'Could not open the source', 'note.open': 'Could not open the note', 'space.open': 'Could not open the Space', 'clipboard.write': 'Could not copy',
   'paper.describeFile': 'Could not save the file description', 'paper.openFile': 'Could not open the file',
   'paper.addNote': 'Could not add the note', 'paper.editNote': 'Could not save the note', 'paper.removeNote': 'Could not remove the note',
   'paper.revealFile': 'Could not reveal the file', 'paper.copyFilePath': 'Could not copy the path',
@@ -315,6 +322,8 @@ async function onPaperMessage(ctx: ListHostContext, m: UiToHost): Promise<boolea
     case 'paper.similar': await sendSimilar(ctx, m.id); return true;
     case 'paper.setStatus': await setStatus(ctx, m.ids, m.status); return true;
     case 'paper.setTags': await setPaperTags(libraryUiHost(ctx), m.ids, m.add, m.remove); return true;
+    case 'paper.setFields': await setPaperFields(libraryUiHost(ctx), m.id, m.fields, m.updateReferences); return true;
+    case 'paper.citeKeyUses': await sendCiteKeyUses(libraryUiHost(ctx), m.id); return true;
     case 'paper.addNote': await requirePaper(ctx, m.id); await addPaperNote(libraryUiHost(ctx), m.id, m.body); return true;
     case 'paper.editNote': await requirePaper(ctx, m.id); await editPaperNote(libraryUiHost(ctx), m.id, m.itemId, m.body); return true;
     case 'paper.removeNote': await requirePaper(ctx, m.id); await removePaperNote(libraryUiHost(ctx), m.id, m.itemId); return true;

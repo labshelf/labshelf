@@ -2,7 +2,7 @@
  * The detail pane's shared base: the state it keeps (open tab, citation style, folds, filters) with the data one paper's views
  * render from, and the markup pieces every part reuses (sections, fields, icon and copy buttons, muted and loading lines).
  */
-import { PAPERS_DIR } from "../../../library/index.js";
+import { PAPERS_DIR, type PaperFieldsPatch } from "../../../library/index.js";
 import type { AnnotationColor, PaperRecord } from "../../../model/index.js";
 import { listPapersUnder, type ListPaper } from "../../listModel.js";
 import type { PaperDetails, PaperStats, SimilarPaper, TextLayerJobView } from "../../protocol/index.js";
@@ -23,10 +23,21 @@ export interface PaneState {
   annColor: AnnotationColor | null;
   /** The tag row shows its field rather than the Add tag button. */
   tagEditing: boolean;
+  /** The record field being edited in the Details tab, null when none is. */
+  edit: FieldEdit | null;
   /** The selection the pane shows, as sorted ids. */
   key: string;
   /** A render was skipped while a button was pressed. */
   stale: boolean;
+}
+
+/** A field of the paper being edited inline: what is typed so far, and why it cannot be saved. */
+export interface FieldEdit {
+  key: keyof PaperFieldsPatch;
+  draft: string;
+  error: string | null;
+  /** A confirmation is open; leaving the field does not save it again. */
+  busy: boolean;
 }
 
 /** Everything a single paper's views read. */

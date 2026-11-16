@@ -6,7 +6,7 @@ import {
 } from "@labshelf/core";
 import type {
   BatchOutcome, FieldsBatchOutcome, ILogger, ImportedPaper, ImportShareLinkOptions, ImportShareLinkResult, IPaperRecordCache, MoveOutcome,
-  MutationContext, PaperFilesState, PaperRecord, PdfVersion, ReadingStatus, Reference,
+  MutationContext, PaperFieldsPatch, PaperFilesState, PaperRecord,PdfVersion, ReadingStatus, Reference,
 } from "@labshelf/core";
 import { createLibraryFileSystem } from "./libraryFileSystem";
 import { listCachedPaperRecords, removeCachedPaperRecord, writeCachedPaperRecord } from "./records";
@@ -21,6 +21,8 @@ export interface LibraryMutations {
   editTags(papers: Reference[], add: string[], remove: string[]): Promise<FieldsBatchOutcome>;
   /** Records the day (YYYY-MM-DD) the authors were asked for a copy; undefined when the paper's folder holds no paper. */
   setPdfRequestedAt(paper: Reference, day: string): Promise<PaperRecord | undefined>;
+  /** Writes hand-edited fields (disk first, then the cache); undefined when the paper's folder holds no paper. */
+  setFields(paper: Reference, fields: PaperFieldsPatch): Promise<PaperRecord | undefined>;
   /**
    * Rewrites the metadata files of a paper whose PDF was just written, keeping the status on disk. The PDF's version is
    * set, or removed when unknown, and the text-layer check of any earlier file is dropped.
@@ -129,6 +131,7 @@ export function createLibraryMutations(logger: ILogger): LibraryMutations {
       return outcome;
     },
     setPdfRequestedAt: (paper, day) => updateFieldsInCache(ctx, paper.path, { pdfRequestedAt: day }),
+    setFields: (paper, fields) => updateFieldsInCache(ctx, paper.path, { fields }),
     async recordPdfAttached(record, version) {
       const { textLayer: _stale, ...current } = (await readPaperOnFileSystem(ctx, record.path)) ?? record;
       const written = await writePaperRecord(ctx, { ...current, hasPdf: true, pdfVersion: version ?? null }, { ownsStatus: false });
