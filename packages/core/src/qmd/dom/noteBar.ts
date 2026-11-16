@@ -137,7 +137,7 @@ function attachBarCards(parts: { runAll: HTMLButtonElement; advanced: HTMLButton
     ? { label: `Run all (${shortcutLabel(RUN_ALL_KEY)})`, description: "Run every cell of the note in order, from the first item to the last." }
     : { label: "Run all", description: NO_RUNNER_TITLE }));
   attachHoverCard(parts.advanced, () => ({ label: "Advanced", description: "Show every cell's code and the line numbers." }));
-  if (parts.tools) attachHoverCard(parts.tools, () => ({ label: "Tools", description: "Show or hide the note's tools: runs, outline, insert, the cell at the caret and the variables." }));
+  if (parts.tools) attachHoverCard(parts.tools, () => ({ label: "Tools", description: "Show or hide the note's sessions, variables, problems and outline." }));
   attachHoverCard(parts.more, () => ({ label: "Note actions", description: "Run, collapse or expand every cell, go to a problem, open the outline." }));
 }
 
@@ -177,7 +177,7 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
 /** The bar's run coordinator, with the language of the cell it runs now and a signal when a run starts, moves on or ends. */
 export type NoteBarRuns = ReturnType<typeof createNoteRuns> & { readonly language: string | null; onChange(listener: () => void): () => void };
 
-/** A host's Tools column as the bar drives it: the toggle, and the menu's Outline opening its Outline tab (checked while that tab shows). */
+/** A host's Tools column as the bar drives it: the toggle, and the menu's Outline opening the column on its Outline section (checked while the column is open). */
 export interface NoteBarTools { isOpen(): boolean; toggle(): void; openOutline(): void; outlineShown(): boolean }
 
 /**
