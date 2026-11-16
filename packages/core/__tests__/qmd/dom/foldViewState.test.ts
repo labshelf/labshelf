@@ -208,7 +208,7 @@ describe("bindFoldViewState saves through the port", () => {
     advance(1);
     expect(port.saves).toHaveLength(1);
     expect(port.saves[0]!.key).toBe(KEY);
-    expect(port.saves[0]!.state).toEqual({ cells: [], sections: ["1:Top:0"], advanced: false, outline: false, tools: false, toolsTab: "run", toolsWidth: 0 });
+    expect(port.saves[0]!.state).toEqual({ cells: [], sections: ["1:Top:0"], advanced: false, outline: false, tools: false, toolsWidth: 0 });
   });
 
   it("3.3a saves the cell keys, section keys and Advanced flag as a NoteViewState", () => {
@@ -249,7 +249,7 @@ describe("bindFoldViewState saves through the port", () => {
     setFold(view, { section: ["1:Top:0", false] });
     advance(DEBOUNCE_MS);
     expect(port.saves).toHaveLength(2);
-    expect(port.last()).toEqual({ cells: [], sections: [], advanced: false, outline: false, tools: false, toolsTab: "run", toolsWidth: 0 });
+    expect(port.last()).toEqual({ cells: [], sections: [], advanced: false, outline: false, tools: false, toolsWidth: 0 });
   });
 
   it("3.3a saves the Advanced flag", () => {
@@ -259,7 +259,7 @@ describe("bindFoldViewState saves through the port", () => {
     port.saves.length = 0;
     setFold(view, { advanced: true });
     advance(DEBOUNCE_MS);
-    expect(port.last()).toEqual({ cells: [], sections: [], advanced: true, outline: false, tools: false, toolsTab: "run", toolsWidth: 0 });
+    expect(port.last()).toEqual({ cells: [], sections: [], advanced: true, outline: false, tools: false, toolsWidth: 0 });
   });
 
   it("3.3a the returned function flushes a pending save at once", () => {
@@ -270,7 +270,7 @@ describe("bindFoldViewState saves through the port", () => {
     setFold(view, { section: ["2:Sub:0", true] });
     unbind();
     expect(port.saves).toHaveLength(1);
-    expect(port.last()).toEqual({ cells: [], sections: ["2:Sub:0"], advanced: false, outline: false, tools: false, toolsTab: "run", toolsWidth: 0 });
+    expect(port.last()).toEqual({ cells: [], sections: ["2:Sub:0"], advanced: false, outline: false, tools: false, toolsWidth: 0 });
     advance(DEBOUNCE_MS * 2);
     expect(port.saves).toHaveLength(1);
   });
@@ -342,7 +342,7 @@ describe("the .qmd is never written by view state", () => {
     advance(DEBOUNCE_MS);
     expect(port.saves.length).toBeGreaterThan(0);
     for (const { state } of port.saves) {
-      expect(Object.keys(state).sort()).toEqual(["advanced", "cells", "outline", "sections", "tools", "toolsTab", "toolsWidth"]);
+      expect(Object.keys(state).sort()).toEqual(["advanced", "cells", "outline", "sections", "tools", "toolsWidth"]);
       expect(JSON.stringify(state)).not.toContain("```");
     }
   });
@@ -498,9 +498,11 @@ describe("outline open state through the handle", () => {
 
 
 describe("the Tools column's view state (plan note-tools D5)", () => {
-  it("normalises tools, toolsTab and toolsWidth, keeping only valid values", () => {
-    expect(normaliseNoteViewState({ tools: true, toolsTab: "insert", toolsWidth: 360 })).toMatchObject({ tools: true, toolsTab: "insert", toolsWidth: 360 });
-    expect(normaliseNoteViewState({ tools: "yes", toolsTab: "elsewhere", toolsWidth: -4 })).toMatchObject({ tools: false, toolsTab: "run", toolsWidth: 0 });
+  it("normalises tools and toolsWidth, keeping only valid values and dropping an old toolsTab", () => {
+    const read = normaliseNoteViewState({ tools: true, toolsTab: "insert", toolsWidth: 360 });
+    expect(read).toMatchObject({ tools: true, toolsWidth: 360 });
+    expect(read).not.toHaveProperty("toolsTab");
+    expect(normaliseNoteViewState({ tools: "yes", toolsTab: "elsewhere", toolsWidth: -4 })).toMatchObject({ tools: false, toolsWidth: 0 });
     expect(normaliseNoteViewState({ toolsWidth: Number.NaN })).toMatchObject({ toolsWidth: 0 });
     expect(normaliseNoteViewState({ toolsWidth: 301.6 })).toMatchObject({ toolsWidth: 302 });
   });
@@ -508,11 +510,11 @@ describe("the Tools column's view state (plan note-tools D5)", () => {
   it("round-trips through the handle and the port, and a new editor loads it", () => {
     const port = new FakePort();
     const { handle } = editorOf("Hello\n", { viewState: { port, key: KEY } });
-    expect(handle.toolsState()).toEqual({ tools: false, toolsTab: "run", toolsWidth: 0 });
-    handle.setToolsState({ tools: true, toolsTab: "outline", toolsWidth: 340 });
+    expect(handle.toolsState()).toEqual({ tools: false, toolsWidth: 0 });
+    handle.setToolsState({ tools: true, toolsWidth: 340 });
     advance(DEBOUNCE_MS);
-    expect(port.last()).toMatchObject({ tools: true, toolsTab: "outline", toolsWidth: 340 });
+    expect(port.last()).toMatchObject({ tools: true, toolsWidth: 340 });
     const again = editorOf("Hello\n", { viewState: { port, key: KEY } });
-    expect(again.handle.toolsState()).toEqual({ tools: true, toolsTab: "outline", toolsWidth: 340 });
+    expect(again.handle.toolsState()).toEqual({ tools: true, toolsWidth: 340 });
   });
 });

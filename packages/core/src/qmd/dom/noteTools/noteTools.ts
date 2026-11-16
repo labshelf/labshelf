@@ -1,21 +1,16 @@
-// The Tools column of a notes file (plan note-tools D4 to D6): a card beside the items with a resizer and the tabs Run, Outline, Insert, Cell and
-// Variables (Variables only when the host lists variables). It acts on the editor that last held the focus, else the first, keeps its open state, tab
-// and width in the first editor's view state, and tells the shown tab when a run of the note ended or a session restarted.
+// The Tools column of a notes file (plan note-tools D4 to D6): a card beside the items with a resizer, its head and one scrolling body of three
+// sections, Sessions (with each runnable language's variables), Problems (only while there is one) and Outline. It keeps its open state and width in
+// the first editor's view state, and asks the sessions again when a run of the note ended or a session restarted.
 import type { CellLanguage, VariablesResult } from "../../compute/index.js";
-import { NOTE_TOOLS_TABS, type NoteToolsTab } from "../../noteViewState.js";
 import { headButton, renderElement } from "../../../ui/dom/index.js";
-import { mountPageTabs } from "../../../ui/dom/widgets/index.js";
 import type { NoteBarEditor, NoteBarRuns, NoteBarTools } from "../noteBar.js";
-import { holdsFocus } from "../problemNav.js";
 import { CELL_END_EVENT } from "../cellRunStatus.js";
-import { mountCellTab, mountInsertTab, mountOutlineTab } from "./editorTabs.js";
-import { mountRunTab } from "./runTab.js";
-import { mountVariablesTab } from "./variablesTab.js";
+import { outlineSection, problemsSection } from "./sections.js";
+import { sessionsSection } from "./sessions.js";
 
 const DEFAULT_TOOLS_WIDTH = 300;
 const MIN_TOOLS_WIDTH = 220;
 const MIN_NOTE_WIDTH = 320;
-const TAB_LABELS: Readonly<Record<NoteToolsTab, string>> = { run: "Run", outline: "Outline", insert: "Insert", cell: "Cell", variables: "Variables" };
 
 export interface NoteToolsOptions {
   editors(): readonly NoteBarEditor[];
@@ -23,26 +18,20 @@ export interface NoteToolsOptions {
   flush(): Promise<void> | void;
   restart(language: string): Promise<void>;
   canRun(): boolean;
-  /** The host's variables listing; without it the column has no Variables tab. */
+  /** The host's variables listing; without it the sessions show no Ready / Not started and no variables. */
   variables?(language: CellLanguage): Promise<VariablesResult>;
   /** Called when the column opens or closes from inside (its close button), so the bar's Tools toggle follows. */
   onToggle?(open: boolean): void;
 }
 
-/** What a tab reads: the note's editors, the active one, the runs and the host's run ports. */
-export interface ToolsContext extends NoteToolsOptions { active(): NoteBarEditor | undefined }
-
-/** A mounted tab: refresh() re-reads the editors, sessionsChanged() follows a run of the note that ended or a restart, destroy() empties the panel. */
-export interface ToolsTabView { refresh(): void; sessionsChanged?(): void; destroy(): void }
-
 export interface NoteTools {
   readonly el: HTMLElement;
   isOpen(): boolean;
   toggle(): void;
-  /** Opens the column, on `tab` when given. */
-  open(tab?: NoteToolsTab): void;
-  readonly tab: NoteToolsTab;
-  /** Re-reads the editors (after they were mounted again) and the shown tab. */
+  open(): void;
+  /** Opens the column and scrolls its Outline section into view. */
+  openOutline(): void;
+  /** Re-reads the editors (after they were mounted again) and the sections. */
   refresh(): void;
   destroy(): void;
 }
@@ -76,17 +65,15 @@ function attachResizer(el: HTMLElement, container: HTMLElement, setWidth: (width
   return resizer;
 }
 
-/** The bar's Tools toggle over the column `tools()` returns once mounted: the menu's Outline opens its Outline tab, checked while that tab shows. */
+/** The bar's Tools toggle over the column `tools()` returns once mounted: the menu's Outline opens the column on its Outline section, checked while it is open. */
 export function barToolsOf(tools: () => NoteTools | undefined): NoteBarTools {
   return {
     isOpen: () => tools()?.isOpen() ?? false,
     toggle: () => tools()?.toggle(),
-    openOutline: () => tools()?.open("outline"),
-    outlineShown: () => tools()?.isOpen() === true && tools()?.tab === "outline",
+    openOutline: () => tools()?.openOutline(),
+    outlineShown: () => tools()?.isOpen() ?? false,
   };
 }
-
-let columns = 0;
 
 /** Calls `onEnd` when a run of the note ends: a run of several cells when the runs stop running, a single cell's on its end event, which does not
  * bubble, so it is caught in the capture phase on `container` (a cell end within a run of several is left to the runs). @returns what stops it. */
@@ -102,30 +89,44 @@ function watchRunEnds(container: HTMLElement, runs: NoteBarRuns, onEnd: () => vo
   return () => { stopRuns(); container.removeEventListener(CELL_END_EVENT, onCellEnd, true); };
 }
 
-/** The column over `options`; the shown tab's view is the only one mounted, so a hidden tab never reads or lists anything. */
+/** The mounted sections of an open column. */
+interface Body { refresh(): void; sessionsChanged(): void; outline: HTMLElement; destroy(): void }
+
+/** Mounts the three sections into `panel`; the sessions probe at once. `collapsed` is the column's set of sessions whose variables are hidden. */
+function mountBody(panel: HTMLElement, ctx: NoteToolsOptions, collapsed: Set<string>): Body {
+  const sessions = sessionsSection(ctx, collapsed);
+  const problems = problemsSection(ctx.editors);
+  const outline = outlineSection(ctx.editors);
+  panel.append(sessions.el, outline.el);
+  const refresh = (): void => { sessions.render(); problems.render(outline.el); };
+  refresh();
+  sessions.probe();
+  return {
+    refresh: () => { refresh(); outline.refresh(); },
+    sessionsChanged: sessions.probe,
+    outline: outline.el,
+    destroy: () => { sessions.stop(); outline.destroy(); panel.replaceChildren(); },
+  };
+}
+
+/** The column over `options`; its sections are mounted only while it is open, so a closed column never reads or lists anything. */
 class NoteToolsColumn implements NoteTools {
   readonly el = renderElement("aside", { class: "qmd-note-tools-column", "aria-label": "Note tools" });
-  private readonly panel = renderElement("div", { class: "qmd-note-tools-panel", id: `qmd-note-tools-${++columns}` });
-  private readonly tabs: NoteToolsTab[];
-  private readonly mounts: Record<NoteToolsTab, (target: HTMLElement) => ToolsTabView>;
-  private readonly pageTabs: ReturnType<typeof mountPageTabs>;
+  private readonly panel = renderElement("div", { class: "qmd-note-tools-panel" });
   private readonly resizer: HTMLElement;
   private readonly stops: (() => void)[] = [];
+  /** The sessions whose variables were folded away, kept while the column lives. */
+  private readonly collapsed = new Set<string>();
+  private readonly ctx: NoteToolsOptions;
   private open_ = false;
-  private tab_: NoteToolsTab = "run";
   private width = 0;
-  private activeId: string | undefined;
-  private view: ToolsTabView | null = null;
+  private body: Body | null = null;
   private first: NoteBarEditor["handle"] | undefined;
   private unsubscribe: (() => void)[] = [];
 
   constructor(container: HTMLElement, private readonly options: NoteToolsOptions) {
-    this.tabs = NOTE_TOOLS_TABS.filter((tab) => tab !== "variables" || options.variables !== undefined);
-    this.mounts = this.tabMounts();
-    this.pageTabs = mountPageTabs(this.panel, {
-      label: "Note tools", tabs: this.tabs.map((id) => ({ id, label: TAB_LABELS[id] })), selected: this.tab_,
-      onSelect: (id) => { this.tab_ = id as NoteToolsTab; this.save(); this.show(); },
-    });
+    // A restart from a session row asks the sessions again once it is done.
+    this.ctx = { ...options, restart: async (language) => { await options.restart(language); this.body?.sessionsChanged(); } };
     this.resizer = attachResizer(this.el, container, (next, done) => {
       this.width = next === DEFAULT_TOOLS_WIDTH ? 0 : next;
       this.layout();
@@ -135,56 +136,41 @@ class NoteToolsColumn implements NoteTools {
     const close = headButton("ls-icon-btn qmd-note-tools-close", "Close tools", "x", () => { this.open_ = false; this.save(); this.show(); options.onToggle?.(false); });
     close.addEventListener("mousedown", (event) => event.preventDefault());
     const head = renderElement("div", { class: "qmd-note-tools-head" }, renderElement("span", { class: "qmd-note-tools-title" }, "Tools"), close);
-    this.el.append(head, this.pageTabs.el, this.panel);
+    this.el.append(head, this.panel);
     container.append(this.resizer, this.el);
-    const doc = container.ownerDocument;
-    const onFocus = (): void => this.focused();
-    doc.addEventListener("focusin", onFocus);
-    this.stops.push(() => doc.removeEventListener("focusin", onFocus), watchRunEnds(container, options.runs, () => this.view?.sessionsChanged?.()));
+    this.stops.push(watchRunEnds(container, options.runs, () => this.body?.sessionsChanged()));
     this.load();
     this.show();
   }
 
-  get tab(): NoteToolsTab { return this.tab_; }
   isOpen(): boolean { return this.open_; }
   toggle(): void { this.open_ = !this.open_; this.save(); this.show(); }
-  open(next?: NoteToolsTab): void {
+  open(): void {
+    if (this.open_) return;
     this.open_ = true;
-    if (next && this.tabs.includes(next)) this.tab_ = next;
     this.save();
     this.show();
+  }
+  openOutline(): void {
+    this.open();
+    const outline = this.body?.outline;
+    if (outline) this.panel.scrollTop += outline.getBoundingClientRect().top - this.panel.getBoundingClientRect().top;
   }
   refresh(): void {
     const before = this.first;
     this.load();
     if (this.first !== before) this.show();
-    else { this.subscribe(); this.view?.refresh(); }
+    else { this.subscribe(); this.body?.refresh(); }
   }
   destroy(): void {
     for (const stop of [...this.stops, ...this.unsubscribe]) stop();
-    this.view?.destroy();
+    this.body?.destroy();
     this.resizer.remove();
     this.el.remove();
   }
 
-  /** What each tab mounts; the tabs read the active editor, and a restart from a tab tells the shown tab. */
-  private tabMounts(): Record<NoteToolsTab, (target: HTMLElement) => ToolsTabView> {
-    const { options } = this;
-    const ctx: ToolsContext = {
-      ...options,
-      restart: async (language) => { await options.restart(language); this.view?.sessionsChanged?.(); },
-      active: () => options.editors().find((editor) => editor.itemId === this.activeId) ?? options.editors()[0],
-    };
-    const { variables } = options;
-    return {
-      run: (target) => mountRunTab(target, ctx), outline: (target) => mountOutlineTab(target, ctx), insert: (target) => mountInsertTab(target, ctx),
-      cell: (target) => mountCellTab(target, ctx),
-      // Without the host's port the Variables tab is never listed, so it never mounts.
-      variables: (target) => (variables ? mountVariablesTab(target, ctx, variables) : mountRunTab(target, ctx)),
-    };
-  }
   private save(): void {
-    this.options.editors()[0]?.handle.setToolsState({ tools: this.open_, toolsTab: this.tab_, toolsWidth: this.width });
+    this.options.editors()[0]?.handle.setToolsState({ tools: this.open_, toolsWidth: this.width });
   }
   private layout(): void {
     this.el.style.width = `${this.width || DEFAULT_TOOLS_WIDTH}px`;
@@ -192,19 +178,15 @@ class NoteToolsColumn implements NoteTools {
   /** Follows the editors' changes and the runs while open. */
   private subscribe(): void {
     for (const stop of this.unsubscribe) stop();
-    const refresh = (): void => this.view?.refresh();
+    const refresh = (): void => this.body?.refresh();
     this.unsubscribe = this.open_ ? [this.options.runs.onChange(refresh), ...this.options.editors().map(({ handle }) => handle.onToolsChange(refresh))] : [];
   }
   private show(): void {
     this.el.hidden = !this.open_;
     this.resizer.hidden = !this.open_;
     this.layout();
-    this.view?.destroy();
-    this.view = null;
-    if (this.open_) {
-      this.pageTabs.select(this.tab_);
-      this.view = this.mounts[this.tab_](this.panel);
-    }
+    this.body?.destroy();
+    this.body = this.open_ ? mountBody(this.panel, this.ctx, this.collapsed) : null;
     this.subscribe();
   }
   /** Reads the first editor's saved state when the first editor is a new one. */
@@ -214,15 +196,7 @@ class NoteToolsColumn implements NoteTools {
     this.first = handle;
     const saved = handle.toolsState();
     this.open_ = saved.tools;
-    this.tab_ = this.tabs.includes(saved.toolsTab) ? saved.toolsTab : "run";
     this.width = saved.toolsWidth;
-  }
-  /** Makes the editor that took the focus the active one. */
-  private focused(): void {
-    const focused = this.options.editors().find((editor) => holdsFocus(editor.handle));
-    if (!focused || focused.itemId === this.activeId) return;
-    this.activeId = focused.itemId;
-    this.view?.refresh();
   }
 }
 
