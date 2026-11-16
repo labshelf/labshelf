@@ -5,7 +5,7 @@ import { isRecord } from "../../../guards/index.js";
 import type { ILogger } from "../../../ports/index.js";
 import { normaliseTex, type TexRewrite } from "../../item/index.js";
 import type { CellLanguage } from "../cellLanguage.js";
-import type { CellResult, CellStatus, ICellRunner, MathOp, MathRequest, MathResult, MathState } from "../cellRunner.js";
+import type { CellResult, CellStatus, CellVariable, ICellRunner, MathOp, MathRequest, MathResult, MathState, VariablesResult } from "../cellRunner.js";
 import { toResult, type Outcome } from "./cellDriverProtocol.js";
 import { armIdle, sendRequest, startSession, type DriverLaunch, type Session, type SessionHooks, type SessionNote } from "./cellSession.js";
 
@@ -184,6 +184,36 @@ function mathPort(registry: Registry): MathPort {
   };
 }
 
+// The variables request of a note's session: read-only, queued like a cell, never starting a session or re-arming its idle timer.
+
+/** A crash guard only: the drivers bound the listing, so past this the session is killed as a timed-out run would be. */
+const VARIABLES_TIMEOUT_MS = 20_000;
+
+const isVariable = (value: unknown): value is CellVariable =>
+  isRecord(value) && typeof value.name === "string" && typeof value.type === "string" && typeof value.summary === "string";
+
+/** @returns the VariablesResult of a driver outcome; a reply that is not a list of {name, type, summary} strings fails. */
+function parseVariablesReply(outcome: Outcome): VariablesResult {
+  if (outcome.kind === "ended") { return { state: "failed", error: outcome.error ?? "The session ended while listing its variables." }; }
+  const { response } = outcome;
+  if (response.error !== undefined) { return { state: "failed", error: response.error }; }
+  const { variables, truncated } = response;
+  if (!Array.isArray(variables) || !variables.every(isVariable)) { return { state: "failed", error: "The driver sent a variables reply that could not be read." }; }
+  return { state: "ok", variables: variables.map(({ name, type, summary }) => ({ name, type, summary })), truncated: truncated === true };
+}
+
+/** Lists the variables of the note's live session for `language` after its earlier runs; liveness is read inside the queued task, so a queued run's session counts. */
+function runVariables(registry: Registry, noteKey: string, language: CellLanguage): Promise<VariablesResult> {
+  const key = keyOf(noteKey, language);
+  return enqueue(registry, key, async (): Promise<VariablesResult> => {
+    const session = registry.sessions.get(key);
+    if (!session || session.dead || registry.disposed) { return { state: "none" }; }
+    const outcome = await sendRequest(session, registry.nextId++, { variables: true }, { signal: new AbortController().signal, timeoutMs: VARIABLES_TIMEOUT_MS }, hooksFor(registry, key));
+    if (outcome.kind === "ended" && outcome.status === "timeout") { registry.restartedKeys.add(key); }
+    return parseVariablesReply(outcome);
+  });
+}
+
 export function createCellSessions(options: CellSessionsOptions): ICellRunner {
   const registry: Registry = {
     options,
@@ -205,6 +235,8 @@ export function createCellSessions(options: CellSessionsOptions): ICellRunner {
     },
 
     runMath: (request, signal) => runMath(port, request, signal),
+
+    variables: (noteKey, language) => runVariables(registry, noteKey, language),
 
     async restart(noteKey, language) {
       const key = keyOf(noteKey, language);

@@ -7,6 +7,8 @@
    A math request is the line {id, math: {op, tex}} with op eval, numeric, solve or check and tex already normalised by the host. Its response is
    {id, math: {state, latex?, readAs, rewrites, messages, counterexample?, condition?}} with state value, proved, sampled, differs, conditional, unread
    or failed; counterexample is {point: {name: number}, lhs, rhs}. The host replaces rewrites with the ones its normaliser applied.
+   A variables request is the line {id, variables: true}; its response is {id, variables: [{name, type, summary}], truncated}, read from the
+   Global` symbols that have an own value, without evaluating them again.
    The math evaluators live in mathDriver.wl, loaded from beside this file, so every build that copies this driver copies that one too.
    Run as: WolframKernel -noprompt -script cellDriver.wl. wolframscript -file cannot host it: wolframscript reads all of stdin
    up to end of file before it starts the script, so the kernel next to wolframscript is launched directly. *)
@@ -249,6 +251,35 @@ evaluate[code_String, params_Association, preview_] := Module[{result, printed, 
 (* mathAnswer: the math request evaluators, which use captured and oneLine above. *)
 Get[FileNameJoin[{DirectoryName[$InputFileName], "mathDriver.wl"}]];
 
+(* The variables listing: at most maxVariables Global` symbols with an own value, sorted by name; values are read held, never re-evaluated. *)
+maxVariables = 200;
+
+cutText[text_String, limit_Integer] := If[StringLength[text] <= limit, text, StringTake[text, limit - 1] <> FromCharacterCode[8230]];
+
+heldValue[name_String] := Replace[ToExpression["Global`" <> name, InputForm, Hold], {Hold[s_Symbol] :> With[{own = OwnValues[s]}, If[own === {}, None, Extract[own, {1, 2}, Hold]]], _ -> None}];
+
+heldType[Hold[v_]] := ToString[Head[Unevaluated[v]], InputForm];
+
+heldSummary[Hold[v_]] := Which[
+  AtomQ[Unevaluated[v]], ToString[Unevaluated[v], InputForm],
+  MatchQ[Unevaluated[v], _List], ToString[Dimensions[Unevaluated[v]], InputForm],
+  True, ToString[Short[HoldForm[v]], OutputForm]
+];
+
+variableEntry[name_String, held_Hold] := <|
+  "name" -> name,
+  "type" -> cutText[Quiet[Check[heldType[held], "?"]], 40],
+  "summary" -> cutText[Quiet[Check[heldSummary[held], "?"]], 80]
+|>;
+
+listVariables[] := Module[{named, width},
+  named = Select[{#, Quiet[Check[heldValue[#], None]]} & /@ (Last[StringSplit[#, "`"]] & /@ Names["Global`*"]), MatchQ[#[[2]], _Hold] &];
+  (* Codes padded to one length compare element by element, so the order is by code point as in the other drivers. *)
+  width = Max[0, StringLength[First[#]] & /@ named];
+  named = SortBy[named, PadRight[ToCharacterCode[First[#]], width, -1] &];
+  <|"variables" -> (variableEntry @@@ Take[named, UpTo[maxVariables]]), "truncated" -> Length[named] > maxVariables|>
+];
+
 (* Written once after the startup, so output the kernel prints while it starts (a licence banner on stderr) is told apart from cell output. *)
 announceReady[] := (
   WriteString["stdout", sentinel, ExportString[<|"ready" -> True|>, "RawJSON", "Compact" -> True], "\n"];
@@ -270,6 +301,10 @@ main[] := Module[{line, request, id, code, params, preview, invalid, outcome, ma
     If[IntegerQ[id] && AssociationQ[math],
       outcome = mathAnswer[math];
       emit[id, <|"math" -> outcome[[1]]|>, outcome[[2]]];
+      Continue[]
+    ];
+    If[IntegerQ[id] && Lookup[request, "variables", False] === True,
+      emit[id, listVariables[], ""];
       Continue[]
     ];
     code = Lookup[request, "code", None];

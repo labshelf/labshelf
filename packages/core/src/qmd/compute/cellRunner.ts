@@ -14,6 +14,12 @@ export interface CellResult { status: CellStatus; language: CellLanguage; latex?
 /** One cell to run: its code, its language, and the key of the note whose session runs it; `params` are the cell's param values and `preview` marks a run whose result is not stored. */
 export interface CellRequest { code: string; language: CellLanguage; noteKey: string; params?: Record<string, number | string | boolean>; preview?: boolean }
 
+/** One variable of a live session: its name, its type (cut to 40 characters) and a short summary of its value (cut to 80). */
+export interface CellVariable { name: string; type: string; summary: string }
+
+/** The variables of a note's session: `none` when no session lives, `truncated` when the driver listed only the first 200 by name. */
+export type VariablesResult = { state: "none" } | { state: "ok"; variables: CellVariable[]; truncated: boolean } | { state: "failed"; error: string };
+
 /** Cancelling `signal` kills the run; the host passes the timeout (60 s by default). */
 export interface ICellRunner {
   run(request: CellRequest, opts: { cwd: string; signal: AbortSignal; timeoutMs: number }): Promise<CellResult>;
@@ -21,9 +27,11 @@ export interface ICellRunner {
   restart(noteKey: string, language: CellLanguage): Promise<void>;
   /**
    * Evaluates or checks one piece of TeX on the note's Mathematica session, queued behind that note's earlier runs. Aborting `signal` drops the request while it is queued; after it was sent the abort is ignored and the session is never killed for it.
-   * Optional until the helper and VS Code runners implement it.
+   * Optional because not every runner hosts a Mathematica session.
    */
   runMath?(request: MathRequest, signal?: AbortSignal): Promise<MathResult>;
+  /** Lists the variables of the note's live session for `language`, queued behind that note's earlier runs; `none` without starting a session when none lives. Never re-arms the idle timer. */
+  variables?(noteKey: string, language: CellLanguage): Promise<VariablesResult>;
   dispose(): Promise<void>;
 }
 

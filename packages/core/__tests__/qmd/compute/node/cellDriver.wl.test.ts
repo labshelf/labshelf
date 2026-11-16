@@ -352,3 +352,18 @@ describe("1.1 Mathematica driver warnings", () => {
     });
   });
 });
+
+describe("1.1 the Mathematica driver lists the session's variables", () => {
+  it("1.1c lists values with their heads and summaries and hides functions", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    expect((await run(active, "wl-vars", "x = 150; m = {{1, 2}, {3, 4}}; g[y_] := y; Null")).status).toBe("ok");
+    const result = await active.variables?.("wl-vars", "mathematica" as Parameters<NonNullable<ICellRunner["variables"]>>[1]);
+    if (result?.state !== "ok") { throw new Error(`variables: ${JSON.stringify(result)}`); }
+    const byName = new Map(result.variables.map((variable) => [variable.name, variable]));
+    expect(byName.get("x")).toEqual({ name: "x", type: "Integer", summary: "150" });
+    expect(byName.get("m")).toEqual({ name: "m", type: "List", summary: "{2, 2}" });
+    expect(byName.has("g")).toBe(false);
+    expect(result.truncated).toBe(false);
+  });
+});

@@ -1,7 +1,8 @@
 # Persistent cell driver: reads one JSON request per stdin line and keeps one namespace for the life of the process.
 # Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|latex|error, plot?, warnings?}; anything the cell prints goes to stdout before it.
+# A request {id, variables: true} is answered {id, variables: [{name, type, summary}], truncated} from the namespace, without running code.
 # plot is a labshelf-plot v1 spec as a JSON string, sent beside the PNG when the figure is one Axes of lines, scatters and 3D surfaces.
-import ast, base64, contextlib, io, json, os, re, sys, traceback, warnings
+import ast, base64, contextlib, io, json, os, re, sys, traceback, types, warnings
 
 # PLATFORM: cells run headlessly in the helper, including when the user calls pyplot.show().
 os.environ.setdefault("MPLBACKEND", "Agg")
@@ -253,6 +254,45 @@ def warning_lines(caught):
     # Each warning is one line "<Category>: <message> (line <n>)", kept beside the result and never in its text.
     return [f"{w.category.__name__}: {' '.join(str(w.message).split())} (line {w.lineno})" for w in caught]
 
+MAX_VARIABLES = 200
+HIDDEN_KINDS = (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, types.MethodType, type)
+
+def cut(text, limit):
+    return text if len(text) <= limit else text[:limit - 1] + "\u2026"
+
+def summarise(value):
+    # No numpy or pandas import: an array or a frame is recognised by its tuple `shape`.
+    if value is None or isinstance(value, (bool, int, float, complex, str)):
+        return repr(value)
+    shape = getattr(value, "shape", None)
+    if isinstance(shape, tuple):
+        return f"{shape[0]} \u00d7 {shape[1]}" if len(shape) == 2 else str(shape)
+    if isinstance(value, (list, tuple, dict, set, frozenset)):
+        return f"len {len(value)}"
+    return repr(value)
+
+def is_listed(name, value):
+    try:
+        return not name.startswith("_") and not isinstance(value, HIDDEN_KINDS)
+    except BaseException:
+        return True
+
+def list_variables(scope):
+    names = sorted(name for name, value in scope.items() if is_listed(name, value))
+    listed = []
+    for name in names[:MAX_VARIABLES]:
+        value = scope[name]
+        try:
+            kind = type(value).__name__
+        except BaseException:
+            kind = "?"
+        try:
+            summary = summarise(value)
+        except BaseException:
+            summary = "?"
+        listed.append({"name": name, "type": cut(str(kind), 40), "summary": cut(str(summary), 80)})
+    return {"variables": listed, "truncated": len(names) > MAX_VARIABLES}
+
 def main():
     sys.path.insert(0, os.getcwd())
     for stream in (sys.stdin, sys.stdout, sys.stderr):
@@ -263,8 +303,13 @@ def main():
             continue
         try:
             request = json.loads(line)
-            request_id, code = request["id"], request["code"]
-        except (ValueError, KeyError, TypeError):
+            request_id = request["id"]
+            wants_variables = request.get("variables") is True
+            code = None if wants_variables else request["code"]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if wants_variables:
+            emit(request_id, list_variables(scope))
             continue
         # Param values come from the parsed JSON only and are set as data, never evaluated.
         params = request.get("params")
