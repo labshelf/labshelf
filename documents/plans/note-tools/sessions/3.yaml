@@ -10,7 +10,7 @@ owns:
   - packages/core/src/ui/icons/
   - packages/core/__tests__/reader/dom/
   - packages/core/__tests__/spaces/dom/
-status: pending
+status: done
 packages:
   - id: "3.1"
     plan: note-tools

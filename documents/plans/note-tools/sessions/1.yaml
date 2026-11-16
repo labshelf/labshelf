@@ -8,7 +8,7 @@ owns:
   - packages/core/__tests__/qmd/compute/
   - packages/core/src/qmd/dom/mountNoteFile.ts
   - documents/contracts/qmd-items.md
-status: carried
+status: done
 packages:
   - id: "1.1"
     plan: note-tools

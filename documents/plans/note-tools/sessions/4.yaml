@@ -13,7 +13,7 @@ owns:
   - packages/browser/src/libraryPage/index.html
   - packages/browser/build/vendorReader.mjs
   - packages/core/package.json
-status: pending
+status: done
 packages:
   - id: "4.1"
     plan: note-tools

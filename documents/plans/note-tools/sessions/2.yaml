@@ -13,7 +13,7 @@ owns:
   - packages/vscode/src/writing/notesEditor/
   - packages/vscode/__tests__/
   - documents/contracts/helper.md
-status: pending
+status: done
 packages:
   - id: "2.1"
     plan: note-tools
