@@ -184,4 +184,9 @@
 .ls-source-split > .ls-split-code { flex: 0 0 var(--ls-split-code); width: auto; min-width: 0; }
 .ls-source-split[data-preview="hidden"] > .ls-split-code { flex: 1 1 auto; }
 .ls-source-split[data-preview="hidden"] > .ls-split-sash, .ls-source-split[data-preview="hidden"] > .ls-split-preview { display: none; }
+/* With the preview shown the two cards meet at the sash with one card margin between them: the code card drops its right margin, and
+   the preview pane slides under the sash by the margin its reader card keeps on every side (the reader's own background shows there). */
+.ls-source-split:not([data-preview="hidden"]) > .ls-split-code { margin-right: 0; }
+.ls-source-split:not([data-preview="hidden"]) > .ls-split-sash { flex-basis: var(--ls-card-margin, 6px); }
+.ls-source-split:not([data-preview="hidden"]) > .ls-split-preview { margin-left: calc(-1 * var(--ls-card-margin, 6px)); background: none; }
 .ls-split-preview { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; background: var(--ls-code-bg); border-radius: var(--ls-card-radius); overflow: hidden; }
