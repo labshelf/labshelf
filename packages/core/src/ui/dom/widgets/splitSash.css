@@ -1,5 +1,15 @@
+@import "./documentMapRail.css";
 /* The library's pane sash between two side-by-side panes (attachSplitSash, the deck's divider): three dots, grey, blue only under the pointer or while dragging. */
 .ls-split-sash { display: flex; flex: 0 0 var(--ls-space-2); align-items: center; justify-content: center; cursor: col-resize; touch-action: none; color: var(--ls-desc); }
 .ls-split-sash:hover, .ls-split-sash.dragging { color: var(--ls-focus); }
 .ls-split-sash .ls-sash-grip { display: flex; pointer-events: none; }
 .ls-split-sash .ls-sash-grip svg { width: var(--ls-space-3); height: var(--ls-space-6); transform: rotate(90deg) scale(2); }
+
+/* A preview's sash carrying the document map (documentMapRail.ts): as wide as the rail, without the grip; the rail's tooltip opens over the PDF.
+   It stays a sash: a press on the rail's background drags the split, and a hairline on each side turns blue while it does. */
+.ls-split-sash.ls-split-sash--rail {
+  position: relative; z-index: 2; flex-basis: 28px; align-items: stretch; color: var(--ls-desc);
+  box-shadow: inset 1px 0 var(--ls-border), inset -1px 0 var(--ls-border);
+}
+.ls-split-sash.ls-split-sash--rail.dragging { box-shadow: inset 1px 0 var(--ls-focus), inset -1px 0 var(--ls-focus); }
+.ls-split-sash.ls-split-sash--rail .ls-sash-grip { display: none; }

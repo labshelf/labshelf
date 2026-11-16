@@ -80,10 +80,9 @@ const SAVED_FOLDER_KEY = "labshelf.writing.openProject";
 const PROJECT_OPEN_KEY = "labshelf.writing.projectOpen";
 const IN_PROJECT_KEY = "labshelf.writing.inProject";
 
-/** The preview panels the session opens and disposes; `root` is relative to the project folder. */
+/** The inline previews the session shows when a built project opens. */
 interface SessionPreviews {
-  show(project: ReadyProject, root: string, pdf: string, options: { beside: boolean }): void;
-  close(projectFolder: string): void;
+  setInlineShown(shown: boolean): void;
 }
 
 export interface ProjectSessionDeps {
@@ -125,14 +124,15 @@ export class ProjectSession implements vscode.Disposable {
     if (!entry.main) { return; }
     const pdf = await readBuiltPdf(this.deps.projects, entry, entry.main);
     if (pdf) {
-      this.deps.previews.show(entry, entry.main, pdf, { beside: true });
+      // The main file's LabShelf editor tab shows the PDF inline.
+      this.deps.previews.setInlineShown(true);
     } else {
-      // A build run by the command opens the preview when none is open.
+      // A build run by the command shows the preview on success.
       await vscode.commands.executeCommand(BUILD_COMMAND);
     }
   }
 
-  /** Closes the project's source tabs and its preview; `false` when the user cancels closing a tab. */
+  /** Closes the project's source tabs, which hold its preview; `false` when the user cancels closing a tab. */
   async close(): Promise<boolean> {
     const folder = this.openFolder;
     if (!folder) { return true; }
@@ -141,7 +141,6 @@ export class ProjectSession implements vscode.Disposable {
       await this.log("close cancelled", folder);
       return false;
     }
-    this.deps.previews.close(folder);
     this.markClosed();
     await this.deps.workspaceState.update(SAVED_FOLDER_KEY, undefined);
     await this.log("close", folder);

@@ -1,5 +1,5 @@
 // Shows the project's PDF preview beside an article's source in the same tab, the library's sash between them; the eye in the toolbar hides and shows it.
-import { attachSplitSash, renderElement, SPLIT_WIDTH_PROPERTY } from "@labshelf/core/dom";
+import { attachSplitSash, mountDocumentMapRail, renderElement, SPLIT_WIDTH_PROPERTY, type DocumentMapRailView, type ViewRailChannel } from "@labshelf/core/dom";
 import { readDeckKindOf } from "@labshelf/core/sourceEditor";
 import { mountTab as mountPreviewTab } from "./previewTab";
 import type { TabContext } from "./tabKinds";
@@ -35,10 +35,16 @@ export function mountInlinePreview(host: HTMLElement, body: HTMLElement, context
   attachSplitSash(sash, host, { onEnd: (dragged) => localStorage.setItem(WIDTH_KEY, dragged) });
   const listeners = new Set<() => void>();
   let preview: { dispose(): void } | undefined;
+  // The document map rail of the preview's reader, drawn in the sash; a new frame brings a new channel.
+  let rail: DocumentMapRailView | undefined;
+  const showRail = (channel: ViewRailChannel | undefined): void => {
+    rail?.dispose();
+    rail = channel ? mountDocumentMapRail(sash, channel) : undefined;
+  };
   let visible = readShown();
   const apply = (): void => {
     host.dataset["preview"] = visible ? "shown" : "hidden";
-    if (visible && !preview) preview = mountPreviewTab(pane, { projectId }, context);
+    if (visible && !preview) preview = mountPreviewTab(pane, { projectId }, context, showRail);
     for (const redraw of listeners) redraw();
   };
   // Another article tab toggled the preview: every tab follows the one choice.
@@ -57,6 +63,7 @@ export function mountInlinePreview(host: HTMLElement, body: HTMLElement, context
       window.removeEventListener("storage", onStorage);
       listeners.clear();
       preview?.dispose();
+      rail?.dispose();
       sash.remove();
       pane.remove();
       host.classList.remove("ls-source-split");

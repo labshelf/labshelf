@@ -19,7 +19,7 @@ function linkStyles(): Promise<void> {
   return loaded;
 }
 
-export const startInlineReader: StartInlineReader = async (boot, pane, transport) => {
+export const startInlineReader: StartInlineReader = async (boot, pane, transport, rail) => {
   await linkStyles();
-  await startReader({ boot, scope: pane, transport, perf: new PerfMarks() });
+  await startReader({ boot, scope: pane, transport, perf: new PerfMarks(), railChannel: rail });
 };

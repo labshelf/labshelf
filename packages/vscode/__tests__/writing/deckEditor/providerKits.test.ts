@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 
 import { createDeckEditorProvider } from "../../../src/writing/deckEditor/provider";
 import type { DeckKitsHandler } from "../../../src/writing/sourceEditor/deckKits";
-import { fakeLogger, fakeProjects } from "../../support/writingFixtures";
+import { fakeLogger } from "../../support/writingFixtures";
 
 type Posted = { type: string; [key: string]: unknown };
 const flush = async () => { for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
@@ -32,7 +32,7 @@ async function open(kits: DeckKitsHandler) {
     onDidChangeViewState: () => ({ dispose() {} }),
   };
   (vscode.workspace.openTextDocument as jest.Mock).mockRejectedValue(new Error("missing"));
-  const provider = createDeckEditorProvider({ extensionUri: vscode.Uri.file(dir), logger: fakeLogger(), projects: fakeProjects([]), kits });
+  const provider = createDeckEditorProvider({ extensionUri: vscode.Uri.file(dir), logger: fakeLogger(), kits });
   await provider.resolveCustomTextEditor(document as unknown as vscode.TextDocument, panel as unknown as vscode.WebviewPanel, { isCancellationRequested: false } as vscode.CancellationToken);
   const fromPage = async (message: unknown) => { received.forEach((handler) => handler(message)); await flush(); };
   await fromPage({ type: "ready" });

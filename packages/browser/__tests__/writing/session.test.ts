@@ -101,7 +101,7 @@ function setup(snapshot: (entry: ProjectEntry, grouping: "kind" | "section") => 
   const workspace = {
     openTab: jest.fn((kind: string, params?: Record<string, string>, group?: number) => { events.push(`open ${kind} ${JSON.stringify(params)} g${group}`); }),
     closeTabs: jest.fn(async (predicate: (id: string) => boolean) => {
-      const ids = ["library", "source:a:main.tex", "preview:a", "source:b:main.tex", "preview:b", "templates"].filter(predicate);
+      const ids = ["library", "source:a:main.tex", "source:b:main.tex", "templates"].filter(predicate);
       events.push(`close ${ids.join(",")}`);
       return closeResults.shift() ?? true;
     }),
@@ -116,21 +116,20 @@ function setup(snapshot: (entry: ProjectEntry, grouping: "kind" | "section") => 
 }
 
 describe("createProjectSession", () => {
-  it("opens main in group 0 and the preview in group 1 and sets the snapshot", async () => {
+  it("opens main in group 0 and nothing else and sets the snapshot", async () => {
     const { session, events } = setup();
     expect(await session.openProject(project("a"))).toBe(true);
     expect(events).toEqual([
       'open source {"projectId":"a","path":"main.tex"} g0',
-      'open preview {"projectId":"a"} g1',
       "sidebar a",
     ]);
     expect(session.current()).toEqual(project("a"));
   });
 
-  it("opens only the preview when the project has no main file", async () => {
+  it("opens no tab when the project has no main file", async () => {
     const { session, events } = setup();
     await session.openProject(project("a", null));
-    expect(events.slice(0, 2)).toEqual(['open preview {"projectId":"a"} g1', "sidebar a"]);
+    expect(events).toEqual(["sidebar a"]);
   });
 
   it("closes the previous project's tabs first and keeps other tabs", async () => {
@@ -138,8 +137,8 @@ describe("createProjectSession", () => {
     await session.openProject(project("a"));
     events.length = 0;
     await session.openProject(project("b"));
-    expect(events[0]).toBe("close source:a:main.tex,preview:a");
-    expect(events.slice(1)).toEqual(["sidebar none", 'open source {"projectId":"b","path":"main.tex"} g0', 'open preview {"projectId":"b"} g1', "sidebar b"]);
+    expect(events[0]).toBe("close source:a:main.tex");
+    expect(events.slice(1)).toEqual(["sidebar none", 'open source {"projectId":"b","path":"main.tex"} g0', "sidebar b"]);
   });
 
   it("aborts opening when a tab of the previous project stays open", async () => {
@@ -148,7 +147,7 @@ describe("createProjectSession", () => {
     events.length = 0;
     closeResults.push(false);
     expect(await session.openProject(project("b"))).toBe(false);
-    expect(events).toEqual(["close source:a:main.tex,preview:a"]);
+    expect(events).toEqual(["close source:a:main.tex"]);
     expect(session.current()).toEqual(project("a"));
   });
 
@@ -157,7 +156,7 @@ describe("createProjectSession", () => {
     await session.openProject(project("a"));
     events.length = 0;
     expect(await session.closeProject()).toBe(true);
-    expect(events).toEqual(["close source:a:main.tex,preview:a", "sidebar none"]);
+    expect(events).toEqual(["close source:a:main.tex", "sidebar none"]);
     expect(session.current()).toBeUndefined();
   });
 

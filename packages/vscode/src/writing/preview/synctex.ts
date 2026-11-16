@@ -1,4 +1,4 @@
-// Links a build preview and its source through SyncTeX: opens the source behind a point, adds a review note there and scrolls the preview to a source line.
+// Links a build preview and its source through SyncTeX: opens the source behind a point, adds a review note there and scrolls the preview to a source line; and the commands that show the preview.
 import * as vscode from "vscode";
 
 import { findPagePoint, findSourcePosition, formatError, type ILogger, type PagePoint, type PathOps, type SynctexFinder } from "@labshelf/core";
@@ -107,7 +107,7 @@ const SHOW_IN_PREVIEW_COMMAND = "labshelf.writing.showInPreview";
 interface ShowInPreviewCommandDeps {
   context: vscode.ExtensionContext;
   projects: Pick<WritingProjects, "data" | "list" | "paths" | "fs">;
-  previews: Pick<BuildPreviews, "show" | "revealSource">;
+  previews: Pick<BuildPreviews, "setInlineShown" | "revealSource">;
   /** The focused source editor, native or LabShelf. */
   activeSource: Pick<ActiveSource, "current">;
 }
@@ -118,15 +118,45 @@ async function showInPreviewAtCursor(deps: ShowInPreviewCommandDeps): Promise<vo
   const project = readActiveProject(deps.projects, deps.activeSource);
   const pdf = await readBuiltPdf(deps.projects, project, project?.main);
   if (!source || !file || !project?.main || !pdf) {
-    // The build command opens the preview on success and explains a missing project, main file or format.
+    // The build command shows the preview on success and explains a missing project, main file or format.
     await vscode.commands.executeCommand(BUILD_COMMAND);
     return;
   }
-  deps.previews.show(project, project.main, pdf, { beside: true, reveal: true });
+  deps.previews.setInlineShown(true);
   await deps.previews.revealSource(project, file.fsPath, source.line());
 }
 
 /** Registers Show in Preview: scrolls the active project's preview to the output of the line under the cursor of the focused source editor. */
 export function registerShowInPreview(deps: ShowInPreviewCommandDeps): void {
   deps.context.subscriptions.push(vscode.commands.registerCommand(SHOW_IN_PREVIEW_COMMAND, () => showInPreviewAtCursor(deps)));
+}
+
+const SHOW_PREVIEW_COMMAND = "labshelf.writing.showPreview";
+
+interface ShowPreviewDeps {
+  context: vscode.ExtensionContext;
+  projects: Pick<WritingProjects, "data" | "list" | "paths" | "fs">;
+  previews: Pick<BuildPreviews, "inlineShown" | "setInlineShown">;
+  activeSource?: Pick<ActiveSource, "current">;
+}
+
+/** Shows the article tabs' preview panes; a project with no built PDF yet is built first, which shows them on success. */
+async function showPreview(deps: ShowPreviewDeps): Promise<void> {
+  const project = readActiveProject(deps.projects, deps.activeSource);
+  if (await readBuiltPdf(deps.projects, project, project?.main)) {
+    deps.previews.setInlineShown(true);
+    return;
+  }
+  // The build command shows the preview on success and explains a missing project, main file or format.
+  await vscode.commands.executeCommand(BUILD_COMMAND);
+}
+
+const TOGGLE_PREVIEW_COMMAND = "labshelf.writing.togglePreview";
+
+/** Registers Show Preview, which shows the article tabs' preview panes (building first when there is no PDF), and its toggle, the LabShelf editor's eye button. */
+export function registerShowPreview(deps: ShowPreviewDeps): void {
+  deps.context.subscriptions.push(
+    vscode.commands.registerCommand(SHOW_PREVIEW_COMMAND, () => showPreview(deps)),
+    vscode.commands.registerCommand(TOGGLE_PREVIEW_COMMAND, () => deps.previews.setInlineShown(!deps.previews.inlineShown())),
+  );
 }

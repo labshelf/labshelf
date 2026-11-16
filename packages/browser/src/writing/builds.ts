@@ -24,7 +24,7 @@ import {
   type PreviewRequest,
   type ProjectContentPort,
 } from "@labshelf/core";
-import { showToast } from "@labshelf/core/dom";
+import { createWindowRailChannel, showToast, type RailToReader, type ReaderToRail, type ViewRailChannel } from "@labshelf/core/dom";
 import type { BuildKind, HelperCompileResult } from "@labshelf/core/helper";
 import type { Workspace } from "../libraryUi/editorArea";
 import type { ExtensionSettings } from "../platform";
@@ -46,6 +46,8 @@ export interface PreviewFrame {
   setDocumentMap(map: DocumentMap): void;
   /** Scrolls the reader to where its rail places a source line (1-based, project-relative). */
   revealSourceLine(file: string, line: number): void;
+  /** The page's end of the channel to the reader's document map, for the rail the split draws in its sash; only this frame's messages reach it. */
+  readonly rail: ViewRailChannel;
   /** Calls `listener` with each well-formed request the embedded reader sends; returns the unsubscribe. */
   onRequest(listener: (request: PreviewRequest) => void): () => void;
   /** Removes the iframe and frees the PDFs it handed over. */
@@ -58,9 +60,7 @@ function previewReaderUrl(projectId: string, title: string): string {
 }
 
 export function createPreviewFrame(container: HTMLElement, project: { id: string; title: string }): PreviewFrame {
-  const element = document.createElement("iframe");
-  element.className = "ls-preview-frame";
-  element.title = project.title;
+  const element = Object.assign(document.createElement("iframe"), { className: "ls-preview-frame", title: project.title });
   const messages = createFrameMessages(element);
   const urls: string[] = [];
   const listeners = createListeners<PreviewRequest>();
@@ -75,8 +75,9 @@ export function createPreviewFrame(container: HTMLElement, project: { id: string
   // PLATFORM: Chrome takes an iframe document's prefers-color-scheme from its owner element, so a src set before append boots the reader light under a dark page.
   element.src = previewReaderUrl(project.id, project.title);
 
-  return {
+  const frame: PreviewFrame = {
     element,
+    rail: createWindowRailChannel<RailToReader, ReaderToRail>(() => element.contentWindow),
     showPdf(bytes) {
       // TRAP: the reader may still be fetching the previous URL when the next PDF arrives, so a URL is revoked only when a third one replaces it.
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
@@ -84,9 +85,7 @@ export function createPreviewFrame(container: HTMLElement, project: { id: string
       if (urls.length > 2) URL.revokeObjectURL(urls.shift()!);
       messages.post({ type: "reloadDocument", pdfUrl: url });
     },
-    setBuildStatus(status) {
-      messages.post({ type: "buildStatus", ...status });
-    },
+    setBuildStatus: (status) => messages.post({ type: "buildStatus", ...status }),
     setPreviewRoots(roots) {
       messages.post({ type: "previewRoots", roots });
     },
@@ -103,8 +102,32 @@ export function createPreviewFrame(container: HTMLElement, project: { id: string
       listeners.clear();
       window.removeEventListener("message", onMessage);
       element.remove();
+      openFrames.get(project.id)?.delete(frame);
     },
   };
+  openFrames.set(project.id, (openFrames.get(project.id) ?? new Set<PreviewFrame>()).add(frame));
+  return frame;
+}
+
+// --- Jumps: every source tab has its own preview frame, so a jump scrolls all of a project's frames, and the one its tab opens next ---
+
+// How long after a jump a frame that gets its first map still scrolls to it: the tab the jump opened mounts its frame within this.
+const PENDING_REVEAL_MS = 8000;
+const openFrames = new Map<string, Set<PreviewFrame>>();
+const pendingReveals = new Map<string, { file: string; line: number; until: number }>();
+
+/** Scrolls every open preview frame of the project to a source line (1-based, project-relative), and a frame that mounts right after. */
+function revealInFrames(projectId: string, file: string, line: number): void {
+  for (const frame of openFrames.get(projectId) ?? []) frame.revealSourceLine(file, line);
+  pendingReveals.set(projectId, { file, line, until: Date.now() + PENDING_REVEAL_MS });
+}
+
+/** Applies a jump made just before the frame had a map; once only. */
+function applyPendingReveal(projectId: string, frame: Pick<PreviewFrame, "revealSourceLine">): void {
+  const pending = pendingReveals.get(projectId);
+  if (!pending || pending.until < Date.now()) return;
+  pendingReveals.delete(projectId);
+  frame.revealSourceLine(pending.file, pending.line);
 }
 
 function createFrameMessages(element: HTMLIFrameElement) {
@@ -234,6 +257,7 @@ function openSourceLine({ project, workspace, logger }: PreviewRequestDeps, file
   }
   workspace.openTab("source", { projectId: project.id, path: file }, 0);
   showInOpenEditor(project.id, file, Math.max(0, line - 1));
+  revealInFrames(project.id, file, line);
   return Promise.resolve();
 }
 
@@ -315,7 +339,7 @@ export interface DocumentMapFollowDeps {
   project: Extract<ProjectEntry, { kind: "ready" }>;
   fs: Pick<LibraryFileSystem, "readText">;
   logger: ILogger;
-  frame: Pick<PreviewFrame, "setDocumentMap">;
+  frame: Pick<PreviewFrame, "setDocumentMap" | "revealSourceLine">;
   builds: Pick<PreviewBuildSource, "onBuild">;
 }
 
@@ -342,7 +366,9 @@ export function followDocumentMap({ project, fs, logger, frame, builds }: Docume
         format: project.settings.format, root: main, read: readFile,
         ...(comments ? { threads: deriveCommentThreads(comments), suggestions: deriveSuggestions(comments) } : {}),
       });
-      if (!stopped && mine === request) frame.setDocumentMap(map);
+      if (stopped || mine !== request) return;
+      frame.setDocumentMap(map);
+      applyPendingReveal(projectId, frame);
     } catch (error) {
       await logger.error(MAP_MODULE, error, { action: "build the document map", projectId });
     }

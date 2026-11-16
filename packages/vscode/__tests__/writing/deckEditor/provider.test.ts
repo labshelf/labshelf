@@ -160,7 +160,7 @@ async function open(options: { folder?: string; deck?: string; theme?: string | 
   fs.writeFileSync(path.join(extension, "dist", "deckEditor", "deckEditor.js"), "");
   fs.writeFileSync(path.join(extension, "dist", "deckEditor", "deckEditor.css"), "");
 
-  const provider = createDeckEditorProvider({ extensionUri: vscode.Uri.file(extension), logger: fakeLogger(), projects: fakeProjects([]) });
+  const provider = createDeckEditorProvider({ extensionUri: vscode.Uri.file(extension), logger: fakeLogger() });
   const host = fakePanel();
   closers.push(host.close);
   await provider.resolveCustomTextEditor(deck as unknown as vscode.TextDocument, host.panel as unknown as vscode.WebviewPanel, { isCancellationRequested: false } as vscode.CancellationToken);

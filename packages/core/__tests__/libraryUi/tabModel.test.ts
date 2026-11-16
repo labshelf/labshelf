@@ -39,7 +39,7 @@ describe("tab kinds", () => {
 
   it("returns null for an unknown kind or a wrong number of params", () => {
     expect(parseTab("editor")).toBeNull();
-    expect(parseTab("preview")).toBeNull();
+    expect(parseTab("preview:a")).toBeNull();
     expect(parseTab("library:x")).toBeNull();
   });
 });

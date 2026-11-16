@@ -1,9 +1,7 @@
-// Builds the reader panel's source for one project's preview: its PDF, store, root directory and the ports the toolbar and the page's actions use.
-import * as vscode from "vscode";
-
+// Builds the reader source of one project's inline build preview: its PDF, store, root directory and the ports the toolbar and the page's actions use.
 import type { BuildRootBuilds, ILogger, PaperRecord, PathOps, ProjectSynctex } from "@labshelf/core";
 import { createPreviewStore } from "@labshelf/core";
-import type { ReaderPanel } from "../../reader/index.js";
+import type { ReaderSource } from "../../reader/index.js";
 import type { ReadyProject } from "../projects/index.js";
 import { createWritingActions } from "./buildRoots.js";
 import { readCitationScopesOf } from "../citations/citationScopeStore.js";
@@ -15,8 +13,6 @@ import { createPreviewPorts, createProjectActions } from "./ports.js";
 function createPreviewPaper(paths: PathOps, project: ReadyProject, pdf: string): PaperRecord {
   return { id: `preview:${project.settings.id}`, title: paths.basename(pdf), path: paths.dirname(pdf), citeKey: "", status: "reading" };
 }
-
-type ReaderSource = Parameters<typeof ReaderPanel.createOrShow>[1];
 
 export interface PreviewPanelContext {
   deps: BuildPreviewsDeps;
@@ -31,8 +27,6 @@ export interface PreviewPanelContext {
   /** Sends the open preview's roots again. */
   resendRoots: () => void;
   reveal: (file: string, line: number) => Promise<void>;
-  onClosed: () => void;
-  beside: boolean;
 }
 
 // INVARIANT: the project is read from the open projects on every call, since a reload replaces its entry.
@@ -67,7 +61,7 @@ export function previewPanelSource(context: PreviewPanelContext): ReaderSource {
     pdfUri: deps.uriOf(pdf),
     rootDir: deps.uriOf(previewRootDir(deps, project)),
     preview: createPreviewPorts({
-      bodyPages: context.bodyPages, fixes, ...(actions && { projectActions: actions }), ...(deps.activeSource && { activeSource: deps.activeSource }),
+      bodyPages: context.bodyPages, fixes, revealInPreviews: context.reveal, ...(actions && { projectActions: actions }), ...(deps.activeSource && { activeSource: deps.activeSource }),
       logger, paths: deps.paths, projectFolder: project.folder, format: project.settings.format, listPapers: deps.listPapers,
       highlightsOf: deps.highlightsOf, ...(deps.notesOf && { notesOf: deps.notesOf }),
       synctex: () => synctex.load(project, shownRoot() ?? project.main),
@@ -81,12 +75,10 @@ export function previewPanelSource(context: PreviewPanelContext): ReaderSource {
         reveal: context.reveal,
       }),
     }),
-    onClosed: context.onClosed,
-    ...(context.beside ? { show: { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true } } : {}),
   };
 }
 
-// INVARIANT: covers every root's PDF, since one panel switches between roots without being recreated.
+// INVARIANT: covers every root's PDF, since one preview switches between roots without being recreated.
 function previewRootDir(deps: BuildPreviewsDeps, project: ReadyProject): string {
   return project.settings.format === "typst" ? deps.data.projectBuildDir(project.settings.id) : project.folder;
 }

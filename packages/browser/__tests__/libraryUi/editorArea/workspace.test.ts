@@ -50,7 +50,7 @@ describe("restore plan with a hidden section", () => {
 
 describe("workspace hash", () => {
   it("round-trips tab ids that contain the separators", () => {
-    const state = { tabs: ["library", "source:th%2Cesis:main.tex", "preview:a;b"], active: "preview:a;b" };
+    const state = { tabs: ["library", "source:th%2Cesis:main.tex", "comments:a;b"], active: "comments:a;b" };
     const hash = formatWorkspaceHash(state);
     expect(hash.startsWith("#/tabs/")).toBe(true);
     expect(parseWorkspaceHash(hash)).toEqual(state);

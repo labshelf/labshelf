@@ -160,7 +160,8 @@ export async function mountWorkspaceInTab(deps: WorkspaceTabDeps): Promise<DeckW
       if (!bytes) { showToast("Build the file first, then export its PDF.", "info"); return; }
       await downloadBuiltDeckPdf(file.projectId, file.path, (await fs.exists(source)) ? await fs.readText(source) : "", bytes);
     }).catch((error: unknown) => showToast(`PDF export failed: ${formatError(error)}`, "error")),
-    showProblems: () => context.workspace.openTab("preview", { projectId: file.projectId }, 1),
+    // The build's problems show in the project's main source tab, where its inline preview and build notices are.
+    showProblems: () => { if (entry.kind === "ready" && entry.main !== undefined) context.workspace.openTab("source", { projectId: file.projectId, path: entry.main }, 0); },
     pickImage: async () => {
       const files = (await listProjectFiles({ fs, paths: posixPathOps }, entry.folder)).filter((path) => IMAGE.test(path));
       if (files.length === 0) { showToast("Add an image to the project first.", "info"); return undefined; }

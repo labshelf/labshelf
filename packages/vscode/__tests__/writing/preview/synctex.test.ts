@@ -7,14 +7,12 @@ import * as vscode from "vscode";
 
 import { CheckCounts, createProjectContent, deriveBuildRootFolder } from "@labshelf/core";
 import { NodeLibraryFileSystem, createDeviceLocalLayout } from "@labshelf/core/node";
-import { ReaderPanel } from "../../../src/reader";
 import { BuildPreviews } from "../../../src/writing/preview";
 import { registerShowInPreview } from "../../../src/writing/preview/synctex";
+import { inlineTab } from "../../support/inlinePreviewFixtures";
 import { commandHandler, fakeHost, fakeProjects, openInEditor, readyEntry } from "../../support/writingFixtures";
 
-jest.mock("../../../src/reader", () => ({ ReaderPanel: { createOrShow: jest.fn() } }));
 
-const create = ReaderPanel.createOrShow as jest.Mock;
 type Project = Parameters<BuildPreviews["finished"]>[0];
 type Finished = Parameters<BuildPreviews["finished"]>[2];
 const succeeded = (dir: string): Finished => ({ status: "succeeded", pdf: path.join(dir, "main.pdf"), problems: [] });
@@ -43,12 +41,12 @@ function writeSynctex(text: string | null): void {
 
 function setup() {
   const host = fakeHost();
-  const controller = { setBuildStatus: jest.fn(), reloadDocument: jest.fn(), revealPoint: jest.fn() };
-  create.mockImplementation(() => ({ controller }));
   const previews = new BuildPreviews({ host, paths: path, uriOf: (target: string) => vscode.Uri.file(target), data: createProjectContent({ fs: new NodeLibraryFileSystem(), path, logger: host.session.logger, deviceDirs: createDeviceLocalLayout(dir) }), listPapers: async () => [], highlightsOf: async () => [], extensionUri: vscode.Uri.file("/ext"), locatePdfjs: () => null, isMac: false, buildRootOf: async (_folder: string, main: string) => main, recompile: async () => {}, projects: fakeProjects(), checkCounts: new CheckCounts(), setEngine: async () => {}, fixes: () => undefined });
   const project = readyEntry(dir) as Project;
-  const ports = () => create.mock.calls[0][1].preview;
-  return { host, controller, previews, project, ports };
+  const tab = inlineTab(previews, project);
+  const controller = tab.controller;
+  const ports = async () => (await tab.source()).preview!;
+  return { host, controller, previews, project, tab, ports };
 }
 
 const openedAt = () => {
@@ -74,21 +72,21 @@ afterEach(() => {
 describe("source from a preview double-click", () => {
   it("opens the file and line behind the point in an editor column, centred", async () => {
     writeSynctex(synctex(dir));
-    const { previews, project, ports, host } = setup();
-    previews.show(project, "main.tex", path.join(dir, "main.pdf"), { beside: false });
-    await ports().showSource({ page: 1, x: 140, y: 234 });
+    const { ports, host, tab } = setup();
+    tab.show("main.tex", path.join(dir, "main.pdf"));
+    await (await ports()).showSource({ page: 1, x: 140, y: 234 });
     expect(openedAt()).toEqual({ file: path.join(dir, "chapter.tex"), line: 1, column: 2 });
     const editor = await (vscode.window.showTextDocument as jest.Mock).mock.results[0]!.value;
     expect(editor.revealRange).toHaveBeenCalledWith(expect.anything(), vscode.TextEditorRevealType.InCenter);
-    await ports().showSource({ page: 1, x: 200, y: 131 });
+    await (await ports()).showSource({ page: 1, x: 200, y: 131 });
     expect(openedAt()).toMatchObject({ file: path.join(dir, "main.tex"), line: 3 });
     expect(host.session.logger.log).toHaveBeenCalledWith("INFO", "writing/preview", "Opened source from the preview", expect.objectContaining({ line: 3, page: 1 }));
   });
 
   it("tells the user to build when there is no SyncTeX file, and logs it", async () => {
-    const { previews, project, ports, host } = setup();
-    previews.show(project, "main.tex", path.join(dir, "main.pdf"), { beside: false });
-    await ports().showSource({ page: 1, x: 140, y: 234 });
+    const { ports, host, tab } = setup();
+    tab.show("main.tex", path.join(dir, "main.pdf"));
+    await (await ports()).showSource({ page: 1, x: 140, y: 234 });
     expect(vscode.window.showInformationMessage).toHaveBeenCalledWith("Build the project to link the preview to the source.");
     expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
     expect(host.session.logger.log).toHaveBeenCalledWith("WARN", "writing/preview", "No SyncTeX data for the preview", expect.objectContaining({ page: 1, reason: "missing" }));
@@ -96,44 +94,44 @@ describe("source from a preview double-click", () => {
 
   it("reports an unreadable SyncTeX file as an error and asks for a build", async () => {
     writeSynctex("not synctex");
-    const { previews, project, ports, host } = setup();
-    previews.show(project, "main.tex", path.join(dir, "main.pdf"), { beside: false });
-    await ports().showSource({ page: 1, x: 1, y: 1 });
+    const { ports, host, tab } = setup();
+    tab.show("main.tex", path.join(dir, "main.pdf"));
+    await (await ports()).showSource({ page: 1, x: 1, y: 1 });
     expect(host.session.logger.error).toHaveBeenCalledWith("writing/preview", expect.any(Error), { projectFolder: dir });
     expect(vscode.window.showInformationMessage).toHaveBeenCalledWith("Build the project to link the preview to the source.");
   });
 
   it("says so when no source lies behind the point", async () => {
     writeSynctex(synctex(dir));
-    const { previews, project, ports } = setup();
-    previews.show(project, "main.tex", path.join(dir, "main.pdf"), { beside: false });
-    await ports().showSource({ page: 9, x: 1, y: 1 });
+    const { ports, tab } = setup();
+    tab.show("main.tex", path.join(dir, "main.pdf"));
+    await (await ports()).showSource({ page: 9, x: 1, y: 1 });
     expect(vscode.window.showInformationMessage).toHaveBeenCalledWith("No source line found here.");
     expect(vscode.window.showTextDocument).not.toHaveBeenCalled();
   });
 
   it("keeps one read per build and picks up the next build's file, and does not keep a missing file", async () => {
-    const { previews, project, ports } = setup();
-    previews.show(project, "main.tex", path.join(dir, "main.pdf"), { beside: false });
-    await ports().showSource({ page: 1, x: 140, y: 234 });
+    const { previews, project, ports, tab } = setup();
+    tab.show("main.tex", path.join(dir, "main.pdf"));
+    await (await ports()).showSource({ page: 1, x: 140, y: 234 });
     expect(vscode.window.showInformationMessage).toHaveBeenCalledTimes(1);
     writeSynctex(synctex(dir));
-    await ports().showSource({ page: 1, x: 140, y: 234 });
+    await (await ports()).showSource({ page: 1, x: 140, y: 234 });
     expect(openedAt().line).toBe(1);
     writeSynctex(synctex(dir, 7));
-    await ports().showSource({ page: 1, x: 140, y: 234 });
+    await (await ports()).showSource({ page: 1, x: 140, y: 234 });
     expect(openedAt().line).toBe(1);
     previews.finished(project, "main.tex", succeeded(dir), "save");
-    await ports().showSource({ page: 1, x: 140, y: 234 });
+    await (await ports()).showSource({ page: 1, x: 140, y: 234 });
     expect(openedAt().line).toBe(7);
   });
 
   it("names the file in a message when it cannot be opened", async () => {
     writeSynctex(synctex(dir));
     (vscode.window.showTextDocument as jest.Mock).mockRejectedValueOnce(new Error("gone"));
-    const { previews, project, ports, host } = setup();
-    previews.show(project, "main.tex", path.join(dir, "main.pdf"), { beside: false });
-    await ports().showSource({ page: 1, x: 140, y: 234 });
+    const { ports, host, tab } = setup();
+    tab.show("main.tex", path.join(dir, "main.pdf"));
+    await (await ports()).showSource({ page: 1, x: 140, y: 234 });
     expect(vscode.window.showInformationMessage).toHaveBeenCalledWith("Could not open chapter.tex.");
     expect(host.session.logger.error).toHaveBeenCalled();
   });
@@ -142,6 +140,8 @@ describe("source from a preview double-click", () => {
 describe("Show in Preview command", () => {
   function register(cursorLine: number, file = "main.tex") {
     const ctx = setup();
+    // The command reveals the point in the article tab the user works in.
+    ctx.tab.show("main.tex", path.join(dir, "main.pdf"));
     // The focused source is read live, since the editor opens after the command registers.
     const activeSource = {
       current: () => {
@@ -157,11 +157,11 @@ describe("Show in Preview command", () => {
 
   beforeEach(() => fs.writeFileSync(path.join(dir, "main.pdf"), "%PDF"));
 
-  it("opens the preview beside the editor and reveals the point of the cursor's line", async () => {
+  it("shows the article tab's preview and reveals the point of the cursor's line", async () => {
     writeSynctex(synctex(dir));
-    const { controller } = register(2);
+    const { controller, tab } = register(2);
     await commandHandler("labshelf.writing.showInPreview")();
-    expect(create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ show: { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true } }));
+    expect(tab.endpoint.setShown).toHaveBeenLastCalledWith(true);
     const point = controller.revealPoint.mock.calls[0][0];
     expect(point.page).toBe(1);
     expect(point.x).toBeCloseTo(133.77, 1);
@@ -191,9 +191,9 @@ describe("Show in Preview command", () => {
 
   it("runs the build command when the project has no built PDF", async () => {
     (vscode.workspace.fs.stat as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("FileNotFound"), { code: "FileNotFound" }));
-    register(2);
+    const { controller } = register(2);
     await commandHandler("labshelf.writing.showInPreview")();
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith("labshelf.writing.build");
-    expect(create).not.toHaveBeenCalled();
+    expect(controller.revealPoint).not.toHaveBeenCalled();
   });
 });

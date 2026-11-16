@@ -153,6 +153,23 @@ describe("createPreviewFrame channel", () => {
     expect(listener).not.toHaveBeenCalled();
     other.dispose();
   });
+
+  it("carries the document map rail's messages to and from its own reader page only", () => {
+    const frame = createPreviewFrame(document.body, { id: "p", title: "P" });
+    const other = createPreviewFrame(document.body, { id: "q", title: "Q" });
+    const post = jest.spyOn(frame.element.contentWindow!, "postMessage");
+    const heard = jest.fn();
+    frame.rail.onMessage(heard);
+    frame.rail.post({ type: "hello" });
+    expect(post).toHaveBeenCalledWith({ channel: "docmap", message: { type: "hello" } }, location.origin);
+    const view = { type: "layout", headings: [], marks: [] };
+    window.dispatchEvent(fromWindow(other.element.contentWindow, { channel: "docmap", message: view }));
+    window.dispatchEvent(fromWindow(frame.element.contentWindow, { channel: "docmap", message: { type: "unknown" } }));
+    window.dispatchEvent(fromWindow(frame.element.contentWindow, { channel: "docmap", message: view }));
+    expect(heard.mock.calls).toEqual([[view]]);
+    frame.dispose();
+    other.dispose();
+  });
 });
 
 describe("createPreviewFrame loading", () => {

@@ -16,7 +16,7 @@ import { createHelperProject } from "@labshelf/core/helper";
 import { createBrowserLatexHelper } from "../helper";
 import { readSettings } from "../platform";
 import { retireOwnRelayIfDue, startRelayChecks, updateOwnRelayOnStart, type PageRelay } from "../relay";
-import { createBrowserProjectContent, createOpenProjectSnapshot, createProjectSession, createProjectsSource, openRestoredProject, showInOpenEditor, showPdfInTab, type SessionNotes } from "../writing";
+import { createBrowserProjectContent, createOpenProjectSnapshot, createProjectSession, createProjectsSource, openRestoredProject, showInOpenEditor, type SessionNotes } from "../writing";
 import { createSidebarProjects, type SidebarProjects } from "./sidebar";
 import type { ProjectServices } from "./editorArea";
 import type { Workspace } from "./editorArea";
@@ -146,7 +146,7 @@ export function mountProjectWiring({ workspace, fs, logger, openTab, relay, rela
     // Every surface keys a project by its folder, as the open-project snapshot does.
     projectSharing: { ports: sharing.ports, idOf: (entry) => entry.folder, open: async (entry) => { await session.openProject(entry); } },
     sidebarProjects: () => {
-      const source = createProjectsSource({ projects: createBrowserProjects({ fileSystem: fs, logger }), fileSystem: fs, logger, showPdf: showPdfInTab });
+      const source = createProjectsSource({ projects: createBrowserProjects({ fileSystem: fs, logger }), fileSystem: fs, logger });
       return createSidebarProjects(source, openTab, session, host, sharing.onProjectsChange);
     },
     start: (invite) => {

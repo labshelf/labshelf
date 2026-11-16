@@ -21,7 +21,7 @@ import { mountWorkspaceInTab } from "./deckWorkspaceTab";
 import { isArticleSource, mountInlinePreview, type InlinePreview } from "./inlinePreview";
 import { createReviewModeState, editorDeps, fullPathOf, type ReviewModeState } from "./sourceEditorDeps";
 import { findSharedProject } from "../projectChat";
-import { TAB_KINDS, type TabContext, type TabModule } from "./tabKinds";
+import { type TabContext, type TabModule } from "./tabKinds";
 import { openDeckAudienceTab } from "./workspace";
 
 type DeckFeed = ReturnType<typeof createDeckWorkspaceFeed>;
@@ -151,7 +151,7 @@ function stopFollowingPrefs(prefs: ReturnType<typeof editorPrefsOf>, editor: Sou
 const isReadOnly = (mode: SourceFileMode | undefined): boolean => mode === undefined || mode.kind === "unresolved" || mode.kind === "observing";
 
 /** The bar's collaboration end: whether the project is shared with someone, then the Project chat and Share; the PDF toggle after them. */
-interface ToolbarEnd { shared(): boolean; trailing(): SourceToolbarButton[]; edge: SourceToolbarButton; saveSpelling(on: boolean): void; saveTyping(next: TypingHelpers): void; saveSelectionPopup(next: SelectionPopupPrefs): void }
+interface ToolbarEnd { shared(): boolean; trailing(): SourceToolbarButton[]; edge(): SourceToolbarButton[]; saveSpelling(on: boolean): void; saveTyping(next: TypingHelpers): void; saveSelectionPopup(next: SelectionPopupPrefs): void }
 
 /**
  * The toolbar offers the mode dropdown only while a writable editor of a shared project is open; `element` is the one on screen.
@@ -169,7 +169,7 @@ function createToolbarSlot(groups: ReturnType<typeof splitSourceActions>["toolba
     // The last group is the project's tools (search, indent, history): it joins the collaboration at the right.
     const right = [...groups.slice(-1), ...(last.length > 0 ? [last] : [])];
     // A talk's or poster's tools come first, once its editor has loaded.
-    return renderSourceToolbar([...createDeckToolbarGroups(deck.path, editor()?.deck, deck.hooks), history, ...groups.slice(0, -1)], right, { edge: [end.edge], more: () => renderSourceMoreEntries(editor(), end.saveSpelling, end.saveTyping, end.saveSelectionPopup) });
+    return renderSourceToolbar([...createDeckToolbarGroups(deck.path, editor()?.deck, deck.hooks), history, ...groups.slice(0, -1)], right, { edge: end.edge(), more: () => renderSourceMoreEntries(editor(), end.saveSpelling, end.saveTyping, end.saveSelectionPopup) });
   };
 
   let shownReview = false;
@@ -248,8 +248,8 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
   const folder = projectFolderOf(context, projectId);
   if (folder !== undefined) state.search = mountFloatingSearch(host, () => connectSearch(context, { id: projectId, folder }, state));
   const { groups, actions, previewToggle, inserts } = sourceToolbarGroups(context, { projectId, path }, state);
-  const toolbar = createToolbarSlot(groups, { shared: () => isSharedProject(context, projectId), trailing: () => trailingButtons(context, projectId), edge: previewToggle.button, saveSpelling: (on) => context.prefs.saveSpelling(on), saveTyping: (next) => void editorPrefsOf(context.fs, logger).setTyping(next).catch(() => undefined), saveSelectionPopup: (next) => void editorPrefsOf(context.fs, logger).setSelectionPopup(next).catch(() => undefined) }, () => review, () => state.editor, { path, hooks: deckHooks(context, { projectId, path }) });
-  const stopPreviewToggle = previewToggle.follow(() => toolbar.redraw());
+  const toolbar = createToolbarSlot(groups, { shared: () => isSharedProject(context, projectId), trailing: () => trailingButtons(context, projectId), edge: previewToggle.edge, saveSpelling: (on) => context.prefs.saveSpelling(on), saveTyping: (next) => void editorPrefsOf(context.fs, logger).setTyping(next).catch(() => undefined), saveSelectionPopup: (next) => void editorPrefsOf(context.fs, logger).setSelectionPopup(next).catch(() => undefined) }, () => review, () => state.editor, { path, hooks: deckHooks(context, { projectId, path }) });
+  previewToggle.bind(() => toolbar.redraw());
   const stopChatToggle = followProjectChat(context, projectId, () => toolbar.redraw());
   // The mode outlives the editor: reopening the tab or a retry starts from it. A mode the editor reports redraws the dropdown.
   const review = createReviewModeState(projectId, logger, () => { if (!state.disposed && state.editor && !isReadOnly(state.mode)) toolbar.show(true); });
@@ -263,12 +263,12 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
       if (!readOnly && opened.feed && readDeckKindOf(path, opened.editor.deck.text())) {
         mountDeckWorkspace(context, { host, body, opened, file: { projectId, path } }, (stop) => { stopWorkspace = stop; });
       } else if (!state.inline && isArticleSource(path, opened.editor.deck.text())) {
-        // An article carries the project's PDF beside its code in this tab, as a talk or poster carries its stage.
+        // An article carries the project's PDF beside its code in this tab, the only place the built PDF shows, as a talk or poster carries its stage.
         const split = mountInlinePreview(host, body, context, projectId);
         state.inline = split;
         const stopFollow = split.follow(() => previewToggle.refresh());
         previewToggle.refresh();
-        void context.workspace.closeTabs((id) => id === TAB_KINDS.preview.id({ projectId }));
+        toolbar.redraw();
         stopWorkspace = () => { stopFollow(); split.dispose(); state.inline = undefined; };
       }
       prependNotice(body, opened.mode, { retry: () => void retry(true), useHere: () => void openSharedProjectHere(context, { projectId, path }, opened.mode, () => retry(false)) });
@@ -293,7 +293,7 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
   let stopWorkspace = (): void => undefined;
   body.append(toolbar.element());
   open(false);
-  return { actions, dispose: () => disposeSourceTab(state, body, [stopGuard, stopShares, stopFileChanges, stopPreviewToggle, stopChatToggle, () => stopWorkspace()]) };
+  return { actions, dispose: () => disposeSourceTab(state, body, [stopGuard, stopShares, stopFileChanges, stopChatToggle, () => stopWorkspace()]) };
 };
 
 /** The toolbar's Insert Table, Insert Image and Insert Symbol, which the editor's click bubble offers too. */
@@ -305,24 +305,18 @@ function sourceToolbarGroups(context: TabContext, file: { projectId: string; pat
   const { toolbar: groups, tab: actions } = splitSourceActions(all);
   const runOf = (id: string) => (): void => all.find((action) => action.id === id)?.run();
   const inserts = { table: runOf("insertTable"), image: runOf("insertImage"), symbol: runOf("insertSymbol") };
-  // The PDF toggle ends the bar: an open eye while the preview tab is open, which closes it; a closed eye opens it.
-  const previewToggle = createPreviewToggle(context.workspace, file.projectId, () => state.inline);
+  // The PDF toggle ends the bar: an open eye while the article's inline preview shows, which hides it; a closed eye shows it.
+  const previewToggle = createPreviewToggle(() => state.inline);
   // Insert Figure ends the structure inserts: the notes' figure editor, written as TikZ or pgfplots, or the figure at the cursor.
   groups[1]?.push({ label: "Insert Figure", glyph: "chart", run: () => { void state.editor?.editDrawing(); } });
   return { groups, actions, previewToggle, inserts };
 }
 
-/** The PDF toggle's button, whose icon follows whether the preview shows: the article's own split when the tab has one, else the project's preview tab; `follow` redraws on every change. */
-function createPreviewToggle(workspace: TabContext["workspace"], projectId: string, inline: () => InlinePreview | undefined): { button: SourceToolbarButton; follow(redraw: () => void): () => void; refresh(): void } {
-  const previewId = TAB_KINDS.preview.id({ projectId });
-  const isOpen = (): boolean => inline()?.shown() ?? workspace.tabs().some((tab) => tab.id === previewId);
-  const button: SourceToolbarButton = { label: "", glyph: "eye", run: () => {
-    const split = inline();
-    if (split) split.toggle();
-    else if (isOpen()) void workspace.closeTabs((id) => id === previewId); else workspace.openTab("preview", { projectId }, 1);
-  } };
+/** The PDF toggle: its eye follows whether the article's inline split shows, and `edge` offers the button only while the tab has a split (a talk, poster, .bib or note has none); `bind` sets the toolbar's redraw. */
+function createPreviewToggle(inline: () => InlinePreview | undefined): { button: SourceToolbarButton; edge(): SourceToolbarButton[]; refresh(): void; bind(redraw: () => void): void } {
+  const button: SourceToolbarButton = { label: "", glyph: "eye", run: () => inline()?.toggle() };
   const update = (): boolean => {
-    const [glyph, label] = isOpen() ? ["eye", "Hide PDF Preview"] as const : ["eye-off", "Show PDF Preview"] as const;
+    const [glyph, label] = inline()?.shown() === false ? ["eye-off", "Show PDF Preview"] as const : ["eye", "Hide PDF Preview"] as const;
     const changed = button.glyph !== glyph;
     Object.assign(button, { glyph, label });
     return changed;
@@ -331,8 +325,9 @@ function createPreviewToggle(workspace: TabContext["workspace"], projectId: stri
   let redrawn = (): void => undefined;
   return {
     button,
-    follow: (redraw) => { redrawn = redraw; return workspace.onDidChangeTabs(() => { if (update()) redraw(); }); },
+    edge: () => (inline() ? [button] : []),
     refresh: () => { if (update()) redrawn(); },
+    bind: (redraw) => { redrawn = redraw; },
   };
 }
 

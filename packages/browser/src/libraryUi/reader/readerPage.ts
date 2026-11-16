@@ -35,7 +35,7 @@ import { followLiveNotes } from "../../localSync/liveFiles";
 import { readPageLiveFiles } from "../../storage/libraryFileSystem";
 import { createReaderCite } from "../../writing";
 import { createBrowserConsultSetup } from "../../consult/consultHost";
-import { installPageGuards, isMacPlatform, sendSidecarChange, attachPreviewPage, findPreviewPaper, createPreviewPorts } from "./readerPreview";
+import { installPageGuards, isMacPlatform, sendSidecarChange, attachPreviewPage, findPreviewPaper, createPreviewPorts, createPreviewRailChannel } from "./readerPreview";
 
 // First statement, so scriptStart measures the whole open like in VS Code.
 const perf = new PerfMarks();
@@ -197,6 +197,7 @@ async function openPreview(paper: PaperRecord): Promise<void> {
     perf,
     pdf: { readBytes, createWorker: createPdfWorker },
     saveAiKey,
+    railChannel: createPreviewRailChannel(),
   });
 }
 

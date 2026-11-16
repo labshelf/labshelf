@@ -114,11 +114,6 @@ async function loadSource(): Promise<TabModule> {
       const folder = path !== undefined && /\.(html|tex|typ)$/i.test(path) ? projectFolderOf(ctx, projectId) : undefined;
       const kind = path === undefined || folder === undefined ? undefined : knownDeckKind(folder, path);
       const htmlDeck = path !== undefined && /\.html$/i.test(path) && (kind !== undefined || isDeckPath(path));
-      // A talk or poster shows its own PDF, so it closes the project's preview and takes the whole editor area.
-      if (kind !== undefined || htmlDeck) {
-        const previewId = TAB_KIND_SPECS.preview.id({ projectId });
-        void ctx.workspace.closeTabs((id) => id === previewId);
-      }
       if (htmlDeck) return mountDeck(el, params, ctx);
       return (isProjectNotePath(path) ? mountNote : mountSource)(el, params, ctx);
     },
@@ -180,7 +175,6 @@ export const TAB_KINDS: Record<TabKindName, TabKind> = {
   "all-projects": define("all-projects", () => import("./projectListTab.js")),
   templates: define("templates", () => import("./templatesTab.js")),
   source: define("source", loadSource),
-  preview: define("preview", () => import("./previewTab.js")),
   comments: define("comments", () => import("./commentsTab.js")),
   history: define("history", () => import("./historyTab.js")),
   search: define("search", () => import("./searchTab.js")),

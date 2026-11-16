@@ -16,3 +16,8 @@ export { askIconPicker, type IconPickerOptions } from "./iconPicker.js";
 export { renderPickerDialog, renderTextButton, type PickerDialog, type PickerDialogOptions } from "./pickerDialog.js";
 export { createNotePopover, NOTE_POPOVER_MIN, NOTE_POPOVER_MAX_WIDTH, NOTE_POPOVER_MAX_HEIGHT_SHARE, type NotePopover, type PopoverAnchor } from "./notePopover.js";
 export { createFloatingWindows, type FloatingWindows, type FloatingWindow, type FloatingWindowSpec } from "./floatingWindow.js";
+export { mountDocumentMapRail, SASH_RAIL_CLASS, type DocumentMapRailView } from "./documentMapRail.js";
+export {
+  createRailChannelPair, createWindowRailChannel, type RailChannel, type RailHeading, type RailMark, type RailMarkKind,
+  type ReaderRailChannel, type ReaderToRail, type RailToReader, type ViewRailChannel,
+} from "./railChannel.js";

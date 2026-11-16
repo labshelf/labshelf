@@ -169,7 +169,7 @@ function registerCustomEditors(
   library: Pick<NotesEditorProviderDeps, "files" | "paperObjects" | "paperOf" | "editorPrefs" | "openPaperLink">,
 ): void {
   registerNotesEditor(context, { extensionUri: context.extensionUri, logger: writing.logger, cells, diskMerge, ...library });
-  registerDeckEditor(context, { extensionUri: context.extensionUri, logger: writing.logger, diskMerge, projects: writing.projects, session: writing.session, locatePdfjs, recompile: writing.recompile, closePreview: writing.closePreview });
+  registerDeckEditor(context, { extensionUri: context.extensionUri, logger: writing.logger, diskMerge, projects: writing.projects, session: writing.session, locatePdfjs, recompile: writing.recompile });
 }
 
 /** The commands that act on the open library's services, the sync guide and the AI commands. */

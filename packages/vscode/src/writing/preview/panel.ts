@@ -1,15 +1,14 @@
-// Keeps one reader preview per writing project: reloads it after a build, shows the build status, follows the focused file's root and opens it when asked.
+// Drives the build preview inside each article's LabShelf editor tab: reloads it after a build, shows the build status, follows the focused file's root and shows the panes when asked.
 import * as vscode from "vscode";
 
-import type { Annotation, CheckCounts, FinishedBuild, ItemFile, LatexEngine, PaperRecord, PathOps, ProjectContentPort, ProjectFormat } from "@labshelf/core";
+import type { Annotation, CheckCounts, FinishedBuild, ItemFile, LatexEngine, PagePoint, PaperRecord, PathOps, ProjectContentPort } from "@labshelf/core";
 import { BuildRootBuilds, ProjectSynctex, StaleSources, buildTypstPreviewPdf, deriveBuiltPdfPath, isDeckFileCandidate, readDeckFileKind, type SourceEvents } from "@labshelf/core";
 import { disposeAll } from "../../disposables/index.js";
-import { ReaderPanel, type ReaderEndpoint, type ReaderPanelDeps, type ReaderSource } from "../../reader/index.js";
+import type { ReaderEndpoint, ReaderPanelDeps, ReaderSource } from "../../reader/index.js";
 import type { UriOfPath } from "../../library/index.js";
 import type { ActiveSource } from "../activeSource.js";
-import { BUILD_COMMAND, readActiveProject, type BuildListener, type BuildTrigger, type IncludeOnlyState } from "../build/index.js";
-import { findOwningProject, type ReadyProject } from "../projects/index.js";
-import type { BuildRootOf, WritingHost, WritingProjects } from "../projects/index.js";
+import type { BuildListener, BuildTrigger, IncludeOnlyState } from "../build/index.js";
+import type { BuildRootOf, ReadyProject, WritingHost, WritingProjects } from "../projects/index.js";
 import { BuildRootsPublisher } from "./buildRootsPublisher.js";
 import type { CitationFixDeps } from "./citationFixes.js";
 import { previewPanelSource } from "./previewPanelSource.js";
@@ -100,6 +99,9 @@ function expectedPdf(projects: Pick<WritingProjects, "data" | "paths">, project:
 }
 
 /** Reports saved and edited files of the workspace as source changes. */
+// How long after a jump an article tab that attaches still scrolls to it: the tab the jump opened mounts its PDF within this.
+const PENDING_REVEAL_MS = 8000;
+
 const vscodeSourceEvents: SourceEvents = {
   onSourceChanged(listener) {
     const subscriptions = [
@@ -112,20 +114,8 @@ const vscodeSourceEvents: SourceEvents = {
   },
 };
 
-/** What the focus follower reads and drives. */
-export interface FocusFollowerDeps {
-  session: { readonly project: ReadyProject | undefined };
-  projects: Pick<WritingProjects, "list" | "paths" | "data" | "fs">;
-  buildRootOf: BuildRootOf;
-  builders: Record<ProjectFormat, { request(projectFolder: string, root: string, trigger: "focus"): Promise<unknown> }>;
-  previews: { show(project: ReadyProject, root: string, pdf: string, options: { beside: boolean }): void; close(projectFolder: string): void };
-  host: Pick<WritingHost, "current">;
-  /** The focused source editor, native or LabShelf; its changes are what the preview follows. */
-  activeSource: Pick<ActiveSource, "onDidChange">;
-}
-
 /** Whether a file is a talk or poster, read from its content on disk; a file that cannot be read is not one. */
-async function isDeckFile(projects: Pick<WritingProjects, "fs">, file: string): Promise<boolean> {
+export async function isDeckFile(projects: Pick<WritingProjects, "fs">, file: string): Promise<boolean> {
   if (!isDeckFileCandidate(file)) { return false; }
   try {
     return readDeckFileKind(file, await projects.fs.readText(file)) !== undefined;
@@ -134,57 +124,15 @@ async function isDeckFile(projects: Pick<WritingProjects, "fs">, file: string): 
   }
 }
 
-/** Keeps the open project's preview on the PDF of the focused file's build root, building the root only when it has no PDF; a talk or poster closes it, as its own workspace shows its PDF. */
-export class FocusFollower implements vscode.Disposable {
-  private readonly subscription: vscode.Disposable;
-
-  constructor(private readonly deps: FocusFollowerDeps) {
-    this.subscription = deps.activeSource.onDidChange((source) => {
-      const uri = source?.uri;
-      if (uri?.scheme === "file") { void this.follow(uri.fsPath); }
-    });
-  }
-
-  /** Shows the PDF of the root the file belongs to; asks for a build only when that root has none. */
-  async follow(file: string): Promise<void> {
-    const { session, projects, previews } = this.deps;
-    const project = session.project;
-    if (!project?.main || findOwningProject(projects, file)?.folder !== project.folder) { return; }
-    if (await isDeckFile(projects, file)) {
-      previews.close(project.folder);
-      return;
-    }
-    try {
-      const root = await this.deps.buildRootOf(project.folder, project.main, file);
-      const pdf = await readBuiltPdf(projects, project, root);
-      if (pdf) {
-        previews.show(project, root, pdf, { beside: true });
-        return;
-      }
-      const mainPdf = await readBuiltPdf(projects, project, project.main);
-      if (mainPdf) { previews.show(project, project.main, mainPdf, { beside: true }); }
-      void this.deps.host.current()?.logger.log("INFO", PREVIEW_LOG_MODULE, "Building the focused root", { projectFolder: project.folder, root });
-      await this.deps.builders[project.settings.format].request(project.folder, root, "focus");
-    } catch (error) {
-      void this.deps.host.current()?.logger.error(PREVIEW_LOG_MODULE, error, { projectFolder: project.folder, file });
-    }
-  }
-
-  dispose(): void {
-    this.subscription.dispose();
-  }
-}
-
-/** Keeps one reader preview per writing project: reloads it after a build, shows the build status and opens it when asked. */
+/** Fires with the project folder whose inline preview attached, detached, showed or hid. */
 const previewOpened = new vscode.EventEmitter<string>();
-const openFolders = new Set<string>();
 
 // Whether a project shows its preview inside its article tabs, and then whether the panes are shown; undefined for a project without one.
 let inlineOpen: (projectFolder: string) => boolean | undefined = () => undefined;
 
 /** Which projects have their preview open, for the LabShelf editors' PDF toggle; fires with the project folder whose preview opened or closed. */
 export const previewVisibility = {
-  isOpen: (projectFolder: string): boolean => inlineOpen(projectFolder) ?? openFolders.has(projectFolder),
+  isOpen: (projectFolder: string): boolean => inlineOpen(projectFolder) ?? false,
   onDidChange: previewOpened.event,
 };
 
@@ -201,15 +149,8 @@ export function currentInlinePreviews(): InlinePreviewHost | undefined {
   return inlineHost;
 }
 
-function markPreviewOpen(projectFolder: string, open: boolean): void {
-  if (openFolders.has(projectFolder) === open) { return; }
-  if (open) { openFolders.add(projectFolder); } else { openFolders.delete(projectFolder); }
-  previewOpened.fire(projectFolder);
-}
-
+// The build PDF shows only inline in the article's editor tab; LabShelf has no separate build-preview panel (user decision) — do not add one.
 export class BuildPreviews implements BuildListener {
-  private readonly panels = new Map<string, ReaderPanel>();
-  // INVARIANT: a project with inline previews has no panel; the first inline preview closes it and none opens while one is attached.
   private readonly inline = new Map<string, Set<InlinePreviewEndpoint>>();
   private focusedInline: InlinePreviewEndpoint | undefined;
   // The root (relative to the project folder) whose PDF each project's open preview shows; its banner and reloads follow only that root.
@@ -220,6 +161,8 @@ export class BuildPreviews implements BuildListener {
   private readonly stale: StaleSources;
   private readonly roots: BuildRootsPublisher;
   private readonly maps: DocumentMapPublisher;
+  // The last place a jump revealed, for an article tab the jump itself opened.
+  private readonly pendingReveal = new Map<string, { point: PagePoint; until: number }>();
   private readonly bodyPagesCounted = new vscode.EventEmitter<BodyPagesCount>();
   /** Fires when a preview's reader reports the body pages of the root it shows. */
   readonly onDidCountBodyPages = this.bodyPagesCounted.event;
@@ -236,23 +179,20 @@ export class BuildPreviews implements BuildListener {
     inlineOpen = (folder) => (this.inline.has(folder) ? this.inlineShown() : undefined);
   }
 
-  /** The folders with an open preview, in a panel or inline. */
+  /** The folders whose article tabs show a preview. */
   private previewFolders(): string[] {
-    return [...new Set([...this.panels.keys(), ...this.inline.keys()])];
+    return [...this.inline.keys()];
   }
 
-  /** Every reader that shows the project's preview: its panel, or its article tabs' previews. */
+  /** Every reader that shows the project's preview: its article tabs' previews. */
   private readersOf(projectFolder: string): PreviewReader[] {
-    const inline = this.inline.get(projectFolder);
-    if (inline) { return [...inline].map((endpoint) => endpoint.controller); }
-    const panel = this.panels.get(projectFolder);
-    return panel ? [panel.controller] : [];
+    return [...this.inline.get(projectFolder) ?? []].map((endpoint) => endpoint.controller);
   }
 
-  /** The reader one-off requests go to (a revealed point, the logs): the panel, else the article tab focused last. */
+  /** The reader one-off requests go to (a revealed point, the logs): the article tab focused last. */
   private primaryReader(projectFolder: string): PreviewReader | undefined {
     const inline = this.inline.get(projectFolder);
-    if (!inline) { return this.panels.get(projectFolder)?.controller; }
+    if (!inline) { return undefined; }
     const focused = this.focusedInline && inline.has(this.focusedInline) ? this.focusedInline : [...inline].at(-1);
     return focused?.controller;
   }
@@ -282,16 +222,17 @@ export class BuildPreviews implements BuildListener {
     const root = this.shownRoot(project.folder) ?? await this.deps.buildRootOf(project.folder, project.main, file).catch(() => project.main!);
     const pdf = await readBuiltPdf(this.deps.projects, project, root) ?? expectedPdf(this.deps.projects, project, root);
     if (!pdf) { return undefined; }
-    const source = this.previewSource(project, pdf, false);
+    const source = this.previewSource(project, pdf);
+    // The map follows the project from here, so the tab's attach sends it even before any build.
+    this.maps.publish(project);
     return { deps: { ...this.deps, logger: session.logger }, source, root };
   }
 
   /**
-   * Lets an article tab's preview show the project's builds: reloads, build status and roots reach it, and no separate panel opens while it is attached.
+   * Lets an article tab's preview show the project's builds: reloads, build status and roots reach it.
    * @returns the disposable that detaches it.
    */
   attachInline(projectFolder: string, endpoint: InlinePreviewEndpoint, root: string): vscode.Disposable {
-    if (this.panels.has(projectFolder)) { this.close(projectFolder); }
     let endpoints = this.inline.get(projectFolder);
     const first = !endpoints;
     if (!endpoints) { endpoints = new Set(); this.inline.set(projectFolder, endpoints); }
@@ -304,6 +245,8 @@ export class BuildPreviews implements BuildListener {
     if (first) { previewOpened.fire(projectFolder); }
     this.roots.resend(projectFolder);
     this.maps.resend(projectFolder);
+    const pending = this.pendingReveal.get(projectFolder);
+    if (pending && pending.until > Date.now()) { endpoint.controller.revealPoint(pending.point); }
     return { dispose: () => this.detachInline(projectFolder, endpoint) };
   }
 
@@ -313,7 +256,8 @@ export class BuildPreviews implements BuildListener {
     if (this.focusedInline === endpoint) { this.focusedInline = undefined; }
     if (endpoints.size > 0) { return; }
     this.inline.delete(projectFolder);
-    if (!this.panels.has(projectFolder)) { this.shown.delete(projectFolder); }
+    this.shown.delete(projectFolder);
+    this.maps.forget(projectFolder);
     previewOpened.fire(projectFolder);
   }
 
@@ -322,20 +266,14 @@ export class BuildPreviews implements BuildListener {
     this.focusedInline = endpoint;
   }
 
-  /** Whether the project shows its preview inside its article tabs. */
-  hasInline(projectFolder: string): boolean {
-    return this.inline.has(projectFolder);
-  }
-
-  private previewSource(project: ReadyProject, pdf: string, beside: boolean, onClosed: () => void = () => {}): ReaderSource {
+  private previewSource(project: ReadyProject, pdf: string): ReaderSource {
     const logger = this.deps.host.current()!.logger;
     return previewPanelSource({
-      deps: this.deps, logger, project, pdf, builds: this.builds, synctex: this.synctex, beside,
+      deps: this.deps, logger, project, pdf, builds: this.builds, synctex: this.synctex,
       shownRoot: () => this.shown.get(project.folder),
       resendRoots: () => this.roots.resend(project.folder),
       bodyPages: (reported, contentPages) => this.bodyPagesCounted.fire({ folder: project.folder, root: reported, contentPages }),
       reveal: (file, line) => this.revealSource(project, file, line),
-      onClosed,
     });
   }
 
@@ -369,7 +307,7 @@ export class BuildPreviews implements BuildListener {
     }
   }
 
-  /** Reloads an open preview after a build of the root it shows, or opens one when the build was asked for with the command. */
+  /** Reloads the open previews after a build of the root they show; a build asked for with the command also shows hidden panes. */
   finished(project: ReadyProject, root: string, result: FinishedBuild, trigger: BuildTrigger): void {
     this.roots.invalidate(project.folder, root);
     this.applyFinished(project, root, result, trigger);
@@ -394,7 +332,7 @@ export class BuildPreviews implements BuildListener {
     if (trigger === "focus" && shown !== undefined && shown !== root) {
       // A talk's or poster's workspace builds its root with this trigger and shows the PDF itself.
       const pdf = result.pdf;
-      void isDeckFile(this.deps.projects, this.deps.paths.join(project.folder, root)).then((deck) => { if (!deck) { this.show(project, root, pdf, { beside: true }); } });
+      void isDeckFile(this.deps.projects, this.deps.paths.join(project.folder, root)).then((deck) => { if (!deck) { this.showRoot(project, root, pdf); } });
       return;
     }
     if (shown !== undefined && shown !== root) { return; }
@@ -407,8 +345,7 @@ export class BuildPreviews implements BuildListener {
         reader.setBuildStatus("succeeded", 0, status);
       }
       void this.deps.host.current()?.logger.log("INFO", PREVIEW_LOG_MODULE, "Reloaded preview", { projectFolder: project.folder, root, pdf: result.pdf });
-    } else if (trigger === "command") {
-      this.show(project, root, result.pdf, { beside: true, reveal: true });
+      if (trigger === "command" && !this.inlineShown()) { this.setInlineShown(true); }
     }
   }
 
@@ -417,63 +354,23 @@ export class BuildPreviews implements BuildListener {
     return this.hasPreview(projectFolder) ? this.shown.get(projectFolder) : undefined;
   }
 
-  /** Whether the project shows its preview, in a panel or inside its article tabs. */
+  /** Whether the project shows its preview inside its article tabs. */
   hasPreview(projectFolder: string): boolean {
-    return this.panels.has(projectFolder) || this.inline.has(projectFolder);
-  }
-
-  /** Closes the project's open preview. */
-  close(projectFolder: string): void {
-    const panel = this.panels.get(projectFolder);
-    if (!panel) { return; }
-    // dispose() detaches the panel's close listener, so the maps are cleared here.
-    this.panels.delete(projectFolder);
-    markPreviewOpen(projectFolder, false);
-    this.shown.delete(projectFolder);
-    this.maps.forget(projectFolder);
-    panel.dispose();
-    void this.deps.host.current()?.logger.log("INFO", PREVIEW_LOG_MODULE, "Closed preview", { projectFolder });
+    return this.inline.has(projectFolder);
   }
 
   /**
-   * Opens the project's preview on a root's PDF, switches the open one to it, or reveals the open one.
-   * Inside the article tabs the panes are shown only with `reveal` (a command asked for the preview); following the focus keeps them as the user left them.
+   * Switches the project's article tabs together to a root's PDF; the banner follows the new root. Without an attached article tab it does nothing.
+   * The panes are shown only with `reveal` (a command asked for the preview); following the focus keeps them as the user left them.
    */
-  show(project: ReadyProject, root: string, pdf: string, options: { beside: boolean; reveal?: boolean }): void {
-    const session = this.deps.host.current();
-    if (!session) { return; }
-    try {
-      if (this.inline.has(project.folder)) {
-        this.showInline(project, root, pdf, options.reveal === true);
-        return;
-      }
-      const open = this.panels.get(project.folder);
-      if (open && this.shown.get(project.folder) !== root) {
-        this.switchRoot(open, project, root, pdf, options);
-        return;
-      }
-      const panel = ReaderPanel.createOrShow({ ...this.deps, logger: session.logger }, this.previewSource(project, pdf, options.beside,
-        () => { this.panels.delete(project.folder); this.shown.delete(project.folder); markPreviewOpen(project.folder, false); }));
-      this.panels.set(project.folder, panel);
-      markPreviewOpen(project.folder, true);
-      this.shown.set(project.folder, root);
-      const last = this.builds.stateOf(project.folder, root);
-      if (last) { panel.controller.setBuildStatus(last.state, last.errors, this.stale.statusOf(project.folder, root)); }
-      void this.roots.publish(project);
-      this.maps.publish(project);
-      void session.logger.log("INFO", PREVIEW_LOG_MODULE, "Opened preview", { projectFolder: project.folder, root, pdf });
-    } catch (error) {
-      void session.logger.error(PREVIEW_LOG_MODULE, error, { projectFolder: project.folder, root, pdf });
-    }
-  }
-
-  // The article tabs switch together to the root's PDF; the banner follows the new root as in a panel.
-  private showInline(project: ReadyProject, root: string, pdf: string, reveal: boolean): void {
+  showRoot(project: ReadyProject, root: string, pdf: string, reveal = false): void {
+    const endpoints = this.inline.get(project.folder);
+    if (!endpoints) { return; }
     if (this.shown.get(project.folder) !== root) {
       this.shown.set(project.folder, root);
       this.synctex.invalidate(project.folder);
       const last = this.builds.stateOf(project.folder, root) ?? { state: "succeeded" as const, errors: 0 };
-      for (const endpoint of this.inline.get(project.folder) ?? []) {
+      for (const endpoint of endpoints) {
         endpoint.showDocument(this.deps.uriOf(pdf), this.deps.paths.basename(pdf));
         endpoint.controller.setBuildStatus(last.state, last.errors, this.stale.statusOf(project.folder, root));
       }
@@ -484,72 +381,17 @@ export class BuildPreviews implements BuildListener {
     if (reveal && !this.inlineShown()) { this.setInlineShown(true); }
   }
 
-  private switchRoot(panel: ReaderPanel, project: ReadyProject, root: string, pdf: string, options: { beside: boolean }): void {
-    panel.showDocument(this.deps.uriOf(pdf), this.deps.paths.basename(pdf));
-    panel.reveal(options.beside);
-    this.shown.set(project.folder, root);
-    this.synctex.invalidate(project.folder);
-    // The banner follows the new root: its running or failed build, or cleared after a success.
-    const last = this.builds.stateOf(project.folder, root) ?? { state: "succeeded" as const, errors: 0 };
-    panel.controller.setBuildStatus(last.state, last.errors, this.stale.statusOf(project.folder, root));
-    void this.roots.publish(project);
-    this.maps.publish(project);
-    void this.deps.host.current()?.logger.log("INFO", PREVIEW_LOG_MODULE, "Switched preview to another root", { projectFolder: project.folder, root, pdf });
-  }
-
   /** Scrolls the project's open preview to the output of a source line (1-based) and marks it. */
   async revealSource(project: ReadyProject, file: string, line: number): Promise<void> {
     const session = this.deps.host.current();
-    const reader = this.primaryReader(project.folder);
-    if (!session || !reader) { return; }
+    if (!session || this.readersOf(project.folder).length === 0) { return; }
     await showInPreview({
       logger: session.logger, projectFolder: project.folder, synctex: () => this.synctex.load(project, this.shown.get(project.folder) ?? project.main),
-      reveal: (point) => reader.revealPoint(point),
+      reveal: (point) => {
+        // Every article tab of the project shows the place, and a tab that attaches right after (the file the jump opened) too.
+        for (const reader of this.readersOf(project.folder)) { reader.revealPoint(point); }
+        this.pendingReveal.set(project.folder, { point, until: Date.now() + PENDING_REVEAL_MS });
+      },
     }, file, line);
   }
-}
-
-const SHOW_PREVIEW_COMMAND = "labshelf.writing.showPreview";
-
-interface ShowPreviewDeps {
-  context: vscode.ExtensionContext;
-  projects: Pick<WritingProjects, "data" | "list" | "paths" | "fs">;
-  /** The inline part is absent where article tabs show no preview of their own. */
-  previews: Pick<BuildPreviews, "show" | "hasPreview" | "close"> & Partial<Pick<BuildPreviews, "hasInline" | "inlineShown" | "setInlineShown">>;
-  activeSource?: Pick<ActiveSource, "current">;
-}
-
-async function showPreview(deps: ShowPreviewDeps): Promise<void> {
-  const project = readActiveProject(deps.projects, deps.activeSource);
-  const pdf = await readBuiltPdf(deps.projects, project, project?.main);
-  if (project?.main && pdf) {
-    // Beside the source, as the build opens it: the editor's toolbar runs this and must not cover its own text.
-    deps.previews.show(project, project.main, pdf, { beside: true, reveal: true });
-    return;
-  }
-  // The build command opens the preview on success and explains a missing project, main file or format.
-  await vscode.commands.executeCommand(BUILD_COMMAND);
-}
-
-const TOGGLE_PREVIEW_COMMAND = "labshelf.writing.togglePreview";
-
-/** Closes the active project's open preview, or shows it as Show Preview does: the LabShelf editor's eye button. */
-async function togglePreview(deps: ShowPreviewDeps): Promise<void> {
-  const project = readActiveProject(deps.projects, deps.activeSource);
-  // A project shown inside its article tabs hides or shows the panes of them all.
-  const { hasInline, inlineShown, setInlineShown } = deps.previews;
-  if (project && hasInline && inlineShown && setInlineShown && hasInline.call(deps.previews, project.folder)) {
-    setInlineShown.call(deps.previews, !inlineShown.call(deps.previews));
-    return;
-  }
-  if (project && deps.previews.hasPreview(project.folder)) { deps.previews.close(project.folder); return; }
-  await showPreview(deps);
-}
-
-/** Registers Show Preview: opens the active project's built PDF in the reader, building it first when it does not exist; and its toggle. */
-export function registerShowPreview(deps: ShowPreviewDeps): void {
-  deps.context.subscriptions.push(
-    vscode.commands.registerCommand(SHOW_PREVIEW_COMMAND, () => showPreview(deps)),
-    vscode.commands.registerCommand(TOGGLE_PREVIEW_COMMAND, () => togglePreview(deps)),
-  );
 }

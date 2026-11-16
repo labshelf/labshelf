@@ -1,12 +1,12 @@
 // Shows a project's live PDF preview, or the helper setup card while the helper cannot open the project yet.
 import { describeSourceDeck, lastDeckPageMap, readTalkPages, type BuildOptions, type ILogger, type LatexEngine, type PreviewDeck } from "@labshelf/core";
-import { renderElement } from "@labshelf/core/dom";
+import { renderElement, type ViewRailChannel } from "@labshelf/core/dom";
 import type { HelperProject } from "@labshelf/core/helper";
 import { mountHelperSetupCard } from "../../helper";
 import { bx, readSettings, updateSettings } from "../../platform";
 import { createBrowserProjectContent, createPreviewFrame, watchBuilds, createPreviewRequestHandler, followDocumentMap } from "../../writing";
 import type { PreviewLimits } from "@labshelf/core";
-import type { TabModule } from "./tabKinds";
+import type { TabContext } from "./tabKinds";
 import { openDeckAudienceTab } from "./workspace";
 
 /** Engine and halt-on-error are LaTeX choices, so a Typst project's menu leaves them out. */
@@ -36,7 +36,13 @@ async function deckOfBuild(fs: { readText(path: string): Promise<string> }, proj
   return found && (pages ? { ...found, slideOfPage: pages.slideOfPage } : found);
 }
 
-export const mountTab: TabModule["mountTab"] = (host, params, { project, logger, fs, workspace }) => {
+/**
+ * Mounts the preview of `params.projectId` in `host`. `onRail` gets the frame's end of the document map channel each time a frame is shown,
+ * and undefined when it goes, so the split can draw the rail in its sash.
+ */
+export function mountTab(
+  host: HTMLElement, params: Record<string, string>, { project, logger, fs, workspace }: TabContext, onRail?: (rail: ViewRailChannel | undefined) => void,
+): { dispose(): void } {
   const { helperProject, session } = project();
   const projectId = params["projectId"] ?? "";
   const body = host.appendChild(renderElement("div", { class: "ls-workspace-fill" }));
@@ -64,7 +70,8 @@ export const mountTab: TabModule["mountTab"] = (host, params, { project, logger,
       data: createBrowserProjectContent({ fs, logger }), builds: follow, limits, options, updateSettings,
     }));
     const offMap = ready ? followDocumentMap({ project: ready, fs, logger, frame, builds: helperProject }) : () => undefined;
-    current = { dispose() { offMap(); offRequest(); follow.dispose(); frame.dispose(); } };
+    onRail?.(frame.rail);
+    current = { dispose() { onRail?.(undefined); offMap(); offRequest(); follow.dispose(); frame.dispose(); } };
   };
   const openFrame = (): void => {
     showFrame().catch((error: unknown) => logger.error("preview", error, { action: "showFrame", projectId }));
@@ -80,4 +87,4 @@ export const mountTab: TabModule["mountTab"] = (host, params, { project, logger,
       body.remove();
     },
   };
-};
+}

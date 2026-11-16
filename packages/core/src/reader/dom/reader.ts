@@ -17,8 +17,8 @@ import { ReadingPositionRestore, createActionRunner, attachExternalUrls, reportF
 import { attachCitationClicks, PreviewCitations } from "./citations.js";
 import { ChangeMarks } from "./findMarks.js";
 import { Keyboard, SourceSync } from "./navigation.js";
-import { DocumentMapRail } from "./documentMap.js";
-import { findElement } from "../../ui/dom/index.js";
+import { DocumentMapLayout } from "./documentMap.js";
+import { findElement, type ReaderRailChannel } from "../../ui/dom/index.js";
 import { setReaderScope } from "./scope.js";
 
 interface ReaderStartOptions {
@@ -40,13 +40,18 @@ interface ReaderStartOptions {
    * Absent, the reader owns the document.
    */
   scope?: HTMLElement;
+  /**
+   * A build preview's channel to the document map rail in the split's sash (mountDocumentMapRail); the reader publishes the map's layout
+   * on it and carries out the rail's clicks. Absent (a paper, a preview without a split) there is no rail.
+   */
+  railChannel?: ReaderRailChannel | undefined;
 }
 
 /**
  * Builds the reader around the shell already in the document (READER_SHELL_BODY) and connects it to a host. Call once per document.
  * @returns resolves once the viewer is wired; on a load failure shows #error-msg and rejects so the host can log it.
  */
-export function startReader({ boot, transport, perf, pdf, viewState, saveAiKey, consult, scope }: ReaderStartOptions): Promise<void> {
+export function startReader({ boot, transport, perf, pdf, viewState, saveAiKey, consult, scope, railChannel }: ReaderStartOptions): Promise<void> {
   setReaderScope(scope);
   installPolyfills();
   installTextLayerFocusGuard();
@@ -66,7 +71,7 @@ export function startReader({ boot, transport, perf, pdf, viewState, saveAiKey, 
     const ctx: ReaderContext = { boot, host, container, prefs: boot.prefs, viewState, saveAiKey, ...loaded, ...parts };
     theme.attach(ctx.pdfViewer);
     const ui = wireReader(ctx, theme, perf, restore, loadingMsg, new PdfReloader(ctx, pdf ?? {}));
-    if (boot.preview) { new DocumentMapRail(ctx, (message) => host.post(message)); }
+    if (railChannel) { new DocumentMapLayout(ctx, (message) => host.post(message), railChannel); }
     if (consult && !boot.preview) { attachConsult(ctx, ui, consult); }
   }
 
