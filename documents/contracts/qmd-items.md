@@ -112,7 +112,7 @@ Across a message boundary the port is one pair, `paperObjects.request` (`request
 
 ### Source notes
 
-The notes written on one LaTeX or Typst source of a project live in one file, `notes/<source path>.qmd`, the source path kept with its folders and its extension: the notes of `chapters/intro.tex` are in `notes/chapters/intro.tex.qmd`. A file under `notes/` whose name without `.qmd` ends in `.tex` or `.typ` is the note file of that source; any other is a note of its own. A source note file is a project note like any other (its tasks are Checklist tasks), and its items are notes without anchor. The file is created by the first note written on the source.
+The notes written on one LaTeX or Typst source of a project live in one file, `notes/<source path>.qmd`, the source path kept with its folders and its extension: the notes of `chapters/intro.tex` are in `notes/chapters/intro.tex.qmd`. A file under `notes/` whose name without `.qmd` ends in `.tex` or `.typ` is the note file of that source; any other is a note of its own. A source note file is a project note like any other (its tasks are Checklist tasks), and its items are notes without anchor. The file is created by the first note written on the source. The source editor's Notes panel lists these files' items together with the open threads of `.labshelf/comments.qmd` ([Comments](#comments)), each thread's first item under its `file`; editing one rewrites that item's body, and deleting one removes its replies, then the item.
 
 ## Project chat
 

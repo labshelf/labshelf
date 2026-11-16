@@ -1,8 +1,9 @@
 // The source editor's Notes panel: every note of the project in the reader's notes list, grouped by the file it belongs to, the file in view first.
+// The notes are the open comment threads of comments.qmd (each under its commented file) and the items of the notes/ files.
 // CONTRACT: documents/contracts/qmd-items.md#source-notes
 import type { ILogger } from "../../../ports/index.js";
-import { formatError } from "../../../errors/index.js";
-import { parseItemFile } from "../../../qmd/item/index.js";
+import { COMMENTS_PATH } from "../../../collab/commentsFile.js";
+import { parseItemFile, type ItemFile } from "../../../qmd/item/index.js";
 import { isNotedSource, sourceNotePath, sourceOfNotePath, unsupportedNoteFileReply } from "../../../qmd/index.js";
 import { unsupportedPaperObjectsReply } from "../../../paperObjects/protocol.js";
 import { readerNotes } from "../../../reader/noteMessages.js";
@@ -13,13 +14,17 @@ import { renderIcon } from "../../../ui/index.js";
 import { renderElement } from "../../../ui/dom/index.js";
 
 const MODULE = "sourceNotes";
+const DEFAULT_WIDTH = 320;
+const MIN_WIDTH = 220;
+/** The code keeps at least this many px beside the panel while it is dragged. */
+const MIN_CODE_WIDTH = 160;
 
-/** One `.qmd` note file of the project, its path relative to the project folder. */
+/** One `.qmd` file of the project, its path relative to the project folder. */
 export interface SourceNoteFile { path: string; text: string }
 
-/** The project's note files, read and edited by item; paths are relative to the project folder. */
+/** The project's note files and its comments.qmd, read and edited by item; paths are relative to the project folder. */
 export interface SourceNotesPort {
-  /** Every note file of the project (`notes/**.qmd`) with its text. */
+  /** Every note file of the project (`notes/**.qmd`) and `.labshelf/comments.qmd` when it exists, with their text. */
   list(): Promise<SourceNoteFile[]>;
   /** Appends an item, creating the file when it does not exist; @returns the item id. */
   addItem(path: string, body: string): Promise<string>;
@@ -34,7 +39,7 @@ export interface SourceNotesPanel {
   isOpen(): boolean;
   /** Opens the panel when closed, closes it when open. */
   toggle(): void;
-  /** Reads the note files again, as after a note file changed on disk. */
+  /** Reads the files again, as after a note or comment changed elsewhere. */
   reload(): Promise<void>;
   dispose(): void;
 }
@@ -44,55 +49,75 @@ export interface SourceNotesOptions {
   path: string;
   port: SourceNotesPort;
   logger: ILogger;
-  /** The element the panel opens below, such as the editor's toolbar; without it the panel starts at the container's top. */
-  below?(): HTMLElement | null | undefined;
   /** Called when the panel opens or closes, so the host's toolbar button follows. */
   onToggle?(open: boolean): void;
 }
 
-interface Listed { notes: ReaderNote[]; fileOf: Map<string, string> }
+/** Each note with the file it is stored in, the file it is shown under, and for a comment thread the ids of its replies. */
+interface Listed { notes: ReaderNote[]; storedIn: Map<string, string>; shownUnder: Map<string, string>; replies: Map<string, string[]> }
 
-/** @returns the items of every file as notes, and the file of each id. */
-function listNotes(files: readonly SourceNoteFile[]): Listed {
-  const notes: ReaderNote[] = [];
-  const fileOf = new Map<string, string>();
-  for (const file of files) {
-    for (const note of readerNotes(parseItemFile(file.text))) {
-      fileOf.set(note.id, file.path);
-      notes.push(note);
-    }
+const attrOf = (attrs: ReadonlyArray<readonly [string, string]>, key: string): string | undefined => attrs.find(([name]) => name === key)?.[1];
+
+/** The open threads of comments.qmd: their first items, each shown under its commented file, with the ids of their replies. */
+function addComments(listed: Listed, file: ItemFile): void {
+  const roots = new Map<string, string>();
+  for (const segment of file.segments) {
+    if (segment.kind !== "item" || attrOf(segment.attrs, "suggestion") !== undefined) continue;
+    const thread = attrOf(segment.attrs, "thread");
+    if (thread !== undefined) { listed.replies.set(thread, [...(listed.replies.get(thread) ?? []), segment.id]); continue; }
+    const commented = attrOf(segment.attrs, "file");
+    if (commented && attrOf(segment.attrs, "resolved") !== "true") roots.set(segment.id, commented);
   }
-  return { notes, fileOf };
+  for (const note of readerNotes(file)) {
+    const commented = roots.get(note.id);
+    if (commented === undefined) continue;
+    listed.notes.push(note);
+    listed.storedIn.set(note.id, COMMENTS_PATH);
+    listed.shownUnder.set(note.id, commented);
+  }
 }
 
-/** The file a note's group is named after: its source, or the note file itself for a note of its own. */
-const groupFile = (notePath: string): string => sourceOfNotePath(notePath) ?? notePath;
+function listNotes(files: readonly SourceNoteFile[]): Listed {
+  const listed: Listed = { notes: [], storedIn: new Map(), shownUnder: new Map(), replies: new Map() };
+  for (const file of files) {
+    const parsed = parseItemFile(file.text);
+    if (file.path === COMMENTS_PATH) { addComments(listed, parsed); continue; }
+    // A source's note file is shown under its source, a note of its own under its own path.
+    const under = sourceOfNotePath(file.path) ?? file.path;
+    for (const note of readerNotes(parsed)) {
+      listed.notes.push(note);
+      listed.storedIn.set(note.id, file.path);
+      listed.shownUnder.set(note.id, under);
+    }
+  }
+  return listed;
+}
 
 /** Groups by file: the file in view first, then the other sources and notes by path; inside a group by creation. */
-function fileLayout(path: string, fileOf: () => ReadonlyMap<string, string>, open: SourceNotesPort["openFile"]): NotesLayout {
-  const fileOfNote = (note: ReaderNote): string => groupFile(fileOf().get(note.id) ?? "");
+function fileLayout(path: string, listed: () => Listed, open: SourceNotesPort["openFile"]): NotesLayout {
+  const fileOf = (note: ReaderNote): string => listed().shownUnder.get(note.id) ?? "";
   const rank = (file: string): number => (file === path ? 0 : isNotedSource(file) ? 1 : 2);
   return {
     filters: [["all", "All files"], ["file", "This file"]],
-    matches: (filter, note) => filter !== "file" || fileOfNote(note) === path,
+    matches: (filter, note) => filter !== "file" || fileOf(note) === path,
     order: (a, b) => {
-      const fa = fileOfNote(a);
-      const fb = fileOfNote(b);
+      const fa = fileOf(a);
+      const fb = fileOf(b);
       return rank(fa) - rank(fb) || fa.localeCompare(fb) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id);
     },
-    group: (note) => { const file = fileOfNote(note); return { label: file, current: file === path }; },
+    group: (note) => { const file = fileOf(note); return { label: file, current: file === path }; },
     source: (note) => {
-      const file = fileOfNote(note);
+      const file = fileOf(note);
       if (file === path || !open) return { label: file, title: file === path ? "A note on this file" : file };
       return { label: file, title: `Open ${file}`, open: () => open(file) };
     },
-    emptyHint: "Press + to write a note on this file. Every note of the project shows here, grouped by its file.",
+    emptyHint: "Comments on this project's files and notes written with + show here, grouped by file.",
   };
 }
 
 /**
- * The note writes of the reader's notes list, answered here instead of by a reader host: + adds to this source's note file and
- * edits and deletes go to the file the note is in. Note files and From paper… are not available, and no cell runs.
+ * The note writes of the reader's notes list, answered here instead of by a reader host: + adds to this source's note file, an edit
+ * goes to the file the note is stored in, and deleting a comment removes its replies too. Note files and From paper… are not available, and no cell runs.
  */
 function createLocalTransport(options: SourceNotesOptions, listed: () => Listed, reload: () => Promise<void>): ReaderTransport {
   let sink: (msg: unknown) => void = () => undefined;
@@ -100,17 +125,20 @@ function createLocalTransport(options: SourceNotesOptions, listed: () => Listed,
     void run().then(reload).catch((error: unknown) => {
       void options.logger.error(MODULE, error, { command, path: options.path });
       void reload();
-      void options.logger.log("WARN", MODULE, `The note could not be saved: ${formatError(error)}`);
     });
   };
-  const fileOf = (id: string): string | undefined => listed().fileOf.get(id);
+  const remove = async (file: string, id: string): Promise<void> => {
+    for (const reply of listed().replies.get(id) ?? []) await options.port.removeItem(file, reply);
+    await options.port.removeItem(file, id);
+  };
+  const storedIn = (id: string): string | undefined => listed().storedIn.get(id);
   return {
     listen: (next) => { sink = next; },
     post: (msg: WebviewToHost) => {
       switch (msg.command) {
         case "addNote": write(msg.command, () => options.port.addItem(sourceNotePath(options.path), msg.body)); return;
-        case "editNote": { const file = fileOf(msg.id); if (file) write(msg.command, () => options.port.editItem(file, msg.id, msg.body)); return; }
-        case "removeNote": { const file = fileOf(msg.id); if (file) write(msg.command, () => options.port.removeItem(file, msg.id)); return; }
+        case "editNote": { const file = storedIn(msg.id); if (file) write(msg.command, () => options.port.editItem(file, msg.id, msg.body)); return; }
+        case "removeNote": { const file = storedIn(msg.id); if (file) write(msg.command, () => remove(file, msg.id)); return; }
         case "noteFile": sink(unsupportedNoteFileReply(msg.request)); return;
         case "paperObjects": sink(unsupportedPaperObjectsReply(msg.request)); return;
         default: return;
@@ -119,9 +147,29 @@ function createLocalTransport(options: SourceNotesOptions, listed: () => Listed,
   };
 }
 
-/** Mounts the Notes panel, closed, as the first child of `container`, which it covers from the left when open. */
+/** The panel's width: dragged on its right edge, double-click back to the default; the code keeps MIN_CODE_WIDTH beside it. */
+function attachResizer(el: HTMLElement, container: HTMLElement, setWidth: (width: number) => void): HTMLElement {
+  const resizer = renderElement("div", { class: "ls-source-notes-resizer", role: "separator", "aria-orientation": "vertical", "aria-label": "Resize notes" });
+  resizer.addEventListener("pointerdown", (down) => {
+    down.preventDefault();
+    resizer.setPointerCapture(down.pointerId);
+    const left = el.getBoundingClientRect().left;
+    const move = (event: PointerEvent): void => { setWidth(Math.min(Math.max(event.clientX - left, MIN_WIDTH), container.clientWidth - MIN_CODE_WIDTH)); };
+    const up = (): void => { resizer.removeEventListener("pointermove", move); resizer.removeEventListener("pointerup", up); container.classList.remove("ls-notes-resizing"); };
+    container.classList.add("ls-notes-resizing");
+    resizer.addEventListener("pointermove", move);
+    resizer.addEventListener("pointerup", up);
+  });
+  resizer.addEventListener("dblclick", () => setWidth(DEFAULT_WIDTH));
+  return resizer;
+}
+
+/**
+ * Mounts the Notes panel, closed, as a column at the left of `container`: while open the container's other children (the toolbar and
+ * the code) move right by its width, as the reader's sidebar moves the paper. Filled, it covers the container.
+ */
 export function mountSourceNotesPanel(container: HTMLElement, options: SourceNotesOptions): SourceNotesPanel {
-  let listed: Listed = { notes: [], fileOf: new Map() };
+  let listed: Listed = { notes: [], storedIn: new Map(), shownUnder: new Map(), replies: new Map() };
   let disposed = false;
   const reload = async (): Promise<void> => {
     try {
@@ -134,27 +182,35 @@ export function mountSourceNotesPanel(container: HTMLElement, options: SourceNot
     }
   };
   const host = new HostBridge(createLocalTransport(options, () => listed, reload));
-  const tab = new NotesTab(host, () => undefined, () => 0, undefined, undefined, "", fileLayout(options.path, () => listed.fileOf, options.port.openFile));
-  const full = renderElement("button", { class: "rd-btn rd-btn-sm ls-source-notes-full", type: "button", title: "Fill the editor", "aria-label": "Fill the editor", "aria-pressed": "false", html: renderIcon("arrow-diagonal") });
+  const tab = new NotesTab(host, () => undefined, () => 0, undefined, undefined, "", fileLayout(options.path, () => listed, options.port.openFile));
+  const full = renderElement("button", { class: "rd-btn rd-btn-sm", type: "button", title: "Fill the editor", "aria-label": "Fill the editor", "aria-pressed": "false", html: renderIcon("arrow-diagonal") });
   const close = renderElement("button", { class: "rd-btn rd-btn-sm", type: "button", title: "Close notes", "aria-label": "Close notes", html: renderIcon("x") });
   const head = renderElement("div", { class: "ls-source-notes-head" }, renderElement("span", { class: "ls-source-notes-title" }, "Notes"), full, close);
   const el = renderElement("aside", { class: "ls-source-notes", "aria-label": "Notes", hidden: true }, head, tab.el);
   tab.el.hidden = false;
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
-  container.prepend(el);
+  const basePadding = parseFloat(getComputedStyle(container).paddingLeft) || 0;
+  let width = DEFAULT_WIDTH;
   let open = false;
+  const layout = (): void => {
+    el.style.width = `${width}px`;
+    if (open) container.style.paddingLeft = `${basePadding + width}px`; else container.style.removeProperty("padding-left");
+  };
+  el.append(attachResizer(el, container, (next) => { width = next; layout(); }));
+  container.prepend(el);
   const setOpen = (next: boolean): void => {
     if (next === open) return;
     open = next;
-    const below = options.below?.();
-    el.style.top = below ? `${below.offsetTop + below.offsetHeight}px` : "";
     el.hidden = !open;
-    // Opening reads the files again, so notes written elsewhere since (another tab, the note's own tab) show.
+    container.classList.toggle("ls-notes-full", open && el.classList.contains("is-full"));
+    layout();
+    // Opening reads the files again, so notes and comments written elsewhere since show.
     if (open) { tab.onShow(); void reload(); } else { tab.onHide(); }
     options.onToggle?.(open);
   };
   full.addEventListener("click", () => {
     const filled = el.classList.toggle("is-full");
+    container.classList.toggle("ls-notes-full", filled);
     full.setAttribute("aria-pressed", String(filled));
     full.title = filled ? "Show the code beside the notes" : "Fill the editor";
     full.setAttribute("aria-label", full.title);
@@ -165,6 +221,6 @@ export function mountSourceNotesPanel(container: HTMLElement, options: SourceNot
     isOpen: () => open,
     toggle: () => setOpen(!open),
     reload: () => (open ? reload() : Promise.resolve()),
-    dispose: () => { disposed = true; tab.onHide(); el.remove(); },
+    dispose: () => { disposed = true; tab.onHide(); el.remove(); container.style.removeProperty("padding-left"); container.classList.remove("ls-notes-full"); },
   };
 }

@@ -5,7 +5,7 @@ import {
 } from "@labshelf/core";
 import { mountFloatingSearch, renderElement, runShareProjectDialog, showToast, type FloatingSearch } from "@labshelf/core/dom";
 import type { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
-import { createDeckToolbarGroups, mountSourceNotesPanel, readDeckKindOf, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, type DeckToolHooks, type SourceEditor, type SourceEditorDeps, type SourceNotesPanel, type SourceNotesPort, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
+import { createDeckToolbarGroups, mountSourceNotesPanel, readDeckKindOf, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, type DeckToolHooks, type SourceEditor, type SourceEditorDeps, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
 import type { Consult } from "@labshelf/core/consult";
 import { createEditorConsultActions } from "@labshelf/core/consult";
 import { createBrowserConsult, deriveConsultCodePath } from "../../consult/consultHost";
@@ -19,7 +19,7 @@ import { editorPrefsOf } from "../../writing/editorPrefs";
 import { followProjectFileChanges, warnFileChangeConflict } from "../../writing/fileChanges";
 import { mountWorkspaceInTab } from "./deckWorkspaceTab";
 import { isArticleSource, mountInlinePreview, type InlinePreview } from "./inlinePreview";
-import { createReviewModeState, editorDeps, fullPathOf, type ReviewModeState } from "./sourceEditorDeps";
+import { createProjectNotesPort, createReviewModeState, editorDeps, fullPathOf, type ReviewModeState } from "./sourceEditorDeps";
 import { findSharedProject } from "../projectChat";
 import { type TabContext, type TabModule } from "./tabKinds";
 import { openDeckAudienceTab } from "./workspace";
@@ -295,25 +295,10 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
   const stopFileChanges = followProjectFileChanges({ projectId, path }, () => warnFileChangeConflict(path));
   let stopWorkspace = (): void => undefined;
   body.append(toolbar.element());
-  if (isNotedSource(path)) notes = mountSourceNotesPanel(body, { path, port: projectNotesPort(context, projectId), logger, below: () => toolbar.element() });
+  if (isNotedSource(path)) notes = mountSourceNotesPanel(body, { path, port: createProjectNotesPort(context, projectId), logger });
   open(false);
   return { actions, dispose: () => disposeSourceTab(state, body, [stopGuard, stopShares, stopFileChanges, stopChatToggle, () => stopWorkspace(), () => notes?.dispose()]) };
 };
-
-/** The project's note files under `notes/`, through the page's project notes store; a note's place button opens its file in a source tab. */
-function projectNotesPort({ project, workspace }: TabContext, projectId: string): SourceNotesPort {
-  const store = () => project().notes;
-  return {
-    list: async () => {
-      const entries = (await store().list(projectId)).filter((entry) => entry.path.startsWith("notes/"));
-      return Promise.all(entries.map(async ({ path }) => ({ path, text: (await store().read(projectId, path)) ?? "" })));
-    },
-    addItem: (path, body) => store().addItem(projectId, path, body),
-    editItem: (path, id, body) => store().editItem(projectId, path, id, body),
-    removeItem: (path, id) => store().removeItem(projectId, path, id),
-    openFile: (path) => workspace.openTab("source", { projectId, path }, 0),
-  };
-}
 
 /** The toolbar's Insert Table, Insert Image and Insert Symbol, which the editor's click bubble offers too. */
 interface SourceInserts { table(): void; image(): void; symbol(): void }

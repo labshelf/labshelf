@@ -14,6 +14,15 @@ export function sourceNotePath(path: string): string {
   return `${NOTES_DIR}${path}.qmd`;
 }
 
+/**
+ * A file the source editor's Notes panel may write: the project's comments.qmd, or a note file under notes/ ending in .qmd with no `..`
+ * or empty segment, so a write never leaves the project folder.
+ */
+export function isNotesPanelPath(path: unknown): path is string {
+  if (path === ".labshelf/comments.qmd") return true;
+  return typeof path === "string" && path.startsWith(NOTES_DIR) && path.endsWith(".qmd") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+}
+
 /** @returns the source a note file belongs to, or undefined for a note of its own (`notes/ideas.qmd`). */
 export function sourceOfNotePath(notePath: string): string | undefined {
   if (!notePath.startsWith(NOTES_DIR) || !notePath.endsWith(".qmd")) return undefined;

@@ -81,9 +81,7 @@ export class NotesTab implements SidebarPanel {
     eventBus?.on("pagechanging", () => { if (this.select.value === "page") { this.renderList(); } });
     this.source.addEventListener("click", () => {
       const note = this.layout && this.notes.find((item) => item.id === this.active?.id);
-      if (note) { this.layout?.source(note).open?.(); return; }
-      const page = Number(this.source.dataset["page"]);
-      if (page) { this.goToPage(page); }
+      if (note) { this.layout?.source(note).open?.(); } else if (Number(this.source.dataset["page"])) { this.goToPage(Number(this.source.dataset["page"])); }
     });
     this.renderList();
   }
@@ -320,7 +318,8 @@ export class NotesTab implements SidebarPanel {
       this.source.replaceChildren(renderElement("span", { class: "rd-note-source-label" }, label));
       this.source.disabled = open === undefined;
       this.source.title = title;
-      this.quote.render(undefined, undefined);
+      // A comment shows the passage it is on, as a highlight's note shows its highlight.
+      this.quote.render(this.place(note).quote, undefined);
       return;
     }
     const placement = this.place(note);
