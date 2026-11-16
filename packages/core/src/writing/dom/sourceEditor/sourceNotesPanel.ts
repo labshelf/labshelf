@@ -18,6 +18,8 @@ const DEFAULT_WIDTH = 320;
 const MIN_WIDTH = 220;
 /** The code keeps at least this many px beside the panel while it is dragged. */
 const MIN_CODE_WIDTH = 160;
+/** The px between the panel's card and the editor's, as between the reader's sidebar and its paper. */
+const CARD_GAP = 10;
 
 /** One `.qmd` file of the project, its path relative to the project folder. */
 export interface SourceNoteFile { path: string; text: string }
@@ -36,6 +38,8 @@ export interface SourceNotesPort {
 
 export interface SourceNotesPanel {
   readonly el: HTMLElement;
+  /** The panel and its resize handle, the children it adds to the container, for a host that rebuilds the container's children. */
+  readonly parts: readonly HTMLElement[];
   isOpen(): boolean;
   /** Opens the panel when closed, closes it when open. */
   toggle(): void;
@@ -194,14 +198,29 @@ export function mountSourceNotesPanel(container: HTMLElement, options: SourceNot
   let open = false;
   const layout = (): void => {
     el.style.width = `${width}px`;
-    if (open) container.style.paddingLeft = `${basePadding + width}px`; else container.style.removeProperty("padding-left");
+    container.style.setProperty("--ls-notes-w", `${width}px`);
+    container.style.setProperty("--ls-notes-gap", `${CARD_GAP}px`);
+    if (open) container.style.paddingLeft = `${basePadding + width + CARD_GAP}px`; else container.style.removeProperty("padding-left");
   };
-  el.append(attachResizer(el, container, (next) => { width = next; layout(); }));
-  container.prepend(el);
+  // The panel is a card of its own beside the editor's, as the reader's sidebar beside its paper: while it is open the container's
+  // own card look (fill, border, radius, shadow) is drawn only to the right of the gap, and the panel takes the same look.
+  const takeCardLook = (): void => {
+    const style = getComputedStyle(container);
+    container.style.setProperty("--ls-notes-card-bg", style.backgroundColor);
+    container.style.setProperty("--ls-notes-card-border", `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`);
+    container.style.setProperty("--ls-notes-card-radius", style.borderTopLeftRadius);
+    container.style.setProperty("--ls-notes-card-shadow", style.boxShadow);
+  };
+  const resizer = attachResizer(el, container, (next) => { width = next; layout(); });
+  resizer.hidden = true;
+  container.prepend(el, resizer);
   const setOpen = (next: boolean): void => {
     if (next === open) return;
+    if (next) takeCardLook();
     open = next;
     el.hidden = !open;
+    resizer.hidden = !open;
+    container.classList.toggle("ls-notes-open", open);
     container.classList.toggle("ls-notes-full", open && el.classList.contains("is-full"));
     layout();
     // Opening reads the files again, so notes and comments written elsewhere since show.
@@ -218,9 +237,10 @@ export function mountSourceNotesPanel(container: HTMLElement, options: SourceNot
   close.addEventListener("click", () => setOpen(false));
   return {
     el,
+    parts: [el, resizer],
     isOpen: () => open,
     toggle: () => setOpen(!open),
     reload: () => (open ? reload() : Promise.resolve()),
-    dispose: () => { disposed = true; tab.onHide(); el.remove(); container.style.removeProperty("padding-left"); container.classList.remove("ls-notes-full"); },
+    dispose: () => { disposed = true; tab.onHide(); el.remove(); resizer.remove(); container.style.removeProperty("padding-left"); container.classList.remove("ls-notes-full", "ls-notes-open"); },
   };
 }
