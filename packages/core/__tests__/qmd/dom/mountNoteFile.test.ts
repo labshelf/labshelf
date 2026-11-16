@@ -132,7 +132,7 @@ describe("the Tools column of a notes file", () => {
     expect(column(host).hidden).toBe(false);
   });
 
-  it("saves the open column and its tab under the first item's key and reopens it so", () => {
+  it("saves the open column under the first item's key and reopens it so", () => {
     jest.useFakeTimers();
     const store = new Map<string, unknown>();
     const viewState = { load: (key: string) => store.get(key), save: (key: string, state: unknown) => { store.set(key, state); } };
@@ -140,11 +140,12 @@ describe("the Tools column of a notes file", () => {
     first.host.querySelector<HTMLButtonElement>(".qmd-note-more")!.click();
     [...document.querySelectorAll<HTMLButtonElement>(".ls-menu-item")].find((entry) => entry.textContent!.includes("Outline"))!.click();
     jest.runOnlyPendingTimers();
-    expect(store.get(`paper:p1\n${ID_A}`)).toMatchObject({ tools: true, toolsTab: "outline", toolsWidth: 0 });
+    expect(store.get(`paper:p1\n${ID_A}`)).toMatchObject({ tools: true, toolsWidth: 0 });
     first.handle.destroy();
     const again = mount(FILE, { viewState });
     expect(column(again.host).hidden).toBe(false);
-    expect(column(again.host).querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe("Outline");
+    expect(column(again.host).querySelector('[role="tab"]')).toBeNull();
+    expect(column(again.host).textContent).toContain("Outline");
   });
 
   it("removes the column with the rest on destroy", () => {
