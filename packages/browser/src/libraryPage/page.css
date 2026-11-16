@@ -77,4 +77,4 @@ body.lsrc-gated .lsrc-surfaces {
 .ls-page-details > .ls-workspace-fill { flex: 1; }
 
 .ls-workspace-pane-buttons { display: flex; }
-.ls-paper-frame { border: 0; display: block; }
+.ls-paper-frame, .ls-settings-frame { border: 0; display: block; }

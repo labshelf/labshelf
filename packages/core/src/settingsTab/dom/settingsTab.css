@@ -1,0 +1,8 @@
+/* The Settings tab: the settings page layout, with each control and its Reset button on one line. */
+.settings-tab-control { display: flex; align-items: flex-start; gap: var(--ls-space-2); flex-wrap: wrap; }
+.settings-tab-control > :first-child { flex: 0 1 420px; min-width: 0; }
+.settings-tab-control .ls-checkbox { flex: 0 1 auto; }
+.settings-tab-reset { margin-top: 4px; }
+.settings-tab-option { margin-top: var(--ls-space-1); }
+.settings-tab-library { margin-bottom: var(--ls-space-3); }
+.settings-tab-path { overflow-wrap: anywhere; }

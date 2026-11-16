@@ -27,6 +27,7 @@ const BUNDLES = {
   "projects/projects": "src/writing/webview/allProjectsEntry.ts",
   "syncGuide/syncGuide": "src/library/webview/syncGuideEntry.ts",
   "account/account": "src/spaces/webview/accountEntry.ts",
+  "settings/settings": "src/spaces/webview/settingsEntry.ts",
 };
 
 const watch = process.argv.includes("--watch");

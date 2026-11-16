@@ -4,7 +4,6 @@ import {
   askInputBox, createProjectShareMenuEntries, headButton, mountLibrarySidebar, showMenu, showProjectPanel, showToast,
   type LibrarySidebar, type LibraryUi, type MenuEntry, type ProjectOffers, type SidebarProjectActions, type SidebarSpaceActions,
 } from "@labshelf/core/dom";
-import { bx } from "../platform";
 import type { BrowserProjectRow, ProjectSession, ProjectsSource } from "../writing";
 import type { PagePrefs } from "./prefs";
 import type { PageSpaces } from "./spaces";
@@ -169,7 +168,7 @@ export function mountSidebarTree(
   const head = slot.querySelector(".tree-head")!;
   if (project) head.append(headButton("ls-icon-btn", "Cloudflare relay for shared projects", "cloud", project.manageRelay));
   head.append(headButton("ls-icon-btn", "Account", "user", () => openTab("account")));
-  head.append(headButton("ls-icon-btn", "LabShelf settings", "gear", () => { void bx.runtime.openOptionsPage(); }));
+  head.append(headButton("ls-icon-btn", "Settings", "gear", () => openTab("settings")));
   const projects = project?.projects;
   const treeEl = slot.appendChild(document.createElement("div"));
   const { store, folders } = ui;
