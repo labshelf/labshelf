@@ -1,11 +1,11 @@
 // Shows a project source file in the lazily loaded source editor: a local file on disk, a shared file in its share's text.
 import {
-  createLoopbackTransport, formatError,
+  createLoopbackTransport, formatError, isNotedSource,
   type HostToSearch, type ProjectEntry, type SearchToHost, type SearchTransport, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
 import { mountFloatingSearch, renderElement, runShareProjectDialog, showToast, type FloatingSearch } from "@labshelf/core/dom";
 import type { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
-import { createDeckToolbarGroups, readDeckKindOf, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, type DeckToolHooks, type SourceEditor, type SourceEditorDeps, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
+import { createDeckToolbarGroups, mountSourceNotesPanel, readDeckKindOf, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, type DeckToolHooks, type SourceEditor, type SourceEditorDeps, type SourceNotesPanel, type SourceNotesPort, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
 import type { Consult } from "@labshelf/core/consult";
 import { createEditorConsultActions } from "@labshelf/core/consult";
 import { createBrowserConsult, deriveConsultCodePath } from "../../consult/consultHost";
@@ -248,6 +248,9 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
   const folder = projectFolderOf(context, projectId);
   if (folder !== undefined) state.search = mountFloatingSearch(host, () => connectSearch(context, { id: projectId, folder }, state));
   const { groups, actions, previewToggle, inserts } = sourceToolbarGroups(context, { projectId, path }, state);
+  // A LaTeX or Typst source opens the project's notes from the toolbar's start, as the reader opens its sidebar.
+  let notes: SourceNotesPanel | undefined;
+  if (isNotedSource(path)) groups.unshift([{ label: "Notes", glyph: "panel-left", run: () => notes?.toggle() }]);
   const toolbar = createToolbarSlot(groups, { shared: () => isSharedProject(context, projectId), trailing: () => trailingButtons(context, projectId), edge: previewToggle.button, saveSpelling: (on) => context.prefs.saveSpelling(on), saveTyping: (next) => void editorPrefsOf(context.fs, logger).setTyping(next).catch(() => undefined), saveSelectionPopup: (next) => void editorPrefsOf(context.fs, logger).setSelectionPopup(next).catch(() => undefined) }, () => review, () => state.editor, { path, hooks: deckHooks(context, { projectId, path }) });
   const stopPreviewToggle = previewToggle.follow(() => toolbar.redraw());
   const stopChatToggle = followProjectChat(context, projectId, () => toolbar.redraw());
@@ -284,7 +287,7 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
     await previous?.dispose();
     await release?.();
     if (state.disposed) return;
-    body.replaceChildren(toolbar.reset());
+    body.replaceChildren(...(notes ? [notes.el] : []), toolbar.reset());
     open(retried);
   };
   const stopShares = mountOnTakeover(context, () => state, () => void retry(false));
@@ -292,9 +295,25 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
   const stopFileChanges = followProjectFileChanges({ projectId, path }, () => warnFileChangeConflict(path));
   let stopWorkspace = (): void => undefined;
   body.append(toolbar.element());
+  if (isNotedSource(path)) notes = mountSourceNotesPanel(body, { path, port: projectNotesPort(context, projectId), logger, below: () => toolbar.element() });
   open(false);
-  return { actions, dispose: () => disposeSourceTab(state, body, [stopGuard, stopShares, stopFileChanges, stopPreviewToggle, stopChatToggle, () => stopWorkspace()]) };
+  return { actions, dispose: () => disposeSourceTab(state, body, [stopGuard, stopShares, stopFileChanges, stopPreviewToggle, stopChatToggle, () => stopWorkspace(), () => notes?.dispose()]) };
 };
+
+/** The project's note files under `notes/`, through the page's project notes store; a note's place button opens its file in a source tab. */
+function projectNotesPort({ project, workspace }: TabContext, projectId: string): SourceNotesPort {
+  const store = () => project().notes;
+  return {
+    list: async () => {
+      const entries = (await store().list(projectId)).filter((entry) => entry.path.startsWith("notes/"));
+      return Promise.all(entries.map(async ({ path }) => ({ path, text: (await store().read(projectId, path)) ?? "" })));
+    },
+    addItem: (path, body) => store().addItem(projectId, path, body),
+    editItem: (path, id, body) => store().editItem(projectId, path, id, body),
+    removeItem: (path, id) => store().removeItem(projectId, path, id),
+    openFile: (path) => workspace.openTab("source", { projectId, path }, 0),
+  };
+}
 
 /** The toolbar's Insert Table, Insert Image and Insert Symbol, which the editor's click bubble offers too. */
 interface SourceInserts { table(): void; image(): void; symbol(): void }
