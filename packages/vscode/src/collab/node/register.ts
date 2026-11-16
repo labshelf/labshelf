@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as vscode from "vscode";
 
 import {
+  createProjectShareFacts,
   createAccessTokenReader,
   createInvitations,
   formatError,
@@ -33,6 +34,7 @@ import { openRelayAccounts, registerRelay, CONNECT_RELAY_COMMAND } from "../../r
 import { createUserNameStore } from "../../account/index.js";
 import type { WritingProjects } from "../../writing/index.js";
 import { provideProjectChatBackend } from "../../writing/projectChat/index.js";
+import { provideProjectShareFacts } from "../../writing/projects/index.js";
 import { ADD_SOURCE_COMMENT_COMMAND, CommentsController, provideSourceFileComments, type CommentsDeps, type SourceComment } from "../comments.js";
 import { provideSourceFileSuggestions, SuggestionsController, type SuggestionsDeps } from "../suggestions.js";
 import {
@@ -309,7 +311,7 @@ function createHost(context: vscode.ExtensionContext, controller: Controller, pr
     attachSpaceShareOf(share, () => spaces && createSpaceShareDeps({ ...spaceDeps, spaces, shares })),
   ));
   context.subscriptions.push(editors, presence, shares);
-  context.subscriptions.push(provideChatBackend(shares, logger, userName));
+  context.subscriptions.push(provideChatBackend(shares, logger, userName), provideShareFacts(shares, userName));
   const relay = openRelayAccounts(context.secrets, logger);
   // Built once over the ports; the resumed connections, the sharing host and the rotation all use it.
   const ports: ShareFlowPorts = createCollabPorts({
@@ -352,6 +354,19 @@ function provideChatBackend(shares: ActiveShares, logger: ILogger, userName: () 
   });
   const store = createProjectChatStore({ fs: new NodeLibraryFileSystem(), logger, now: () => new Date().toISOString() });
   return vscode.Disposable.from(provideProjectChatBackend({ store, author: userName, presence: (shareId) => presence.presence(shareId) }), { dispose: () => presence.dispose() });
+}
+
+/** The owner and last edit each connected share records, for the All projects list; it refreshes as shares connect and change. */
+function provideShareFacts(shares: ActiveShares, userName: () => string): vscode.Disposable {
+  return provideProjectShareFacts(createProjectShareFacts({
+    connection: (shareId) => shares.active(shareId),
+    connections: () => shares.list(),
+    onConnectionsChange: (listener) => {
+      const subscription = shares.onDidChange(listener);
+      return () => subscription.dispose();
+    },
+    self: userName,
+  }));
 }
 
 /** Returns the collaboration host, which the desktop sharing host shares projects over. */

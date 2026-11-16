@@ -1,4 +1,4 @@
-// Mounts the Account tab both apps open: the user name, the Cloudflare connection and the remote access switch with its store.
+// Mounts the Account tab both apps open: the user name, the Cloudflare connection, the invitations by email switch and the remote access switch with its store.
 import {
   createToneLine, renderElement, renderActionButton, renderCheckboxField, renderNumberField, renderSettingRow, renderSettingsPage, renderSettingsSection,
   renderTextField,
@@ -244,8 +244,27 @@ function renderRemoteSection(port: AccountPort): AccountSection {
   return { element: remoteSection, show };
 }
 
+/** The Invitations section: the "Receive invitations by email" switch and its last failure; hidden where the app cannot share projects. */
+function renderInvitationsSection(port: AccountPort): AccountSection {
+  const toggle = renderSwitch("account-invitations", "Receive invitations by email", (checked) => { void port.setInvitations(checked); });
+  const message = renderNote("settings-desc account-error", true);
+  const element = renderSettingsSection(
+    { title: "Invitations" },
+    renderSettingRow({ description: "Collaborators can invite you to a project by your email; pending invitations show above your projects." }, toggle.element),
+    message.element,
+  );
+  const show = (state: AccountState): void => {
+    const invitations = state.invitations;
+    element.hidden = !invitations.available;
+    toggle.control.checked = invitations.on;
+    toggle.control.disabled = invitations.busy;
+    message.set(invitations.message);
+  };
+  return { element, show };
+}
+
 export function mountAccountView(root: HTMLElement, port: AccountPort): { dispose(): void } {
-  const sections = [renderNameSection(port), renderCloudflareSection(port), renderRemoteSection(port)];
+  const sections = [renderNameSection(port), renderCloudflareSection(port), renderInvitationsSection(port), renderRemoteSection(port)];
   root.append(renderSettingsPage({ title: "Account" }, ...sections.map((section) => section.element)));
   const show = (state: AccountState): void => { for (const section of sections) section.show(state); };
   const stop = port.watch(show);

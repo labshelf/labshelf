@@ -19,6 +19,7 @@ import { derivePeerColour } from "../cursors.js";
 import { openCollabStore, type CollabDeviceStateStorage, type CollabStore } from "./collabStore.js";
 import { ensureSharedProject, type ShareProjects, type ShareStart } from "./sharedProject.js";
 import { watchStorageHealth, type StorageHealth } from "./storageHealth.js";
+import { trackLocalEdits, type LocalEditTracker } from "../shareActivity.js";
 
 const LOG_MODULE = "collab.connection";
 
@@ -188,6 +189,7 @@ async function findSourcedBlob(sources: ReadonlySet<BlobSource>, hash: string): 
 
 /** What has started so far, closed in the order the parts depend on each other. */
 interface Parts {
+  activity?: LocalEditTracker;
   store?: CollabStore;
   session?: ShareSession;
   presence?: PresenceStore;
@@ -199,6 +201,8 @@ interface Parts {
 /** Closes every part even after one fails; logs each failure and rejects with the first. */
 async function closeParts(parts: Parts, logger: ILogger, shareId: string): Promise<void> {
   const steps: [string, (() => unknown) | undefined][] = [
+    // A pending last edit goes out while the relays are still open.
+    ["activity", parts.activity && (() => parts.activity?.close())],
     ["presence", parts.presence && (() => parts.presence?.close())],
     // The mirror waits for blob fetches in flight, so the exchange closes first.
     ["blob exchange", parts.blobs && (() => parts.blobs?.close())],
@@ -263,7 +267,9 @@ async function connectParts(options: ShareConnectionOptions, start: ShareStart, 
     contentKey, getBlob: async (hash) => (await store.blobs.get(hash)) ?? (await findSourcedBlob(blobSources, hash)), logger, skipPeer: (peer) => presence.reportsOtherRelay(peer),
     ...(scheduler ? { scheduler } : {}),
   });
-  const placed = await ensureSharedProject(options.projects, shareId, session, start);
+  const placed = await ensureSharedProject(options.projects, shareId, session, start, options.name);
+  // Started before the mirror, so the disk changes it takes in on start count as this member's edits.
+  parts.activity = trackLocalEdits(session, { self: () => presenceName(presence) ?? options.name, ...(scheduler ? { scheduler } : {}) });
   const mirrors = trackMirror(options.startMirror, { folder: placed.folder, kind: placed.kind, session, blobs, store }, parts, logger);
   await mirrors.start();
   // A joiner opens the project right after this returns, so the files already on hand must be on disk first.
@@ -287,6 +293,12 @@ async function connectParts(options: ShareConnectionOptions, start: ShareStart, 
       await logger.log("INFO", LOG_MODULE, "Closed a shared project connection", { shareId });
     })()),
   };
+}
+
+/** The name this member's presence shows now, which follows a rename while connected. */
+function presenceName(presence: PresenceStore): string | undefined {
+  const name = (presence.awareness.getLocalState() as { name?: unknown } | null)?.name;
+  return typeof name === "string" && name !== "" ? name : undefined;
 }
 
 /** Starts the mirror into `parts.mirror`, also once a busy folder frees, and keeps what the connection reports of it. */

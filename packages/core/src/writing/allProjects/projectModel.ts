@@ -28,10 +28,6 @@ export interface ProjectRow {
   modified?: number;
   /** ISO time the project went to the trash. */
   trashedAt?: string;
-  /** Distinct keys the project cites. */
-  cites?: number;
-  /** Cited keys found neither in the library nor in the project's bibliography. */
-  unresolvedCites?: number;
   build?: BuildMark;
   target?: ProjectSubmission;
   /** The project lives outside the library, so deleting it forever only removes it from LabShelf. */
@@ -40,6 +36,10 @@ export interface ProjectRow {
   broken?: string;
   /** The project carries a share id, so this device joined or shared it. */
   shared?: boolean;
+  /** Who shared the project, when another member did; absent while it is not shared, when this user shared it or when the share does not tell. */
+  owner?: string;
+  /** Who made the newest edit the share recorded, by LabShelf user name; absent on a project never shared and before the share records one. */
+  modifiedBy?: { name: string; self: boolean };
   /** The main file, relative to the project folder and "/"-separated. */
   main?: string;
 }
@@ -133,7 +133,7 @@ export interface ProjectLibraryPort {
   openLabel(): string;
 }
 
-export type ProjectSortField = "title" | "cites" | "modified";
+export type ProjectSortField = "title" | "owner" | "modified";
 
 export interface ProjectViewState {
   place: ProjectPlace;
@@ -143,9 +143,9 @@ export interface ProjectViewState {
 
 export const DEFAULT_PROJECT_VIEW: ProjectViewState = { place: "projects", query: "", sort: { key: "modified", dir: "desc" } };
 
-/** Numbers start with the biggest (newest, most cited), titles with A. */
+/** Dates start with the newest, titles and owners with A. */
 export function deriveFirstProjectSortDir(key: ProjectSortField): "asc" | "desc" {
-  return key === "title" ? "asc" : "desc";
+  return key === "modified" ? "desc" : "asc";
 }
 
 export interface ProjectGroup {
@@ -164,17 +164,22 @@ function matchesQuery(row: ProjectRow, query: string): boolean {
 }
 
 /** In the trash, "modified" orders by the time the project went to the trash, which is the date the page shows there. */
-function sortValue(row: ProjectRow, key: Exclude<ProjectSortField, "title">): number | undefined {
-  if (key === "modified" && row.place === "trash") { return row.trashedAt ? Date.parse(row.trashedAt) : undefined; }
-  return row[key];
+function sortValue(row: ProjectRow): number | undefined {
+  if (row.place === "trash") { return row.trashedAt ? Date.parse(row.trashedAt) : undefined; }
+  return row.modified;
 }
 
 function compareRows(sort: ProjectViewState["sort"]): (a: ProjectRow, b: ProjectRow) => number {
   const sign = sort.dir === "asc" ? 1 : -1;
   return (a, b) => {
-    if (sort.key !== "title") {
-      const x = sortValue(a, sort.key);
-      const y = sortValue(b, sort.key);
+    if (sort.key === "owner") {
+      // Your own projects (no owner) come first ascending, then the others' by owner name.
+      const byOwner = compareText(a.owner ?? "", b.owner ?? "");
+      return byOwner !== 0 ? byOwner * sign : compareText(a.title, b.title);
+    }
+    if (sort.key === "modified") {
+      const x = sortValue(a);
+      const y = sortValue(b);
       // Missing values sort last in both directions.
       if (x === undefined && y !== undefined) { return 1; }
       if (y === undefined && x !== undefined) { return -1; }

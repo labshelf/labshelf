@@ -204,3 +204,42 @@ describe("collapsed folders", () => {
     expect(focusedKey()).toBe("g:A");
   });
 });
+
+describe("project columns", () => {
+  const cellsOf = (rows: ProjectRow[]) => {
+    const { el } = mount([{ key: "", segments: [], rows }]);
+    return (id: string) => {
+      const row = el.querySelector<HTMLElement>(`.paper-row[data-id="${id}"]`)!;
+      return { owner: row.querySelector(".col-owner")!.textContent, shared: !!row.querySelector(".owner-shared"), by: row.querySelector(".modified-by")?.textContent };
+    };
+  };
+
+  it("heads Owner and Last modified, with no Cites or Build", () => {
+    const { el } = mount([{ key: "", segments: [], rows: [project(1)] }]);
+    const heads = el.querySelector(".col-heads")!.textContent!;
+    expect(heads).toContain("Owner");
+    expect(heads).toContain("Last modified");
+    expect(heads).not.toContain("Cites");
+    expect(heads).not.toContain("Build");
+  });
+
+  it("names you for your own projects and the sharer for a joined one, with the share icon on shared ones", () => {
+    const cell = cellsOf([project(1), { ...project(2), shared: true }, { ...project(3), shared: true, owner: "Grace" }]);
+    expect(cell("/p/1")).toMatchObject({ owner: "You", shared: false });
+    expect(cell("/p/2")).toMatchObject({ owner: "You", shared: true });
+    expect(cell("/p/3")).toMatchObject({ owner: "Grace", shared: true });
+  });
+
+  it("says who made the last edit: you on an unshared project, the share's record on a shared one, nobody before it records one", () => {
+    const cell = cellsOf([
+      project(1),
+      { ...project(2), shared: true, modifiedBy: { name: "Grace", self: false } },
+      { ...project(3), shared: true, modifiedBy: { name: "Ada", self: true } },
+      { ...project(4), shared: true },
+    ]);
+    expect(cell("/p/1").by).toBe("by you");
+    expect(cell("/p/2").by).toBe("by Grace");
+    expect(cell("/p/3").by).toBe("by you");
+    expect(cell("/p/4").by).toBeUndefined();
+  });
+});

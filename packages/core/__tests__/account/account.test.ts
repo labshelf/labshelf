@@ -304,3 +304,41 @@ describe("Account webview messages for the remote store", () => {
     expect(port.acted).toEqual([{ limit: null }, { includePdfs: false }, { move: "do" }]);
   });
 });
+
+describe("Account source invitations", () => {
+  const withInvitations = (invitations: AccountHost["invitations"]): AccountHost => ({ ...hostWith({ relayUrl: RELAY }), invitations });
+
+  it("reports the switch unavailable where the app cannot share projects", async () => {
+    const states = collect(createAccountSource(withInvitations(undefined)));
+    await flush();
+    expect(states.at(-1)?.invitations).toEqual({ available: false, on: false, busy: false });
+  });
+
+  it("reads the switch, turns it on through the host and reads it again", async () => {
+    let on = false;
+    const set = jest.fn(async (next: boolean) => { on = next; });
+    const source = createAccountSource(withInvitations(() => ({ enabled: async () => on, set })));
+    const states = collect(source);
+    await flush();
+    expect(states.at(-1)?.invitations).toEqual({ available: true, on: false, busy: false });
+    await source.setInvitations(true);
+    expect(set).toHaveBeenCalledWith(true);
+    expect(states.some((state) => state.invitations.busy)).toBe(true);
+    expect(states.at(-1)?.invitations).toEqual({ available: true, on: true, busy: false });
+  });
+
+  it("keeps the old value and shows the host's reason when turning it on fails", async () => {
+    const source = createAccountSource(withInvitations(() => ({ enabled: async () => false, set: async () => { throw new Error("Connect Cloudflare first"); } })));
+    const states = collect(source);
+    await source.setInvitations(true);
+    expect(states.at(-1)?.invitations).toEqual({ available: true, on: false, busy: false, message: "Connect Cloudflare first" });
+  });
+
+  it("serveAccount passes account.setInvitations to the port", () => {
+    const { ui, host } = createLoopbackTransport<AccountToHost, HostToAccount>();
+    const port = viewPort(stateOf({ available: false, on: false, busy: false }));
+    serveAccount(host, port);
+    void createAccountClient(ui).setInvitations(true);
+    expect(port.acted).toContainEqual({ invitations: true });
+  });
+});

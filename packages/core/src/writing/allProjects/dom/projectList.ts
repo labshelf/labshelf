@@ -10,7 +10,7 @@ import { escapeHtml, renderIcon } from "../../../ui/index.js";
 import { formatCompactTime } from "../../../time/index.js";
 import {
   formatDeadlineText,
-  type BuildMark, type ProjectBuildState, type ProjectGroup, type ProjectPlace, type ProjectRow, type ProjectSortField, type ProjectViewState,
+  type ProjectGroup, type ProjectPlace, type ProjectRow, type ProjectSortField, type ProjectViewState,
 } from "../projectModel.js";
 import { createProjectTrayRows, type ProjectTrayFrame, type ProjectTrayHandlers } from "./projectTray.js";
 import {
@@ -80,37 +80,34 @@ function titleCell(row: ProjectRow, v: ProjectRowView): string {
   return `<div class="col-title title-cell"><span class="title-text" title="${escapeHtml(tip)}">${renderHighlightedHtml(row.title, v.terms)}</span>${outside}${venueChip(row, v.now)}</div>`;
 }
 
-function citesCell(row: ProjectRow): string {
-  if (row.cites === undefined) return `<div class="col-cites"></div>`;
-  const missing = row.unresolvedCites ?? 0;
-  const tip = missing > 0 ? `${row.cites} cited, ${missing} not found` : `${row.cites} cited`;
-  return `<div class="col-cites" title="${tip}">${row.cites}${missing > 0 ? ` <span class="cites-missing">${missing}</span>` : ""}</div>`;
+/** "You" for a project this user owns, else the name of the member who shared it; a shared project carries the share icon. */
+function ownerCell(row: ProjectRow): string {
+  if (row.broken) return `<div class="col-owner"></div>`;
+  const name = row.owner ?? "You";
+  const icon = row.shared ? `<span class="owner-shared" title="Shared" aria-label="Shared">${renderIcon("users")}</span>` : "";
+  return `<div class="col-meta col-owner"><span class="owner-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>${icon}</div>`;
 }
 
-const BUILT: Record<ProjectBuildState, string> = {
-  ok: "Built", warnings: "Built, with warnings", failed: "Build failed", building: "Building", earlier: "Built in an earlier session", never: "Never built",
-};
-
-function buildTip(mark: BuildMark | undefined, now: number): string {
-  const state = mark?.state ?? "never";
-  const ago = mark?.at !== undefined && (state === "ok" || state === "warnings" || state === "failed") ? ` ${formatCompactTime(mark.at, now)} ago` : "";
-  return `${BUILT[state]}${ago}`;
-}
-
-function buildCell(row: ProjectRow, now: number): string {
-  return `<div class="col-build" title="${buildTip(row.build, now)}"><span class="ls-build-dot b-${row.build?.state ?? "never"}"></span></div>`;
+/** Who made the newest edit: the share's record on a shared project, else this user; nothing in the trash or before the share records one. */
+function editorOf(row: ProjectRow, place: ProjectPlace): string | undefined {
+  if (place === "trash" || row.broken) return undefined;
+  if (row.modifiedBy) return row.modifiedBy.self ? "you" : row.modifiedBy.name;
+  return row.shared ? undefined : "you";
 }
 
 function timeCell(row: ProjectRow, v: ProjectRowView): string {
   const iso = shownTime(row, v.place);
-  const full = iso ? new Date(iso).toLocaleString() : "";
-  return `<div class="col-meta col-modified" title="${escapeHtml(full)}">${iso ? escapeHtml(formatCompactTime(Date.parse(iso), v.now)) : ""}</div>`;
+  if (!iso) return `<div class="col-meta col-modified"></div>`;
+  const by = editorOf(row, v.place);
+  const full = `${new Date(iso).toLocaleString()}${by ? ` by ${by}` : ""}`;
+  const byHtml = by ? ` <span class="modified-by">by ${escapeHtml(by)}</span>` : "";
+  return `<div class="col-meta col-modified" title="${escapeHtml(full)}">${escapeHtml(formatCompactTime(Date.parse(iso), v.now))}${byHtml}</div>`;
 }
 
 function rowHtml(row: ProjectRow, v: ProjectRowView): string {
   const expandable = row.broken ? "" : ` aria-expanded="false"`;
   return `<div class="paper-row-main${row.broken ? " is-broken" : ""}" role="row" aria-level="1" aria-selected="false" tabindex="-1"${expandable}>` +
-    twistieCell(row) + titleCell(row, v) + engineCell(row) + citesCell(row) + buildCell(row, v.now) + timeCell(row, v) +
+    twistieCell(row) + titleCell(row, v) + engineCell(row) + ownerCell(row) + timeCell(row, v) +
     `<div class="col-actions"><button class="ls-icon-btn" type="button" tabindex="-1" title="Project actions" aria-label="Project actions" data-act="menu">${renderIcon("more")}</button></div>` +
     `</div>`;
 }
@@ -123,7 +120,7 @@ function buildProjectRow(row: ProjectRow, v: ProjectRowView): HTMLElement {
 }
 
 /** The project row's cell count, which the header's single cell spans. */
-const COLUMNS = 7;
+const COLUMNS = 6;
 
 const groupAriaLabel = (g: ProjectGroup): string =>
   `${g.segments.join(" / ")}, ${g.rows.length} ${g.rows.length === 1 ? "project" : "projects"}`;
@@ -173,9 +170,8 @@ function headsHtml(place: ProjectPlace): string {
   return `<div aria-hidden="true"></div>` +
     renderSortableHeadHtml({ key: "title", label: "Title", cls: "", sortable: true }) +
     renderSortableHeadHtml({ key: "engine", label: "Engine", cls: "col-engine", sortable: false }) +
-    renderSortableHeadHtml({ key: "cites", label: "Cites", cls: "col-cites", sortable: true, title: "Cited keys, then those not found" }) +
-    renderSortableHeadHtml({ key: "build", label: "Build", cls: "col-build", sortable: false }) +
-    renderSortableHeadHtml({ key: "modified", label: trash ? "Trashed" : "Modified", cls: "col-modified", sortable: true,
+    renderSortableHeadHtml({ key: "owner", label: "Owner", cls: "col-owner", sortable: true }) +
+    renderSortableHeadHtml({ key: "modified", label: trash ? "Trashed" : "Last modified", cls: "col-modified", sortable: true,
       ...(trash ? { title: "When the project went to the trash" } : {}) }) +
     `<div class="col-actions" aria-hidden="true"></div>`;
 }

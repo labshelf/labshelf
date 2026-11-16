@@ -77,8 +77,9 @@ async function importComments({ fs, paths }: ProjectCatalogContext, folder: stri
   void logger.log("INFO", "collab", "Shared the project's comment threads", { folder, threads: added });
 }
 
+/** `owner` is this user's name, recorded as the owner of a project this call shares. */
 export async function ensureSharedProject(
-  { context, libraryRoot }: ShareProjects, shareId: string, session: ShareSession, start: ShareStart,
+  { context, libraryRoot }: ShareProjects, shareId: string, session: ShareSession, start: ShareStart, owner?: string,
 ): Promise<PlacedProject> {
   if (start.mode === "join") {
     await ensureShareIndexDocReady(session, start.signal);
@@ -95,7 +96,7 @@ export async function ensureSharedProject(
     if (kind === "space") {
       await startSpaceShareFile(context, { folder: start.folder, shareId, index: session.index });
     } else {
-      await startShare(context, { folder: start.folder, shareId, index: session.index });
+      await startShare(context, { folder: start.folder, shareId, index: session.index, owner });
       await importComments(context, start.folder, session, context.logger);
     }
   }

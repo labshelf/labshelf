@@ -138,7 +138,7 @@ const loadPaper = async (): Promise<TabModule> => ({
   },
 });
 
-/** Shows the Account tab: the shared Account view over the display name shared projects use and the page's Cloudflare relay; the body loads on first open. */
+/** Shows the Account tab: the shared Account view over the display name shared projects use, the page's Cloudflare relay and invitations switch; the body loads on first open. */
 async function loadAccount(): Promise<TabModule> {
   const [{ mountAccountView }, { followMemberName, readMemberName, writeMemberName }] = await Promise.all([
     import("@labshelf/core/dom"), import("../../collab"),
@@ -151,13 +151,18 @@ async function loadAccount(): Promise<TabModule> {
         writeUserName: writeMemberName,
         cloudflare: () => relay,
         remoteAccess: () => ctx.remote?.(),
+        invitations: () => ctx.sharing.offers().projects
+          ? { enabled: () => ctx.sharing.invitationsEnabled(), set: (on) => ctx.sharing.setInvitationsEnabled(on) }
+          : undefined,
         logger,
       });
       const body = host.appendChild(renderElement("div", { class: "ls-workspace-fill" }));
       const view = mountAccountView(body, source);
       // The options page edits the same name; the tab follows it.
       const stopName = followMemberName(() => { void source.refresh(); }, logger);
-      return { dispose: () => { stopName(); view.dispose(); body.remove(); } };
+      // The switch shows once the page offers project sharing.
+      const stopOffers = ctx.sharing.onOffersChange(() => { void source.refresh(); });
+      return { dispose: () => { stopName(); stopOffers(); view.dispose(); body.remove(); } };
     },
   };
 }

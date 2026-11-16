@@ -22,6 +22,7 @@ export function viewPort(
     connectCloudflare: async () => undefined,
     disconnectCloudflare: async () => undefined,
     setRemoteAccess: async (on) => { remoteCalls.push(on); },
+    setInvitations: async (on) => { acted.push({ invitations: on }); },
     estimatePaperPdfs: estimate,
     setIncludePdfs: async (on) => { acted.push({ includePdfs: on }); },
     setStorageLimit: async (bytes) => { acted.push({ limit: bytes }); },
@@ -29,5 +30,10 @@ export function viewPort(
   };
 }
 
-export const stateOf = (remoteAccess: Remote, relayUrl: string | null = RELAY, cloudflareAvailable = true): AccountState =>
-  ({ userName: "Ada", cloudflareAvailable, relayUrl: relayUrl ?? undefined, remoteAccess });
+type Invitations = AccountState["invitations"];
+
+export const NO_INVITATIONS: Invitations = { available: false, on: false, busy: false };
+
+export const stateOf = (
+  remoteAccess: Remote, relayUrl: string | null = RELAY, cloudflareAvailable = true, invitations: Invitations = NO_INVITATIONS,
+): AccountState => ({ userName: "Ada", cloudflareAvailable, relayUrl: relayUrl ?? undefined, remoteAccess, invitations });

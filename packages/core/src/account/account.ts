@@ -11,6 +11,23 @@ export interface AccountState {
   /** The Cloudflare account's email; known only after a sign-in, not with a pasted token. */
   cloudflareEmail?: string;
   remoteAccess: AccountRemoteAccess;
+  invitations: AccountInvitationsState;
+}
+
+/** The "Receive invitations by email" switch: available only where the app can share projects. */
+export interface AccountInvitationsState {
+  available: boolean;
+  on: boolean;
+  /** True from the toggle until the host settles it. */
+  busy: boolean;
+  /** Why the last toggle failed; shown until the next action. */
+  message?: string;
+}
+
+/** The invitations switch of an app that can share projects; `set` rejects with the reason when the host refuses. */
+export interface AccountInvitations {
+  enabled(): Promise<boolean>;
+  set(on: boolean): Promise<void>;
 }
 
 /** The remote access switch: available only when the app can serve it and Cloudflare is connected. */
@@ -51,6 +68,7 @@ export interface AccountPort {
   connectCloudflare(): Promise<void>;
   disconnectCloudflare(): Promise<void>;
   setRemoteAccess(on: boolean): Promise<void>;
+  setInvitations(on: boolean): Promise<void>;
   /** Rejects with the message to show when the host cannot tell. */
   estimatePaperPdfs(): Promise<PaperPdfsEstimate>;
   setIncludePdfs(on: boolean): Promise<void>;
@@ -87,6 +105,8 @@ export interface AccountHost {
   cloudflare(): AccountCloudflare | undefined;
   /** Undefined while this app has no remote access. */
   remoteAccess?: (() => AccountRemote | undefined) | undefined;
+  /** Undefined while this app cannot share projects. */
+  invitations?: (() => AccountInvitations | undefined) | undefined;
   logger?: ILogger;
 }
 
@@ -111,21 +131,36 @@ async function readDetails(host: AccountHost, remote: AccountRemote): Promise<Ac
   }
 }
 
-/** Reads the user name, the Cloudflare state and the remote access state together. */
-async function readAccountState(host: AccountHost, change: RemoteChange): Promise<AccountState> {
+/** Reads the invitations switch; a failure reads as off, so the tab still shows. */
+async function readInvitations(host: AccountHost, invitations: AccountInvitations | undefined): Promise<boolean> {
+  if (!invitations) return false;
+  try {
+    return await invitations.enabled();
+  } catch (error) {
+    await host.logger?.error(LOG_MODULE, error, { action: "read the invitations setting" });
+    return false;
+  }
+}
+
+/** Reads the user name, the Cloudflare state, the remote access state and the invitations switch together. */
+async function readAccountState(host: AccountHost, change: RemoteChange, invitationsChange: RemoteChange): Promise<AccountState> {
   const cloudflare = host.cloudflare();
   const remote = host.remoteAccess?.();
-  const [userName, status, remoteValue] = await Promise.all([
+  const invitationsPort = host.invitations?.();
+  const [userName, status, remoteValue, invitationsOn] = await Promise.all([
     host.readUserName(),
     cloudflare ? cloudflare.status() : Promise.resolve(undefined),
     remote ? remote.read() : Promise.resolve(undefined),
+    readInvitations(host, invitationsPort),
   ]);
   const relayUrl = status?.relayUrl;
   const remoteAccess: AccountRemoteAccess = { available: remote !== undefined && relayUrl !== undefined, on: remoteValue?.on ?? false, busy: change.busy };
   if (change.message !== undefined) remoteAccess.message = change.message;
   const details = remote && remoteAccess.available && remoteAccess.on ? await readDetails(host, remote) : undefined;
   if (details) remoteAccess.details = details;
-  const state: AccountState = { userName, cloudflareAvailable: cloudflare !== undefined, relayUrl, remoteAccess };
+  const invitations: AccountInvitationsState = { available: invitationsPort !== undefined, on: invitationsOn, busy: invitationsChange.busy };
+  if (invitationsChange.message !== undefined) invitations.message = invitationsChange.message;
+  const state: AccountState = { userName, cloudflareAvailable: cloudflare !== undefined, relayUrl, remoteAccess, invitations };
   if (status?.email) state.cloudflareEmail = status.email;
   return state;
 }
@@ -156,9 +191,10 @@ export function createAccountSource(host: AccountHost): AccountSource {
   const listeners = new Set<(state: AccountState) => void>();
   let last: AccountState | undefined;
   const change: RemoteChange = { busy: false, message: undefined };
+  const invitationsChange: RemoteChange = { busy: false, message: undefined };
   const refresh = async (): Promise<void> => {
     try {
-      last = await readAccountState(host, change);
+      last = await readAccountState(host, change, invitationsChange);
       for (const listener of [...listeners]) listener(last);
     } catch (error) {
       await host.logger?.error(LOG_MODULE, error, { action: "read the account" });
@@ -166,6 +202,22 @@ export function createAccountSource(host: AccountHost): AccountSource {
   };
   const remoteAction = (failure: string, run: (remote: AccountRemote) => Promise<AccountActionResult>): Promise<void> =>
     runRemoteAction(host, change, refresh, failure, run);
+  const setInvitations = async (on: boolean): Promise<void> => {
+    const invitations = host.invitations?.();
+    if (!invitations) return;
+    invitationsChange.busy = true;
+    invitationsChange.message = undefined;
+    await refresh();
+    try {
+      await invitations.set(on);
+    } catch (error) {
+      await host.logger?.error(LOG_MODULE, error, { action: "change invitations by email" });
+      invitationsChange.message = error instanceof Error && error.message ? error.message : `Could not turn invitations by email ${on ? "on" : "off"}`;
+    } finally {
+      invitationsChange.busy = false;
+      await refresh();
+    }
+  };
   const afterwards = async (action: () => Promise<void>): Promise<void> => {
     try { await action(); } finally { await refresh(); }
   };
@@ -180,6 +232,7 @@ export function createAccountSource(host: AccountHost): AccountSource {
     connectCloudflare: () => afterwards(async () => { await host.cloudflare()?.connect(); }),
     disconnectCloudflare: () => afterwards(async () => { await host.cloudflare()?.disconnect(); }),
     setRemoteAccess: (on) => remoteAction("change remote access", (remote) => remote.set(on)),
+    setInvitations,
     estimatePaperPdfs: async () => {
       try {
         const remote = host.remoteAccess?.();
@@ -203,6 +256,7 @@ export type AccountToHost =
   | { type: "account.connect" }
   | { type: "account.disconnect" }
   | { type: "account.setRemoteAccess"; on: boolean }
+  | { type: "account.setInvitations"; on: boolean }
   | { type: "account.estimatePaperPdfs"; id: number }
   | { type: "account.setIncludePdfs"; on: boolean }
   | { type: "account.setStorageLimit"; bytes: number | null }
@@ -226,6 +280,7 @@ export function serveAccount(end: MessageEnd<HostToAccount, AccountToHost>, port
       case "account.connect": void port.connectCloudflare(); return;
       case "account.disconnect": void port.disconnectCloudflare(); return;
       case "account.setRemoteAccess": void port.setRemoteAccess(message.on); return;
+      case "account.setInvitations": void port.setInvitations(message.on); return;
       case "account.estimatePaperPdfs": {
         const { id } = message;
         port.estimatePaperPdfs().then(
@@ -258,6 +313,7 @@ export function createAccountClient(end: MessageEnd<AccountToHost, HostToAccount
     connectCloudflare: async () => { end.post({ type: "account.connect" }); },
     disconnectCloudflare: async () => { end.post({ type: "account.disconnect" }); },
     setRemoteAccess: async (on) => { end.post({ type: "account.setRemoteAccess", on }); },
+    setInvitations: async (on) => { end.post({ type: "account.setInvitations", on }); },
     estimatePaperPdfs: () => new Promise((resolve, reject) => {
       const id = ++lastId;
       const stop = end.subscribe((message) => {

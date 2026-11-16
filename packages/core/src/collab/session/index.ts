@@ -14,3 +14,4 @@ export {
   type CollabDeviceStateStorage, type CollabStore, type CollabStoreOptions, type DeviceStateMapName, type StoredDoc, type StoredVersion,
 } from "./collabStore.js";
 export { createShareRegistry, type ShareCloseFailure, type OpenShareRegistry, type OpenShareRegistryOptions } from "./shareRegistry.js";
+export { createProjectShareFacts, SHARE_FACTS_DEBOUNCE_MS, type ProjectShareFactsOptions, type ProjectShareFactsSource } from "./projectShareFacts.js";
