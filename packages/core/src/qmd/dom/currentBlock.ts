@@ -48,11 +48,6 @@ export function nestedFocusOf(state: EditorState): number | null {
   return current?.focused ? current.nested : null;
 }
 
-/** The start of the top-level block the caret is in: the block whose nested editor has the focus, else the one holding the selection's head; null in an empty document. */
-export function currentBlockPos(state: EditorState): number | null {
-  return nestedFocusOf(state) ?? blockAtSelection(state);
-}
-
 const watchers = new WeakMap<EditorView, Set<() => void>>();
 
 /** Calls `listener` after every update of `view` that changes its document, its selection or the block whose nested editor has the focus; @returns what stops it. */

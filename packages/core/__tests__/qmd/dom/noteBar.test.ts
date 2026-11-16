@@ -313,7 +313,7 @@ describe("the Tools toggle", () => {
     expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("makes the menu's Outline open the Outline tab, checked while that tab shows, and the panel under the bar stays shut", () => {
+  it("makes the menu's Outline open the column on its Outline, checked while the column is open, and the panel under the bar stays shut", () => {
     const { host, a, tools } = withTools();
     moreButton(host).click();
     expect(menuItem("Outline").getAttribute("aria-checked")).toBe("false");
