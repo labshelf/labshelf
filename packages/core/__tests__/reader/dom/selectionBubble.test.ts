@@ -226,9 +226,9 @@ describe("the same quote menu on the toolbar and on a highlight", () => {
   function toolbarWith(extra: Partial<ToolbarActions>) {
     document.body.innerHTML = `<div id="pdf-shell"><div id="toolbar"></div></div>`;
     const noop = () => undefined;
-    const actions: ToolbarActions = { toggleSidebar: noop, previousPage: noop, nextPage: noop, toggleDetails: noop, selectTool: noop, selectColor: noop, openFind: noop, toggleBoxTool: noop, openAppearance: noop, openCheatsheet: noop, ...extra };
+    const actions: ToolbarActions = { toggleSidebar: noop, toggleNavigation: noop, previousPage: noop, nextPage: noop, toggleDetails: noop, selectTool: noop, selectColor: noop, openFind: noop, toggleBoxTool: noop, openAppearance: noop, openCheatsheet: noop, ...extra };
     new Toolbar(document.createElement("div"), false, true, actions);
-    return document.querySelector<HTMLButtonElement>('#toolbar button[title="Cite…"]')!;
+    return document.querySelector<HTMLButtonElement>('#toolbar button[aria-label="Cite…"]')!;
   }
 
   it("toolbar: Cite… shows Copy citation and Cite in a project…", () => {
