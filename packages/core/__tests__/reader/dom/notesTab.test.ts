@@ -277,9 +277,28 @@ it("an open note's nav holds only back, Note and its page; deleting is a confirm
   await settle();
   const nav = tab.el.querySelector(".rd-notes-editor-nav")!;
   expect(nav.querySelector(".rd-note-delete, svg:not(.rd-notes-back svg, .qmd-note-bar svg)")).toBeNull();
-  expect([...nav.children].filter((child) => !child.matches(".qmd-note-bar, .qmd-outline-panel")).map((child) => child.textContent)).toEqual(["", "Note", "Page 2"]);
+  expect([...nav.children].filter((child) => !child.matches(".qmd-note-bar, .qmd-outline-panel, .rd-notes-editor-nav-end")).map((child) => child.textContent)).toEqual(["", "Note", "Page 2"]);
   expect(tab.el.querySelector(".qmd-editor-footer .rd-note-save-status")).not.toBeNull();
   tab.onHide();
+});
+
+it("hands the open note's bar to the host while a note is open, and takes it back with the list", async () => {
+  const c = makeCtx();
+  document.body.replaceChildren();
+  const tab = new NotesTab(c.host as never, jest.fn(), () => 1, c.eventBus as never);
+  document.body.append(tab.el);
+  const bars: Array<{ el: HTMLElement; end: HTMLElement } | null> = [];
+  tab.onEditingChange = (bar) => bars.push(bar);
+  tab.show([note]);
+  tab.reveal(note.id);
+  await settle();
+  const bar = bars.at(-1)!;
+  expect(bar.el).toBe(tab.el.querySelector(".rd-notes-editor-nav"));
+  expect(bar.el.contains(bar.end)).toBe(true);
+  expect(tab.el.classList.contains("rd-notes-editing")).toBe(true);
+  tab.el.querySelector<HTMLButtonElement>(".rd-notes-back")!.click();
+  expect(bars.at(-1)).toBeNull();
+  expect(tab.el.classList.contains("rd-notes-editing")).toBe(false);
 });
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
