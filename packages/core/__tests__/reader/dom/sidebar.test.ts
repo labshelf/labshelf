@@ -44,3 +44,24 @@ it("draws one header row with the tabs, the shown tab's actions and the paper bu
   expect(exportButton.closest<HTMLElement>("[hidden]")).not.toBeNull();
   expect(addButton.closest<HTMLElement>("[hidden]")).toBeNull();
 });
+
+it("lets an open note's bar stand in for the header on the Notes tab, with the paper button at its end", () => {
+  document.body.innerHTML = '<div id="app"><aside id="sidebar"></aside><div id="sidebar-resizer"></div><main id="pdf-shell"></main></div>';
+  const panel = () => ({ el: document.createElement("div"), onShow: jest.fn(), onHide: jest.fn() });
+  const sidebar = new Sidebar({ annotations: panel(), notes: panel() });
+  sidebar.select("notes");
+  const head = document.querySelector<HTMLElement>("#sidebar .rd-sidebar-head")!;
+  const paper = head.querySelector<HTMLElement>('[aria-label="Hide paper"]')!;
+  const bar = { el: document.createElement("div"), end: document.createElement("div") };
+  bar.el.append(bar.end);
+  sidebar.lendHeader(bar);
+  expect(head.hidden).toBe(true);
+  expect(bar.end.contains(paper)).toBe(true);
+  sidebar.select("annotations");
+  expect(head.hidden).toBe(false);
+  expect(head.contains(paper)).toBe(true);
+  sidebar.select("notes");
+  sidebar.lendHeader(null);
+  expect(head.hidden).toBe(false);
+  expect(head.contains(paper)).toBe(true);
+});

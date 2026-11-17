@@ -167,6 +167,7 @@ button { font: inherit; color: inherit; }
 .rd-paper-hidden #sidebar { flex: 1; width: auto !important; }
 /* The sidebar's header is the reader toolbar's surface and height, so the two cards' headers line up: the tabs at the start as
    pressed icon buttons, the shown tab's actions and the paper button at the end. */
+.rd-sidebar-head[hidden] { display: none; }
 .rd-sidebar-head {
   display: flex; align-items: center; gap: 8px; flex-shrink: 0; height: var(--ls-reader-toolbar-h); padding: 0 8px;
   background: var(--ls-bg); border-bottom: 1px solid var(--ls-border);

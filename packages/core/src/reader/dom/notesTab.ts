@@ -46,6 +46,11 @@ const KIND_ICON: Partial<Record<PlacementKind, [string, string]>> = { point: ["p
 export class NotesTab implements SidebarPanel {
   readonly el = renderElement("div", { class: "rd-panel rd-notes", role: "tabpanel" });
   onReveal: (() => void) | null = null;
+  /**
+   * Called with the open note's bar when a note opens and with null when the list comes back. The bar is meant to stand in for the
+   * host's own header while a note is open: the host hides its header and may move its trailing buttons to the bar's end slot.
+   */
+  onEditingChange: ((bar: { el: HTMLElement; end: HTMLElement } | null) => void) | null = null;
   private readonly count = renderElement("span", { class: "rd-notes-count" }, "0");
   private readonly select = renderElement("select", { class: "rd-notes-filter", "aria-label": "Show" });
   private readonly search = renderElement("input", { class: "rd-notes-search", type: "search", placeholder: `Search ${ITEMS}`, "aria-label": `Filter ${ITEMS}` });
@@ -168,6 +173,7 @@ export class NotesTab implements SidebarPanel {
     back.addEventListener("click", () => this.closeEditor());
     this.quote.reset();
     const nav = renderElement("div", { class: "rd-notes-editor-nav" }, back, renderElement("span", { class: "rd-notes-editor-title" }, "Note"), this.source);
+    const navEnd = renderElement("div", { class: "rd-notes-editor-nav-end" });
     this.pane.replaceChildren(nav, this.quote.el, root);
     const save = createDebouncer(() => this.send(active), SAVE_DELAY_MS);
     // The bar is mounted before the editor that takes its actions: it sees no editor until `built` is set, and refresh() then syncs the outline.
@@ -194,10 +200,13 @@ export class NotesTab implements SidebarPanel {
     }) };
     built = active;
     bar.refresh();
+    nav.append(navEnd);
     this.active = active;
     this.status.textContent = this.drafts.has(id) ? "Saving…" : "Saved";
     this.filters.hidden = this.list.hidden = true;
     this.pane.hidden = false;
+    this.el.classList.add("rd-notes-editing");
+    this.onEditingChange?.({ el: nav, end: navEnd });
     this.renderContext();
     this.onReveal?.();
     active.editor.focus();
@@ -215,6 +224,7 @@ export class NotesTab implements SidebarPanel {
 
   private closeEditor(save = true): void {
     const id = this.active?.id;
+    if (this.active) { this.el.classList.remove("rd-notes-editing"); this.onEditingChange?.(null); }
     if (save) { this.flush(); }
     this.active?.save.cancel();
     this.active?.editor.destroy();
