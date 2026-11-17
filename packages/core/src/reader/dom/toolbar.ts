@@ -19,6 +19,8 @@ import { isReaderKeyEvent, readerRoot } from "./scope.js";
 
 export interface ToolbarActions {
   toggleSidebar(): void;
+  /** Opens or closes the outline and page thumbnails under the toolbar's navigation button. */
+  toggleNavigation(anchor: HTMLElement): void;
   previousPage(): void;
   nextPage(): void;
   toggleDetails(): void;
@@ -81,6 +83,7 @@ export class Toolbar {
   private readonly previousBtn: HTMLButtonElement;
   private readonly nextBtn: HTMLButtonElement;
   private readonly sidebarBtn: HTMLButtonElement;
+  private readonly navigationBtn: HTMLButtonElement;
   private readonly boxBtn: HTMLButtonElement;
   private readonly equationBtn: HTMLButtonElement;
   private readonly detailsBtn: HTMLButtonElement;
@@ -105,7 +108,9 @@ export class Toolbar {
     this.autoHide = autoHide;
     const mod = isMac ? "Cmd" : "Ctrl";
     const alt = isMac ? "Option" : "Alt";
-    this.sidebarBtn = renderToolbarButton("panel-left", "Toggle sidebar", "F4");
+    this.sidebarBtn = renderToolbarButton("panel-left", "Annotations and notes", "F4");
+    this.navigationBtn = renderToolbarButton("list", "Outline and pages", `${mod}+${alt}+O`);
+    this.navigationBtn.setAttribute("aria-haspopup", "dialog");
     this.previousBtn = renderToolbarButton("chevron-up", "Previous page");
     this.nextBtn = renderToolbarButton("chevron-down", "Next page");
     this.boxBtn = renderToolbarButton("text-box", "Text box", `${mod}+${alt}+B`);
@@ -125,13 +130,14 @@ export class Toolbar {
     this.nextBtn.disabled = true;
 
     this.sidebarBtn.addEventListener("click", actions.toggleSidebar);
+    this.navigationBtn.addEventListener("click", () => actions.toggleNavigation(this.navigationBtn));
     this.previousBtn.addEventListener("click", actions.previousPage);
     this.nextBtn.addEventListener("click", actions.nextPage);
     this.boxBtn.addEventListener("click", actions.toggleBoxTool);
     this.equationBtn.addEventListener("click", actions.toggleEquationTool);
 
     this.el.append(
-      renderElement("div", { class: "rd-toolbar-group" }, this.sidebarBtn, this.previousBtn, this.nextBtn),
+      renderElement("div", { class: "rd-toolbar-group" }, this.sidebarBtn, this.navigationBtn, this.previousBtn, this.nextBtn),
       editing,
       renderEndGroup(mod, actions, this.detailsBtn, [this.consultBtn, this.consultChips]),
     );
@@ -150,6 +156,9 @@ export class Toolbar {
     this.colorPicker.setVisible(tool === "highlight" || tool === "underline");
     for (const [name, button] of this.tools) { button.setAttribute("aria-pressed", String(name === tool)); }
   }
+
+  /** The navigation button, under which the navigation popover opens from the keyboard too. */
+  get navigationAnchor(): HTMLElement { return this.navigationBtn; }
 
   setSidebarOpen(open: boolean): void {
     this.sidebarBtn.setAttribute("aria-pressed", open ? "true" : "false");

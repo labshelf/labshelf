@@ -91,10 +91,19 @@ export function closePopover(): void {
   for (const fn of openListeners) { fn(false); }
 }
 
+/** How a popover sits against its anchor beyond above/below. */
+export interface PopoverOptions {
+  /** Runs however the popover closes, so content kept between openings can release what it holds. */
+  onClose?: () => void;
+  /** Which edge of the anchor the popover lines up with; "end" (the default) suits controls at the right, "start" those at the left. */
+  align?: "start" | "end";
+}
+
 /**
  * Opens `content` next to `anchor`; clicking the same anchor again closes it.
  */
-export function updatePopoverOpen(anchor: HTMLElement, content: HTMLElement, placement: "below" | "above"): void {
+export function updatePopoverOpen(anchor: HTMLElement, content: HTMLElement, placement: "below" | "above", options: PopoverOptions = {}): void {
+  const { onClose, align = "end" } = options;
   const wasSameAnchor = current?.anchor === anchor;
   closePopover();
   if (wasSameAnchor) { return; }
@@ -103,7 +112,7 @@ export function updatePopoverOpen(anchor: HTMLElement, content: HTMLElement, pla
   readerLayer().append(popover);
   const a = anchor.getBoundingClientRect();
   const p = popover.getBoundingClientRect();
-  const left = deriveClampedNumber(a.right - p.width, 8, window.innerWidth - p.width - 8);
+  const left = deriveClampedNumber(align === "start" ? a.left : a.right - p.width, 8, window.innerWidth - p.width - 8);
   const top = placement === "below" ? a.bottom + 6 : a.top - p.height - 6;
   popover.style.left = `${left}px`;
   popover.style.top = `${deriveClampedNumber(top, 8, window.innerHeight - p.height - 8)}px`;
@@ -114,7 +123,7 @@ export function updatePopoverOpen(anchor: HTMLElement, content: HTMLElement, pla
     if (!popover.contains(t) && !anchor.contains(t)) { closePopover(); }
   };
   document.addEventListener("mousedown", onDown, true);
-  current = { popover, anchor, cleanup: () => document.removeEventListener("mousedown", onDown, true) };
+  current = { popover, anchor, cleanup: () => { document.removeEventListener("mousedown", onDown, true); onClose?.(); } };
   for (const fn of openListeners) { fn(true); }
   popover.querySelector<HTMLElement>("button, input, [tabindex]")?.focus({ preventScroll: true });
 }

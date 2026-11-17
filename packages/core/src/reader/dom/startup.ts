@@ -232,6 +232,8 @@ export function createActionRunner({ ctx, ui, hover }: ActionDeps): (action: Rea
       case "historyForward": history.forward(); break;
       case "goToPage": pill.focusPageInput(); break;
       case "toggleSidebar": sidebar.toggle(); break;
+      // The preview hides the toolbar the popover hangs from; its header and footer carry the outline instead.
+      case "toggleNavigation": if (!ctx.boot.preview) { ui.navigation.toggle(ui.toolbar.navigationAnchor); } break;
       case "toggleBoxTool": if (!ctx.boot.preview) { ui.boxTool.toggle(); } break;
       case "toggleEquationTool": ui.equationTool.toggle(); break;
       case "cheatsheet": cheatsheet.toggle(); break;
