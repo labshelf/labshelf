@@ -45,6 +45,9 @@ export class Sidebar {
   private width = DEFAULT_WIDTH;
   private paperHidden = false;
   private readonly paperButton: HTMLButtonElement;
+  private readonly head: HTMLElement;
+  /** The open note's bar, standing in for the header while the Notes tab shows a note; null while it shows the list. */
+  private noteBar: { el: HTMLElement; end: HTMLElement } | null = null;
   private readonly listeners: Array<(state: SidebarState) => void> = [];
 
   constructor(private readonly panels: Record<SidebarTab, SidebarPanel>) {
@@ -67,13 +70,13 @@ export class Sidebar {
     this.paperButton = renderReaderIconButton(renderIcon("panel-right"), "Hide paper", "rd-sidebar-paper");
     attachHoverCard(this.paperButton, () => ({ label: this.paperHidden ? "Show paper" : "Hide paper", description: "Double-click the divider" }));
     this.paperButton.addEventListener("click", () => this.setPaperHidden(!this.paperHidden));
-    const head = renderElement("div", { class: "rd-sidebar-head" }, tabs, actions, this.paperButton);
+    this.head = renderElement("div", { class: "rd-sidebar-head" }, tabs, actions, this.paperButton);
     this.body = renderElement("div", { class: "rd-sidebar-body" });
     for (const name of Object.keys(panels) as SidebarTab[]) {
       panels[name].el.hidden = true;
       this.body.append(panels[name].el);
     }
-    this.el.append(head, this.body);
+    this.el.append(this.head, this.body);
     this.initResize();
     this.render();
   }
@@ -93,6 +96,15 @@ export class Sidebar {
     this.width = deriveClampedNumber(state.width ?? DEFAULT_WIDTH, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH);
     this.paperHidden = state.paperHidden === true;
     this.setOpen(state.open, false);
+  }
+
+  /**
+   * Lets an open note's bar stand in for the header while the Notes tab shows it (null gives the header back); the paper button moves
+   * to the bar's end so hiding the paper stays one click away.
+   */
+  lendHeader(bar: { el: HTMLElement; end: HTMLElement } | null): void {
+    this.noteBar = bar;
+    this.render();
   }
 
   /**
@@ -143,6 +155,9 @@ export class Sidebar {
       btn.setAttribute("aria-selected", name === this.tab ? "true" : "false");
     }
     for (const [name, group] of this.actionGroups) { group.hidden = name !== this.tab; }
+    const lent = this.noteBar !== null && this.tab === "notes";
+    this.head.hidden = lent;
+    if (lent) { this.noteBar?.end.append(this.paperButton); } else if (this.paperButton.parentElement !== this.head) { this.head.append(this.paperButton); }
     for (const name of Object.keys(this.panels) as SidebarTab[]) {
       this.panels[name].el.hidden = name !== this.tab;
     }
