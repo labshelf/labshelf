@@ -21,7 +21,26 @@ it("holds only the annotations and the notes; the outline and the pages are not 
   const panel = () => ({ el: document.createElement("div"), onShow: jest.fn(), onHide: jest.fn() });
   const sidebar = new Sidebar({ annotations: panel(), notes: panel() });
   const labels = [...document.querySelectorAll<HTMLButtonElement>('#sidebar [role="tab"]')].map((b) => b.getAttribute("aria-label"));
-  expect(labels).toEqual(["Annotations", "Notes"]);
+  expect(labels).toEqual(["Highlights", "Notes"]);
   sidebar.toggle();
   expect(sidebar.state.tab).toBe("annotations");
+});
+
+it("draws one header row with the tabs, the shown tab's actions and the paper button", () => {
+  document.body.innerHTML = '<div id="app"><aside id="sidebar"></aside><div id="sidebar-resizer"></div><main id="pdf-shell"></main></div>';
+  const button = (label: string) => Object.assign(document.createElement("button"), { ariaLabel: label });
+  const exportButton = button("Export");
+  const addButton = button("New note");
+  const panel = (actions: HTMLElement[]) => ({ el: document.createElement("div"), actions, onShow: jest.fn(), onHide: jest.fn() });
+  const sidebar = new Sidebar({ annotations: panel([exportButton]), notes: panel([addButton]) });
+  const head = document.querySelector<HTMLElement>("#sidebar .rd-sidebar-head")!;
+  expect(document.querySelectorAll("#sidebar .rd-sidebar-head")).toHaveLength(1);
+  expect(head.contains(exportButton) && head.contains(addButton)).toBe(true);
+  expect(head.querySelector('[aria-label="Hide paper"]')).not.toBeNull();
+  sidebar.select("annotations");
+  expect(exportButton.closest<HTMLElement>("[hidden]")).toBeNull();
+  expect(addButton.closest<HTMLElement>("[hidden]")).not.toBeNull();
+  sidebar.select("notes");
+  expect(exportButton.closest<HTMLElement>("[hidden]")).not.toBeNull();
+  expect(addButton.closest<HTMLElement>("[hidden]")).toBeNull();
 });

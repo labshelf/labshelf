@@ -7,7 +7,7 @@ import { mountNoteBar, mountQmdEditor, QMD_VOCABULARY, type QmdEditorHandle } fr
 import { type QmdViewStatePort } from "../../qmd/index.js";
 import { parseAnchor, sameItemBody } from "../../qmd/item/index.js";
 import { renderIcon } from "../../ui/index.js";
-import { renderElement } from "../../ui/dom/index.js";
+import { attachHoverCard, renderElement } from "../../ui/dom/index.js";
 import type { ReaderNote } from "../protocol/index.js";
 import { renderConfirmDelete, renderReaderIconButton } from "./elements.js";
 import { NoteQuote } from "./noteQuote.js";
@@ -54,6 +54,8 @@ export class NotesTab implements SidebarPanel {
     renderElement("label", { class: "rd-notes-search-field" }, renderElement("span", { class: "rd-notes-field-icon", html: renderIcon("search"), "aria-hidden": "true" }), this.search),
     renderElement("label", { class: "rd-notes-filter-field" }, this.select, renderElement("span", { class: "rd-notes-field-icon", html: renderIcon("chevron-down"), "aria-hidden": "true" })),
     this.count, this.add);
+  /** In the reader's sidebar New note sits in the header; a host that mounts the tab alone keeps it at the end of the filter row. */
+  readonly actions: readonly HTMLElement[] = [this.add];
   private readonly list = renderElement("div", { class: "rd-notes-list", "aria-label": "Notes" });
   private readonly pane = renderElement("div", { class: "rd-notes-editor-pane", hidden: true });
   private readonly status = renderElement("span", { class: "rd-note-save-status", role: "status", "aria-live": "polite" });
@@ -74,6 +76,7 @@ export class NotesTab implements SidebarPanel {
     this.runs = new ReaderCellRuns(host);
     for (const [value, label] of layout?.filters ?? FILTERS) { this.select.append(renderElement("option", { value }, label)); }
     this.el.append(this.filters, this.list, this.pane);
+    attachHoverCard(this.add, () => ({ label: `New ${ITEM}` }));
     this.add.addEventListener("click", () => this.createUnanchored());
     this.select.addEventListener("change", () => this.renderList());
     this.search.addEventListener("input", () => this.renderList());
