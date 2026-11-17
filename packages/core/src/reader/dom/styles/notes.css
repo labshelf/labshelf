@@ -49,7 +49,18 @@
 /* ── Editor: one top bar, the source passage, then the note ────── */
 .rd-notes-editor-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
 .rd-notes-editor-pane[hidden] { display: none; }
-.rd-notes-editor-nav { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--ls-space-2); box-sizing: border-box; height: calc(var(--ls-row-h) + var(--ls-space-3)); flex-shrink: 0; padding: 0 var(--ls-space-2); background: var(--ls-reader-surface); font-size: var(--ls-text-sm); border-bottom: 1px solid var(--ls-reader-border); }
+/* The open note's bar stands in for the host's header (the reader sidebar's, the source editor's Notes panel's), so it takes that
+   header's surface and height: the reader toolbar's. Its end slot holds the buttons the host moved over from its header. */
+.rd-notes-editor-nav { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--ls-space-2); box-sizing: border-box; height: var(--ls-reader-toolbar-h); flex-shrink: 0; padding: 0 var(--ls-space-3); background: var(--ls-bg); font-size: var(--ls-text-sm); border-bottom: 1px solid var(--ls-border); }
+.rd-notes-editor-nav-end { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-shrink: 0; }
+.rd-notes-editor-nav-end:empty { display: none; }
+/* One line however narrow the panel: the place label shortens first, and below 320 px the bar's buttons drop their words for their
+   icons, whose hover cards still name them. */
+.rd-notes-editor-pane { container-type: inline-size; }
+.rd-notes-editor-nav { white-space: nowrap; }
+.rd-notes-editor-nav > .rd-note-source { flex: 0 1 auto; overflow: hidden; }
+.rd-notes-editor-nav > .qmd-note-bar { flex: 0 0 auto; }
+@container (max-width: 320px) { .rd-notes-editor-nav .qmd-note-bar-label { display: none; } }
 .rd-notes-back { flex-shrink: 0; color: var(--ls-reader-desc); }
 .rd-notes-back:hover { color: var(--ls-reader-fg); }
 .rd-note-source { display: inline-flex; align-items: center; gap: var(--ls-space-2); min-width: 0; padding: 0; border: 0; background: none; color: var(--ls-link); cursor: pointer; font: inherit; font-size: var(--ls-text-xs); opacity: 0.85; }

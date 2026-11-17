@@ -93,6 +93,7 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController): Reade
   const sidebar = new Sidebar({ annotations: annotationsTab, notes: notesTab });
   const navigation = new NavigationPanel(ctx, theme, goToPage);
   notesTab.onReveal = () => sidebar.select("notes");
+  notesTab.onEditingChange = (bar) => sidebar.lendHeader(bar);
   const findBar = new FindBar(ctx, history);
   const cheatsheet = new Cheatsheet(ctx);
   const pill = new PagePill(ctx, zoom, goToPage);
