@@ -12,6 +12,7 @@ import { renderElement } from "../../ui/dom/index.js";
 import { bodyToDoc, docToBody, qmdSchema } from "../editor/index.js";
 import type { CellLanguage } from "../compute/index.js";
 import { cascadeStalePlugin, markUpstreamChange } from "./cascadeStale.js";
+import { createBoxView } from "./boxView.js";
 import { createCodeCellView, type RunCell } from "./codeCellView.js";
 import { blockSourcePlugin } from "./blockSource.js";
 import { currentBlockPlugin } from "./currentBlock.js";
@@ -145,6 +146,7 @@ function createView(session: Session): EditorView {
       citation: createCitationView(),
       image: createImageView(options.files),
       eq_ref: createEquationRefView(revealBlockIn),
+      div_block: createBoxView(),
       figure: createFigureView({ loadMath: loadCoreMath, loadEditor: loadFigureEditor, ...(options.files ? { files: options.files } : {}) }),
     },
     markViews: { link: createLinkView() },

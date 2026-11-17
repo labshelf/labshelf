@@ -134,7 +134,7 @@ function attachBarCards(parts: { runAll: HTMLButtonElement; advanced: HTMLButton
     ? { label: `Run all (${shortcutLabel(RUN_ALL_KEY)})`, description: "Run every cell of the note in order, from the first item to the last." }
     : { label: "Run all", description: NO_RUNNER_TITLE }));
   attachHoverCard(parts.advanced, () => ({ label: "Advanced", description: "Show every cell's code and the line numbers." }));
-  if (parts.tools) attachHoverCard(parts.tools, () => ({ label: "Console", description: "Show or hide the note's console: run code in the note's sessions without adding a cell, see their variables and add what works to the note." }));
+  if (parts.tools) attachHoverCard(parts.tools, () => ({ label: "Tools", description: "Format the note (style, review, structure, boxes) or try code in its sessions in the console." }));
   attachHoverCard(parts.more, () => ({ label: "Note actions", description: "Run, collapse or expand every cell, go to a problem, open the outline." }));
 }
 
@@ -164,7 +164,7 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
   const more = renderElement("button", { class: "qmd-note-more", type: "button", "aria-label": "Note actions", title: "Note actions", "aria-haspopup": "menu" },
     renderElement("span", { class: "qmd-note-bar-icon", html: renderIcon("more"), "aria-hidden": "true" }));
   onPress(options, more, (from) => showMenu(more, menuEntries(from), options.menuRoot ? { root: options.menuRoot } : {}));
-  const tools = options.tools ? barButton("qmd-note-tools-toggle", "panel-right", "Console", "Show or hide the note's console") : null;
+  const tools = options.tools ? barButton("qmd-note-tools-toggle", "panel-right", "Tools", "Show or hide the note's tools") : null;
   tools?.setAttribute("aria-pressed", "false");
   const bar = renderElement("div", { class: `qmd-note-bar${options.compact ? " is-compact" : ""}` }, runAll, advanced, ...(tools ? [tools] : []), more);
   if (options.compact) attachBarCards({ runAll, advanced, tools, more }, () => options.canRun());
