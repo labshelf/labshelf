@@ -1,8 +1,9 @@
 /** @jest-environment jsdom */
 /**
- * Tests the console column of a notes file through mountNoteTools over fake editor handles: the session picker and its state, running code in the
- * note's session without storing it, the transcript and its actions (Add as cell into the editor last focused, Edit), the input's history, Restart
- * and Clear, the variables drawer, the view state round trip on the first editor and the resizer's width clamp.
+ * Tests the Tools column of a notes file through mountNoteTools over fake editor handles. The head and its Format | Console switch; the Format tab
+ * (Style on the notes file, Review with Fix and Fix all, Structure's rows and their moves, Blocks into the editor last focused); the console (the
+ * session picker and its state, running code without storing it, the transcript and its actions, the input's history, Restart and Clear, the
+ * variables drawer); the view state round trip on the first editor and the resizer's width clamp.
  */
 import { barToolsOf, mountNoteTools, clampToolsWidth } from "../../../src/qmd/dom/noteTools/noteTools";
 import { NO_RUNNER_TITLE, type NoteBarEditor, type NoteBarRuns } from "../../../src/qmd/dom/noteBar";
@@ -12,13 +13,17 @@ import { CELL_END_EVENT } from "../../../src/qmd/dom/cellRunStatus";
 import type { CellLanguage, CellResult, VariablesResult } from "../../../src/qmd/compute";
 import type { NotebookCell } from "../../../src/qmd/noteRuns";
 import type { NoteToolsState } from "../../../src/qmd/noteViewState";
+import type { FormatIssue } from "../../../src/qmd/dom/formatReview";
+import type { SectionEntry } from "../../../src/qmd/dom/noteStructure";
 
-interface Fake extends NoteBarEditor { root: HTMLElement; state: NoteToolsState; listeners: Set<() => void>; mock: Record<string, jest.Mock> }
+interface Fake extends NoteBarEditor { root: HTMLElement; state: NoteToolsState; issues: FormatIssue[]; sections: SectionEntry[]; listeners: Set<() => void>; mock: Record<string, jest.Mock> }
+
+const CONSOLE_STATE: NoteToolsState = { tools: false, toolsWidth: 0, toolsTab: "console", noteStyle: "clean" };
 
 function fakeEditor(itemId: string, languages: string[]): Fake {
   const root = document.body.appendChild(document.createElement("div"));
   root.tabIndex = 0;
-  const editor = { itemId, root, state: { tools: false, toolsWidth: 0 }, listeners: new Set<() => void>() } as Fake;
+  const editor = { itemId, root, state: CONSOLE_STATE, issues: [], sections: [], listeners: new Set<() => void>() } as unknown as Fake;
   const mock = {
     notebook: jest.fn((): readonly NotebookCell[] => languages.map((language, index) => ({
       key: `${itemId}#c${index}`, itemId, language, sectionKeys: [], run: async () => "ok" as const, cancel: () => undefined, setQueue: () => undefined,
@@ -30,6 +35,16 @@ function fakeEditor(itemId: string, languages: string[]): Fake {
     toolsState: jest.fn(() => editor.state),
     setToolsState: jest.fn((next: NoteToolsState) => { editor.state = next; }),
     insertCell: jest.fn(() => true),
+    insertBox: jest.fn(() => true),
+    focus: jest.fn(),
+    formatIssues: jest.fn(() => editor.issues),
+    fixIssues: jest.fn((ids?: readonly string[]) => { const before = editor.issues.length; editor.issues = editor.issues.filter((issue) => ids && !ids.includes(issue.id)); return before - editor.issues.length; }),
+    structure: jest.fn(() => editor.sections),
+    moveSection: jest.fn(() => true),
+    moveSectionBefore: jest.fn(() => true),
+    moveSectionToEnd: jest.fn(() => true),
+    shiftSection: jest.fn(() => true),
+    renameHeading: jest.fn(),
   };
   editor.mock = mock;
   (editor as { handle: QmdEditorHandle }).handle = mock as unknown as QmdEditorHandle;
@@ -105,10 +120,9 @@ describe("the column", () => {
     expect(tools.el.hidden).toBe(true);
     tools.toggle();
     expect(tools.el.hidden).toBe(false);
-    expect(tools.el.querySelector(".qmd-note-tools-title")!.textContent).toBe("Console");
+    expect(tools.el.querySelector(".qmd-note-tools-title")!.textContent).toBe("Tools");
     expect(tabs(tools.el)).toEqual(["Python", "R"]);
     expect(selectedTab(tools.el)).toBe("Python");
-    expect(tools.el.querySelector(".ls-page-tabs, .qmd-note-tools-section")).toBeNull();
   });
 
   it("drives the bar's toggle", () => {
@@ -314,16 +328,144 @@ describe("the variables drawer", () => {
   });
 });
 
+const switchTabs = (host: ParentNode): string[] => $$(host, ".qmd-tools-tab").map((tab) => `${tab.textContent}${tab.getAttribute("aria-selected") === "true" ? "*" : ""}`);
+const issue = (rule: FormatIssue["rule"], id: string, text: string): FormatIssue => ({ id, rule, pos: 1, text, fix: { kind: "delete" } } as FormatIssue);
+const section = (pos: number, level: number, text: string, more: Partial<SectionEntry> = {}): SectionEntry =>
+  ({ pos, level, text, end: pos + 10, canUp: true, canDown: true, canPromote: level > 1, canDemote: true, ...more });
+
+/** A column inside a notes file whose editors start on the Format tab. */
+function formatSetup(opts: Parameters<typeof setup>[0] = {}) {
+  const a = opts.a ?? fakeEditor("a", ["python"]);
+  a.state = { ...a.state, toolsTab: "format" };
+  const b = opts.b ?? fakeEditor("b", []);
+  const made = setup({ ...opts, a, b });
+  const note = document.body.appendChild(document.createElement("div"));
+  note.className = "qmd-note-file";
+  note.append(made.container);
+  made.tools.open();
+  return { ...made, note };
+}
+const refresh = async (...editors: Fake[]): Promise<void> => { for (const editor of editors) for (const listener of [...editor.listeners]) listener(); await settle(); };
+
+describe("the head's switch", () => {
+  it("shows Format and Console, the saved one pressed, and switching saves it", () => {
+    const { tools, a } = formatSetup();
+    expect(switchTabs(tools.el)).toEqual(["Format*", "Console"]);
+    expect(tools.el.querySelector(".qmd-format")).not.toBeNull();
+    $<HTMLButtonElement>(tools.el, '.qmd-tools-tab[data-tab="console"]').click();
+    expect(switchTabs(tools.el)).toEqual(["Format", "Console*"]);
+    expect(tools.el.querySelector(".qmd-format")).toBeNull();
+    expect(tools.el.querySelector(".qmd-console")).not.toBeNull();
+    expect(a.state.toolsTab).toBe("console");
+  });
+
+  it("moves between the tabs with the arrow keys", () => {
+    const { tools } = formatSetup();
+    key($(tools.el, ".qmd-tools-tabs"), { key: "ArrowRight" });
+    expect(switchTabs(tools.el)).toEqual(["Format", "Console*"]);
+    key($(tools.el, ".qmd-tools-tabs"), { key: "ArrowRight" });
+    expect(switchTabs(tools.el)).toEqual(["Format*", "Console"]);
+  });
+});
+
+describe("the Format tab", () => {
+  it("has Style, Review, Structure and Blocks, in that order", () => {
+    const { tools } = formatSetup();
+    expect($$(tools.el, ".qmd-format-title").map((title) => title.textContent)).toEqual(["Style", "Review", "Structure", "Blocks"]);
+  });
+
+  it("puts the picked style on the notes file, saves it, and takes it off when the column goes", () => {
+    const { tools, a, note } = formatSetup();
+    $<HTMLButtonElement>(tools.el, ".qmd-style-card:nth-child(2)").click();
+    expect(note.classList.contains("is-style-article")).toBe(true);
+    expect(a.state.noteStyle).toBe("article");
+    expect($(tools.el, '.qmd-style-card[aria-pressed="true"]').textContent).toContain("Article");
+    tools.destroy();
+    expect(note.classList.contains("is-style-article")).toBe(false);
+  });
+
+  it("says the note looks tidy without issues, and groups issues by kind with a count", async () => {
+    const { tools, a, b } = formatSetup();
+    expect($(tools.el, ".qmd-review-clean").textContent).toContain("Looks tidy");
+    a.issues = [issue("cell-label", "c1", "x = 1"), issue("heading-skip", "h1", "Deep")];
+    b.issues = [issue("cell-label", "c2", "y = 2")];
+    await refresh(a, b);
+    expect($(tools.el, ".qmd-format-count").textContent).toBe("3");
+    expect($$(tools.el, ".qmd-review-group").map((group) => [group.dataset.rule, group.querySelector(".qmd-review-n")!.textContent])).toEqual([["heading-skip", "1"], ["cell-label", "2"]]);
+  });
+
+  it("fixes a group per editor, Fix all fixes everything, and says how many", async () => {
+    const { tools, a, b } = formatSetup();
+    a.issues = [issue("cell-label", "c1", "x = 1"), issue("heading-skip", "h1", "Deep")];
+    b.issues = [issue("cell-label", "c2", "y = 2")];
+    await refresh(a, b);
+    $<HTMLButtonElement>(tools.el, '.qmd-review-group[data-rule="cell-label"] .qmd-review-fix').click();
+    expect(a.mock.fixIssues).toHaveBeenCalledWith(["c1"]);
+    expect(b.mock.fixIssues).toHaveBeenCalledWith(["c2"]);
+    expect($(tools.el, ".qmd-review-done").textContent).toMatch(/^Tidied 2 things/);
+    await refresh(a, b);
+    $<HTMLButtonElement>(tools.el, ".qmd-format-primary").click();
+    expect(a.mock.fixIssues).toHaveBeenLastCalledWith(["h1"]);
+  });
+
+  it("opens a group on its reason and quotes, and a quote shows its spot in the note", async () => {
+    const { tools, a } = formatSetup();
+    a.issues = [issue("plain-math", "m1", "x^2")];
+    await refresh(a);
+    $<HTMLButtonElement>(tools.el, ".qmd-review-group-head").click();
+    expect($(tools.el, ".qmd-review-why").textContent).toContain("inline math");
+    $<HTMLButtonElement>(tools.el, ".qmd-review-issue").click();
+    expect(a.mock.reveal).toHaveBeenCalledWith(1);
+  });
+
+  it("lists the headings indented by depth; a click goes there, Alt+arrows move and shift, a double-click renames", async () => {
+    const { tools, a } = formatSetup();
+    a.sections = [section(0, 1, "Intro", { canUp: false }), section(20, 2, "Detail")];
+    await refresh(a);
+    const rows = $$(tools.el, ".qmd-structure-row");
+    expect(rows.map((row) => [row.querySelector(".qmd-structure-title")!.textContent, row.style.getPropertyValue("--depth")])).toEqual([["Intro", "0"], ["Detail", "1"]]);
+    const detail = rows[1]!.querySelector<HTMLButtonElement>(".qmd-structure-title")!;
+    detail.click();
+    expect(a.mock.reveal).toHaveBeenCalledWith(20);
+    key(detail, { key: "ArrowUp", altKey: true });
+    expect(a.mock.moveSection).toHaveBeenCalledWith(20, -1);
+    key(detail, { key: "ArrowLeft", altKey: true });
+    expect(a.mock.shiftSection).toHaveBeenCalledWith(20, -1);
+    expect(rows[0]!.querySelector<HTMLButtonElement>('[aria-label="Move up (Alt+↑)"]')!.disabled).toBe(true);
+    detail.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const field = $<HTMLInputElement>(tools.el, ".qmd-structure-input");
+    field.value = "Details";
+    key(field, { key: "Enter" });
+    expect(a.mock.renameHeading).toHaveBeenCalledWith(20, "Details");
+  });
+
+  it("says how to make a heading when there is none", () => {
+    const { tools } = formatSetup();
+    expect($(tools.el, ".qmd-structure").textContent).toContain("Start a line with #");
+  });
+
+  it("adds a box at the end of the last item until an editor took the focus, then after its caret", () => {
+    const { tools, a, b } = formatSetup();
+    const card = (name: string): HTMLButtonElement => $$(tools.el, ".qmd-block-card").find((each) => each.querySelector(".qmd-block-name")!.textContent === name) as HTMLButtonElement;
+    card("Note").click();
+    expect(b.mock.insertBox).toHaveBeenCalledWith("note", "end");
+    expect(b.mock.focus).toHaveBeenCalled();
+    a.root.focus();
+    card("Two columns").click();
+    expect(a.mock.insertBox).toHaveBeenCalledWith("columns", "caret");
+  });
+});
+
 describe("view state", () => {
-  it("saves open and width on the first editor and restores them on a new mount, ignoring an old saved tab", () => {
+  it("saves open, width, tab and style on the first editor and restores them on a new mount", () => {
     const { tools, a, b } = setup();
     tools.open();
-    expect(a.state).toEqual({ tools: true, toolsWidth: 0 });
+    expect(a.state).toEqual({ tools: true, toolsWidth: 0, toolsTab: "console", noteStyle: "clean" });
     expect(b.mock.setToolsState).not.toHaveBeenCalled();
-    a.state = { tools: true, toolsTab: "insert", toolsWidth: 360 } as NoteToolsState;
+    a.state = { tools: true, toolsTab: "console", toolsWidth: 400, noteStyle: "clean" };
     const again = setup({ a, b });
     expect(again.tools.isOpen()).toBe(true);
-    expect(again.tools.el.style.width).toBe("360px");
+    expect(again.tools.el.style.width).toBe("400px");
   });
 });
 

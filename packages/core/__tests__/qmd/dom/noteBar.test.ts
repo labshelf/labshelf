@@ -276,7 +276,7 @@ describe("the Advanced switch", () => {
   });
 });
 
-describe("the Console toggle", () => {
+describe("the Tools toggle", () => {
   function withTools(open = false) {
     const state = { open };
     const tools = { isOpen: jest.fn(() => state.open), toggle: jest.fn(() => { state.open = !state.open; }) };
@@ -302,7 +302,7 @@ describe("the Console toggle", () => {
 
   it("sits between Advanced and ⋯ with its glyph and word, pressed while the column is open", () => {
     const { host, tools } = withTools();
-    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent || button.getAttribute("aria-label"))).toEqual(["Run all", "Advanced", "Console", "Note actions"]);
+    expect([...host.querySelectorAll(".qmd-note-bar > button")].map((button) => button.textContent || button.getAttribute("aria-label"))).toEqual(["Run all", "Advanced", "Tools", "Note actions"]);
     expect(toolsButton(host)!.querySelector("svg")).not.toBeNull();
     expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("false");
     toolsButton(host)!.click();

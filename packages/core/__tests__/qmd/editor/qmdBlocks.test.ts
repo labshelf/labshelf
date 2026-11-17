@@ -227,14 +227,14 @@ describe("drawing block rejection", () => {
 
 describe("neighbours of drawing blocks", () => {
   it("A1 still reads an output block as an output node and another div as a raw block", () => {
-    const body = `::: {.labshelf-output cell="a" source="3f9a1c0b7d2e"}\n$$1$$\n:::\n\n::: {.callout-note}\nA callout.\n:::\n\n${block()}`;
+    const body = `::: {.labshelf-output cell="a" source="3f9a1c0b7d2e"}\n$$1$$\n:::\n\n::: {.aside}\nAn aside.\n:::\n\n${block()}`;
     const doc = bodyToDoc(body);
     expect(types(doc)).toEqual(["output", "raw_block", "figure"]);
     expect(docToBody(doc)).toBe(body);
   });
 
   it("A1 does not read a drawing div nested in another div as a drawing", () => {
-    const body = `::: {.callout-note}\n${block()}:::\n\n${block()}`;
+    const body = `::: {.aside}\n${block()}:::\n\n${block()}`;
     const doc = bodyToDoc(body);
     expect(types(doc)).toEqual(["raw_block", "figure"]);
     expect(docToBody(doc)).toBe(body);

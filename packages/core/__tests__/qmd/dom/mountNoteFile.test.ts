@@ -105,7 +105,7 @@ describe("the Tools column of a notes file", () => {
 
   it("has a bar of Run all, Advanced, Tools and ⋯ in the note's card over its items, and the column beside the card", () => {
     const { host } = mount(FILE);
-    expect(barButtons(host)).toEqual(["Run all", "Advanced", "Console", "Note actions"]);
+    expect(barButtons(host)).toEqual(["Run all", "Advanced", "Tools", "Note actions"]);
     expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-main > .qmd-note-file-bar .qmd-note-bar.is-compact")).not.toBeNull();
     expect(host.querySelector(".qmd-note-file-body > .qmd-note-file-main > .qmd-note-file-scroll > .qmd-note-file-items")).not.toBeNull();
     expect(column(host).hidden).toBe(true);
@@ -143,8 +143,8 @@ describe("the Tools column of a notes file", () => {
     first.handle.destroy();
     const again = mount(FILE, { viewState });
     expect(column(again.host).hidden).toBe(false);
-    expect(column(again.host).querySelector('[role="tab"]')).toBeNull();
-    expect(column(again.host).querySelector(".qmd-console")).not.toBeNull();
+    expect(column(again.host).querySelector('.qmd-tools-tab[aria-selected="true"]')!.textContent).toBe("Format");
+    expect(column(again.host).querySelector(".qmd-format")).not.toBeNull();
   });
 
   it("removes the column with the rest on destroy", () => {

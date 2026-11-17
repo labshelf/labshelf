@@ -276,8 +276,8 @@ export function setAdvanced(view: EditorView, advanced: boolean): void {
 const SAVE_DELAY_MS = 300;
 
 /** The panels of the item behind each editor view (the outline under the bar, the Tools column); with its view-state port bound, the save to call after a change. */
-type PanelState = Pick<NoteViewState, "outline" | "tools" | "toolsWidth">;
-const CLOSED: PanelState = { outline: false, tools: false, toolsWidth: 0 };
+type PanelState = Pick<NoteViewState, "outline" | "tools" | "toolsWidth" | "toolsTab" | "noteStyle">;
+const CLOSED: PanelState = { outline: false, tools: false, toolsWidth: 0, toolsTab: "format", noteStyle: "clean" };
 const panels = new WeakMap<EditorView, PanelState>();
 const savers = new WeakMap<EditorView, () => void>();
 
@@ -301,14 +301,14 @@ export function setOutlineOpenOf(view: EditorView, open: boolean): void {
 
 /** The Tools column of the item behind `view` (closed at the default width until set or loaded). */
 export function toolsStateOf(view: EditorView): NoteToolsState {
-  const { tools, toolsWidth } = panels.get(view) ?? CLOSED;
-  return { tools, toolsWidth };
+  const { tools, toolsWidth, toolsTab, noteStyle } = panels.get(view) ?? CLOSED;
+  return { tools, toolsWidth, toolsTab, noteStyle };
 }
 
 /** Sets the Tools column of the item behind `view`, saved through its bound view-state port like the fold state. */
 export function setToolsStateOf(view: EditorView, state: NoteToolsState): void {
-  const { tools, toolsWidth } = normaliseNoteViewState(state);
-  setPanels(view, { tools, toolsWidth });
+  const { tools, toolsWidth, toolsTab, noteStyle } = normaliseNoteViewState(state);
+  setPanels(view, { tools, toolsWidth, toolsTab, noteStyle });
 }
 
 /**
@@ -319,7 +319,7 @@ export function bindFoldViewState(view: EditorView, viewState: { port: QmdViewSt
   const { port, key: stateKey } = viewState;
   const saved = normaliseNoteViewState(port.load(stateKey));
   if (saved.cells.length > 0 || saved.sections.length > 0 || saved.advanced) replaceFold(view, saved);
-  panels.set(view, { outline: saved.outline, tools: saved.tools, toolsWidth: saved.toolsWidth });
+  panels.set(view, { outline: saved.outline, tools: saved.tools, toolsWidth: saved.toolsWidth, toolsTab: saved.toolsTab, noteStyle: saved.noteStyle });
   const save = createDebouncer(() => {
     if (view.isDestroyed) return;
     const fold = foldStateOf(view.state);
