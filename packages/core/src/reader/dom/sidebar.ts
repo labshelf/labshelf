@@ -1,6 +1,5 @@
-// Builds the reader sidebar, its annotations tab and the page numbers of outline entries.
-import type { PDFDocumentProxy } from "pdfjs-dist";
-import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, type SidebarState, type SidebarTab, type OutlineRow } from "../index.js";
+// Builds the reader sidebar and its annotations tab.
+import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, type SidebarState, type SidebarTab } from "../index.js";
 import { deriveClampedNumber, renderReaderIconButton } from "./elements.js";
 import { renderIcon, type IconName } from "../../ui/index.js";
 import { findElement, renderElement } from "../../ui/dom/index.js";
@@ -12,7 +11,8 @@ import { openQuoteMenu } from "./selectionBubble.js";
 import { readerRoot } from "./scope.js";
 
 /**
- * Renders the reader's single left sidebar: a tab strip (Thumbnails / Outline / Annotations / Notes), a drag-resizable width with no
+ * Renders the reader's single left sidebar, which holds what the reader wrote about the paper: a tab strip (Annotations / Notes; the
+ * outline and the page thumbnails are in the toolbar's navigation popover, navigationPanel.ts), a drag-resizable width with no
  * fixed maximum, and open/tab/width state reported for persistence. Dragging until the paper is narrower than PAPER_HIDE_AT hides the
  * paper so the sidebar fills the reader; dragging back, a double-click on the resizer or the strip's paper button shows it again.
  */
@@ -27,8 +27,6 @@ const DEFAULT_WIDTH = 220;
 /** Below this width, in px, of the paper left beside the sidebar, the paper is hidden. */
 const PAPER_HIDE_AT = 160;
 const TAB_META: Record<SidebarTab, { label: string; icon: IconName }> = {
-  thumbnails: { label: "Thumbnails", icon: "grid" },
-  outline: { label: "Outline", icon: "list" },
   annotations: { label: "Annotations", icon: "edit" },
   notes: { label: `${QMD_VOCABULARY.item.charAt(0).toUpperCase()}${QMD_VOCABULARY.item.slice(1)}s`, icon: "note" },
 };
@@ -39,7 +37,7 @@ export class Sidebar {
   private readonly body: HTMLElement;
   private readonly tabButtons = new Map<SidebarTab, HTMLButtonElement>();
   private open = false;
-  private tab: SidebarTab = "outline";
+  private tab: SidebarTab = "annotations";
   private width = DEFAULT_WIDTH;
   private paperHidden = false;
   private readonly paperButton: HTMLButtonElement;
@@ -260,32 +258,4 @@ export class AnnotationsTab implements SidebarPanel {
     }
     this.list.replaceChildren(frag);
   }
-}
-
-// Resolves each outline entry's destination to a 1-based page number.
-
-/**
- * @returns one page per row in order; an entry whose destination cannot be resolved stays null and never becomes active.
- */
-export async function resolveOutlinePages(
-  doc: Pick<PDFDocumentProxy, "getDestination" | "getPageIndex">,
-  rows: OutlineRow[],
-  isCurrent: () => boolean = () => true,
-): Promise<Array<number | null>> {
-  const pages: Array<number | null> = rows.map(() => null);
-  for (const row of rows) {
-    if (!isCurrent()) { return pages; }
-    try {
-      const explicit = typeof row.dest === "string" ? await doc.getDestination(row.dest) : row.dest;
-      const ref = Array.isArray(explicit) ? (explicit[0] as unknown) : null;
-      if (ref && typeof ref === "object") {
-        pages[row.id] = (await doc.getPageIndex(ref as Parameters<typeof doc.getPageIndex>[0])) + 1;
-      } else if (typeof ref === "number" && Number.isInteger(ref)) {
-        pages[row.id] = ref + 1;
-      }
-    } catch {
-      // An unresolvable entry simply never becomes active.
-    }
-  }
-  return pages;
 }

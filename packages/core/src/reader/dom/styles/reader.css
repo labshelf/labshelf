@@ -208,8 +208,15 @@ button { font: inherit; color: inherit; }
 .rd-twisty svg { width: 12px; height: 12px; }
 .rd-twisty:not(.rd-twisty-leaf):hover { background: var(--ls-reader-active); }
 
-/* Thumbnails */
-.rd-thumb-list { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; }
+/* Navigation popover: the outline and the page thumbnails, under the toolbar's navigation button. */
+.rd-nav { display: flex; flex-direction: column; width: min(320px, calc(100vw - 16px)); height: min(460px, calc(100vh - 80px)); }
+.rd-popover:has(> .rd-nav) { padding: 0; overflow: hidden; }
+.rd-nav .rd-tab { font-size: 12px; }
+.rd-nav-body { flex: 1; min-height: 0; }
+.rd-nav .rd-outline-list { padding: 4px 0; }
+
+/* Thumbnails: two to a row in the popover. */
+.rd-thumb-list { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 4px; padding: 10px 4px; }
 .rd-thumb { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px; border-radius: 6px; cursor: pointer; }
 .rd-thumb:hover { background: var(--ls-reader-hover); }
 .rd-thumb.rd-active { background: var(--ls-reader-active); }

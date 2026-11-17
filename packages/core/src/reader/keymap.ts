@@ -9,7 +9,7 @@ export type ReaderAction =
   | "find" | "findNext" | "findPrev"
   | "zoomIn" | "zoomOut" | "zoomReset" | "fitWidth" | "fitPage"
   | "historyBack" | "historyForward"
-  | "goToPage" | "toggleSidebar" | "toggleBoxTool" | "toggleEquationTool" | "cheatsheet" | "copyWithCitation" | "escape"
+  | "goToPage" | "toggleSidebar" | "toggleNavigation" | "toggleBoxTool" | "toggleEquationTool" | "cheatsheet" | "copyWithCitation" | "escape"
   | "recompile" | "nextProblem" | "prevProblem" | "showInPdf" | "showInSource";
 
 interface Binding {
@@ -54,7 +54,8 @@ const CONVENTIONAL: readonly Binding[] = [
   { key: "+", mod: true, action: "zoomIn", label: "Zoom in", group: "Zoom" },
   { key: "-", mod: true, action: "zoomOut", label: "Zoom out", group: "Zoom" },
   { key: "0", mod: true, action: "zoomReset", label: "Reset zoom to default", group: "Zoom" },
-  { key: "F4", action: "toggleSidebar", label: "Toggle sidebar", group: "View" },
+  { key: "F4", action: "toggleSidebar", label: "Annotations and notes", group: "View" },
+  { key: "o", mod: true, alt: true, action: "toggleNavigation", label: "Outline and pages", group: "Navigate" },
   { key: "c", mod: true, shift: true, action: "copyWithCitation", label: "Copy selection with citation", group: "View" },
   { key: "?", action: "cheatsheet", label: "Keyboard shortcuts", group: "View" },
   { key: "Escape", action: "escape", label: "Close find / popups", group: "View" },
@@ -81,7 +82,8 @@ const VIM: readonly Binding[] = [
   { key: "-", action: "zoomOut", label: "Zoom out", group: "Zoom" },
   { key: "w", action: "fitWidth", label: "Fit width", group: "Zoom" },
   { key: "e", action: "fitPage", label: "Fit page", group: "Zoom" },
-  { key: "t", action: "toggleSidebar", label: "Toggle sidebar", group: "View" },
+  { key: "t", action: "toggleSidebar", label: "Annotations and notes", group: "View" },
+  { key: "o", action: "toggleNavigation", label: "Outline and pages", group: "Navigate" },
 ];
 
 /** Active only in a reader that previews a build. */

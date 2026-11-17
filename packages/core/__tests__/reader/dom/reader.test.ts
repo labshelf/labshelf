@@ -16,7 +16,7 @@ let windowsRoot: HTMLElement;
 function setupToolbar() {
   document.body.innerHTML = `<div id="pdf-shell"><div id="toolbar"></div></div>`;
   const noop = () => undefined;
-  const actions: ToolbarActions = { toggleSidebar: noop, previousPage: noop, nextPage: noop, toggleDetails: noop, selectTool: noop, selectColor: noop, openFind: noop, toggleBoxTool: noop, toggleEquationTool: noop, openAppearance: noop, openCheatsheet: noop };
+  const actions: ToolbarActions = { toggleSidebar: noop, toggleNavigation: noop, previousPage: noop, nextPage: noop, toggleDetails: noop, selectTool: noop, selectColor: noop, openFind: noop, toggleBoxTool: noop, toggleEquationTool: noop, openAppearance: noop, openCheatsheet: noop };
   const container = document.createElement("div");
   const toolbar = new Toolbar(container, false, true, actions);
   windowsRoot = document.createElement("div");
@@ -54,7 +54,7 @@ describe("Toolbar consult", () => {
     const button = consultButton(root);
     expect(button).not.toBeNull();
     expect(isHidden(button!)).toBe(false);
-    expect(button!.title).toBe("Consult");
+    expect(button!.getAttribute("aria-label")).toBe("Consult");
     expect(button!.querySelector("svg")).not.toBeNull();
   });
 
@@ -63,7 +63,7 @@ describe("Toolbar consult", () => {
     toolbar.setConsult({ choose: jest.fn(), windows });
     const end = root.querySelector(".rd-toolbar-end")!;
     const buttons = [...end.querySelectorAll("button")];
-    const find = buttons.findIndex((b) => b.title.startsWith("Find"));
+    const find = buttons.findIndex((b) => (b.getAttribute("aria-label") ?? "").startsWith("Find"));
     expect(find).toBeGreaterThan(-1);
     expect(buttons.findIndex((b) => b.getAttribute("aria-label") === "Consult")).toBeLessThan(find);
   });
