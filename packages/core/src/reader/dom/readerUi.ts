@@ -17,7 +17,7 @@ import { CommentAsk } from "./previewFooter.js";
 import type { ReaderContext } from "./readerSession.js";
 import { DOCUMENT_REPLACED, type PdfReloader } from "./pdfLoader.js";
 import { AnnotationsTab, Sidebar } from "./sidebar.js";
-import { OutlineTab, ThumbnailsTab } from "./sidebarTabs.js";
+import { NavigationPanel } from "./navigationPanel.js";
 import { NotesTab } from "./notesTab.js";
 import { FloatingNotes } from "./floatingNotes.js";
 import { NoteBoxLayer } from "./noteBoxes.js";
@@ -55,6 +55,8 @@ export interface ReaderUi {
   equationPopover: EquationPopover;
   highlights: PageHighlights;
   sidebar: Sidebar;
+  /** The outline and page thumbnails, in a popover under the toolbar's navigation button. */
+  navigation: NavigationPanel;
   findBar: FindBar;
   cheatsheet: Cheatsheet;
   pill: PagePill;
@@ -88,12 +90,8 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController): Reade
   const equationTool = new EquationTool(ctx);
   const equationPopover = createReaderEquationPopover(ctx, equationTool);
   boxTool.onCreate = (anchor) => noteBoxes.expectBox(anchor);
-  const sidebar = new Sidebar({
-    thumbnails: new ThumbnailsTab(ctx, theme, goToPage),
-    outline: new OutlineTab(ctx),
-    annotations: annotationsTab,
-    notes: notesTab,
-  });
+  const sidebar = new Sidebar({ annotations: annotationsTab, notes: notesTab });
+  const navigation = new NavigationPanel(ctx, theme, goToPage);
   notesTab.onReveal = () => sidebar.select("notes");
   const findBar = new FindBar(ctx, history);
   const cheatsheet = new Cheatsheet(ctx);
@@ -105,14 +103,14 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController): Reade
   bubble.onPlaceNote = (page, x, y) => floatingNotes.addPoint(page, x, y);
   const reporter = new ReadingPositionReporter(ctx, sidebar);
   const viewModes = new ViewModes(ctx);
-  const toolbar = createReaderToolbar(ctx, theme, { sidebar, findBar, cheatsheet, viewModes, boxTool, equationTool, bubble, goToPage, openCite });
+  const toolbar = createReaderToolbar(ctx, theme, { sidebar, navigation, findBar, cheatsheet, viewModes, boxTool, equationTool, bubble, goToPage, openCite });
   bindReaderToolbar(ctx, { toolbar, sidebar, findBar, boxTool, equationTool, bubble });
   if (ctx.boot.preview) { toolbar.hideBoxTool(); }
   // Shown once the host's init says it can extract equations; never in the preview, which shows a build, not a paper.
   toolbar.setEquationToolAvailable(false);
   const buildBanner = new BuildBanner();
   const ui: ReaderUi = {
-    history, zoom, goToPage, annotationsTab, notesTab, floatingNotes, noteBoxes, boxTool, equationTool, equationPopover, highlights, sidebar, findBar, cheatsheet, pill, bubble, reporter, toolbar, viewModes, buildBanner,
+    history, zoom, goToPage, annotationsTab, notesTab, floatingNotes, noteBoxes, boxTool, equationTool, equationPopover, highlights, sidebar, navigation, findBar, cheatsheet, pill, bubble, reporter, toolbar, viewModes, buildBanner,
     previewChrome: null,
     openLogs: (rootPath) => console.warn(`LabShelf reader: no logs view to open for ${rootPath}`),
     consult,
@@ -157,13 +155,14 @@ function citeInWindowChoice(target: ManuscriptWindow, citeKey: string, citation:
   };
 }
 
-type ToolbarParts = Pick<ReaderUi, "sidebar" | "findBar" | "cheatsheet" | "viewModes" | "boxTool" | "equationTool" | "bubble" | "goToPage"> & { openCite: ((page?: number, quote?: string) => void) | undefined };
+type ToolbarParts = Pick<ReaderUi, "sidebar" | "navigation" | "findBar" | "cheatsheet" | "viewModes" | "boxTool" | "equationTool" | "bubble" | "goToPage"> & { openCite: ((page?: number, quote?: string) => void) | undefined };
 
 /** @returns the reader's toolbar with each control wired to the piece it drives. */
 function createReaderToolbar(ctx: ReaderContext, theme: ThemeController, parts: ToolbarParts): Toolbar {
-  const { sidebar, findBar, cheatsheet, viewModes, boxTool, equationTool, bubble, goToPage, openCite } = parts;
+  const { sidebar, navigation, findBar, cheatsheet, viewModes, boxTool, equationTool, bubble, goToPage, openCite } = parts;
   return new Toolbar(ctx.container, ctx.boot.isMac, ctx.prefs.toolbarAutoHide, {
     toggleSidebar: () => sidebar.toggle(),
+    toggleNavigation: (anchor) => navigation.toggle(anchor),
     previousPage: () => goToPage(ctx.pdfViewer.currentPageNumber - 1),
     nextPage: () => goToPage(ctx.pdfViewer.currentPageNumber + 1),
     toggleDetails: () => ctx.host.post({ command: "toggleDetails" }),

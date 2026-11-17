@@ -12,7 +12,7 @@ import { renderIcon } from "../../ui/index.js";
 import { formatEngineLabel } from "../../latex/index.js";
 import { AUTO_COMPILE_MODES, LATEX_ENGINES, formatAutoCompileLabel } from "../../writing/index.js";
 import { renderReaderIconButton, buildMenu, updatePopoverOpen, type MenuItem } from "./elements.js";
-import { resolveOutlinePages } from "./sidebar.js";
+import { resolveOutlinePages } from "./navigationPanel.js";
 import { derivePaperBody, derivePdfTextLines, type PdfTextItem } from "../../writing/checks/index.js";
 import { readerLayer, readerRoot } from "./scope.js";
 

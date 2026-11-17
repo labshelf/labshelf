@@ -1,18 +1,80 @@
-// Builds the outline and thumbnails tabs of the reader sidebar.
-import type { RenderTask } from "pdfjs-dist";
+// Builds the reader's navigation popover, opened from the toolbar: the PDF's outline and its page thumbnails, each a view the
+// popover switches between. Picking an entry or a page jumps there and closes the popover.
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { deriveActiveOutlineRow, deriveOutlineRows, deriveVisibleRows, type OutlineRow, type RawOutlineNode } from "../index.js";
 import { DOCUMENT_REPLACED } from "./pdfLoader.js";
 import type { ReaderContext } from "./readerSession.js";
 import { renderIcon } from "../../ui/index.js";
-import { resolveOutlinePages, type SidebarPanel } from "./sidebar.js";
+import type { SidebarPanel } from "./sidebar.js";
+import { closePopover, TabList, updatePopoverOpen } from "./elements.js";
 import { renderElement } from "../../ui/dom/index.js";
 import type { ThemeController } from "./theme.js";
 
+/** The popover's two views: the outline tree and the page thumbnails. */
+export type NavigationView = "outline" | "pages";
+
+const VIEW_LABELS: Record<NavigationView, string> = { outline: "Outline", pages: "Pages" };
+
 /**
- * Renders the Outline tab: the PDF's table of contents as a collapsible tree whose active entry follows the current page.
+ * Renders the navigation popover. It keeps its views between openings, so the outline is read once and thumbnails already drawn stay
+ * until the thumbnails' own teardown; the view last shown opens next time.
+ */
+export class NavigationPanel {
+  readonly el = renderElement("div", { class: "rd-nav" });
+  private readonly views: Record<NavigationView, SidebarPanel>;
+  private view: NavigationView = "outline";
+  private open = false;
+
+  constructor(ctx: ReaderContext, theme: ThemeController, goToPage: (page: number) => void) {
+    const picked = (): void => this.close();
+    this.views = {
+      outline: new OutlineTab(ctx, picked),
+      pages: new ThumbnailsTab(ctx, theme, (page) => { goToPage(page); picked(); }),
+    };
+    const tabs = new TabList<NavigationView>(
+      (Object.keys(VIEW_LABELS) as NavigationView[]).map((id) => ({ id, label: VIEW_LABELS[id] })),
+      { label: "Navigate", selected: this.view, onSelect: (id) => this.show(id) },
+    );
+    const body = renderElement("div", { class: "rd-nav-body" });
+    for (const id of Object.keys(this.views) as NavigationView[]) {
+      this.views[id].el.hidden = id !== this.view;
+      body.append(this.views[id].el);
+    }
+    this.el.append(tabs.el, body);
+  }
+
+  get isOpen(): boolean { return this.open; }
+  get shown(): NavigationView { return this.view; }
+
+  /** Opens the popover under `anchor`, or closes it when it is open. */
+  toggle(anchor: HTMLElement): void {
+    if (this.open) { this.close(); return; }
+    this.open = true;
+    // The button sits at the toolbar's left, so the popover opens rightwards over the paper rather than over the sidebar.
+    updatePopoverOpen(anchor, this.el, "below", {
+      align: "start",
+      onClose: () => { this.open = false; this.views[this.view].onHide(); },
+    });
+    this.views[this.view].onShow();
+  }
+
+  close(): void { if (this.open) { closePopover(); } }
+
+  private show(view: NavigationView): void {
+    if (view === this.view) { return; }
+    if (this.open) { this.views[this.view].onHide(); }
+    this.views[this.view].el.hidden = true;
+    this.view = view;
+    this.views[view].el.hidden = false;
+    if (this.open) { this.views[view].onShow(); }
+  }
+}
+
+/**
+ * Renders the Outline view: the PDF's table of contents as a collapsible tree whose active entry follows the current page.
  */
 
-export class OutlineTab implements SidebarPanel {
+class OutlineTab implements SidebarPanel {
   readonly el = renderElement("div", { class: "rd-panel rd-outline", role: "tabpanel" });
   private readonly list = renderElement("div", { class: "rd-outline-list", role: "tree" });
   private rows: OutlineRow[] = [];
@@ -21,8 +83,9 @@ export class OutlineTab implements SidebarPanel {
   private loaded = false;
   private visible = false;
 
-  constructor(private readonly ctx: ReaderContext) {
-    this.el.append(renderElement("div", { class: "rd-panel-header" }, renderElement("span", {}, "Outline")), this.list);
+  /** `onPick` runs after an entry is followed. */
+  constructor(private readonly ctx: ReaderContext, private readonly onPick: () => void = () => {}) {
+    this.el.append(this.list);
     ctx.eventBus.on("pagechanging", () => { if (this.visible) { this.highlightActive(); } });
     ctx.eventBus.on(DOCUMENT_REPLACED, () => this.forget());
   }
@@ -126,6 +189,7 @@ export class OutlineTab implements SidebarPanel {
     } else if (row.url) {
       this.ctx.host.post({ command: "openExternalLink", url: row.url });
     }
+    this.onPick();
   }
 
   private highlightActive(): void {
@@ -142,13 +206,13 @@ export class OutlineTab implements SidebarPanel {
 }
 
 /**
- * Renders the Thumbnails tab lazily: placeholders for every page, canvases only for the ones on screen.
+ * Renders the Pages view lazily: placeholders for every page, canvases only for the ones on screen.
  * PLATFORM: pdf.js' own thumbnail viewer is not exported from pdf_viewer.mjs.
  */
 
 const THUMB_CSS_WIDTH = 132;
 const MAX_CONCURRENT = 2;
-// retainContextWhenHidden keeps this webview alive; release canvases once the tab has been out of sight for a while.
+// retainContextWhenHidden keeps this webview alive; release canvases once the view has been out of sight for a while.
 const TEARDOWN_AFTER_HIDDEN_MS = 60_000;
 
 interface Thumb {
@@ -159,7 +223,7 @@ interface Thumb {
   task: RenderTask | null;
 }
 
-export class ThumbnailsTab implements SidebarPanel {
+class ThumbnailsTab implements SidebarPanel {
   readonly el = renderElement("div", { class: "rd-panel rd-thumbs", role: "tabpanel" });
   private readonly list = renderElement("div", { class: "rd-thumb-list" });
   private readonly thumbs: Thumb[] = [];
@@ -182,16 +246,19 @@ export class ThumbnailsTab implements SidebarPanel {
   }
 
   /**
-   * Builds the thumbnail list on first show; cancels the pending teardown otherwise.
+   * Builds the thumbnail list on first show; otherwise cancels the pending teardown and asks again which thumbnails are on screen,
+   * since the popover took them off the page while it was closed.
    */
   onShow(): void {
     this.visible = true;
     if (this.teardownTimer) { clearTimeout(this.teardownTimer); this.teardownTimer = null; }
-    if (!this.built) { void this.build(); } else { this.markCurrent(false); }
+    if (!this.built) { void this.build(); return; }
+    this.markCurrent(false);
+    this.reobserve();
   }
 
   /**
-   * Cancels in-flight renders and schedules canvas teardown after the tab has been hidden a while.
+   * Cancels in-flight renders and schedules canvas teardown after the view has been hidden a while.
    */
   onHide(): void {
     this.visible = false;
@@ -274,7 +341,7 @@ export class ThumbnailsTab implements SidebarPanel {
       thumb.frame.replaceChildren(canvas);
       thumb.state = "done";
     } catch {
-      // Cancelled (scrolled away, tab hidden, theme changed) or failed: eligible again next time it is on screen.
+      // Cancelled (scrolled away, popover closed, theme changed) or failed: eligible again next time it is on screen.
       thumb.state = "idle";
     } finally {
       thumb.task = null;
@@ -310,9 +377,40 @@ export class ThumbnailsTab implements SidebarPanel {
     for (const t of this.thumbs) {
       if (t.state === "done") { t.frame.replaceChildren(); t.state = "idle"; }
     }
-    if (this.visible && this.observer) {
-      // Re-observing re-fires intersection callbacks for the thumbs currently on screen.
-      for (const t of this.thumbs) { this.observer.unobserve(t.el); this.observer.observe(t.el); }
+    if (this.visible) { this.reobserve(); }
+  }
+
+  /** Re-observing re-fires intersection callbacks for the thumbs currently on screen. */
+  private reobserve(): void {
+    if (!this.observer) { return; }
+    for (const t of this.thumbs) { this.observer.unobserve(t.el); this.observer.observe(t.el); }
+  }
+}
+
+// Resolves each outline entry's destination to a 1-based page number.
+
+/**
+ * @returns one page per row in order; an entry whose destination cannot be resolved stays null and never becomes active.
+ */
+export async function resolveOutlinePages(
+  doc: Pick<PDFDocumentProxy, "getDestination" | "getPageIndex">,
+  rows: OutlineRow[],
+  isCurrent: () => boolean = () => true,
+): Promise<Array<number | null>> {
+  const pages: Array<number | null> = rows.map(() => null);
+  for (const row of rows) {
+    if (!isCurrent()) { return pages; }
+    try {
+      const explicit = typeof row.dest === "string" ? await doc.getDestination(row.dest) : row.dest;
+      const ref = Array.isArray(explicit) ? (explicit[0] as unknown) : null;
+      if (ref && typeof ref === "object") {
+        pages[row.id] = (await doc.getPageIndex(ref as Parameters<typeof doc.getPageIndex>[0])) + 1;
+      } else if (typeof ref === "number" && Number.isInteger(ref)) {
+        pages[row.id] = ref + 1;
+      }
+    } catch {
+      // An unresolvable entry simply never becomes active.
     }
   }
+  return pages;
 }
