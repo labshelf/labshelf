@@ -6,8 +6,6 @@
   color: var(--ls-fg); background: var(--ls-bg); font: var(--ls-font-size) var(--ls-font); container-type: inline-size; }
 .hm svg { width: var(--ls-text-md); height: var(--ls-text-md); }
 .hm :focus-visible { outline: 1px solid var(--ls-focus); outline-offset: var(--ls-space-1); }
-.hm-head h1 { margin: 0; font: 700 var(--ls-text-3xl) / 1.2 var(--ls-font); }
-.hm-head p { margin: var(--ls-space-1) 0 0; color: var(--ls-desc); }
 .hm-error { color: var(--ls-error); }
 .hm-notice { margin: 0; color: var(--ls-desc); }
 .hm-body { display: flex; flex-direction: column; gap: var(--ls-space-9); padding-top: var(--ls-space-8); }
