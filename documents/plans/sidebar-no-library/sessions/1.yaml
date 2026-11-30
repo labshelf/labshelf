@@ -20,7 +20,7 @@ owns:
   - packages/vscode/__tests__/libraryUi/sidebarView.test.ts
   - packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts
   - packages/vscode/src/activation/startExtension.ts
-status: carried
+status: done
 packages:
   - id: core-no-library
     plan: sidebar-no-library

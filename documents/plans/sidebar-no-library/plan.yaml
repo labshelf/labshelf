@@ -1,7 +1,7 @@
 schema: plan/v1
 slug: sidebar-no-library
 title: sidebar-no-library
-status: approved
+status: done
 level: N2
 goal: While no library is chosen, the VS Code Library sidebar shows Library,
   Projects and Spaces each with a message and the first-run library choices;
