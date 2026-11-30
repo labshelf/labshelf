@@ -1,0 +1,187 @@
+schema: session/v1
+id: "1"
+goal: VS Code Library sidebar shows every section with a 'where should your library live?' message and the first-run choices while no library is chosen; picking one applies the root and restores the sections.
+depends_on: []
+owns:
+  - packages/core/src/libraryUi/dom/sidebar/sidebarView.ts
+  - packages/core/src/libraryUi/dom/sidebar/librarySidebar.ts
+  - packages/core/src/libraryUi/dom/styles/library-sidebar.css
+  - packages/core/src/libraryUi/dom/sidebar/index.ts
+  - packages/core/src/libraryUi/sidebarMessages.ts
+  - packages/vscode/src/library/node/sharedLibraryConfig.ts
+  - packages/vscode/src/library/node/index.ts
+  - packages/vscode/src/libraryUi/sidebarView.ts
+  - packages/vscode/src/activation/registerLibrarySidebar.ts
+  - packages/vscode/src/activation/extensionPlatform.ts
+  - packages/vscode/src/activation/node/desktopPlatform.ts
+  - packages/vscode/src/libraryUi/webview/sidebarEntry.ts
+  - packages/core/__tests__/libraryUi/dom/sidebar/sidebarNoLibrary.test.ts
+  - packages/core/__tests__/libraryUi/sidebarMessages.test.ts
+  - packages/vscode/__tests__/libraryUi/sidebarView.test.ts
+  - packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts
+  - packages/vscode/src/activation/startExtension.ts
+status: carried
+packages:
+  - id: core-no-library
+    plan: sidebar-no-library
+    goal: "Opt-in no-library state in the core Library sidebar: setNoLibrary(choices|null) renders Library, Projects and Spaces with a message and host-supplied choice buttons in each body; a click calls chooseLibrary(id). Plus the two sidebar messages."
+    level: behaviour
+    runner:
+      agent: implementer
+      model: sonnet
+    sha: 1762bf1b5
+    edit:
+      - path: packages/core/src/libraryUi/dom/sidebar/sidebarView.ts
+        lines: 36-189
+        why: SidebarState field; render() and appendLibrary/appendProjects/appendSpaces
+      - path: packages/core/src/libraryUi/dom/sidebar/librarySidebar.ts
+        lines: 137-263
+        why: options callback, interface setter, mount init, onClick branch
+      - path: packages/core/src/libraryUi/dom/styles/library-sidebar.css
+        lines: 91-105
+        why: detail line style
+      - path: packages/core/src/libraryUi/dom/sidebar/index.ts
+        lines: 1-7
+        why: export new type
+      - path: packages/core/src/libraryUi/sidebarMessages.ts
+        lines: 6-110
+        why: HostToSidebar noLibrary; SidebarToHost chooseLibrary + parseSidebarMessage case
+    read:
+      - path: packages/core/src/libraryUi/dom/sidebar/sidebarProjects.ts
+        lines: 50-110
+        why: emptyState pattern; addOpenProject
+      - path: packages/core/__tests__/libraryUi/dom/sidebar/sidebarFixture.ts
+        lines: 1-200
+        why: test mount helper
+    callers:
+      - symbol: mountLibrarySidebar
+        path: packages/browser/src/libraryUi/sidebar.ts
+        lines: 175-200
+      - symbol: mountLibrarySidebar
+        path: website/src/open/openSidebar.ts
+        lines: 59-80
+    commands:
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/libraryUi/dom/sidebar packages/core/__tests__/libraryUi/sidebarMessages.test.ts
+      - node scripts/agents/run.mjs typecheck core
+    acceptance:
+      - id: a1
+        check: After setNoLibrary([3 choices]) with no setLibrary call, the sidebar shows Library, Projects and Spaces headings, and each open body has the message and 3 buttons with the labels (and detail text for the choice that has one).
+      - id: a2
+        check: Clicking a choice button calls chooseLibrary with its id and does not activate any row.
+      - id: a3
+        check: A collapsed section in no-library state shows only its heading; toggling it open shows the block.
+      - id: a4
+        check: setLibrary(folders, papers) after setNoLibrary restores the normal Library/Projects/Spaces content; so does setNoLibrary(null).
+      - id: a5
+        check: Without setNoLibrary, existing sidebar tests pass unchanged.
+      - id: a6
+        check: parseSidebarMessage accepts {type:'chooseLibrary', id:'browse'} and rejects a missing or non-string id.
+    tests:
+      none: "behaviour package: the implementer writes the failing tests first in packages/core/__tests__/libraryUi/dom/sidebar/sidebarNoLibrary.test.ts and sidebarMessages.test.ts, then implements"
+    seams:
+      - path: packages/core/src/libraryUi/sidebarMessages.ts
+        signature: "export interface SidebarLibraryChoice { id: string; label: string; detail?: string }"
+    decided:
+      - "LibrarySidebarOptions gains chooseLibrary?(id: string): void; LibrarySidebar gains setNoLibrary(choices: readonly SidebarLibraryChoice[] | null): void."
+      - 'HostToSidebar gains { type: "noLibrary"; choices: SidebarLibraryChoice[] } and SidebarToHost gains { type: "chooseLibrary"; id: string }.'
+      - SidebarLibraryChoice lives in packages/core/src/libraryUi/sidebarMessages.ts (plain type, exported through the libraryUi index like HostToSidebar); the DOM layer imports it from there.
+      - "parseSidebarMessage accepts {type:'chooseLibrary', id: non-empty string} and rejects it otherwise; table test in sidebarMessages.test.ts."
+      - setNoLibrary(non-null) stores the choices on SidebarState and re-renders; setNoLibrary(null) or any setLibrary(...) call clears it.
+      - "While set: render() always draws the Library section heading (even with tree null), and the Projects/Spaces headings under their existing guards (t.projects, t.spaces). Each OPEN section body contains only the no-library block; collapsed sections stay collapsed (heading only). The no-library state wins over an open project and over the Home row is unchanged (Home row keeps its existing guard). Section heading hover actions (New Space, project list actions, library actions) are not drawn while set."
+      - "No-library block markup reuses the empty-state pattern from sidebarProjects.ts emptyState: div.tree-empty with a <p> message 'Choose where your library lives to start.' then div.tree-empty-actions holding one button.ls-btn[data-choice=<id>][tabindex=-1] per choice; the button text is the label and, when detail is present, a span.tree-empty-detail with the detail on a second line."
+      - "onClick handles a click inside [data-choice] before rowAt: calls options.chooseLibrary?.(id) and returns."
+      - "CSS: add .tree-empty-detail (block, description foreground colour token used elsewhere in library-sidebar.css, smaller font) and make the choice buttons full width text-aligned left if needed; no new tokens."
+      - Hosts that never call setNoLibrary (browser, website) see no change.
+    do_not_touch:
+      - packages/browser
+      - website
+      - packages/core/src/reader
+      - packages/core/src/qmd
+      - documents/ui.md
+  - id: vscode-no-library
+    plan: sidebar-no-library
+    goal: The VS Code host tells the Library sidebar webview there is no library (with the first-run choices) and applies a choice clicked there exactly as the first-run quick pick would, then controller.applyRoot.
+    level: behaviour
+    runner:
+      agent: implementer
+      model: sonnet
+    sha: 1762bf1b5
+    edit:
+      - path: packages/vscode/src/library/node/sharedLibraryConfig.ts
+        lines: 1-97
+        why: extract single-choice apply
+      - path: packages/vscode/src/library/node/index.ts
+        lines: 1-5
+        why: exports
+      - path: packages/vscode/src/libraryUi/sidebarView.ts
+        lines: 78-231
+        why: deps, _push/ready, _handle branch before line 212
+      - path: packages/vscode/src/activation/registerLibrarySidebar.ts
+        lines: 35-71
+        why: wire dep
+      - path: packages/vscode/src/activation/extensionPlatform.ts
+        lines: 25-29
+        why: optional platform members
+      - path: packages/vscode/src/activation/node/desktopPlatform.ts
+        lines: 138-146
+        why: implement members
+      - path: packages/vscode/src/libraryUi/webview/sidebarEntry.ts
+        lines: 19-94
+        why: noLibrary message + chooseLibrary callback
+      - path: packages/vscode/src/activation/startExtension.ts
+        lines: 55-60
+        why: pass platform.libraryChoices into registerLibrarySidebar deps only
+    read:
+      - path: packages/vscode/src/activation/startExtension.ts
+        lines: 34-82
+        why: startup order
+      - path: packages/vscode/__tests__/libraryUi/sidebarView.test.ts
+        lines: 1-120
+        why: test template
+    callers:
+      - symbol: pickLibraryRoot
+        path: packages/vscode/src/activation/node/desktopPlatform.ts
+        lines: 145-145
+      - symbol: LibrarySidebarView
+        path: packages/vscode/src/activation/registerLibrarySidebar.ts
+        lines: 35-50
+    commands:
+      - node scripts/agents/run.mjs test vscode -- packages/vscode/__tests__/libraryUi/sidebarView.test.ts packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts
+      - node scripts/agents/run.mjs typecheck vscode
+    acceptance:
+      - id: b1
+        check: LibrarySidebarView with no papersRoot and a libraryChoices dep posts {type:'noLibrary', choices} after 'ready'.
+      - id: b2
+        check: Receiving {type:'chooseLibrary', id} calls libraryChoices.choose(id) even with no library paths.
+      - id: b3
+        check: With a papersRoot set, no 'noLibrary' message is posted and existing sidebarView tests pass.
+      - id: b4
+        check: applyLibraryChoice('folder:0', deps) on a non-library folder records it via deps.sharedLibraryConfig.recordRoot and returns its Uri; 'guide' runs labshelf.syncGuide and returns undefined; an unknown id returns undefined without recording.
+      - id: b5
+        check: listFirstRunChoices tests and pickLibraryRoot behaviour unchanged; typecheck vscode passes.
+    tests:
+      none: "behaviour package: the implementer writes the failing tests first in packages/vscode/__tests__/libraryUi/sidebarView.test.ts and packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts, then implements"
+    depends_on:
+      - core-no-library
+    seams:
+      - path: packages/vscode/src/library/node/sharedLibraryConfig.ts
+        signature: "export function listSidebarLibraryChoices(): Promise<SidebarLibraryChoice[]>"
+      - path: packages/vscode/src/library/node/sharedLibraryConfig.ts
+        signature: "export function applyLibraryChoice(id: string, deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined>"
+    decided:
+      - "ExtensionPlatform gains optional libraryChoices?: { list(): Promise<SidebarLibraryChoice[]>; choose(id: string): Promise<vscode.Uri | undefined> }; LibrarySidebarDeps gains optional libraryChoices?: { list(): Promise<SidebarLibraryChoice[]>; choose(id: string): Promise<void> }."
+      - "Choice ids: 'folder:<index into listLibraryFolders result>', 'browse', 'guide'. listSidebarLibraryChoices maps listFirstRunChoices(detectSyncFolders(...), os.homedir()) to {id,label,detail?}. applyLibraryChoice recomputes the same list, resolves the id (unknown id -> undefined), and runs: guide -> executeCommand('labshelf.syncGuide') and returns undefined; folder -> its path; browse -> browseForFolder(); then confirmExistingLibrary(target) && record(target, deps). The webview never sends a path."
+      - pickLibraryRoot keeps its exact behaviour (quick pick loop, guide continues the loop) but shares the resolve/confirm/record steps with applyLibraryChoice instead of duplicating them.
+      - The first-run quick pick at startup stays (startExtension.ts unchanged). If it is dismissed, the sidebar shows the choices.
+      - "desktopPlatform sets libraryChoices: { list: listSidebarLibraryChoices, choose: (id) => applyLibraryChoice(id, adapters) }."
+      - "registerLibrarySidebar passes libraryChoices to LibrarySidebarView when the platform has it: list = platform.libraryChoices.list; choose = async (id) => { const root = await platform.libraryChoices.choose(id); if (root) await controller.applyRoot(root); }. registerLibrarySidebar gets the platform member through its deps (add an optional field), wired from startExtension where registerLibrarySidebar is called; this is the only startExtension edit allowed."
+      - "LibrarySidebarView: on 'ready' and in _push, when there is no _papersRoot and libraryChoices is set, post {type:'noLibrary', choices: await list()}. When setLibrary(root) is called later, the normal 'library' post goes out and the webview clears the state (core setLibrary clears it). A 'chooseLibrary' message is handled before the `if (!this._paths()) return;` guard and calls libraryChoices.choose(id)."
+      - "sidebarEntry.ts: pass chooseLibrary: (id) => post({type:'chooseLibrary', id}) to mountLibrarySidebar and handle m.type === 'noLibrary' with sidebar.setNoLibrary(m.choices)."
+      - "Out of scope: the AI service is not started by a sidebar-applied root (same gap as controller.require today); Research Chat view unchanged."
+    do_not_touch:
+      - packages/core (consume core-no-library's exports only)
+      - packages/browser
+      - website
+carried:
+  - "core-no-library: no report"
+  - "vscode-no-library: no report"

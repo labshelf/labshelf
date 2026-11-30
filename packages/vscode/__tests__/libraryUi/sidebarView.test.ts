@@ -42,3 +42,58 @@ describe('sidebarSpaces.test', () => {
     jest.useRealTimers();
   });
 });
+
+describe('sidebar without a library', () => {
+  const choices = [{ id: 'folder:0', label: '~/LabShelf', detail: 'only on this computer' }, { id: 'browse', label: 'Choose a folder…' }];
+  async function open(extra: Record<string, unknown>) {
+    const view = new LibrarySidebarView({
+      extensionUri: vscode.Uri.file('/extension'), events: createLibraryEvents(), getSnapshot: () => undefined,
+      projects: { rows: async () => [], onDidChange: new vscode.EventEmitter<void>().event },
+      projectTrees: { snapshot: async () => null, onDidChange: new vscode.EventEmitter<void>().event },
+      ...extra,
+    } as never);
+    let receive: (raw: unknown) => void = () => {};
+    const postMessage = jest.fn(async () => true);
+    await view.resolveWebviewView({ webview: {
+      onDidReceiveMessage: (fn: typeof receive) => { receive = fn; }, postMessage,
+    }, onDidDispose: jest.fn() } as never);
+    return { view, postMessage, send: async (m: unknown) => { receive(m); await new Promise((r) => setTimeout(r, 0)); } };
+  }
+
+  it('posts noLibrary with the choices after ready when no library is set', async () => {
+    const libraryChoices = { list: jest.fn(async () => choices), choose: jest.fn(async () => {}) };
+    const { view, postMessage, send } = await open({ libraryChoices });
+    await send({ type: 'ready' });
+    expect(postMessage).toHaveBeenCalledWith({ type: 'noLibrary', choices });
+    view.dispose();
+  });
+
+  it('applies a chosen library even though no library paths exist', async () => {
+    const libraryChoices = { list: jest.fn(async () => choices), choose: jest.fn(async () => {}) };
+    const { view, send } = await open({ libraryChoices });
+    await send({ type: 'ready' });
+    await send({ type: 'chooseLibrary', id: 'folder:0' });
+    expect(libraryChoices.choose).toHaveBeenCalledWith('folder:0');
+    view.dispose();
+  });
+
+  it('does not post noLibrary when a papers root is set, and posts the library instead', async () => {
+    const libraryChoices = { list: jest.fn(async () => choices), choose: jest.fn(async () => {}) };
+    const { view, postMessage, send } = await open({
+      libraryChoices, getSnapshot: () => ({ papers: new Map(), collections: new Map() }),
+    });
+    view.setLibrary(vscode.Uri.file('/lib/papers'));
+    await send({ type: 'ready' });
+    expect(postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'noLibrary' }));
+    expect(libraryChoices.list).not.toHaveBeenCalled();
+    view.dispose();
+  });
+
+  it('posts nothing about choices when the host offers none', async () => {
+    const { view, postMessage, send } = await open({});
+    await send({ type: 'ready' });
+    expect(postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'noLibrary' }));
+    view.dispose();
+  });
+});
+
