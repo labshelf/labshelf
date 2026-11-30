@@ -1,0 +1,32 @@
+schema: plan/v1
+slug: sidebar-no-library
+title: sidebar-no-library
+status: approved
+level: N2
+goal: While no library is chosen, the VS Code Library sidebar shows Library,
+  Projects and Spaces each with a message and the first-run library choices;
+  choosing one applies the library.
+decisions: []
+acceptance: []
+sessions:
+  - id: "1"
+    file: sessions/1.yaml
+    depends_on: []
+    owns:
+      - packages/core/src/libraryUi/dom/sidebar/sidebarView.ts
+      - packages/core/src/libraryUi/dom/sidebar/librarySidebar.ts
+      - packages/core/src/libraryUi/dom/styles/library-sidebar.css
+      - packages/core/src/libraryUi/dom/sidebar/index.ts
+      - packages/core/src/libraryUi/sidebarMessages.ts
+      - packages/vscode/src/library/node/sharedLibraryConfig.ts
+      - packages/vscode/src/library/node/index.ts
+      - packages/vscode/src/libraryUi/sidebarView.ts
+      - packages/vscode/src/activation/registerLibrarySidebar.ts
+      - packages/vscode/src/activation/extensionPlatform.ts
+      - packages/vscode/src/activation/node/desktopPlatform.ts
+      - packages/vscode/src/libraryUi/webview/sidebarEntry.ts
+      - packages/core/__tests__/libraryUi/dom/sidebar/sidebarNoLibrary.test.ts
+      - packages/core/__tests__/libraryUi/sidebarMessages.test.ts
+      - packages/vscode/__tests__/libraryUi/sidebarView.test.ts
+      - packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts
+      - packages/vscode/src/activation/startExtension.ts

@@ -23,6 +23,7 @@ describe('parseSidebarMessage', () => {
     [{ type: 'projectAction', action: 'browseTemplates' }],
     [{ type: 'projectAction', action: 'newBlank' }],
     [{ type: 'projectAction', action: 'addExisting' }],
+    [{ type: 'chooseLibrary', id: 'browse' }],
   ])('accepts %j', (message) => {
     expect(parseSidebarMessage(message)).toEqual(message);
   });
@@ -53,6 +54,9 @@ describe('parseSidebarMessage', () => {
     ['a project command without an id', { type: 'projectCommand', command: 'labshelf.writing.reveal' }],
     ['a project command with a non-string folder', { type: 'projectCommand', id: '/w/paper', command: 'labshelf.writing.reveal', folder: 3 }],
     ['an unknown project action', { type: 'projectAction', action: 'format' }],
+    ['a library choice without an id', { type: 'chooseLibrary' }],
+    ['a library choice with a non-string id', { type: 'chooseLibrary', id: 3 }],
+    ['a library choice with an empty id', { type: 'chooseLibrary', id: '' }],
   ])('rejects %s', (_name, message) => {
     expect(parseSidebarMessage(message)).toBeNull();
   });

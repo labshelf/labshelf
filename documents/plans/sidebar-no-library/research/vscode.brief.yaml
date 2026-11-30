@@ -1,0 +1,30 @@
+schema: brief/v1
+area: VS Code Library sidebar first-run library choice (host glue)
+question: "wire no-library state and first-run choices into LibrarySidebarView"
+sha: 1762bf1b5
+reuse:
+  - {symbol: listFirstRunChoices, path: packages/vscode/src/library/node/sharedLibraryConfig.ts, lines: "24-31", why: "choices"}
+  - {symbol: pickLibraryRoot, path: packages/vscode/src/library/node/sharedLibraryConfig.ts, lines: "81-97", why: "loop with browseForFolder/confirmExistingLibrary/record helpers"}
+  - {symbol: LibraryRootController.applyRoot, path: packages/vscode/src/activation/libraryRootController.ts, lines: "139-146", why: "apply root"}
+edit:
+  - {path: packages/vscode/src/library/node/sharedLibraryConfig.ts, lines: "1-97", why: "extract single-choice apply"}
+  - {path: packages/vscode/src/library/node/index.ts, lines: "1-5", why: "exports"}
+  - {path: packages/vscode/src/libraryUi/sidebarView.ts, lines: "78-231", why: "deps, _push/ready, _handle branch before line 212"}
+  - {path: packages/vscode/src/activation/registerLibrarySidebar.ts, lines: "35-71", why: "wire dep"}
+  - {path: packages/vscode/src/activation/extensionPlatform.ts, lines: "25-29", why: "optional platform members"}
+  - {path: packages/vscode/src/activation/node/desktopPlatform.ts, lines: "138-146", why: "implement members"}
+  - {path: packages/vscode/src/libraryUi/webview/sidebarEntry.ts, lines: "19-94", why: "noLibrary message + chooseLibrary callback"}
+read:
+  - {path: packages/vscode/src/activation/startExtension.ts, lines: "34-82", why: "startup order"}
+  - {path: packages/vscode/__tests__/libraryUi/sidebarView.test.ts, lines: "1-120", why: "test template"}
+callers:
+  - {symbol: pickLibraryRoot, path: packages/vscode/src/activation/node/desktopPlatform.ts, lines: "145-145"}
+  - {symbol: LibrarySidebarView, path: packages/vscode/src/activation/registerLibrarySidebar.ts, lines: "35-50"}
+tests:
+  - {path: packages/vscode/__tests__/libraryUi/sidebarView.test.ts, covers: "sidebar view"}
+  - {path: packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts, covers: "listFirstRunChoices"}
+commands:
+  - "node scripts/agents/run.mjs test vscode -- packages/vscode/__tests__/libraryUi/sidebarView.test.ts packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts"
+risks:
+  - "only createDesktopPlatform implements ExtensionPlatform; make members optional"
+  - "_push returns early without library; _handle guarded by !this._paths() at 212"

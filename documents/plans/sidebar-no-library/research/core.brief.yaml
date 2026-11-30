@@ -1,0 +1,29 @@
+schema: brief/v1
+area: core Library sidebar no-library state
+question: "where to add an opt-in no-library state (message + host choice buttons in each section) to mountLibrarySidebar"
+sha: 1762bf1b5
+reuse:
+  - {symbol: emptyState + emptyButton, path: packages/core/src/libraryUi/dom/sidebar/sidebarProjects.ts, lines: "62-70", why: "existing message+buttons pattern: div.tree-empty > div.tree-empty-actions > button.ls-btn[tabindex=-1]"}
+  - {symbol: ".tree-empty / .tree-empty-actions CSS", path: packages/core/src/libraryUi/dom/styles/library-sidebar.css, lines: "91-93", why: "styles message + column of buttons"}
+  - {symbol: appendPane, path: packages/core/src/libraryUi/dom/sidebar/sidebarView.ts, lines: "104-110", why: "returns the section body"}
+edit:
+  - {path: packages/core/src/libraryUi/dom/sidebar/sidebarView.ts, lines: "36-189", why: "SidebarState field; render() and appendLibrary/appendProjects/appendSpaces"}
+  - {path: packages/core/src/libraryUi/dom/sidebar/librarySidebar.ts, lines: "137-263", why: "options callback, interface setter, mount init, onClick branch"}
+  - {path: packages/core/src/libraryUi/dom/styles/library-sidebar.css, lines: "91-105", why: "detail line style"}
+  - {path: packages/core/src/libraryUi/dom/sidebar/index.ts, lines: "1-7", why: "export new type"}
+  - {path: packages/core/src/libraryUi/sidebarMessages.ts, lines: "6-110", why: "HostToSidebar noLibrary; SidebarToHost chooseLibrary + parseSidebarMessage case"}
+read:
+  - {path: packages/core/src/libraryUi/dom/sidebar/sidebarProjects.ts, lines: "50-110", why: "emptyState pattern; addOpenProject"}
+  - {path: packages/core/__tests__/libraryUi/dom/sidebar/sidebarFixture.ts, lines: "1-200", why: "test mount helper"}
+callers:
+  - {symbol: mountLibrarySidebar, path: packages/browser/src/libraryUi/sidebar.ts, lines: "175-200"}
+  - {symbol: mountLibrarySidebar, path: website/src/open/openSidebar.ts, lines: "59-80"}
+tests:
+  - {path: packages/core/__tests__/libraryUi/dom/sidebar/librarySidebar.test.ts, covers: "sidebar"}
+  - {path: packages/core/__tests__/libraryUi/sidebarMessages.test.ts, covers: "parseSidebarMessage table"}
+commands:
+  - "node scripts/agents/run.mjs test core -- packages/core/__tests__/libraryUi/dom/sidebar"
+  - "node scripts/agents/run.mjs test core -- packages/core/__tests__/libraryUi/sidebarMessages.test.ts"
+risks:
+  - "choice buttons need tabindex=-1; handle [data-choice] click before rowAt"
+  - "noLibrary wins over an open project in Projects"
