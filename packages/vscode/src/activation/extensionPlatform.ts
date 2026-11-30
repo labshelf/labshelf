@@ -1,7 +1,7 @@
 // Declares what the desktop and the web composition roots hand the shared activation: adapters and the flows that differ.
 import type * as vscode from "vscode";
 
-import type { CellLanguage, DictionaryStore, EquationPort, ILogger, LibraryUiHost, PaperObjectsPort, PdfTextSource, RunCellPort, VariablesResult } from "@labshelf/core";
+import type { CellLanguage, DictionaryStore, EquationPort, ILogger, LibraryUiHost, PaperObjectsPort, PdfTextSource, RunCellPort, SidebarLibraryChoice, VariablesResult } from "@labshelf/core";
 
 import type { EquationPortDeps } from "../equations/equationPort.js";
 import type { VsCodePaperObjectsDeps } from "../library/index.js";
@@ -27,6 +27,8 @@ export interface ExtensionPlatform {
   registerWriting: RegisterPlatformWriting;
   /** Asks where the library lives and records the answer; undefined when the user cancelled. */
   chooseLibraryRoot(): Promise<vscode.Uri | undefined>;
+  /** What the Library sidebar offers while no library is set: the first-run choices, and applying one clicked there (the chosen root, or undefined). */
+  libraryChoices?: { list(): Promise<SidebarLibraryChoice[]>; choose(id: string): Promise<vscode.Uri | undefined> };
   /** Runs once a saved library opened; the desktop offers to move it into a sync folder. */
   afterSavedLibraryOpened?(controller: LibraryRootController): Promise<void>;
   /** Registers the commands only this platform has; the manifest hides them elsewhere. */

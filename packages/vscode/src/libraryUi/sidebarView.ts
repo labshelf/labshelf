@@ -6,6 +6,7 @@ import {
   deriveSidebarRows,
   deriveFolderTree,
   type LibrarySnapshot,
+  type SidebarLibraryChoice,
   type PathOps,
   type SidebarOpenProject,
   type SidebarProjectItem,
@@ -71,6 +72,12 @@ export interface SidebarProjectTreesDep {
   handle(request: Omit<ProjectTreeMessage, "type">): Promise<void>;
 }
 
+/** The first-run choices the sidebar offers while no library is set, and how a click applies one. */
+interface SidebarLibraryChoicesDep {
+  list(): Promise<SidebarLibraryChoice[]>;
+  choose(id: string): Promise<void>;
+}
+
 export interface LibrarySidebarDeps {
   extensionUri: vscode.Uri;
   /** The active library's current snapshot, or undefined while none is configured. */
@@ -82,6 +89,8 @@ export interface LibrarySidebarDeps {
   projects: SidebarProjectsDep;
   spaces?: SidebarSpacesDep;
   projectTrees: SidebarProjectTreesDep;
+  /** Set where the user can pick a library from the sidebar; absent where the first-run question is the only way. */
+  libraryChoices?: SidebarLibraryChoicesDep;
 }
 
 function parseUriList(raw: string): vscode.Uri[] {
@@ -174,6 +183,10 @@ export class LibrarySidebarView implements vscode.WebviewViewProvider {
 
   private async _push(): Promise<void> {
     await this._pushSpaces();
+    if (!this._papersRoot) {
+      if (this._ready && this._deps.libraryChoices) { await this._post({ type: "noLibrary", choices: await this._deps.libraryChoices.list() }); }
+      return;
+    }
     const snapshot = this._deps.getSnapshot();
     if (!snapshot || !this._papersRoot || !this._ready) { return; }
     const papers = [...snapshot.papers.values()].map(({ record: { id, title, status, tags }, collection }) =>
@@ -211,6 +224,7 @@ export class LibrarySidebarView implements vscode.WebviewViewProvider {
       if (this._current) { await this._post(this._current); }
       return;
     }
+    if (m.type === "chooseLibrary") { await this._deps.libraryChoices?.choose(m.id); return; }
     if (m.type === "projectFolder") { await runProjectFolderAction(this._deps.projects, m.action, m.path); return; }
     if (m.type === "projectTree") { const { type: _, ...request } = m; await this._deps.projectTrees.handle(request); return; }
     if (m.type === "projectEdit") { await runProjectUpdate(this._deps.projects, m.id, m.edit); return; }

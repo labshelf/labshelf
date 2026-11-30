@@ -2,7 +2,7 @@
 import * as vscode from "vscode";
 
 import { registerCollab } from "../../collab/node/index.js";
-import { nodeSharedLibraryConfig, pickLibraryRoot, offerLibraryMove, runMoveLibraryCommand } from "../../library/node/index.js";
+import { applyLibraryChoice, listSidebarLibraryChoices, nodeSharedLibraryConfig, pickLibraryRoot, offerLibraryMove, runMoveLibraryCommand } from "../../library/node/index.js";
 import { registerShareLinks } from "../../share/node/index.js";
 import { sharingWebviews } from "../../share/index.js";
 import { createVscodeShareHost, serveShareOn } from "../../share/node/index.js";
@@ -143,6 +143,7 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
     adapters,
     registerWriting: registerNodeWriting,
     chooseLibraryRoot: () => pickLibraryRoot(adapters),
+    libraryChoices: { list: listSidebarLibraryChoices, choose: (id) => applyLibraryChoice(id, adapters) },
     afterSavedLibraryOpened: offerLibraryMove,
     createCellHosts,
     // One pix2tex runner for the extension, built on the first call (it keeps that call's logger): its worker process is shared by every reader and stops with the extension.

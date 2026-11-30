@@ -42,6 +42,7 @@ const actions: SidebarActions = {
 const sidebar = mountLibrarySidebar(root.appendChild(document.createElement("div")), {
   actions,
   sharing,
+  chooseLibrary: (id) => post({ type: "chooseLibrary", id }),
   expanded: state()[EXPANDED_KEY] ?? [],
   saveExpanded: (paths) => saveState({ [EXPANDED_KEY]: paths }),
   collapsed: state()[COLLAPSED_KEY] ?? [],
@@ -86,6 +87,7 @@ window.addEventListener("message", (e: MessageEvent<HostToSidebar>) => {
   if (isShareMessage(e.data)) { return; }
   const m = e.data;
   if (m.type === "spaces") { sidebar.setSpaces(m.rows); }
+  else if (m.type === "noLibrary") { sidebar.setNoLibrary(m.choices); }
   else if (m.type === "library") { sidebar.setLibrary(m.folders, m.papers); }
   else if (m.type === "current") { sidebar.setCurrent(m.folder); }
   else if (m.type === "projects") { projects = m.projects; sidebar.setProjects(m.projects); }

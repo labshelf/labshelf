@@ -14,6 +14,7 @@ import { importPapers, moveFolders, type FolderCommandHost } from "../command/in
 import type { LibraryEvents } from "../library/index.js";
 import type { LibraryRootController } from "./libraryRootController.js";
 import type { HostAdapters } from "./hostAdapters.js";
+import type { ExtensionPlatform } from "./extensionPlatform.js";
 
 export interface LibrarySidebarDeps {
   context: vscode.ExtensionContext;
@@ -27,6 +28,8 @@ export interface LibrarySidebarDeps {
   spaces?: SidebarSpacesDep;
   /** The open project's trees the Projects section shows. */
   projectTrees: SidebarProjectTreesDep;
+  /** The platform's library choices; the sidebar offers them while no library is set. */
+  libraryChoices?: NonNullable<ExtensionPlatform["libraryChoices"]>;
 }
 
 export interface LibrarySidebarResult {
@@ -46,6 +49,13 @@ export function registerLibrarySidebar(deps: LibrarySidebarDeps): LibrarySidebar
     projects,
     projectTrees,
     ...(deps.spaces ? { spaces: deps.spaces } : {}),
+    ...(deps.libraryChoices ? { libraryChoices: {
+      list: deps.libraryChoices.list,
+      choose: async (id: string) => {
+        const root = await deps.libraryChoices!.choose(id);
+        if (root) { await controller.applyRoot(root); }
+      },
+    } } : {}),
     importFiles: async (uris, targetDir) => {
       const services = await folderHost.requireServices();
       if (services) { await importPapers(services, uris, targetDir); }
