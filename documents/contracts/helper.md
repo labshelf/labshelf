@@ -68,7 +68,7 @@ On macOS and Linux the folder and `logs/` are `0o700` and log files `0o600`. The
 ## Registration and updates
 
 - `labshelf-helper --register` writes the manifests of this host and of the [bridge](bridge.md) for every supported browser; `--unregister` removes both. `--uninstall` also removes the bridge name and `bin/`, keeping projects and the shared managed tools (TeX and Python). It writes nothing outside the user's home. Precedence over the desktop apps' launchers is in [native-host.md](native-host.md#precedence).
-- Only the standalone binary updates itself, rate-limited after `hello`, from `latest.json` of the latest GitHub release. It accepts an update only when the Ed25519 signature verifies against the built-in key and the download matches its `sha256`. The new binary runs from the next launch.
+- Only the standalone binary updates itself, rate-limited after `hello`, from `latest.json` of the latest GitHub release of `labshelf/releases`, the public repository that holds the downloads. It accepts an update only when the Ed25519 signature verifies against the built-in key and the download matches its `sha256`. The new binary runs from the next launch.
 
 ## Build safety
 

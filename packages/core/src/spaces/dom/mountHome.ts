@@ -1,5 +1,5 @@
 // Mounts the Home page over the Spaces transport: the personal desk on top, Needs you and Recent on the left, Up next with its calendar on the right.
-import { renderElement, renderIcon, renderEmptyNotice, type IconName } from "../../ui/dom/index.js";
+import { renderElement, renderIcon, renderEmptyNotice, renderPageHeading, type IconName } from "../../ui/dom/index.js";
 import type { SpacesTransport } from "../spacesProtocol.js";
 import { isDeskFull, notYet, renderDeskStrip, showAddMenu, type HomeContext } from "./homeDesk.js";
 import { renderNeedsYou, renderRecent, renderUpNext } from "./homeAgenda.js";
@@ -45,7 +45,7 @@ export function mountHome(root: HTMLElement, end: SpacesTransport): () => void {
   const body = renderElement("div", { class: "hm-body" }, renderEmptyNotice({ inline: true, text: "Loading Home…" }));
   const error = renderElement("p", { class: "hm-error", role: "alert", hidden: true });
   const page = renderElement("div", { class: "hm" },
-    renderElement("header", { class: "hm-head" }, renderElement("h1", { text: "Home" }), renderElement("p", { text: "Your work and what needs you." })), error, body);
+    renderPageHeading("Home"), error, body);
   root.replaceChildren(page);
   let ctx: HomeContext | undefined;
   const unsubscribe = end.subscribe((message) => {

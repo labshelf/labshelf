@@ -1,9 +1,8 @@
-// Builds the reader sidebar, its annotations tab and the page numbers of outline entries.
-import type { PDFDocumentProxy } from "pdfjs-dist";
-import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, type SidebarState, type SidebarTab, type OutlineRow } from "../index.js";
+// Builds the reader sidebar and its annotations tab.
+import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, type SidebarState, type SidebarTab } from "../index.js";
 import { deriveClampedNumber, renderReaderIconButton } from "./elements.js";
 import { renderIcon, type IconName } from "../../ui/index.js";
-import { findElement, renderElement } from "../../ui/dom/index.js";
+import { attachHoverCard, findElement, renderElement } from "../../ui/dom/index.js";
 import type { Annotation } from "../../model/index.js";
 import { QMD_VOCABULARY } from "../../qmd/dom/index.js";
 import { compareAnnotations } from "../sidecar/index.js";
@@ -12,13 +11,17 @@ import { openQuoteMenu } from "./selectionBubble.js";
 import { readerRoot } from "./scope.js";
 
 /**
- * Renders the reader's single left sidebar: a tab strip (Thumbnails / Outline / Annotations / Notes), a drag-resizable width with no
+ * Renders the reader's single left sidebar, which holds what the reader wrote about the paper: one header row on the toolbar's surface
+ * (the Highlights and Notes tabs, the shown tab's own actions, the paper button; the outline and the page thumbnails are in the
+ * toolbar's navigation popover, navigationPanel.ts), a drag-resizable width with no
  * fixed maximum, and open/tab/width state reported for persistence. Dragging until the paper is narrower than PAPER_HIDE_AT hides the
  * paper so the sidebar fills the reader; dragging back, a double-click on the resizer or the strip's paper button shows it again.
  */
 
 export interface SidebarPanel {
   readonly el: HTMLElement;
+  /** Buttons the sidebar's header shows while this panel is the shown tab; the sidebar moves them there. */
+  readonly actions?: readonly HTMLElement[];
   onShow(): void;
   onHide(): void;
 }
@@ -27,9 +30,7 @@ const DEFAULT_WIDTH = 220;
 /** Below this width, in px, of the paper left beside the sidebar, the paper is hidden. */
 const PAPER_HIDE_AT = 160;
 const TAB_META: Record<SidebarTab, { label: string; icon: IconName }> = {
-  thumbnails: { label: "Thumbnails", icon: "grid" },
-  outline: { label: "Outline", icon: "list" },
-  annotations: { label: "Annotations", icon: "edit" },
+  annotations: { label: "Highlights", icon: "highlighter" },
   notes: { label: `${QMD_VOCABULARY.item.charAt(0).toUpperCase()}${QMD_VOCABULARY.item.slice(1)}s`, icon: "note" },
 };
 
@@ -38,33 +39,44 @@ export class Sidebar {
   private readonly resizer = findElement("sidebar-resizer");
   private readonly body: HTMLElement;
   private readonly tabButtons = new Map<SidebarTab, HTMLButtonElement>();
+  private readonly actionGroups = new Map<SidebarTab, HTMLElement>();
   private open = false;
-  private tab: SidebarTab = "outline";
+  private tab: SidebarTab = "annotations";
   private width = DEFAULT_WIDTH;
   private paperHidden = false;
   private readonly paperButton: HTMLButtonElement;
+  private readonly head: HTMLElement;
+  /** The open note's bar, standing in for the header while the Notes tab shows a note; null while it shows the list. */
+  private noteBar: { el: HTMLElement; end: HTMLElement } | null = null;
   private readonly listeners: Array<(state: SidebarState) => void> = [];
 
   constructor(private readonly panels: Record<SidebarTab, SidebarPanel>) {
-    const strip = renderElement("div", { class: "rd-tabs", role: "tablist", "aria-label": "Sidebar" });
+    const tabs = renderElement("div", { class: "rd-sidebar-tabs", role: "tablist", "aria-label": "Sidebar" });
     for (const name of Object.keys(TAB_META) as SidebarTab[]) {
       const meta = TAB_META[name];
-      const btn = renderElement("button", {
-        class: "rd-tab", type: "button", role: "tab", title: meta.label, "aria-label": meta.label, html: renderIcon(meta.icon),
-      });
+      const btn = renderReaderIconButton(renderIcon(meta.icon), meta.label);
+      btn.setAttribute("role", "tab");
+      attachHoverCard(btn, () => ({ label: meta.label }));
       btn.addEventListener("click", () => this.select(name));
       this.tabButtons.set(name, btn);
-      strip.append(btn);
+      tabs.append(btn);
     }
-    this.paperButton = renderElement("button", { class: "rd-tab rd-tab-paper", type: "button", html: renderIcon("panel-right") });
+    const actions = renderElement("div", { class: "rd-sidebar-actions" });
+    for (const name of Object.keys(panels) as SidebarTab[]) {
+      const group = renderElement("div", { class: "rd-sidebar-action-group" }, ...(panels[name].actions ?? []));
+      this.actionGroups.set(name, group);
+      actions.append(group);
+    }
+    this.paperButton = renderReaderIconButton(renderIcon("panel-right"), "Hide paper", "rd-sidebar-paper");
+    attachHoverCard(this.paperButton, () => ({ label: this.paperHidden ? "Show paper" : "Hide paper", description: "Double-click the divider" }));
     this.paperButton.addEventListener("click", () => this.setPaperHidden(!this.paperHidden));
-    strip.append(this.paperButton);
+    this.head = renderElement("div", { class: "rd-sidebar-head" }, tabs, actions, this.paperButton);
     this.body = renderElement("div", { class: "rd-sidebar-body" });
     for (const name of Object.keys(panels) as SidebarTab[]) {
       panels[name].el.hidden = true;
       this.body.append(panels[name].el);
     }
-    this.el.append(strip, this.body);
+    this.el.append(this.head, this.body);
     this.initResize();
     this.render();
   }
@@ -84,6 +96,15 @@ export class Sidebar {
     this.width = deriveClampedNumber(state.width ?? DEFAULT_WIDTH, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH);
     this.paperHidden = state.paperHidden === true;
     this.setOpen(state.open, false);
+  }
+
+  /**
+   * Lets an open note's bar stand in for the header while the Notes tab shows it (null gives the header back); the paper button moves
+   * to the bar's end so hiding the paper stays one click away.
+   */
+  lendHeader(bar: { el: HTMLElement; end: HTMLElement } | null): void {
+    this.noteBar = bar;
+    this.render();
   }
 
   /**
@@ -128,13 +149,15 @@ export class Sidebar {
     this.el.style.width = `${this.width}px`;
     // A closed sidebar always shows the paper; the hidden state comes back when it reopens.
     readerRoot().classList.toggle("rd-paper-hidden", this.open && this.paperHidden);
-    const label = this.paperHidden ? "Show paper" : "Hide paper";
-    this.paperButton.title = `${label} (double-click the divider)`;
-    this.paperButton.setAttribute("aria-label", label);
+    this.paperButton.setAttribute("aria-label", this.paperHidden ? "Show paper" : "Hide paper");
     this.paperButton.setAttribute("aria-pressed", this.paperHidden ? "true" : "false");
     for (const [name, btn] of this.tabButtons) {
       btn.setAttribute("aria-selected", name === this.tab ? "true" : "false");
     }
+    for (const [name, group] of this.actionGroups) { group.hidden = name !== this.tab; }
+    const lent = this.noteBar !== null && this.tab === "notes";
+    this.head.hidden = lent;
+    if (lent) { this.noteBar?.end.append(this.paperButton); } else if (this.paperButton.parentElement !== this.head) { this.head.append(this.paperButton); }
     for (const name of Object.keys(this.panels) as SidebarTab[]) {
       this.panels[name].el.hidden = name !== this.tab;
     }
@@ -176,26 +199,27 @@ export class Sidebar {
 }
 
 /**
- * Renders the Annotations tab: the paper's highlights and notes grouped by page, with jump, delete and Markdown export.
+ * Renders the Highlights tab: the paper's highlights grouped by page, with jump, cite and delete; its header actions copy or export them as Markdown.
  */
 
 const PREVIEW_CHARS = 140;
 
 export class AnnotationsTab implements SidebarPanel {
   readonly el = renderElement("div", { class: "rd-panel rd-annotations", role: "tabpanel" });
+  readonly actions: readonly HTMLElement[];
   private readonly list = renderElement("div", { class: "rd-ann-list" });
   private annotations: Annotation[] = [];
 
   /** `citeInProject` is absent in a build preview, whose highlights are not of a library paper. */
   constructor(private readonly host: HostBridge, private readonly goToPage: (page: number) => void, private readonly citeInProject?: (page: number, quote: string) => void) {
-    const copyBtn = renderReaderIconButton(renderIcon("clipboard"), "Copy annotations as Markdown", "rd-btn-sm");
-    const fileBtn = renderReaderIconButton(renderIcon("download"), "Export annotations to a Markdown file", "rd-btn-sm");
+    const copyBtn = renderReaderIconButton(renderIcon("clipboard"), "Copy highlights as Markdown");
+    const fileBtn = renderReaderIconButton(renderIcon("download"), "Export highlights to a Markdown file");
+    attachHoverCard(copyBtn, () => ({ label: "Copy as Markdown" }));
+    attachHoverCard(fileBtn, () => ({ label: "Export to a Markdown file" }));
     copyBtn.addEventListener("click", () => host.post({ command: "exportAnnotations", target: "clipboard" }));
     fileBtn.addEventListener("click", () => host.post({ command: "exportAnnotations", target: "file" }));
-    this.el.append(
-      renderElement("div", { class: "rd-panel-header" }, renderElement("span", {}, "Annotations"), renderElement("div", { class: "rd-panel-actions" }, copyBtn, fileBtn)),
-      this.list,
-    );
+    this.actions = [copyBtn, fileBtn];
+    this.el.append(this.list);
     this.render();
   }
 
@@ -226,7 +250,7 @@ export class AnnotationsTab implements SidebarPanel {
 
   private render(): void {
     if (this.annotations.length === 0) {
-      this.list.replaceChildren(renderElement("div", { class: "rd-empty" }, "No annotations yet. Select text to highlight it."));
+      this.list.replaceChildren(renderElement("div", { class: "rd-empty" }, "No highlights yet. Select text to highlight it."));
       return;
     }
     const sorted = [...this.annotations].sort(compareAnnotations);
@@ -260,32 +284,4 @@ export class AnnotationsTab implements SidebarPanel {
     }
     this.list.replaceChildren(frag);
   }
-}
-
-// Resolves each outline entry's destination to a 1-based page number.
-
-/**
- * @returns one page per row in order; an entry whose destination cannot be resolved stays null and never becomes active.
- */
-export async function resolveOutlinePages(
-  doc: Pick<PDFDocumentProxy, "getDestination" | "getPageIndex">,
-  rows: OutlineRow[],
-  isCurrent: () => boolean = () => true,
-): Promise<Array<number | null>> {
-  const pages: Array<number | null> = rows.map(() => null);
-  for (const row of rows) {
-    if (!isCurrent()) { return pages; }
-    try {
-      const explicit = typeof row.dest === "string" ? await doc.getDestination(row.dest) : row.dest;
-      const ref = Array.isArray(explicit) ? (explicit[0] as unknown) : null;
-      if (ref && typeof ref === "object") {
-        pages[row.id] = (await doc.getPageIndex(ref as Parameters<typeof doc.getPageIndex>[0])) + 1;
-      } else if (typeof ref === "number" && Number.isInteger(ref)) {
-        pages[row.id] = ref + 1;
-      }
-    } catch {
-      // An unresolvable entry simply never becomes active.
-    }
-  }
-  return pages;
 }

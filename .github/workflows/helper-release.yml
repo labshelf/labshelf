@@ -1,5 +1,6 @@
 # Builds, packages, signs, attests and publishes LabShelf Helper for every supported OS and architecture on a helper-v* tag.
-# Secrets: HELPER_UPDATE_KEY (required), SIGNPATH_API_TOKEN (optional, enables Windows signing with the SIGNPATH_* variables).
+# Secrets: HELPER_UPDATE_KEY (required), SIGNPATH_API_TOKEN (optional, enables Windows signing with the SIGNPATH_* variables),
+# RELEASES_REPO_TOKEN (required: a fine-grained token with Contents read and write on labshelf/releases only, where the downloads are published).
 name: Helper release
 
 on:
@@ -172,7 +173,7 @@ jobs:
           node --input-type=module - <<'EOF'
           import { createHash } from "node:crypto";
           import { readFileSync, writeFileSync } from "node:fs";
-          const { VERSION, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
+          const { VERSION, GITHUB_REF_NAME } = process.env;
           const binaries = {
             "darwin-arm64": "labshelf-helper-macos-arm64",
             "darwin-x64": "labshelf-helper-macos-x64",
@@ -183,7 +184,7 @@ jobs:
           const assets = {};
           for (const [key, name] of Object.entries(binaries)) {
             assets[key] = {
-              url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${name}`,
+              url: `https://github.com/labshelf/releases/releases/download/${GITHUB_REF_NAME}/${name}`,
               sha256: createHash("sha256").update(readFileSync(`assets/${name}`)).digest("hex"),
             };
           }
@@ -199,6 +200,12 @@ jobs:
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: assets/*
+      # The downloads live in labshelf/releases, so this one goes first: latest.json never points at missing assets. --target main makes gh create the tag there.
+      - name: Create release in labshelf/releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" assets/* --repo labshelf/releases --target main --title "LabShelf Helper $VERSION" --notes "LabShelf Helper $VERSION"
+      # TRANSITION: helpers built before this change poll this repo's latest.json, whose asset urls already point at labshelf/releases, so this second release stays until those helpers have updated and this repo goes private.
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}

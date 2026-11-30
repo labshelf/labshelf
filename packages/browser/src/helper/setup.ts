@@ -20,7 +20,7 @@ import type {
 
 type PythonState = NonNullable<Extract<HelperState, { state: "ready" }>["python"]>;
 
-const RELEASES = "https://github.com/labshelf/labshelf/releases/latest";
+const RELEASES = "https://github.com/labshelf/releases/releases/latest";
 
 // The release workflow publishes installers under these names.
 const ASSET_BY_OS: Record<string, string> = {

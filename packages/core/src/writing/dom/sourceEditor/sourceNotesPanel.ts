@@ -191,6 +191,11 @@ export function mountSourceNotesPanel(container: HTMLElement, options: SourceNot
   const close = renderElement("button", { class: "rd-btn rd-btn-sm", type: "button", title: "Close notes", "aria-label": "Close notes", html: renderIcon("x") });
   const head = renderElement("div", { class: "ls-source-notes-head" }, renderElement("span", { class: "ls-source-notes-title" }, "Notes"), full, close);
   const el = renderElement("aside", { class: "ls-source-notes", "aria-label": "Notes", hidden: true }, head, tab.el);
+  // An open note's bar stands in for the panel's header, and Fill and Close move to its end while it does.
+  tab.onEditingChange = (bar) => {
+    head.hidden = bar !== null;
+    if (bar) { bar.end.append(full, close); } else { head.append(full, close); }
+  };
   tab.el.hidden = false;
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
   const basePadding = parseFloat(getComputedStyle(container).paddingLeft) || 0;
