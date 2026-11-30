@@ -155,6 +155,8 @@ function readDiv(lines: readonly Line[], start: number, nested: boolean): BodyBl
   const opener = contents[0]!;
   const output = opener.includes(OUTPUT_CLASS) ? findOutputs(raw)[0] : undefined;
   const figure = !nested && FIGURE_CLASS.test(opener) && readFigureBlock(raw.replace(BOM, "")) !== null;
+  const kind = output || figure ? null : divKind(opener);
+  if (kind && div.close > 0) return readBox(lines, start, end, { opener, close: contents[div.close]!, kind });
   return {
     end,
     build: (gap) => {
@@ -164,6 +166,51 @@ function readDiv(lines: readonly Line[], start: number, nested: boolean): BodyBl
       return figure
         ? qmdSchema.nodes.figure!.createChecked({ raw, gap })
         : qmdSchema.nodes.raw_block!.createChecked({ text: raw, gap });
+    },
+  };
+}
+
+/** What each box div shows as, by its opener's class or id: callouts, theorem-like blocks by their id prefix (as Quarto numbers them), a proof, columns. */
+const DIV_KINDS: readonly [RegExp, (match: RegExpExecArray) => string][] = [
+  [/\.callout-(note|tip|warning|important|caution)(?=[\s}])/, (match) => match[1]!],
+  [/#(thm|lem|cor|prp|def|exm)-[^\s}]+/, (match) => THEOREM_KINDS[match[1]!]!],
+  [/\.proof(?=[\s}])/, () => "proof"],
+  [/\.columns(?=[\s}])/, () => "columns"],
+  [/\.column(?=[\s}])/, () => "column"],
+];
+const THEOREM_KINDS: Readonly<Record<string, string>> = { thm: "theorem", lem: "lemma", cor: "corollary", prp: "proposition", def: "definition", exm: "example" };
+const DIV_OPENER = /^:{3,}[ \t]*\{[^}]*\}[ \t]*$/;
+
+/** The box kind of a div opener (a callout, a theorem-like block, a proof, columns, a column), or null for any other div. */
+export function divKind(opener: string): string | null {
+  if (!DIV_OPENER.test(opener)) return null;
+  for (const [pattern, kind] of DIV_KINDS) {
+    const match = pattern.exec(opener);
+    if (match) return kind(match);
+  }
+  return null;
+}
+
+/** A child of a box: its node when it writes back to its exact bytes, else a raw block of them. */
+function exactChild(block: BodySlice, source: string): Node {
+  try {
+    const node = block.build(block.gap);
+    if (blockText(node) === source) return node;
+  } catch {
+    // A child the schema rejects falls through to raw, as a top-level block does.
+  }
+  return qmdSchema.nodes.raw_block!.createChecked({ text: source, gap: block.gap });
+}
+
+/** A box div: its inner lines read as blocks (an empty box holds one empty paragraph); a box holding a code cell or an output fails the schema and stays raw. */
+function readBox(lines: readonly Line[], start: number, end: number, fences: { opener: string; close: string; kind: string }): BodyBlock {
+  const inner = lines.slice(start + 1, end - 1);
+  const { blocks, trailing } = splitBlocks(inner);
+  return {
+    end,
+    build: (gap) => {
+      const children = blocks.length === 0 ? [qmdSchema.nodes.paragraph!.create()] : blocks.map((block) => exactChild(block, extractRawText(inner, block.start, block.end)));
+      return qmdSchema.nodes.div_block!.createChecked({ ...fences, trailing, gap }, children);
     },
   };
 }
@@ -349,6 +396,18 @@ function serializeHeading(node: Node): string {
   return (inline === "" && space === null ? hashes : hashes + (space ?? " ") + inline) + "\n";
 }
 
+/** A box: its opener, its children with their gaps as a doc joins its blocks, its trailing blank lines and its closing fence. */
+function serializeBox(node: Node): string {
+  let inner = "";
+  node.forEach((child, _offset, index) => {
+    const gap = child.attrs.gap as string | null;
+    const text = blockText(child);
+    const isEmpty = child.type.name === "paragraph" && text === "";
+    inner += (gap ?? (index === 0 || isEmpty ? "" : "\n")) + text;
+  });
+  return `${node.attrs.opener as string}\n${inner}${node.attrs.trailing as string}${node.attrs.close as string}\n`;
+}
+
 /** Returns the block's lines joined and ended with "\n"; verbatim blocks return their stored bytes. */
 function blockText(node: Node): string {
   const verbatim = VERBATIM[node.type.name];
@@ -364,6 +423,7 @@ function blockText(node: Node): string {
       return `$$${node.attrs.tex as string}$$${label ? ` {#${label}}` : ""}\n`;
     }
     case "code_cell": return serializeCodeCell(node);
+    case "div_block": return serializeBox(node);
     case "table": return serializeTable(node);
     case "bullet_list":
     case "ordered_list": return serializeList(node, blockText);

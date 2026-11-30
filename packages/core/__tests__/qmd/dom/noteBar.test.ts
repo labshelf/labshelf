@@ -277,12 +277,9 @@ describe("the Advanced switch", () => {
 });
 
 describe("the Tools toggle", () => {
-  function withTools(open = false, outlineShown = false) {
-    const state = { open, outlineShown };
-    const tools = {
-      isOpen: jest.fn(() => state.open), toggle: jest.fn(() => { state.open = !state.open; }),
-      openOutline: jest.fn(() => { state.open = true; state.outlineShown = true; }), outlineShown: jest.fn(() => state.outlineShown),
-    };
+  function withTools(open = false) {
+    const state = { open };
+    const tools = { isOpen: jest.fn(() => state.open), toggle: jest.fn(() => { state.open = !state.open; }) };
     const host = document.body.appendChild(document.createElement("div"));
     const a = fakeEditor("a", [{ local: "c1" }]);
     mountNoteBar(host, { editors: () => [a], flush: () => undefined, restart: async () => undefined, canRun: () => true, tools });
@@ -313,16 +310,13 @@ describe("the Tools toggle", () => {
     expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("makes the menu's Outline open the column on its Outline, checked while the column is open, and the panel under the bar stays shut", () => {
+  it("leaves the menu's Outline to the outline panel under the bar", () => {
     const { host, a, tools } = withTools();
     moreButton(host).click();
-    expect(menuItem("Outline").getAttribute("aria-checked")).toBe("false");
     menuItem("Outline").click();
-    expect(tools.openOutline).toHaveBeenCalledTimes(1);
-    expect(a.fake.setOutlineOpen).not.toHaveBeenCalled();
-    expect(toolsButton(host)!.getAttribute("aria-pressed")).toBe("true");
-    moreButton(host).click();
-    expect(menuItem("Outline").getAttribute("aria-checked")).toBe("true");
+    expect(a.fake.setOutlineOpen).toHaveBeenCalledWith(true);
+    expect(host.querySelector<HTMLElement>(".qmd-outline-panel")!.hidden).toBe(false);
+    expect(tools.toggle).not.toHaveBeenCalled();
   });
 });
 

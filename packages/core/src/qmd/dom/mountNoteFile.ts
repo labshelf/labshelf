@@ -10,7 +10,7 @@ import { renderElement, showToast } from "../../ui/dom/index.js";
 import { createCellRunGroup, type CellRunGroup } from "./cellRunStatus.js";
 import { createCellsAbove, type OnEvalMath } from "./evalMathBridge.js";
 import { mountNoteBar, type NoteBarEditor } from "./noteBar.js";
-import { barToolsOf, mountNoteTools, type NoteTools } from "./noteTools/index.js";
+import { barToolsOf, mountNoteTools, type NoteTools, type RunCodePort } from "./noteTools/index.js";
 import { createLineNumbering, type LineNumbering } from "./lineGutter.js";
 import { mountQmdEditor, QMD_VOCABULARY, type QmdEditorHandle, type QmdEditorOptions } from "./qmdEditor.js";
 import type { QmdPopupOptions } from "./qmdBubble.js";
@@ -299,7 +299,10 @@ export function mountNoteFile(host: HTMLElement, options: NoteFileOptions): Note
   const body = root.appendChild(renderElement("div", { class: "qmd-note-file-body" }, main));
   render(s, options.text);
   const variables = options.cells?.variables?.bind(options.cells);
-  s.tools = mountNoteTools(body, { ...barPorts(s), runs: s.bar!.runs, ...(variables ? { variables } : {}), onToggle: () => s.bar?.refresh() });
+  const { runCell } = options.cells ?? {};
+  // The console runs in the note's session without a target, so nothing it runs is stored.
+  const runCode: RunCodePort | undefined = runCell && ((language, code, signal) => runCell({ code, language, noteKey: options.noteKey }, signal));
+  s.tools = mountNoteTools(body, { ...barPorts(s), runs: s.bar!.runs, ...(runCode ? { runCode } : {}), ...(variables ? { variables } : {}), onToggle: () => s.bar?.refresh() });
   s.bar?.refresh();
   return {
     get editors() { return s.mounted; },
