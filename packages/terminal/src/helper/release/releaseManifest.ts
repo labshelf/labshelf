@@ -4,7 +4,7 @@ import { createPublicKey, verify } from "node:crypto";
 import { isRecord } from "@labshelf/core";
 import type { FetchLike } from "@labshelf/core/helper/node";
 
-export const LATEST_MANIFEST_URL = "https://github.com/labshelf/labshelf/releases/latest/download/latest.json";
+export const LATEST_MANIFEST_URL = "https://github.com/labshelf/releases/releases/latest/download/latest.json";
 
 export interface ReleaseAsset {
   version: string;
