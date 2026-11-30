@@ -1,13 +1,41 @@
 {
   "name": "@labshelf/vscode",
   "displayName": "LabShelf",
-  "description": "Local-first research operating system for VS Code.",
+  "description": "Read papers, keep notes and write in LaTeX or Typst, in one local-first research workspace.",
   "version": "0.0.1",
-  "publisher": "labshelf",
+  "publisher": "LabShelf",
+  "icon": "media/icon.png",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://labshelf.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/labshelf/labshelf.git",
+    "directory": "packages/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/labshelf/labshelf/issues"
+  },
+  "galleryBanner": {
+    "color": "#0d1118",
+    "theme": "dark"
+  },
+  "keywords": [
+    "research",
+    "papers",
+    "pdf",
+    "latex",
+    "typst",
+    "bibtex",
+    "citations",
+    "reference manager",
+    "academic"
+  ],
   "engines": {
     "vscode": "^1.106.0"
   },
   "categories": [
+    "Education",
+    "Notebooks",
     "Other"
   ],
   "main": "./out/extension.js",
