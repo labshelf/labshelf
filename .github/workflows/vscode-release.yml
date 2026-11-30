@@ -62,6 +62,9 @@ jobs:
           if-no-files-found: error
 
       # One vsce call for all six: each GitHub OIDC token can be exchanged for a Marketplace credential only once.
+      # vsce can print "Published" when the Marketplace answered 404 (microsoft/vscode-vsce#1354), which happens when the previous
+      # version is still being verified, so a version can be missing after a green run. Rerunning this workflow with "publish"
+      # checked fills in the missing platforms: --skip-duplicate skips the ones that are already there.
       - name: Publish to the Marketplace
         if: github.event_name == 'push' || inputs.publish
-        run: npx --yes @vscode/vsce@latest publish --oidc --packagePath vsix/*.vsix
+        run: npx --yes @vscode/vsce@latest publish --oidc --skip-duplicate --packagePath vsix/*.vsix
