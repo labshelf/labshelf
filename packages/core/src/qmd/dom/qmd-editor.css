@@ -417,3 +417,58 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 .qmd-latex-table td.rule-right { border-right-width: 1px; }
 .qmd-latex-table td.rule-right-double { border-right: 3px double var(--ls-fg); }
 .qmd-latex-table-math svg { vertical-align: middle; }
+
+/* Boxes (div_block, boxView.ts). A callout is a tinted card with a coloured rule on its left and its kind in that colour; a theorem-like block a
+   plain rule with its kind in bold and its number, the statement of a theorem, lemma, proposition or corollary in italics; a proof starts with an
+   italic "Proof." and ends with a square; columns lay their columns side by side. The numbers count per kind through the whole note, as Quarto's. */
+.qmd-note-file-items, .ProseMirror:not(.qmd-note-file-items .ProseMirror) { counter-reset: qmd-theorem qmd-lemma qmd-proposition qmd-corollary qmd-definition qmd-example; }
+.qmd-box { --qmd-box-color: var(--ls-link, var(--ls-blue)); position: relative; }
+.qmd-box-body > * + * { margin-top: var(--ls-space-4); }
+.qmd-box-head { display: flex; align-items: center; user-select: none; }
+.qmd-box-head[hidden] { display: none; }
+.qmd-box-kind {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 2px -4px; padding: 1px 6px 1px 4px; border: 0; border-radius: var(--ls-radius, 4px);
+  background: transparent; color: var(--qmd-box-color); font: 600 var(--ls-text-sm) / 1.5 var(--ls-font); cursor: pointer;
+}
+.qmd-box-kind:hover:not(:disabled) { background: color-mix(in srgb, var(--qmd-box-color) 14%, transparent); }
+.qmd-box-kind:disabled { cursor: default; }
+.qmd-box-icon { display: inline-flex; width: 14px; height: 14px; }
+.qmd-box-icon svg { width: 100%; height: 100%; }
+.qmd-box-body > :first-child { margin-top: 0; }
+.qmd-box-body > :last-child { margin-bottom: 0; }
+
+.qmd-box.is-callout {
+  padding: 8px 14px 10px; border-left: 3px solid var(--qmd-box-color); border-radius: 2px var(--ls-radius-lg, 8px) var(--ls-radius-lg, 8px) 2px;
+  background: color-mix(in srgb, var(--qmd-box-color) 7%, transparent);
+}
+.qmd-box.is-tip { --qmd-box-color: var(--ls-mark-ok, var(--ls-green)); }
+.qmd-box.is-important { --qmd-box-color: var(--ls-mark-accent, #a371f7); }
+.qmd-box.is-warning { --qmd-box-color: var(--ls-mark-warn, var(--ls-warning)); }
+.qmd-box.is-caution { --qmd-box-color: var(--ls-mark-err, var(--ls-error)); }
+
+.qmd-box.is-theorem { --qmd-box-color: var(--ls-fg); padding: 2px 0 2px 14px; border-left: 2px solid var(--ls-border); }
+.qmd-box.is-theorem .qmd-box-kind { font-weight: 700; }
+.qmd-box:is([data-kind="theorem"], [data-kind="lemma"], [data-kind="proposition"], [data-kind="corollary"]) > .qmd-box-body { font-style: italic; }
+.qmd-box[data-kind="theorem"] { counter-increment: qmd-theorem; }
+.qmd-box[data-kind="theorem"] .qmd-box-label::after { content: " " counter(qmd-theorem) "."; }
+.qmd-box[data-kind="lemma"] { counter-increment: qmd-lemma; }
+.qmd-box[data-kind="lemma"] .qmd-box-label::after { content: " " counter(qmd-lemma) "."; }
+.qmd-box[data-kind="proposition"] { counter-increment: qmd-proposition; }
+.qmd-box[data-kind="proposition"] .qmd-box-label::after { content: " " counter(qmd-proposition) "."; }
+.qmd-box[data-kind="corollary"] { counter-increment: qmd-corollary; }
+.qmd-box[data-kind="corollary"] .qmd-box-label::after { content: " " counter(qmd-corollary) "."; }
+.qmd-box[data-kind="definition"] { counter-increment: qmd-definition; }
+.qmd-box[data-kind="definition"] .qmd-box-label::after { content: " " counter(qmd-definition) "."; }
+.qmd-box[data-kind="example"] { counter-increment: qmd-example; }
+.qmd-box[data-kind="example"] .qmd-box-label::after { content: " " counter(qmd-example) "."; }
+.qmd-box.is-theorem .qmd-box-body > :is(h1, h2, h3, h4, h5, h6):first-child { margin: 0 0 4px; font-size: 1em; font-style: normal; }
+
+.qmd-box.is-proof { --qmd-box-color: var(--ls-fg); }
+.qmd-box.is-proof .qmd-box-kind { font-style: italic; font-weight: 500; }
+.qmd-box.is-proof .qmd-box-label::after { content: "."; }
+.qmd-box.is-proof > .qmd-box-body::after { content: "∎"; display: block; text-align: right; color: var(--ls-desc); line-height: 1; }
+
+.qmd-box.is-columns[data-kind="columns"] { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 20px; }
+.qmd-box.is-columns[data-kind="columns"] > .qmd-box-body { display: contents; }
+.qmd-box[data-kind="column"] { margin: 0; padding: 2px 6px; border-radius: var(--ls-radius, 4px); outline: 1px dashed transparent; transition: outline-color 0.15s; }
+.qmd-box[data-kind="columns"]:hover > .qmd-box-body > .qmd-box[data-kind="column"], .qmd-box[data-kind="column"]:focus-within { outline-color: var(--ls-border); }

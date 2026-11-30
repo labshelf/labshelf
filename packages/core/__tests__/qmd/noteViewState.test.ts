@@ -4,7 +4,7 @@
  */
 import { normaliseNoteViewState, type NoteViewState } from "../../src/qmd/noteViewState";
 
-const EMPTY: NoteViewState = { cells: [], sections: [], advanced: false, outline: false, tools: false, toolsWidth: 0 };
+const EMPTY: NoteViewState = { cells: [], sections: [], advanced: false, outline: false, tools: false, toolsWidth: 0, toolsTab: "format", noteStyle: "clean" };
 
 describe("normaliseNoteViewState", () => {
   it.each([
@@ -20,7 +20,7 @@ describe("normaliseNoteViewState", () => {
   });
 
   it("3.3b keeps a valid state as it is", () => {
-    const value = { cells: ["load", "cell-2"], sections: ["1:Top:0", "2:Sub:0"], advanced: true, outline: true, tools: true, toolsWidth: 320 };
+    const value = { cells: ["load", "cell-2"], sections: ["1:Top:0", "2:Sub:0"], advanced: true, outline: true, tools: true, toolsWidth: 320, toolsTab: "console", noteStyle: "article" };
     expect(normaliseNoteViewState(value)).toEqual(value);
   });
 
@@ -117,6 +117,8 @@ describe("a view state saved before the Advanced switch", () => {
 describe("normaliseNoteViewState tools", () => {
   it("keeps a known tab and a rounded positive width, and falls back to run and 0", () => {
     expect(normaliseNoteViewState({ tools: true, toolsTab: "variables", toolsWidth: 300.4 })).toEqual({ ...EMPTY, tools: true, toolsWidth: 300 });
+    expect(normaliseNoteViewState({ toolsTab: "console", noteStyle: "compact" })).toMatchObject({ toolsTab: "console", noteStyle: "compact" });
+    expect(normaliseNoteViewState({ toolsTab: "run", noteStyle: "fancy" })).toMatchObject({ toolsTab: "format", noteStyle: "clean" });
     expect(normaliseNoteViewState({ tools: "yes", toolsTab: "nope", toolsWidth: -5 })).toMatchObject({ tools: false, toolsWidth: 0 });
   });
 });

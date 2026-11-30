@@ -190,6 +190,18 @@ const blockNodes: Record<string, NodeSpec> = {
     leafText: (node) => node.attrs.raw as string,
     toDOM: (node) => ["pre", { "data-figure": "" }, node.attrs.raw as string],
   },
+  /**
+   * A fenced div drawn as a box: a callout, a theorem-like block, a proof, a row of columns or one column (DIV_KINDS). `opener` and `close` are its
+   * exact fence lines without their endings, `kind` what it shows as, `trailing` the exact blank lines before the closing fence. Code cells and
+   * outputs never go inside one: the notebook reads cells at the top level only.
+   */
+  div_block: {
+    group: "block",
+    content: "(paragraph | heading | bullet_list | ordered_list | math_display | table | figure | raw_block | div_block)+",
+    defining: true,
+    attrs: { opener: text(":::"), close: text(":::"), kind: text("note"), trailing: text(""), ...gap },
+    toDOM: (node) => ["div", { class: "qmd-div", "data-kind": node.attrs.kind as string }, 0],
+  },
   /** Markdown outside the subset, kept byte for byte (line endings included) and shown as source. */
   raw_block: {
     group: "block",

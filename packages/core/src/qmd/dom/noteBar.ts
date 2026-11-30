@@ -105,7 +105,6 @@ function createOutlinePanel(editors: () => readonly NoteBarEditor[]): { panel: H
 
 /** The entries of the ⋯ note menu, opened from `from`, the editor that held the focus. */
 function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, outline: { isOpen(): boolean; toggle(): void }, from?: NoteBarEditor): MenuEntry[] {
-  const { tools } = options;
   const can = options.canRun();
   const runEntry = (label: string, scope: RunScope, hint?: string): MenuEntry => ({
     label, ...(hint ? { hint } : {}), ...(can ? {} : { disabled: true, title: NO_RUNNER_TITLE }), onSelect: () => run(scope),
@@ -119,9 +118,7 @@ function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, ou
     { label: "Expand all", onSelect: () => { for (const handle of handles()) handle.expandAll(); } },
     { label: "Next problem", hint: shortcutLabel(NEXT_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, 1) },
     { label: "Previous problem", hint: shortcutLabel(PREVIOUS_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, -1) },
-    tools
-      ? { label: "Outline", checked: tools.isOpen() && tools.outlineShown(), onSelect: tools.openOutline }
-      : { label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle },
+    { label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle },
   ];
 }
 
@@ -137,7 +134,7 @@ function attachBarCards(parts: { runAll: HTMLButtonElement; advanced: HTMLButton
     ? { label: `Run all (${shortcutLabel(RUN_ALL_KEY)})`, description: "Run every cell of the note in order, from the first item to the last." }
     : { label: "Run all", description: NO_RUNNER_TITLE }));
   attachHoverCard(parts.advanced, () => ({ label: "Advanced", description: "Show every cell's code and the line numbers." }));
-  if (parts.tools) attachHoverCard(parts.tools, () => ({ label: "Tools", description: "Show or hide the note's sessions, variables, problems and outline." }));
+  if (parts.tools) attachHoverCard(parts.tools, () => ({ label: "Tools", description: "Format the note (style, review, structure, boxes) or try code in its sessions in the console." }));
   attachHoverCard(parts.more, () => ({ label: "Note actions", description: "Run, collapse or expand every cell, go to a problem, open the outline." }));
 }
 
@@ -177,12 +174,12 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
 /** The bar's run coordinator, with the language of the cell it runs now and a signal when a run starts, moves on or ends. */
 export type NoteBarRuns = ReturnType<typeof createNoteRuns> & { readonly language: string | null; onChange(listener: () => void): () => void };
 
-/** A host's Tools column as the bar drives it: the toggle, and the menu's Outline opening the column on its Outline section (checked while the column is open). */
-export interface NoteBarTools { isOpen(): boolean; toggle(): void; openOutline(): void; outlineShown(): boolean }
+/** A host's Tools column as the bar's Tools toggle drives it. */
+export interface NoteBarTools { isOpen(): boolean; toggle(): void }
 
 /**
- * Appends the note bar to `host`: Run all (Mod-Shift-Enter), the Advanced switch, with `tools` the Tools toggle, and the ⋯ note menu; without `tools`
- * the note outline panel (D15) under the bar, which the menu's Outline opens and closes. The switch sets every editor; the bar follows the first editor's flag and hands it to editors that differ (an item
+ * Appends the note bar to `host`: Run all (Mod-Shift-Enter), the Advanced switch, with `tools` the Tools toggle, and the ⋯ note menu; then the note
+ * outline panel (D15) under the bar, which the menu's Outline opens and closes. The switch sets every editor; the bar follows the first editor's flag and hands it to editors that differ (an item
  * added later). Mounting reads only the first editor; the handles are read on an action, when the menu opens, while the outline shows and on refresh().
  * Without a runner the run controls are disabled and say why; refresh() re-reads canRun, the first editor's outline and Advanced flags and the outline.
  * `compact` (a notes file's bar, which looks like the LaTeX editor's toolbar) shows the controls as icons whose hover cards give their name and shortcut.
@@ -210,9 +207,7 @@ export function mountNoteBar(host: HTMLElement, options: { editors(): readonly N
     advanced.setAttribute("aria-pressed", String(on));
   };
   const syncTools = (): void => toolsButton?.setAttribute("aria-pressed", String(options.tools?.isOpen() ?? false));
-  const barTools = options.tools && { ...options.tools, openOutline: () => { options.tools!.openOutline(); syncTools(); } };
-  const barOptions = { ...options, ...(barTools ? { tools: barTools } : {}) };
-  const { bar, runAll, advanced, tools: toolsButton } = renderBar(barOptions, run, (from) => noteMenuEntries(barOptions, run, outline, from), () => setAdvanced(!on));
+  const { bar, runAll, advanced, tools: toolsButton } = renderBar(options, run, (from) => noteMenuEntries(options, run, outline, from), () => setAdvanced(!on));
   toolsButton?.addEventListener("click", () => { options.tools!.toggle(); syncTools(); });
 
   function refresh(): void {
@@ -227,7 +222,7 @@ export function mountNoteBar(host: HTMLElement, options: { editors(): readonly N
   }
 
   refresh();
-  host.append(bar, ...(options.tools ? [] : [outline.panel]));
+  host.append(bar, outline.panel);
   return {
     refresh,
     destroy: () => { outline.destroy(); bar.remove(); },

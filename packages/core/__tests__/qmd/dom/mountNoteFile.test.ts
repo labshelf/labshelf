@@ -137,15 +137,14 @@ describe("the Tools column of a notes file", () => {
     const store = new Map<string, unknown>();
     const viewState = { load: (key: string) => store.get(key), save: (key: string, state: unknown) => { store.set(key, state); } };
     const first = mount(FILE, { viewState });
-    first.host.querySelector<HTMLButtonElement>(".qmd-note-more")!.click();
-    [...document.querySelectorAll<HTMLButtonElement>(".ls-menu-item")].find((entry) => entry.textContent!.includes("Outline"))!.click();
+    first.host.querySelector<HTMLButtonElement>(".qmd-note-tools-toggle")!.click();
     jest.runOnlyPendingTimers();
     expect(store.get(`paper:p1\n${ID_A}`)).toMatchObject({ tools: true, toolsWidth: 0 });
     first.handle.destroy();
     const again = mount(FILE, { viewState });
     expect(column(again.host).hidden).toBe(false);
-    expect(column(again.host).querySelector('[role="tab"]')).toBeNull();
-    expect(column(again.host).textContent).toContain("Outline");
+    expect(column(again.host).querySelector('.qmd-tools-tab[aria-selected="true"]')!.textContent).toBe("Format");
+    expect(column(again.host).querySelector(".qmd-format")).not.toBeNull();
   });
 
   it("removes the column with the rest on destroy", () => {

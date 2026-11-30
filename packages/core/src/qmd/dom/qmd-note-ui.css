@@ -165,3 +165,19 @@
 .qmd-paper-pick-page, .qmd-paper-pick-busy { flex: none; color: var(--ls-desc); font-size: var(--ls-text-sm); }
 .qmd-paper-pick-image { flex: none; opacity: 0; }
 .qmd-paper-pick-row:is(:hover, .is-active) .qmd-paper-pick-image { opacity: 1; }
+
+/* A note's style (the Format tab's Style, a class on .qmd-note-file). Article: serif type, hyphenated paragraphs and numbered headings (1, 1.1, 1.1.1)
+   counted through the whole note; boxes keep their own headings unnumbered. Compact: smaller type and tighter gaps between blocks. */
+.qmd-note-file.is-style-article { counter-reset: qmd-h1 qmd-h2 qmd-h3; }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror { font-family: var(--ls-serif); font-size: 1.06em; line-height: 1.65; }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > p { hyphens: auto; }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > :is(h1, h2, h3, h4) { font-family: var(--ls-serif); font-weight: 600; letter-spacing: -0.005em; }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > h1 { counter-increment: qmd-h1; counter-set: qmd-h2 0 qmd-h3 0; }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > h2 { counter-increment: qmd-h2; counter-set: qmd-h3 0; }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > h3 { counter-increment: qmd-h3; }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > h1::before { content: counter(qmd-h1) "\2002"; color: var(--ls-desc); }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > h2::before { content: counter(qmd-h1) "." counter(qmd-h2) "\2002"; color: var(--ls-desc); }
+.qmd-note-file.is-style-article .qmd-editor .ProseMirror > h3::before { content: counter(qmd-h1) "." counter(qmd-h2) "." counter(qmd-h3) "\2002"; color: var(--ls-desc); }
+.qmd-note-file.is-style-compact .qmd-editor .ProseMirror { font-size: 0.94em; line-height: 1.45; }
+.qmd-note-file.is-style-compact .qmd-editor .ProseMirror > * + * { margin-top: var(--ls-space-3); }
+.qmd-note-file.is-style-compact .qmd-editor .ProseMirror > :is(.qmd-cell, .qmd-output, .qmd-math-display) + *, .qmd-note-file.is-style-compact .qmd-editor .ProseMirror > * + .qmd-cell { margin-top: var(--ls-space-4); }
