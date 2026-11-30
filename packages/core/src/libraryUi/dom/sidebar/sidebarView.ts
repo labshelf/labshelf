@@ -3,6 +3,7 @@ import { PAPERS_DIR, isUnderDir, deriveParentDir, ROOT_LABEL } from "../../../li
 import { renderElement } from "../../../ui/dom/index.js";
 import { renderIcon, escapeHtml } from "../../../ui/index.js";
 import type { LibraryTree, SidebarProject } from "../../folderModel.js";
+import type { SidebarLibraryChoice } from "../../sidebarMessages.js";
 import type { TagCount } from "../../listModel.js";
 import { createTagQuery } from "../../store/index.js";
 import {
@@ -60,6 +61,10 @@ export interface SidebarState extends SidebarSpacesState {
   tags: readonly TagCount[];
   /** The list's search text; the tag row whose search it is, is current. */
   query: string;
+  /** Set while the host has no library: every open section shows these choices instead of its rows. */
+  noLibrary: readonly SidebarLibraryChoice[] | null;
+  /** Runs when a no-library choice is clicked. */
+  chooseLibrary?: ((id: string) => void) | undefined;
 }
 
 // The Explorer's own title actions, in its order: new file, new folder, refresh, collapse all.
@@ -119,6 +124,19 @@ function appendTags(t: SidebarState, library: HTMLElement): void {
   if (open) for (const { tag, count } of t.tags) body.append(renderTagRow(tag, count, createTagQuery(tag) === query));
 }
 
+/** The empty state of a section while there is no library: the message, then one button per way to pick one. */
+function renderNoLibrary(choices: readonly SidebarLibraryChoice[]): HTMLElement {
+  const buttons = choices.map((c) => renderElement("button", {
+    class: "ls-btn", "data-choice": c.id, tabindex: "-1",
+    html: escapeHtml(c.label) + (c.detail ? `<span class="tree-empty-detail">${escapeHtml(c.detail)}</span>` : ""),
+  }));
+  const actions = renderElement("div", { class: "tree-empty-actions" });
+  actions.append(...buttons);
+  const empty = renderElement("div", { class: "tree-empty" });
+  empty.append(renderElement("p", { text: "Choose where your library lives to start." }), actions);
+  return empty;
+}
+
 function appendLibrary(t: SidebarState, tree: LibraryTree, frag: DocumentFragment): void {
   const open = !t.collapsed.has("library");
   const body = appendPane(frag, "library", renderSectionRow("library", "Library", open), open);
@@ -134,12 +152,20 @@ function appendLibrary(t: SidebarState, tree: LibraryTree, frag: DocumentFragmen
   if (t.tags.length > 0) appendTags(t, body);
 }
 
+/** The Library heading with the choices in its body: drawn even before a library tree exists. */
+function appendNoLibraryLibrary(t: SidebarState, choices: readonly SidebarLibraryChoice[], frag: DocumentFragment): void {
+  const open = !t.collapsed.has("library");
+  const body = appendPane(frag, "library", renderSectionRow("library", "Library", open), open);
+  if (open) body.append(renderNoLibrary(choices));
+}
+
 const canJoin = (t: SidebarState): boolean => t.sharing?.offers().projects === true;
 
 function appendProjects(t: SidebarState, frag: DocumentFragment): void {
   const open = !t.collapsed.has("projects");
   const body = appendPane(frag, "projects", renderSectionRow("projects", "Projects", open), open);
   if (!open) return;
+  if (t.noLibrary) { body.append(renderNoLibrary(t.noLibrary)); return; }
   body.classList.add("tree-pane-stack");
   // An open project owns the section; the project list and the gallery return when it closes.
   if (t.openProject) { addOpenProject(t, body, appendPane, () => render(t)); return; }
@@ -155,7 +181,8 @@ export function render(t: SidebarState): void {
   const scrolled = new Map([...t.el.querySelectorAll<HTMLElement>(".tree-pane")].map((p) => [p.dataset["pane"], p.lastElementChild?.scrollTop ?? 0]));
   const frag = document.createDocumentFragment();
   if (t.spaces?.openHome) frag.append(renderHomeRow());
-  if (t.tree) appendLibrary(t, t.tree, frag);
+  if (t.noLibrary) appendNoLibraryLibrary(t, t.noLibrary, frag);
+  else if (t.tree) appendLibrary(t, t.tree, frag);
   if (t.projects) appendProjects(t, frag);
   if (t.spaces) appendSpaces(t, frag);
   t.el.replaceChildren(frag);
@@ -183,10 +210,12 @@ export function openFolderPath(t: SidebarState, path: string): void {
 
 function appendSpaces(t: SidebarState, frag: DocumentFragment): void {
   const open = !t.collapsed.has("spaces");
-  const action = t.spaces?.readOnly ? "" : `<button class="ls-icon-btn" data-tree="space-new" title="New Space" aria-label="New Space">${renderIcon("plus")}</button>`;
+  const action = t.spaces?.readOnly || t.noLibrary ? "" : `<button class="ls-icon-btn" data-tree="space-new" title="New Space" aria-label="New Space">${renderIcon("plus")}</button>`;
   const body = appendPane(frag, "spaces", renderSectionRow("spaces", "Spaces", open, action), open);
   body.setAttribute("role", "group");
-  if (open) body.append(...renderSpaceRows(t));
+  if (!open) return;
+  if (t.noLibrary) body.append(renderNoLibrary(t.noLibrary));
+  else body.append(...renderSpaceRows(t));
 }
 
 /** Row identity shared by focus, keyboard and click handling: `section:<id>`, `group:<id>`, `all-papers`, `folder:<path>`, `tag:<tag>` or `project:<id>`. */

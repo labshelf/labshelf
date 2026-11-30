@@ -59,6 +59,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   const noteLinks = registerNoteIndex(context, controller, writing, spaces);
   const { librarySidebar, showFolderInSidebar, refreshLibraryViews: refreshViews } = registerLibrarySidebar({
     context, events, controller, papersRootUri, folderHost, adapters, projects: writing.projectsSource, projectTrees: writing.projectTrees, spaces,
+    ...(platform.libraryChoices ? { libraryChoices: platform.libraryChoices } : {}),
   });
   refreshLibraryViews = refreshViews;
 

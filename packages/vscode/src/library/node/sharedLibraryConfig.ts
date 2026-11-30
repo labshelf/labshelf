@@ -2,7 +2,7 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
 
-import { formatError, type ILogger } from "@labshelf/core";
+import { formatError, type ILogger, type SidebarLibraryChoice } from "@labshelf/core";
 import {
   createDeviceLocalLayout,
   detectSyncFolders,
@@ -77,12 +77,21 @@ async function record(target: string, deps: PickLibraryRootDeps): Promise<vscode
   }
 }
 
+// The folder a non-guide choice stands for, once the user has confirmed it; undefined when they cancelled.
+async function resolveTarget(choice: Exclude<FirstRunChoice, { kind: "guide" }>): Promise<string | undefined> {
+  const target = choice.kind === "folder" ? choice.path : await browseForFolder();
+  return target && await confirmExistingLibrary(target) ? target : undefined;
+}
+
+async function currentChoices(): Promise<FirstRunChoice[]> {
+  const home = os.homedir();
+  return listFirstRunChoices(await detectSyncFolders({ home, env: process.env, platform: process.platform }), home);
+}
+
 /** @returns the chosen library root, or undefined when the user cancelled or the choice could not be saved */
 export async function pickLibraryRoot(deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined> {
-  const home = os.homedir();
-  const detected = await detectSyncFolders({ home, env: process.env, platform: process.platform });
   for (;;) {
-    const items: PickedChoice[] = listFirstRunChoices(detected, home).map((choice) => ({
+    const items: PickedChoice[] = (await currentChoices()).map((choice) => ({
       label: choice.label, ...(choice.kind === "folder" ? { detail: choice.detail } : {}), choice,
     }));
     const picked = await vscode.window.showQuickPick(items, { title: "LabShelf: Where should your library live?" });
@@ -91,7 +100,31 @@ export async function pickLibraryRoot(deps: PickLibraryRootDeps): Promise<vscode
       await vscode.commands.executeCommand("labshelf.syncGuide");
       continue;
     }
-    const target = picked.choice.kind === "folder" ? picked.choice.path : await browseForFolder();
-    if (target && await confirmExistingLibrary(target)) { return record(target, deps); }
+    const target = await resolveTarget(picked.choice);
+    if (target) { return record(target, deps); }
   }
+}
+
+// The choices with the ids the sidebar sends back: the folders by position, then "browse" and "guide".
+async function identifiedChoices(): Promise<{ id: string; choice: FirstRunChoice }[]> {
+  let folderIndex = 0;
+  return (await currentChoices()).map((choice) => ({ id: choice.kind === "folder" ? `folder:${folderIndex++}` : choice.kind, choice }));
+}
+
+/** The first-run choices as the sidebar lists them; the ids are what applyLibraryChoice takes back. */
+export async function listSidebarLibraryChoices(): Promise<SidebarLibraryChoice[]> {
+  return (await identifiedChoices()).map(({ id, choice }): SidebarLibraryChoice =>
+    choice.kind === "folder" ? { id, label: choice.label, detail: choice.detail } : { id, label: choice.label });
+}
+
+/** Applies one choice clicked in the sidebar like the first-run quick pick would. @returns the chosen root, or undefined for the guide, a cancel, an unknown id or a failed save */
+export async function applyLibraryChoice(id: string, deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined> {
+  const choice = (await identifiedChoices()).find((c) => c.id === id)?.choice;
+  if (!choice) { return undefined; }
+  if (choice.kind === "guide") {
+    await vscode.commands.executeCommand("labshelf.syncGuide");
+    return undefined;
+  }
+  const target = await resolveTarget(choice);
+  return target ? record(target, deps) : undefined;
 }

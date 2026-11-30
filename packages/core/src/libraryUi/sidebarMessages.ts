@@ -3,6 +3,9 @@ import { PAPERS_DIR, type FolderTreeNode } from "../library/index.js";
 import type { SidebarRow } from "../spaces/index.js";
 import { isProjectTreeView, type ProjectTreeView, type SidebarOpenProject, type SidebarProjectItem, type TreePaper } from "./folderModel.js";
 
+/** A way to pick where the library lives, offered while there is none; `detail` is a second line under the label. */
+export interface SidebarLibraryChoice { id: string; label: string; detail?: string }
+
 export type HostToSidebar =
   | { type: "spaces"; rows: SidebarRow[] }
   | { type: "library"; folders: FolderTreeNode[]; papers: Array<{ record: TreePaper; folder: string }> }
@@ -10,7 +13,9 @@ export type HostToSidebar =
   | { type: "current"; folder: string }
   | { type: "projects"; projects: SidebarProjectItem[] }
   /** The project open in the window with its trees, or null when none is open. */
-  | { type: "openProject"; project: SidebarOpenProject | null };
+  | { type: "openProject"; project: SidebarOpenProject | null }
+  /** There is no library yet: the sidebar offers these choices in each section. */
+  | { type: "noLibrary"; choices: SidebarLibraryChoice[] };
 
 /** What a row or title action of the open project's trees asks for; `view` and `key` name the row. */
 export interface ProjectTreeMessage {
@@ -47,6 +52,8 @@ export type SidebarToHost =
   | { type: "import"; path: string; uris: string }
   | { type: "moveFolder"; path: string; target: string }
   | { type: "openProject"; id: string }
+  /** The user picked one of the `noLibrary` choices. */
+  | { type: "chooseLibrary"; id: string }
   /** A command from a project menu; `command` is one of PROJECT_COMMANDS or OPEN_PROJECT_COMMANDS. */
   | { type: "projectCommand"; id: string; command: string; /** What the command acts on, such as the library folder to unlink. */ folder?: string }
   | { type: "projectAction"; action: ProjectAction }
@@ -98,6 +105,7 @@ export function parseSidebarMessage(raw: unknown, isProjectCommand: (command: st
     case "searchTag": return typeof m["tag"] === "string" ? (m as SidebarToHost) : null;
     case "import": return typeof m["uris"] === "string" ? (m as SidebarToHost) : null;
     case "openProject": return typeof m["id"] === "string" ? (m as SidebarToHost) : null;
+    case "chooseLibrary": return id(m["id"]) ? (m as SidebarToHost) : null;
     case "projectCommand":
       return typeof m["id"] === "string" && isProjectCommand(m["command"] as string) && (m["folder"] === undefined || typeof m["folder"] === "string") ? (m as SidebarToHost) : null;
     case "projectAction": return PROJECT_ACTIONS.includes(m["action"] as string) ? (m as SidebarToHost) : null;

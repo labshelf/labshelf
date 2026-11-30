@@ -8,6 +8,7 @@ import type { ShareHost } from "../../../share/index.js";
 import { countLibraryTags } from "../../listModel.js";
 import { deriveLibraryTree, type TreePaper, type SidebarProject } from "../../folderModel.js";
 import { createTagQuery } from "../../store/index.js";
+import type { SidebarLibraryChoice } from "../../sidebarMessages.js";
 import {
   runTreeRow, onOpenProjectClick, onOpenProjectMenu, ALL_PROJECT_OFFERS, createProjectFolderKey, type ProjectOffers, type SidebarProjectActions,
 } from "./sidebarProjects.js";
@@ -147,13 +148,18 @@ export interface LibrarySidebarOptions {
   dropTarget?: (row: HTMLElement, path: string) => void;
   /** Absent → no sharing controls. The sidebar shows the ones the host offers. */
   sharing?: ShareHost;
+  /** Runs when the user picks a choice offered by `setNoLibrary`. */
+  chooseLibrary?(id: string): void;
 }
 
 /** A paper as the sidebar needs it; `folder` is its tree path (`papers` for the root). */
 export interface SidebarPaper { record: TreePaper; folder: string }
 
 export interface LibrarySidebar {
+  /** Shows the library; also ends the no-library state. */
   setLibrary(folders: readonly FolderTreeNode[], papers: readonly SidebarPaper[]): void;
+  /** Shows each section's body as a message with one button per choice, while the host has no library; null restores the normal content. */
+  setNoLibrary(choices: readonly SidebarLibraryChoice[] | null): void;
   /** Marks the folder the list shows and expands the folders above it. */
   setCurrent(folder: string): void;
   /** Marks the tag row whose search is `query`; any other text clears the mark. */
@@ -193,6 +199,8 @@ function activate(t: SidebarState, r: HTMLElement): void {
 function onClick(e: MouseEvent, t: SidebarState): void {
   const target = e.target as HTMLElement;
   if (isTreeInput(target)) return;
+  const choice = target.closest<HTMLElement>("[data-choice]")?.dataset["choice"];
+  if (choice !== undefined) { t.chooseLibrary?.(choice); return; }
   if (onOpenProjectClick(e, t, () => render(t))) return;
   const action = target.closest<HTMLElement>("[data-tree]")?.dataset["tree"];
   if (action === "space-new") { t.spaces?.newSpace(); return; }
@@ -239,11 +247,12 @@ export function mountLibrarySidebar(slot: HTMLElement, o: LibrarySidebarOptions)
   const t: SidebarState = {
     el: slot, actions: o.actions, expanded: new Set(o.expanded), saveExpanded: o.saveExpanded, dropTarget: o.dropTarget, sharing: o.sharing,
     collapsed: new Set(o.collapsed), saveCollapsed: o.saveCollapsed, spaces: o.spaces, spaceList: [], projects: o.projects, projectList: [], offers: ALL_PROJECT_OFFERS, openProject: null, treeOpen: new Map(), treeInput: null,
-    focused: null, current: PAPERS_DIR, target: PAPERS_DIR, tree: null, tags: [], query: "",
+    focused: null, current: PAPERS_DIR, target: PAPERS_DIR, tree: null, tags: [], query: "", noLibrary: null, chooseLibrary: o.chooseLibrary,
   };
   bindSidebar(slot, o, t);
   return {
-    setLibrary: (folders, papers) => { t.tree = deriveLibraryTree({ folders, papers }); t.tags = countLibraryTags(papers.map((p) => p.record)); render(t); },
+    setNoLibrary: (choices) => { t.noLibrary = choices; render(t); },
+    setLibrary: (folders, papers) => { t.noLibrary = null; t.tree = deriveLibraryTree({ folders, papers }); t.tags = countLibraryTags(papers.map((p) => p.record)); render(t); },
     setQuery: (query) => { t.query = query; render(t); },
     setSpaces: (rows) => { t.spaceList = rows; render(t); },
     setProjects: (projects) => { t.projectList = projects; render(t); },
