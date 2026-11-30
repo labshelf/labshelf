@@ -49,18 +49,18 @@ describe("equation tool toolbar button", () => {
     document.body.innerHTML = `<div id="pdf-shell"><div id="toolbar"></div></div>`;
     const noop = () => undefined;
     const actions = {
-      toggleSidebar: noop, previousPage: jest.fn(), nextPage: jest.fn(), toggleDetails: jest.fn(), selectTool: jest.fn(), selectColor: jest.fn(),
+      toggleSidebar: noop, toggleNavigation: noop, previousPage: jest.fn(), nextPage: jest.fn(), toggleDetails: jest.fn(), selectTool: jest.fn(), selectColor: jest.fn(),
       openFind: noop, toggleBoxTool: noop, toggleEquationTool: jest.fn(), openAppearance: noop, openCheatsheet: noop,
     } as unknown as ToolbarActions & { toggleEquationTool: jest.Mock };
     const toolbar = new Toolbar(document.createElement("div"), false, true, actions);
-    const button = document.querySelector<HTMLButtonElement>('#toolbar button[title^="Extract equation"]');
+    const button = document.querySelector<HTMLButtonElement>('#toolbar button[aria-label^="Extract equation"]');
     return { toolbar, actions, button };
   }
 
   it("2.2b shows an Extract equation button that names the shortcut", () => {
     const { button } = setup();
     expect(button).not.toBeNull();
-    expect(button!.title).toContain("Ctrl+Alt+E");
+    expect(button!.getAttribute("aria-label")).toContain("Ctrl+Alt+E");
   });
 
   it("2.2b toggles the mode when the button is clicked", () => {

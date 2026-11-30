@@ -65,9 +65,9 @@ describe('normalizeReadingPosition', () => {
     it('requires a boolean open and a valid tab', () => {
       const valid = normalizeReadingPosition({
         page: 1, scaleValue: '1', updatedAt: '2024-01-01T00:00:00.000Z',
-        sidebar: { open: true, tab: 'outline' },
+        sidebar: { open: true, tab: 'notes' },
       });
-      expect(valid?.sidebar).toEqual({ open: true, tab: 'outline' });
+      expect(valid?.sidebar).toEqual({ open: true, tab: 'notes' });
 
       const badOpen = normalizeReadingPosition({
         page: 1, scaleValue: '1', updatedAt: '2024-01-01T00:00:00.000Z',
@@ -86,6 +86,16 @@ describe('normalizeReadingPosition', () => {
         sidebar: 'nope',
       });
       expect(notAnObject?.sidebar).toBeUndefined();
+    });
+
+    it('opens a state saved on the retired outline or thumbnails tab on the annotations', () => {
+      for (const tab of ['outline', 'thumbnails']) {
+        const out = normalizeReadingPosition({
+          page: 1, scaleValue: '1', updatedAt: '2024-01-01T00:00:00.000Z',
+          sidebar: { open: true, tab, width: 300 },
+        });
+        expect(out?.sidebar).toEqual({ open: true, tab: 'annotations', width: 300 });
+      }
     });
 
     it('clamps width to [MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH]', () => {

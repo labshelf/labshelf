@@ -7,24 +7,31 @@ import { TabList } from "../../../src/reader/dom/elements";
 function setupToolbar() {
   document.body.innerHTML = `<div id="pdf-shell"><div id="toolbar"></div></div>`;
   const noop = () => undefined;
-  const actions: ToolbarActions = { toggleSidebar: noop, previousPage: jest.fn(), nextPage: jest.fn(), toggleDetails: jest.fn(), selectTool: jest.fn(), selectColor: jest.fn(), openFind: noop, toggleBoxTool: noop, toggleEquationTool: noop, openAppearance: noop, openCheatsheet: noop };
+  const actions: ToolbarActions = { toggleSidebar: noop, toggleNavigation: noop, previousPage: jest.fn(), nextPage: jest.fn(), toggleDetails: jest.fn(), selectTool: jest.fn(), selectColor: jest.fn(), openFind: noop, toggleBoxTool: noop, toggleEquationTool: noop, openAppearance: noop, openCheatsheet: noop };
   const toolbar = new Toolbar(document.createElement("div"), false, true, actions);
   return { toolbar, actions, root: document.getElementById("toolbar")! };
 }
 
 describe("Toolbar", () => {
-  it("groups page navigation, annotation tools and panel controls without a title", () => {
+  it("groups page navigation, annotation tools and panel controls without a title (names in aria-label: the hover card replaces the native title)", () => {
     const { root } = setupToolbar();
-    const titles = [...root.querySelectorAll("button")].filter((b) => !b.closest("[hidden]")).map((b) => b.title);
+    const titles = [...root.querySelectorAll("button")].filter((b) => !b.closest("[hidden]")).map((b) => b.getAttribute("aria-label"));
     expect(root.querySelector(".rd-toolbar-title")).toBeNull();
     expect(titles).toEqual([
-      "Toggle sidebar (F4)", "Previous page", "Next page", "Highlight", "Underline", "Add note", "Text box (Ctrl+Alt+B)", "Extract equation (Ctrl+Alt+E)", "Find (Ctrl+F)", "Appearance", "Keyboard shortcuts (?)", "Toggle LabShelf Details",
+      "Annotations and notes (F4)", "Outline and pages (Ctrl+Alt+O)", "Previous page", "Next page", "Highlight", "Underline", "Add note", "Text box (Ctrl+Alt+B)", "Extract equation (Ctrl+Alt+E)", "Find (Ctrl+F)", "Appearance", "Keyboard shortcuts (?)", "Toggle LabShelf Details",
     ]);
+  });
+  it("opens the outline and pages under the navigation button", () => {
+    const { actions, root } = setupToolbar();
+    const toggle = jest.spyOn(actions, "toggleNavigation");
+    const button = root.querySelector<HTMLButtonElement>('[aria-label="Outline and pages (Ctrl+Alt+O)"]')!;
+    button.click();
+    expect(toggle).toHaveBeenCalledWith(button);
   });
   it("navigates pages and disables the arrows at document boundaries", () => {
     const { toolbar, actions, root } = setupToolbar();
-    const previous = root.querySelector<HTMLButtonElement>('[title="Previous page"]')!;
-    const next = root.querySelector<HTMLButtonElement>('[title="Next page"]')!;
+    const previous = root.querySelector<HTMLButtonElement>('[aria-label="Previous page"]')!;
+    const next = root.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!;
     toolbar.setPageState(1, 3);
     expect(previous.disabled).toBe(true);
     next.click();
@@ -39,12 +46,12 @@ describe("Toolbar", () => {
 
   it("dispatches annotation tools and details, and reflects their state", () => {
     const { toolbar, actions, root } = setupToolbar();
-    const underline = root.querySelector<HTMLButtonElement>('[title="Underline"]')!;
+    const underline = root.querySelector<HTMLButtonElement>('[aria-label="Underline"]')!;
     underline.click();
     expect(actions.selectTool).toHaveBeenCalledWith("underline");
     toolbar.setSelectionTool("underline");
     expect(underline.getAttribute("aria-pressed")).toBe("true");
-    const details = root.querySelector<HTMLButtonElement>('[title="Toggle LabShelf Details"]')!;
+    const details = root.querySelector<HTMLButtonElement>('[aria-label="Toggle LabShelf Details"]')!;
     details.click();
     expect(actions.toggleDetails).toHaveBeenCalledTimes(1);
     const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });

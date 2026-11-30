@@ -2,7 +2,8 @@
  * Defines the per-paper reading position persisted in the sidecar and normalizes anything read from disk or received from the webview.
  */
 
-export type SidebarTab = "thumbnails" | "outline" | "annotations" | "notes";
+/** The sidebar holds what the reader wrote about the paper; the outline and the page thumbnails live in the toolbar's navigation popover. */
+export type SidebarTab = "annotations" | "notes";
 
 export interface SidebarState {
   open: boolean;
@@ -24,7 +25,9 @@ export interface ReadingState {
 }
 
 const SCALE_PRESETS = new Set(["page-width", "page-fit", "page-actual", "auto"]);
-const SIDEBAR_TABS = new Set<SidebarTab>(["thumbnails", "outline", "annotations", "notes"]);
+const SIDEBAR_TABS = new Set<SidebarTab>(["annotations", "notes"]);
+/** Tabs a reading state saved before the outline and thumbnails left the sidebar may still name; they open the annotations. */
+const RETIRED_SIDEBAR_TABS = new Set(["thumbnails", "outline"]);
 export const MIN_SIDEBAR_WIDTH = 160;
 /** A sanity bound for a stored width; the real limit is the window, where a sidebar that leaves too little paper hides it. */
 export const MAX_SIDEBAR_WIDTH = 4096;
@@ -41,8 +44,10 @@ function normalizeScaleValue(v: unknown): string | null {
 function normalizeSidebar(v: unknown): SidebarState | undefined {
   if (typeof v !== "object" || v === null) { return undefined; }
   const o = v as Record<string, unknown>;
-  if (typeof o["open"] !== "boolean" || !SIDEBAR_TABS.has(o["tab"] as SidebarTab)) { return undefined; }
-  const out: SidebarState = { open: o["open"], tab: o["tab"] as SidebarTab };
+  if (typeof o["open"] !== "boolean") { return undefined; }
+  const tab = RETIRED_SIDEBAR_TABS.has(o["tab"] as string) ? "annotations" : o["tab"];
+  if (!SIDEBAR_TABS.has(tab as SidebarTab)) { return undefined; }
+  const out: SidebarState = { open: o["open"], tab: tab as SidebarTab };
   if (finite(o["width"])) {
     out.width = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(o["width"])));
   }

@@ -8,7 +8,7 @@ import type { HelperHost, HelperProgress, OnHelperProgress, HelperState, ILatexH
 import { mountHelperSetupCard, type HelperSetupDeps } from "../../src/helper/setup";
 
 const ready = (tex: TexToolchain, host: HelperHost = "helper"): HelperState => ({ state: "ready", helperVersion: "1.2.0", tex, host });
-const ASSETS = "https://github.com/labshelf/labshelf/releases/latest/download/";
+const ASSETS = "https://github.com/labshelf/releases/releases/latest/download/";
 
 interface FakeHelper extends ILatexHelper {
   connect: jest.Mock<Promise<HelperState>, []>;

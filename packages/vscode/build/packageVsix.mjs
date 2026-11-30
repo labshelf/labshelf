@@ -5,12 +5,14 @@ import { execFileSync } from "node:child_process";
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stage = join(pkgRoot, ".vsix-stage");
 const RUNTIME_DIRS = ["out", "dist", "media", "syntaxes", "language-configuration"];
+// The Marketplace page and licence: README and CHANGELOG from this package, LICENSE from the repository root.
+const PAGE_FILES = [join(pkgRoot, "README.md"), join(pkgRoot, "CHANGELOG.md"), join(pkgRoot, "..", "..", "LICENSE")];
 // vsce target → the npm --os/--cpu/--libc flags that pick that platform's native binaries (@napi-rs/canvas).
 const TARGETS = {
   "linux-arm64": ["--os=linux", "--cpu=arm64", "--libc=glibc"],
@@ -59,10 +61,11 @@ async function main() {
     for (const dir of RUNTIME_DIRS) {
       if (existsSync(join(pkgRoot, dir))) await cp(join(pkgRoot, dir), join(stage, dir), { recursive: true });
     }
+    for (const file of PAGE_FILES) await cp(file, join(stage, basename(file)));
     await writeManifest();
     await writeFile(join(stage, ".vscodeignore"), "**/*.map\n**/*.d.ts\n");
     run("npm", ["install", "--omit=dev", "--no-package-lock", "--ignore-scripts", ...TARGETS[target]], stage);
-    run("npx", ["--yes", "@vscode/vsce", "package", "--target", target, "--allow-missing-repository", "--skip-license", "-o", outFile], stage);
+    run("npx", ["--yes", "@vscode/vsce", "package", "--target", target, "-o", outFile], stage);
   } finally {
     await rm(stage, { recursive: true, force: true });
   }

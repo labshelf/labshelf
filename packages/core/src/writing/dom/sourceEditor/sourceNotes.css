@@ -24,6 +24,7 @@
 .ls-source-notes.is-full .ls-source-notes-resizer { display: none; }
 
 /* The head takes the editor's own background, as the code's toolbar and the PDF's header beside it. */
+.ls-source-notes-head[hidden] { display: none; }
 .ls-source-notes-head { background: var(--ls-bg); display: flex; align-items: center; gap: var(--ls-space-2); flex-shrink: 0; padding: var(--ls-space-2) var(--ls-space-3) var(--ls-space-2) var(--ls-space-5); border-bottom: 1px solid var(--ls-reader-border); }
 .ls-source-notes-title { flex: 1; min-width: 0; font-size: var(--ls-text-sm); font-weight: 600; }
 /* The sticky file headers take the panel's fill, so the list scrolls under them in the same tone. */
