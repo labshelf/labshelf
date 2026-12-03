@@ -1,7 +1,7 @@
 // Builds the visible controls of the rich Markdown editor in place of a toolbar: the Insert panel and the block choices (the bubble is qmdBubble.ts).
 import { TextSelection, type Command } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { type MenuItem, type SectionPanel, type SectionPanelItem, type SectionPanelSection } from "../../ui/dom/index.js";
+import { type SectionPanel, type SectionPanelItem, type SectionPanelSection } from "../../ui/dom/index.js";
 import type { IconName } from "../../ui/icons/index.js";
 import { CELL_LANGUAGES, cellLanguageLabel, type CellLanguage } from "../compute/index.js";
 import { qmdSchema } from "../editor/index.js";
@@ -71,19 +71,4 @@ function insertText(view: EditorView): void {
     view.dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)).scrollIntoView());
   }
   view.focus();
-}
-
-/**
- * The block choices of the empty note (plan D13): Cell (<language>), Equation and Diagram; its paragraph already takes text. Each choice first calls `place`, which puts the
- * selection where the block goes, then inserts there as the Insert panel does.
- */
-export function blockChoiceItems(view: EditorView, language: CellLanguage, place: () => void): MenuItem[] {
-  const choose = (insert: () => void) => () => { if (view.isDestroyed) return; place(); insert(); };
-  const command = (run: Command) => choose(() => { runCommand(view, run); view.focus(); });
-  const cell = (lang: CellLanguage): MenuItem => ({ label: `Cell (${cellLanguageLabel(lang)})`, icon: "code", onSelect: command(insertCodeCell(lang)) });
-  return [
-    cell(language),
-    { label: "Equation", icon: QMD_ACTIONS.displayMath.icon, onSelect: command(QMD_ACTIONS.displayMath.command) },
-    { label: "Figure", icon: QMD_ACTIONS.figure.icon, onSelect: command(QMD_ACTIONS.figure.command) },
-  ];
 }

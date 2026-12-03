@@ -59,7 +59,10 @@
 
 /* Placeholder on the first empty block, drawn from its data attribute. */
 .qmd-editor-placeholder { position: relative; }
-.qmd-editor-placeholder::before { content: attr(data-placeholder); position: absolute; left: 0; top: 0; color: var(--ls-desc); pointer-events: none; }
+.qmd-editor-placeholder::before { content: attr(data-placeholder); position: absolute; left: 0; top: 0; color: var(--ls-desc); opacity: .75; pointer-events: none; }
+/* The default empty note's hint: a smaller, quieter line under the placeholder. */
+.qmd-editor-placeholder[data-placeholder-hint] { margin-bottom: 2.4em; }
+.qmd-editor-placeholder[data-placeholder-hint]::after { content: attr(data-placeholder-hint); position: absolute; left: 0; top: calc(100% + var(--ls-space-2)); color: var(--ls-desc); opacity: .55; font-size: var(--ls-text-sm); line-height: 1.5; pointer-events: none; }
 
 /* Remote collaborators' cursors and selections. */
 .qmd-editor-cursor { position: relative; margin: 0 calc(-1 * var(--ls-editor-cursor-width) / 2); border-left: var(--ls-editor-cursor-width) solid var(--ls-link); pointer-events: none; word-break: normal; }
