@@ -2,7 +2,8 @@
 import { renderElement, renderIcon, renderSettingsSection } from "../../ui/dom/index.js";
 import { SETTINGS_CATEGORIES, SETTINGS_ITEMS, type SettingsCategory, type SettingsCategoryId } from "../catalog.js";
 import type { SettingsTabPort, SettingsTabState } from "../settingsTab.js";
-import { isProvided, renderRow, type RowView, type SettingsPanelMount } from "./settingsRows.js";
+import { isProvided, renderRow, type RowContext, type RowView, type SettingsPanelMount } from "./settingsRows.js";
+import { renderPreviewBadge, renderPreviewNote } from "./settingsText.js";
 
 export type { SettingsPanelMount } from "./settingsRows.js";
 
@@ -26,15 +27,37 @@ function layoutKey(state: SettingsTabState, panels: Readonly<Record<string, Sett
   return SETTINGS_ITEMS.filter((item) => isProvided(item, state, panels)).map((item) => item.id).join("|");
 }
 
-/** The groups of a category, each a heading over its rows; a group of panels only is left bare, since panels bring their own headings. */
+const isPanel = (row: RowView): boolean => row.item.type === "panel" || row.item.type === "mockPanel";
+
+/** One card of rows under the group's title; a card whose rows are all previews says so once at its top, beside the title. */
+function renderRowCard(title: string, members: RowView[]): HTMLElement {
+  const previews = members.filter((row) => row.item.mock).length;
+  const all = previews === members.length;
+  const note = previews > 0 ? renderPreviewNote(all) : null;
+  const section = renderSettingsSection({ title }, ...(note ? [note] : []), ...members.map((row) => row.element));
+  if (all) { section.classList.add("is-preview"); section.querySelector("h2")?.append(renderPreviewBadge()); }
+  section.dataset["group"] = title;
+  return section;
+}
+
+/**
+ * The groups of a category, each a card with a heading over its rows. Panels bring their own cards and headings, so they stand on their own
+ * and the rows around them form cards of the group's title.
+ */
 function renderGroups(rows: RowView[]): HTMLElement[] {
   const groups = new Map<string, RowView[]>();
   for (const row of rows) groups.set(row.item.group, [...(groups.get(row.item.group) ?? []), row]);
-  return [...groups.entries()].map(([title, members]) => {
-    if (members.every((row) => row.item.type === "panel")) return renderElement("div", { class: "setting-panels", "data-group": title }, ...members.map((row) => row.element));
-    const section = renderSettingsSection({ title }, ...members.map((row) => row.element));
-    section.dataset["group"] = title;
-    return section;
+  return [...groups.entries()].flatMap(([title, members]) => {
+    const parts: HTMLElement[] = [];
+    let run: RowView[] = [];
+    const flush = (): void => { if (run.length > 0) parts.push(renderRowCard(title, run)); run = []; };
+    for (const row of members) {
+      if (!isPanel(row)) { run.push(row); continue; }
+      flush();
+      parts.push(renderElement("div", { class: "setting-panels", "data-group": title }, row.element));
+    }
+    flush();
+    return parts;
   });
 }
 
@@ -47,10 +70,10 @@ function renderTab(category: SettingsCategory): HTMLButtonElement {
   return tab;
 }
 
-function buildCategories(port: SettingsTabPort, state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>): CategoryView[] {
+function buildCategories(context: RowContext, state: SettingsTabState): CategoryView[] {
   return SETTINGS_CATEGORIES.flatMap((category) => {
-    const rows = SETTINGS_ITEMS.filter((item) => item.category === category.id && isProvided(item, state, panels))
-      .flatMap((item) => renderRow(port, item, panels) ?? []);
+    const rows = SETTINGS_ITEMS.filter((item) => item.category === category.id && isProvided(item, state, context.panels))
+      .flatMap((item) => renderRow(context, item) ?? []);
     if (rows.length === 0) return [];
     const element = renderElement("section", {
       class: "st-category", id: `settings-panel-${category.id}`, role: "tabpanel", "aria-labelledby": `settings-tab-${category.id}`,
@@ -174,17 +197,22 @@ export function mountSettingsTabView(root: HTMLElement, port: SettingsTabPort, o
     shell.main.scrollTop = 0;
   };
   const disposeRows = (): void => { for (const view of categories) for (const row of view.rows) row.dispose(); };
+  let lastState: SettingsTabState | undefined;
+  const showRows = (): void => { if (lastState) for (const view of categories) for (const row of view.rows) row.show(lastState); };
+  // Previews keep their values here for the life of the view; nothing reaches the port.
+  const context: RowContext = { port, panels, mocks: new Map(), refresh: showRows };
   const show = (state: SettingsTabState): void => {
+    lastState = state;
     const layout = layoutKey(state, panels);
     if (layout !== shownLayout) {
       shownLayout = layout;
       disposeRows();
-      categories = buildCategories(port, state, panels);
+      categories = buildCategories(context, state);
       for (const view of categories) view.tab.addEventListener("click", () => showCategory(view.category.id));
       shell.nav.replaceChildren(...categories.map((view) => view.tab));
       shell.content.replaceChildren(...categories.map((view) => view.element));
     }
-    for (const view of categories) for (const row of view.rows) row.show(state);
+    showRows();
     if (state.focus && state.focus.seq !== lastFocus) { lastFocus = state.focus.seq; showCategory(state.focus.category); return; }
     render();
   };

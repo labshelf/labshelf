@@ -29,6 +29,9 @@ const ACTION_COMMANDS: Readonly<Record<string, string>> = {
   "browser.connect": "labshelf.connectBrowser",
   "browser.buildLatex": "labshelf.buildLatexForBrowser",
   "editor.openSettings": "labshelf.openSettings",
+  "library.resolveMissingMetadata": "labshelf.resolveMissingMetadata",
+  "library.resolveConflicts": "labshelf.resolveConflicts",
+  "library.export": "labshelf.exportLibrary",
 };
 
 /** The path settings whose program the desktop can look for. */

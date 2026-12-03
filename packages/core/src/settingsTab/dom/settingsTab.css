@@ -1,6 +1,6 @@
 /*
  * The Settings view's frame: a side column (brand, title, search, categories) beside the shown category, and the controls only the
- * catalog uses (choices, chips, paths, keys, status lines). Rows, sections, switches, inputs and buttons come from settings.css, so the
+ * catalog uses (choices, chips, swatches, paths, keys, status lines, the Preview marks). Rows, sections, switches, inputs and buttons come from settings.css, so the
  * catalog's settings, the Account category and the browser's own cards read alike. Requires tokens.css, base.css and settings.css.
  */
 .settings-app {
@@ -36,39 +36,78 @@
 .st-tab:hover { background: var(--st-hover); color: var(--ls-fg); }
 .st-tab[aria-selected="true"] { background: var(--st-selected); color: var(--ls-fg); font-weight: 500; }
 
-/* ── Main column ─────────────────────────────────────────────────── */
+/* ── Main column: the category's heading over its cards ──────────── */
 .st-main { min-height: 0; overflow-y: auto; padding: var(--ls-space-9) var(--ls-space-9) calc(var(--ls-space-9) * 2); }
-.st-content, .st-empty { max-width: 680px; margin: 0 auto; }
+.st-content, .st-empty { max-width: 720px; margin: 0 auto; }
 .st-empty { padding: var(--ls-space-9) 0; color: var(--ls-desc); text-align: center; }
 .st-category + .st-category { margin-top: calc(var(--ls-space-9) * 1.5); }
 .st-category-head { margin-bottom: var(--ls-space-8); }
 .st-category-head h2 { margin: 0; font: 600 var(--ls-text-3xl) / 1.2 var(--ls-serif); letter-spacing: -.01em; }
-.st-category-desc { margin: var(--ls-space-2) 0 0; color: var(--ls-desc); font-size: var(--ls-text-md); }
+.st-category-desc { margin: var(--ls-space-3) 0 0; color: var(--ls-desc); font-size: var(--ls-text-lg); }
 .is-searching .st-category-head { margin-bottom: var(--ls-space-5); }
 .is-searching .st-category-head h2 { font-size: var(--ls-text-xl); }
 .is-searching .st-category-desc { display: none; }
-.setting-panels > .setting-panel + .setting-panel { margin-top: var(--ls-space-9); }
+.st-category > .settings-section, .st-category > .setting-panels { margin-top: var(--ls-space-7); }
+.st-category > .st-category-head + * { margin-top: 0; }
+.setting-panels > .setting-panel + .setting-panel, .setting-panel > .settings-section + .settings-section { margin-top: var(--ls-space-7); }
 
-/* Rows the catalog adds to settings.css: Reset beside the label, a dependent row tucked under its switch, the hint that says which. */
-.setting-reset { width: 20px; height: 20px; padding: 0; opacity: .5; }
-.setting-reset:hover, .setting-reset:focus-visible { opacity: 1; }
-.setting-reset svg { width: 13px; height: 13px; }
-.setting.setting-child { margin-left: var(--ls-space-8); padding-top: 0; border-top: 0; }
-.setting.is-off .setting-head, .setting.is-off .setting-desc, .setting.is-off .setting-control { opacity: .45; }
-.setting-off-hint { margin-top: var(--ls-space-2); color: var(--ls-desc); font-size: var(--ls-text-sm); }
+/* Reset, in words, beside the label of a changed setting. */
+.setting-reset {
+  display: inline-flex; align-items: center; gap: var(--ls-space-1); height: 20px; padding: 0 var(--ls-space-3); border: 0; border-radius: var(--ls-radius);
+  background: none; color: var(--ls-link, var(--ls-focus)); font: inherit; font-size: var(--ls-text-sm); cursor: pointer;
+}
+.setting-reset:hover { background: var(--st-hover); }
+.setting-reset svg { width: 12px; height: 12px; }
+
+/* A setting that acts only while a switch above it is on: tucked under it with an elbow, readable while off, with a line that says which. */
+.setting.setting-child { position: relative; padding-left: var(--ls-space-8); border-top-style: dashed; }
+.setting.setting-child::before {
+  content: ""; position: absolute; left: var(--ls-space-4); top: 0; width: 9px; height: calc(var(--ls-space-6) + 10px);
+  border-left: 1px solid var(--ls-border); border-bottom: 1px solid var(--ls-border); border-bottom-left-radius: var(--ls-radius);
+}
+.setting.is-off .setting-label, .setting.is-off .setting-desc { opacity: .62; }
+.setting-off-hint { display: flex; align-items: center; gap: var(--ls-space-2); margin-top: var(--ls-space-3); color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.setting-off-hint svg { flex: none; width: 12px; height: 12px; }
+
+/* ── Previews: settings that do not work yet, marked in words ────── */
+.st-preview-badge {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 var(--ls-space-3); border: 1px solid var(--ls-warning-border); border-radius: var(--ls-radius-pill);
+  background: var(--ls-warning-bg); color: var(--ls-fg); font: 600 var(--ls-text-xs) / 1 var(--ls-font); letter-spacing: .04em; text-transform: uppercase; cursor: help;
+}
+.settings-section.is-preview { border-style: dashed; }
+/* A card that is all previews says so once, at its heading. */
+.settings-section.is-preview .setting .st-preview-badge { display: none; }
+.st-preview-note {
+  display: flex; align-items: flex-start; gap: var(--ls-space-3); margin: 0 0 var(--ls-space-4); padding: var(--ls-space-3) var(--ls-space-5);
+  border-radius: var(--ls-radius); background: color-mix(in srgb, var(--ls-warning) 10%, transparent); color: var(--ls-fg); font-size: var(--ls-text-md); line-height: 1.45;
+}
+.settings-section > .st-preview-note { margin-top: 0; }
+.st-preview-note svg { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--ls-warning); }
+.st-heading-aside { margin-left: auto; font-weight: 400; }
+.st-size { color: var(--ls-desc); font-size: var(--ls-text-md); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-tag {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 var(--ls-space-3); border-radius: var(--ls-radius-pill); background: var(--st-selected);
+  color: var(--ls-fg); font-size: var(--ls-text-sm);
+}
+.st-tag[data-tag="managed"] { background: color-mix(in srgb, var(--ls-focus) 22%, transparent); }
+.st-tag[data-tag="not-found"] { background: none; box-shadow: inset 0 0 0 1px var(--ls-border); color: var(--ls-desc); }
+.settings-app .st-btn-danger { color: var(--ls-error); }
 
 /* ── Controls the catalog adds ───────────────────────────────────── */
-.st-input-wrap, .st-pick, .st-path { display: flex; flex-direction: column; gap: var(--ls-space-2); min-width: 0; }
-.st-pick { align-items: flex-end; }
+.st-input-wrap, .st-path { display: flex; flex-direction: column; gap: var(--ls-space-2); min-width: 0; }
+.setting-inline .st-input-wrap { align-items: flex-end; }
 .st-input-line { display: flex; align-items: center; gap: var(--ls-space-3); min-width: 0; }
 .setting-stacked .st-input-wrap, .setting-stacked .st-path { flex: 1 1 auto; }
 .setting-stacked .st-input-line > .ls-input, .st-path-well { flex: 1 1 auto; min-width: 0; }
 .settings-app .st-input-path, .settings-app .st-input-list { font-family: var(--ls-mono); font-size: var(--ls-text-sm); }
 .settings-app .st-input-number { width: 88px; text-align: right; }
-.settings-app .st-select { width: 220px; }
-.st-unit { color: var(--ls-desc); font-size: var(--ls-text-md); }
+.settings-app .st-input-text { width: 240px; }
+.settings-app .st-select { width: 200px; }
+.st-unit { min-width: 2.5em; color: var(--ls-desc); font-size: var(--ls-text-md); }
 .st-error { margin: 0; color: var(--ls-error); font-size: var(--ls-text-md); }
-.st-option-note { max-width: 260px; color: var(--ls-desc); font-size: var(--ls-text-sm); text-align: right; }
+/* What the chosen option does, or an example of the value: under the description, at the left like the rest of the text. */
+.st-option-note { margin-top: var(--ls-space-3); color: var(--ls-fg); font-size: var(--ls-text-md); opacity: .8; overflow-wrap: anywhere; }
+.st-option-note:empty { display: none; }
 .settings-app .st-path-well {
   display: flex; align-items: center; box-sizing: border-box; height: var(--set-control-h); padding: 0 var(--ls-space-4); border: 1px solid var(--ls-border-soft);
   border-radius: var(--ls-radius); background: none; font-size: var(--ls-text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -78,31 +117,43 @@
 .st-segmented { display: inline-flex; box-sizing: border-box; height: var(--set-control-h); padding: 2px; border: 1px solid var(--ls-input-border); border-radius: var(--ls-radius); background: var(--ls-input-bg); }
 .st-segmented button {
   padding: 0 var(--ls-space-5); border: 0; border-radius: calc(var(--ls-radius) - 2px); background: none; color: var(--ls-desc);
-  font: inherit; font-size: var(--ls-text-md); cursor: pointer; transition: background var(--ls-fast, .12s), color var(--ls-fast, .12s);
+  font: inherit; font-size: var(--ls-text-md); white-space: nowrap; cursor: pointer; transition: background var(--ls-fast, .12s), color var(--ls-fast, .12s);
 }
 .st-segmented button:hover:not(:disabled) { color: var(--ls-fg); background: var(--st-hover); }
-.st-segmented button[aria-checked="true"] { background: var(--st-selected); color: var(--ls-fg); font-weight: 500; }
+.st-segmented button[aria-checked="true"] { background: var(--ls-button-bg); color: var(--ls-button-fg, #fff); font-weight: 500; }
+.st-segmented button:disabled { cursor: default; opacity: .6; }
 
 /* Toggles of a set, e.g. the list's columns: chosen ones are filled and carry a check. */
 .st-chips { display: flex; flex-wrap: wrap; gap: var(--ls-space-3); }
 .st-chip {
   display: inline-flex; align-items: center; gap: var(--ls-space-2); box-sizing: border-box; height: var(--set-control-h); padding: 0 var(--ls-space-5);
-  border: 1px solid var(--ls-input-border); border-radius: var(--ls-radius); background: var(--ls-input-bg); color: var(--ls-desc);
+  border: 1px solid var(--ls-input-border); border-radius: var(--ls-radius-pill); background: var(--ls-input-bg); color: var(--ls-desc);
   font: inherit; font-size: var(--ls-text-md); cursor: pointer; transition: background var(--ls-fast, .12s), color var(--ls-fast, .12s), border-color var(--ls-fast, .12s);
 }
 .st-chip svg { width: 13px; height: 13px; display: none; }
 .st-chip:hover:not(:disabled) { color: var(--ls-fg); border-color: var(--ls-desc); }
-.st-chip[aria-pressed="true"] { border-color: transparent; background: var(--st-selected); color: var(--ls-fg); font-weight: 500; }
+.st-chip[aria-pressed="true"] { border-color: color-mix(in srgb, var(--ls-focus) 60%, transparent); background: color-mix(in srgb, var(--ls-focus) 16%, transparent); color: var(--ls-fg); font-weight: 500; }
 .st-chip[aria-pressed="true"] svg { display: block; }
 .st-chip:disabled { opacity: .5; cursor: default; }
 
+/* Colour swatches: the chosen one has a ring and a check. */
+.st-swatches { display: flex; flex-wrap: wrap; gap: var(--ls-space-4); }
+.st-swatch {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid color-mix(in srgb, var(--ls-fg) 20%, transparent); border-radius: 50%;
+  background: var(--st-swatch); color: #fff; cursor: pointer;
+}
+.st-swatch svg { width: 13px; height: 13px; visibility: hidden; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .6)); }
+.st-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--set-card-bg), 0 0 0 4px var(--ls-fg); }
+.st-swatch[aria-checked="true"] svg { visibility: visible; }
+.st-swatch:disabled { opacity: .5; cursor: default; }
+
 /* A status line: the dot repeats what the words say. */
-.st-status { display: flex; align-items: center; gap: var(--ls-space-3); color: var(--ls-desc); font-size: var(--ls-text-sm); overflow-wrap: anywhere; }
-.st-status-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ls-desc); }
+.st-status { display: flex; align-items: center; gap: var(--ls-space-3); color: var(--ls-desc); font-size: var(--ls-text-md); overflow-wrap: anywhere; }
+.st-status-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ls-desc); }
 .st-status[data-tone="ok"] .st-status-dot { background: var(--ls-green); }
 .st-status[data-tone="error"] .st-status-dot { background: var(--ls-error); }
 .st-status[data-tone="error"] { color: var(--ls-error); }
-.setting-text > .st-status { margin-top: var(--ls-space-2); }
+.setting-text > .st-status { margin-top: var(--ls-space-3); }
 
 /* ── Narrow: the categories become a scrolling row over the page ──── */
 @media (max-width: 720px) {
@@ -111,9 +162,13 @@
   .st-title { margin-bottom: var(--ls-space-3); }
   .st-nav { flex-direction: row; overflow-x: auto; }
   .st-tab { width: auto; flex: none; }
-  .st-main { padding: var(--ls-space-7) var(--ls-space-6) var(--ls-space-9); }
-  .setting { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-3); }
-  .setting-control, .st-pick { justify-content: flex-start; align-items: flex-start; }
-  .st-option-note { text-align: left; }
-  .setting.setting-child { margin-left: var(--ls-space-5); }
+  .st-main { padding: var(--ls-space-7) var(--ls-space-5) var(--ls-space-9); }
+  .st-category-head { margin-bottom: var(--ls-space-7); }
+  .settings-section { --set-card-pad: var(--ls-space-6); }
+  .setting { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-4); }
+  .setting-control, .setting-control > .settings-actions { justify-content: flex-start; }
+  .setting-inline .st-input-wrap { align-items: flex-start; }
+  .settings-app .st-select, .settings-app .st-input-text { width: 100%; max-width: 320px; }
+  .setting.setting-child { padding-left: var(--ls-space-7); }
+  .setting.setting-child::before { left: var(--ls-space-2); }
 }

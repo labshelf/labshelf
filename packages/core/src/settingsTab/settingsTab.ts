@@ -1,6 +1,6 @@
 // Describes the Settings tab: what a host reports for the catalog's items, the port the view acts through, and the messages that carry the port across a webview.
 import type { MessageEnd } from "../libraryUi/protocol/index.js";
-import { isSettingsCategory, type SettingsCategoryId } from "./catalog.js";
+import { resolveSettingsCategory, type SettingsCategoryId } from "./catalog.js";
 
 export type SettingsTabValue = boolean | number | string | string[];
 
@@ -98,11 +98,11 @@ export function createSettingsTabClient(end: MessageEnd<SettingsTabToHost, HostT
   };
 }
 
-/** A focus ask that only the next state carries: a host bumps it each time it is asked to show a category. */
+/** A focus ask that only the next state carries: a host bumps it each time it is asked to show a category; an old category id lands on the one that holds its settings now. */
 export function createSettingsFocus(): { ask(category: unknown): void; current(): SettingsTabState["focus"] } {
   let focus: SettingsTabState["focus"];
   return {
-    ask(category) { if (isSettingsCategory(category)) focus = { category, seq: (focus?.seq ?? 0) + 1 }; },
+    ask(asked) { const category = resolveSettingsCategory(asked); if (category) focus = { category, seq: (focus?.seq ?? 0) + 1 }; },
     current: () => focus,
   };
 }
