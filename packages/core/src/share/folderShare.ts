@@ -105,6 +105,12 @@ export function describeSharedImport(summary: SharedImportOutcome, folderName: s
 export interface ShareNoticeText { message: string; detail: string }
 
 /** The notice of the share dialog of a folder. */
+/** The page that explains how sharing works: the relay in the Cloudflare account of whoever connects one, and the end-to-end encryption. */
+export const SHARING_GUIDE_URL = "https://labshelf.org/#s9";
+
+/** The share dialog's small print for a live share (a project or a Space). */
+export const LIVE_SHARE_FOOTNOTE = { text: "End-to-end encrypted through your Cloudflare relay.", learnMore: { label: "How sharing works", url: SHARING_GUIDE_URL } };
+
 export function describeShareRightsNotice(folder: { label: string; count: number }): ShareNoticeText {
   return {
     message: "You are responsible for having the right to share these papers.",
