@@ -32,6 +32,7 @@ import {
   nodePathOps,
   NodePdfOpener,
   exportWithPandoc,
+  createSharedPandocProvider,
   createNodeSidecarPort,
   createNodePaperNotesPort,
   createNodeReaderThemesPort,
@@ -133,6 +134,7 @@ export function createNodeAdapters(context: vscode.ExtensionContext): HostAdapte
       return resolveConflictCopy(copy, resolution, logger, createProjectWriteTracking(fs, () => root, logger));
     },
     convertDocument: exportWithPandoc,
+    pandoc: (logger) => createSharedPandocProvider({ env: process.env, platform: process.platform, homeDir: os.homedir(), logger, fetchImpl: fetch }),
     sharedLibraryConfig: nodeSharedLibraryConfig,
     reader: { locatePdfjs: findPdfjs, isMac: process.platform === "darwin" },
   };

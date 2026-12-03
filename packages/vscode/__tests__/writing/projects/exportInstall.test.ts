@@ -9,7 +9,14 @@ import { registerInstallCommand, type InstallServices } from "../../../src/writi
 import { exportProject } from "../../../src/writing/projects/exportInstall";
 import { commandHandler, fakeHost, fakeLogger, fakeProjects, readyEntry } from "../../support/writingFixtures";
 
-jest.mock("../../../src/command/index", () => ({ ...jest.requireActual("../../../src/command/index"), addTextLayersOfAdded: jest.fn() }));
+// TRAP: loading the real command module loads exportInstall, which imports this mock while its factory is still running, so a spread copy would miss runSafely; delegate on call instead.
+jest.mock("../../../src/command/index", () => {
+  const actual = (): typeof import("../../../src/command/index") => jest.requireActual("../../../src/command/index");
+  return {
+    runSafely: (...args: Parameters<ReturnType<typeof actual>["runSafely"]>) => actual().runSafely(...args),
+    addTextLayersOfAdded: jest.fn(),
+  };
+});
 
 describe("export project", () => {
   const pandoc = jest.fn(async (_request: unknown) => {});
@@ -140,6 +147,54 @@ describe("export project", () => {
       pandoc.mockRejectedValueOnce(new Error("Exporting to Word, Markdown or HTML needs pandoc."));
       await exportProject(deps, project(), "main.tex", "markdown");
       expect(window["showErrorMessage"]!.mock.calls[0]![0]).toContain("needs pandoc");
+    });
+
+    describe("pandoc setup", () => {
+      const setup = (found: string | undefined) => ({
+        resolve: jest.fn(async () => found),
+        offer: jest.fn(() => ({ version: "3.14", bytes: 43_712_865 })),
+        install: jest.fn(async () => "/tools/pandoc/3.14/bin/pandoc"),
+      });
+
+      it("converts with the pandoc it finds, without asking", async () => {
+        const pandocSetup = setup("/usr/bin/pandoc");
+        window["showSaveDialog"]!.mockResolvedValue(vscode.Uri.file("/out/paper.docx"));
+        await exportProject({ ...deps, pandoc: pandocSetup }, project(), "main.tex", "docx");
+        expect(window["showInformationMessage"]).not.toHaveBeenCalled();
+        expect(pandoc.mock.calls[0]![0]).toMatchObject({ executable: "/usr/bin/pandoc" });
+      });
+
+      it("offers the install with its size when pandoc is missing, then converts with the installed one", async () => {
+        const pandocSetup = setup(undefined);
+        window["showInformationMessage"]!.mockResolvedValueOnce("Install pandoc");
+        window["showSaveDialog"]!.mockResolvedValue(vscode.Uri.file("/out/paper.md"));
+        await exportProject({ ...deps, pandoc: pandocSetup }, project(), "main.tex", "markdown");
+        const [message, options, ...buttons] = window["showInformationMessage"]!.mock.calls[0]!;
+        expect(message).toContain("needs pandoc");
+        expect(options).toMatchObject({ modal: true, detail: expect.stringContaining("about 44 MB") });
+        expect(buttons).toEqual(["Install pandoc", "Open pandoc.org"]);
+        expect(pandocSetup.install).toHaveBeenCalledTimes(1);
+        expect(pandoc.mock.calls[0]![0]).toMatchObject({ executable: "/tools/pandoc/3.14/bin/pandoc" });
+      });
+
+      it("opens pandoc.org and exports nothing when the user picks the site", async () => {
+        const pandocSetup = setup(undefined);
+        window["showInformationMessage"]!.mockResolvedValueOnce("Open pandoc.org");
+        await exportProject({ ...deps, pandoc: pandocSetup }, project(), "main.tex", "html");
+        expect(env.openExternal.mock.calls[0]![0].toString()).toContain("pandoc.org");
+        expect(pandocSetup.install).not.toHaveBeenCalled();
+        expect(window["showSaveDialog"]).not.toHaveBeenCalled();
+        expect(pandoc).not.toHaveBeenCalled();
+      });
+
+      it("shows the install failure with a link to pandoc.org and exports nothing", async () => {
+        const pandocSetup = setup(undefined);
+        pandocSetup.install.mockRejectedValueOnce(new Error("Checksum mismatch"));
+        window["showInformationMessage"]!.mockResolvedValueOnce("Install pandoc");
+        await exportProject({ ...deps, pandoc: pandocSetup }, project(), "main.tex", "docx");
+        expect(window["showErrorMessage"]!.mock.calls[0]![0]).toContain("Checksum mismatch");
+        expect(pandoc).not.toHaveBeenCalled();
+      });
     });
 
     it("reports a document export as unavailable where no converter exists", async () => {

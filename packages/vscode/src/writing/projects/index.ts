@@ -9,7 +9,7 @@ export { createSignalsReader } from "./checklistSignals.js";
 export { registerAllProjects } from "./allProjects.js";
 export { deriveNestedSymbols } from "./outline.js";
 export type { BuildRootOf, PlatformWriting, ProjectHistoryRecorder, RegisterPlatformWriting } from "./platformPort.js";
-export { registerExportCommands, registerInstallCommand, type ConvertProject, type InstallServices } from "./exportInstall.js";
+export { registerExportCommands, registerInstallCommand, type ConvertProject, type InstallServices, type PandocSetup } from "./exportInstall.js";
 export {
   deriveBuildRootPath, findOwningProject, registerProjectNoteCommands, registerAddExistingFolder, registerBuildRootCommands,
   registerBuildRootStatusBar, registerProjectCommands, registerProjectItemCommands,

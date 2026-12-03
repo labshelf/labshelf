@@ -1,4 +1,4 @@
-// Runs the Node side of leaving a project: converts its main file with the pandoc on PATH, and clears the flat build files a root left in the project build folder.
+// Runs the Node side of leaving a project: converts its main file with pandoc (the one given, else the one on PATH), and clears the flat build files a root left in the project build folder.
 import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
@@ -21,11 +21,13 @@ export interface PandocRequest {
   main: string;
   target: DocumentExport;
   output: string;
+  /** The pandoc to run, such as the managed one; the one on PATH when absent. */
+  executable?: string;
 }
 
-/** @throws with PANDOC_MISSING_MESSAGE when pandoc is not on PATH, or with pandoc's error output when it fails */
+/** @throws with PANDOC_MISSING_MESSAGE when no executable is given and pandoc is not on PATH, or with pandoc's error output when it fails */
 export async function exportWithPandoc(request: PandocRequest): Promise<void> {
-  const pandoc = await findExecutable("pandoc");
+  const pandoc = request.executable ?? await findExecutable("pandoc");
   if (!pandoc) { throw new Error(PANDOC_MISSING_MESSAGE); }
   try {
     await run(pandoc, createPandocArgs(request.format, request.main, request.target, request.output), { cwd: request.folder });

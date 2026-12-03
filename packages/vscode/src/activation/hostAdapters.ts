@@ -6,7 +6,7 @@ import type {
 } from "@labshelf/core";
 import type { PdfjsLocator } from "../reader/index.js";
 import type { SharedLibraryConfig, UriOfPath } from "../library/index.js";
-import type { ConvertProject } from "../writing/index.js";
+import type { ConvertProject, PandocSetup } from "../writing/index.js";
 
 /** OCR (absent when the user turned it off) and the step that gives scans a text layer. */
 interface PdfTextServices {
@@ -51,6 +51,8 @@ export interface HostAdapters {
   resolveConflictCopy(copy: ConflictCopy, resolution: ConflictResolution, logger: ILogger, root: string): Promise<void>;
   /** Absent where documents cannot be converted (no pandoc on the web). */
   convertDocument?: ConvertProject;
+  /** Finds and installs the pandoc convertDocument runs, with the open library's logger; absent on the web. */
+  pandoc?: (logger: ILogger) => PandocSetup;
   sharedLibraryConfig: SharedLibraryConfig;
   reader: {
     locatePdfjs: PdfjsLocator;
