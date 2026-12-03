@@ -63,7 +63,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   });
   refreshLibraryViews = refreshViews;
 
-  registerSettingsTab(context, controller);
+  registerSettingsTab(context, controller, () => controller.currentServices()?.logger);
 
   registerPanelCommands({
     ...cells,
@@ -180,7 +180,7 @@ function registerServiceCommands(
   context: vscode.ExtensionContext, controller: LibraryRootController, requireServices: () => Promise<ActiveServices | null>, aiService: AiService | null,
 ): void {
   registerSyncGuideCommand(context, () => controller.currentServices()?.logger);
-  registerAccountCommand(context, () => controller.currentServices()?.logger);
+  registerAccountCommand(context);
   registerCommands(context, requireServices);
   registerAiCommands(context, () => aiService);
 }

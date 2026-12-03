@@ -20,8 +20,8 @@ const extensionUri = vscode.Uri.file("/ext");
 const logger = { log: jest.fn(), error: jest.fn() } as never;
 const lastPanel = () => (vscode.window.createWebviewPanel as jest.Mock).mock.results.at(-1)!.value;
 
-/** The page every site renders: title, stylesheet and script differ, and images may also come from data: URIs (the library pane also from blob:). */
-function page(title: string, folder: string, name: string, images: "none" | "data" | "qmd" = "none"): string {
+/** The page every site renders: title, stylesheet and script differ, images may also come from data: URIs (the library pane also from blob:), and the mount point may carry data attributes. */
+function page(title: string, folder: string, name: string, images: "none" | "data" | "qmd" = "none", rootAttrs = ""): string {
   const imgSrc = { none: "", data: " img-src vscode-resource: data:;", qmd: " img-src vscode-resource: data: blob:;" }[images];
   return `<!doctype html>
 <html lang="en">
@@ -33,7 +33,7 @@ function page(title: string, folder: string, name: string, images: "none" | "dat
 <link rel="stylesheet" href="vscode-resource:/ext/dist/${folder}/${name}.css"/>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"${rootAttrs}></div>
 <script nonce="NONCE" type="module" src="vscode-resource:/ext/dist/${folder}/${name}.js"></script>
 </body>
 </html>`;
@@ -54,7 +54,9 @@ describe("bundle-backed webview pages", () => {
 
   it("library list and sidebar", async () => {
     const webview = vscode.window.createWebviewPanel("t", "t", 1, {}).webview;
-    expect(await listPanelHtml(webview, extensionUri)).toBe(page("LabShelf", "library", "library", "qmd"));
+    // The library list carries the Settings defaults it starts from, escaped for the attribute.
+    const defaults = ' data-library-defaults="{&quot;sortKey&quot;:&quot;title&quot;,&quot;sortDir&quot;:1}"';
+    expect(await listPanelHtml(webview, extensionUri)).toBe(page("LabShelf", "library", "library", "qmd", defaults));
     expect(await listPanelHtml(webview, extensionUri, "sidebar")).toBe(page("LabShelf", "library", "sidebar", "qmd"));
   });
 
