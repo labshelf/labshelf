@@ -6,9 +6,10 @@
  */
 .settings, .settings-app {
   --set-control-h: 30px;
-  /* A card sits a step off the page in both themes. */
-  --set-card-bg: color-mix(in srgb, var(--ls-fg) 3%, var(--ls-bg));
-  --set-card-border: color-mix(in srgb, var(--ls-fg) 11%, transparent);
+  /* A card is a faint tint of the page, with no outline, so the groups read without boxing the page in. */
+  --set-card-bg: color-mix(in srgb, var(--ls-fg) 2.5%, var(--ls-bg));
+  --set-card-border: transparent;
+  --set-row-line: color-mix(in srgb, var(--ls-fg) 6%, transparent);
   --set-card-pad: var(--ls-space-7);
 }
 .settings {
@@ -49,10 +50,10 @@
 /* ── Rows: text at the left, the control at the right, a hairline between rows ── */
 .setting {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ls-space-8); padding: var(--ls-space-6) 0;
-  border-top: 1px solid var(--ls-border-soft);
+  border-top: 1px solid var(--set-row-line);
 }
 .settings-section > h2 + .setting, .setting:first-child { border-top: 0; }
-.setting + .setting { border-top: 1px solid var(--ls-border-soft); }
+.setting + .setting { border-top: 1px solid var(--set-row-line); }
 .setting-stacked { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-4); align-items: start; }
 .setting-text { min-width: 0; }
 .setting-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-3); min-height: 20px; }

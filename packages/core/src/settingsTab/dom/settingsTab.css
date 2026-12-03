@@ -74,7 +74,7 @@
   display: inline-flex; align-items: center; height: 18px; padding: 0 var(--ls-space-3); border: 1px solid var(--ls-warning-border); border-radius: var(--ls-radius-pill);
   background: var(--ls-warning-bg); color: var(--ls-fg); font: 600 var(--ls-text-xs) / 1 var(--ls-font); letter-spacing: .04em; text-transform: uppercase; cursor: help;
 }
-.settings-section.is-preview { border-style: dashed; }
+.settings-section.is-preview { border-style: dashed; border-color: color-mix(in srgb, var(--ls-fg) 14%, transparent); }
 /* A card that is all previews says so once, at its heading. */
 .settings-section.is-preview .setting .st-preview-badge { display: none; }
 .st-preview-note {
