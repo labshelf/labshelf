@@ -104,16 +104,13 @@ export function describeSharedImport(summary: SharedImportOutcome, folderName: s
 
 export interface ShareNoticeText { message: string; detail: string }
 
-/** The notice before a share; its two choices are `SHARE_WITH_ANNOTATIONS` and `SHARE_WITHOUT_ANNOTATIONS`. */
+/** The notice of the share dialog of a folder. */
 export function describeShareRightsNotice(folder: { label: string; count: number }): ShareNoticeText {
   return {
     message: "You are responsible for having the right to share these papers.",
     detail: `Anyone with the link can read the ${folder.count} ${folder.count === 1 ? "paper" : "papers"} of "${folder.label}" and download their PDFs, until you revoke it.`,
   };
 }
-
-export const SHARE_WITH_ANNOTATIONS = "Share with my annotations";
-export const SHARE_WITHOUT_ANNOTATIONS = "Share without annotations";
 
 export function describeRevokeShareNotice(folder: string): ShareNoticeText {
   return {

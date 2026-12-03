@@ -3,7 +3,8 @@ import { parseSpacesMessage } from "../../../src/spaces/spacesProtocol";
 
 describe("parseSpacesMessage share messages", () => {
   it.each([
-    [{ type: "shareSpace", id: "thesis" }],
+    [{ type: "shareSpace", id: "thesis", requestId: "r1" }],
+    [{ type: "cancelShareSpace", requestId: "r1" }],
     [{ type: "leaveSpace", id: "thesis" }],
     [{ type: "downloadSpacePapers", id: "thesis", what: { kind: "paper", paperId: "p1" } }],
     [{ type: "downloadSpacePapers", id: "thesis", what: { kind: "folder", folderId: "f1" } }],
@@ -20,6 +21,8 @@ describe("parseSpacesMessage share messages", () => {
   it.each([
     [{ type: "shareSpace" }],
     [{ type: "shareSpace", id: "" }],
+    [{ type: "shareSpace", id: "thesis" }],
+    [{ type: "cancelShareSpace" }],
     [{ type: "leaveSpace", id: 3 }],
     [{ type: "downloadSpacePapers", id: "t" }],
     [{ type: "downloadSpacePapers", id: "t", what: null }],

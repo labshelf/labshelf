@@ -51,8 +51,10 @@ export type SpacesToHost =
   /** Deletes forever every readable Space in Trash. */
   | { type: "emptyTrash" }
   | { type: "exportIcs"; id: string }
-  /** Shares the Space live with others; the host answers through the share state of the next `space`. */
-  | { type: "shareSpace"; id: string }
+  /** Shares the Space live, or reads the invite of a Space shared already; the host answers `spaceShareResult` with the same `requestId`. */
+  | { type: "shareSpace"; id: string; requestId: string }
+  /** The person closed the share dialog or cancelled while a `shareSpace` ran. */
+  | { type: "cancelShareSpace"; requestId: string }
   /** Stops sharing on this device; the Space's files stay. */
   | { type: "leaveSpace"; id: string }
   /** Downloads shared papers this library lacks into a folder the host asks the user to pick. */
@@ -140,6 +142,8 @@ export type HostToSpaces =
   | { type: "space.cellState"; requestId: string; state: CellRunState; durationMs?: number; warnings?: readonly string[] }
   /** Answers a `space.runCell` with `preview` set: the result of a run that was not stored, with the cell's controls. */
   | { type: "space.cellPreview"; requestId: string; result: CellResult }
+  /** Answers a `shareSpace`; a failed share still answers, with its message. */
+  | { type: "spaceShareResult"; requestId: string; result: SpaceShareOutcome }
   /** Answers a `space.evalMath` with the runner's result; a failed run still answers, with state `failed`. */
   | { type: "space.mathResult"; requestId: string; result: MathResult }
   /** Answers a `space.noteFile` with the same `requestId`. */
@@ -154,6 +158,9 @@ export type HostToSpaces =
   | { type: "error"; action: string; message: string };
 
 /** The page side of the channel. */
+/** What sharing a Space gave: its invite, no relay to share through, no key on this device, or the failure's message. */
+export type SpaceShareOutcome = { kind: "shared"; invite: string } | { kind: "noRelay" } | { kind: "noKey" } | { kind: "failed"; message: string };
+
 export type SpacesTransport = MessageEnd<SpacesToHost, HostToSpaces>;
 
 /** The host side of the channel. */
@@ -262,7 +269,9 @@ export function parseSpacesMessage(value: unknown): SpacesToHost | undefined {
     case "home.addTask": { const task = parseHomeTaskInput(value["task"]); return task ? { type, task } : undefined; }
     case "home.unpin": case "home.completeTask": return isNonEmptyString(id) ? { type, id } : undefined;
     case "openCatalog": case "emptyTrash": case "listPapers": case "listProjects": return { type };
-    case "exportIcs": case "shareSpace": case "leaveSpace": return isNonEmptyString(id) ? { type, id } : undefined;
+    case "exportIcs": case "leaveSpace": return isNonEmptyString(id) ? { type, id } : undefined;
+    case "shareSpace": return isNonEmptyString(id) && isNonEmptyString(value["requestId"]) ? { type, id, requestId: value["requestId"] } : undefined;
+    case "cancelShareSpace": return isNonEmptyString(value["requestId"]) ? { type, requestId: value["requestId"] } : undefined;
     case "downloadSpacePapers": {
       const what = parsePapersDownload(value["what"]);
       return isNonEmptyString(id) && what ? { type, id, what } : undefined;

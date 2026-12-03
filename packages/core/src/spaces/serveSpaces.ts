@@ -8,7 +8,7 @@ import {
   type SpacesEndpoint,
   type SpacesToHost,
 } from "./spacesProtocol.js";
-import { runShareAction, shareFields, type SpacesHostPort } from "./spacesHostPort.js";
+import { createSpaceShareRuns, runShareAction, shareFields, type SpacesHostPort } from "./spacesHostPort.js";
 import type { SpaceStore } from "./spaceStore.js";
 import { listDeskItems, SPACE_DESK_LIMIT, type Space } from "./space.js";
 import { buildIcs, buildOverview, type DeskSources } from "./spaceOverview.js";
@@ -41,7 +41,7 @@ const ACTION_LABELS: Record<Exclude<SpacesToHost["type"], "ready" | "openProject
   addSpaceItem: "Add item", editSpaceItem: "Edit item", removeSpaceItem: "Remove item",
   setThreadStatus: "Set thread status", openPaper: "Open paper", selectPaper: "Show paper details",
   openProject: "Open project", openSpace: "Open Space", openCatalog: "Open Spaces",
-  exportIcs: "Export calendar", shareSpace: "Share Space", leaveSpace: "Stop sharing Space",
+  exportIcs: "Export calendar", shareSpace: "Share Space", cancelShareSpace: "Cancel sharing Space", leaveSpace: "Stop sharing Space",
   downloadSpacePapers: "Download papers", listPapers: "List papers", listProjects: "List projects",
   "space.runCell": "Run cell", "space.restartCell": "Restart cell process", "space.cancelCell": "Cancel cell",
   "space.installPython": "Install Python", "space.evalMath": "Evaluate math", "space.noteFile": "Read or write note file",
@@ -94,7 +94,7 @@ const isCellMessage = (message: SpacesToHost): message is CellMessage => CELL_TY
 const isProjectChatMessage = (message: SpacesToHost): message is ProjectChatToHost => message.type.startsWith("projectChat.");
 
 /** The messages the server answers itself, before any action runs. */
-type Served = { type: "ready" | "setConversationPresence" | "openProjectChat" | `projectChat.${string}` };
+type Served = { type: "ready" | "setConversationPresence" | "openProjectChat" | `projectChat.${string}` | "shareSpace" | "cancelShareSpace" };
 type Action = Exclude<SpacesToHost, Served | { type: `home.${string}` } | CellMessage>;
 type Post = (message: HostToSpaces) => void;
 
@@ -227,7 +227,7 @@ async function runAction(options: ServeSpacesOptions, post: Post, message: Actio
     case "openCatalog": return port.openCatalog();
     case "emptyTrash": return store.emptyTrash();
     case "exportIcs": return exportIcs(options, message.id);
-    case "shareSpace": case "leaveSpace": case "downloadSpacePapers": return runShareAction(port, message);
+    case "leaveSpace": case "downloadSpacePapers": return runShareAction(port, message);
     case "listPapers": post({ type: "papers", items: pickablePapers(port) }); return;
     case "listProjects": post({ type: "projects", items: await port.projects() }); return;
     case "createSpace": return port.openSpace(await store.createSpace(message.name));
@@ -283,6 +283,7 @@ export function serveSpaces(endpoint: SpacesEndpoint, options: ServeSpacesOption
   let presenceTail: Promise<void> = Promise.resolve();
   const runs = createCellRuns();
   const fail = createFail(logger, post);
+  const shares = createSpaceShareRuns(port, post, (id, error) => void logger.log("ERROR", MODULE, "Share Space failed", { id, error: formatError(error) }));
   let stopped = false;
   const isOpenSpace = (spaceId: string): boolean => !stopped && open?.view === "space" && open.id === spaceId;
   const chats = createSpaceProjectChats({
@@ -312,9 +313,10 @@ export function serveSpaces(endpoint: SpacesEndpoint, options: ServeSpacesOption
     }
     if (message.type === "openProjectChat") { chats.open(message.spaceId, message.projectId); return; }
     if (isProjectChatMessage(message)) { chats.receive(message); return; }
+    if (message.type === "shareSpace" || message.type === "cancelShareSpace") { shares.receive(message); return; }
     dispatchAction(options, runs, post, open, message, fail);
   });
-  const stops = [stopMessages, ...watchChanges(options, schedule, (spaceId) => { if (isOpenSpace(spaceId)) { postPresence(port, post, spaceId); } })];
+  const stops = [stopMessages, shares.stop, ...watchChanges(options, schedule, (spaceId) => { if (isOpenSpace(spaceId)) { postPresence(port, post, spaceId); } })];
   return () => {
     for (const stop of stops) { stop(); }
     leaveSpace(undefined);

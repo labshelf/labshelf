@@ -4,7 +4,7 @@ import "@labshelf/core/styles/code-themes.css";
 import "@labshelf/core/styles/vscodeHost.css";
 import "@labshelf/core/styles/base.css";
 import "@labshelf/core/styles/library-sidebar.css";
-import { findElement, mountLibrarySidebar, runShareDialog, type SidebarActions } from "@labshelf/core/dom";
+import { findElement, mountLibrarySidebar, openRequestedShareDialogs, type SidebarActions } from "@labshelf/core/dom";
 import { isShareMessage, type SidebarProjectItem, type HostToSidebar, type ProjectTreeMessage, type SidebarToHost } from "@labshelf/core";
 import { createWebviewShareClient } from "../../webview/index.js";
 import { createFolderDropZone } from "./folderDropZone.js";
@@ -18,7 +18,7 @@ interface SidebarState { [EXPANDED_KEY]?: string[]; [COLLAPSED_KEY]?: string[] }
 const api = acquireVsCodeApi();
 const post = (m: SidebarToHost): void => api.postMessage(m);
 const sharing = createWebviewShareClient(api);
-sharing.onOpen((request) => void runShareDialog(sharing, request));
+openRequestedShareDialogs(sharing);
 // setState replaces the whole state, so each save merges into what the other key holds.
 const state = (): SidebarState => (api.getState() as SidebarState | undefined) ?? {};
 const saveState = (patch: SidebarState): void => api.setState({ ...state(), ...patch });

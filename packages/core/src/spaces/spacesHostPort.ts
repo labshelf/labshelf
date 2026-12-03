@@ -1,5 +1,5 @@
 // Declares what a host supplies to the Spaces pages (the Library, its projects, sharing and the actions that leave the page) and runs the share actions on it.
-import type { HostToSpaces, SpacePapersDownload, SpaceShareView, SpacesToHost, SpaceTab } from "./spacesProtocol.js";
+import type { HostToSpaces, SpacePapersDownload, SpaceShareOutcome, SpaceShareView, SpacesToHost, SpaceTab } from "./spacesProtocol.js";
 import type { LibraryPapers, SpaceProjectEntry } from "./spaceViews.js";
 import type { ConversationPresence } from "../collab/index.js";
 import type { ServeProjectChatOptions } from "../projectChat/serveProjectChat.js";
@@ -31,9 +31,9 @@ export interface SpacesHostPort {
   saveFile(name: string, text: string): Promise<void>;
   /** The first non-empty lines of the project's main file (`projectExcerpt`); absent where the host cannot read it, and Home shows the file name. */
   readProjectExcerpt?(projectId: string): Promise<string[] | undefined>;
-  /** Shares the Space live; absent where the host cannot share, and the page keeps its planned notice. */
-  shareSpace?(id: string): Promise<void>;
-  /** Stops sharing on this device and keeps the Space's files. */
+  /** Shares the Space live, or reconnects a shared one, and resolves to its invite; the page's share dialog shows the outcome. Absent where the host cannot share, and the page keeps its planned notice. */
+  shareSpace?(id: string, signal: AbortSignal): Promise<{ kind: "shared"; invite: string } | { kind: "noRelay" | "noKey" }>;
+  /** Stops sharing on this device and keeps the Space's files; the page has confirmed it already. */
   leaveSpace?(id: string): Promise<void>;
   spaceShareState?(id: string): SpaceShareView;
   onSpaceShareChange?(listener: () => void): () => void;
@@ -48,12 +48,11 @@ export interface SpacesHostPort {
   projectChat?(projectId: string): Promise<SpaceProjectChat | undefined>;
 }
 
-export type ShareAction = Extract<SpacesToHost, { type: "shareSpace" | "leaveSpace" | "downloadSpacePapers" }>;
+export type ShareAction = Extract<SpacesToHost, { type: "leaveSpace" | "downloadSpacePapers" }>;
 
 /** Runs the action on the host; rejects when the host lacks the method, so the server posts the error of the action. */
 export function runShareAction(port: SpacesHostPort, message: ShareAction): Promise<void> {
   switch (message.type) {
-    case "shareSpace": return port.shareSpace?.(message.id) ?? Promise.reject(new Error("Sharing is not available here."));
     case "leaveSpace": return port.leaveSpace?.(message.id) ?? Promise.reject(new Error("Sharing is not available here."));
     case "downloadSpacePapers": return port.downloadSpacePapers?.(message.id, message.what) ?? Promise.reject(new Error("Downloading papers is not available here."));
   }
@@ -65,5 +64,28 @@ export function shareFields(port: SpacesHostPort, id: string): Pick<Extract<Host
     ...(port.shareSpace ? { canShare: true } : {}),
     ...(port.downloadSpacePapers ? { canDownload: true } : {}),
     ...(port.spaceShareState ? { share: port.spaceShareState(id) } : {}),
+  };
+}
+
+/** Runs the page's shareSpace requests, each answered once with its outcome; a cancel aborts the one it names; a failure the person did not cancel is logged. */
+export function createSpaceShareRuns(port: SpacesHostPort, post: (reply: HostToSpaces) => void, logFailure: (id: string, error: unknown) => void) {
+  const running = new Map<string, AbortController>();
+  return {
+    receive(message: Extract<SpacesToHost, { type: "shareSpace" | "cancelShareSpace" }>): void {
+      if (message.type === "cancelShareSpace") { running.get(message.requestId)?.abort(); return; }
+      const { id, requestId } = message;
+      const answer = (result: SpaceShareOutcome): void => post({ type: "spaceShareResult", requestId, result });
+      if (!port.shareSpace) { answer({ kind: "failed", message: "Sharing is not available here." }); return; }
+      const controller = new AbortController();
+      running.set(requestId, controller);
+      port.shareSpace(id, controller.signal).then(answer, (error: unknown) => {
+        if (!controller.signal.aborted) { logFailure(id, error); }
+        answer({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
+      }).finally(() => running.delete(requestId));
+    },
+    stop(): void {
+      for (const controller of running.values()) { controller.abort(); }
+      running.clear();
+    },
   };
 }
