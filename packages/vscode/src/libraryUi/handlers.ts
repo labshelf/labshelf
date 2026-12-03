@@ -296,6 +296,11 @@ async function onFolderMessage(ctx: ListHostContext, m: UiToHost, toDisk: (ui: s
     case 'paper.move': await movePaperFolders(libraryUiHost(ctx), m.ids, toDisk(m.target)); return true;
     // Imports land in the folder being viewed, not at the library root.
     case 'paper.add': await runCommand(ctx, 'labshelf.addPaperHere', { label: m.folder.split('/').pop(), dirPath: toDisk(m.folder) }); return true;
+    // The import waits for importLibraryConfirm, which arrives as another message, so the run is not awaited.
+    case 'importLibrary': void runCommand(ctx, 'labshelf.importLibrary'); return true;
+    case 'importLibraryConfirm': await runCommand(ctx, 'labshelf.answerImportConfirm', m.requestId, m.confirmed); return true;
+    case 'cancelLibraryTask': await runCommand(ctx, 'labshelf.cancelLibraryTask', m.requestId); return true;
+    case 'exportLibrary': await runCommand(ctx, 'labshelf.exportLibrary', { folder: m.folder === undefined ? undefined : toDisk(m.folder), embedHighlights: m.embedHighlights }); return true;
     default: return false;
   }
 }
