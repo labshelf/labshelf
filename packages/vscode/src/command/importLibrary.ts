@@ -6,15 +6,17 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 
 import {
-  convertZoteroAnnotations, countImportOutcomes, applyMigration, createZipSource, detectMigrationInput, planMigration, readMigrationSource,
+  convertZoteroAnnotations, countImportOutcomes, applyMigration, createZipSource, deriveImportNote, detectMigrationInput, matchDrivePdfs, planMigration, readMigrationSource,
 } from "@labshelf/core";
 import type {
-  DetectedInput, HostToUi, ILogger, LibraryStore, MigrationLibrary, MigrationResult, MigrationSource, MutationContext, PaperService, PaperSidecarStore,
+  DetectedInput, HostToUi, ILogger, LibraryStore, MigrationLibrary, MigrationResult, MigrationSource, MutationContext, PaperService, PaperSidecarStore, PdfFetchOptions,
 } from "@labshelf/core";
 import { createFolderSource, readZoteroDatabase as readRealZoteroDatabase, ZoteroLockedError } from "@labshelf/core/node";
+import { createDoiPdfFinder, createPdfAttacher, findOpenAccessPdfs } from "./openAccessPdfs.js";
 
 const LOG_MODULE = "command";
 const TITLE = "Choose a Zotero data folder, an export folder, a .zip or a .bib/.ris/.json file";
+const FIND_PDFS = "Find open-access PDFs";
 const FILTER_EXTENSIONS = ["bib", "ris", "json", "rdf", "zip", "sqlite"];
 
 /** The extension-to-kind map for a file the person picked; the detector in core picks by extension order instead. */
@@ -24,7 +26,7 @@ interface LibraryViewPort { post(message: HostToUi): Promise<void> }
 
 interface ImportLibraryServices {
   mutations: MutationContext;
-  paperService: Pick<PaperService, "listPapers">;
+  paperService: Pick<PaperService, "listPapers" | "findPaper" | "rewriteRecord">;
   library: Pick<LibraryStore, "snapshot">;
   paperDataStore: Pick<PaperSidecarStore, "importAnnotations">;
   reindexLibrary(): Promise<unknown>;
@@ -38,6 +40,10 @@ export interface ImportLibraryDeps {
   commands: Pick<typeof vscode.commands, "executeCommand">;
   homeDir: string;
   readZoteroDatabase?: typeof readRealZoteroDatabase | undefined;
+  /** The network the open-access finder goes out on; the global fetch when absent. */
+  download?: Pick<PdfFetchOptions, "fetch" | "headers"> | undefined;
+  /** The DOI a Paperpile Drive PDF names, read from its bytes; without it those PDFs are matched by file name only. */
+  readPdfDoi?: ((pdf: Uint8Array) => Promise<string | undefined>) | undefined;
 }
 
 /** An import waiting for its confirmation or running; `waiting` is true until the confirmation arrives. */
@@ -148,6 +154,27 @@ async function applyWithProgress(deps: ImportLibraryDeps, read: ReadSource, plan
   );
 }
 
+/** Looks the papers up by DOI with a cancellable progress notification, attaches the PDFs found and tells the person how many. */
+export async function runOpenAccessSearch(deps: ImportLibraryDeps, papers: ReadonlyArray<{ id: string; title: string; doi?: string | undefined }>): Promise<{ found: number; missing: number }> {
+  const { services, window } = deps;
+  const find = createDoiPdfFinder(deps.download ?? { fetch: globalThis.fetch }, services.logger);
+  const attach = createPdfAttacher(services.mutations, services.paperService);
+  const result = await window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: "LabShelf", cancellable: true },
+    async (progress, token) => {
+      const abort = new AbortController();
+      token.onCancellationRequested(() => abort.abort());
+      return findOpenAccessPdfs({
+        papers, find, attach, signal: abort.signal,
+        onProgress: (done, total, title) => { progress.report({ message: `Looking for PDFs ${done} of ${total}: "${title}"` }); },
+      });
+    },
+  );
+  await services.reindexLibrary();
+  void window.showInformationMessage(`LabShelf: ${result.found} ${result.found === 1 ? "PDF" : "PDFs"} found, ${result.missing} not available.`);
+  return result;
+}
+
 /** Reindexes, tells the person what happened and reveals the new folder. */
 async function reportResult(deps: ImportLibraryDeps, result: MigrationResult): Promise<void> {
   const { services, window } = deps;
@@ -156,7 +183,11 @@ async function reportResult(deps: ImportLibraryDeps, result: MigrationResult): P
   const summary = countImportOutcomes(result.outcomes);
   const skipped = result.skippedAnnotations > 0 ? ` Highlights not imported: ${result.skippedAnnotations} (ink or text).` : "";
   const show = summary.level === "warn" ? window.showWarningMessage : window.showInformationMessage;
-  void show(`LabShelf: ${result.cancelled ? "Import cancelled. " : ""}${summary.text}${skipped}`);
+  const withoutPdf = result.outcomes.flatMap((outcome) =>
+    outcome.status === "added" && outcome.record.doi && !outcome.record.hasPdf ? [{ id: outcome.record.id, title: outcome.record.title ?? outcome.input, doi: outcome.record.doi }] : []);
+  // The notification stays up until it is closed, so the import does not wait for the answer.
+  void show(`LabShelf: ${result.cancelled ? "Import cancelled. " : ""}${summary.text}${skipped}`, ...(withoutPdf.length > 0 ? [FIND_PDFS] : []))
+    .then((choice) => (choice === FIND_PDFS ? runOpenAccessSearch(deps, withoutPdf) : undefined));
   const dirPath = path.join(services.mutations.papersRoot, result.rootFolder);
   if (await services.mutations.fs.exists(dirPath)) {
     await deps.commands.executeCommand("labshelf.openListTab", { label: path.basename(result.rootFolder), dirPath });
@@ -171,8 +202,12 @@ export async function runLibraryImport(deps: ImportLibraryDeps): Promise<Migrati
   const { services } = deps;
   const picked = await pickSource(deps);
   if (!picked) { return undefined; }
-  const read = await readPicked(deps, picked);
-  if (!read) { return undefined; }
+  const readSource = await readPicked(deps, picked);
+  if (!readSource) { return undefined; }
+  // A Paperpile library carries no PDFs of its own; the Drive folder next to it does.
+  const read = readSource.library.source.kind === "paperpile"
+    ? { ...readSource, library: await matchDrivePdfs(readSource.library, readSource.source, deps.readPdfDoi ?? (async () => undefined)) }
+    : readSource;
   const takenRootNames = await services.mutations.fs.listDir(services.mutations.papersRoot);
   const plan = planMigration(read.library, await services.paperService.listPapers(), { takenRootNames });
   const requestId = randomUUID();
@@ -183,6 +218,7 @@ export async function runLibraryImport(deps: ImportLibraryDeps): Promise<Migrati
       preview: {
         requestId, sourceLabel: read.label, rootFolder: plan.rootFolder, counts: plan.counts,
         items: plan.items.map((item) => ({ title: item.title, state: item.state, folder: item.folder, problem: item.problem })),
+        note: deriveImportNote(read.library.source.kind),
       },
     });
     if (!(await confirmed)) { return undefined; }

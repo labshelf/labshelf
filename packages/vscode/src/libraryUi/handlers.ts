@@ -300,6 +300,7 @@ async function onFolderMessage(ctx: ListHostContext, m: UiToHost, toDisk: (ui: s
     case 'importLibrary': void runCommand(ctx, 'labshelf.importLibrary'); return true;
     case 'importLibraryConfirm': await runCommand(ctx, 'labshelf.answerImportConfirm', m.requestId, m.confirmed); return true;
     case 'cancelLibraryTask': await runCommand(ctx, 'labshelf.cancelLibraryTask', m.requestId); return true;
+    case 'findOpenAccessPdfs': await runCommand(ctx, 'labshelf.findOpenAccessPdfs', m.paperIds); return true;
     case 'exportLibrary': await runCommand(ctx, 'labshelf.exportLibrary', { folder: m.folder === undefined ? undefined : toDisk(m.folder), embedHighlights: m.embedHighlights }); return true;
     default: return false;
   }
