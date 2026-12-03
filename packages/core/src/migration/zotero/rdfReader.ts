@@ -117,8 +117,8 @@ function readTags(item: XmlElement): { tags: string[]; keywords: string[] } {
 }
 
 function readAttachment(attachment: XmlElement): MigrationAttachment | undefined {
-  const pathElement = childrenNamed(attachment, "z:path")[0];
-  const path = pathElement ? (pathElement.attributes["rdf:resource"] ?? rawText(pathElement)).trim() : "";
+  // Zotero's own translator writes the file as <rdf:resource rdf:resource="files/…"/>; older exports use z:path.
+  const path = [...childrenNamed(attachment, "rdf:resource"), ...childrenNamed(attachment, "z:path")].map((element) => (element.attributes["rdf:resource"] ?? rawText(element)).trim()).find((value) => value !== "") ?? "";
   if (path === "" || firstValue(attachment, "z:linkMode") === LINKED_URL_MODE) { return undefined; }
   const fromPath = attachmentFromPath(path);
   const mime = firstValue(attachment, "link:type");
