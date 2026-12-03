@@ -1,10 +1,11 @@
 /**
  * Applies what the host sends: snapshots, navigation, selection, per-paper data, OCR jobs and the citation map go to the store, notices
- * and progress become toasts, and PDF and add-paper replies open their dialogs.
+ * and progress become toasts, PDF and add-paper replies open their dialogs, and library imports and exports show their preview,
+ * progress and summary.
  */
 import { showToast } from "../../ui/dom/index.js";
 import type { HostToUi } from "../protocol/index.js";
-import { onAddNoPdf, onAddSources, onFindMiss, onPdfMissing, showPaper } from "./flows/index.js";
+import { createLibraryTasks, onAddNoPdf, onAddSources, onFindMiss, onImportPreview, onPdfMissing, showPaper } from "./flows/index.js";
 import type { UiContext } from "./uiContext.js";
 import { receiveCiteKeyUses } from "./detailPane/fieldEditor.js";
 
@@ -51,6 +52,7 @@ export function attachHostMessages(ctx: UiContext): () => void {
     progress.delete(key);
     if (text) progress.set(key, showToast(text, "info"));
   };
+  const libraryTask = createLibraryTasks(ctx);
   return ctx.transport.subscribe((m: HostToUi) => {
     if (applyData(ctx, m)) return;
     switch (m.type) {
@@ -65,6 +67,8 @@ export function attachHostMessages(ctx: UiContext): () => void {
       case "pdf.findResult": void onFindMiss(ctx, m.id, m.miss); return;
       case "add.sources": void onAddSources(ctx, m.folder, m.sources); return;
       case "add.noPdf": void onAddNoPdf(ctx, m.folder, m.sourceId, m.title, m.miss); return;
+      case "importLibraryPreview": void onImportPreview(ctx, m.preview); return;
+      case "libraryTaskProgress": case "libraryTaskDone": libraryTask(m); return;
       // The Notes tab's run statuses listen for their own request ids.
       case "paper.cellState": return;
     }
