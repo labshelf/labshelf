@@ -134,6 +134,9 @@ export function checkAnnotationPosition(pos: unknown): AnnotationPosition {
   return { x, y, width, height };
 }
 
+/** A highlight to import: the same fields `addHighlight` takes, plus the dates the source gave it. */
+export interface ImportedAnnotation { pageNumber: number; content: string; color: string; position?: unknown; style?: "underline" | undefined; createdAt: string; updatedAt: string }
+
 export interface PaperSidecarStoreOptions {
   now?: () => string;
   newId?: () => string;
@@ -202,27 +205,36 @@ export class PaperSidecarStore {
     position?: unknown,
     style?: "underline",
   ): Promise<Annotation> {
-    const validColor = validateAnnotationColor(color);
-    validatePageNumber(pageNumber);
-    if (!content.trim()) { throw new Error("Highlight content cannot be empty"); }
-    const validPosition = position === undefined ? undefined : checkAnnotationPosition(position);
-    return this.add(paperId, {
-      type: "highlight", pageNumber, content, color: validColor, ...(style ? { style } : {}), ...(validPosition ? { position: validPosition } : {}),
-    });
-  }
-
-  private async add(paperId: string, fields: Pick<Annotation, "type" | "pageNumber" | "content" | "color" | "position" | "style">): Promise<Annotation> {
     const at = this.now();
-    // Key order is the on-disk contract (library-format.md), so every app writes the same bytes.
-    const annotation: Annotation = {
-      id: this.newId(), paperId, type: fields.type, pageNumber: fields.pageNumber, content: fields.content,
-      ...(fields.color === undefined ? {} : { color: fields.color }),
-      ...(fields.position === undefined ? {} : { position: fields.position }),
-      ...(fields.style ? { style: fields.style } : {}),
-      createdAt: at, updatedAt: at,
-    };
+    const annotation = this.buildHighlight(paperId, { pageNumber, content, color, position, style, createdAt: at, updatedAt: at });
     await this.mutate(paperId, (data) => { data.annotations.push(annotation); return annotation; });
     return annotation;
+  }
+
+  /**
+   * Appends several highlights in one write, each with the dates it came with; validated like `addHighlight`, and nothing is
+   * written when any entry is invalid. Existing annotations stay as they are.
+   * @returns the stored highlights, in input order
+   */
+  async importAnnotations(paperId: string, entries: readonly ImportedAnnotation[]): Promise<Annotation[]> {
+    if (entries.length === 0) { return []; }
+    const annotations = entries.map((entry) => this.buildHighlight(paperId, entry));
+    await this.mutate(paperId, (data) => { data.annotations.push(...annotations); return annotations; });
+    return annotations;
+  }
+
+  private buildHighlight(paperId: string, entry: ImportedAnnotation): Annotation {
+    const color = validateAnnotationColor(entry.color);
+    validatePageNumber(entry.pageNumber);
+    if (!entry.content.trim()) { throw new Error("Highlight content cannot be empty"); }
+    const position = entry.position === undefined ? undefined : checkAnnotationPosition(entry.position);
+    // Key order is the on-disk contract (library-format.md), so every app writes the same bytes.
+    return {
+      id: this.newId(), paperId, type: "highlight", pageNumber: entry.pageNumber, content: entry.content, color,
+      ...(position ? { position } : {}),
+      ...(entry.style ? { style: entry.style } : {}),
+      createdAt: entry.createdAt, updatedAt: entry.updatedAt,
+    };
   }
 
   /**

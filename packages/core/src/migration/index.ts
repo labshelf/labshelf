@@ -1,4 +1,7 @@
-/** Exports the migration domain: the neutral model and the readers that fill it from other tools' files. */
+/** Exports the migration domain: the neutral model, the readers that fill it from other tools' files, the sources that hold those files, the planner and the applier. */
 export * from "./model.js";
 export * from "./bibtex/index.js";
 export * from "./formats/index.js";
+export * from "./source/index.js";
+export * from "./plan/index.js";
+export * from "./apply/index.js";
