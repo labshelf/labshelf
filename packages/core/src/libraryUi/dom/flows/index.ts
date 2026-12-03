@@ -5,5 +5,4 @@ export {
   askRemoveFolder, askCreateFolder, askRenameFolder,
 } from "./paperFlows.js";
 export { askNoPdf, askFindBetterPdf, onFindMiss, onPdfMissing, onAddNoPdf, onAddSources, sendAddPaperRequest, type MissingPdfChoice } from "./pdfFlows.js";
-export { showExportDialog, exportLibrary, sendImportLibraryRequest, onImportPreview, createLibraryTasks } from "./importLibrary.js";
-export { showImportPreview, type ImportPreview } from "./importPreviewDialog.js";
+export { exportLibrary, sendImportLibraryRequest, onImportPreview, createLibraryTasks } from "./importLibrary.js";
