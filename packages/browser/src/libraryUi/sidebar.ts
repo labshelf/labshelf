@@ -161,7 +161,7 @@ export interface SidebarProjectParts {
  * Without `project` the tree has no Projects section; with `showLibrary` false it has no Library section.
  */
 export function mountSidebarTree(
-  ui: Pick<LibraryUi, "store" | "folders" | "dropTarget">, slot: HTMLElement, prefs: PagePrefs,
+  ui: Pick<LibraryUi, "store" | "folders" | "dropTarget" | "exportFolder">, slot: HTMLElement, prefs: PagePrefs,
   project: SidebarProjectParts | null, openTab: (kind: TabKindName) => void, showLibrary: boolean, sharing: ShareHost, spaces?: SidebarSpaces,
 ): () => void {
   slot.innerHTML = `<div class="tree-head"><span class="ls-brand">LabShelf</span></div>`;
@@ -178,6 +178,7 @@ export function mountSidebarTree(
       createFolder: (parent) => folders.create(parent),
       renameFolder: (path) => folders.rename(path),
       removeFolder: (path) => folders.remove(path),
+      exportFolder: (path) => { openTab("library"); ui.exportFolder(path); },
       searchTag: (tag) => { openTab("library"); store.searchTag(tag); },
     },
     sharing,
