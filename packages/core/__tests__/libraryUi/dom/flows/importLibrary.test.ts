@@ -209,3 +209,72 @@ describe("showExportDialog, the one dialog behind Export library… and Export f
     expect(await result).toBeUndefined();
   });
 });
+
+const FIND = "Find open-access PDFs";
+const findRequests = (sent: ReturnType<typeof mountForTest>["sent"]) => sent.filter((m) => m.type === "findOpenAccessPdfs");
+
+describe("the summary after an import that left papers without a PDF", () => {
+  it("7.3a shows Find open-access PDFs with the summary when libraryTaskDone lists papers without a PDF", () => {
+    const t = setup();
+    t.host.post({ type: "libraryTaskDone", requestId: "r1", summary: "Imported 5 papers into From Zotero.", withoutPdf: ["a", "b"] });
+    expect(text()).toContain("Imported 5 papers into From Zotero.");
+    expect(button(FIND)).toBeDefined();
+  });
+
+  it("7.3a sends nothing until the button is used", () => {
+    const t = setup();
+    t.host.post({ type: "libraryTaskDone", requestId: "r1", summary: "Imported 5 papers into From Zotero.", withoutPdf: ["a", "b"] });
+    expect(findRequests(t.sent)).toEqual([]);
+  });
+
+  it("7.3a clicking Find open-access PDFs sends findOpenAccessPdfs with exactly those paper ids", () => {
+    const t = setup();
+    t.host.post({ type: "libraryTaskDone", requestId: "r1", summary: "Imported 5 papers into From Zotero.", withoutPdf: ["a", "b"] });
+    button(FIND)!.click();
+    expect(findRequests(t.sent)).toEqual([{ type: "findOpenAccessPdfs", paperIds: ["a", "b"] }]);
+  });
+
+  it("A9 offers the finder when a single paper is left without a PDF", () => {
+    const t = setup();
+    t.host.post({ type: "libraryTaskDone", requestId: "r2", summary: "Imported 1 paper.", withoutPdf: ["only"] });
+    button(FIND)!.click();
+    expect(findRequests(t.sent)).toEqual([{ type: "findOpenAccessPdfs", paperIds: ["only"] }]);
+  });
+
+  it("7.3a shows no Find open-access PDFs when withoutPdf is empty", () => {
+    const t = setup();
+    t.host.post({ type: "libraryTaskDone", requestId: "r1", summary: "Imported 5 papers into From Zotero.", withoutPdf: [] });
+    expect(text()).toContain("Imported 5 papers into From Zotero.");
+    expect(button(FIND)).toBeUndefined();
+  });
+
+  it("7.3a shows no Find open-access PDFs when libraryTaskDone has no withoutPdf", () => {
+    const t = setup();
+    t.host.post({ type: "libraryTaskDone", requestId: "r1", summary: "Imported 5 papers into From Zotero." });
+    expect(button(FIND)).toBeUndefined();
+  });
+
+  it("7.3a still closes the progress dialog of the task when the offer is shown", () => {
+    const t = setup();
+    t.host.post({ type: "libraryTaskProgress", requestId: "r1", done: 5, total: 5, label: "Importing Alpha paper" });
+    t.host.post({ type: "libraryTaskDone", requestId: "r1", summary: "Imported 5 papers into From Zotero.", withoutPdf: ["a"] });
+    expect(text()).not.toContain("Importing Alpha paper");
+    expect(button("Cancel")).toBeUndefined();
+  });
+});
+
+describe("the import preview note", () => {
+  const MENDELEY_NOTE = "Mendeley exports do not include PDFs or highlights. To bring them, import your Mendeley library into Zotero (File › Import › Mendeley Reference Manager) and then import from Zotero.";
+
+  it("7.3b shows the Zotero-route note of a Mendeley preview", () => {
+    const t = setup();
+    t.host.post({ type: "importLibraryPreview", preview: { ...PREVIEW, sourceLabel: "Mendeley", rootFolder: "From Mendeley", note: MENDELEY_NOTE } });
+    expect(text()).toContain(MENDELEY_NOTE);
+  });
+
+  it("7.3b shows no note text for a preview without one", () => {
+    const t = setup();
+    t.host.post({ type: "importLibraryPreview", preview: PREVIEW });
+    expect(text()).not.toContain("Mendeley");
+  });
+});

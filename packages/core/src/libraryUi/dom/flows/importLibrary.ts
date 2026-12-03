@@ -1,6 +1,6 @@
 // The library import and export flows: the export dialog, the host's import preview with its confirmation, and the
 // progress and summary of a running library task.
-import { mountFormDialog, openProgressDialog, renderCheckboxField, renderElement, showToast, type ProgressDialog } from "../../../ui/dom/index.js";
+import { mountFormDialog, openProgressDialog, renderCheckboxField, renderElement, renderIcon, showToast, type ProgressDialog } from "../../../ui/dom/index.js";
 import type { HostToUi } from "../../protocol/index.js";
 import type { UiContext } from "../uiContext.js";
 import { showImportPreview, type ImportPreview } from "./importPreviewDialog.js";
@@ -48,6 +48,21 @@ export async function onImportPreview(ctx: UiContext, preview: ImportPreview): P
   ctx.transport.post({ type: "importLibraryConfirm", requestId: preview.requestId, confirmed });
 }
 
+const FIND_PDFS_LABEL = "Find open-access PDFs";
+
+/** The summary of an import that left papers without a PDF: a toast-styled box with the finder's button; it stays until used or dismissed. */
+function showSummaryWithFinder(ctx: UiContext, summary: string, paperIds: string[]): void {
+  const host = document.querySelector<HTMLElement>(".ls-toasts") ?? renderElement("div", { class: "ls-toasts", role: "status", "aria-live": "polite" });
+  if (!host.isConnected) { document.body.append(host); }
+  const find = renderElement("button", { class: "ls-btn", type: "button", text: FIND_PDFS_LABEL });
+  const closeBtn = renderElement("button", { class: "ls-icon-btn", type: "button", title: "Dismiss", html: renderIcon("x") });
+  const node = renderElement("div", { class: "ls-toast ok" },
+    renderElement("span", { html: renderIcon("check") }), renderElement("div", { class: "msg", text: summary }), find, closeBtn);
+  find.addEventListener("click", () => { node.remove(); ctx.transport.post({ type: "findOpenAccessPdfs", paperIds }); });
+  closeBtn.addEventListener("click", () => { node.remove(); });
+  host.append(node);
+}
+
 type TaskMessage = Extract<HostToUi, { type: "libraryTaskProgress" | "libraryTaskDone" }>;
 
 /** Keeps one progress dialog per running library task; returns the handler of its progress and done messages. */
@@ -67,6 +82,7 @@ export function createLibraryTasks(ctx: UiContext): (m: TaskMessage) => void {
     if (m.type === "libraryTaskProgress") { progress(m.requestId, m.label); return; }
     running.get(m.requestId)?.close();
     running.delete(m.requestId);
+    if (m.withoutPdf && m.withoutPdf.length > 0) { showSummaryWithFinder(ctx, m.summary, m.withoutPdf); return; }
     showToast(m.summary, "ok");
   };
 }
