@@ -98,6 +98,9 @@ export class TerminalPaperService {
 
   private get paths(): LibraryRoot { return this.deps.paths; }
 
+  /** @returns the context every library write goes through, so the migration commands write the way the other commands do */
+  mutationContext(): MutationContext { return this.ctx; }
+
   private async changed(): Promise<void> {
     await this.deps.store.reload();
   }
