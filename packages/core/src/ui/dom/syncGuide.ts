@@ -67,6 +67,13 @@ export function renderSyncGuide(guide: SyncGuide, host: SyncGuideHost): HTMLElem
     headingPrefix: guide.noCloud.title,
     onOpenLink,
   });
+  const browser = toolSection({
+    tool: guide.browser.tool,
+    icon: "globe",
+    className: "sync-guide-browser",
+    headingPrefix: guide.browser.title,
+    onOpenLink,
+  });
   const afterSteps = renderElement("ol", { class: "sync-guide-steps" });
   for (const step of guide.afterSetup.steps) afterSteps.append(renderElement("li", { text: step }));
   const after = renderElement(
@@ -83,6 +90,7 @@ export function renderSyncGuide(guide: SyncGuide, host: SyncGuideHost): HTMLElem
     renderElement("p", { class: "sync-guide-intro", text: guide.intro }),
     ...sections,
     noCloud,
+    browser,
     after,
   );
 }
