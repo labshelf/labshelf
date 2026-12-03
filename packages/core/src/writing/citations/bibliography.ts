@@ -31,24 +31,56 @@ const NON_ENTRIES = new Set(["comment", "preamble", "string"]);
 const ENTRY_HEAD = /@\s*([A-Za-z]+)\s*([{(])/y;
 const FIELD_NAME = /\s*([^\s=,{}()"#%]+)\s*=\s*/y;
 
-/** Every citable entry in text order; a malformed entry is skipped and parsing resumes after it. */
-export function parseBibEntries(text: string): BibEntry[] {
+export interface ParseBibOptions {
+  /** `@string` macros by lower-case name (see `parseBibStrings`); a bare macro name in a value is replaced by its text. */
+  strings?: ReadonlyMap<string, string> | undefined;
+}
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTH_MACROS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * Every citable entry in text order; a malformed entry is skipped and parsing resumes after it. With `options.strings`, a bare
+ * macro name in a value becomes the string's text, the month name for `jan`…`dec`, or stays as written.
+ */
+export function parseBibEntries(text: string, options?: ParseBibOptions): BibEntry[] {
+  const strings = options?.strings;
   const entries: BibEntry[] = [];
+  walkBibBlocks(text, (block) => {
+    if (NON_ENTRIES.has(block.type)) { return skipBlockBody(text, block.bodyStart); }
+    const entry = parseBody(text, block.bodyStart, block.close, strings);
+    if (entry) { entries.push({ type: block.type, key: entry.key, fields: entry.fields, start: block.at, end: entry.end }); }
+    return entry ? entry.end : block.bodyStart;
+  });
+  return entries;
+}
+
+interface BibBlock {
+  /** The `@` type in lower case. */
+  type: string;
+  /** Offset of the `@`. */
+  at: number;
+  /** Offset just after the opening delimiter. */
+  bodyStart: number;
+  /** The delimiter that closes the block. */
+  close: string;
+}
+
+// Calls `visit` for every `@type{` or `@type(` in the text; it returns the offset to look for the next block from.
+function walkBibBlocks(text: string, visit: (block: BibBlock) => number): void {
   let at = nextEntryStart(text, 0);
   while (at >= 0) {
     ENTRY_HEAD.lastIndex = at;
     const head = ENTRY_HEAD.exec(text);
     if (!head) { at = nextEntryStart(text, at + 1); continue; }
-    const close = head[2] === "{" ? "}" : ")";
-    const bodyStart = ENTRY_HEAD.lastIndex;
-    const type = head[1]!.toLowerCase();
-    const end = NON_ENTRIES.has(type) ? balancedEnd(text, bodyStart - 1) : -1;
-    if (NON_ENTRIES.has(type)) { at = nextEntryStart(text, end < 0 ? bodyStart : end); continue; }
-    const entry = parseBody(text, bodyStart, close);
-    if (entry) { entries.push({ type, key: entry.key, fields: entry.fields, start: at, end: entry.end }); }
-    at = nextEntryStart(text, entry ? entry.end : bodyStart);
+    at = nextEntryStart(text, visit({ type: head[1]!.toLowerCase(), at, bodyStart: ENTRY_HEAD.lastIndex, close: head[2] === "{" ? "}" : ")" }));
   }
-  return entries;
+}
+
+// The offset after a block's body, or its start when the body never closes.
+function skipBlockBody(text: string, bodyStart: number): number {
+  const end = balancedEnd(text, bodyStart - 1);
+  return end < 0 ? bodyStart : end;
 }
 
 /** A field value as plain text: inner braces removed and whitespace collapsed, for comparisons and lookups. */
@@ -70,7 +102,7 @@ function nextEntryStart(text: string, from: number): number {
   return -1;
 }
 
-function parseBody(text: string, from: number, close: string): { key: string; fields: Map<string, string>; end: number } | undefined {
+function parseBody(text: string, from: number, close: string, strings?: ReadonlyMap<string, string>): { key: string; fields: Map<string, string>; end: number } | undefined {
   const comma = text.indexOf(",", from);
   const closeAt = text.indexOf(close, from);
   // An entry with only a key (`@misc{key}`) is valid and has no fields.
@@ -90,7 +122,7 @@ function parseBody(text: string, from: number, close: string): { key: string; fi
     FIELD_NAME.lastIndex = at;
     const name = FIELD_NAME.exec(text);
     if (!name) { return undefined; }
-    const value = readValue(text, FIELD_NAME.lastIndex);
+    const value = readValue(text, FIELD_NAME.lastIndex, strings);
     if (!value) { return undefined; }
     fields.set(name[1]!.toLowerCase(), value.text);
     at = value.end;
@@ -98,12 +130,12 @@ function parseBody(text: string, from: number, close: string): { key: string; fi
 }
 
 // A value is one or more parts joined by `#`: `{…}`, `"…"`, a number or a @string macro name.
-function readValue(text: string, from: number): { text: string; end: number } | undefined {
+function readValue(text: string, from: number, strings?: ReadonlyMap<string, string>): { text: string; end: number } | undefined {
   const parts: string[] = [];
   let at = from;
   for (;;) {
     at = skipSpace(text, at);
-    const part = readPart(text, at);
+    const part = readPart(text, at, strings);
     if (!part) { return undefined; }
     parts.push(part.text);
     at = skipSpace(text, part.end);
@@ -112,7 +144,7 @@ function readValue(text: string, from: number): { text: string; end: number } | 
   }
 }
 
-function readPart(text: string, at: number): { text: string; end: number } | undefined {
+function readPart(text: string, at: number, strings?: ReadonlyMap<string, string>): { text: string; end: number } | undefined {
   if (text[at] === "{") {
     const end = balancedEnd(text, at);
     return end < 0 ? undefined : { text: text.slice(at + 1, end - 1), end };
@@ -129,7 +161,42 @@ function readPart(text: string, at: number): { text: string; end: number } | und
   const bare = /[^\s,#{}()"]+/y;
   bare.lastIndex = at;
   const match = bare.exec(text);
-  return match ? { text: match[0], end: bare.lastIndex } : undefined;
+  if (!match) { return undefined; }
+  return { text: strings && !/^\d+$/.test(match[0]) ? expandMacro(match[0], strings) : match[0], end: bare.lastIndex };
+}
+
+function expandMacro(name: string, strings: ReadonlyMap<string, string>): string {
+  const lower = name.toLowerCase();
+  const month = MONTH_MACROS.indexOf(lower);
+  return strings.get(lower) ?? (month >= 0 ? MONTH_NAMES[month]! : name);
+}
+
+/**
+ * Every `@string{name = value}` or `@string(name = value)` of the text in text order, by lower-case name. A value is read like a
+ * field value, so later strings may use earlier ones and `#`.
+ */
+export function parseBibStrings(text: string): Map<string, string> {
+  const strings = new Map<string, string>();
+  // Entry bodies are skipped whole, so an `@string` inside a field value is not a definition.
+  walkBibBlocks(text, (block) => block.type === "string" ? readStringBody(text, block.bodyStart, block.close, strings) : skipBlockBody(text, block.bodyStart));
+  return strings;
+}
+
+// Reads `name = value` pairs up to the closing delimiter; returns where reading stopped.
+function readStringBody(text: string, from: number, close: string, strings: Map<string, string>): number {
+  let at = from;
+  for (;;) {
+    at = skipSpace(text, at);
+    if (text[at] === close) { return at + 1; }
+    if (text[at] === ",") { at += 1; continue; }
+    FIELD_NAME.lastIndex = at;
+    const name = FIELD_NAME.exec(text);
+    if (!name) { return at; }
+    const value = readValue(text, FIELD_NAME.lastIndex, strings);
+    if (!value) { return at; }
+    strings.set(name[1]!.toLowerCase(), value.text);
+    at = value.end;
+  }
 }
 
 /** The offset just after the delimiter that closes the one at `open`, or -1 when it never closes. */
