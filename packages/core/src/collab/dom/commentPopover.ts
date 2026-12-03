@@ -17,7 +17,7 @@ export interface BodyInput {
 }
 
 /** Mounts the editor a comment body is typed in; the host may pass its own, which defaults to core's qmd editor. It gets the note's line gutter. */
-export type MountBodyEditor = (root: HTMLElement, options: Pick<QmdEditorOptions, "body" | "onChange" | "gutter" | "emptyChoices">) => QmdEditorHandle;
+export type MountBodyEditor = (root: HTMLElement, options: Pick<QmdEditorOptions, "body" | "onChange" | "gutter">) => QmdEditorHandle;
 
 /** Mounts an editable core editor for a comment body in `host`; Mod-Enter calls `onSubmit` and Escape calls `onCancel`. */
 export function mountBodyInput(
@@ -32,7 +32,7 @@ export function mountBodyInput(
     if (event.key === "Escape" && onCancel) { event.preventDefault(); event.stopPropagation(); onCancel(); return; }
     if (!["Control", "Meta", "Alt", "Shift", "Escape"].includes(event.key)) { dirty = true; }
   }, true);
-  const editor = mountEditor(host, { body: "", gutter: {}, emptyChoices: false, onChange: (value) => { body = value; dirty = false; } });
+  const editor = mountEditor(host, { body: "", gutter: {}, onChange: (value) => { body = value; dirty = false; } });
   return {
     editor,
     async body() {

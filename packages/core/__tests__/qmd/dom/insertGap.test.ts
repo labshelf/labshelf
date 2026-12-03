@@ -109,13 +109,6 @@ const menuItem = (label: string): HTMLButtonElement => {
   if (!hit) throw new Error(`no menu item ${label}`);
   return hit;
 };
-const choiceButtons = (root: HTMLElement): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>(".qmd-empty-choices button")];
-const choiceLabel = (button: HTMLElement): string => (button.textContent?.trim() || button.getAttribute("aria-label") || "").trim();
-const choice = (root: HTMLElement, label: string): HTMLButtonElement => {
-  const hit = choiceButtons(root).find((button) => choiceLabel(button) === label);
-  if (!hit) throw new Error(`no empty-note choice ${label}`);
-  return hit;
-};
 
 /** intro, a python cell, after. Gaps: 0 before intro, 1 between intro and the cell, 2 between the cell and after, 3 after the last. */
 const PY_NOTE = `intro\n\n${cellText("python", null, "x = 1")}\nafter\n`;
@@ -326,59 +319,13 @@ describe("a read-only view", () => {
 // ---------------------------------------------------------------------------------------------------------------- the empty note
 
 describe("an empty editable note", () => {
-  it("5.3b shows a row of four choices: Cell (Python), Equation, Figure (its paragraph already takes text)", () => {
+  it("shows no row of block choices, only the gap '+' and the placeholder with its Markdown hint", () => {
     const { root } = setup("");
-    expect(root.querySelectorAll(".qmd-empty-choices")).toHaveLength(1);
-    expect(choiceButtons(root).map(choiceLabel)).toEqual(["Cell (Python)", "Equation", "Figure"]);
-  });
-
-  it("5.3b the choices are buttons that Tab can reach", () => {
-    const { root } = setup("");
-    for (const button of choiceButtons(root)) {
-      expect(button.disabled).toBe(false);
-      expect(button.getAttribute("tabindex")).not.toBe("-1");
-    }
-  });
-
-  it("5.3b Cell (Python) turns the empty note into a python cell and the row goes", () => {
-    const m = setup("");
-    choice(m.root, "Cell (Python)").click();
-    expect(bodyOf(m)).toMatch(/^```\{python\}\n```\s*$/);
-    expect(m.root.querySelector(".qmd-empty-choices")).toBeNull();
-  });
-
-  it("5.3b Equation turns the empty note into an equation and the row goes", () => {
-    const m = setup("");
-    choice(m.root, "Equation").click();
-    expect(bodyOf(m)).toMatch(/^\$\$\s*\$\$\s*$/);
-    expect(m.root.querySelector(".qmd-empty-choices")).toBeNull();
-  });
-
-  it("5.3b Figure replaces the empty paragraph and the row goes", () => {
-    const { root } = setup("");
-    choice(root, "Figure").click();
     expect(root.querySelector(".qmd-empty-choices")).toBeNull();
-  });
-
-  it("5.3b the row goes once the body has content", () => {
-    const { root, handle } = setup("");
-    expect(root.querySelector(".qmd-empty-choices")).not.toBeNull();
-    handle.setBody("Some text\n");
-    expect(root.querySelector(".qmd-empty-choices")).toBeNull();
-  });
-
-  it("5.3b shows no row on a note that starts with content", () => {
-    const { root } = setup("Hello\n");
-    expect(root.querySelector(".qmd-empty-choices")).toBeNull();
-  });
-
-  it("A11 inserts on an empty note: the choices appear, one inserts a cell and the note is standard Quarto", () => {
-    const m = setup("");
-    expect(choiceButtons(m.root)).toHaveLength(3);
-    choice(m.root, "Cell (Python)").click();
-    const doc = bodyToDoc(bodyOf(m));
-    expect(childrenOf(doc)[0]!.type.name).toBe("code_cell");
-    expect(childrenOf(doc)[0]!.attrs.lang).toBe("python");
+    expect(root.querySelectorAll(".qmd-insert-gap")).toHaveLength(1);
+    const placeholder = root.querySelector(".qmd-editor-placeholder")!;
+    expect(placeholder.getAttribute("data-placeholder")).toBe("Start writing…");
+    expect(placeholder.getAttribute("data-placeholder-hint")).toContain("Markdown");
   });
 });
 

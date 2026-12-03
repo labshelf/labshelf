@@ -1,13 +1,13 @@
 // The insert points of an editable note (plan notebook-flow D13): a '+' at the end of each top-level block (a cell's after its outputs), shown on hover
-// between two short lines, and, on an empty note, a row of block choices; also the empty-note placeholder and the editor's other small plugins.
+// between two short lines; also the empty-note placeholder and the editor's other small plugins.
 import type { Node as ProseNode } from "prosemirror-model";
-import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
+import { NodeSelection, Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { renderElement, showSectionPanel, type MenuAnchor } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
 import { toCellLanguage } from "../compute/index.js";
 import { qmdSchema } from "../editor/index.js";
-import { blockChoiceItems, insertPanel } from "./qmdControls.js";
+import { insertPanel } from "./qmdControls.js";
 
 const { code_cell: codeCell, output: outputNode, paragraph } = qmdSchema.nodes;
 
@@ -74,21 +74,7 @@ function renderGap(view: EditorView, getPos: () => number | undefined, fromPaper
   return button;
 }
 
-/** The row of choices of an empty note; each replaces the empty paragraph, and Text puts the caret into it. */
-function renderEmptyChoices(view: EditorView): HTMLElement {
-  const place = (): void => { view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1))); };
-  const main = blockChoiceItems(view, toCellLanguage(noteLanguageAt(view.state.doc, 0)) ?? "python", place);
-  const buttons = main.map((item) => {
-    const button = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button", text: item.label });
-    button.addEventListener("mousedown", (event) => event.preventDefault());
-    button.addEventListener("click", () => item.onSelect());
-    return button;
-  });
-  return renderElement("div", { class: "qmd-empty-choices", role: "group", "aria-label": "Start with", contenteditable: "false" }, ...buttons);
-}
-
-function decorate(doc: ProseNode, emptyChoices: boolean, fromPaper: ((view: EditorView) => void) | undefined): DecorationSet {
-  if (emptyChoices && isEmptyNote(doc)) return DecorationSet.create(doc, [Decoration.widget(doc.content.size, renderEmptyChoices, { ...WIDGET, side: 1, key: "qmd-empty-choices" })]);
+function decorate(doc: ProseNode, fromPaper: ((view: EditorView) => void) | undefined): DecorationSet {
   const widgets: Decoration[] = [];
   const gap = (pos: number): Decoration => Decoration.widget(pos, (view, getPos) => renderGap(view, getPos, fromPaper && (() => fromPaper(view))), { ...WIDGET, side: -1, key: "qmd-insert-gap" });
   doc.forEach((node, offset, index) => {
@@ -100,24 +86,24 @@ function decorate(doc: ProseNode, emptyChoices: boolean, fromPaper: ((view: Edit
 }
 
 /**
- * Draws the gap '+' after every block and the empty note's choices (without `emptyChoices`, an empty note gets the gap '+' too); mount it on editable views only.
+ * Draws the gap '+' after every block (an empty note's included); mount it on editable views only.
  * `fromPaper` adds From paper… to the gap menus, opening the picker for the view.
  */
-export function insertGapPlugin(emptyChoices = true, fromPaper?: (view: EditorView) => void): import("prosemirror-state").Plugin {
+export function insertGapPlugin(fromPaper?: (view: EditorView) => void): import("prosemirror-state").Plugin {
   return new Plugin<DecorationSet>({
-    state: { init: (_config, state) => decorate(state.doc, emptyChoices, fromPaper), apply: (tr, set) => (tr.docChanged ? decorate(tr.doc, emptyChoices, fromPaper) : set) },
+    state: { init: (_config, state) => decorate(state.doc, fromPaper), apply: (tr, set) => (tr.docChanged ? decorate(tr.doc, fromPaper) : set) },
     props: { decorations(state) { return this.getState(state); } },
   });
 }
 
-/** Shows the empty-item placeholder through a node decoration with a class. */
-export function placeholderPlugin(text: string): Plugin {
+/** Shows the empty-item placeholder through a node decoration with a class; `hint` adds a quieter second line under it. */
+export function placeholderPlugin(text: string, hint?: string): Plugin {
   return new Plugin({
     props: {
       decorations(state) {
         const { doc } = state;
         if (!isEmptyNote(doc)) return null;
-        return DecorationSet.create(doc, [Decoration.node(0, doc.firstChild!.nodeSize, { class: "qmd-editor-placeholder", "data-placeholder": text })]);
+        return DecorationSet.create(doc, [Decoration.node(0, doc.firstChild!.nodeSize, { class: "qmd-editor-placeholder", "data-placeholder": text, ...(hint ? { "data-placeholder-hint": hint } : {}) })]);
       },
     },
   });

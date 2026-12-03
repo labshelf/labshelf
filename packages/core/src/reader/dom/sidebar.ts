@@ -253,7 +253,9 @@ export class AnnotationsTab implements SidebarPanel {
 
   private render(): void {
     if (this.annotations.length === 0) {
-      this.list.replaceChildren(renderElement("div", { class: "rd-empty" }, "No highlights yet. Select text to highlight it."));
+      // The Notes tab's empty state (its rd-notes-empty styles), with the Highlights tab's icon.
+      const icon = renderElement("span", { class: "rd-notes-empty-icon", html: renderIcon(TAB_META.annotations.icon), "aria-hidden": "true" });
+      this.list.replaceChildren(renderElement("div", { class: "rd-empty rd-notes-empty" }, icon, renderElement("strong", {}, "No highlights yet"), renderElement("span", {}, "Select a passage in the PDF and pick a color to highlight it. Highlights are listed here by page, ready to copy or export as Markdown.")));
       return;
     }
     const sorted = [...this.annotations].sort(compareAnnotations);
