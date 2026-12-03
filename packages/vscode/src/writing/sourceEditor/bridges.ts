@@ -64,6 +64,8 @@ export interface SourceBridgeDeps {
   citations?: { store: CitationScopeStoreDeps; pdfAssets(): PdfjsAssets } | undefined;
   /** Linked outputs: the project's files and this machine's source port; without it (a file in no project, the web) those requests reject. */
   outputs?: OutputBridgeDeps | undefined;
+  /** Opens the project's share dialog in this editor; without it, Share runs the toolbar command, which opens it in the side bar. */
+  shareProject?: (() => Promise<void>) | undefined;
   logger: ILogger;
 }
 
@@ -167,10 +169,11 @@ const DECK_ACTIONS: Partial<Record<SourceEditorAction, string>> = { presentDeck:
 /** The Project chat toggle is the side bar view's own command. */
 const HOST_COMMANDS: Partial<Record<SourceEditorAction, string>> = { toggleProjectChat: "labshelf.projectChat.toggle" };
 
-/** Runs a toolbar action as its labshelf.writing command, which acts on the focused LabShelf editor like the editor title buttons did; a talk or poster action runs its deck command on the file. */
-async function runAction(uri: vscode.Uri, params: unknown): Promise<void> {
+/** Runs a toolbar action as its labshelf.writing command, which acts on the focused LabShelf editor like the editor title buttons did; a talk or poster action runs its deck command on the file, and Share opens the dialog in this editor. */
+async function runAction({ uri, shareProject }: SourceBridgeDeps, params: unknown): Promise<void> {
   const action = stringParam(params, "action");
   if (!(SOURCE_EDITOR_ACTIONS as readonly string[]).includes(action)) { throw new Error(`unknown action ${action}`); }
+  if (action === "shareProject" && shareProject) { await shareProject(); return; }
   const deckCommand = DECK_ACTIONS[action as SourceEditorAction];
   if (deckCommand) { await vscode.commands.executeCommand(deckCommand, uri); return; }
   const hostCommand = HOST_COMMANDS[action as SourceEditorAction];
@@ -291,7 +294,7 @@ async function answerSourceNotes(notes: SourceBridgeDeps["projectNotes"], method
 
 /** Answers one request of the page: the library, the notes, the project's files, comments, actions and the dictionaries. */
 async function answer(deps: SourceBridgeDeps, method: string, params: unknown): Promise<unknown> {
-  const { uri, projectRoot, library, notes, openNotes, highlightsOf, openPaper } = deps;
+  const { projectRoot, library, notes, openNotes, highlightsOf, openPaper } = deps;
   switch (method) {
     case "papers": return await library.listPapers();
     case "readNote": return await notes.read(stringParam(params, "paperId"));
@@ -317,7 +320,7 @@ async function answer(deps: SourceBridgeDeps, method: string, params: unknown): 
     case "openFile": await openProjectFile(projectRoot, params); return undefined;
     case "addComment": await addComment(deps, params); return undefined;
     case "openComments": await vscode.commands.executeCommand("workbench.panel.comments.focus"); return undefined;
-    case "runAction": await runAction(uri, params); return undefined;
+    case "runAction": await runAction(deps, params); return undefined;
     case "disableMathPreview": await disableMathPreview(); return undefined;
     case "disableSpelling": await disableSpelling(); return undefined;
     case "setSpelling": await setSpelling(params); return undefined;

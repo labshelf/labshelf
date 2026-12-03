@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-// Tests that the share dialogs refuse a path without papers and a link that does not parse, before any share or import runs.
+// Tests that the share dialogs refuse a path without papers and a link that does not parse, and that a folder's share dialog makes its link.
 import { runImportShareLinkDialog, runShareFolderDialog } from "../../../src/share/dom/index.js";
 import { fakeHost } from "../../collab/dom/fakeHost";
 
@@ -34,5 +34,25 @@ describe("share folder dialog", () => {
     const host = fakeHost();
     await runShareFolderDialog(host, "empty");
     expect(host.shareFolder).not.toHaveBeenCalled();
+  });
+});
+
+describe("share folder dialog", () => {
+  const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); };
+  const clickText = (text: string): void => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click();
+
+  it("creates the link with the annotations choice and shows it to copy", async () => {
+    const host = fakeHost({
+      shareableFolder: jest.fn(async () => ({ path: "papers/a", label: "Reading", count: 2 })),
+      shareFolder: jest.fn(async () => ({ kind: "shared" as const, link: "https://relay/s#k" })),
+    });
+    void runShareFolderDialog(host, "papers/a");
+    await flush();
+    const option = document.querySelector<HTMLInputElement>(".ls-share-option input")!;
+    option.click();
+    clickText("Create link");
+    await flush();
+    expect(host.shareFolder).toHaveBeenCalledWith("papers/a", false, expect.any(Function));
+    expect(document.querySelector<HTMLInputElement>(".ls-share-link")!.value).toBe("https://relay/s#k");
   });
 });

@@ -1,8 +1,8 @@
-// Runs the project-sharing dialogs: share a project, show its invite, invite by email, join from an invite and stop sharing.
+// Runs the project-sharing dialogs: the share dialog (invite by email, the invite link), join from an invite and stop sharing.
 import {
-  askInputBox, mountCombobox, mountFormDialog, openProgressDialog, pickQuickEntry, renderElement, showDialog, showToast, type ComboboxSuggestion,
+  askInputBox, openProgressDialog, openSharePanel, pickQuickEntry, showDialog, showToast, type ComboboxSuggestion, type ShareLinkOutcome,
 } from "../../ui/dom/index.js";
-import type { ContactView, InviteByEmailResult, JoinProjectResult, ShareHost, ShareProject, ShareProjectResult } from "../../share/index.js";
+import type { ContactView, JoinProjectResult, ShareHost, ShareProject, ShareProjectResult } from "../../share/index.js";
 import { reportFailure, showNoticeDialog } from "../../share/dom/index.js";
 
 /** `onlyShared` lists just the projects this device shares. Undefined when nothing was chosen. */
@@ -33,87 +33,55 @@ export async function copyInvite(host: ShareHost, name: string, invite: string):
   return copied;
 }
 
-/** Keeps the dialog (and so the text) on screen until the copy works or the user moves on; it leads with what keeps the edits from this device. */
-export function showInviteDialog(host: ShareHost, projectId: string, name: string, invite: string): Promise<void> {
-  return reportFailure("show the invite link", async () => {
-    const status = await host.projectStatus(projectId);
-    const problem = status.kind === "shared" ? status.problem : undefined;
-    for (;;) {
-      const choice = await showDialog({
-        title: `Invite link for "${name}"`,
-        message: `${problem === undefined ? "" : `${problem}\n\n`}${invite}\n\nAnyone with it can read and edit the project.`,
-        severity: problem === undefined ? "info" : "warning",
-        buttons: [
-          { id: "leave", label: "Stop Sharing on This Device…", danger: true },
-          { id: "email", label: "Invite by Email…" },
-          { id: "copy", label: "Copy Invite Link", primary: true },
-        ],
-      });
-      if (choice === "leave") { await runLeaveProjectDialog(host, projectId); return; }
-      if (choice === "email") { await runInviteByEmailDialog(host, projectId); return; }
-      if (choice !== "copy" || await copyInvite(host, name, invite)) return;
-    }
-  });
-}
-
 /** Contacts without an email cannot be invited this way, so they are not suggested. */
 const contactSuggestions = (contacts: ContactView[]): ComboboxSuggestion[] =>
   contacts.flatMap((c) => (c.email === undefined ? [] : [{ label: c.name, detail: c.email, value: c.email }]));
 
-/** Asks for the address to invite, suggesting the library's contacts; undefined when dismissed. A failing contacts read gives no suggestions. */
-async function askInviteEmail(host: ShareHost, name: string): Promise<string | undefined> {
-  const contacts = await host.contacts().catch((): ContactView[] => []);
-  return new Promise((resolve) => {
-    const combobox = mountCombobox({
-      label: "Email address", type: "email", name: "email", placeholder: "name@example.org", suggestions: contactSuggestions(contacts),
-    });
-    const error = renderElement("p", { class: "ls-dialog-error", role: "alert" });
-    const form = renderElement("form", { class: "ls-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Invite by Email" },
-      renderElement("h2", { text: `Invite someone to "${name}" by email` }),
-      renderElement("p", { text: "They receive the invitation in LabShelf; collaborators you already share with are suggested as you type." }),
-      combobox.root, error);
-    let settled = false;
-    const settle = (value: string | undefined): void => {
-      if (settled) return;
-      settled = true;
-      combobox.dispose();
-      resolve(value);
-    };
-    const close = mountFormDialog(form, { submitLabel: "Send Invitation", unsubscribe: () => settle(undefined) });
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const email = combobox.input.value.trim();
-      if (email === "") { error.textContent = "Enter an email address"; return; }
-      settle(email);
-      close();
-    });
-    combobox.input.focus();
-  });
+const NO_RELAY_TEXT = "Sharing needs a Cloudflare relay: every edit travels through it, end-to-end encrypted. Connect Cloudflare to share.";
+
+/** What sharing gave, as the share dialog shows it: the invite, or why there is none (with Join to reconnect a share whose key is gone). */
+function toLinkOutcome(host: ShareHost, result: ShareProjectResult): ShareLinkOutcome {
+  if (result.kind === "shared") return { link: result.invite };
+  if (result.kind === "noRelay") return { notice: { tone: "warning", text: NO_RELAY_TEXT } };
+  return {
+    notice: {
+      tone: "warning",
+      text: "The project is shared, but its invite is not on this device. Paste it with Join Shared Project to reconnect.",
+      action: { label: "Join Shared Project…", run: () => void runJoinProjectDialog(host) },
+    },
+  };
 }
 
-/** The invitation did not go out; the host says why, and the invite link stands in. */
-async function showInviteFallback(host: ShareHost, name: string, result: Extract<InviteByEmailResult, { fallback: "link" }>): Promise<void> {
-  for (;;) {
-    const choice = await showDialog({
-      title: `The invitation to "${name}" was not sent`,
-      message: result.message,
-      severity: "warning",
-      buttons: [{ id: "copy", label: "Copy Invite Link", primary: true }],
-    });
-    if (choice !== "copy" || await copyInvite(host, name, result.link)) return;
-  }
-}
-
-/** Invites someone to a shared project by email: asks for the address with the contacts as suggestions, sends, and reports how it went. */
-export function runInviteByEmailDialog(host: ShareHost, projectId: string): Promise<void> {
-  return reportFailure("invite by email", async () => {
-    const project = await pickProject(host, projectId, true, "Invite by Email");
-    if (!project) return;
-    const email = await askInviteEmail(host, project.name);
-    if (email === undefined) return;
-    const result = await host.inviteByEmail(project.id, email);
-    if ("fallback" in result) { await showInviteFallback(host, project.name, result); return; }
-    showToast(result.sent === "direct" ? `Sent the invitation to ${email}.` : `Sent the invitation to ${email} through the directory.`, "ok");
+/** The share dialog of one project: invite by email, the invite link to copy (turning sharing on first when it is off) and Stop sharing on this device. */
+async function openProjectSharePanel(host: ShareHost, project: ShareProject): Promise<void> {
+  const status = await host.projectStatus(project.id);
+  if (status.kind === "ineligible") { await showNoticeDialog(`"${project.name}" cannot be shared`, status.reason, "warning"); return; }
+  const shared = status.kind === "shared";
+  const current = shared ? await host.inviteLink(project.id) : undefined;
+  const problem = shared ? status.problem : undefined;
+  await openSharePanel({
+    title: `Share "${project.name}"`,
+    ...(problem === undefined ? {} : { notice: { tone: "warning" as const, text: problem } }),
+    email: {
+      hint: "They receive the invitation in LabShelf. People you already share with are suggested as you type.",
+      suggestions: async () => contactSuggestions(await host.contacts().catch((): ContactView[] => [])),
+      send: async (email) => {
+        const result = await host.inviteByEmail(project.id, email);
+        if ("fallback" in result) return { tone: "warning", text: `${result.message} The invite link is below.` };
+        return { tone: "ok", text: result.sent === "direct" ? `Sent the invitation to ${email}.` : `Sent the invitation to ${email} through the directory.` };
+      },
+    },
+    link: {
+      ...(current === undefined ? {} : { current }),
+      heading: "Invite link",
+      offText: "Link sharing is off.",
+      turnOnLabel: "Turn on link sharing",
+      busyText: `Sharing "${project.name}"…`,
+      hint: "Anyone with the link can read and edit this project and pass the link on, so send it only to collaborators. Edits travel through your Cloudflare relay, end-to-end encrypted.",
+      turnOn: async (signal) => toLinkOutcome(host, await host.shareProject(project.id, signal)),
+      copy: (link) => host.copyText(link),
+    },
+    footerAction: { label: "Stop sharing on this device…", danger: true, whenOn: true, run: () => void runLeaveProjectDialog(host, project.id) },
   });
 }
 
@@ -173,46 +141,9 @@ export function runLeaveProjectDialog(host: ShareHost, projectId?: string): Prom
   });
 }
 
-const SHARE_NOTICE = "Anyone with the invite link can read and edit this project and pass the link on. There are no roles, so send it only to collaborators. Edits travel through your Cloudflare relay, end-to-end encrypted.";
-
 export function runShareProjectDialog(host: ShareHost, projectId?: string): Promise<void> {
   return reportFailure("share the project", async () => {
     const project = await pickProject(host, projectId, false, "Share Project");
-    if (!project) return;
-    const status = await host.projectStatus(project.id);
-    if (status.kind === "ineligible") { await showNoticeDialog(`"${project.name}" cannot be shared`, status.reason, "warning"); return; }
-    if (status.kind === "shared") { await showInviteDialog(host, project.id, project.name, await host.inviteLink(project.id)); return; }
-    const choice = await showDialog({
-      title: `Share "${project.name}"?`,
-      message: SHARE_NOTICE,
-      buttons: [{ id: "share", label: "Share", primary: true }],
-    });
-    if (choice !== "share") return;
-    const progress = openProgressDialog({ title: `Sharing "${project.name}"`, message: `Sharing "${project.name}"…`, cancellable: true });
-    let result: ShareProjectResult;
-    try {
-      result = await host.shareProject(project.id, progress.signal);
-    } catch (error) {
-      if (progress.signal.aborted) return;
-      throw error;
-    } finally {
-      progress.close();
-    }
-    if (progress.signal.aborted) return;
-    await showResult(host, project, result);
+    if (project) await openProjectSharePanel(host, project);
   });
-}
-
-async function showResult(host: ShareHost, project: { id: string; name: string }, result: ShareProjectResult): Promise<void> {
-  if (result.kind === "shared") { await showInviteDialog(host, project.id, project.name, result.invite); return; }
-  if (result.kind === "noRelay") {
-    await showNoticeDialog("Connect Cloudflare to share", "Sharing needs a Cloudflare relay: every edit travels through it, end-to-end encrypted. Connect Cloudflare to share.");
-    return;
-  }
-  const choice = await showDialog({
-    title: `"${project.name}" is shared, but its invite is not on this device. Paste it with Join Shared Project to reconnect.`,
-    severity: "warning",
-    buttons: [{ id: "join", label: "Join Shared Project…", primary: true }],
-  });
-  if (choice === "join") await runJoinProjectDialog(host);
 }

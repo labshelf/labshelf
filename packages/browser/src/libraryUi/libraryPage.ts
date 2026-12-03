@@ -276,7 +276,6 @@ function bindSpaceSharing(spaces: PageSpaces, project: ProjectWiring, libraryHos
     mutationContext: () => createLibraryMutationContext(log),
     libraryFolders: libraryHost.libraryFolders,
     papersAdded: async (records) => { await cachePaperRecords(records); await libraryHost.reloadSnapshots(); },
-    copyText: (text) => libraryHost.sharing.copyText(text),
   }), sharing.shares);
 }
 

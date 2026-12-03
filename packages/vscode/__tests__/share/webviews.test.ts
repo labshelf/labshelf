@@ -1,4 +1,4 @@
-/** The sharing webviews are served once serving starts, and a dialog request reaches the Library sidebar only after it said hello. */
+/** The sharing webviews are served once serving starts, a dialog request reaches the Library sidebar only after it said hello, and an editor opens its own. */
 import * as vscode from 'vscode';
 import { ShareWebviews } from '../../src/share/webviews';
 
@@ -26,6 +26,23 @@ describe('ShareWebviews', () => {
     sidebar.send(hello);
     expect(sidebar.post).toHaveBeenCalledTimes(1);
     expect(sidebar.post).toHaveBeenCalledWith({ channel: 'sharing', type: 'open', request: { kind: 'importLink', link: 'x' } });
+  });
+
+  it('opens a dialog in the editor that asked once it is served, and in the sidebar before serving starts', async () => {
+    const webviews = new ShareWebviews();
+    const sidebar = fakeWebview();
+    const editor = fakeWebview();
+    webviews.attach(sidebar.webview, { opensDialogs: true });
+    webviews.attach(editor.webview);
+    sidebar.send(hello);
+    const request = { kind: 'shareProject' as const, projectId: '/p' };
+    await webviews.openIn(editor.webview, request);
+    expect(editor.post).not.toHaveBeenCalled();
+    expect(sidebar.post).toHaveBeenCalledWith({ channel: 'sharing', type: 'open', request });
+    webviews.serve(() => new vscode.Disposable(() => undefined));
+    await webviews.openIn(editor.webview, request);
+    expect(editor.post).toHaveBeenCalledWith({ channel: 'sharing', type: 'open', request });
+    expect(sidebar.post).toHaveBeenCalledTimes(1);
   });
 
   it('posts at once to a ready webview, and waits again after it is disposed', async () => {
