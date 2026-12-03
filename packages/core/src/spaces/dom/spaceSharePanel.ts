@@ -1,5 +1,6 @@
 // Opens the share dialog of a Space page: the invite link the host makes (or reads, for a Space shared already) and Stop sharing on this device.
 import { askDialog, openSharePanel, type ShareLinkOutcome } from "../../ui/dom/index.js";
+import { LIVE_SHARE_FOOTNOTE } from "../../share/folderShare.js";
 import type { SpaceShareOutcome, SpaceShareView, SpacesTransport } from "../spacesProtocol.js";
 
 let shareRequests = 0;
@@ -58,14 +59,15 @@ export function openSpaceSharePanel({ end, id, name, share }: SpaceShareTarget):
     ...(problem === undefined ? {} : { notice: { tone: "warning" as const, text: problem } }),
     link: {
       startOn: shared,
-      heading: "Invite link",
-      offText: "Link sharing is off.",
-      turnOnLabel: "Turn on link sharing",
-      busyText: shared ? "Reading the invite link…" : `Sharing "${name}"…`,
-      hint: "Anyone with the link can read and edit this Space, its notes, papers and projects, and pass the link on, so send it only to collaborators. Edits travel through your Cloudflare relay, end-to-end encrypted.",
+      heading: "General access",
+      off: { title: "Link sharing is off", detail: "Nobody else can open this Space yet." },
+      on: { title: "Anyone with the link", detail: "Can read and edit its notes, papers and projects, and pass the link on." },
+      turnOnLabel: "Turn on",
+      busyText: shared ? "Reading the invite link…" : "Turning on link sharing…",
       turnOn: async (signal) => toLinkOutcome(await requestShare(end, id, signal)),
       copy: copyText,
     },
+    footnote: LIVE_SHARE_FOOTNOTE,
     footerAction: {
       label: "Stop sharing on this device…", danger: true, whenOn: true,
       run: () => {

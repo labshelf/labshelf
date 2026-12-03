@@ -2,7 +2,7 @@
 import {
   askInputBox, openProgressDialog, openSharePanel, pickQuickEntry, showDialog, showToast, type ComboboxSuggestion, type ShareLinkOutcome,
 } from "../../ui/dom/index.js";
-import type { ContactView, JoinProjectResult, ShareHost, ShareProject, ShareProjectResult } from "../../share/index.js";
+import { LIVE_SHARE_FOOTNOTE, type ContactView, type JoinProjectResult, type ShareHost, type ShareProject, type ShareProjectResult } from "../../share/index.js";
 import { reportFailure, showNoticeDialog } from "../../share/dom/index.js";
 
 /** `onlyShared` lists just the projects this device shares. Undefined when nothing was chosen. */
@@ -63,24 +63,25 @@ async function openProjectSharePanel(host: ShareHost, project: ShareProject): Pr
     title: `Share "${project.name}"`,
     ...(problem === undefined ? {} : { notice: { tone: "warning" as const, text: problem } }),
     email: {
-      hint: "They receive the invitation in LabShelf. People you already share with are suggested as you type.",
       suggestions: async () => contactSuggestions(await host.contacts().catch((): ContactView[] => [])),
       send: async (email) => {
         const result = await host.inviteByEmail(project.id, email);
-        if ("fallback" in result) return { tone: "warning", text: `${result.message} The invite link is below.` };
+        if ("fallback" in result) return { tone: "warning", text: result.message };
         return { tone: "ok", text: result.sent === "direct" ? `Sent the invitation to ${email}.` : `Sent the invitation to ${email} through the directory.` };
       },
     },
     link: {
       ...(current === undefined ? {} : { current }),
-      heading: "Invite link",
-      offText: "Link sharing is off.",
-      turnOnLabel: "Turn on link sharing",
-      busyText: `Sharing "${project.name}"…`,
-      hint: "Anyone with the link can read and edit this project and pass the link on, so send it only to collaborators. Edits travel through your Cloudflare relay, end-to-end encrypted.",
+      heading: "General access",
+      off: { title: "Link sharing is off", detail: "Nobody else can open this project yet." },
+      on: { title: "Anyone with the link", detail: "Can read, edit and pass it on. Send it only to collaborators." },
+      turnOnLabel: "Turn on",
+      busyText: "Turning on link sharing…",
       turnOn: async (signal) => toLinkOutcome(host, await host.shareProject(project.id, signal)),
       copy: (link) => host.copyText(link),
     },
+    footnote: LIVE_SHARE_FOOTNOTE,
+    openLink: (url) => void host.openLink(url),
     footerAction: { label: "Stop sharing on this device…", danger: true, whenOn: true, run: () => void runLeaveProjectDialog(host, project.id) },
   });
 }
