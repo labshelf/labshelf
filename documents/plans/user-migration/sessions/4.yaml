@@ -1,0 +1,119 @@
+schema: session/v1
+id: "4"
+goal: "The shared library UI has 'Import library…' and 'Export library…' in a header menu and 'Export folder…' in the folder menu, with the protocol messages, the import preview dialog and progress; VS Code runs the import through new commands, routes the messages, and offers 'Coming from Zotero, Mendeley or Paperpile?' at first run (D4, D11)."
+depends_on: ["2"]
+owns:
+  - documents/plans/user-migration/
+  - packages/core/src/libraryUi/dom/flows/
+  - packages/core/src/libraryUi/protocol/
+  - packages/core/src/libraryUi/dom/libraryChrome.ts
+  - packages/core/src/libraryUi/dom/hostMessages.ts
+  - packages/core/src/libraryUi/dom/styles/
+  - packages/core/__tests__/libraryUi/
+  - packages/vscode/src/command/
+  - packages/vscode/src/libraryUi/handlers.ts
+  - packages/vscode/src/library/node/sharedLibraryConfig.ts
+  - packages/vscode/package.json
+  - packages/vscode/__tests__/command/
+  - packages/vscode/__tests__/library/node/
+status: pending
+packages:
+  - id: "4.1"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "Core library UI: menu entries, UiToHost/HostToUi messages with validators, and the import flow: the host sends a preview, the UI shows it in a dialog (counts, target folder, item list with states, Cancel / Import) and progress; export entries send their message (D4, D11, A5)."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    depends_on: []
+    create:
+      - packages/core/src/libraryUi/dom/flows/importLibrary.ts
+      - packages/core/src/libraryUi/dom/flows/importPreviewDialog.ts
+    edit:
+      - {path: packages/core/src/libraryUi/dom/libraryChrome.ts, lines: "189-235", why: "header 'Library' menu (Share menu pattern) with Import library… and Export library…; folder menu Export folder…"}
+      - {path: packages/core/src/libraryUi/protocol/messages.ts, lines: "15-300", why: "new UiToHost and HostToUi members and their validator table entries"}
+      - {path: packages/core/src/libraryUi/dom/hostMessages.ts, lines: "47-72", why: "HostToUi cases open the preview, update progress, show the summary"}
+      - {path: packages/core/src/libraryUi/dom/flows/index.ts, lines: "1-40", why: "export the new flow"}
+      - {path: packages/core/src/libraryUi/dom/styles/library-ui.css, lines: "1-40", why: "preview list styles from --ls-* tokens only if the cite-dialog styles do not cover them"}
+    read:
+      - {path: documents/ui.md, lines: "1-120", why: "principles: defaults, no routine prompts, states, keyboard, Cancel first and primary last"}
+      - {path: packages/core/src/ui/dom/widgets/pickerDialog.ts, lines: "1-60", why: "renderPickerDialog shell for the preview"}
+      - {path: packages/core/src/ui/dom/widgets/dialog.ts, lines: "62-200", why: "mountOverlay, openProgressDialog {update, close, signal}"}
+      - {path: packages/core/src/libraryUi/dom/flows/pdfFlows.ts, lines: "78-100", why: "flow shape"}
+      - {path: packages/core/src/ui/dom/widgets/menu.ts, lines: "57-70", why: "showMenu"}
+    seams:
+      - {path: packages/core/src/libraryUi/dom/flows/importPreviewDialog.ts, signature: "export interface ImportPreview { requestId: string; sourceLabel: string; rootFolder: string; counts: { new: number; held: number; attachPdf: number; withoutPdf: number; problems: number }; items: Array<{ title: string; state: \"new\" | \"held\" | \"attach-pdf\" | \"problem\"; folder: string; problem?: string | undefined }>; note?: string | undefined }"}
+      - {path: packages/core/src/libraryUi/dom/flows/importPreviewDialog.ts, signature: "export function showImportPreview(preview: ImportPreview): Promise<boolean>"}
+    decided:
+      - "Messages (UiToHost): {type: 'importLibrary'} (host picks the source and answers with a preview), {type: 'importLibraryConfirm', requestId, confirmed: boolean}, {type: 'exportLibrary', folder?: string, embedHighlights: boolean}, {type: 'cancelLibraryTask', requestId}. HostToUi: {type: 'importLibraryPreview', preview: ImportPreview}, {type: 'libraryTaskProgress', requestId, done, total, label}, {type: 'libraryTaskDone', requestId, summary: string}. Every new UiToHost type gets a validator entry (parseUiMessage drops unknown ones)."
+      - "Header menu: a 'Library' menu button next to Share with Import library… and Export library…; the folder context menu gains Export folder…. Export library… and Export folder… open a small dialog with one checkbox 'Put highlights into the exported PDFs' (checked) and Cancel / Export, then send exportLibrary; the host saves the zip (sessions 4 and 6)."
+      - "Preview dialog: heading 'Import from <sourceLabel>'; one line 'Papers will go into a new folder: <rootFolder>'; counts as sentences shown only when non-zero ('<n> new papers', '<n> already in your library', '<n> PDFs added to papers you have', '<n> without a PDF', '<n> with problems'); optional note (the Mendeley/Paperpile hint of session 7); a scrollable list of items with their state in words (not colour only); buttons Cancel then Import (primary, focused); Escape cancels. Import is disabled when counts.new + counts.attachPdf is 0 and the dialog says 'Nothing new to import.'. Resolves true on Import."
+      - "Progress: openProgressDialog with the label from libraryTaskProgress; its cancel sends cancelLibraryTask; libraryTaskDone closes it and shows the summary with showToast."
+      - "Testing policy: run only typecheck of core and the listed tests (jsdom tests under packages/core/__tests__/libraryUi/dom/flows/)."
+    acceptance:
+      - {id: "4.1a", check: "the header Library menu lists Import library… and Export library…, the folder menu Export folder…; each sends its message"}
+      - {id: "4.1b", check: "parseUiMessage accepts the new messages and rejects malformed ones"}
+      - {id: "4.1c", check: "showImportPreview shows counts, the target folder and item states; Cancel resolves false and sends importLibraryConfirm confirmed false; Import resolves true"}
+      - {id: A5, check: "The preview shows counts and the target folder before anything is written; Cancel writes nothing (core libraryUi tests)"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 4.1 --plan user-migration -- packages/core/__tests__/libraryUi/dom/flows/importLibrary.test.ts packages/core/__tests__/libraryUi/dom/flows/importPreviewDialog.test.ts packages/core/__tests__/libraryUi/protocol"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"
+  - id: "4.2"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "VS Code: labshelf.importLibrary picks a folder, zip or file (or the Zotero data directory), reads it, sends the preview to the library view (or a QuickPick-free modal when no view is open), applies with withProgress and cancel, reports with countImportOutcomes; labshelf.exportLibrary is registered and routed, completed in session 6 (D7, D11)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["4.1"]
+    create:
+      - packages/vscode/src/command/importLibrary.ts
+    edit:
+      - {path: packages/vscode/src/command/importCommands.ts, lines: "34-47", why: "register labshelf.importLibrary and labshelf.exportLibrary"}
+      - {path: packages/vscode/src/libraryUi/handlers.ts, lines: "290-330", why: "route importLibrary, importLibraryConfirm, exportLibrary, cancelLibraryTask"}
+      - {path: packages/vscode/package.json, lines: "184-976", why: "contributes.commands 'LabShelf: Import Library from Zotero, Mendeley or Paperpile…' and 'LabShelf: Export Library…'; view/title menu entries"}
+    read:
+      - {path: packages/vscode/src/command/importProgress.ts, lines: "27-110", why: "showOpenDialog, withProgress, countImportOutcomes summary"}
+      - {path: packages/core/src/migration/index.ts, lines: "1-40", why: "detectMigrationInput, readMigrationSource, planMigration, applyMigration"}
+      - {path: packages/core/src/node/index.ts, lines: "1-80", why: "createFolderSource, readZoteroDatabase, ZoteroLockedError"}
+      - {path: packages/core/src/migration/zotero/index.ts, lines: "1-20", why: "convertZoteroAnnotations, readZoteroRdfLibrary"}
+    decided:
+      - "Source pick: showOpenDialog with canSelectFiles and canSelectFolders, filters .bib .ris .json .rdf .zip .sqlite, default URI ~/Zotero when it exists; title 'Choose a Zotero data folder, an export folder, a .zip or a .bib/.ris/.json file'. A .zip -> createZipSource; a file -> createFolderSource(its folder) with that file as the import file; a folder with zotero.sqlite -> readZoteroDatabase (ZoteroLockedError -> showErrorMessage with its text, nothing written)."
+      - "The preview goes to the open library view via importLibraryPreview; when no library view is open the command opens it first. Confirm -> applyMigration inside withProgress({cancellable: true}) with the AbortSignal, sidecar = the extension's PaperSidecarStore, convertAnnotations = convertZoteroAnnotations; end: the importProgress summary wording through countImportOutcomes, plus 'Highlights not imported: <n> (ink or text)' when skipped > 0; then reveal the new folder."
+      - "labshelf.exportLibrary is registered and routed to a function exportLibrary(folder?, embed) that session 6 fills; until then it shows 'Export is not ready yet.'."
+      - "Command titles must not clash with 'Import a .bib File into the Project…' (labshelf.writing.importBibliography stays)."
+      - "Testing policy: run only typecheck of vscode and the listed tests."
+    acceptance:
+      - {id: "4.2a", check: "importLibrary with a fake vscode API reads a zipped BibTeX fixture, posts a preview, and on confirm creates the 'From <name>' folder with the papers"}
+      - {id: "4.2b", check: "a locked Zotero database shows the 'Quit Zotero and try again' message and writes nothing"}
+      - {id: A8, check: "(VS Code import half) Import runs from the VS Code command and the library menu"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test vscode --spec 4.2 --plan user-migration -- packages/vscode/__tests__/command/importLibrary.test.ts"
+    commands:
+      - "node scripts/agents/run.mjs typecheck vscode"
+  - id: "4.3"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "First run: the no-library choices gain 'Coming from Zotero, Mendeley or Paperpile?', which chooses the library folder first (same steps as the other choices) and then runs labshelf.importLibrary (D11)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["4.2"]
+    edit:
+      - {path: packages/vscode/src/library/node/sharedLibraryConfig.ts, lines: "25-175", why: "listFirstRunChoices gains the migrate choice; applyLibraryChoice handles it"}
+      - {path: packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts, lines: "1-200", why: "cases for the new choice"}
+    read:
+      - {path: packages/core/__tests__/libraryUi/dom/sidebar/sidebarNoLibrary.test.ts, lines: "1-80", why: "how the sidebar renders the choices (do not edit the uncommitted sidebar files)"}
+    decided:
+      - "The choice id is `migrate`, label 'Coming from Zotero, Mendeley or Paperpile?', detail 'Choose where your LabShelf library goes, then bring your papers in.'; it is last before 'How to sync…'. Applying it: run the same folder pick as 'Choose a folder…' (default ~/LabShelf), apply that library, then executeCommand('labshelf.importLibrary'). Cancelling the folder pick does nothing."
+      - "sharedLibraryConfig.ts belongs to the finished sidebar-no-library plan; re-read it before editing. Do not touch packages/core/src/libraryUi/dom/sidebar/* (uncommitted unrelated work)."
+      - "Testing policy: run only typecheck of vscode and the listed tests."
+    acceptance:
+      - {id: "4.3a", check: "listFirstRunChoices includes the migrate choice before the sync guide; applying it picks a folder, applies it and runs labshelf.importLibrary; cancelling the pick does nothing"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test vscode --spec 4.3 --plan user-migration -- packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts"
+    commands:
+      - "node scripts/agents/run.mjs typecheck vscode"
+    do_not_touch:
+      - packages/core/src/libraryUi/dom/sidebar/

@@ -1,0 +1,169 @@
+schema: session/v1
+id: "2"
+goal: "Sources are read through the MigrationSource port (Node folder, browser directory handle, zip); the planner turns a MigrationLibrary into a preview plan (dedup, one 'From …' folder, collection tree, extra collections as tags); the applier writes papers, PDFs, notes and annotations with progress and cancel (D2, D4, D5, D6, D8 sidecar part)."
+depends_on: ["1"]
+owns:
+  - documents/plans/user-migration/
+  - packages/core/src/migration/source/
+  - packages/core/src/migration/plan/
+  - packages/core/src/migration/apply/
+  - packages/core/__tests__/migration/source/
+  - packages/core/__tests__/migration/plan/
+  - packages/core/__tests__/migration/apply/
+  - packages/core/src/reader/sidecar/
+  - packages/core/__tests__/reader/sidecar/
+  - packages/core/package.json
+  - packages/core/src/migration/index.ts
+  - packages/core/src/migration/node/
+  - packages/core/__tests__/migration/node/
+  - packages/core/src/node/index.ts
+  - pnpm-lock.yaml
+status: pending
+packages:
+  - id: "2.1"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "A read-only MigrationSource port with a Node folder adapter, a structural browser directory-handle adapter and a zip adapter on fflate (added to core), plus detection of what a source holds and one entry that reads it into a MigrationLibrary with the session-1 readers (D2, D3)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: []
+    create:
+      - packages/core/src/migration/source/index.ts
+      - packages/core/src/migration/source/port.ts
+      - packages/core/src/migration/source/zipSource.ts
+      - packages/core/src/migration/source/directoryHandleSource.ts
+      - packages/core/src/migration/source/detect.ts
+      - packages/core/src/migration/node/index.ts
+      - packages/core/src/migration/node/folderSource.ts
+    edit:
+      - {path: packages/core/package.json, lines: "1-80", why: "dependencies gain fflate ^0.8.2 (same as packages/vscode); run pnpm install to update pnpm-lock.yaml"}
+      - {path: packages/core/src/node/index.ts, lines: "1-80", why: "re-export ../migration/node/index.js in the file's style"}
+    read:
+      - {path: packages/core/src/migration/model.ts, lines: "1-80", why: "MigrationLibrary and kinds"}
+      - {path: packages/core/src/migration/index.ts, lines: "1-20", why: "readBibtexLibrary, readRisLibrary, readCslLibrary"}
+      - {path: packages/vscode/src/writing/projects/exportInstall.ts, lines: "80-110", why: "fflate usage pattern in the repo"}
+      - {path: packages/browser/src/storage/library/location.ts, lines: "20-40", why: "how the browser detects showDirectoryPicker"}
+      - {path: packages/core/src/ai/node/sqliteStore.ts, lines: "1-20", why: "node/ folder conventions (Node imports only under */node)"}
+    seams:
+      - {path: packages/core/src/migration/source/port.ts, signature: "export interface MigrationEntry { name: string; kind: \"file\" | \"directory\" }"}
+      - {path: packages/core/src/migration/source/port.ts, signature: "export interface MigrationSource { readonly name: string; list(dir: string): Promise<MigrationEntry[]>; read(path: string): Promise<Uint8Array>; stat(path: string): Promise<{ kind: \"file\" | \"directory\"; size: number } | undefined> }"}
+      - {path: packages/core/src/migration/source/zipSource.ts, signature: "export function createZipSource(bytes: Uint8Array, name: string): MigrationSource"}
+      - {path: packages/core/src/migration/source/directoryHandleSource.ts, signature: "export interface DirectoryHandleLike { readonly kind: \"directory\"; readonly name: string; entries(): AsyncIterable<[string, { kind: \"file\" | \"directory\" }]>; getDirectoryHandle(name: string): Promise<DirectoryHandleLike>; getFileHandle(name: string): Promise<{ getFile(): Promise<{ size: number; arrayBuffer(): Promise<ArrayBuffer> }> }> }"}
+      - {path: packages/core/src/migration/source/directoryHandleSource.ts, signature: "export function createDirectoryHandleSource(handle: DirectoryHandleLike): MigrationSource"}
+      - {path: packages/core/src/migration/source/detect.ts, signature: "export type DetectedInput = { kind: \"zotero-db\"; path: string } | { kind: \"rdf\" | \"bibtex\" | \"ris\" | \"csl\" | \"paperpile-json\"; path: string } | { kind: \"none\" }"}
+      - {path: packages/core/src/migration/source/detect.ts, signature: "export async function detectMigrationInput(source: MigrationSource): Promise<DetectedInput>"}
+      - {path: packages/core/src/migration/source/detect.ts, signature: "export type MigrationReader = (text: string, options: { name: string; kind?: import(\"../model.js\").MigrationSourceKind | undefined }) => import(\"../model.js\").MigrationLibrary"}
+      - {path: packages/core/src/migration/source/detect.ts, signature: "export async function readMigrationSource(source: MigrationSource, input: DetectedInput, options?: { kind?: import(\"../model.js\").MigrationSourceKind | undefined; readers?: Partial<Record<string, MigrationReader>> | undefined }): Promise<import(\"../model.js\").MigrationLibrary>"}
+      - {path: packages/core/src/migration/node/folderSource.ts, signature: "export function createFolderSource(root: string): MigrationSource"}
+    decided:
+      - "Paths in the port are POSIX, relative to the source root, '' is the root; `..` segments are resolved and a path that leaves the root is rejected (read throws 'Outside the import folder'), except the Node folder adapter, which also reads absolute paths (Zotero linked files, absolute `file` fields). read throws an Error whose message names the path when the file is missing; stat returns undefined then."
+      - "createZipSource: fflate unzipSync once; directory entries are derived from file paths; `__MACOSX/` and `.DS_Store` entries are ignored; when every entry lies under one top folder, that folder becomes the root (a zipped 'Exported Items/' folder). name is the zip file name without .zip. A zip that fflate cannot read throws 'Not a zip file'."
+      - "createDirectoryHandleSource uses only the structural DirectoryHandleLike (no lib.dom types, no window access), so core stays runtime-neutral and tests use fakes. createFolderSource uses node:fs/promises and node:path, lives in migration/node/ and is exported from core's ./node entry only."
+      - "detectMigrationInput looks at the root, then each folder one level down (sorted by name): zotero.sqlite -> zotero-db; else the first file by extension in this order: .rdf -> rdf, .bib -> bibtex, .ris -> ris (also .txt whose first non-empty line starts with `TY  -`), .json -> csl (paperpile-json is added in session 7); else none. The file found is the import file; relative attachment paths are resolved against its folder."
+      - "readMigrationSource reads the import file as UTF-8 (BOM stripped) and calls the reader for its kind: bibtex -> readBibtexLibrary, ris -> readRisLibrary, csl -> readCslLibrary, other kinds from options.readers (sessions 3 and 7 pass rdf and paperpile readers; zotero-db is read by the Node-only reader of session 3 and throws here 'Zotero database needs the desktop app'). It then rewrites every attachment sourcePath relative to the import file's folder into a root-relative path (absolute paths stay as they are). options.kind overrides library.source.kind (zotero, mendeley, paperpile) for the folder name."
+      - "Testing policy: run only typecheck of core and the listed tests."
+    acceptance:
+      - {id: "2.1a", check: "createZipSource lists and reads files of a zip built with fflate zipSync, strips a single top folder, ignores __MACOSX, rejects paths leaving the root, and throws 'Not a zip file' on other bytes"}
+      - {id: "2.1b", check: "createDirectoryHandleSource lists, stats and reads through a fake directory handle tree"}
+      - {id: "2.1c", check: "createFolderSource reads a temp folder and an absolute path"}
+      - {id: "2.1d", check: "detectMigrationInput finds zotero.sqlite, a .rdf, .bib, .ris or .json at the root or one folder down, in the stated order"}
+      - {id: "2.1e", check: "readMigrationSource reads a zipped Zotero BibTeX export with files/ and resolves attachment paths against the .bib's folder"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 2.1 --plan user-migration -- packages/core/__tests__/migration/source packages/core/__tests__/migration/node/folderSource.test.ts"
+    commands:
+      - "pnpm install"
+      - "node scripts/agents/run.mjs typecheck core"
+  - id: "2.2"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "The planner turns a MigrationLibrary and the library's papers into a preview plan: each item new, already in the library, or attaching its PDF to a held paper, or with a problem; one 'From …' folder with the collection tree; first collection as folder, other collections and tags as tags; counts for the preview (D4, D5)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: []
+    create:
+      - packages/core/src/migration/plan/index.ts
+      - packages/core/src/migration/plan/planMigration.ts
+      - packages/core/src/migration/plan/folderNames.ts
+    edit: []
+    read:
+      - {path: packages/core/src/import/samePaper.ts, lines: "89-130", why: "deriveSurname, PaperQuery, findInLibrary (doi, arxivId, title+year) to reuse"}
+      - {path: packages/core/src/library/folders.ts, lines: "14-34", why: "checkFolderName rules"}
+      - {path: packages/core/src/library/record.ts, lines: "106-127", why: "normalizeTags"}
+      - {path: packages/core/src/model/paper.ts, lines: "9-66", why: "PaperRecord (type, isbn, editors after session 1)"}
+      - {path: packages/core/src/migration/model.ts, lines: "1-80", why: "MigrationLibrary"}
+    seams:
+      - {path: packages/core/src/migration/plan/planMigration.ts, signature: "export type PlannedState = \"new\" | \"held\" | \"attach-pdf\" | \"problem\""}
+      - {path: packages/core/src/migration/plan/planMigration.ts, signature: "export interface PlannedItem { itemKey: string; title: string; state: PlannedState; folder: string; tags: string[]; heldPaperId?: string | undefined; pdfPath?: string | undefined; problem?: string | undefined }"}
+      - {path: packages/core/src/migration/plan/planMigration.ts, signature: "export interface MigrationPlan { rootFolder: string; folders: string[]; items: PlannedItem[]; counts: { new: number; held: number; attachPdf: number; withoutPdf: number; problems: number } }"}
+      - {path: packages/core/src/migration/plan/planMigration.ts, signature: "export function planMigration(library: import(\"../model.js\").MigrationLibrary, papers: readonly import(\"../../model/index.js\").PaperRecord[], options: { takenRootNames: Iterable<string> }): MigrationPlan"}
+      - {path: packages/core/src/migration/plan/folderNames.ts, signature: "export function deriveSafeFolderName(name: string): string"}
+      - {path: packages/core/src/migration/plan/folderNames.ts, signature: "export function deriveRootFolderName(source: { kind: import(\"../model.js\").MigrationSourceKind; name: string }, taken: Iterable<string>): string"}
+    decided:
+      - "Matching order per item: DOI (lower-case, compared after extractDoi), arXiv id (normalizeArxivIdentifier), then normalizeTitle(title) equal AND same year AND same deriveSurname of the first author (ignoring case); reuse findInLibrary for DOI/arXiv when its query fits, and add the title+year+surname rule in the planner. Trashed papers (trashedAt set) are not matched. An item matching an EARLIER item of the same import is 'held' with heldPaperId undefined and problem undefined (counted as held)."
+      - "A matched item is 'held'; it becomes 'attach-pdf' when the library paper has hasPdf === false and the item has a PDF attachment (mime application/pdf or a .pdf path); pdfPath is that attachment's sourcePath. A new item with no title text is 'problem' (problem 'No title'); library.problems with an itemKey also mark that item 'problem'."
+      - "Root folder: deriveRootFolderName: kind zotero -> 'From Zotero', mendeley -> 'From Mendeley', paperpile -> 'From Paperpile', any other kind -> 'From <source.name without extension>'; when taken (case-insensitive) add ' 2', ' 3', …. The plan's folders are root-relative POSIX paths starting with rootFolder: rootFolder itself, then every collection path depth-first in source order. Items in no collection go to rootFolder."
+      - "deriveSafeFolderName: `/` and `\\` -> `-`; control characters removed; leading dots and spaces removed; trimmed; whitespace collapsed; cut to 120 characters; empty -> 'Untitled collection'; the result passes checkFolderName. Siblings whose safe names collide ignoring case get ' 2', ' 3'."
+      - "Folder of an item (D5): the first of its collectionKeys in tree order (depth-first, source order of the tree, not of the item's list). Every other collection becomes a tag named by its path of collection names joined with ' / ' ('Thesis / Chapter 2'). Tags = normalizeTags([...item.tags, ...extra collection tags]). Unknown collection keys are ignored."
+      - "counts: new = items in state new; held = held items (including same-import repeats); attachPdf = attach-pdf; withoutPdf = new items with no PDF attachment; problems = problem items. The items list keeps source order."
+      - "Pure: no file system; the caller supplies the papers and the root names taken under the library root."
+      - "Testing policy: run only typecheck of core and the listed tests."
+    acceptance:
+      - {id: "2.2a", check: "an item with the DOI, arXiv id, or title+year+first author of a library paper is held; a trashed paper is not matched; a repeat inside the import is held"}
+      - {id: "2.2b", check: "a held item with a PDF whose library paper has no PDF is attach-pdf with its pdfPath"}
+      - {id: "2.2c", check: "the root folder is 'From Zotero' / 'From <file>', numbered when taken; collection folders are made safe and unique; items without collection sit at the root"}
+      - {id: "2.2d", check: "an item in two collections goes to the first in tree order and carries the other path as a tag 'A / B'"}
+      - {id: "2.2e", check: "counts give new, held, attach-pdf, without PDF and problems for a mixed library"}
+      - {id: A5, check: "(planner half) the preview data (counts, target folder, item states) exists before anything is written"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 2.2 --plan user-migration -- packages/core/__tests__/migration/plan"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"
+  - id: "2.3"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "The applier writes a MigrationPlan: folders, new papers with PDFs, extra files, notes.qmd items (HTML notes converted), tags, type and abstract; PDFs attached to held papers; annotations written with one sidecar write per paper through a new bulk entry; progress, AbortSignal and ImportOutcome results (D4, D6, D8)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["2.1", "2.2"]
+    create:
+      - packages/core/src/migration/apply/index.ts
+      - packages/core/src/migration/apply/applyMigration.ts
+      - packages/core/src/migration/apply/paperInput.ts
+    edit:
+      - {path: packages/core/src/reader/sidecar/sidecarStore.ts, lines: "148-230", why: "new public importAnnotations: validated entries with explicit dates, one mutate call"}
+      - {path: packages/core/src/migration/index.ts, lines: "1-20", why: "re-export ./source/index.js, ./plan/index.js and ./apply/index.js (2.1 and 2.2 leave this file alone; their tests import their own modules)"}
+    read:
+      - {path: packages/core/src/library/mutations/paperImport.ts, lines: "65-263", why: "createPaper (notes, status, attachments after 1.1), ImportOutcome, countImportOutcomes"}
+      - {path: packages/core/src/qmd/item/itemUpdate.ts, lines: "90-125", why: "addItem, CreateItemInput; the qmd item file serialisation used with it"}
+      - {path: packages/core/src/library/mutations/paperMutations.ts, lines: "67-96", why: "createFolder; empty folders need fs.mkdir"}
+      - {path: packages/core/src/model/annotation.ts, lines: "1-40", why: "Annotation, AnnotationColor, position rect"}
+      - {path: packages/core/src/migration/formats/htmlToMarkdown.ts, lines: "1-30", why: "htmlToMarkdown"}
+      - {path: packages/core/src/library/citeKey.ts, lines: "1-60", why: "deriveCiteKeySlug for items without a cite key"}
+    seams:
+      - {path: packages/core/src/reader/sidecar/sidecarStore.ts, signature: "export interface ImportedAnnotation { pageNumber: number; content: string; color: string; position?: unknown; style?: \"underline\" | undefined; createdAt: string; updatedAt: string }"}
+      - {path: packages/core/src/migration/apply/applyMigration.ts, signature: "export interface ConvertedAnnotations { highlights: Array<import(\"../../reader/sidecar/sidecarStore.js\").ImportedAnnotation & { comment?: string | undefined }>; items: Array<{ anchor: string; body: string; created?: string | undefined }>; skipped: number }"}
+      - {path: packages/core/src/migration/apply/applyMigration.ts, signature: "export interface ApplyMigrationDeps { source: import(\"../source/port.js\").MigrationSource; libraryRoot: string; sidecar: { importAnnotations(paperId: string, entries: readonly import(\"../../reader/sidecar/sidecarStore.js\").ImportedAnnotation[]): Promise<import(\"../../model/index.js\").Annotation[]> }; takenIds(): Iterable<string>; convertAnnotations?: ((annotations: readonly import(\"../model.js\").MigrationAnnotation[], pdf: Uint8Array) => Promise<ConvertedAnnotations>) | undefined; signal?: AbortSignal | undefined; onProgress?: ((done: number, total: number, title: string) => void) | undefined }"}
+      - {path: packages/core/src/migration/apply/applyMigration.ts, signature: "export interface MigrationResult { outcomes: import(\"../../library/index.js\").ImportOutcome[]; rootFolder: string; cancelled: boolean; skippedAnnotations: number; problems: string[] }"}
+      - {path: packages/core/src/migration/apply/applyMigration.ts, signature: "export async function applyMigration(ctx: import(\"../../library/mutations/paperRecordWrite.js\").MutationContext, library: import(\"../model.js\").MigrationLibrary, plan: import(\"../plan/planMigration.js\").MigrationPlan, deps: ApplyMigrationDeps): Promise<MigrationResult>"}
+      - {path: packages/core/src/migration/apply/paperInput.ts, signature: "export function derivePaperInput(item: import(\"../model.js\").MigrationItem, tags: readonly string[]): Omit<import(\"../../library/mutations/paperImport.js\").CreatePaperInput, \"pdf\" | \"attachments\" | \"notes\">"}
+    decided:
+      - "PaperSidecarStore.importAnnotations(paperId, entries): validates each entry like addHighlight (known colour, positive integer page, non-empty content, checkAnnotationPosition) and throws before writing on the first invalid one; builds type highlight annotations with new ids and the given createdAt/updatedAt in the on-disk key order of add(); appends all in ONE mutate call; returns them in input order. Existing annotations are untouched. Empty entries -> no write, []."
+      - "derivePaperInput: citeKey = item.citeKey ?? deriveCiteKeySlug from first author family, year and title; fields: title, authors, editors (when non-empty), year, journal = venue, publisher, volume, issue, pages, doi, url, issn, isbn, language, summary = abstract, keywords (when non-empty), tags (when non-empty), type = entryType unless article; sourceName = the PDF attachment's base name, else '<source.name>'."
+      - "applyMigration order: mkdir every plan folder under libraryRoot (existing ones kept); then each plan item in order: check signal (aborted -> stop, cancelled true, outcomes so far); onProgress(done, total, title) before each item. new -> read the first PDF attachment through deps.source (isPdfBytes; missing or not a PDF -> paper without PDF and a problem line 'PDF not found: <path>'), other attachments (non-PDF, or further PDFs) as createPaper attachments by base name, notes -> notes.qmd text via addItem per note (html notes through htmlToMarkdown, created kept), then createPaper(ctx, takenIds incl. ids taken in this run, <libraryRoot>/<folder>, input) -> outcome added (needsReview false). held -> outcome duplicate {existingId}. attach-pdf -> write paper.pdf into the held paper's folder through the existing core attach-PDF mutation (find it with `node scripts/code/facts.mjs fn 'attach pdf to paper'`; else ctx.fs.writeFile + rewrite artifacts with pdfVersion null) -> outcome duplicate. problem -> outcome skipped. A thrown error for one item -> outcome failed with formatError, the run goes on."
+      - "Annotations: for a new paper with a PDF and item.annotations non-empty, when deps.convertAnnotations is given, call it with the annotations whose attachmentPath is that PDF's path and the PDF bytes; write highlights with one sidecar.importAnnotations call; each highlight with a comment adds a notes.qmd item anchored `hl:<returned id>`; converted items add notes.qmd items with their anchors; skipped adds to skippedAnnotations. Without convertAnnotations annotations are counted as skipped. notes.qmd is written once per paper (createPaper's notes for notes known before the sidecar write; the hl: items appended after it with one more write)."
+      - "Testing policy: run only typecheck of core and the listed tests."
+    acceptance:
+      - {id: "2.3a", check: "importAnnotations writes several highlights in one data.json write with the given dates and validates like addHighlight"}
+      - {id: "2.3b", check: "applyMigration on an in-memory fs creates the root and collection folders, papers with paper.pdf, metadata (tags, type, summary), notes.qmd items from HTML and Markdown notes, and extra attachment files"}
+      - {id: "2.3c", check: "a held item writes nothing; an attach-pdf item writes paper.pdf into the existing paper only; a missing PDF gives a paper without PDF and a problem"}
+      - {id: "2.3d", check: "converted annotations are written once per paper and a comment becomes a notes.qmd item anchored hl:<id>"}
+      - {id: "2.3e", check: "an abort after the first item stops with cancelled true; onProgress reports done/total; outcomes count with countImportOutcomes"}
+      - {id: A1, check: "A Zotero BibTeX export with files (zip fixture) imports into 'From <name>' with PDFs, tags, abstracts and notes; a second import of the same file adds nothing and reports every item as already in the library"}
+      - {id: A2, check: "A RIS and a CSL-JSON fixture import through planMigration and applyMigration with the same fields as the BibTeX path"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 2.3 --plan user-migration -- packages/core/__tests__/migration/apply packages/core/__tests__/reader/sidecar"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"

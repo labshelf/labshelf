@@ -1,0 +1,36 @@
+schema: brief/v1
+area: library data model an importer/exporter must write and read (PaperRecord, folders, tags, notes, sidecar annotations, fs ports, deps)
+question: "what exact fields, mutation APIs and ports must a core importer/exporter use"
+sha: 7df93e63e
+reuse:
+  - {symbol: PaperRecord / BibliographicFields, path: packages/core/src/model/paper.ts, lines: "8-70", why: "stored fields: id, title, path, citeKey, status, authors:string[] (flat names), year, summary (abstract), journal, publisher, volume, issue, pages, doi, url, issn, language, keywords[], tags[], textLayer, pdfVersion, statusChangedAt, trashedAt, files{name:desc}. NO entryType, editors, isbn, dateAdded. Tags (user labels) and keywords (subject terms) are separate"}
+  - {symbol: createPaper / CreatePaperInput, path: packages/core/src/library/mutations/paperImport.ts, lines: "69-98", why: "input {citeKey, fields, pdf?, sourceName}; status always unread; notes.qmd always empty (line 94); parents created implicitly; batch must accumulate takenIds itself"}
+  - {symbol: createPaperRecord, path: packages/core/src/library/record.ts, lines: "38-70", why: "unknown yaml keys ignored on read, carried over on rewrite (carryOverUserKeys). New keys need BibliographicFields, createPaperRecord, metadataFromRecord+OWNED_KEYS (bibtexEntry.ts:48-90) and the contract"}
+  - {symbol: updatePaperTags / normalizeTags, path: packages/core/src/library/mutations/paperMutations.ts, lines: "153-165", why: "normalizeTags in record.ts:109-130; createPaper does not normalise"}
+  - {symbol: createFolder / movePapers, path: packages/core/src/library/mutations/paperMutations.ts, lines: "67-96,242-280", why: "createFolder one level, throws if exists; checkFolderName folders.ts:17 (no slashes, no leading dot, <=255, no control chars); empty folder needs fs.mkdir"}
+  - {symbol: PaperSidecarStore.addHighlight, path: packages/core/src/reader/sidecar/sidecarStore.ts, lines: "148-262", why: "writes .research/papers/<id>/data.json; add() private; one clock per store; serializePaperSidecar line 82"}
+  - {symbol: Annotation / AnnotationPosition, path: packages/core/src/model/annotation.ts, lines: "5-32", why: "type highlight|comment|tag, pageNumber 1-based, content non-empty text, color yellow|green|blue|red|pink, ONE rect {x,y,width,height} fractions top-left, style underline. A comment on a highlight is a notes.qmd item anchored hl:<annotation id>"}
+  - {symbol: addItem / noteItemAddEdit, path: packages/core/src/qmd/item/itemUpdate.ts, lines: "101-125", why: "append notes.qmd items {id n-<ULID>, body, created, anchor}; anchors hl:<id>, 'p<page> box x y w h', 'p<page> point x y'"}
+  - {symbol: LibraryFileSystem / MutationContext, path: packages/core/src/ports/fileSystem.ts, lines: "8-55", why: "the port all apps implement (node, browser idb.ts, browser pickedDir.ts, bytesFileSystem.ts, bridgeFileSystem.ts); MutationContext in paperRecordWrite.ts:23-35"}
+  - {symbol: sqliteStore (node:sqlite pattern), path: packages/core/src/ai/node/sqliteStore.ts, lines: "1-20,200-215", why: "lazy import of node:sqlite DatabaseSync; test helper __tests__/ai/node/sqliteAvailable.ts; vscode build/host.mjs:28 keeps node:sqlite external"}
+edit:
+  - {path: packages/core/src/library/mutations/paperImport.ts, lines: "69-98", why: "initial notes, status, extra attachments"}
+  - {path: packages/core/src/model/paper.ts, lines: "8-70", why: "new stored fields"}
+  - {path: packages/core/src/import/bibtex/bibtexEntry.ts, lines: "48-110", why: "OWNED_KEYS / metadataFromRecord"}
+  - {path: packages/core/src/reader/sidecar/sidecarStore.ts, lines: "194-230", why: "bulk import of annotations with explicit dates"}
+read:
+  - {path: documents/contracts/library-format.md, lines: "", why: "#layout #paper-identity #metadatayaml #sidecar-datajson"}
+  - {path: packages/core/src/library/folders.ts, lines: "14-34", why: "checkFolderName"}
+  - {path: packages/core/src/library/layout.ts, lines: "10-20", why: "file name constants"}
+  - {path: packages/browser/src/storage/library/location.ts, lines: "20-40", why: "canPickFolder (Chromium showDirectoryPicker only)"}
+callers: []
+tests:
+  - {path: packages/core/__tests__/reader, covers: "sidecar store"}
+contracts: ["contracts/library-format#layout", "contracts/library-format#paper-identity", "contracts/library-format#metadatayaml", "contracts/library-format#sidecar-datajson", "contracts/qmd-items#items", "contracts/qmd-items#anchors"]
+commands: []
+risks:
+  - "A paper lives in exactly one folder; multi-collection items need a product decision."
+  - "No HTML->Markdown converter in core; Zotero/Mendeley notes are HTML."
+  - "Zotero annotation conversion needs page size from the PDF (pdf-lib); multi-rect highlights -> one rect per annotation; colour mapping to 5 colours; ink not representable."
+  - "Browser reads a directory only via showDirectoryPicker (Chromium). No webkitdirectory/file input; Firefox needs a zip upload or file list adapter."
+  - "pdf-lib is a core dep; fflate only in vscode (needs adding to core for zip read/write); no sqlite in browser; node:sqlite used lazily in core/ai/node; VS Code Electron Node version not verified for node:sqlite."

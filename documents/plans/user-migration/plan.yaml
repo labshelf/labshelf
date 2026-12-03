@@ -1,0 +1,176 @@
+schema: plan/v1
+slug: user-migration
+title: Moving a library into and out of LabShelf
+status: approved
+level: N3
+goal: "A researcher coming from Zotero, Mendeley or Paperpile brings their library into LabShelf with its PDFs, folder tree, tags, notes and (from Zotero) highlights, after a preview that says what will happen; a researcher leaving LabShelf takes one export bundle that Zotero, Mendeley, Paperpile or any BibTeX tool imports with PDFs, tags, collections, notes and highlights. Both work from the library in VS Code, the browser extension and the terminal."
+decisions:
+  - id: D1
+    text: "One neutral model in core, packages/core/src/migration/: MigrationLibrary = {source, collections: tree of {key, name, children}, items: MigrationItem[]}. MigrationItem = {key, entryType (BibTeX vocabulary), fields (title, authors as display names, editors, year, journal/booktitle as venue, publisher, volume, issue, pages, doi, url, issn, isbn, language, abstract, arxiv), citeKey?, tags, keywords, collectionKeys, notes: {html|markdown, created?}[], attachments: {sourcePath, mime, title}[], annotations: MigrationAnnotation[], dateAdded?}. Every reader produces it, the planner and the applier consume it; the exporter produces it from the library and every writer consumes it. Runtime-neutral except readers that need Node (migration/node/)."
+    why: "Five sources and four target formats meet in one model; each reader or writer is small and testable alone."
+  - id: D2
+    text: "Sources are read through a read-only port MigrationSource {list(dir), read(path): Uint8Array, stat(path)} with three adapters: a Node folder (vscode, terminal), a browser directory handle (showDirectoryPicker, Chromium) and a zip file (fflate unzipSync, every browser and every app). fflate becomes a dependency of packages/core (pure JS) and is used for both reading and writing zips."
+    why: "Firefox cannot pick a folder; a zip upload is the universal path and the same adapter gives the export bundle its writer."
+  - id: D3
+    text: "Readers: BibTeX (on top of parseBibEntries, adding @string expansion, LaTeX accent and brace decoding, the `file` field in Zotero `title:path:mime;…`, Mendeley `:path:pdf` with `$\\backslash$` and plain-path forms, `keywords` to tags, `annote`/`note` to notes, `abstract`, JabRef `groupstree` comments to collections), RIS (TY map, AU/A1, TI/T1, PY/Y1/DA, JO/T2/JF, VL, IS, SP/EP, DO, UR, AB, KW, N1, L1/L4 files), CSL-JSON, Zotero RDF (collections, notes, tags, relative z:path files), and zotero.sqlite (Node only, D7). The field and type maps are the ones in research/formats.md."
+    why: "These cover every export that Zotero, Mendeley, Paperpile and EndNote produce."
+  - id: D4
+    text: "Import plan (preview): the planner matches each item against the library by DOI, arXiv id, then normalised title + year + first author family name (reuse import/samePaper.ts where it fits); a match is 'already in your library' and is skipped, except that its PDF is attached when the library paper has none and the import has one. New items land under ONE new top-level folder named 'From Zotero' / 'From Mendeley' / 'From Paperpile' / 'From <file name>' (numbered when taken), holding the collection tree; items in no collection sit at its root. Collection names are made valid folder names (checkFolderName: slashes and leading dots replaced). The preview shows counts (new, already in library, PDF attached to an existing paper, without PDF, with problems), the folder it will create and a list of the items with their state; Cancel / Import. One import is undoable by deleting that folder."
+    why: "ui.md: self-explanatory with defaults, no routine prompts; one folder keeps an import reversible and never mixes with the user's tree."
+  - id: D5
+    text: "A LabShelf paper lives in exactly one folder. An item in several collections goes to the first collection in tree order (depth-first, source order); every other collection path becomes a tag named after the path ('Thesis / Chapter 2'). Item tags become tags (normalizeTags); BibTeX/RIS keywords that came from a reference manager's tags are tags, CSL `keyword` likewise; subject keywords from the publisher stay keywords only when the source distinguishes them (Zotero tag type 1 = automatic -> keywords)."
+    why: "The library format has one folder per paper (contracts/library-format#layout); tags keep the lost memberships searchable."
+  - id: D6
+    text: "metadata.yaml gains two optional keys, `type` (BibTeX entry type, default article when absent) and `isbn`, and `editors` (list of names); PaperRecord, BibliographicFields, createPaperRecord, metadataFromRecord/OWNED_KEYS and the contract section change together. The generated bib.bib uses the real type (book, inproceedings with booktitle from journal, incollection, phdthesis, misc, …) and writes `keywords` from the paper's keywords and tags instead of the hard-coded 'labshelf, imported'. Imported abstract goes to `summary`. createPaper gains optional initial notes text, status and extra attachment files."
+    why: "Without the type and real keywords neither the round trip nor the export is faithful; these are the smallest additions that carry them."
+  - id: D7
+    text: "Zotero direct: VS Code and the terminal read the Zotero data directory (default ~/Zotero, or picked) with node:sqlite (lazy import, the core/src/ai/node/sqliteStore.ts pattern), opening a temporary copy of zotero.sqlite read-only (Zotero holds the live file with an exclusive lock): if the copy fails or the database is locked the user is told to quit Zotero and try again. Personal library only (libraryID 1), trash excluded, schema read from the `version` table with userdata 121 (Zotero 6) to 131+ supported. Attachments: storage:<file> under storage/<key>/, attachments:<rel> against the base directory when set, absolute linked files; linked URLs skipped. The browser reads a Zotero export (RDF or BibTeX with files, folder or zip), never the sqlite."
+    why: "The sqlite is the only path that carries the Zotero 7 highlights; node:sqlite avoids a native dependency. If the VS Code extension host turns out not to have node:sqlite, the command says so and points to the RDF export (session 3 verifies it first)."
+  - id: D8
+    text: "Annotations from Zotero (types highlight 1, underline 5; note 2 and image 3 become notes.qmd items anchored 'p<page> point x y' / 'p<page> box x y w h'; ink 4 and text 6 are skipped and counted): page size from the PDF (pdf-lib, honouring CropBox and /Rotate), rects converted from PDF points bottom-left to the sidecar's 0..1 top-left space and merged into the union box (the reader redraws line boxes from the text layer, pageHighlights.ts), colour mapped to the nearest of yellow, green, blue, red, pink (purple, magenta -> pink; orange -> red; grey -> yellow), dates kept. A highlight's comment becomes a notes.qmd item anchored hl:<annotation id>. Written as one sidecar write per paper through a new bulk entry on the sidecar store. Zotero notes (HTML) become notes.qmd items through a small HTML-to-Markdown converter in core (paragraphs, line breaks, headings, bold, italic, code, pre, links, lists, blockquotes, tables as pipe tables when simple, everything else as text)."
+    why: "The sidecar keeps one box per annotation and the reader already draws multi-line highlights from it; no format change."
+  - id: D9
+    text: "Mendeley: Mendeley Reference Manager exports BibTeX/RIS without PDFs, so the importer reads those and, after the import, offers 'Find open-access PDFs' for the papers without one (the existing pdf finder, importNetworkInput by DOI). The import dialog says, for Mendeley, that bringing PDFs and highlights is done through Zotero's Mendeley importer and then importing from Zotero. Paperpile: its JSON export (folders and labels) and BibTeX/RIS are read; PDFs come from the user's Google Drive 'Paperpile' folder, matched by file name ('Author Year - Title') and by DOI in the PDF. The legacy Mendeley Desktop sqlite (encrypted) is not read. Session 7 starts from real export files and updates research/formats.md before coding."
+    why: "Neither service exports PDFs with the references; the research left Paperpile's field layout unconfirmed."
+  - id: D10
+    text: "Export library: one zip 'LabShelf library <YYYY-MM-DD>.zip' (whole library, or the selected folder) with: library.rdf (Zotero RDF: collections = folders, tags, notes, files), library.bib (real types, tags in keywords, `file` fields relative to the zip, JabRef groupstree for folders), library.ris, library.json (CSL-JSON), files/<folder path>/<Author Year - Title>.pdf (names made unique and safe), next to each PDF its notes as <same name>.md (notes.qmd converted: items as sections, anchors as page references) and its highlights as Markdown (formatAnnotationsMarkdown), and README.txt saying how to import into Zotero, Mendeley and Paperpile. Highlights are embedded into the exported PDF copies as standard /Highlight and /Underline annotations with their colour and comment (pdf-lib), on by default with a checkbox to turn it off; the library's own PDFs are never modified. Trashed papers are left out."
+    why: "Zotero RDF is the only format Zotero imports with collections, notes and files together; BibTeX/RIS cover Mendeley, Paperpile and the rest; embedded annotations are what Zotero's 'Import Annotations' reads."
+  - id: D11
+    text: "Surfaces: the shared library UI gets 'Import library…' and 'Export library…' in a header menu (the Share menu pattern) and an 'Export folder…' entry in the folder menu; VS Code adds commands labshelf.importLibrary and labshelf.exportLibrary (titles distinct from the writing-project 'Import a .bib File into the Project…') and a first-run choice 'Coming from Zotero, Mendeley or Paperpile?' that picks the library folder first, then opens the import; the browser routes the same messages and reads sources as folder (Chromium) or zip; the terminal adds `labshelf import-library <path> [--from zotero|mendeley|paperpile|bibtex|ris|csl] [--dry-run]` (dry run prints the preview table) and `labshelf export-library [--folder <path>] [--no-embed] -o <file.zip>`, plus TUI :import-library and :export-library. Progress through the existing progress primitives, cancellable; a summary at the end with the countImportOutcomes wording."
+    why: "One flow in core, thin glue per app, as code.md places it."
+  - id: D12
+    text: "Hidden tests are written per session at the start of that session (the tester reads the spec then), except session 1 whose tests are written now; later specs may be refined by `plan stale` before their tests are written."
+    why: "Specs of later sessions depend on the code of earlier ones; writing their tests now would pin guesses."
+  - id: D13
+    text: "Non-goals: Zotero group libraries, Zotero/Mendeley/Paperpile web APIs or accounts, continuous sync with another manager, the encrypted Mendeley Desktop database, EndNote .enl libraries (EndNote users export RIS or XML-free BibTeX), ink annotations, importing the writing-project .bib differently (labshelf.writing.importBibliography stays and may later call the new reader), a paper in several folders."
+    why: "Scope the user approved: all four parts, in order, without new accounts or sync."
+  - id: D14
+    text: "Risks: the working tree has unrelated uncommitted work in packages/core/src/libraryUi/dom/sidebar/*, reader notes tab, qmd/dom and vscode sidebar files; no package edits those files, and packages re-read line numbers before editing. node:sqlite in the VS Code extension host is unverified (D7). Paperpile and Better BibTeX details are unconfirmed (research/formats.md). fflate adds ~8 kB to the browser bundle."
+    why: "Recorded, not blocking."
+acceptance:
+  - id: A1
+    check: "A BibTeX file exported by Zotero with files (folder or zip) imports into a new 'From <name>' folder with its PDFs attached, tags, abstracts and notes; a second import of the same file adds nothing and reports every item as already in the library (tests with fixtures)"
+  - id: A2
+    check: "A RIS file and a CSL-JSON file import with the same fields as the BibTeX path (tests with fixtures)"
+  - id: A3
+    check: "A Zotero RDF export imports with its nested collection tree as folders, an item in two collections lands in the first and carries the other as a tag (tests)"
+  - id: A4
+    check: "A fixture zotero.sqlite (built by the test with Zotero 7's tables) plus storage/ imports collections, tags, notes as notes.qmd items, attachments, and highlights at the right page and box with mapped colours; trashed items are left out; a locked database gives the 'quit Zotero' message (tests)"
+  - id: A5
+    check: "The preview shows counts and the target folder before anything is written; Cancel writes nothing (tests in core libraryUi and the terminal --dry-run)"
+  - id: A6
+    check: "Export library produces a zip whose library.bib, library.ris, library.json and library.rdf round-trip through this plan's own readers into the same items, folders, tags and notes; PDFs are named 'Author Year - Title.pdf'; with embedding on, an exported PDF has /Annots of subtype Highlight at the stored boxes, and the library's PDF is unchanged (tests)"
+  - id: A7
+    check: "A paper's generated bib.bib carries its real entry type and its tags and keywords, not 'labshelf, imported' (tests)"
+  - id: A8
+    check: "Import and export run from VS Code commands and the library menu, the browser library menu (folder on Chromium, zip everywhere, IndexedDB library included) and the terminal CLI and TUI (tests per app for the glue)"
+  - id: A9
+    check: "Mendeley and Paperpile sample exports import with folders/labels as folders/tags; papers without a PDF are offered the open-access finder (tests with the samples gathered in session 7)"
+  - id: A10
+    check: "Typecheck passes for core, vscode, browser and terminal and the named test files pass"
+  - id: A11
+    check: "By hand (the user): import a real Zotero library in VS Code, export it and import the zip into Zotero; the browser import from a zip on Firefox"
+sessions:
+  - id: "1"
+    file: sessions/1.yaml
+    depends_on: []
+    owns:
+      - documents/plans/user-migration/
+      - packages/core/src/migration/
+      - packages/core/__tests__/migration/
+      - packages/core/src/model/paper.ts
+      - packages/core/src/library/record.ts
+      - packages/core/src/library/mutations/paperImport.ts
+      - packages/core/src/import/bibtex/
+      - packages/core/__tests__/import/bibtex/
+      - packages/core/__tests__/library/
+      - documents/contracts/library-format.md
+      - packages/core/src/writing/citations/bibliography.ts
+      - packages/core/src/index.ts
+      - packages/terminal/__tests__/library/paperService.test.ts
+  - id: "2"
+    file: sessions/2.yaml
+    depends_on: ["1"]
+    owns:
+      - documents/plans/user-migration/
+      - packages/core/src/migration/source/
+      - packages/core/src/migration/plan/
+      - packages/core/src/migration/apply/
+      - packages/core/__tests__/migration/source/
+      - packages/core/__tests__/migration/plan/
+      - packages/core/__tests__/migration/apply/
+      - packages/core/src/reader/sidecar/
+      - packages/core/__tests__/reader/sidecar/
+      - packages/core/package.json
+      - packages/core/src/migration/index.ts
+      - packages/core/src/migration/node/
+      - packages/core/__tests__/migration/node/
+      - packages/core/src/node/index.ts
+      - pnpm-lock.yaml
+  - id: "3"
+    file: sessions/3.yaml
+    depends_on: ["2"]
+    owns:
+      - documents/plans/user-migration/
+      - packages/core/src/migration/zotero/
+      - packages/core/src/migration/node/
+      - packages/core/__tests__/migration/zotero/
+      - packages/core/__tests__/migration/node/
+      - packages/core/src/migration/index.ts
+      - packages/core/src/migration/source/
+  - id: "4"
+    file: sessions/4.yaml
+    depends_on: ["2"]
+    owns:
+      - documents/plans/user-migration/
+      - packages/core/src/libraryUi/dom/flows/
+      - packages/core/src/libraryUi/protocol/
+      - packages/core/src/libraryUi/dom/libraryChrome.ts
+      - packages/core/src/libraryUi/dom/hostMessages.ts
+      - packages/core/src/libraryUi/dom/styles/
+      - packages/core/__tests__/libraryUi/
+      - packages/vscode/src/command/
+      - packages/vscode/src/libraryUi/handlers.ts
+      - packages/vscode/src/library/node/sharedLibraryConfig.ts
+      - packages/vscode/package.json
+      - packages/vscode/__tests__/command/
+      - packages/vscode/__tests__/library/node/
+  - id: "5"
+    file: sessions/5.yaml
+    depends_on: ["1", "3"]
+    owns:
+      - documents/plans/user-migration/
+      - packages/core/src/migration/export/
+      - packages/core/__tests__/migration/export/
+      - packages/core/src/migration/index.ts
+      - packages/core/package.json
+      - pnpm-lock.yaml
+  - id: "6"
+    file: sessions/6.yaml
+    depends_on: ["3", "4", "5"]
+    owns:
+      - documents/plans/user-migration/
+      - packages/browser/src/libraryUi/host/
+      - packages/browser/__tests__/libraryUi/
+      - packages/terminal/src/cli/
+      - packages/terminal/src/libraryUi/libraryScreen/
+      - packages/terminal/__tests__/
+      - packages/vscode/src/command/
+      - packages/vscode/__tests__/command/
+  - id: "7"
+    file: sessions/7.yaml
+    depends_on: ["4"]
+    owns:
+      - documents/plans/user-migration/
+      - packages/core/src/migration/mendeley/
+      - packages/core/src/migration/paperpile/
+      - packages/core/__tests__/migration/mendeley/
+      - packages/core/__tests__/migration/paperpile/
+      - documents/product.md
+      - packages/core/src/migration/index.ts
+      - packages/core/src/migration/source/
+      - packages/core/src/libraryUi/dom/flows/
+      - packages/core/src/libraryUi/protocol/
+      - packages/core/__tests__/libraryUi/
+      - packages/vscode/src/command/
+      - packages/vscode/__tests__/command/

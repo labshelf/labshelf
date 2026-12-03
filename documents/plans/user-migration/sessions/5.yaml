@@ -1,0 +1,128 @@
+schema: session/v1
+id: "5"
+goal: "Export: the library (or one folder) becomes the neutral model; BibTeX, RIS, CSL-JSON and Zotero RDF writers; a zip bundle with safe 'Author Year - Title.pdf' names, notes and highlights as Markdown, README.txt; highlights embedded into the exported PDF copies (D10)."
+depends_on: ["1", "3"]
+owns:
+  - documents/plans/user-migration/
+  - packages/core/src/migration/export/
+  - packages/core/__tests__/migration/export/
+  - packages/core/src/migration/index.ts
+  - packages/core/package.json
+  - pnpm-lock.yaml
+status: pending
+packages:
+  - id: "5.1"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "Collect the library (or a folder subtree) into a MigrationLibrary with folders as collections, and write it as BibTeX (real types, keywords, relative file fields, JabRef groupstree), RIS, CSL-JSON and Zotero RDF that round-trip through the session-1 and session-3 readers (D10, A6)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: []
+    create:
+      - packages/core/src/migration/export/index.ts
+      - packages/core/src/migration/export/collectLibrary.ts
+      - packages/core/src/migration/export/bibtexWriter.ts
+      - packages/core/src/migration/export/risWriter.ts
+      - packages/core/src/migration/export/cslWriter.ts
+      - packages/core/src/migration/export/rdfWriter.ts
+    edit:
+      - {path: packages/core/src/migration/index.ts, lines: "1-30", why: "re-export ./export/index.js"}
+    read:
+      - {path: packages/core/src/import/bibtex/bibtexEntry.ts, lines: "13-60", why: "createBibtexEntry type/venue rules after 1.1; reuse the field order and escaping"}
+      - {path: packages/core/src/migration/bibtex/bibtexReader.ts, lines: "1-60", why: "what the reader expects (file field, groupstree)"}
+      - {path: packages/core/src/migration/formats/risReader.ts, lines: "1-60", why: "RIS tags read back"}
+      - {path: packages/core/src/library/mutations/folderReads.ts, lines: "1-70", why: "listing papers and folders under a root"}
+      - {path: packages/core/src/qmd/item/itemUpdate.ts, lines: "1-60", why: "parsing notes.qmd items"}
+      - {path: documents/plans/user-migration/research/formats.md, lines: "87-198", why: "formats Zotero imports"}
+    seams:
+      - {path: packages/core/src/migration/export/collectLibrary.ts, signature: "export interface ExportPaper { item: import(\"../model.js\").MigrationItem; paperId: string; folder: string; pdfPath?: string | undefined; notesQmd: string; annotations: import(\"../../model/index.js\").Annotation[] }"}
+      - {path: packages/core/src/migration/export/collectLibrary.ts, signature: "export async function collectLibraryForExport(ctx: import(\"../../library/mutations/paperRecordWrite.js\").MutationContext, papers: readonly import(\"../../model/index.js\").PaperRecord[], options: { libraryRoot: string; folder?: string | undefined; readAnnotations(paperId: string): Promise<import(\"../../model/index.js\").Annotation[]> }): Promise<{ library: import(\"../model.js\").MigrationLibrary; papers: ExportPaper[] }>"}
+      - {path: packages/core/src/migration/export/bibtexWriter.ts, signature: "export function writeBibtexLibrary(library: import(\"../model.js\").MigrationLibrary): string"}
+      - {path: packages/core/src/migration/export/risWriter.ts, signature: "export function writeRisLibrary(library: import(\"../model.js\").MigrationLibrary): string"}
+      - {path: packages/core/src/migration/export/cslWriter.ts, signature: "export function writeCslLibrary(library: import(\"../model.js\").MigrationLibrary): string"}
+      - {path: packages/core/src/migration/export/rdfWriter.ts, signature: "export function writeZoteroRdfLibrary(library: import(\"../model.js\").MigrationLibrary): string"}
+    decided:
+      - "collectLibraryForExport: papers under libraryRoot (or under libraryRoot/folder) excluding trashed ones (trashedAt set). Collections = the folder tree relative to the export root (key = relative path, name = folder name); a paper's collectionKeys = [its folder] unless it sits at the export root. item: key = citeKey = paper citeKey, entryType = paper.type ?? article, fields from the record (venue = journal, abstract = summary), tags, keywords, notes = the notes.qmd items as markdown (anchors rendered by 5.2's notes Markdown; here each item body is one MigrationNote), attachments = [{sourcePath: files/<folder path>/<bundle name>.pdf, mime application/pdf, title 'Full Text PDF'}] when the paper has a PDF (bundle names come from 5.2's deriveBundleNames; this package passes a namer function option or computes the same rule — coordinate through deriveBundleNames when 5.2 exists, else a local `Author Year - Title` rule replaced by 5.2)."
+      - "BibTeX writer: one entry per item through the same field rules as createBibtexEntry (type, venue field per type, editor, isbn, abstract, keywords = keywords then tags), notes as `annote = {…}` (one field; several notes joined by a blank line), `file = {Full Text PDF:<relative path with \\ : ; escaped>:application/pdf}`; then `@comment{jabref-meta: groupsversion:3;}` and `@comment{jabref-meta: groupstree:` with `0 AllEntriesGroup:;` and one `<level> ExplicitGroup:<name>\\;0\\;<key>\\;…\\;;` line per collection (names and keys escaped with `\\`)."
+      - "RIS writer: TY from the entry type (article JOUR, book BOOK, incollection CHAP, inproceedings CONF, phdthesis THES, techreport RPRT, unpublished UNPB, else GEN); AU per author `Family, Given` (splitName), A2 per editor, TI, PY, JO (article) or T2 (others), VL, IS, SP/EP from pages split on `-`, DO, UR, AB, SN (issn else isbn), PB, LA, KW per tag and keyword, N1 per note, L1 per PDF attachment, ID cite key, ER; lines end with \\r\\n."
+      - "CSL-JSON writer: array, 2-space indent; id = citeKey, citation-key, type from the reverse of the reader map (article article-journal, book book, incollection chapter, inproceedings paper-conference, phdthesis thesis, techreport report, unpublished manuscript, else document), author/editor {family, given}, issued date-parts [[year]], container-title, publisher, volume, issue, page, DOI, URL, ISSN, ISBN, language, abstract, keyword = tags+keywords joined by ', ', note = notes joined by blank lines."
+      - "Zotero RDF writer: RDF/XML with namespaces rdf, z, dc, dcterms, bib, foaf, link, prism as Zotero writes them; items as bib:Article/bib:Book/bib:BookSection/rdf:Description with z:itemType; bib:authors Seq of foaf:Person; dc:subject per tag; bib:Memo per note (HTML: Markdown paragraphs wrapped in <p>, escaped) linked with dcterms:isReferencedBy; z:Attachment with z:path rdf:resource = relative path, link:type application/pdf, linked with link:link; z:Collection per folder with dc:title and dcterms:hasPart to items and child collections. All text XML-escaped."
+      - "Round trip (A6, in tests): writeX then the matching reader (readBibtexLibrary, readRisLibrary, readCslLibrary, readZoteroRdfLibrary; session 3 runs first) gives the same titles, authors, years, venues, tags, collections (BibTeX and RDF) and notes (BibTeX, RIS, RDF)."
+      - "Testing policy: run only typecheck of core and the listed tests."
+    acceptance:
+      - {id: "5.1a", check: "collectLibraryForExport lists the papers of a folder subtree with folders as collections, leaves trashed papers out, and reads tags, notes and type"}
+      - {id: "5.1b", check: "each writer's output round-trips through its reader into the same items, collections, tags and notes"}
+      - {id: "5.1c", check: "the BibTeX output has real types, keywords from tags, escaped relative file fields and a groupstree comment"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 5.1 --plan user-migration -- packages/core/__tests__/migration/export"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"
+  - id: "5.2"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "Build the export zip 'LabShelf library <YYYY-MM-DD>.zip': library.rdf/.bib/.ris/.json, files/<folder path>/<Author Year - Title>.pdf with safe unique names, beside each PDF its notes and highlights as Markdown, README.txt (D10)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["5.1"]
+    create:
+      - packages/core/src/migration/export/bundle.ts
+      - packages/core/src/migration/export/bundleNames.ts
+      - packages/core/src/migration/export/notesMarkdown.ts
+    edit:
+      - {path: packages/core/src/migration/export/index.ts, lines: "1-20", why: "export buildExportBundle, deriveBundleNames"}
+      - {path: packages/core/src/migration/export/collectLibrary.ts, lines: "1-200", why: "use deriveBundleNames for attachment paths"}
+      - {path: packages/core/package.json, lines: "1-80", why: "fflate ^0.8.2 only if session 2 has not added it yet; then pnpm install"}
+    read:
+      - {path: packages/core/src/reader/protocol/readerPrefs.ts, lines: "160-190", why: "formatAnnotationsMarkdown(paper, annotations)"}
+      - {path: packages/core/src/qmd/item/itemUpdate.ts, lines: "1-60", why: "notes.qmd item parsing; anchors"}
+      - {path: packages/vscode/src/writing/projects/exportInstall.ts, lines: "80-110", why: "fflate zipSync usage"}
+      - {path: packages/core/src/library/record.ts, lines: "129-160", why: "splitName for the family name"}
+    seams:
+      - {path: packages/core/src/migration/export/bundleNames.ts, signature: "export function deriveBundleNames(papers: ReadonlyArray<{ paperId: string; folder: string; authors?: readonly string[] | undefined; year?: number | undefined; title: string }>): Map<string, string>"}
+      - {path: packages/core/src/migration/export/notesMarkdown.ts, signature: "export function formatNotesMarkdown(notesQmd: string, title: string): string"}
+      - {path: packages/core/src/migration/export/bundle.ts, signature: "export async function buildExportBundle(input: { library: import(\"../model.js\").MigrationLibrary; papers: readonly import(\"./collectLibrary.js\").ExportPaper[]; readPdf(paperId: string): Promise<Uint8Array | undefined>; embed?: ((pdf: Uint8Array, annotations: readonly import(\"../../model/index.js\").Annotation[]) => Promise<Uint8Array>) | undefined; date: Date; signal?: AbortSignal | undefined; onProgress?: ((done: number, total: number) => void) | undefined }): Promise<{ name: string; bytes: Uint8Array }>"}
+    decided:
+      - "deriveBundleNames: maps paperId -> `files/<folder>/<base>` without extension; base = `<first author family> <year> - <title>` (missing author -> 'Unknown', missing year dropped with its space), characters / \\ : * ? \" < > | and control characters replaced by ` `, whitespace collapsed, trimmed, trailing dots removed, cut to 120 characters on a word boundary; names that collide ignoring case within one folder get ` (2)`, ` (3)`."
+      - "formatNotesMarkdown: `# <title>` then each notes.qmd item as a section `## Note <n>` (with ` — page <p>` for `p<page> …` anchors and ` — on a highlight` for hl: anchors) followed by its body; an empty file -> ''."
+      - "buildExportBundle: name `LabShelf library <YYYY-MM-DD>.zip` from date (local date). Entries: library.rdf, library.bib, library.ris, library.json (5.1 writers), for each paper with a PDF `<base>.pdf` (embedded copy when embed is given and the paper has annotations, else the bytes as read), `<base>.md` with formatNotesMarkdown when notes are non-empty, `<base> - highlights.md` with formatAnnotationsMarkdown when annotations are non-empty; papers without PDF still get their .md files under files/<folder>/; README.txt with three short sections: Zotero (File › Import…, choose library.rdf, tick 'Place imported collections and items into new collection' and copy files; open each PDF and use 'Import Annotations…' to take the highlights), Mendeley (import library.bib or library.ris; add the PDFs from files/), Paperpile (upload library.bib; PDFs from files/). fflate zipSync with level 0 for PDFs. The library's own PDFs are only read, never written."
+      - "Testing policy: run only typecheck of core and the listed tests."
+    acceptance:
+      - {id: "5.2a", check: "deriveBundleNames makes 'Author Year - Title' names safe and unique per folder"}
+      - {id: "5.2b", check: "buildExportBundle produces a zip with the four library files, PDFs under files/<folder>/, notes and highlights .md files and README.txt, leaving trashed papers out"}
+      - {id: A6, check: "Export library produces a zip whose library.bib, library.ris, library.json and library.rdf round-trip through this plan's own readers into the same items, folders, tags and notes; PDFs are named 'Author Year - Title.pdf' (the embedding half is 5.3)"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 5.2 --plan user-migration -- packages/core/__tests__/migration/export/bundle.test.ts packages/core/__tests__/migration/export/bundleNames.test.ts packages/core/__tests__/migration/export/notesMarkdown.test.ts"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"
+  - id: "5.3"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "Embed a paper's highlights into a copy of its PDF as standard /Highlight and /Underline annotations with colour, comment and QuadPoints, so Zotero shows them and can import them (D10)."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: []
+    create:
+      - packages/core/src/migration/export/embedAnnotations.ts
+    edit: []
+    read:
+      - {path: packages/core/src/model/annotation.ts, lines: "1-78", why: "Annotation: pageNumber, color, position box fractions top-left, style underline"}
+      - {path: packages/core/src/reader/dom/pageHighlights.ts, lines: "1-80", why: "how the stored box maps to the displayed (rotated) page"}
+      - {path: packages/core/src/qmd/item/itemUpdate.ts, lines: "1-60", why: "hl:<id> items hold a highlight's comment in notes.qmd"}
+    seams:
+      - {path: packages/core/src/migration/export/embedAnnotations.ts, signature: "export async function embedAnnotations(pdf: Uint8Array, annotations: readonly import(\"../../model/index.js\").Annotation[], comments?: ReadonlyMap<string, string> | undefined): Promise<Uint8Array>"}
+    decided:
+      - "Only annotations of type highlight with a position and a page that exists are written; others are ignored. The input bytes are never modified (pdf-lib loads a copy; return doc.save({useObjectStreams: false}))."
+      - "Geometry: the inverse of 3.3's deriveSidecarBox: undo the displayed rotation (90: (u, v) = (v', 1 - u'); 180: (1 - u', 1 - v'); 270: (1 - v', u')), then px = box.x + u * box.width, py = box.y + box.height - v * box.height on the page CropBox. Rect [x1, y1, x2, y2] with x1 < x2, y1 < y2; QuadPoints [x1, y2, x2, y2, x1, y1, x2, y1]."
+      - "Annotation dictionary: Type Annot, Subtype Highlight (Underline when style is underline), Rect, QuadPoints, C colour (yellow [1, 0.83, 0], green [0.37, 0.7, 0.21], blue [0.18, 0.66, 0.9], red [1, 0.4, 0.4], pink [0.9, 0.43, 0.93]), CA 1, F 4 (print), T 'LabShelf', M and CreationDate from updatedAt/createdAt as PDF dates, Contents = comments.get(annotation.id) ?? annotation.content, NM = annotation id; appended to the page's /Annots (created when absent). No appearance stream (viewers and Zotero draw highlights from QuadPoints)."
+      - "Testing policy: run only typecheck of core and the listed tests. Tests read the result back with pdf-lib and check /Annots."
+    acceptance:
+      - {id: "5.3a", check: "an exported copy has /Annots of subtype Highlight (and Underline for underline style) at the Rect/QuadPoints derived from the stored box, with colour, Contents and NM; the input bytes are unchanged"}
+      - {id: "5.3b", check: "a page with /Rotate 90 and a CropBox offset gives the inverse of the import conversion (box -> rect -> box round trip within 1e-3)"}
+      - {id: A6, check: "(embedding half) with embedding on, an exported PDF has /Annots of subtype Highlight at the stored boxes, and the library's PDF is unchanged"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 5.3 --plan user-migration -- packages/core/__tests__/migration/export/embedAnnotations.test.ts"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"
