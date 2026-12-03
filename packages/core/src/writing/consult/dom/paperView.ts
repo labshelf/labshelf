@@ -18,7 +18,7 @@ export interface PaperView { ready: Promise<void>; destroy(): void }
 export interface PaperViewOptions {
   client: ConsultClient;
   paperId: string;
-  pdfSource(bytes: ArrayBuffer): PdfDeckSource;
+  pdfSource(bytes: ArrayBuffer): PdfDeckSource | Promise<PdfDeckSource>;
   /** The surface's actions, read when used; undefined (or absent) leaves the window read-only with Copy. */
   actions?(): ConsultActions | undefined;
   onError?(error: unknown): void;
@@ -144,13 +144,14 @@ export function mountPaperView(body: HTMLElement, options: PaperViewOptions): Pa
   };
   const ready = (async (): Promise<void> => {
     const paper = await readPaper(options.client, options.paperId);
+    const source = await options.pdfSource(paper.bytes);
     if (destroyed) return;
     const shown: Shown = { annotations: paper.annotations, notes: paper.notes, pageInView: undefined };
     const paperActions = new PaperActions(body, options, shown);
     actions = paperActions;
     body.append(paperActions.element);
     const view = mountPaperPages(body, {
-      source: options.pdfSource(paper.bytes), annotations: paper.annotations, notes: deriveNotePins(paper.notes, paper.annotations),
+      source, annotations: paper.annotations, notes: deriveNotePins(paper.notes, paper.annotations),
       onSelection: (selection) => paperActions.onSelection(selection),
       onHighlightClick: (id) => paperActions.onHighlight(id),
       onNoteClick: (id) => paperActions.onNote(id),
