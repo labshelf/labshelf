@@ -122,6 +122,9 @@ sessions:
     file: sessions/4.yaml
     depends_on: ["2"]
     owns:
+      - packages/vscode/src/command/node/
+      - packages/vscode/src/activation/startExtension.ts
+      - packages/vscode/src/activation/node/desktopPlatform.ts
       - packages/vscode/src/activation/libraryRootController.ts
       - documents/plans/user-migration/
       - packages/core/src/libraryUi/dom/flows/
@@ -144,6 +147,7 @@ sessions:
     file: sessions/5.yaml
     depends_on: ["1", "3"]
     owns:
+      - packages/core/src/migration/zotero/rdfReader.ts
       - documents/plans/user-migration/
       - packages/core/src/migration/export/
       - packages/core/__tests__/migration/export/

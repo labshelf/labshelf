@@ -1,8 +1,10 @@
 // Builds the desktop platform: Node adapters, the Node Writing registrations, the library flows over the user's disk, the sharing host and the cell hosts.
 import * as vscode from "vscode";
 
+import { registerLibraryImportCommands } from "../../command/node/libraryImportCommands.js";
 import { registerCollab } from "../../collab/node/index.js";
 import { applyLibraryChoice, listSidebarLibraryChoices, nodeSharedLibraryConfig, pickLibraryRoot, offerLibraryMove, runMoveLibraryCommand } from "../../library/node/index.js";
+import { createPendingImport } from "../../library/node/sharedLibraryConfig.js";
 import { registerShareLinks } from "../../share/node/index.js";
 import { sharingWebviews } from "../../share/index.js";
 import { createVscodeShareHost, serveShareOn } from "../../share/node/index.js";
@@ -139,11 +141,14 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
   const adapters = createNodeAdapters(context);
   let pix2tex: Pix2texHost | undefined;
   const ai = createAiKeyHost(context);
+  // The first-run pick runs before the import commands are registered, so its migrate choice waits for them.
+  const pendingImport = createPendingImport();
+  const libraryChoiceDeps = { ...adapters, startImport: pendingImport.start };
   return {
     adapters,
     registerWriting: registerNodeWriting,
-    chooseLibraryRoot: () => pickLibraryRoot(adapters),
-    libraryChoices: { list: listSidebarLibraryChoices, choose: (id) => applyLibraryChoice(id, adapters) },
+    chooseLibraryRoot: () => pickLibraryRoot(libraryChoiceDeps),
+    libraryChoices: { list: listSidebarLibraryChoices, choose: (id) => applyLibraryChoice(id, libraryChoiceDeps) },
     afterSavedLibraryOpened: offerLibraryMove,
     createCellHosts,
     // One pix2tex runner for the extension, built on the first call (it keeps that call's logger): its worker process is shared by every reader and stops with the extension.
@@ -163,10 +168,17 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
       extensionContext.subscriptions.push(vscode.commands.registerCommand("labshelf.moveLibrary", () => runMoveLibraryCommand(controller)));
       extensionContext.subscriptions.push(vscode.commands.registerCommand("labshelf.setAiApiKey", () => ai.addKey()));
       registerNativeHostCommands(extensionContext, adapters);
+      // Importing a library reads Zotero's database and the person's folders and zips from disk, so only the desktop host has it.
+      registerLibraryImportCommands(extensionContext, () => controller.require());
       const collab = registerCollab(extensionContext, controller, projects, spaces);
       const sharing = createVscodeShareHost(controller, collab, collab.logger);
       registerShareLinks(extensionContext, controller, sharing);
       extensionContext.subscriptions.push(sharingWebviews.serve((webview) => serveShareOn(webview, sharing, collab.logger)));
+      // Registered last by startExtension, so every command the import uses (the list tab, the preview answers) exists now.
+      pendingImport.commandsRegistered((error) => {
+        const logger = controller.currentServices()?.logger;
+        if (logger) { void logger.error("firstRun", error, { action: "import library" }); } else { console.error("LabShelf: the library import failed", error); }
+      });
     },
   };
 }
