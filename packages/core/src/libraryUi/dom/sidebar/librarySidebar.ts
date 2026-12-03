@@ -72,7 +72,9 @@ function showFolderMenu(at: At, actions: SidebarActions, sharing: ShareHost | un
     { label: "Open", icon: "list", onSelect: open },
     { label: "New Subfolder…", icon: "folder-plus", onSelect: () => actions.createFolder(path) },
     "separator",
-    ...(sharing?.offers().links ? [{ label: "Share as Link…", icon: "link" as const, onSelect: () => void runShareFolderDialog(sharing, path) }, "separator" as const] : []),
+    ...(sharing?.offers().links ? [{ label: "Share as Link…", icon: "link" as const, onSelect: () => void runShareFolderDialog(sharing, path) }] : []),
+    ...(actions.exportFolder ? [{ label: "Export folder…", icon: "package" as const, onSelect: () => actions.exportFolder?.(path) }] : []),
+    ...(sharing?.offers().links || actions.exportFolder ? ["separator" as const] : []),
     { label: "Rename…", icon: "edit", hint: "F2", onSelect: () => actions.renameFolder(path) },
     { label: "Delete Folder…", icon: "trash", danger: true, onSelect: () => actions.removeFolder(path) },
   ]);

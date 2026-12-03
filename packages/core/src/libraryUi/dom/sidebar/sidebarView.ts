@@ -27,6 +27,8 @@ export interface SidebarActions {
   refresh?(): void;
   renameFolder(path: string): void;
   removeFolder(path: string): void;
+  /** Exports the folder's papers; absent when the host offers no export. */
+  exportFolder?(path: string): void;
   /** Narrows the list to the papers with this tag. */
   searchTag(tag: string): void;
 }

@@ -1,5 +1,5 @@
 /**
- * The library UI's chrome: the frame with its sash, the list header with its places and Share menu, and the column and paper menus.
+ * The library UI's chrome: the frame with its sash, the list header with its places, Share and Library menus, and the column and paper menus.
  */
 import { renderElement, renderPageHeading, showMenu, showToast, mountPlaceHeader, type MenuAnchor, type MenuEntry } from "../../ui/dom/index.js";
 import { DEFAULT_PREFS, PANE_LIMITS, type PanePrefsPort, COLUMN_KEYS, type ListColumn, type LibraryPlace, listPlacePapers } from "../store/index.js";
@@ -7,7 +7,7 @@ import { renderIcon, escapeHtml } from "../../ui/index.js";
 import { SYNTAX_HELP, LIBRARY_LABEL, PAPERS_DIR, deriveBreadcrumb, isUnderDir, PAPER_STATUSES, STATUS_LABEL } from "../../library/index.js";
 import { deriveScope, listPapersUnder, type ListPaper } from "../listModel.js";
 import {
-  sendAddPaperRequest, attachPdf, askFindBetterPdf, askRemove, askEmptyTrash, trashPapers, restorePapers, copyCitation, findPdf, findFixablePapers, runHostFileAction, createTextLayer, openPaper, pickMoveFolder, askAddTags, setReadingStatus,
+  sendAddPaperRequest, sendImportLibraryRequest, exportLibrary, attachPdf, askFindBetterPdf, askRemove, askEmptyTrash, trashPapers, restorePapers, copyCitation, findPdf, findFixablePapers, runHostFileAction, createTextLayer, openPaper, pickMoveFolder, askAddTags, setReadingStatus,
 } from "./flows/index.js";
 import { type UiContext, KEY_HINT } from "./uiContext.js";
 import { attachDropZone } from "./paperDrag.js";
@@ -220,6 +220,16 @@ function showShareMenu(ctx: UiContext, sharing: ShareHost, anchor: HTMLElement):
   ]);
 }
 
+/** The Library menu button beside Share: import from another tool, or export the library. */
+function libraryMenuButton(ctx: UiContext): HTMLButtonElement {
+  const button = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button", "data-act": "library", title: "Import or export the library", html: `${renderIcon("package")}<span>Library</span>` });
+  button.addEventListener("click", () => showMenu(button, [
+    { icon: "download", label: "Import library…", onSelect: () => sendImportLibraryRequest(ctx) },
+    { icon: "package", label: "Export library…", onSelect: () => exportLibrary(ctx) },
+  ]));
+  return button;
+}
+
 /** Fills the list header with the shared place header and shows the folder path in `heading`, the page title: Library large, the folders after it smaller; `trailing` goes after the buttons. Returns the unmount. */
 export function mountListHeader(ctx: UiContext, container: HTMLElement, heading: HTMLElement, trailing: readonly HTMLElement[] = []): () => void {
   const sharing = ctx.readOnly ? undefined : ctx.sharing;
@@ -240,6 +250,11 @@ export function mountListHeader(ctx: UiContext, container: HTMLElement, heading:
     },
     ...(sharing ? { onShare: (anchor: HTMLElement) => showShareMenu(ctx, sharing, anchor) } : {}),
   });
+  if (!ctx.readOnly) {
+    const next = container.querySelector('[data-act="new"]');
+    const library = libraryMenuButton(ctx);
+    if (next) next.before(library); else container.append(library);
+  }
   heading.classList.add("breadcrumb");
   const paint = (): void => {
     const s = ctx.store.get();
