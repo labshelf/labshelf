@@ -75,7 +75,6 @@ type PickedChoice = vscode.QuickPickItem & { choice: FirstRunChoice };
 type PickItem = PickedChoice | vscode.QuickPickItem;
 
 const GROUP_TEXT = { synced: "Synced across your computers", local: "This computer only" } as const;
-const OTHER_GROUP = "Other";
 const BROWSE_LABEL ="Choose another folder…";
 const GUIDE_LABEL = "How do I sync between computers?";
 
@@ -190,19 +189,26 @@ async function identifiedChoices(): Promise<{ id: string; choice: FirstRunChoice
 }
 
 /** The first-run choices as the sidebar lists them; the ids are what applyLibraryChoice takes back. */
+/** The sidebar's extra link to the sync guide's browser section: an addition to the folder, offered after the choices, not one of them. */
+const BROWSER_CHOICE: SidebarLibraryChoice = { id: "browser", label: "Also open it from any browser (Cloudflare)" };
+
 export async function listSidebarLibraryChoices(): Promise<SidebarLibraryChoice[]> {
-  return (await identifiedChoices()).map(({ id, choice }): SidebarLibraryChoice => {
+  return [...(await identifiedChoices()).map(({ id, choice }): SidebarLibraryChoice => {
     switch (choice.kind) {
-      case "folder": return { id, label: choice.name, detail: choice.label, group: GROUP_TEXT[choice.group] };
-      case "migrate": return { id, label: choice.label, detail: choice.detail, group: OTHER_GROUP };
-      case "browse": return { id, label: BROWSE_LABEL, group: OTHER_GROUP };
-      case "guide": return { id, label: GUIDE_LABEL, group: OTHER_GROUP };
+      case "folder": return choice.group === "local" ? { id, label: "Keep it local", detail: choice.label, role: "local" } : { id, label: choice.name, detail: choice.label, role: "place" };
+      case "migrate": return { id, label: choice.label };
+      case "browse": return { id, label: "Or choose a folder…", role: "browse" };
+      case "guide": return { id, label: GUIDE_LABEL };
     }
-  });
+  }), BROWSER_CHOICE];
 }
 
 /** Applies one choice clicked in the sidebar like the first-run quick pick would. @returns the chosen root, or undefined for the guide, a cancel, an unknown id or a failed save */
 export async function applyLibraryChoice(id: string, deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined> {
+  if (id === BROWSER_CHOICE.id) {
+    await vscode.commands.executeCommand("labshelf.syncGuide");
+    return undefined;
+  }
   const choice = (await identifiedChoices()).find((c) => c.id === id)?.choice;
   if (!choice) { return undefined; }
   if (choice.kind === "guide") {

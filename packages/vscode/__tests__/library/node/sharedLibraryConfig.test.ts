@@ -116,20 +116,19 @@ describe('applyLibraryChoice and listSidebarLibraryChoices', () => {
     mockDetectSyncFolders.mockResolvedValue([{ tool: 'dropbox', path: `${home}/Dropbox` }]);
     const choices = await listSidebarLibraryChoices();
     expect(choices).toEqual([
-      { id: 'folder:0', label: 'Dropbox', detail: '~/Dropbox/LabShelf', group: 'Synced across your computers' },
-      { id: 'folder:1', label: 'Home folder', detail: '~/LabShelf', group: 'This computer only' },
-      { id: 'browse', label: 'Choose another folder…', group: 'Other' },
-      { id: 'migrate', label: MIGRATE_LABEL, detail: MIGRATE_DETAIL, group: 'Other' },
-      { id: 'guide', label: 'How do I sync between computers?', group: 'Other' },
+      { id: 'folder:0', label: 'Dropbox', detail: '~/Dropbox/LabShelf', role: 'place' },
+      { id: 'folder:1', label: 'Keep it local', detail: '~/LabShelf', role: 'local' },
+      { id: 'browse', label: 'Or choose a folder…', role: 'browse' },
+      { id: 'migrate', label: MIGRATE_LABEL },
+      { id: 'guide', label: 'How do I sync between computers?' },
+      { id: 'browser', label: 'Also open it from any browser (Cloudflare)' },
     ]);
   });
 
-  it('lists only the home folder under This computer only when nothing is detected', async () => {
+  it('offers no place, only the home folder as a link, when no cloud folder is detected', async () => {
     const choices = await listSidebarLibraryChoices();
-    expect(choices.map((c) => [c.id, c.group])).toEqual([
-      ['folder:0', 'This computer only'], ['browse', 'Other'], ['migrate', 'Other'], ['guide', 'Other'],
-    ]);
-    expect(choices[0]).toEqual({ id: 'folder:0', label: 'Home folder', detail: '~/LabShelf', group: 'This computer only' });
+    expect(choices.map((c) => c.id)).toEqual(['folder:0', 'browse', 'migrate', 'guide', 'browser']);
+    expect(choices[0]).toEqual({ id: 'folder:0', label: 'Keep it local', detail: '~/LabShelf', role: 'local' });
   });
 
   it('records a folder choice and returns its Uri', async () => {
@@ -142,6 +141,13 @@ describe('applyLibraryChoice and listSidebarLibraryChoices', () => {
   it('runs the sync guide for "guide" and records nothing', async () => {
     const { recordRoot, deps: d } = deps();
     expect(await applyLibraryChoice('guide', d)).toBeUndefined();
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith('labshelf.syncGuide');
+    expect(recordRoot).not.toHaveBeenCalled();
+  });
+
+  it('opens the sync guide for the browser (Cloudflare) link and records nothing', async () => {
+    const { recordRoot, deps: d } = deps();
+    expect(await applyLibraryChoice('browser', d)).toBeUndefined();
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith('labshelf.syncGuide');
     expect(recordRoot).not.toHaveBeenCalled();
   });

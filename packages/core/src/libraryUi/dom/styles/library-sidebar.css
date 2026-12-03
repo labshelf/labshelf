@@ -92,11 +92,26 @@
 
 .tree-empty-actions { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-3); margin-top: var(--ls-space-4); }
 .tree-empty p { margin: 0; }
+/* No library yet: a VS Code style welcome view in Library, a one-line note in the other sections, which then size to their content. */
+.tree-welcome { margin: 0; padding: var(--ls-space-3) var(--ls-space-4) var(--ls-space-3) calc(var(--ls-space-4) * 2); font-size: var(--ls-text-md); line-height: 1.5; color: var(--ls-desc); }
+.tree-welcome p { margin: 0 0 var(--ls-space-3); }
+.tree-welcome .tree-welcome-title { color: var(--ls-fg); font-weight: 600; font-size: var(--ls-text-lg); margin-bottom: var(--ls-space-4); }
+.tree-welcome-places { display: flex; flex-direction: column; gap: var(--ls-space-3); }
+.tree-welcome-places > p { margin: 0; }
+.tree-welcome-places > .tree-welcome-link { align-self: flex-start; }
+.tree-welcome-tip { font-size: var(--ls-text-sm); }
+.tree-welcome-place { display: flex; flex-direction: column; align-items: flex-start; }
+.tree-welcome-detail { font-size: var(--ls-text-sm); color: var(--ls-desc); opacity: .8; }
+.tree-welcome-links { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-2); margin-top: var(--ls-space-5); padding-top: var(--ls-space-4); border-top: 1px solid var(--ls-border-soft); }
+.tree-welcome-link { padding: 0; border: 0; background: none; font: inherit; color: var(--ls-link); text-align: left; cursor: pointer; }
+.tree-welcome-links .tree-welcome-link { font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.tree-welcome-links .tree-welcome-link:hover { color: var(--ls-link); }
+.tree-welcome-link:not(:has(svg)):hover, .tree-welcome-link:hover span { text-decoration: underline; }
+.tree-welcome-link:has(svg) { display: inline-flex; align-items: center; gap: var(--ls-space-3); }
+.tree-welcome-link svg { width: 16px; height: 16px; flex-shrink: 0; }
+.tree-welcome-place > .tree-welcome-detail { padding-left: calc(16px + var(--ls-space-3)); }
+.no-library > .tree-pane[data-pane="projects"].open, .no-library > .tree-pane[data-pane="spaces"].open { flex: none; }
 /* A no-library choice fills the row and reads left-aligned, its detail on a second line. */
-.tree-empty-actions > .ls-btn[data-choice] { width: 100%; flex-direction: column; align-items: flex-start; text-align: left; height: auto; padding-block: var(--ls-space-3); }
-.tree-empty-detail { display: block; font-size: var(--ls-text-sm); color: var(--ls-desc); }
-.tree-empty-title { font-weight: 600; color: var(--ls-fg); }
-.tree-empty-group { margin-top: var(--ls-space-3); font-size: var(--ls-text-sm); font-weight: 600; color: var(--ls-desc); }
 
 .sidebar-shell { display: flex; flex-direction: column; height: 100vh; padding-top: var(--ls-space-2); box-sizing: border-box; background: var(--ls-sidebar-bg); }
 
