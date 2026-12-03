@@ -2,12 +2,14 @@
 import { renderElement, renderIcon, renderSwitch } from "../../ui/dom/index.js";
 import type { SettingsFieldItem, SettingsOption } from "../catalog.js";
 import type { SettingsTabEntry, SettingsTabPort, SettingsTabValue } from "../settingsTab.js";
-import { describe, renderStatusLine } from "./settingsText.js";
+import { renderStatusLine } from "./settingsText.js";
 
 /** One control: its element, whether it sits under the label (wide controls) or beside it, and how a state and the enabled flag reach it. */
 export interface ControlView {
   element: HTMLElement;
   stacked: boolean;
+  /** A line the row shows under its description, e.g. what the chosen option does. */
+  aside?: HTMLElement;
   show(entry: SettingsTabEntry): void;
   setEnabled(enabled: boolean): void;
 }
@@ -84,14 +86,26 @@ function renderInputBox({ port, item, id }: ControlContext): { input: HTMLInputE
   };
 }
 
+/** The line under a text box computed from what it holds, e.g. a cite key pattern's example; it follows the typing. */
+function exampleLine(item: SettingsFieldItem, input: HTMLInputElement): { element: HTMLElement; update(): void } | undefined {
+  const example = item.example;
+  if (!example) return undefined;
+  const element = renderElement("div", { class: "st-option-note", "aria-live": "polite", text: "" });
+  const update = (): void => { element.textContent = example(input.value); };
+  input.addEventListener("input", update);
+  return { element, update };
+}
+
+/** A number or a line of text sits beside the label; a list of words takes the row's width under it. */
 function renderInputControl(context: ControlContext): ControlView {
   const box = renderInputBox(context);
   const unit = context.item.unit ? renderElement("span", { class: "st-unit", text: context.item.unit }) : null;
   const line = renderElement("div", { class: "st-input-line" }, box.input, unit);
-  const stacked = context.item.kind !== "number";
+  const example = exampleLine(context.item, box.input);
   return {
-    element: renderElement("div", { class: "st-input-wrap" }, line, box.error), stacked,
-    show: box.show,
+    element: renderElement("div", { class: "st-input-wrap" }, line, box.error), stacked: context.item.kind === "list",
+    ...(example ? { aside: example.element } : {}),
+    show: (entry) => { box.show(entry); example?.update(); },
     setEnabled: (enabled) => { box.input.disabled = !enabled; },
   };
 }
@@ -102,7 +116,8 @@ function optionNote(options: readonly SettingsOption[]): { element: HTMLElement;
     element,
     show(value) {
       const chosen = options.find((option) => option.value === value);
-      element.replaceChildren(...describe(chosen?.description ?? ""));
+      // Plain text: an option's note may quote markup, e.g. LaTeX's ``quote''.
+      element.textContent = chosen?.description ?? "";
       element.hidden = !chosen?.description;
     },
   };
@@ -115,7 +130,7 @@ function renderPick({ port, item, id }: ControlContext): ControlView {
   const note = optionNote(options);
   select.addEventListener("change", () => { note.show(select.value); void port.set(item.id, select.value); });
   return {
-    element: renderElement("div", { class: "st-pick" }, select, note.element), stacked: false,
+    element: select, stacked: false, aside: note.element,
     show: (entry) => { select.value = String(entry.value); note.show(select.value); },
     setEnabled: (enabled) => { select.disabled = !enabled; },
   };
@@ -146,7 +161,7 @@ function renderSegmented({ port, item, labelId }: ControlContext): ControlView {
   group.addEventListener("keydown", (event) => moveWithArrows(group, event));
   const note = optionNote(options);
   return {
-    element: renderElement("div", { class: "st-pick" }, group, note.element), stacked: false,
+    element: group, stacked: false, aside: note.element,
     show: (entry) => {
       for (const button of buttons) {
         const on = button.dataset["value"] === entry.value;
@@ -235,6 +250,35 @@ function renderSecret({ port, item, id }: ControlContext): ControlView {
   };
 }
 
+/** Colour swatches as a radio group: each names its colour to a screen reader and in its tooltip, the chosen one carries a check, and its name shows under the description. */
+function renderSwatches({ port, item, labelId }: ControlContext): ControlView {
+  const options = item.options ?? [];
+  const group = renderElement("div", { class: "st-swatches", role: "radiogroup", "aria-labelledby": labelId });
+  const buttons = options.map((option) => {
+    const button = renderElement("button", {
+      type: "button", role: "radio", class: "st-swatch", "aria-checked": "false", "aria-label": option.label, title: option.label, "data-value": option.value, html: renderIcon("check"),
+    });
+    button.style.setProperty("--st-swatch", option.value);
+    button.addEventListener("click", () => { if (button.getAttribute("aria-checked") !== "true") void port.set(item.id, option.value); });
+    return button;
+  });
+  group.append(...buttons);
+  group.addEventListener("keydown", (event) => moveWithArrows(group, event));
+  const name = renderElement("div", { class: "st-option-note", text: "" });
+  return {
+    element: group, stacked: false, aside: name,
+    show: (entry) => {
+      for (const button of buttons) {
+        const on = button.dataset["value"] === entry.value;
+        button.setAttribute("aria-checked", String(on));
+        button.tabIndex = on ? 0 : -1;
+      }
+      name.textContent = options.find((option) => option.value === entry.value)?.label ?? "";
+    },
+    setEnabled: (enabled) => { for (const button of buttons) button.disabled = !enabled; },
+  };
+}
+
 export function renderControl(context: ControlContext): ControlView {
   switch (context.item.kind) {
     case "switch": return renderSwitchControl(context);
@@ -243,6 +287,7 @@ export function renderControl(context: ControlContext): ControlView {
     case "multi": return renderMulti(context);
     case "path": return renderPath(context);
     case "secret": return renderSecret(context);
+    case "swatch": return renderSwatches(context);
     case "number": case "text": case "list": return renderInputControl(context);
   }
 }

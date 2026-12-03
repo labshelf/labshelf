@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // Tests the Settings view: categories from the catalog, only what the host provides, saving each kind, Reset, dependent rows, secrets, actions, panels, search and focus asks.
-import type { SettingsTabPort, SettingsTabState, SettingsTabValue } from "../../../src/settingsTab/settingsTab.js";
+import { createSettingsFocus, type SettingsTabPort, type SettingsTabState, type SettingsTabValue } from "../../../src/settingsTab/settingsTab.js";
 import { mountSettingsTabView } from "../../../src/settingsTab/dom/settingsTabView.js";
 
 const STATE: SettingsTabState = {
@@ -47,12 +47,51 @@ function mount(port = fakePort(), panels: Record<string, (el: HTMLElement) => vo
 describe("Settings view", () => {
   afterEach(() => { document.body.replaceChildren(); });
 
-  it("lists only the categories the host provides something in, and a panel only with its mounter", () => {
+  it("lists the categories in order, shows a panel only with its mounter, and the host's settings beside the previews", () => {
     const { root } = mount(fakePort(), { account: (el) => { el.textContent = "Account cards"; } });
-    expect(tabs(root)).toEqual(["General", "Reader", "Code cells", "Library", "Account", "AI"]);
+    expect(tabs(root)).toEqual(["General", "Account", "Library", "Finding papers", "Reader", "Writing", "AI", "Tools", "Advanced"]);
     expect(root.textContent).toContain("Account cards");
+    expect(root.querySelector('[data-setting="proxies"]')).toBeNull();
     expect(shownCategories(root)).toEqual(["General"]);
     expect(root.textContent).toContain("/Users/me/Library");
+    expect(root.querySelector('[data-setting="reader.vimKeys"]')).not.toBeNull();
+    expect(root.querySelector('[data-setting="reader.openBeside"]')).toBeNull();
+  });
+
+  it("marks previews in words and changes them in memory only, never through the port", () => {
+    const { root, port } = mount();
+    const row = root.querySelector('[data-setting="library.onDuplicate"]') as HTMLElement;
+    const card = row.closest(".settings-section") as HTMLElement;
+    expect(card.querySelector("h2")?.textContent).toContain("Preview");
+    expect(card.textContent).toContain("Not working yet");
+    [...row.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === "Skip")?.click();
+    expect(row.querySelector('[aria-checked="true"]')?.textContent).toBe("Skip");
+    expect(row.querySelector<HTMLElement>(".setting-reset")?.hidden).toBe(false);
+    const key = control<HTMLInputElement>(root, "library.citeKeyFormat");
+    key.value = "[Auth]-[year]";
+    key.dispatchEvent(new Event("input"));
+    expect(root.querySelector('[data-setting="library.citeKeyFormat"]')?.textContent).toContain("Example: Silva-2021");
+    const mixed = root.querySelector('[data-setting="tools.cellTimeout"]') as HTMLElement;
+    expect(mixed.querySelector(".st-preview-badge")?.textContent).toBe("Preview");
+    (root.querySelector('[data-setting="advanced.resetAll"] button') as HTMLButtonElement).click();
+    expect(root.querySelector('[data-setting="advanced.resetAll"]')?.textContent).toContain("nothing was done");
+    expect(root.querySelector('[data-setting="tools.managed"]')?.textContent).toContain("sample data");
+    expect(root.querySelector('[data-setting="tools.helperManager"]')).toBeNull();
+    expect(port.calls).toEqual([]);
+  });
+
+  it("lands an old category id on the category that holds its settings now", () => {
+    const focus = createSettingsFocus();
+    focus.ask("cells");
+    expect(focus.current()).toEqual({ category: "tools", seq: 1 });
+    focus.ask("scanned");
+    expect(focus.current()).toEqual({ category: "library", seq: 2 });
+    focus.ask("nowhere");
+    expect(focus.current()).toEqual({ category: "library", seq: 2 });
+    const { root, port } = mount();
+    port.emit({ ...STATE, focus: { category: "tools", seq: 1 } });
+    expect(shownCategories(root)).toEqual(["Tools"]);
+    expect(root.querySelector('[data-setting="cells.pythonPath"]')?.closest(".st-category")?.id).toBe("settings-panel-tools");
   });
 
   it("switches category from the list and by the host's focus ask", () => {
