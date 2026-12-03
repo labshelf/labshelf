@@ -69,12 +69,12 @@ describe("detail page", () => {
     expect([...detail(g)!.querySelectorAll("dl.ls-tpl-meta dt")].map((dt) => dt.textContent)).toContain("Engine");
   });
 
-  it("warns with the engine name when the host reports a problem", () => {
+  it("notes the engine name when the host reports a problem", () => {
     const g = mountGallery();
     open(g);
     expect(detail(g)!.querySelector(".ls-tpl-engine")).toBeNull();
     g.deliver({ type: "engine", template: key("community", "c1"), problem: "pdflatex is not installed" });
-    const warn = detail(g)!.querySelector(".ls-tpl-engine")!;
+    const warn = detail(g)!.querySelector(".ls-tpl-needs")!;
     expect(warn.getAttribute("role")).toBe("note");
     expect(warn.textContent).toContain("pdflatex");
   });
