@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as vscode from "vscode";
 
 import { deriveTexLiveGuideUrl, type ILogger, type LatexToolchain, type ToolchainMissing } from "@labshelf/core";
-import { createSharedTexProvider, ensureToolchain as ensureCoreToolchain, type ProjectBuildDeps, type ToolchainDeps as CoreToolchainDeps } from "@labshelf/core/node";
+import { createSharedTexProvider, ensureToolchain as ensureCoreToolchain, offerTexInstall, type ProjectBuildDeps, type ToolchainDeps as CoreToolchainDeps } from "@labshelf/core/node";
 import { runSafely } from "../../../command/index.js";
 import type { ReadyProject } from "../../projects/index.js";
 import type { WritingHost, WritingProjects } from "../../projects/index.js";
@@ -38,6 +38,16 @@ export async function ensureToolchain(deps: ToolchainDeps, project: ReadyProject
     if ("executable" in result) { toolchain = result; } else { await reportToolchainMissing(result); }
   });
   return toolchain;
+}
+
+/** Offers the LaTeX install prompt outside a build (the template gallery's "Install LaTeX"). */
+export async function installTexOnRequest(deps: ToolchainDeps): Promise<void> {
+  const session = deps.host.current();
+  if (!session) { return; }
+  await runSafely(session.logger, "labshelf.writing.installTex", async () => {
+    const failed = await offerTexInstall({ logger: session.logger, prompt: createVscodeToolchainAsk(), tex: deps.tex }, { action: "templates" });
+    if (failed) { await reportToolchainMissing(failed); }
+  });
 }
 
 /** Long-lived objects keep one logger while the open library, and so its log file, can change. */

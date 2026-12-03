@@ -23,7 +23,7 @@ export const nodeSharedLibraryConfig: SharedLibraryConfig = {
 };
 
 type FirstRunChoice =
-  | { kind: "folder"; path: string; label: string; detail: string }
+  | { kind: "folder"; path: string; label: string; detail: string; group: "synced" | "local"; name: string }
   | { kind: "browse"; label: string }
   | { kind: "migrate"; label: string; detail: string }
   | { kind: "guide"; label: string };
@@ -72,6 +72,38 @@ export function createPendingImport(run: () => Promise<void> = runImportCommand)
 }
 
 type PickedChoice = vscode.QuickPickItem & { choice: FirstRunChoice };
+type PickItem = PickedChoice | vscode.QuickPickItem;
+
+const GROUP_TEXT = { synced: "Synced across your computers", local: "This computer only" } as const;
+const OTHER_GROUP = "Other";
+const BROWSE_LABEL ="Choose another folder…";
+const GUIDE_LABEL = "How do I sync between computers?";
+
+function separator(label: string): vscode.QuickPickItem {
+  return { label, kind: vscode.QuickPickItemKind.Separator };
+}
+
+// The quick pick rows: the folders under a heading per group (a group without folders has none), then the other ways.
+function pickItems(choices: readonly FirstRunChoice[]): PickItem[] {
+  const items: PickItem[] = [];
+  for (const group of ["synced", "local"] as const) {
+    const folders = choices.filter((c): c is Extract<FirstRunChoice, { kind: "folder" }> => c.kind === "folder" && c.group === group);
+    if (folders.length === 0) { continue; }
+    items.push(separator(GROUP_TEXT[group]));
+    for (const choice of folders) {
+      items.push({ label: `${group === "synced" ? "$(cloud)" : "$(home)"} ${choice.name}`, description: choice.label, choice });
+    }
+  }
+  items.push(separator(""));
+  for (const choice of choices) {
+    if (choice.kind === "browse") { items.push({ label: `$(folder-opened) ${BROWSE_LABEL}`, choice }); }
+    else if (choice.kind === "migrate") { items.push({ label: choice.label, detail: choice.detail, choice }); }
+    else if (choice.kind === "guide") { items.push({ label: `$(question) ${GUIDE_LABEL}`, choice }); }
+  }
+  return items;
+}
+
+const isChoiceItem = (item: PickItem | undefined): item is PickedChoice => item !== undefined && "choice" in item;
 
 async function browseForFolder(): Promise<string | undefined> {
   const folders = await vscode.window.showOpenDialog({
@@ -135,11 +167,13 @@ async function currentChoices(): Promise<FirstRunChoice[]> {
 /** @returns the chosen library root, or undefined when the user cancelled or the choice could not be saved */
 export async function pickLibraryRoot(deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined> {
   for (;;) {
-    const items: PickedChoice[] = (await currentChoices()).map((choice) => ({
-      label: choice.label, ...(choice.kind === "folder" || choice.kind === "migrate" ? { detail: choice.detail } : {}), choice,
-    }));
-    const picked = await vscode.window.showQuickPick(items, { title: "LabShelf: Where should your library live?" });
-    if (!picked) { return undefined; }
+    const items = pickItems(await currentChoices());
+    const picked: PickItem | undefined = await vscode.window.showQuickPick(items, {
+      title: "LabShelf: Choose where to keep your papers",
+      placeHolder: "Your PDFs and notes go in this folder. You can move it later.",
+      matchOnDescription: true,
+    });
+    if (!isChoiceItem(picked)) { return undefined; }
     if (picked.choice.kind === "guide") {
       await vscode.commands.executeCommand("labshelf.syncGuide");
       continue;
@@ -157,8 +191,14 @@ async function identifiedChoices(): Promise<{ id: string; choice: FirstRunChoice
 
 /** The first-run choices as the sidebar lists them; the ids are what applyLibraryChoice takes back. */
 export async function listSidebarLibraryChoices(): Promise<SidebarLibraryChoice[]> {
-  return (await identifiedChoices()).map(({ id, choice }): SidebarLibraryChoice =>
-    choice.kind === "folder" || choice.kind === "migrate" ? { id, label: choice.label, detail: choice.detail } : { id, label: choice.label });
+  return (await identifiedChoices()).map(({ id, choice }): SidebarLibraryChoice => {
+    switch (choice.kind) {
+      case "folder": return { id, label: choice.name, detail: choice.label, group: GROUP_TEXT[choice.group] };
+      case "migrate": return { id, label: choice.label, detail: choice.detail, group: OTHER_GROUP };
+      case "browse": return { id, label: BROWSE_LABEL, group: OTHER_GROUP };
+      case "guide": return { id, label: GUIDE_LABEL, group: OTHER_GROUP };
+    }
+  });
 }
 
 /** Applies one choice clicked in the sidebar like the first-run quick pick would. @returns the chosen root, or undefined for the guide, a cancel, an unknown id or a failed save */

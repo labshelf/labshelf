@@ -126,16 +126,24 @@ function appendTags(t: SidebarState, library: HTMLElement): void {
   if (open) for (const { tag, count } of t.tags) body.append(renderTagRow(tag, count, createTagQuery(tag) === query));
 }
 
-/** The empty state of a section while there is no library: the message, then one button per way to pick one. */
+/** The empty state of a section while there is no library: a title and message, then the choices, each new group under its heading. */
 function renderNoLibrary(choices: readonly SidebarLibraryChoice[]): HTMLElement {
-  const buttons = choices.map((c) => renderElement("button", {
-    class: "ls-btn", "data-choice": c.id, tabindex: "-1",
-    html: escapeHtml(c.label) + (c.detail ? `<span class="tree-empty-detail">${escapeHtml(c.detail)}</span>` : ""),
-  }));
   const actions = renderElement("div", { class: "tree-empty-actions" });
-  actions.append(...buttons);
+  let group = "";
+  for (const c of choices) {
+    if (c.group && c.group !== group) actions.append(renderElement("div", { class: "tree-empty-group", text: c.group }));
+    group = c.group ?? group;
+    actions.append(renderElement("button", {
+      class: "ls-btn", "data-choice": c.id, tabindex: "-1",
+      html: escapeHtml(c.label) + (c.detail ? `<span class="tree-empty-detail">${escapeHtml(c.detail)}</span>` : ""),
+    }));
+  }
   const empty = renderElement("div", { class: "tree-empty" });
-  empty.append(renderElement("p", { text: "Choose where your library lives to start." }), actions);
+  empty.append(
+    renderElement("p", { class: "tree-empty-title", text: "Choose where to keep your papers" }),
+    renderElement("p", { text: "Your PDFs and notes go in this folder. You can move it later." }),
+    actions,
+  );
   return empty;
 }
 

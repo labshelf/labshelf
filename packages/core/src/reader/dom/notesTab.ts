@@ -3,7 +3,7 @@ import type { Annotation } from "../../model/index.js";
 import { createDebouncer, type Debouncer } from "../../async/index.js";
 import type { CellRunInfo, CellRunState } from "../../qmd/compute/index.js";
 import { compareNotesByPlace, listBodiesBefore, ReaderCellRuns } from "./cellRuns.js";
-import { mountNoteBar, mountQmdEditor, QMD_VOCABULARY, type QmdEditorHandle } from "../../qmd/dom/index.js";
+import { barToolsOf, mountNoteBar, mountNoteTools, mountQmdEditor, QMD_VOCABULARY, type NoteTools, type QmdEditorHandle } from "../../qmd/dom/index.js";
 import { type QmdViewStatePort } from "../../qmd/index.js";
 import { parseAnchor, sameItemBody } from "../../qmd/item/index.js";
 import { renderIcon } from "../../ui/index.js";
@@ -21,7 +21,7 @@ const ITEMS = `${ITEM}s`;
 type Filter = "all" | "page" | "highlights" | "boxes" | "unanchored";
 type PlacementKind = "highlight" | "point" | "box" | "none";
 interface Placement { page: number | null; kind: PlacementKind; label: string; annotation?: Annotation | undefined; quote?: string | undefined }
-interface ActiveNote { id: string; editor: QmdEditorHandle; bar: ReturnType<typeof mountNoteBar>; root: HTMLElement; latest: string; lastSent: string; save: Debouncer<[]> }
+interface ActiveNote { id: string; editor: QmdEditorHandle; bar: ReturnType<typeof mountNoteBar>; tools?: NoteTools; root: HTMLElement; latest: string; lastSent: string; save: Debouncer<[]> }
 const FILTERS: ReadonlyArray<[string, string]> = [["all", "All"], ["page", "This page"], ["highlights", "Highlights"], ["boxes", "Text boxes"], ["unanchored", "Unanchored"]];
 /**
  * How a notes list other than a paper's groups, filters and places its notes, as the source editor's notes of a whole project grouped by file.
@@ -51,6 +51,8 @@ export class NotesTab implements SidebarPanel {
    * host's own header while a note is open: the host hides its header and may move its trailing buttons to the bar's end slot.
    */
   onEditingChange: ((bar: { el: HTMLElement; end: HTMLElement } | null) => void) | null = null;
+  /** Whether the note fills its host (the reader's paper hidden, the source editor's Notes panel filled): only then are its Tools offered. */
+  private filled = false;
   private readonly count = renderElement("span", { class: "rd-notes-count" }, "0");
   private readonly select = renderElement("select", { class: "rd-notes-filter", "aria-label": "Show" });
   private readonly search = renderElement("input", { class: "rd-notes-search", type: "search", placeholder: `Search ${ITEMS}`, "aria-label": `Filter ${ITEMS}` });
@@ -62,7 +64,7 @@ export class NotesTab implements SidebarPanel {
   /** In the reader's sidebar New note sits in the header; a host that mounts the tab alone keeps it at the end of the filter row. */
   readonly actions: readonly HTMLElement[] = [this.add];
   private readonly list = renderElement("div", { class: "rd-notes-list", "aria-label": "Notes" });
-  private readonly pane = renderElement("div", { class: "rd-notes-editor-pane", hidden: true });
+  private readonly pane = renderElement("div", { class: "rd-notes-editor-pane is-tools-off", hidden: true });
   private readonly status = renderElement("span", { class: "rd-note-save-status", role: "status", "aria-live": "polite" });
   private readonly source = renderElement("button", { class: "rd-note-source", type: "button" });
   private readonly quote = new NoteQuote();
@@ -95,6 +97,14 @@ export class NotesTab implements SidebarPanel {
   }
 
   onShow(): void { this.renderList(); }
+
+  /** Offers the open note's Tools only while the note fills its host; the column keeps its open state while it is hidden. */
+  setFilled(filled: boolean): void {
+    if (filled === this.filled) { return; }
+    this.filled = filled;
+    this.pane.classList.toggle("is-tools-off", !filled);
+    this.active?.bar.refresh();
+  }
   onHide(): void { this.flush(); }
 
   setAnnotations(annotations: readonly Annotation[]): void {
@@ -172,18 +182,23 @@ export class NotesTab implements SidebarPanel {
     const back = renderReaderIconButton(renderIcon("arrow-left"), "All notes", "rd-btn-sm rd-notes-back");
     back.addEventListener("click", () => this.closeEditor());
     this.quote.reset();
-    const nav = renderElement("div", { class: "rd-notes-editor-nav" }, back, renderElement("span", { class: "rd-notes-editor-title" }, "Note"), this.source);
+    // The nav is the notes file's bar (mountNoteFile) with the back button in front; the note's place leads the content under it.
+    const nav = renderElement("div", { class: "rd-notes-editor-nav" });
     const navEnd = renderElement("div", { class: "rd-notes-editor-nav-end" });
-    this.pane.replaceChildren(nav, this.quote.el, root);
+    // The note (its bar over its own scroll) and the Tools column beside it (over it in a narrow panel), as a notes file's card and Tools card.
+    const scroll = renderElement("div", { class: "rd-notes-editor-scroll" }, renderElement("div", { class: "rd-note-place" }, this.source), this.quote.el, root);
+    this.pane.replaceChildren(renderElement("div", { class: "rd-notes-editor-main" }, nav, scroll));
     const save = createDebouncer(() => this.send(active), SAVE_DELAY_MS);
     // The bar is mounted before the editor that takes its actions: it sees no editor until `built` is set, and refresh() then syncs the outline.
     let built: ActiveNote | undefined;
-    const bar = mountNoteBar(nav, {
+    let tools: NoteTools | undefined;
+    const ports = {
       editors: () => (built ? [{ itemId: id, handle: built.editor }] : []),
       flush: () => this.flush(),
-      restart: (language) => this.runs.restart(id, language),
+      restart: (language: string) => this.runs.restart(id, language),
       canRun: () => this.runs.canRun,
-    });
+    };
+    const bar = mountNoteBar(nav, { ...ports, tools: { ...barToolsOf(() => tools), available: () => this.filled }, compact: true, start: back, end: navEnd });
     const { onRunCell, ...restart } = this.runs.option(id, root, { earlier: () => this.bodiesBefore(id), own: () => active.latest });
     const active: ActiveNote = { id, root, bar, latest, lastSent: latest, save, editor: mountQmdEditor(root, {
       body: latest,
@@ -199,8 +214,9 @@ export class NotesTab implements SidebarPanel {
       ...(onRunCell ? { onRunCell: (label, code, language, params, preview) => { if (!preview) { save.flush(); } onRunCell(label, code, language, params, preview); } } : {}),
     }) };
     built = active;
+    // The column reads the editor's saved Tools state, so it is mounted once the editor is; the reader's host lists no variables.
+    active.tools = tools = mountNoteTools(this.pane, { ...ports, runs: bar.runs, onToggle: () => bar.refresh() });
     bar.refresh();
-    nav.append(navEnd);
     this.active = active;
     this.status.textContent = this.drafts.has(id) ? "Saving…" : "Saved";
     this.filters.hidden = this.list.hidden = true;
@@ -228,6 +244,7 @@ export class NotesTab implements SidebarPanel {
     if (save) { this.flush(); }
     this.active?.save.cancel();
     this.active?.editor.destroy();
+    this.active?.tools?.destroy();
     this.active?.bar.destroy();
     this.active = null;
     this.quote.disconnect();

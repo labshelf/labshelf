@@ -94,6 +94,22 @@ describe("createGalleryHost", () => {
     ]);
   });
 
+  it("offers to install LaTeX when the app can, and probes the engines again after the install", async () => {
+    let installed = false;
+    const installTex = jest.fn(async () => { installed = true; });
+    const engines = jest.fn(async () => ({ engines: new Set(installed ? ["typst" as const, "pdflatex" as const] : ["typst" as const]), typstVersion: "0.13.0" }));
+    const { host, posts } = setup({ installTex, engines });
+    await host.handle({ type: "ready" });
+    posts.length = 0;
+    await host.handle({ type: "detail", template: key("universe", "u") });
+    await host.handle({ type: "engine.install", template: key("universe", "u") });
+    expect(installTex).toHaveBeenCalledTimes(1);
+    expect(posts).toEqual([
+      { type: "engine", template: key("universe", "u"), problem: "Needs pdflatex, which is not available on this machine", installable: true },
+      { type: "engine", template: key("universe", "u") },
+    ]);
+  });
+
   it("uses a template: asks the title, reads the files, creates the project, settles", async () => {
     const { host, posts, deps, community } = setup();
     await host.handle({ type: "ready" });

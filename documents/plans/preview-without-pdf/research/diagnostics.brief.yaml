@@ -1,0 +1,37 @@
+schema: brief/v1
+area: LaTeX build output to problems; Biber and fontenc messages
+question: "where do we improve 'Biber: see main.blg' and the fontenc 'Encoding file not found' message"
+sha: e710b9380
+reuse:
+  - {symbol: missingFile, path: packages/core/src/latex/log.ts, lines: "193-202", why: "tlmgr hint for .sty/.cls only; other names get the wrong 'Paths are relative' hint"}
+  - {symbol: deriveTexProblemClass, path: packages/core/src/latex/problems.ts, lines: "11-37", why: "reads 'File \"x\" not found.' back to auto-install; wording coupling"}
+  - {symbol: installMissingFile, path: packages/core/src/latex/node/managedTex.ts, lines: "268-292", why: "tlmgr search --file; managed TeX only"}
+  - {symbol: runNativeBiber, path: packages/core/src/latex/biber/node/biber.ts, lines: "48-56", why: "spawn ENOENT -> 'ERROR - Biber could not run: ...'"}
+edit:
+  - {path: packages/core/src/latex/node/run.ts, lines: "205-215", why: "findBiberProblems fallback: explain missing biber, version mismatch, last lines; add hint"}
+  - {path: packages/core/src/latex/biber/biber.ts, lines: "117-127", why: "extractBiberErrors matches ERROR only, not FATAL; add runtime-neutral explainBiberFailure(blg, output) -> {message, hint}"}
+  - {path: packages/core/src/latex/log.ts, lines: "195-232", why: "ERROR_RULES: add /^Encoding file [`'](.+?)' not found/ -> missingFile; missingFile: tlmgr hint for TeX-tree files (.def .fd .cfg .clo .map)"}
+  - {path: packages/core/src/latex/problems.ts, lines: "11-17", why: "only if wording changes"}
+read:
+  - {path: packages/core/src/latex/log.ts, lines: "76-110, 256-270", why: "Package X Error parsing; rules match text without source prefix"}
+  - {path: packages/core/src/latex/node/run.ts, lines: "181-190, 217-262", why: "findProblems prefixes basename; buildLatexProject"}
+  - {path: packages/core/src/latex/biber/node/biber.ts, lines: "58-76", why: "runBiber WASM vs native, fail()"}
+  - {path: packages/vscode/src/writing/build/builds.ts, lines: "84-92", why: "Problems panel: message + '\\n' + hint"}
+callers:
+  - {symbol: findBiberProblems, path: packages/core/src/latex/node/run.ts, lines: "259-262"}
+  - {symbol: deriveTexProblemClass, path: packages/core/src/writing/build/node/buildProject.ts, lines: "144"}
+tests:
+  - {path: packages/core/__tests__/latex/build/node/findBiberProblems.test.ts, covers: "fallbacks incl. 'see main.blg'; toEqual"}
+  - {path: packages/core/__tests__/latex/biber/extractBiberErrors.test.ts, covers: "ERROR lines"}
+  - {path: packages/core/__tests__/latex/log/parseTexLog.test.ts, covers: "real TeX Live log fixtures; missingpkg hint exact"}
+  - {path: packages/core/__tests__/latex/log/readTexLog.test.ts, covers: "inline logs, Package X Error"}
+  - {path: packages/core/__tests__/latex/build/deriveTexProblemClass.test.ts, covers: "missing-file extraction"}
+contracts: ["contracts/managed-tools", "code#placement"]
+commands:
+  - "node scripts/agents/run.mjs test core -- packages/core/__tests__/latex/build/node/findBiberProblems.test.ts"
+  - "node scripts/agents/run.mjs test core -- packages/core/__tests__/latex/log"
+  - "node scripts/agents/run.mjs test core -- packages/core/__tests__/latex/biber"
+risks:
+  - "Real biber failure output not verified; FATAL likely unmatched"
+  - "deriveTexProblemClass couples to message wording"
+  - "Keep missingpkg .sty hint string unchanged"

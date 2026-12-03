@@ -135,8 +135,8 @@ function patchErrors(errors: HTMLElement, state: GalleryState): void {
 function buildHeader(list: HTMLElement, errors: HTMLElement, search: HTMLElement, refresh: HTMLElement, publish: HTMLElement): HTMLElement {
   return renderElement("header", { class: "ls-tpl-header" },
     renderPageHeading("Templates"),
-    renderElement("nav", { class: "ls-place-header ls-tpl-navigation", "aria-label": "Template filters" }, list, search,
-      renderElement("div", { class: "ls-tpl-actions" }, refresh, publish)),
+    renderElement("nav", { class: "ls-place-header ls-tpl-navigation", "aria-label": "Template filters" }, list,
+      renderElement("div", { class: "ls-tpl-actions" }, search, refresh, publish)),
     errors);
 }
 

@@ -95,6 +95,8 @@
 /* A no-library choice fills the row and reads left-aligned, its detail on a second line. */
 .tree-empty-actions > .ls-btn[data-choice] { width: 100%; flex-direction: column; align-items: flex-start; text-align: left; height: auto; padding-block: var(--ls-space-3); }
 .tree-empty-detail { display: block; font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.tree-empty-title { font-weight: 600; color: var(--ls-fg); }
+.tree-empty-group { margin-top: var(--ls-space-3); font-size: var(--ls-text-sm); font-weight: 600; color: var(--ls-desc); }
 
 .sidebar-shell { display: flex; flex-direction: column; height: 100vh; padding-top: var(--ls-space-2); box-sizing: border-box; background: var(--ls-sidebar-bg); }
 

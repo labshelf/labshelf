@@ -91,6 +91,8 @@ export interface PublishHost {
 export interface GalleryHostDeps extends UseTemplatePorts {
   sources: readonly TemplateSource[];
   engines: () => Promise<AvailableEngines>;
+  /** Asks the user to install LaTeX and installs it; absent where the app cannot, so the warning offers no button. */
+  installTex?: () => Promise<void>;
   publish: PublishHost;
 }
 
@@ -144,6 +146,7 @@ export class GalleryHost {
       case "thumbnails": await Promise.all(message.templates.map((key) => this.sendThumbnail(key))); return;
       case "detail": return this.sendEngine(message.template);
       case "use": return this.use(message.template);
+      case "engine.install": return this.installTex(message.template);
       case "publish.start": case "publish.check": case "publish.signIn": case "publish.submit": return this.deps.publish.handle(message);
     }
   }
@@ -188,12 +191,26 @@ export class GalleryHost {
     const found = this.resolve(key, "detail");
     if (!found) { return; }
     let problem: string | undefined;
+    let installable = false;
     try {
-      problem = deriveEngineProblem(found.entry, await this.probeEngines());
+      const available = await this.probeEngines();
+      problem = deriveEngineProblem(found.entry, available);
+      installable = this.deps.installTex !== undefined && found.entry.engine !== "typst" && !available.engines.has(found.entry.engine);
     } catch (error) {
       await this.deps.logger.error(TEMPLATES_LOG_MODULE, error, { ...key, action: "engines" });
     }
-    this.deps.post({ type: "engine", template: key, ...(problem ? { problem } : {}) });
+    this.deps.post({ type: "engine", template: key, ...(problem ? { problem } : {}), ...(problem && installable ? { installable } : {}) });
+  }
+
+  /** Always answers with `engine`, so the page's install button never stays busy. */
+  private async installTex(key: TemplateAddress): Promise<void> {
+    try {
+      await this.deps.installTex?.();
+    } catch (error) {
+      await this.deps.logger.error(TEMPLATES_LOG_MODULE, error, { ...key, action: "install-tex" });
+    }
+    this.engines = undefined;
+    await this.sendEngine(key);
   }
 
   // Engines are probed once per panel; a failed probe is tried again on the next detail.

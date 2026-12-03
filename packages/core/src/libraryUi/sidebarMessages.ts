@@ -3,8 +3,8 @@ import { PAPERS_DIR, type FolderTreeNode } from "../library/index.js";
 import type { SidebarRow } from "../spaces/index.js";
 import { isProjectTreeView, type ProjectTreeView, type SidebarOpenProject, type SidebarProjectItem, type TreePaper } from "./folderModel.js";
 
-/** A way to pick where the library lives, offered while there is none; `detail` is a second line under the label. */
-export interface SidebarLibraryChoice { id: string; label: string; detail?: string }
+/** A way to pick where the library lives, offered while there is none; `detail` is a second line under the label; `group` is the heading drawn before the first of a run of choices with the same group. */
+export interface SidebarLibraryChoice { id: string; label: string; detail?: string; group?: string }
 
 export type HostToSidebar =
   | { type: "spaces"; rows: SidebarRow[] }

@@ -33,7 +33,7 @@ function routeHostMessage(message: HostToGallery, { state, grid, header, details
     case "engine":
       if (!state.isOpen(message.template)) return;
       state.openProblem = message.problem;
-      detail?.setProblem(message.problem);
+      detail?.setProblem(message.problem, message.installable);
       return;
     case "use.settled":
       state.busy.delete(deriveTemplateAddress(message.template));
@@ -163,6 +163,7 @@ function createTemplatePageController(parts: TemplatePageControllerDeps): Templa
       busy: state.busy.has(deriveTemplateAddress(entry)),
       onBack: closeAndFocus,
       onUse: () => { state.busy.add(deriveTemplateAddress(entry)); detail?.setBusy(true); transport.post({ type: "use", template }); },
+      onInstall: () => transport.post({ type: "engine.install", template }),
     });
     main.replaceChildren(detail.element);
     detail.focus();

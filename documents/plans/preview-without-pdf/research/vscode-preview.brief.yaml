@@ -1,0 +1,44 @@
+schema: brief/v1
+area: inline build preview when the PDF is not built yet (VS Code)
+question: "what does the host send to the reader webview for a never-built LaTeX/Typst project, and how does it signal the first build finishing or failing"
+sha: e710b9380
+reuse:
+  - {symbol: readBuiltPdf, path: packages/vscode/src/writing/preview/panel.ts, lines: "86-93", why: "returns the PDF path only when it exists; the 'PDF exists' check the host already makes at boot"}
+  - {symbol: expectedPdf, path: packages/vscode/src/writing/preview/panel.ts, lines: "95-99", why: "module-private; the path a root builds to whether or not it exists"}
+  - {symbol: buildReaderBoot, path: packages/vscode/src/reader/shell.ts, lines: "200-235", why: "buildBootParams copies fields explicitly; a new boot flag needs a RenderParams field plus a line here"}
+  - {symbol: ReaderStartupParams, path: packages/core/src/reader/protocol/messages.ts, lines: "62-80", why: "boot JSON; no 'pdf missing' field today"}
+  - {symbol: HostController.setBuildStatus, path: packages/core/src/reader/hostController.ts, lines: "108-114", why: "posts buildStatus; postWhenReady queues until init; failed carries only an error count"}
+  - {symbol: HostController.showLogs, path: packages/core/src/reader/hostController.ts, lines: "143-145", why: "reader opens its problems/logs view (readerUi.ts:382 ui.openLogs)"}
+  - {symbol: mountPreviewFooter, path: packages/core/src/reader/dom/previewFooter.ts, lines: "226-240", why: "buildStatus -> 'Compiling…' / 'Build failed · N errors'"}
+  - {symbol: FocusFollower.follow, path: packages/vscode/src/writing/preview/focusFollower.ts, lines: "33-52", why: "auto-starts a build (trigger 'focus') when the focused root has no PDF"}
+  - {symbol: watchBuilds, path: packages/browser/src/writing/builds.ts, lines: "180-212", why: "browser: builds on open, showPdf(bytes) on 'pdf'; no boot fetch so no 404"}
+edit:
+  - {path: packages/vscode/src/writing/preview/panel.ts, lines: "219-232", why: "prepareInline: keep readBuiltPdf result and carry a built flag in InlinePreviewStart (74-78)"}
+  - {path: packages/vscode/src/writing/sourceEditor/provider.ts, lines: "271-296", why: "mount(): pass the flag into buildReaderBoot; the only boot site"}
+  - {path: packages/vscode/src/reader/shell.ts, lines: "195-235", why: "buildReaderBoot/buildBootParams pass-through"}
+  - {path: packages/core/src/reader/protocol/messages.ts, lines: "62-80", why: "ReaderStartupParams: optional boot field (e.g. awaitingPdf)"}
+  - {path: packages/core/src/reader/dom/reader.ts, lines: "60-85", why: "start() loads the PDF before wireReader; on 404 no host handlers are registered. Waiting mode must skip loadPdf, show status, load on first reloadDocument"}
+  - {path: packages/core/src/reader/dom/readerUi.ts, lines: "374-382", why: "reloadDocument via PdfReloader assumes an existing document"}
+  - {path: packages/vscode/src/writing/preview/panel.ts, lines: "322-348", why: "applyFinished: success sends reloadDocument() without url then succeeded; failure only setBuildStatus('failed', count)"}
+callers:
+  - {symbol: BuildPreviews.prepareInline, path: packages/vscode/src/writing/sourceEditor/provider.ts, lines: "276-276"}
+  - {symbol: BuildPreviews.attachInline, path: packages/vscode/src/writing/sourceEditor/provider.ts, lines: "292-292"}
+  - {symbol: BuildPreviews.building, path: packages/vscode/src/writing/build/node/builds.ts, lines: "55-55"}
+  - {symbol: BuildPreviews.finished, path: packages/vscode/src/writing/build/node/builds.ts, lines: "88-88"}
+  - {symbol: BuildPreviews.finished, path: packages/vscode/src/writing/typst/node/typstBuilds.ts, lines: "83-102"}
+  - {symbol: FocusFollower.follow, path: packages/vscode/src/writing/preview/focusFollower.ts, lines: "48-48"}
+tests:
+  - {path: packages/vscode/__tests__/writing/preview/inlinePreview.test.ts, covers: "building -> reloadDocument -> succeeded; failed main build triggers showLogs; fakeInlineEndpoint in __tests__/support/inlinePreviewFixtures.ts"}
+  - {path: packages/vscode/__tests__/writing/preview/panel.test.ts, covers: "status/reload/failed/stale sequences (45-207), readBuiltPdf (364-393)"}
+  - {path: packages/vscode/__tests__/writing/build/node/builds.test.ts, covers: "LatexBuilds.request/finish"}
+contracts: ["reader-host contract Preview section", "code#placement", "ui"]
+commands:
+  - "node scripts/agents/run.mjs test vscode -- packages/vscode/__tests__/writing/preview/panel.test.ts"
+  - "node scripts/agents/run.mjs test vscode -- packages/vscode/__tests__/writing/preview/inlinePreview.test.ts"
+risks:
+  - "attachInline sends setBuildStatus only if a prior build state exists; never-built project gets nothing at attach"
+  - "Failed build: only status + count; showLogs only for trigger 'command' on project.main"
+  - "Silent paths: LatexBuilds.request returns without previews.finished on toolchain-missing (declined), cancelled, no-main, thrown error; reader never hears"
+  - "No auto build from prepareInline; only FocusFollower for session.project"
+  - "No standalone build-preview panel (user decision, panel.ts:149)"
+  - "Browser iframe preview must keep working with the reader.ts change"

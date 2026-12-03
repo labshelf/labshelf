@@ -21,6 +21,8 @@ export interface TemplateGalleryDeps {
   sources: readonly TemplateSource[];
   /** Probed by the caller; the gallery asks once per open panel. */
   engines: () => Promise<AvailableEngines>;
+  /** Asks to install LaTeX and installs it; the gallery probes the engines again afterwards. */
+  installTex: () => Promise<void>;
   /** Installs the template's files, reloads the projects, and opens the project and its main file. */
   createProject: (title: string, template: TemplateManifest, files: TemplateFile[]) => Promise<void>;
   /** What the Publish screen needs from the app; the gallery adds its logger and the page channel. */
@@ -70,6 +72,7 @@ export class GalleryPanel {
     const hostDeps: GalleryHostDeps = {
       sources: deps.sources,
       engines: deps.engines,
+      installTex: deps.installTex,
       logger: deps.logger,
       createProject: deps.createProject,
       askTitle: askProjectTitle,

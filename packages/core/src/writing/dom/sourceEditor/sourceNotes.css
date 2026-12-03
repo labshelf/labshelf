@@ -13,6 +13,12 @@
 
 .ls-source-notes { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--ls-notes-card-bg, var(--ls-reader-surface)); color: var(--ls-reader-fg); border: var(--ls-notes-card-border, 1px solid var(--ls-reader-border)); border-radius: var(--ls-notes-card-radius, var(--ls-radius-lg)); box-shadow: var(--ls-notes-card-shadow, none); }
 .ls-source-notes[hidden] { display: none; }
+/* While an open note shows its Tools, the note and the Tools are two cards of their own (notes.css), in the panel's card look, and the panel's card gives way. */
+.ls-source-notes:has(.rd-notes-editor-pane:not(.is-tools-off) > .qmd-note-tools-column:not([hidden])) { background: transparent; border-color: transparent; box-shadow: none; }
+.ls-source-notes .rd-notes-editor-pane {
+  --rd-notes-card-bg: var(--ls-notes-card-bg, var(--ls-reader-surface)); --rd-notes-card-border: var(--ls-notes-card-border, 1px solid var(--ls-reader-border));
+  --rd-notes-card-radius: var(--ls-notes-card-radius, var(--ls-radius-lg)); --rd-notes-card-shadow: var(--ls-notes-card-shadow, none);
+}
 .ls-source-notes.is-full { right: 0; width: auto !important; }
 .ls-notes-full > :not(.ls-source-notes) { visibility: hidden; }
 .ls-notes-resizing { cursor: col-resize; user-select: none; }

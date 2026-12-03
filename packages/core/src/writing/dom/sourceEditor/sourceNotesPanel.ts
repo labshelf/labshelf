@@ -236,6 +236,7 @@ export function mountSourceNotesPanel(container: HTMLElement, options: SourceNot
   };
   full.addEventListener("click", () => {
     const filled = el.classList.toggle("is-full");
+    tab.setFilled(filled);
     container.classList.toggle("ls-notes-full", filled);
     full.setAttribute("aria-pressed", String(filled));
     full.title = filled ? "Show the code beside the notes" : "Fill the editor";

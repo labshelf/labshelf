@@ -110,7 +110,7 @@ function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, ou
     label, ...(hint ? { hint } : {}), ...(can ? {} : { disabled: true, title: NO_RUNNER_TITLE }), onSelect: () => run(scope),
   });
   const handles = (): QmdEditorHandle[] => options.editors().map((editor) => editor.handle);
-  return [
+  const entries: MenuEntry[] = [
     runEntry("Run all", { kind: "all" }, shortcutLabel(RUN_ALL_KEY)),
     runEntry("Restart and run all", { kind: "restartAll" }),
     "separator",
@@ -118,8 +118,9 @@ function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, ou
     { label: "Expand all", onSelect: () => { for (const handle of handles()) handle.expandAll(); } },
     { label: "Next problem", hint: shortcutLabel(NEXT_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, 1) },
     { label: "Previous problem", hint: shortcutLabel(PREVIOUS_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, -1) },
-    { label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle },
   ];
+  if (options.tools?.available?.() !== false) entries.push({ label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle });
+  return entries;
 }
 
 /** A bar button: its icon and its label (a span, so a compact bar can show the icon alone). */
@@ -164,9 +165,10 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
   const more = renderElement("button", { class: "qmd-note-more", type: "button", "aria-label": "Note actions", title: "Note actions", "aria-haspopup": "menu" },
     renderElement("span", { class: "qmd-note-bar-icon", html: renderIcon("more"), "aria-hidden": "true" }));
   onPress(options, more, (from) => showMenu(more, menuEntries(from), options.menuRoot ? { root: options.menuRoot } : {}));
-  const tools = options.tools ? barButton("qmd-note-tools-toggle", "panel-right", "Tools", "Show or hide the note's tools") : null;
+  const tools = options.tools ? barButton("qmd-note-tools-toggle", "layers", "Tools", "Show or hide the note's tools") : null;
   tools?.setAttribute("aria-pressed", "false");
-  const bar = renderElement("div", { class: `qmd-note-bar${options.compact ? " is-compact" : ""}` }, runAll, advanced, ...(tools ? [tools] : []), more);
+  const bar = renderElement("div", { class: `qmd-note-bar${options.compact ? " is-compact" : ""}` },
+    ...(options.start ? [options.start] : []), runAll, advanced, ...(options.end ? [options.end] : []), ...(tools ? [tools] : []), more);
   if (options.compact) attachBarCards({ runAll, advanced, tools, more }, () => options.canRun());
   return { bar, runAll, advanced, tools };
 }
@@ -174,8 +176,9 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
 /** The bar's run coordinator, with the language of the cell it runs now and a signal when a run starts, moves on or ends. */
 export type NoteBarRuns = ReturnType<typeof createNoteRuns> & { readonly language: string | null; onChange(listener: () => void): () => void };
 
-/** A host's Tools column as the bar's Tools toggle drives it. */
-export interface NoteBarTools { isOpen(): boolean; toggle(): void }
+/** A host's Tools column as the bar's Tools toggle drives it; `available` false (a note sharing its host with a paper or code) hides the toggle
+ * and the menu's Outline. */
+export interface NoteBarTools { isOpen(): boolean; toggle(): void; available?(): boolean }
 
 /**
  * Appends the note bar to `host`: Run all (Mod-Shift-Enter), the Advanced switch, with `tools` the Tools toggle, and the ⋯ note menu; then the note
@@ -183,8 +186,10 @@ export interface NoteBarTools { isOpen(): boolean; toggle(): void }
  * added later). Mounting reads only the first editor; the handles are read on an action, when the menu opens, while the outline shows and on refresh().
  * Without a runner the run controls are disabled and say why; refresh() re-reads canRun, the first editor's outline and Advanced flags and the outline.
  * `compact` (a notes file's bar, which looks like the LaTeX editor's toolbar) shows the controls as icons whose hover cards give their name and shortcut.
+ * `start` goes before Run all (a host's back button) and `end` before Tools and ⋯ (the buttons a host moves over from its own header), so Tools and ⋯
+ * close every note's bar alike. Tools has an icon of its own (layers): a host's panel-right button (the reader's paper) stays apart from it.
  */
-export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools; compact?: boolean }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
+export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools; compact?: boolean; start?: HTMLElement; end?: HTMLElement }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
   const running = { language: null as string | null };
   const listeners = new Set<() => void>();
   const coordinator = createNoteRuns({
@@ -206,7 +211,11 @@ export function mountNoteBar(host: HTMLElement, options: { editors(): readonly N
     bar.classList.toggle("is-advanced", on);
     advanced.setAttribute("aria-pressed", String(on));
   };
-  const syncTools = (): void => toolsButton?.setAttribute("aria-pressed", String(options.tools?.isOpen() ?? false));
+  const syncTools = (): void => {
+    if (!toolsButton) return;
+    toolsButton.hidden = options.tools?.available?.() === false;
+    toolsButton.setAttribute("aria-pressed", String(options.tools?.isOpen() ?? false));
+  };
   const { bar, runAll, advanced, tools: toolsButton } = renderBar(options, run, (from) => noteMenuEntries(options, run, outline, from), () => setAdvanced(!on));
   toolsButton?.addEventListener("click", () => { options.tools!.toggle(); syncTools(); });
 

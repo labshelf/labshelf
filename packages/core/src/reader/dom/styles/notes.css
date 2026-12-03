@@ -47,20 +47,41 @@
 .rd-notes-clear:hover { background: var(--ls-reader-hover); }
 
 /* ── Editor: one top bar, the source passage, then the note ────── */
-.rd-notes-editor-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+/* The pane is the note (its bar over its own scroll) and, while open, the Tools column (noteTools.css) beside it, laid out as a notes file: the
+   host's card (the reader's sidebar, the source editor's Notes panel) gives way to two cards, the note's and the Tools', the resizer in the gap,
+   the Tools head as tall as the note's bar. Where 320 px of note and 220 of tools do not fit, the Tools card covers the note's. */
+.rd-notes-editor-pane {
+  --rd-notes-card-bg: var(--ls-reader-surface); --rd-notes-card-border: 1px solid var(--ls-reader-border); --rd-notes-card-radius: 8px; --rd-notes-card-shadow: var(--ls-reader-shadow);
+  --qmd-note-file-bar-h: var(--ls-reader-toolbar-h);
+  position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; container-type: inline-size;
+}
 .rd-notes-editor-pane[hidden] { display: none; }
+.rd-notes-editor-main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.rd-notes-editor-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.rd-notes-editor-pane > .qmd-note-tools-column { position: static; max-height: none; margin: 0; }
+.rd-notes-editor-pane > .qmd-note-tools-resizer { position: static; max-height: none; margin: 0; }
+/* While the note shares its host with the paper or the code, its Tools stay hidden, open or not. */
+.rd-notes-editor-pane.is-tools-off > :is(.qmd-note-tools-column, .qmd-note-tools-resizer) { display: none !important; }
+.rd-notes-editor-pane:not(.is-tools-off):has(> .qmd-note-tools-column:not([hidden])) > :is(.rd-notes-editor-main, .qmd-note-tools-column) {
+  background: var(--rd-notes-card-bg); border: var(--rd-notes-card-border); border-radius: var(--rd-notes-card-radius); box-shadow: var(--rd-notes-card-shadow); overflow: hidden;
+}
+@container (max-width: 540px) {
+  .rd-notes-editor-pane > .qmd-note-tools-column { position: absolute; inset: 0; width: auto !important; min-width: 0; }
+  .rd-notes-editor-pane > .qmd-note-tools-resizer { display: none; }
+}
 /* The open note's bar stands in for the host's header (the reader sidebar's, the source editor's Notes panel's), so it takes that
-   header's surface and height: the reader toolbar's. Its end slot holds the buttons the host moved over from its header. */
-.rd-notes-editor-nav { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--ls-space-2); box-sizing: border-box; height: var(--ls-reader-toolbar-h); flex-shrink: 0; padding: 0 var(--ls-space-3); background: var(--ls-bg); font-size: var(--ls-text-sm); border-bottom: 1px solid var(--ls-border); }
-.rd-notes-editor-nav-end { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-shrink: 0; }
+   header's surface and height: the reader toolbar's. Inside it is the notes file's compact bar (qmd-note-ui.css) with the back button in
+   front, set off by a divider, and before ⋯ the end slot with the buttons the host moved over from its header. */
+.rd-notes-editor-nav { position: sticky; top: 0; z-index: 6; display: flex; flex-direction: column; flex-shrink: 0; padding: 0 6px; background: var(--ls-bg); border-bottom: 1px solid var(--ls-border); white-space: nowrap; }
+/* The bar plus the line under it make the toolbar's height; the outline panel, when open, opens below the bar. */
+.rd-notes-editor-nav > .qmd-note-bar { box-sizing: border-box; height: calc(var(--ls-reader-toolbar-h) - 1px); min-width: 0; }
+.rd-notes-editor-nav > .qmd-note-bar > .rd-notes-back { position: relative; margin-right: 5px; }
+.rd-notes-editor-nav > .qmd-note-bar > .rd-notes-back::after { content: ""; position: absolute; right: -4px; top: 3px; bottom: 3px; width: 1px; background: var(--ls-border); }
+.rd-notes-editor-nav-end { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .rd-notes-editor-nav-end:empty { display: none; }
-/* One line however narrow the panel: the place label shortens first, and below 320 px the bar's buttons drop their words for their
-   icons, whose hover cards still name them. */
-.rd-notes-editor-pane { container-type: inline-size; }
-.rd-notes-editor-nav { white-space: nowrap; }
-.rd-notes-editor-nav > .rd-note-source { flex: 0 1 auto; overflow: hidden; }
-.rd-notes-editor-nav > .qmd-note-bar { flex: 0 0 auto; }
-@container (max-width: 320px) { .rd-notes-editor-nav .qmd-note-bar-label { display: none; } }
+/* The note's place (its page, or the passage a comment is on) leads the content, as a notes file's items lead with author and date. */
+.rd-note-place { display: flex; padding: var(--ls-space-5) var(--ls-space-6) 0; }
+.rd-note-place + .rd-note-context { padding-top: var(--ls-space-2); }
 .rd-notes-back { flex-shrink: 0; color: var(--ls-reader-desc); }
 .rd-notes-back:hover { color: var(--ls-reader-fg); }
 .rd-note-source { display: inline-flex; align-items: center; gap: var(--ls-space-2); min-width: 0; padding: 0; border: 0; background: none; color: var(--ls-link); cursor: pointer; font: inherit; font-size: var(--ls-text-xs); opacity: 0.85; }
@@ -68,7 +89,6 @@
 .rd-note-source:disabled { color: var(--ls-reader-desc); cursor: default; }
 .rd-note-source-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-note-save-status { min-width: 0; overflow: hidden; color: var(--ls-reader-desc); font-size: var(--ls-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.rd-notes-editor-title { flex: none; color: var(--ls-reader-desc); font-size: var(--ls-text-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .rd-note-row { position: relative; }
 .rd-note-row .rd-note-preview { padding-right: calc(var(--ls-space-3) + var(--ls-row-h)); }
 .rd-note-row .rd-note-delete { position: absolute; top: var(--ls-space-3); right: var(--ls-space-2); opacity: 0; transition: opacity var(--ls-fast); }

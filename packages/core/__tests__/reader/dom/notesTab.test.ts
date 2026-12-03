@@ -277,7 +277,10 @@ it("an open note's nav holds only back, Note and its page; deleting is a confirm
   await settle();
   const nav = tab.el.querySelector(".rd-notes-editor-nav")!;
   expect(nav.querySelector(".rd-note-delete, svg:not(.rd-notes-back svg, .qmd-note-bar svg)")).toBeNull();
-  expect([...nav.children].filter((child) => !child.matches(".qmd-note-bar, .qmd-outline-panel, .rd-notes-editor-nav-end")).map((child) => child.textContent)).toEqual(["", "Note", "Page 2"]);
+  // The nav is the notes file's compact bar with the back button first and the host's end slot before Tools and ⋯; the note's place leads the content.
+  expect([...nav.children].filter((child) => !child.matches(".qmd-outline-panel")).map((child) => child.className)).toEqual(["qmd-note-bar is-compact"]);
+  expect([...nav.querySelector(".qmd-note-bar")!.children].map((child) => child.classList[child.classList.length - 1])).toEqual(["rd-notes-back", "qmd-note-run-all", "qmd-note-advanced", "rd-notes-editor-nav-end", "qmd-note-tools-toggle", "qmd-note-more"]);
+  expect(tab.el.querySelector(".rd-note-place .rd-note-source")!.textContent).toBe("Page 2");
   expect(tab.el.querySelector(".qmd-editor-footer .rd-note-save-status")).not.toBeNull();
   tab.onHide();
 });
@@ -299,6 +302,33 @@ it("hands the open note's bar to the host while a note is open, and takes it bac
   tab.el.querySelector<HTMLButtonElement>(".rd-notes-back")!.click();
   expect(bars.at(-1)).toBeNull();
   expect(tab.el.classList.contains("rd-notes-editing")).toBe(false);
+});
+
+it("offers the Tools toggle only while the note fills its host, and opens and closes the column from it", async () => {
+  const c = makeCtx();
+  document.body.replaceChildren();
+  const tab = new NotesTab(c.host as never, jest.fn(), () => 1, c.eventBus as never);
+  document.body.append(tab.el);
+  tab.show([note]);
+  tab.reveal(note.id);
+  await settle();
+  const toggle = tab.el.querySelector<HTMLButtonElement>(".rd-notes-editor-nav .qmd-note-tools-toggle")!;
+  const column = tab.el.querySelector<HTMLElement>(".rd-notes-editor-pane > .qmd-note-tools-column")!;
+  // Beside the paper the note offers no Tools; filling the host offers them.
+  expect(toggle.hidden).toBe(true);
+  expect(tab.el.querySelector(".rd-notes-editor-pane")!.classList.contains("is-tools-off")).toBe(true);
+  tab.setFilled(true);
+  expect(toggle.hidden).toBe(false);
+  expect(tab.el.querySelector(".rd-notes-editor-pane")!.classList.contains("is-tools-off")).toBe(false);
+  expect(column.hidden).toBe(true);
+  toggle.click();
+  expect(column.hidden).toBe(false);
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  column.querySelector<HTMLButtonElement>(".qmd-note-tools-close")!.click();
+  expect(column.hidden).toBe(true);
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  tab.el.querySelector<HTMLButtonElement>(".rd-notes-back")!.click();
+  expect(tab.el.querySelector(".qmd-note-tools-column")).toBeNull();
 });
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
