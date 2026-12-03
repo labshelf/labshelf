@@ -4,7 +4,7 @@ import {
   ReaderThemeStore, mergeReaderThemes, parseReaderThemes, serializeReaderThemes, type ReaderThemesPort,
 } from "../../src/reader/readerThemes";
 import type { CustomReaderTheme } from "../../src/model/index";
-import { deriveReaderTheme, isLightColour } from "../../src/ui/tokens/index";
+import { READER_THEMES, deriveReaderTheme, isLightColour } from "../../src/ui/tokens/index";
 import { setupHost, sidecar } from "./hostFixture";
 
 const NOW = "2026-10-30T00:00:00.000Z";
@@ -149,11 +149,12 @@ describe("protocol and derived chrome", () => {
     expect(isWebviewMessage({ command: "setViewMode", scroll: "vertical" })).toBe(false);
   });
 
-  it("derives chrome from page and ink and picks light or dark by the page", () => {
+  it("derives a paper theme from page and ink and picks light or dark by the page", () => {
     expect(isLightColour("#f5f0e6")).toBe(true);
     expect(isLightColour("#101820")).toBe(false);
     const derived = deriveReaderTheme("#101820", "#e0e0e0");
     expect(derived.page).toBe("#101820");
-    expect(derived.fg).toMatch(/^#[0-9a-f]{6}$/);
+    expect(derived.ink).toBe("#e0e0e0");
+    expect(derived.plotFilter).toBe(READER_THEMES.dark.plotFilter);
   });
 });

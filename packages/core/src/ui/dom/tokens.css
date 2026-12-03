@@ -245,15 +245,17 @@
 }
 :root {
   --ls-reader-toolbar-h: 38px;
+  --ls-reader-bg: var(--ls-sidebar-bg, var(--ls-bg));
+  --ls-reader-card: color-mix(in srgb, var(--ls-bg) 92%, var(--ls-fg));
+  --ls-reader-surface: var(--ls-widget-bg);
+  --ls-reader-border: var(--ls-border);
+  --ls-reader-fg: var(--ls-fg);
+  --ls-reader-desc: var(--ls-desc);
+  --ls-reader-hover: var(--ls-toolbar-hover);
+  --ls-reader-active: var(--ls-toolbar-active);
+  --ls-reader-shadow: var(--ls-popup-shadow);
   --ls-reader-page: #1e1e1e;
-  --ls-reader-bg: #1e1e1e;
-  --ls-reader-surface: #252526;
-  --ls-reader-border: #3c3c3c;
-  --ls-reader-fg: #cccccc;
-  --ls-reader-desc: #9a9a9a;
-  --ls-reader-hover: rgba(255, 255, 255, .09);
-  --ls-reader-active: rgba(255, 255, 255, .15);
-  --ls-reader-shadow: 0 4px 18px rgba(0, 0, 0, .45);
+  --ls-reader-ink: #e8e8e8;
   --ls-reader-find-hit: rgba(255, 213, 0, .35);
   --ls-reader-find-current: rgba(255, 140, 0, .6);
   --ls-reader-change: rgba(255, 140, 0, .2);
@@ -270,39 +272,19 @@
 
 [data-pdf-theme="light"] {
   --ls-reader-page: #ffffff;
-  --ls-reader-bg: #f0f0f0;
-  --ls-reader-surface: #f6f6f6;
-  --ls-reader-border: #d4d4d4;
-  --ls-reader-fg: #2b2b2b;
-  --ls-reader-desc: #6b6b6b;
-  --ls-reader-hover: rgba(0, 0, 0, .07);
-  --ls-reader-active: rgba(0, 0, 0, .12);
-  --ls-reader-shadow: 0 4px 18px rgba(0, 0, 0, .18);
+  --ls-reader-ink: #000000;
   --ls-reader-plot-filter: none;
 }
 
 [data-pdf-theme="sepia"] {
   --ls-reader-page: #faf6ee;
-  --ls-reader-bg: #e8dfc8;
-  --ls-reader-surface: #ede6d3;
-  --ls-reader-border: #c8b89a;
-  --ls-reader-fg: #4a3728;
-  --ls-reader-desc: #72604e;
-  --ls-reader-hover: rgba(74, 55, 40, .1);
-  --ls-reader-active: rgba(74, 55, 40, .17);
-  --ls-reader-shadow: 0 4px 18px rgba(74, 55, 40, .25);
+  --ls-reader-ink: #3a2a1a;
   --ls-reader-plot-filter: none;
 }
 
 [data-pdf-theme="high-contrast"] {
   --ls-reader-page: #000000;
-  --ls-reader-bg: #000000;
-  --ls-reader-surface: #000000;
-  --ls-reader-border: #ffffff;
-  --ls-reader-fg: #ffffff;
-  --ls-reader-desc: #ffffff;
-  --ls-reader-hover: rgba(255, 255, 255, .2);
-  --ls-reader-active: rgba(255, 255, 255, .3);
+  --ls-reader-ink: #ffffff;
   --ls-reader-find-hit: rgba(0, 255, 255, .4);
   --ls-reader-find-current: rgba(255, 0, 255, .6);
   --ls-reader-change: rgba(255, 0, 255, .3);

@@ -6,7 +6,7 @@
 .rd-review-note.rd-visible { display: flex; }
 .rd-review-note-input {
   resize: vertical; min-height: 56px; padding: var(--ls-space-2); font: inherit;
-  color: var(--ls-reader-fg); background: var(--ls-reader-page); border: 1px solid var(--ls-reader-border); border-radius: var(--ls-radius-sm);
+  color: var(--ls-reader-fg); background: var(--ls-input-bg); border: 1px solid var(--ls-reader-border); border-radius: var(--ls-radius-sm);
 }
 .rd-review-note-input:focus { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
 .rd-review-note-actions { display: flex; justify-content: flex-end; gap: var(--ls-space-2); }

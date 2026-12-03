@@ -160,7 +160,7 @@
 .rd-cheat-keys { white-space: nowrap; }
 kbd {
   display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px solid var(--ls-reader-border); border-bottom-width: 2px; border-radius: 4px;
-  background: var(--ls-reader-page); font: 11px var(--ls-mono); text-align: center;
+  background: var(--ls-kbd-bg); font: 11px var(--ls-mono); text-align: center;
 }
 .rd-cheat-note { margin-top: 14px; font-size: 11px; color: var(--ls-reader-desc); }
 
