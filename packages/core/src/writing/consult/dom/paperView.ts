@@ -1,5 +1,5 @@
 // The body of a paper's consult window: its pages read-only, with its highlights and note pins and the browser's own text selection, zoomed by the
-// bar's buttons, Ctrl/Cmd with the wheel or +/-, or a pinch. When the surface writes (ConsultActions), a selection, a highlight or a note pin opens a
+// bar's + and - buttons, Ctrl/Cmd with the wheel or +/-, or a pinch. When the surface writes (ConsultActions), a selection, a highlight or a note pin opens a
 // bubble to cite it, and the bar cites the paper or the page in view.
 import type { PdfDeckSource } from "../../../decks/dom/pdfDeck.js";
 import { base64ToBytes } from "../../../encoding/base64.js";
@@ -30,25 +30,46 @@ export interface PaperViewOptions {
 
 const ZOOM_STEP = 1.25;
 
-/** The zoom buttons: out, the percentage (which resets to 100%), in; inert until the pages are mounted. */
-class ZoomControls {
+/** What the controls drive: the mounted pages. */
+interface PagesControl { readonly zoom: number; setZoom(zoom: number): void; goToPage(page: number): void }
+
+/** The head's page controls: zoom out, the page in view of the total (type a page and Enter to go there), zoom in; inert until the pages are mounted. */
+class PageControls {
   readonly element: HTMLElement;
-  private readonly out = zoomButton("Zoom out", "zoom-out");
-  private readonly reset = renderElement("button", { type: "button", class: "ls-consult-zoom-level", title: "Reset zoom", "aria-label": "Reset zoom" }, "100%");
-  private readonly in = zoomButton("Zoom in", "zoom-in");
-  private pages: { readonly zoom: number; setZoom(zoom: number): void } | undefined;
+  private readonly out = iconButton("Zoom out", "remove");
+  private readonly in = iconButton("Zoom in", "add");
+  private readonly page = renderElement("input", { type: "text", inputmode: "numeric", class: "ls-consult-page-input", "aria-label": "Page", title: "Go to page" });
+  private readonly total = renderElement("span", { class: "ls-consult-page-total" });
+  private pages: PagesControl | undefined;
+  private count = 0;
+  private current = 0;
 
   constructor() {
-    this.element = renderElement("div", { class: "ls-consult-zoom", role: "group", "aria-label": "Zoom" }, this.out, this.reset, this.in);
+    const where = renderElement("label", { class: "ls-consult-page" }, this.page, this.total);
+    this.element = renderElement("div", { class: "ls-consult-zoom", role: "group", "aria-label": "Zoom and page" }, this.out, where, this.in);
     this.out.addEventListener("click", () => this.step(1 / ZOOM_STEP));
     this.in.addEventListener("click", () => this.step(ZOOM_STEP));
-    this.reset.addEventListener("click", () => this.pages?.setZoom(1));
+    this.page.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); this.go(); this.page.select(); }
+      else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); this.showPage(); this.page.blur(); }
+    });
+    this.page.addEventListener("focus", () => this.page.select());
+    this.page.addEventListener("blur", () => this.showPage());
+    this.showPage();
   }
 
-  attach(pages: { readonly zoom: number; setZoom(zoom: number): void }): void { this.pages = pages; this.show(pages.zoom); }
+  attach(pages: PagesControl): void { this.pages = pages; this.showZoom(pages.zoom); }
 
-  show(zoom: number): void {
-    this.reset.textContent = `${Math.round(zoom * 100)}%`;
+  /** The page count once the PDF is open. */
+  setCount(count: number): void { this.count = count; this.showPage(); }
+
+  /** The page in view; the field keeps what is being typed in it. */
+  setPage(page: number): void {
+    this.current = page;
+    if (document.activeElement !== this.page) this.showPage();
+  }
+
+  showZoom(zoom: number): void {
     this.out.disabled = zoom <= MIN_PAPER_ZOOM;
     this.in.disabled = zoom >= MAX_PAPER_ZOOM;
   }
@@ -63,10 +84,25 @@ class ZoomControls {
     return true;
   }
 
+  private showPage(): void {
+    this.page.value = this.current > 0 ? String(this.current) : "";
+    this.page.style.width = `${Math.max(1, String(this.count || this.current).length) + 1}ch`;
+    this.total.textContent = this.count > 0 ? `/ ${this.count}` : "";
+  }
+
+  private go(): void {
+    const wanted = Number.parseInt(this.page.value, 10);
+    if (!this.pages || this.count === 0 || !Number.isFinite(wanted)) { this.showPage(); return; }
+    const page = Math.min(this.count, Math.max(1, wanted));
+    this.current = page;
+    this.showPage();
+    this.pages.goToPage(page);
+  }
+
   private step(factor: number): void { if (this.pages) this.pages.setZoom(this.pages.zoom * factor); }
 }
 
-function zoomButton(label: string, icon: "zoom-in" | "zoom-out"): HTMLButtonElement {
+function iconButton(label: string, icon: "add" | "remove"): HTMLButtonElement {
   return renderElement("button", { type: "button", class: "ls-floating-window-btn", title: label, "aria-label": label, html: renderIcon(icon) });
 }
 
@@ -114,12 +150,13 @@ class PaperActions {
 
   get element(): HTMLElement { return this.bar; }
 
-  /** Shows the bar only while the surface can cite, and names the page in view. */
+  /** Shows the bar only while the surface can cite, and names the page in view on Cite page's hover. */
   sync(): void {
     const actions = this.options.actions?.();
     this.bar.hidden = actions === undefined;
     const page = this.shown.pageInView;
-    this.citePage.textContent = page === undefined ? "Cite page" : `Cite page ${page}`;
+    // The head's page field shows the number, so the button stays short and names it on hover.
+    this.citePage.title = page === undefined ? "Cite page" : `Cite page ${page}`;
     this.citePage.disabled = page === undefined;
   }
 
@@ -191,7 +228,7 @@ export function mountPaperView(body: HTMLElement, options: PaperViewOptions): Pa
     pages = undefined;
     body.replaceChildren(renderElement("p", { class: "ls-consult-error", role: "alert", text: `Could not open the paper: ${formatError(error)}` }));
   };
-  const zoom = new ZoomControls();
+  const zoom = new PageControls();
   const onKey = (event: KeyboardEvent): void => { if (zoom.onKey(event)) { event.preventDefault(); event.stopPropagation(); } };
   // A click in the pages focuses the body, so the zoom keys reach it.
   if (!body.hasAttribute("tabindex")) body.tabIndex = -1;
@@ -211,12 +248,12 @@ export function mountPaperView(body: HTMLElement, options: PaperViewOptions): Pa
       onSelection: (selection) => paperActions.onSelection(selection),
       onHighlightClick: (id) => paperActions.onHighlight(id),
       onNoteClick: (id) => paperActions.onNote(id),
-      onPageInView: (page) => { shown.pageInView = page; paperActions.sync(); },
-      onZoom: (level) => zoom.show(level),
+      onPageInView: (page) => { shown.pageInView = page; paperActions.sync(); zoom.setPage(page); },
+      onZoom: (level) => zoom.showZoom(level),
     });
     pages = view;
     zoom.attach(view);
-    await view.ready;
+    zoom.setCount(await view.ready);
   })().catch(showError);
   return {
     ready,
