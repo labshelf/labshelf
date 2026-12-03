@@ -42,14 +42,24 @@ interface PaperPagesOptions {
   onNoteClick(id: string): void;
   /** The 1-based page that shows the most, each time it changes. */
   onPageInView(page: number): void;
+  /** The zoom after each change, 1 being the pages at the view's width. */
+  onZoom?(zoom: number): void;
 }
 
 interface PaperPagesView {
   element: HTMLElement;
   /** The page count once the PDF is open; rejects when it cannot be opened. */
   ready: Promise<number>;
+  readonly zoom: number;
+  /** Zooms the pages, clamped to 50–400%, keeping the point under `anchor` (client coordinates; the view's centre by default) in place. */
+  setZoom(zoom: number, anchor?: { x: number; y: number }): void;
   destroy(): void;
 }
+
+export const MIN_PAPER_ZOOM = 0.5;
+export const MAX_PAPER_ZOOM = 4;
+/** The pages redraw this long after the last zoom step, so a pinch does not render every step. */
+const ZOOM_REDRAW_DELAY = 120;
 
 /** One page's box, its highlights and the layers drawn while it is near the viewport. */
 interface PageSlot { page: number; box: HTMLElement; marks: HTMLElement; highlights: PaperHighlightBox[]; layers: HTMLElement[]; width: number }
@@ -61,6 +71,7 @@ interface ViewState {
   slots: PageSlot[];
   visible: Map<number, number>;
   inView: number;
+  zoom: number;
   destroyed: boolean;
   observers: Array<{ disconnect(): void }>;
 }
@@ -106,8 +117,30 @@ export async function renderPageThumbnail(source: PaperPdfSource, page: number, 
 export function mountPaperPages(container: HTMLElement, options: PaperPagesOptions): PaperPagesView {
   const scroller = renderElement("div", { class: "ls-paper-pages" });
   container.append(scroller);
-  const st: ViewState = { options, scroller, deck: undefined, slots: [], visible: new Map(), inView: 0, destroyed: false, observers: [] };
+  const st: ViewState = { options, scroller, deck: undefined, slots: [], visible: new Map(), inView: 0, zoom: 1, destroyed: false, observers: [] };
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let redraw: ReturnType<typeof setTimeout> | undefined;
+  const setZoom = (zoom: number, anchor?: { x: number; y: number }): void => {
+    const next = Math.min(MAX_PAPER_ZOOM, Math.max(MIN_PAPER_ZOOM, Math.round(zoom * 100) / 100));
+    if (st.destroyed || next === st.zoom) return;
+    const frame = scroller.getBoundingClientRect();
+    const at = { x: (anchor?.x ?? frame.left + frame.width / 2) - frame.left, y: (anchor?.y ?? frame.top + frame.height / 2) - frame.top };
+    const ratio = next / st.zoom;
+    const point = { x: scroller.scrollLeft + at.x, y: scroller.scrollTop + at.y };
+    st.zoom = next;
+    scroller.style.setProperty("--ls-paper-zoom", String(next));
+    scroller.scrollLeft = point.x * ratio - at.x;
+    scroller.scrollTop = point.y * ratio - at.y;
+    clearTimeout(redraw);
+    redraw = setTimeout(() => { if (!st.destroyed) for (const slot of st.slots) if (slot.layers.length > 0) drawSlot(st, slot); }, ZOOM_REDRAW_DELAY);
+    options.onZoom?.(next);
+  };
+  // Ctrl or Cmd with the wheel, and a trackpad pinch (which the browser sends as a wheel with ctrlKey), zoom at the pointer.
+  scroller.addEventListener("wheel", (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    setZoom(st.zoom * Math.exp(-event.deltaY * 0.01), { x: event.clientX, y: event.clientY });
+  }, { passive: false });
   // The selection settles after the pointer is released.
   scroller.addEventListener("pointerup", (event) => {
     if (event.button !== 0) return;
@@ -127,9 +160,12 @@ export function mountPaperPages(container: HTMLElement, options: PaperPagesOptio
   return {
     element: scroller,
     ready,
+    get zoom() { return st.zoom; },
+    setZoom,
     destroy: () => {
       st.destroyed = true;
       clearTimeout(timer);
+      clearTimeout(redraw);
       for (const observer of st.observers) observer.disconnect();
       st.deck?.destroy();
       scroller.remove();

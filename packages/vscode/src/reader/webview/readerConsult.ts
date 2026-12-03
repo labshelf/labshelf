@@ -4,7 +4,7 @@ import { isConsultInbound, type ConsultOutbound } from "@labshelf/core";
 import { createWebviewConsult } from "../../writing/sourceEditor/webview/consultPorts.js";
 
 /** The pdf.js assets the paper view reads (core's PdfDeckAssets, which core does not export). */
-type PdfDeckAssets = ReturnType<ConsultSetup["pdfSource"]>["assets"];
+type PdfDeckAssets = Awaited<ReturnType<ConsultSetup["pdfSource"]>>["assets"];
 
 export function createReaderWebviewConsult(transport: { post(message: unknown): void }, assets: PdfDeckAssets): { setup(): Promise<ConsultSetup | undefined>; receive(message: unknown): void } {
   const webview = createWebviewConsult((message: ConsultOutbound) => { transport.post({ command: "consult", message }); });
