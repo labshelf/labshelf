@@ -1,11 +1,17 @@
 /*
  * The settings language every settings surface shares (the Settings view, its Account category and the browser's own cards):
- * a page column, sections as a plain heading over a list of rows, and one row shape: label and description at the left, the
- * control at the right (or under them for wide controls), a hairline between rows. One height, radius and hover for every
- * control: inputs, menus, buttons, switches, choices and chips. Requires tokens.css and base.css.
+ * a page column, sections as cards (a heading, an optional line under it, then rows split by hairlines), and one row shape: label and
+ * description at the left, the control at the right in a column of its own (or under them for wide controls). One height, radius and
+ * hover for every control: inputs, menus, buttons, switches, choices and chips. Requires tokens.css and base.css.
  */
-.settings {
+.settings, .settings-app {
   --set-control-h: 30px;
+  /* A card sits a step off the page in both themes. */
+  --set-card-bg: color-mix(in srgb, var(--ls-fg) 3%, var(--ls-bg));
+  --set-card-border: color-mix(in srgb, var(--ls-fg) 11%, transparent);
+  --set-card-pad: var(--ls-space-7);
+}
+.settings {
   box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: var(--ls-space-8) var(--ls-space-9) calc(var(--ls-space-9) * 2);
   color: var(--ls-fg); font: var(--ls-font-size) / 1.45 var(--ls-font);
 }
@@ -24,24 +30,35 @@
 .settings-head h1 { grid-area: title; min-width: 0; margin: var(--ls-space-1) 0 0; font: 600 var(--ls-text-3xl) / 1.2 var(--ls-serif); letter-spacing: -.01em; }
 .settings-head > :nth-child(n + 3) { grid-area: aside; align-self: end; margin-bottom: var(--ls-space-2); }
 
-/* ── Sections: a plain heading over rows; the space between sections does the grouping ── */
-.settings-section { margin: 0; padding: 0; border: 0; background: none; }
-.settings-section + .settings-section, .settings-section + * > .settings-section:first-child, * + .settings-section { margin-top: var(--ls-space-9); }
+/* ── Sections: a card with a heading over its rows ──────────────── */
+.settings-section {
+  margin: 0; padding: 0 var(--set-card-pad) var(--ls-space-2); border: 1px solid var(--set-card-border); border-radius: var(--ls-radius-xl);
+  background: var(--set-card-bg);
+}
+.settings-section + .settings-section, .settings-section + * > .settings-section:first-child, * + .settings-section { margin-top: var(--ls-space-7); }
 .settings-section[hidden] { display: none; }
-.settings-section > h2 { margin: 0 0 var(--ls-space-1); font: 600 var(--ls-text-lg) / 1.3 var(--ls-font); color: var(--ls-fg); }
-.settings-desc { margin: 0 0 var(--ls-space-3); font-size: var(--ls-text-md); color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
-.settings-section > .settings-desc:last-child { margin-bottom: 0; }
+.settings-section > h2 {
+  display: flex; align-items: center; gap: var(--ls-space-4); margin: 0; padding: var(--ls-space-7) 0 var(--ls-space-4);
+  font: 600 var(--ls-text-lg) / 1.3 var(--ls-font); color: var(--ls-fg);
+}
+.settings-desc { margin: calc(var(--ls-space-2) * -1) 0 var(--ls-space-5); font-size: var(--ls-text-md); color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
+.settings-section > .settings-desc:last-child { margin-bottom: var(--ls-space-6); }
 .settings-section > :not(h2, .settings-desc, .setting) { margin-top: var(--ls-space-4); }
+.settings-section > :last-child:not(.setting) { margin-bottom: var(--ls-space-6); }
 
-/* ── Rows ───────────────────────────────────────────────────────── */
-.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ls-space-9); padding: var(--ls-space-5) 0; }
+/* ── Rows: text at the left, the control at the right, a hairline between rows ── */
+.setting {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ls-space-8); padding: var(--ls-space-6) 0;
+  border-top: 1px solid var(--ls-border-soft);
+}
+.settings-section > h2 + .setting, .setting:first-child { border-top: 0; }
 .setting + .setting { border-top: 1px solid var(--ls-border-soft); }
-.setting-stacked { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-3); align-items: start; }
+.setting-stacked { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-4); align-items: start; }
 .setting-text { min-width: 0; }
-.setting-head { display: flex; align-items: center; gap: var(--ls-space-2); min-height: 20px; }
+.setting-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-3); min-height: 20px; }
 .setting-label { font-weight: 500; color: var(--ls-fg); }
-.setting-desc { margin-top: 2px; font-size: var(--ls-text-md); color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
-.setting-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--ls-space-3); min-width: 0; }
+.setting-desc { margin-top: var(--ls-space-1); max-width: 60ch; font-size: var(--ls-text-md); color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
+.setting-control { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--ls-space-3); min-width: 0; }
 .setting-stacked .setting-control { justify-content: flex-start; }
 .setting-stacked .setting-control > .ls-input:first-child, .setting-stacked .setting-control > .setting-grow { flex: 1 1 auto; }
 .setting.disabled { opacity: .5; pointer-events: none; }
@@ -68,6 +85,7 @@
 }
 .settings .ls-btn svg, .settings-app .ls-btn svg { width: 14px; height: 14px; }
 .settings-actions { display: flex; align-items: center; gap: var(--ls-space-3); flex-wrap: wrap; }
+.setting-control > .settings-actions { justify-content: flex-end; }
 
 /* A switch: a checkbox with the switch role, drawn as a track and a knob. */
 .ls-switch, .settings input[type="checkbox"][role="switch"], .settings-app input[type="checkbox"][role="switch"] {
@@ -90,6 +108,7 @@
 
 @media (max-width: 640px) {
   .settings { padding: var(--ls-space-7) var(--ls-space-6) var(--ls-space-9); }
-  .setting { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-3); }
-  .setting-control { justify-content: flex-start; }
+  .settings-section { --set-card-pad: var(--ls-space-6); }
+  .setting { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-4); }
+  .setting-control, .setting-control > .settings-actions { justify-content: flex-start; }
 }
