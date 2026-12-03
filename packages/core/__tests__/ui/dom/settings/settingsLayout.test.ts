@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import {
-  renderCheckboxField, renderInlineCode, renderNumberField, renderPickField, setRowDisabled, renderSettingRow, renderSettingsPage, renderSettingsSection, renderTextField,
+  renderInlineCode, renderNumberField, renderPickField, setRowDisabled, renderSettingRow, renderSettingsPage, renderSettingsSection, renderSwitch, renderTextField,
 } from "../../../../src/ui/dom/settings.js";
 
 describe("settings layout", () => {
@@ -26,19 +26,31 @@ describe("settings layout", () => {
     expect(renderSettingsSection({ title: "T" }).querySelector(".settings-desc")).toBeNull();
   });
 
-  it("puts a labelled row's label before its control and ties the label to the control id", () => {
+  it("puts a row's label and description at the left, its control at the right, and ties the label to the control id", () => {
     const field = renderNumberField({ id: "n", min: 0, max: 5, step: 1, width: "sm" });
     const row = renderSettingRow({ label: "Interval", labelFor: "n", description: "Minutes." }, field.element);
-    expect([...row.children].map((c) => c.className)).toEqual(["setting-label", "setting-desc", "ls-input setting-input-sm"]);
-    expect(row.querySelector("label")?.getAttribute("for")).toBe("n");
+    expect(row.className).toBe("setting setting-inline");
+    expect([...row.children].map((c) => c.className)).toEqual(["setting-text", "setting-control"]);
+    expect(row.querySelector(".setting-text label")?.getAttribute("for")).toBe("n");
+    expect(row.querySelector(".setting-desc")?.textContent).toBe("Minutes.");
+    expect(row.querySelector(".setting-control")?.firstElementChild).toBe(field.element);
   });
 
-  it("puts a checkbox before its description", () => {
-    const box = renderCheckboxField({ id: "c", label: "Enable it", checked: true });
-    const row = renderSettingRow({ description: "Extra." }, box.element);
-    expect(row.firstElementChild).toBe(box.element);
-    expect(box.control.checked).toBe(true);
-    expect(box.element.textContent).toBe("Enable it");
+  it("puts a wide control under its label, with nodes beside the label and under the description", () => {
+    const reset = document.createElement("button");
+    const status = document.createElement("p");
+    const row = renderSettingRow({ label: "Path", stacked: true, head: [reset], after: [status] }, document.createElement("input"));
+    expect(row.className).toBe("setting setting-stacked");
+    expect(row.querySelector(".setting-head")?.lastElementChild).toBe(reset);
+    expect(row.querySelector(".setting-text")?.lastElementChild).toBe(status);
+  });
+
+  it("builds a switch that reports its new value on click", () => {
+    const seen: boolean[] = [];
+    const control = renderSwitch("s", (checked) => seen.push(checked));
+    expect(control.getAttribute("role")).toBe("switch");
+    control.click();
+    expect(seen).toEqual([true]);
   });
 
   it("dims and restores a row", () => {
