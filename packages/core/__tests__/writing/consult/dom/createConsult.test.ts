@@ -207,9 +207,7 @@ describe("createConsult.dispose", () => {
 describe("createConsult.choose and footer", () => {
   const combobox = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>("input[role=combobox]");
   async function pickFirst(): Promise<void> {
-    const input = combobox()!;
-    input.dispatchEvent(new Event("focus"));
-    document.querySelector<HTMLElement>(".ls-combobox-option")!.click();
+    document.querySelector<HTMLElement>('[role="listbox"] [role="option"]')!.click();
     await flush();
   }
 

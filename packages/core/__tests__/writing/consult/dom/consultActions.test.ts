@@ -129,7 +129,7 @@ describe("Consult's chooser", () => {
     current.choose("code");
     await flush();
     expect(document.querySelector('.ls-consult-kind[aria-checked="true"]')!.textContent).toBe("Code");
-    const link = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Link output...")!;
+    const link = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((row) => row.querySelector(".label")?.textContent === "Link output…")!;
     link.click();
     expect(linkOutput).toHaveBeenCalledTimes(1);
     expect(document.querySelector(".ls-consult-kinds")).toBeNull();
@@ -139,7 +139,7 @@ describe("Consult's chooser", () => {
     current = make({ actions: () => listingActions() });
     current.choose();
     await flush();
-    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Link output...")).toBe(false);
+    expect([...document.querySelectorAll('[role="option"]')].some((row) => row.querySelector(".label")?.textContent === "Link output…")).toBe(false);
   });
 });
 
