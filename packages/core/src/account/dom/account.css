@@ -1,18 +1,16 @@
-/* The Account tab: the settings page layout, with a field and its buttons on one line, and the remote library's store under the switch, set off by a rule. */
-.account-inline { align-items: center; margin-top: var(--ls-space-3); }
-.setting .account-inline .ls-input { margin-top: 0; flex: 1 1 240px; }
-.setting .account-inline .ls-input[type="number"] { flex: 0 1 120px; }
-.account-store { margin-top: var(--ls-space-7); padding-top: var(--ls-space-7); border-top: 1px solid var(--ls-border-soft); }
-.account-store > .settings-desc:first-child { margin-bottom: var(--ls-space-2); color: var(--ls-fg); }
-.account-store > .settings-actions { margin-top: var(--ls-space-4); }
-.account-move-hint { margin: var(--ls-space-6) 0 var(--ls-space-4); padding-top: var(--ls-space-6); border-top: 1px solid var(--ls-border-soft); }
+/* The Account category: what its rows add to settings.css: a field with its button on one line, the Include question, the store's notices and the left-out list. */
+.account-inline { flex-wrap: nowrap; }
+.account-inline .ls-input { flex: 1 1 auto; min-width: 0; }
+.account-inline .ls-input[type="number"] { flex: 0 0 96px; }
+.account-store { margin-top: var(--ls-space-2); border-top: 1px solid var(--ls-border-soft); }
+.account-confirm { margin-top: var(--ls-space-3); font-size: var(--ls-text-md); }
 .account-warning, .account-full {
-  margin: var(--ls-space-4) 0; padding: var(--ls-space-4) var(--ls-space-6); border: 1px solid var(--ls-warning-border); border-radius: var(--ls-radius-lg);
+  margin: var(--ls-space-3) 0 0; padding: var(--ls-space-3) var(--ls-space-5); border: 1px solid var(--ls-warning-border); border-radius: var(--ls-radius);
   background: var(--ls-warning-bg); color: var(--ls-warning); font-size: var(--ls-text-md);
 }
-.account-error { color: var(--ls-error); }
-.settings-section > .account-error { margin: var(--ls-space-4) 0 0; }
-.account-left-out { margin: var(--ls-space-4) 0; font-size: var(--ls-text-md); }
+.account-error { margin: var(--ls-space-2) 0 0; color: var(--ls-error); }
+.setting-text > .settings-desc { margin: var(--ls-space-2) 0 0; }
+.account-left-out { margin: var(--ls-space-3) 0 0; font-size: var(--ls-text-md); }
 .account-left-out summary { cursor: pointer; color: var(--ls-desc); }
 .account-left-out summary:hover { color: var(--ls-fg); }
 .account-left-out-list {

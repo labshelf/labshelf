@@ -1,5 +1,5 @@
 // The control of each kind of setting in the Settings view: what it shows, what it saves through the port, and how a new state reaches it without overwriting what the user is still typing.
-import { renderElement, renderIcon } from "../../ui/dom/index.js";
+import { renderElement, renderIcon, renderSwitch } from "../../ui/dom/index.js";
 import type { SettingsFieldItem, SettingsOption } from "../catalog.js";
 import type { SettingsTabEntry, SettingsTabPort, SettingsTabValue } from "../settingsTab.js";
 import { describe, renderStatusLine } from "./settingsText.js";
@@ -25,9 +25,8 @@ function renderButton(label: string, className = "ls-btn"): HTMLButtonElement {
   return renderElement("button", { class: className, type: "button", text: label });
 }
 
-function renderSwitch({ port, item, id }: ControlContext): ControlView {
-  const control = renderElement("input", { id, type: "checkbox", role: "switch", class: "st-switch" });
-  control.addEventListener("click", () => { void port.set(item.id, control.checked); });
+function renderSwitchControl({ port, item, id }: ControlContext): ControlView {
+  const control = renderSwitch(id, (checked) => { void port.set(item.id, checked); });
   return {
     element: control, stacked: false,
     show: (entry) => { control.checked = entry.value === true; },
@@ -238,7 +237,7 @@ function renderSecret({ port, item, id }: ControlContext): ControlView {
 
 export function renderControl(context: ControlContext): ControlView {
   switch (context.item.kind) {
-    case "switch": return renderSwitch(context);
+    case "switch": return renderSwitchControl(context);
     case "pick": return renderPick(context);
     case "segmented": return renderSegmented(context);
     case "multi": return renderMulti(context);
