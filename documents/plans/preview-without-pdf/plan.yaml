@@ -1,13 +1,13 @@
 schema: plan/v1
 slug: preview-without-pdf
-title: preview-without-pdf
-status: draft
+title: Build preview without a PDF, and build problems that explain themselves
+status: approved
 level: N2
-goal: TODO
+goal: "The article preview shows a not-compiled or failed state with its problems instead of a load error, and build problems say what failed and how to fix it"
 decisions: []
 acceptance: []
 sessions:
   - id: "1"
     file: sessions/1.yaml
     depends_on: []
-    owns: []
+    owns: [documents/plans/preview-without-pdf/, packages/core/src/reader/, packages/core/src/latex/, packages/vscode/src/writing/]

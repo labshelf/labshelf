@@ -6,14 +6,17 @@ import * as vscode from "vscode";
 
 import { CheckCounts, deriveBuildRootFolder } from "@labshelf/core";
 import { createActiveSource } from "../../../src/writing/activeSource";
+import { LatexBuilds } from "../../../src/writing/build/node/builds";
 import { BuildPreviews } from "../../../src/writing/preview";
 import { FocusFollower } from "../../../src/writing/preview/focusFollower";
 import { readBuiltPdf } from "../../../src/writing/preview/panel";
 import { registerShowPreview } from "../../../src/writing/preview/synctex";
-import { inlineTab } from "../../support/inlinePreviewFixtures";
+import { fakeInlineEndpoint, inlineTab } from "../../support/inlinePreviewFixtures";
 import { commandHandler, fakeHost, fakeProjectData, fakeProjects, openInEditor, readyEntry } from "../../support/writingFixtures";
 
 import type { ReadyProject } from "../../../src/writing/projects/index";
+
+jest.mock("../../../src/writing/build/node/toolchain", () => ({ ...jest.requireActual("../../../src/writing/build/node/toolchain"), reportToolchainMissing: jest.fn() }));
 
 describe("preview registry", () => {
   const project = readyEntry("/p/paper") as Parameters<BuildPreviews["finished"]>[0];
@@ -391,6 +394,189 @@ describe("built PDF", () => {
     it("returns undefined without a project or a main file", async () => {
       expect(await readBuiltPdf(projects, undefined, "doc/main.typ")).toBeUndefined();
       expect(await readBuiltPdf(projects, typst({ main: undefined }), undefined)).toBeUndefined();
+    });
+  });
+});
+
+describe("host build status", () => {
+  const stat = vscode.workspace.fs.stat as jest.Mock;
+  const failed = { status: "failed" as const, problems: [{ severity: "error" as const, message: "e", file: "/p/paper/main.tex", line: 1 }] };
+
+  function setup(entry = readyEntry("/p/paper"), requestBuild: jest.Mock = jest.fn()) {
+    const project = entry as Parameters<BuildPreviews["finished"]>[0];
+    const projects = fakeProjects([entry]);
+    const host = fakeHost();
+    const previews = new BuildPreviews({ projects, checkCounts: new CheckCounts(), host, paths: path, uriOf: (target: string) => vscode.Uri.file(target), data: fakeProjectData(), listPapers: async () => [], highlightsOf: async () => [], extensionUri: vscode.Uri.file("/ext"), locatePdfjs: () => null, isMac: false, buildRootOf: async (_folder: string, main: string) => main, recompile: async () => {}, setEngine: async () => {}, fixes: () => undefined, requestBuild });
+    const endpoint = fakeInlineEndpoint();
+    previews.attachInline("/p/paper", endpoint, "main.tex");
+    return { requestBuild, project, projects, host, previews, endpoint, controller: endpoint.controller };
+  }
+
+  /** Makes only the given paths exist; any other stat fails like VS Code's FileNotFound. */
+  function existing(...paths: string[]): void {
+    stat.mockImplementation(async (uri: vscode.Uri) => {
+      if (paths.includes(uri.fsPath)) { return { type: vscode.FileType.File, ctime: 0, mtime: 0, size: 1 }; }
+      throw Object.assign(new Error("FileNotFound"), { code: "FileNotFound" });
+    });
+  }
+
+  const settle = async (ms = 60): Promise<void> => { await new Promise((resolve) => setTimeout(resolve, ms)); };
+
+  beforeEach(() => { jest.clearAllMocks(); jest.spyOn(Date, "now").mockReturnValue(5000); });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    stat.mockImplementation(async () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }));
+  });
+
+  describe("attaching an inline preview", () => {
+    it("hs-b starts exactly one focus build when the preview attaches to a never-built root", async () => {
+      existing();
+      const { requestBuild } = setup();
+      await settle();
+      expect(requestBuild).toHaveBeenCalledTimes(1);
+      expect(requestBuild).toHaveBeenCalledWith("/p/paper", "main.tex", "focus");
+    });
+
+    it("hs-b starts no build when the preview attaches to a root that has a PDF", async () => {
+      existing("/p/paper/main.pdf");
+      const { requestBuild } = setup();
+      await settle();
+      expect(requestBuild).not.toHaveBeenCalled();
+    });
+
+    it("hs-b starts no build when a build of the root is already running", async () => {
+      existing();
+      const { previews, requestBuild } = setup();
+      await settle();
+      requestBuild.mockClear();
+      previews.building("/p/paper", "b/main.tex");
+      previews.attachInline("/p/paper", fakeInlineEndpoint(), "b/main.tex");
+      await settle();
+      expect(requestBuild).not.toHaveBeenCalledWith("/p/paper", "b/main.tex", "focus");
+    });
+
+    it("hs-b starts no build when the root's last build is recorded", async () => {
+      existing();
+      const { previews, project, requestBuild } = setup();
+      await settle();
+      requestBuild.mockClear();
+      previews.finished(project, "c/main.tex", failed, "save");
+      previews.attachInline("/p/paper", fakeInlineEndpoint(), "c/main.tex");
+      await settle();
+      expect(requestBuild).not.toHaveBeenCalledWith("/p/paper", "c/main.tex", "focus");
+    });
+  });
+
+  describe("builds that end without previews.finished", () => {
+    type Answer = Record<string, unknown> | Error;
+
+    function setupBuilds(entry = readyEntry("/p/paper"), answer: Answer = { status: "toolchain-missing" }) {
+      const built = setup(entry);
+      const queue = {
+        request: jest.fn(async () => {
+          if (answer instanceof Error) { throw answer; }
+          return answer;
+        }),
+        cancelAll: jest.fn(),
+      };
+      const builds = new LatexBuilds({ host: built.host, projects: built.projects as never, queue: queue as never, diagnostics: { publish: jest.fn() }, previews: built.previews });
+      return { ...built, builds };
+    }
+
+    it("hs-a sends failed with no errors and the LaTeX-not-installed detail when the toolchain is missing", async () => {
+      const { builds, controller } = setupBuilds();
+      await builds.request("/p/paper", "main.tex", "command");
+      await settle(0);
+      expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 0, expect.objectContaining({ detail: "LaTeX is not installed. Install it from the Templates view or the notification." }));
+    });
+
+    it("hs-a sends the toolchain-missing status to every attached inline preview of the project", async () => {
+      const { builds, previews, controller } = setupBuilds();
+      const other = fakeInlineEndpoint();
+      previews.attachInline("/p/paper", other, "main.tex");
+      await builds.request("/p/paper", "main.tex", "focus");
+      await settle(0);
+      for (const target of [controller, other.controller]) {
+        expect(target.setBuildStatus).toHaveBeenLastCalledWith("failed", 0, expect.objectContaining({ detail: expect.stringContaining("LaTeX is not installed") }));
+      }
+    });
+
+    it("hs-a sends failed with the no-main-file detail when the queue reports no main file", async () => {
+      const { builds, controller } = setupBuilds(readyEntry("/p/paper"), { status: "no-main" });
+      await builds.request("/p/paper", "main.tex", "command");
+      await settle(0);
+      expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 0, expect.objectContaining({ detail: "This project has no main file to compile." }));
+    });
+
+    it("hs-a sends failed with the no-main-file detail when the project has no main file", async () => {
+      const { builds, controller } = setupBuilds(readyEntry("/p/paper", { main: undefined }));
+      await builds.request("/p/paper", "main.tex", "command");
+      await settle(0);
+      expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 0, expect.objectContaining({ detail: "This project has no main file to compile." }));
+    });
+
+    it("hs-a sends failed with the error's text when the build throws", async () => {
+      const { builds, controller } = setupBuilds(readyEntry("/p/paper"), new Error("boom in the queue"));
+      await builds.request("/p/paper", "main.tex", "command");
+      await settle(0);
+      expect(controller.setBuildStatus).toHaveBeenLastCalledWith("failed", 0, expect.objectContaining({ detail: expect.stringContaining("boom in the queue") }));
+    });
+
+    it("hs-d sends no failed status for a cancelled build", async () => {
+      const { builds, controller } = setupBuilds(readyEntry("/p/paper"), { status: "cancelled" });
+      await builds.request("/p/paper", "main.tex", "command");
+      await settle();
+      expect(controller.setBuildStatus).not.toHaveBeenCalledWith("failed", expect.anything(), expect.anything());
+    });
+
+    it("hs-d sends no status at all for a cancelled build of an attached preview", async () => {
+      const { builds, controller } = setupBuilds(readyEntry("/p/paper"), { status: "cancelled" });
+      await builds.request("/p/paper", "main.tex", "save");
+      await settle();
+      expect(controller.setBuildStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a failed build with no PDF", () => {
+    it("hs-c sends showLogs for the root when a save build fails and the root has no PDF", async () => {
+      existing();
+      const { previews, project, controller } = setup();
+      previews.finished(project, "main.tex", failed, "save");
+      await settle();
+      expect(controller.showLogs).toHaveBeenCalledTimes(1);
+      expect(controller.showLogs).toHaveBeenCalledWith("main.tex");
+    });
+
+    it("hs-c sends showLogs for the root when a focus build fails and the root has no PDF", async () => {
+      existing("/p/paper/main.pdf");
+      const { previews, project, controller } = setup();
+      previews.finished(project, "b/main.tex", failed, "focus");
+      await settle();
+      expect(controller.showLogs).toHaveBeenCalledWith("b/main.tex");
+    });
+
+    it("hs-c does not send showLogs when a save build fails and the root has a PDF", async () => {
+      existing("/p/paper/main.pdf");
+      const { previews, project, controller } = setup();
+      previews.finished(project, "main.tex", failed, "save");
+      await settle();
+      expect(controller.showLogs).not.toHaveBeenCalled();
+    });
+
+    it("hs-c does not send showLogs when a focus build fails and the root has a PDF", async () => {
+      existing("/p/paper/main.pdf", "/p/paper/b/main.pdf");
+      const { previews, project, controller } = setup();
+      previews.finished(project, "b/main.tex", failed, "focus");
+      await settle();
+      expect(controller.showLogs).not.toHaveBeenCalled();
+    });
+
+    it("hs-c does not send showLogs after a successful save build", async () => {
+      existing();
+      const { previews, project, controller } = setup();
+      previews.finished(project, "main.tex", { status: "succeeded", pdf: "/p/paper/main.pdf", problems: [] }, "save");
+      await settle();
+      expect(controller.showLogs).not.toHaveBeenCalled();
     });
   });
 });

@@ -92,6 +92,7 @@ export const READER_SHELL_BODY = `<div id="app">
     <div id="build-banner" role="status" aria-live="polite" hidden></div>
     <div id="loading-msg">Loading PDF...</div>
     <div id="error-msg" role="alert" hidden></div>
+    <div id="preview-empty" role="status" aria-live="polite" hidden></div>
   </main>
 </div>
 <div id="selection-toolbar" role="toolbar" aria-label="Selection"></div>

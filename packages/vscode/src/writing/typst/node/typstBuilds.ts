@@ -3,15 +3,17 @@ import { readFile } from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-import { isInside, type FinishedBuild, type PathOps, type ProjectEntry } from "@labshelf/core";
+import { formatError, isInside, type FinishedBuild, type PathOps, type ProjectEntry } from "@labshelf/core";
 import type { TypstBuildResult } from "@labshelf/core/typst";
 import { TypstCompilerHost, resolveTypstPackageDirs } from "@labshelf/core/typst/node";
 import { buildProject, ProjectBuildQueue, type ProjectBuildDeps } from "@labshelf/core/node";
 import type { ReadyProject } from "../../projects/index.js";
-import type { BuildListener, BuildTrigger } from "../../build/index.js";
+import { NO_MAIN_DETAIL, type BuildListener, type BuildTrigger } from "../../build/index.js";
 import type { WritingHost, WritingProjects } from "../../projects/index.js";
 import { createProjectBuildDeps, type ProjectBuildDepsSource } from "../../build/node/index.js";
 import { registerTypstTriggers, writeTypstVersion, type TypstTrigger } from "../typstTriggers.js";
+
+const TYPST_UNAVAILABLE_DETAIL = "The Typst compiler is not available.";
 
 export interface TypstBuildsDeps {
   /** Runs the saved and command builds, one at a time per project. */
@@ -91,11 +93,14 @@ export class TypstBuilds {
     const project = this.ready(projectFolder);
     if (!project) { return undefined; }
     if (!project.main) {
+      this.deps.previews.couldNotBuild?.(projectFolder, NO_MAIN_DETAIL);
       if (trigger === "command") { await vscode.window.showErrorMessage(`Project "${project.settings.id}" has no main file. Choose one from the status bar.`); }
       return undefined;
     }
     try {
       const result = await this.deps.queue.request(project, { root });
+      if (result.status === "no-main") { this.deps.previews.couldNotBuild?.(projectFolder, NO_MAIN_DETAIL); }
+      if (result.status === "toolchain-missing") { this.deps.previews.couldNotBuild?.(projectFolder, TYPST_UNAVAILABLE_DETAIL); }
       if (result.status === "cancelled" || result.status === "no-main" || result.status === "toolchain-missing") { return undefined; }
       const errors = result.problems.filter((problem) => problem.severity === "error").length;
       this.deps.diagnostics.publish(path.join(project.folder, root), result.problems);
@@ -104,6 +109,7 @@ export class TypstBuilds {
       if (result.status === "succeeded") { await writeTypstVersion(project, this.deps); }
       return result;
     } catch (error) {
+      this.deps.previews.couldNotBuild?.(projectFolder, formatError(error));
       await this.deps.host.current()?.logger.error(MODULE, error, { projectFolder: project.folder, trigger });
       if (trigger !== "command") { return undefined; }
       await vscode.window.showErrorMessage(`Build of "${project.settings.id}" failed: ${String(error)}`);

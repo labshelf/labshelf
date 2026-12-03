@@ -4,3 +4,4 @@ export { createInPageChannel, type InPageChannel } from "./inPageChannel.js";
 export { HostBridge, PerfMarks, type ReaderTransport } from "./readerSession.js";
 export { openCiteDialog, type CiteChoiceMemory, type CodeInsertDialogOptions } from "./citeDialog.js";
 export { readerCiteClient } from "./citeClient.js";
+export { PdfUnavailableError } from "./pdfUnavailable.js";

@@ -5,7 +5,7 @@ sha: e710b9380
 reuse:
   - {symbol: mountPreviewChrome, path: packages/core/src/reader/dom/previewChrome.ts, lines: "58-92", why: "needs pdfViewer/outline/countBodyPages; header, status view and logs button are document-free"}
   - {symbol: mountPreviewHeader, path: packages/core/src/reader/dom/previewChrome.ts, lines: "252-290", why: "Recompile button + setBuild; document-free"}
-  - {symbol: mountPreviewFooter, path: packages/core/src/reader/dom/previewFooter.ts, lines: "70-110, 143-200, 227-258", why: "status view document-free; crumbs need outline"}
+  - {symbol: mountPreviewFooter, path: packages/core/src/reader/dom/previewFooter.ts, lines: "70-258", why: "status view document-free; crumbs need outline"}
   - {symbol: LogsView, path: packages/core/src/reader/dom/previewProblems.ts, lines: "328-420", why: "build logs pane, needs only post; logs.open(root)"}
   - {symbol: mountLogsButton, path: packages/core/src/reader/dom/previewChrome.ts, lines: "190-235", why: "problems menu driven by setRoots; document-free"}
   - {symbol: BuildBanner, path: packages/core/src/reader/dom/readerUi.ts, lines: "256-280", why: "document-free pill wrapping #build-banner"}
@@ -15,8 +15,8 @@ edit:
   - {path: packages/core/src/reader/dom/reader.ts, lines: "58-83", why: "branch here: register document-free preview handlers before load; empty state; post ready(totalPages 0); first reloadDocument runs the full load"}
   - {path: packages/core/src/reader/dom/pdfLoader.ts, lines: "36-72", why: "split pdf.js boot from byte read; typed 'not available' error; drop paper.pdf label for previews"}
   - {path: packages/core/src/reader/dom/previewChrome.ts, lines: "21-92", why: "split document-free part from document-bound part (or attachDocument(ctx))"}
-  - {path: packages/core/src/reader/dom/readerUi.ts, lines: "225-250, 330-390", why: "attachPreview / attachReaderHostMessages exist only with a document"}
-  - {path: packages/core/src/reader/dom/styles/reader.css, lines: "394-410, 484-490", why: "empty-state style"}
+  - {path: packages/core/src/reader/dom/readerUi.ts, lines: "225-390", why: "attachPreview / attachReaderHostMessages exist only with a document"}
+  - {path: packages/core/src/reader/dom/styles/reader.css, lines: "394-490", why: "empty-state style"}
   - {path: packages/core/src/reader/protocol/readerPrefs.ts, lines: "84-98", why: "READER_SHELL_BODY; mirror in packages/browser/src/reader/index.html 28-30"}
   - {path: packages/core/src/reader/hostController.ts, lines: "172-182", why: "postWhenReady holds messages until 'ready', which needs laid-out pages"}
 read:
@@ -24,11 +24,11 @@ read:
   - {path: packages/core/src/reader/dom/readerSession.ts, lines: "117-143", why: "HostBridge has no queue"}
   - {path: packages/vscode/src/writing/sourceEditor/webview/inlinePreview.ts, lines: "103-135", why: "inline transport buffers until listen"}
   - {path: packages/browser/src/libraryUi/reader/readerPage.ts, lines: "190-205", why: "browser openPreview"}
-  - {path: packages/browser/src/writing/builds.ts, lines: "80-90, 178-210", why: "failed first build posts no pdf"}
+  - {path: packages/browser/src/writing/builds.ts, lines: "80-210", why: "failed first build posts no pdf"}
 callers:
-  - {symbol: startReader, path: packages/vscode/src/reader/webview/readerEntry.ts, lines: "28"}
-  - {symbol: startReader, path: packages/vscode/src/writing/sourceEditor/webview/inlineReader.ts, lines: "24"}
-  - {symbol: startReader, path: packages/browser/src/libraryUi/reader/readerPage.ts, lines: "194-202, 234-243"}
+  - {symbol: startReader, path: packages/vscode/src/reader/webview/readerEntry.ts, lines: "28-28"}
+  - {symbol: startReader, path: packages/vscode/src/writing/sourceEditor/webview/inlineReader.ts, lines: "24-24"}
+  - {symbol: startReader, path: packages/browser/src/libraryUi/reader/readerPage.ts, lines: "194-243"}
   - {symbol: attachReaderHostMessages, path: packages/core/src/reader/dom/reader.ts, lines: "103-111"}
 tests:
   - {path: packages/core/__tests__/reader/dom/readerUi.test.ts, covers: "attachReaderHostMessages"}

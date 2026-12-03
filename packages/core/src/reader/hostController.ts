@@ -103,13 +103,15 @@ export class ReaderHostController {
 
   /**
    * Shows the state of the build behind a preview; `errors` is ignored unless the build failed.
-   * `extra.stale` marks a PDF older than its sources and `extra.builtAt` is its last successful build in epoch milliseconds; each is sent only when given.
+   * `extra.stale` marks a PDF older than its sources, `extra.builtAt` is its last successful build in epoch milliseconds and
+   * `extra.detail` is one plain sentence on why the build could not run; each is sent only when given.
    */
-  setBuildStatus(state: BuildState, errors = 0, extra: { stale?: boolean; builtAt?: number } = {}): void {
-    const { stale, builtAt } = extra;
+  setBuildStatus(state: BuildState, errors = 0, extra: { stale?: boolean; builtAt?: number; detail?: string } = {}): void {
+    const { stale, builtAt, detail } = extra;
     this.postWhenReady({
       type: "buildStatus", state, errors: state === "failed" ? errors : 0,
       ...(stale === undefined ? {} : { stale }), ...(builtAt === undefined ? {} : { builtAt }),
+      ...(detail === undefined ? {} : { detail }),
     });
   }
 
@@ -170,7 +172,7 @@ export class ReaderHostController {
     this.pushNotes(await loadReaderNotes(this.ports.notes, this.ports.paper.id), false);
   }
 
-  // The reader drops these before it has laid out the document, so they wait for `ready`; only the latest of a type matters.
+  // The reader drops these before it has laid out the document or shown its empty state, so they wait for `ready`; only the latest of a type matters.
   private postWhenReady(msg: HostToWebview): void {
     if (this.state.ready) {
       this.ports.post(msg);

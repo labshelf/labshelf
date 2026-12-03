@@ -9,7 +9,7 @@ import {
   registerProjectItemCommands, registerReadingListCommands, ProjectBacklinks, ProjectReadingLists, type WritingHost,
 } from "../writing/index.js";
 import {
-  BuildProblems, BuildOutcomes, IncludeOnlyState, registerBuildCommand, registerCompilerStatusBar, registerLatexWorkshopNotice, registerPickCompiler,
+  BuildProblems, BuildOutcomes, IncludeOnlyState, createAutoCompileGate, registerBuildCommand, registerCompilerStatusBar, registerLatexWorkshopNotice, registerPickCompiler,
   setEngine, type FindIncludeOnly, type ProjectBuilders,
 } from "../writing/build/index.js";
 import { registerInstallCommand } from "../writing/index.js";
@@ -164,6 +164,8 @@ function registerBuildAndPreviewCommands(
   // The platform registrations need `previews`, and `previews` needs their builders, so it reaches them through this variable once assigned.
   let platform: PlatformWriting | undefined;
   const counts = new CheckCounts();
+  const autoCompile = createAutoCompileGate(() => host.current()?.logger);
+  context.subscriptions.push(autoCompile);
   const recompile = (folder: string, root: string): Promise<unknown> => recompileRoot(projects, () => platform?.builders, includeOnlyTarget, folder, root);
   const rootOf: BuildRootOf = (folder, main, file) => buildRootOf(projects, folder, main, file);
   const previews = new BuildPreviews({
@@ -172,6 +174,13 @@ function registerBuildAndPreviewCommands(
     data: projects.data, extensionUri: context.extensionUri, ...reader,
     buildRootOf: rootOf,
     recompile,
+    // A preview attached to a never-built root starts its first build, as an open or a save would, so the auto compile setting gates it.
+    requestBuild: (folder, root, trigger) => {
+      if (!autoCompile.allows("save")) { return; }
+      const entry = projects.list().find((candidate) => candidate.folder === folder);
+      if (entry?.kind !== "ready") { return; }
+      void platform?.builders[entry.settings.format].request(folder, root, trigger).catch((error: unknown) => host.current()?.logger.error("writing/preview", error, { folder, root, action: "first build" }));
+    },
     projects, checkCounts: counts, includeOnly, activeSource, state: context.globalState,
     setEngine: async (project, engine) => { await setEngine({ host, projects }, project, engine); },
     fixes: (projectFolder) => citationFixDeps(controller, listPapers, publishedLookup, projectFolder, projects.paths),
@@ -185,6 +194,7 @@ function registerBuildAndPreviewCommands(
     building: (...args: Parameters<BuildPreviews["building"]>) => { previews.building(...args); outcomes.building(...args); deckWorkspaceBuilds.building(...args); },
     finished: (...args: Parameters<BuildPreviews["finished"]>) => { previews.finished(...args); outcomes.finished(...args); deckWorkspaceBuilds.finished(args[0], args[1], args[2]); },
     hasPreview: (folder: string) => previews.hasPreview(folder),
+    couldNotBuild: (folder: string, detail: string) => previews.couldNotBuild(folder, detail),
   };
   platform = registerPlatformWriting({ context, host, projects, activeSource, figures, previews: builds, diagnostics, reader, onFindings: (folder, count) => counts.record(folder, count), includeOnlyTarget });
   const { builders, history, stylePreview, readPageMap } = platform;
