@@ -28,7 +28,7 @@ import { createInPageChannel, startReader, PerfMarks, resolveTheme, showToast } 
 import { createAiCredentialStore } from "../../platform/settings";
 import { bx, createBrowserLogger, createPdfWorker, extensionPdfAssets, pdfjsAssetUrl, downloadTextFile, readThemePref, onThemeChange, type ReaderThemesChangedEvent } from "../../platform";
 import { getBrowserCellPorts } from "../../helper";
-import { createBrowserEquationPort } from "../../equations/equationPort";
+import { createBrowserEquationPort, createBrowserSourceFacts } from "../../equations/equationPort";
 import { createBrowserNoteFileIo, createLibraryFileSystem, createPaperNotesPort, createReaderThemesPort, createSidecarPort, readCachedPaperRecord } from "../../storage";
 import { loadReaderPrefs, moveReaderIntoLibrary, onReaderPrefsChange, toggleLibraryDetails, parseReaderQuery } from "./readerTabs";
 import { followLiveNotes } from "../../localSync/liveFiles";
@@ -134,7 +134,7 @@ function createHostWithChannel(
     extractEquation: createBrowserEquationPort({ fs, paper, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials }),
     sidecarChanged: (change) => sendSidecarChange(paper.id, change),
     paperObjects,
-    ...(preview ? { preview } : { themes: new ReaderThemeStore(createReaderThemesPort(fs)) }),
+    ...(preview ? { preview } : { themes: new ReaderThemeStore(createReaderThemesPort(fs)), sourceFacts: createBrowserSourceFacts(fs, logger) }),
     ...(cite ? { cite } : {}),
   }, page !== undefined ? { page } : {});
   const channel = createInPageChannel((msg) => { void host.handle(msg); });

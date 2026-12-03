@@ -1,5 +1,6 @@
 // Builds the reader session: the pdf.js reader, the context every part shares, the host bridge, the text-layer focus guard, perf marks and find.
 import type { AiProvider } from "../../ai/credentials.js";
+import type { SourceFactsStore } from "./sourceFacts.js";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFFindController, PDFLinkService, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import {
@@ -90,6 +91,8 @@ export interface ReaderContext {
   viewState?: QmdViewStatePort | undefined;
   /** Stores an AI provider key in the page's own key store; absent, the equation card posts `addAiKey` and the host asks. */
   saveAiKey?: ((provider: AiProvider, key: string) => Promise<void>) | undefined;
+  /** The paper's LaTeX source facts once the host sends them (`current`, `subscribe`); absent in contexts built without a host bridge (tests). */
+  sourceFacts?: SourceFactsStore;
 }
 
 /** Location payload of pdf.js' `updateviewarea` event. */

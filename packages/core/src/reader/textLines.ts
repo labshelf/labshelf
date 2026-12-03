@@ -178,6 +178,8 @@ const CAPTION_LABEL = new RegExp(`^(${FIGURE_WORD}|Tab(?:le|ela|la)?s?|Quadro|Cu
 const CAPTION_REST = /^\s*(?:[.:\-–—)]|$|\p{Lu})/u;
 // A display equation is numbered at the right margin: "... = mc^2   (5)", or "(2.3)" when numbered within sections.
 const EQUATION_TAIL = new RegExp(`\\((${FLOAT_LABEL})\\)\\s*$`);
+// With leqno the number opens the line at the left margin: "(5.1) ηN = 1 on B(pN, 2)". A relation or arrow tells a formula from an enumerated item "(1) every map is flat".
+const EQUATION_HEAD = new RegExp(`^\\((${FLOAT_LABEL})\\)\\s+(?=.*[=<>≤≥≠∈∉⊂⊆⊃⊇⊗⊕→←↦⇒⇔∼≅≃≡])`, "u");
 
 /**
  * @returns every caption and numbered equation on a page, in reading order.
@@ -191,6 +193,11 @@ export function findCaptionLines(lines: readonly TextLine[], pageWidth: number, 
     if (cap) {
       hits.push({ kind: deriveFloatKind(cap[1]!), label: cap[2]!.toLowerCase(), lineIndex });
       return;
+    }
+    const head = EQUATION_HEAD.exec(text);
+    if (head && text.length <= 90) {
+      const [left, right] = deriveColumnBounds(line, pageWidth, columnSplit);
+      if (line.x <= textLeftEdge(lines, left, right) + (right - left) * 0.03) { hits.push({ kind: "equation", label: head[1]!.toLowerCase(), lineIndex }); return; }
     }
     const eq = EQUATION_TAIL.exec(text);
     if (eq) {
@@ -206,6 +213,12 @@ export function findCaptionLines(lines: readonly TextLine[], pageWidth: number, 
     }
   });
   return hits;
+}
+
+// Left edge of the running text inside [left, right]: a low percentile, so indented displays do not move it.
+function textLeftEdge(lines: readonly TextLine[], left: number, right: number): number {
+  const xs = lines.filter((l) => l.x >= left && l.xEnd <= right + 1).map((l) => l.x).sort((a, b) => a - b);
+  return xs[Math.floor(xs.length * 0.1)] ?? left;
 }
 
 // Right edge of the running text inside [left, right]: a high percentile, so one stray wide line does not define it.

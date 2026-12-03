@@ -1,13 +1,17 @@
-// Finds numeric, author–year and figure/table/equation references in running text without PDF link annotations.
+// Finds numeric, alphabetic-key, author–year, figure/table/equation and statement references in running text without PDF link annotations.
 // PLATFORM: OCR text arrives one word per text run, so detection works on a visual line re-joined from its runs.
 import { normalizeText } from "../library/index.js";
+import { findStatementReferences, type StatementReference } from "./statementReferences.js";
 
 export type FloatKind = "figure" | "table" | "equation";
 
 export type InTextReference =
   | { kind: "numeric"; start: number; end: number; numbers: number[] }
   | { kind: "authorYear"; start: number; end: number; surname: string; coauthors: string[]; years: string[] }
-  | { kind: "float"; start: number; end: number; floatKind: FloatKind; label: string };
+  | { kind: "float"; start: number; end: number; floatKind: FloatKind; label: string }
+  /** Alphabetic citation keys (bibtex alpha, amsrefs): "[Zen26]", "[Bäc09; Wei19]", "[Ste23, Lemma 4.0.27]". */
+  | { kind: "key"; start: number; end: number; keys: string[] }
+  | StatementReference;
 
 /* ── re-joining a visual line ─────────────────────────────────── */
 
@@ -52,6 +56,11 @@ export function joinLineParts(parts: readonly LinePart[]): JoinedLine {
 const NUM = "[0-9lI|Oo]{1,3}";
 const BRACKET = new RegExp(`\\[\\s*(${NUM}(?:\\s*[-–—,;]\\s*${NUM})*)\\s*\\]`, "g");
 const MAX_RANGE = 50;
+// "[12, Thm. 3]", "[3, p. 5]", "[4, Chapter 2]": a locator after the numbers is a word or "p."/"§" that leads to a number.
+const BRACKET_LOCATOR = new RegExp(
+  `\\[\\s*(${NUM}(?:\\s*[-–—,;]\\s*${NUM})*)\\s*,\\s*(?:pp?\\.|§|\\p{L}{2,}\\.?)\\s*[\\dIVXivx§][^\\[\\]]{0,80}\\]`,
+  "gu",
+);
 
 function ocrNumber(token: string): number | null {
   const t = token.trim();
@@ -78,6 +87,50 @@ function expandNumbers(body: string): number[] {
     if (n !== null) { out.push(n); }
   }
   return [...new Set(out)];
+}
+
+/* ── alphabetic-key citations ─────────────────────────────────── */
+
+// PLATFORM: pdf.js extracts an accented letter of a TeX font as a spacing accent beside its base letter, so "Bäc09"
+// reads "B¨ac09" and "Trè67" reads "Tr`e67". The accent is dropped (with any space the line join put around it).
+const SPACING_ACCENTS = /\s*[\u00a8\u00b4`\u02c6\u02dc\u00b8\u02c7\u02d8\u02d9\u00af\u02da\u02dd]\s*/gu;
+// "Zen26", "AB+19", "vdW05", "Zen26a": letters, then a two- or four-digit year, then an optional disambiguating letter.
+const KEY_SHAPE = /^\p{L}[\p{L}+'’-]{0,9}(?:\d{2}|\d{4})[a-z]?$/u;
+// A digit-less key such as "[Stacks]" or "[EGA]"; only trusted as the first key of a bracket.
+const WORD_KEY = /^\p{Lu}\p{L}{2,15}$/u;
+const ANY_BRACKET = /\[([^[\]]{1,160})\]/g;
+
+/**
+ * @returns a citation key without spacing accents or diacritics, e.g. "B¨ac09" → "Bac09".
+ */
+function stripKeyAccents(key: string): string {
+  return key.replace(SPACING_ACCENTS, "").normalize("NFD").replace(/\p{M}+/gu, "").trim();
+}
+
+/**
+ * @returns the form two citation keys are compared in: accents dropped, lower case ("B¨ac09", "Bäc09" → "bac09").
+ */
+export function foldCitationKey(key: string): string {
+  return normalizeText(stripKeyAccents(key)).replace(/\s+/g, "");
+}
+
+/**
+ * @returns true when a token has the shape of an alphabetic citation key; `first` also admits a word key like "Stacks".
+ */
+export function isCitationKey(token: string, first = false): boolean {
+  const t = stripKeyAccents(token);
+  return KEY_SHAPE.test(t) || (first && WORD_KEY.test(t));
+}
+
+// The keys of a bracket: the first part must be a key; later parts that are not keys are locators ("Lemma 4.0.27", "pp. 161–162").
+function bracketKeys(body: string): string[] {
+  const parts = body.split(/[,;]/).map((p) => p.trim());
+  if (!isCitationKey(parts[0] ?? "", true)) { return []; }
+  const keys = [stripKeyAccents(parts[0]!)];
+  for (const part of parts.slice(1)) {
+    if (isCitationKey(part)) { keys.push(stripKeyAccents(part)); }
+  }
+  return [...new Set(keys)];
 }
 
 /* ── author–year citations ────────────────────────────────────── */
@@ -200,10 +253,16 @@ export function deriveFloatKind(word: string): FloatKind {
  */
 export function findInTextReferences(text: string): InTextReference[] {
   const refs: InTextReference[] = [];
-  for (const m of text.matchAll(BRACKET)) {
+  for (const m of [...text.matchAll(BRACKET), ...text.matchAll(BRACKET_LOCATOR)]) {
     const numbers = expandNumbers(m[1] ?? "");
     if (numbers.length > 0) { refs.push({ kind: "numeric", start: m.index, end: m.index + m[0].length, numbers }); }
   }
+  for (const m of text.matchAll(ANY_BRACKET)) {
+    const keys = bracketKeys(m[1]!);
+    if (keys.length > 0) { refs.push({ kind: "key", start: m.index, end: m.index + m[0].length, keys }); }
+  }
+  // Statement words inside a citation bracket ("[Ste23, Proposition 4.0.2]") name a statement of the cited work.
+  refs.push(...findStatementReferences(text, refs.map((r) => [r.start, r.end] as const)));
   for (const m of text.matchAll(FLOAT)) {
     refs.push({ kind: "float", start: m.index, end: m.index + m[0].length, floatKind: deriveFloatKind(m[1]!), label: m[2]!.toLowerCase() });
   }

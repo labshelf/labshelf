@@ -1,17 +1,12 @@
 // Finds what the pointer hovers (text references and link destinations) and previews a link destination.
 import { deriveFloatRegion, type PdfRegion } from "../geometry.js";
-import { classifyDestName, classifyLinkText, type DestTarget, type PageLayout } from "../destTarget.js";
-import {
-  deriveContinuationTarget,
-  deriveStatementContinuation,
-  deriveStatementPart,
-  findFloatCaptionNear,
-  type StatementPart,
-  findStatementStart,
-} from "../destRegion.js";
+import { classifyDestName, classifyLinkText, type DestTarget } from "../destTarget.js";
+import { findFloatCaptionNear, findStatementStart } from "../destRegion.js";
+import { deriveStatementCrop } from "./statementResolver.js";
 import type { FloatKind } from "../inTextReferences.js";
 import { findReferenceAtOffset, type InTextReference, findInTextReferences, joinLineParts, type JoinedLine, type LinePart } from "../inTextReferences.js";
 import type { HoverAnchor, PdfDestination, PopupContent } from "./hoverPreview.js";
+import { findConfirmedEquationRefs, hasBareEquationLabel, type EquationContext } from "../sourceEquationRefs.js";
 import { deriveDestPoint } from "../index.js";
 import type { CitationResolver, PageTextCache } from "./textLayer.js";
 import type { PreviewCitations } from "./citations.js";
@@ -36,7 +31,15 @@ export function runUnderPointer(e: MouseEvent): HTMLElement | null {
 
 export class TextAnchors {
   /** Lines are rebuilt from geometry; pointer movement inside one run must not pay for that again. Spans are replaced when a page re-renders, which drops their entries. */
-  private readonly lines = new WeakMap<HTMLElement, VisualLine>();
+  private lines = new WeakMap<HTMLElement, VisualLine>();
+  /** Contexts of the source's equation references; bare "(3.2)" is a reference only where one of them agrees. */
+  private equations: readonly EquationContext[] = [];
+
+  /** Uses the source's equation-reference contexts from now on; lines read before are read again. */
+  setEquationContexts(contexts: readonly EquationContext[]): void {
+    this.equations = contexts;
+    this.lines = new WeakMap();
+  }
 
   targetAt(run: HTMLElement, clientX: number, clientY: number): HoverAnchor | null {
     const layer = run.closest<HTMLElement>(".textLayer");
@@ -78,7 +81,7 @@ export class TextAnchors {
   private lineOf(layer: HTMLElement, run: HTMLElement): VisualLine {
     const cached = this.lines.get(run);
     if (cached && cached.spans.every((s) => s.isConnected)) { return cached; }
-    const line = deriveVisualLine(layer, run);
+    const line = deriveVisualLine(layer, run, this.equations);
     // Kept for this run only: membership is judged from the probed run's own height, so it is not symmetric.
     this.lines.set(run, line);
     return line;
@@ -127,7 +130,7 @@ function isSideways(text: string, rect: DOMRect): boolean {
  * The text runs that share the hovered run's visual line, left to right. pdf.js positions every run absolutely, so the
  * line is recovered from geometry rather than from DOM order.
  */
-function deriveVisualLine(layer: HTMLElement, run: HTMLElement): VisualLine {
+function deriveVisualLine(layer: HTMLElement, run: HTMLElement, equations: readonly EquationContext[]): VisualLine {
   const ref = run.getBoundingClientRect();
   if (isSideways(run.textContent ?? "", ref)) {
     // Its box spans the page's height: every run of the page would count as sharing its "line".
@@ -138,13 +141,14 @@ function deriveVisualLine(layer: HTMLElement, run: HTMLElement): VisualLine {
   const tolerance = Math.max(ref.height, 4) * 0.6;
   const spans: HTMLElement[] = [];
   const rects = new Map<HTMLElement, DOMRect>();
+  const others: Array<{ text: string; rect: DOMRect }> = [];
   for (const el of layer.querySelectorAll<HTMLElement>(TEXT_RUN_SELECTOR)) {
     const text = (el.textContent ?? "").trim();
     if (!text) { continue; }
     const r = el.getBoundingClientRect();
     // A publisher's stamp up the margin would otherwise join whichever line crosses its middle.
     if (el !== run && isSideways(text, r)) { continue; }
-    if (Math.abs(r.top + r.height / 2 - centre) <= tolerance) { spans.push(el); rects.set(el, r); }
+    if (Math.abs(r.top + r.height / 2 - centre) <= tolerance) { spans.push(el); rects.set(el, r); } else { others.push({ text, rect: r }); }
   }
   spans.sort((a, b) => rects.get(a)!.left - rects.get(b)!.left);
   const parts = spans.map((el): LinePart => {
@@ -152,7 +156,30 @@ function deriveVisualLine(layer: HTMLElement, run: HTMLElement): VisualLine {
     return { text: el.textContent ?? "", left: r.left, right: r.right, height: r.height };
   });
   const joined = joinLineParts(parts);
-  return { spans, parts, joined, refs: findInTextReferences(joined.text) };
+  const refs = findInTextReferences(joined.text);
+  if (equations.length > 0 && hasBareEquationLabel(joined.text)) {
+    const around = { previous: readNeighbourLine(others, parts, centre, tolerance, -1), next: readNeighbourLine(others, parts, centre, tolerance, 1) };
+    refs.push(...findConfirmedEquationRefs(joined.text, equations, around, refs.map((r) => [r.start, r.end] as const)));
+  }
+  return { spans, parts, joined, refs };
+}
+
+/** The text of the nearest line above (`direction` -1) or below (1) a visual line, over the same horizontal extent. */
+function readNeighbourLine(others: ReadonlyArray<{ text: string; rect: DOMRect }>, parts: readonly LinePart[], centre: number, tolerance: number, direction: -1 | 1): string {
+  const left = Math.min(...parts.map((p) => p.left));
+  const right = Math.max(...parts.map((p) => p.right));
+  const reach = Math.max(...parts.map((p) => p.height)) * 2.5;
+  const near = others.filter(({ rect }) => {
+    const offset = (rect.top + rect.height / 2 - centre) * direction;
+    return offset > tolerance && offset <= reach && rect.right > left && rect.left < right;
+  });
+  if (near.length === 0) { return ""; }
+  const closest = Math.min(...near.map(({ rect }) => (rect.top + rect.height / 2 - centre) * direction));
+  return near
+    .filter(({ rect }) => Math.abs((rect.top + rect.height / 2 - centre) * direction - closest) <= tolerance)
+    .sort((a, b) => a.rect.left - b.rect.left)
+    .map(({ text }) => text)
+    .join(" ");
 }
 
 /** Builds hover targets for PDF link annotations: finds the link under the pointer and prepares the popup for its destination. */
@@ -264,24 +291,6 @@ export class DestContent {
     }
   }
 
-  /** @returns the part of a statement that runs on into the next column or page, or null when there is none. */
-  private async statementContinuation(
-    targetPage: number,
-    layout: PageLayout,
-    part: StatementPart,
-  ): Promise<{ pageNumber: number; region: PdfRegion } | null> {
-    const { pageOffset, column } = deriveContinuationTarget(layout, part.column);
-    const pageNumber = targetPage + pageOffset;
-    if (pageNumber > this.ctx.pdfDocument.numPages) { return null; }
-    try {
-      const { lines, columnSplit, width, height } = await this.pages.get(pageNumber);
-      const region = deriveStatementContinuation(lines, { width, height, columnSplit }, column, part.heightLeft);
-      return region ? { pageNumber, region } : null;
-    } catch {
-      return null;
-    }
-  }
-
   /** @returns the popup of the statement or float the destination points at, or null when it cannot be located. */
   private async prepareCrop(
     target: DestTarget,
@@ -293,19 +302,15 @@ export class DestContent {
     try {
       const { lines, columnSplit, width, height } = await this.pages.get(targetPage);
       if (!isCurrent()) { return null; }
-      const layout = { width, height, columnSplit };
       let parts: Array<{ pageNumber: number; region: PdfRegion }>;
-      let title = `Page ${targetPage}`;
+      let title: string;
       if (target.kind === "statement") {
-        const part = deriveStatementPart(lines, layout, dest);
-        if (!part) { return null; }
-        // A statement that runs past its column bottom goes on in the next column or at the top of the next page.
-        const next = part.runsOn ? await this.statementContinuation(targetPage, layout, part) : null;
-        if (!isCurrent()) { return null; }
-        parts = [{ pageNumber: targetPage, region: part.region }, ...(next ? [next] : [])];
-        if (next && next.pageNumber !== targetPage) { title = `Pages ${targetPage}–${next.pageNumber}`; }
+        const crop = await deriveStatementCrop(this.pages, targetPage, dest, isCurrent);
+        if (!crop) { return null; }
+        parts = crop.parts;
+        title = crop.pages;
       } else {
-        const hit = findFloatCaptionNear(lines, layout, target, dest);
+        const hit = findFloatCaptionNear(lines, { width, height, columnSplit }, target, dest);
         const region = hit ? deriveFloatRegion(lines, hit, width, height, columnSplit) : null;
         if (!hit || !region) { return null; }
         // The caption's printed label: LLNCS names printed Figure 1 "figure.1.1".
