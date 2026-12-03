@@ -19,7 +19,8 @@ import { createTextWindowParts } from "./textWindow.js";
 export interface ConsultOptions {
   client: ConsultClient;
   openFile: EditableFileOpener;
-  pdfSource(bytes: ArrayBuffer): PdfDeckSource;
+  /** The paper's pdf.js source; a promise when the host serves the assets on request. */
+  pdfSource(bytes: ArrayBuffer): PdfDeckSource | Promise<PdfDeckSource>;
   root?: HTMLElement;
   windows?: FloatingWindows;
   onError?(error: unknown): void;
