@@ -23,7 +23,10 @@ export function registerLibraryImportCommands(context: vscode.ExtensionContext, 
     vscode.commands.registerCommand("labshelf.cancelLibraryTask", (requestId: string) => { cancelLibraryTask(requestId); }),
     // Sent by the library view's export menu, which passes the folder and whether highlights are embedded.
     vscode.commands.registerCommand("labshelf.exportLibrary", async (args?: { folder?: string; embedHighlights?: boolean }) => {
-      await exportLibrary(args?.folder, args?.embedHighlights ?? true);
+      const services = await requireServices();
+      if (!services) { return; }
+      await runSafely(services.logger, "labshelf.exportLibrary", () =>
+        exportLibrary({ services, window: vscode.window, commands: vscode.commands, homeDir: os.homedir() }, { folder: args?.folder, embedHighlights: args?.embedHighlights ?? true }).then(() => {}));
     }),
   );
 }
