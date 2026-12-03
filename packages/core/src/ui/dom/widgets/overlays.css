@@ -341,17 +341,47 @@
 .ls-floating-window :focus-visible { outline: 1px solid var(--ls-focus); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .ls-floating-window { animation: none; } }
 
-/* Consult chooser (consultChooser.ts): a segmented control of the four lists in the picker row. */
-.ls-consult-kinds { display: inline-flex; border: 1px solid var(--ls-border); border-radius: var(--ls-radius); overflow: hidden; }
-.ls-consult-kind {
-  padding: 0 var(--ls-space-4); border: 0; border-right: 1px solid var(--ls-border); background: none; color: var(--ls-desc);
-  font: inherit; font-size: var(--ls-text-sm); line-height: 24px; cursor: pointer;
+/* Consult chooser (consultChooser.ts): a quick-open bar at the top centre, no scrim. The bar holds the search icon, the input and the four kinds
+   as a segmented control; the results panel below is a status row and a list as tall as its rows (ten, then it scrolls), actions at its foot. */
+.ls-scrim.dim:has(+ .ls-consult-chooser) { background: transparent; }
+.ls-quick.ls-consult-chooser { width: min(560px, 92vw); padding: var(--ls-space-3); gap: 0; color: var(--ls-fg); font-size: 13px; }
+.ls-consult-bar {
+  display: flex; align-items: center; gap: var(--ls-space-3); height: 34px; padding: 0 var(--ls-space-2) 0 var(--ls-space-4); box-sizing: border-box;
+  background: var(--ls-input-bg); color: var(--ls-input-fg); border: 1px solid var(--ls-input-border); border-radius: var(--ls-radius-lg);
 }
-.ls-consult-kind:last-child { border-right: 0; }
+.ls-consult-bar:focus-within { border-color: var(--ls-focus); }
+.ls-consult-search-icon { display: inline-flex; flex: none; color: var(--ls-input-placeholder); }
+.ls-consult-search-icon svg { width: 15px; height: 15px; }
+.ls-consult-input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: inherit; font: inherit; font-size: 13px;
+}
+.ls-consult-input::placeholder { color: var(--ls-input-placeholder); }
+.ls-consult-kinds {
+  display: inline-flex; flex: none; gap: var(--ls-space-1); padding: var(--ls-space-1); border-radius: var(--ls-radius);
+  background: color-mix(in srgb, var(--ls-fg) 6%, transparent);
+}
+.ls-consult-kind {
+  height: 22px; padding: 0 var(--ls-space-4); border: 0; border-radius: var(--ls-radius-sm); background: none; color: var(--ls-desc);
+  font: inherit; font-size: var(--ls-text-md); cursor: pointer; white-space: nowrap;
+}
 .ls-consult-kind:hover { background: var(--ls-list-hover); color: var(--ls-fg); }
 .ls-consult-kind[aria-checked="true"] { background: var(--ls-list-active-bg); color: var(--ls-list-active-fg); }
-.ls-consult-kind:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
-.ls-consult-browse-slot { display: inline-flex; }
+.ls-consult-kind:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: 1px; }
+.ls-consult-results:has(> :not([hidden])) { margin-top: var(--ls-space-3); }
+.ls-consult-status { display: flex; align-items: center; height: 26px; padding: 0 var(--ls-space-4); color: var(--ls-desc); font-size: var(--ls-text-md); }
+.ls-consult-status.error { color: var(--ls-error); }
+.ls-consult-list { display: flex; flex-direction: column; }
+.ls-consult-entries { display: flex; flex-direction: column; max-height: calc(10 * 26px); overflow-y: auto; }
+.ls-consult-actions { display: flex; flex-direction: column; }
+.ls-consult-entries:not([hidden]) + .ls-consult-actions { margin-top: var(--ls-space-2); padding-top: var(--ls-space-2); border-top: 1px solid var(--ls-border); }
+.ls-consult-status[hidden], .ls-consult-list[hidden], .ls-consult-entries[hidden], .ls-consult-actions[hidden] { display: none; }
+.ls-consult-chooser .ls-quick-item { flex: none; height: 26px; padding: 0 var(--ls-space-4); border-radius: var(--ls-radius); }
+.ls-consult-chooser .ls-quick-item .label { flex: none; max-width: 70%; }
+.ls-consult-chooser .ls-quick-item .desc { flex: 1; min-width: 0; white-space: nowrap; }
+.ls-consult-chooser .ls-quick-sep { flex: none; height: 24px; padding: 0 var(--ls-space-4); text-transform: none; }
+.ls-consult-chooser .ls-quick-sep:first-child { height: 20px; }
+.ls-consult-chooser mark { background: none; color: inherit; font-weight: 600; }
+.ls-consult-action svg { width: 15px; height: 15px; }
 
 /* Consult footer (consultFooter.ts): the editor's lowest bottom panel, the Consult button then a chip per open floating window. */
 .ls-consult-footer {
