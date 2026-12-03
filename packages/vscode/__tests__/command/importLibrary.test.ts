@@ -3,7 +3,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { strToU8, zipSync } from 'fflate';
+import { PDFDocument } from 'pdf-lib';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 import type { MigrationLibrary } from '@labshelf/core';
 import { ZoteroLockedError } from '@labshelf/core/node';
@@ -122,7 +123,7 @@ const progressWith = (token: Partial<vscode.CancellationToken>, report = jest.fn
 
 beforeEach(() => {
   jest.clearAllMocks();
-  for (const fn of [vscode.window.showOpenDialog, vscode.window.showErrorMessage, vscode.window.showInformationMessage, vscode.window.showWarningMessage]) {
+  for (const fn of [vscode.window.showOpenDialog, vscode.window.showSaveDialog, vscode.window.showErrorMessage, vscode.window.showInformationMessage, vscode.window.showWarningMessage]) {
     (fn as jest.Mock).mockReset().mockResolvedValue(undefined);
   }
   progressWith({});
@@ -541,19 +542,120 @@ describe('registerLibraryImportCommands', () => {
     expect(shown().some((text) => text.includes('LabShelf command failed') && text.includes('dialog broke'))).toBe(true);
   });
 
-  it('A8 routes labshelf.exportLibrary to the export function, which is not ready yet', async () => {
-    register({ logger: { log: jest.fn(async () => {}), error: jest.fn(async () => {}) } });
+  /** Services for the export: a seeded library (a paper in Thesis/ with a highlight, one at the root) with real PDFs. */
+  const exportServices = async () => {
+    const glue = makeGlue();
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]);
+    const original = await doc.save({ useObjectStreams: false });
+    await glue.seed('thesis1', { title: 'Deep learning', authors: ['Smith, Jane'], year: 2020, hasPdf: false }, `${PAPERS_ROOT}/Thesis`);
+    await glue.seed('loose1', { title: 'Loose paper', authors: ['Jones, Bob'], year: 2019, hasPdf: false });
+    await glue.fs.writeFile(`${PAPERS_ROOT}/Thesis/thesis1/paper.pdf`, original);
+    await glue.fs.writeFile(`${PAPERS_ROOT}/loose1/paper.pdf`, original);
+    const highlight = {
+      id: 'hl-1', paperId: 'thesis1', type: 'highlight', pageNumber: 1, content: 'selected text', color: 'yellow',
+      position: { x: 0.1, y: 0.2, width: 0.5, height: 0.05 }, createdAt: '2024-01-02T03:04:05.000Z', updatedAt: '2024-03-05T10:20:30.000Z',
+    };
+    const services = {
+      mutations: glue.ctx,
+      paperService: glue.service,
+      paperDataStore: { getAnnotations: async (id: string) => (id === 'thesis1' ? [highlight] : []) },
+      logger: glue.ctx.logger,
+    };
+    return { services, original };
+  };
+
+  const saveTo = (): string => {
+    const target = path.join(tempDir(), 'routed.zip');
+    (vscode.window.showSaveDialog as jest.Mock).mockResolvedValue(vscode.Uri.file(target));
+    return target;
+  };
+
+  const unzipped = (file: string): Record<string, Uint8Array> => unzipSync(new Uint8Array(fs.readFileSync(file)));
+  const pdfEntries = (entries: Record<string, Uint8Array>): string[] => Object.keys(entries).filter((name) => name.endsWith('.pdf')).sort();
+
+  it('A8 routes labshelf.exportLibrary to the export function, which asks where to save the zip', async () => {
+    const { services } = await exportServices();
+    register(services);
 
     await commandHandler('labshelf.exportLibrary')({ folder: undefined, embedHighlights: true });
 
-    expect(shown()).toContain('Export is not ready yet.');
+    expect(vscode.window.showSaveDialog).toHaveBeenCalledTimes(1);
+    expect(shown()).not.toContain('Export is not ready yet.');
+  });
+
+  it('A8 does nothing for labshelf.exportLibrary when no library is open', async () => {
+    register(null);
+
+    await commandHandler('labshelf.exportLibrary')({ embedHighlights: true });
+
+    expect(vscode.window.showSaveDialog).not.toHaveBeenCalled();
+  });
+
+  it('A8 writes the library zip at the chosen path from labshelf.exportLibrary', async () => {
+    const { services } = await exportServices();
+    register(services);
+    const target = saveTo();
+
+    await commandHandler('labshelf.exportLibrary')({ embedHighlights: true });
+
+    const entries = unzipped(target);
+    expect(Object.keys(entries)).toEqual(expect.arrayContaining(['library.bib', 'README.txt']));
+    expect(pdfEntries(entries)).toHaveLength(2);
+  });
+
+  it('A8 passes the folder of labshelf.exportLibrary to the export', async () => {
+    const { services } = await exportServices();
+    register(services);
+    const target = saveTo();
+
+    await commandHandler('labshelf.exportLibrary')({ folder: `${PAPERS_ROOT}/Thesis`, embedHighlights: true });
+
+    const entries = unzipped(target);
+    expect(strFromU8(entries['library.bib']!)).not.toContain('Loose paper');
+    expect(pdfEntries(entries)).toHaveLength(1);
+  });
+
+  it('A8 passes embedHighlights false of labshelf.exportLibrary to the export', async () => {
+    const { services, original } = await exportServices();
+    register(services);
+    const target = saveTo();
+
+    await commandHandler('labshelf.exportLibrary')({ embedHighlights: false });
+
+    const entries = unzipped(target);
+    for (const name of pdfEntries(entries)) { expect(Buffer.from(entries[name]!).equals(Buffer.from(original))).toBe(true); }
+  });
+
+  it('A8 embeds the highlights when labshelf.exportLibrary gets no embedHighlights', async () => {
+    const { services, original } = await exportServices();
+    register(services);
+    const target = saveTo();
+
+    await commandHandler('labshelf.exportLibrary')();
+
+    const entries = unzipped(target);
+    const withHighlight = pdfEntries(entries).find((name) => name.startsWith('files/Thesis/'))!;
+    expect(Buffer.from(entries[withHighlight]!).equals(Buffer.from(original))).toBe(false);
   });
 });
 
 describe('exportLibrary', () => {
-  it('A8 says export is not ready yet until it is filled in', async () => {
-    await exportLibrary(undefined, true);
+  it('A8 asks where to save the zip instead of saying export is not ready', async () => {
+    const glue = makeGlue();
+    const homeDir = tempDir();
 
-    expect(shown()).toContain('Export is not ready yet.');
+    const result = await exportLibrary({
+      services: { mutations: glue.ctx, paperService: glue.service, paperDataStore: { getAnnotations: async () => [] }, logger: glue.ctx.logger },
+      window: vscode.window,
+      commands: { executeCommand: jest.fn(async () => undefined) } as never,
+      homeDir,
+      now: () => new Date(2026, 4, 7, 12, 0, 0),
+    }, { embedHighlights: true });
+
+    expect(result).toBeUndefined();
+    expect(shown()).not.toContain('Export is not ready yet.');
+    const options = (vscode.window.showSaveDialog as jest.Mock).mock.calls[0]![0] as vscode.SaveDialogOptions;
+    expect(options.defaultUri!.fsPath).toBe(path.join(homeDir, 'Downloads', 'LabShelf library 2026-05-07.zip'));
   });
 });
