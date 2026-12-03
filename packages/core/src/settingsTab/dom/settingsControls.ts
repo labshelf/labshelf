@@ -149,28 +149,44 @@ function moveWithArrows(group: HTMLElement, event: KeyboardEvent): void {
   next?.click();
 }
 
-function renderSegmented({ port, item, labelId }: ControlContext): ControlView {
-  const options = item.options ?? [];
-  const group = renderElement("div", { class: "st-segmented", role: "radiogroup", "aria-labelledby": labelId });
-  const buttons = options.map((option) => {
-    const button = renderElement("button", { type: "button", role: "radio", "aria-checked": "false", text: option.label, "data-value": option.value });
+/**
+ * A radio group of one button per option, as the segmented row and the swatches draw it: a click saves a new choice, the arrow keys move
+ * between choices, and `show` checks the chosen one and makes it the group's tab stop.
+ */
+function renderRadioGroup(
+  { port, item, labelId }: ControlContext, className: string, renderOption: (option: SettingsOption) => HTMLButtonElement,
+): { group: HTMLElement; show(value: SettingsTabValue): void; setEnabled(enabled: boolean): void } {
+  const group = renderElement("div", { class: className, role: "radiogroup", "aria-labelledby": labelId });
+  const buttons = (item.options ?? []).map((option) => {
+    const button = renderOption(option);
+    button.dataset["value"] = option.value;
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", "false");
     button.addEventListener("click", () => { if (button.getAttribute("aria-checked") !== "true") void port.set(item.id, option.value); });
     return button;
   });
   group.append(...buttons);
   group.addEventListener("keydown", (event) => moveWithArrows(group, event));
-  const note = optionNote(options);
   return {
-    element: group, stacked: false, aside: note.element,
-    show: (entry) => {
+    group,
+    show(value) {
       for (const button of buttons) {
-        const on = button.dataset["value"] === entry.value;
+        const on = button.dataset["value"] === value;
         button.setAttribute("aria-checked", String(on));
         button.tabIndex = on ? 0 : -1;
       }
-      note.show(String(entry.value));
     },
     setEnabled: (enabled) => { for (const button of buttons) button.disabled = !enabled; },
+  };
+}
+
+function renderSegmented(context: ControlContext): ControlView {
+  const radios = renderRadioGroup(context, "st-segmented", (option) => renderElement("button", { type: "button", text: option.label }));
+  const note = optionNote(context.item.options ?? []);
+  return {
+    element: radios.group, stacked: false, aside: note.element,
+    show: (entry) => { radios.show(entry.value); note.show(String(entry.value)); },
+    setEnabled: radios.setEnabled,
   };
 }
 
@@ -251,31 +267,18 @@ function renderSecret({ port, item, id }: ControlContext): ControlView {
 }
 
 /** Colour swatches as a radio group: each names its colour to a screen reader and in its tooltip, the chosen one carries a check, and its name shows under the description. */
-function renderSwatches({ port, item, labelId }: ControlContext): ControlView {
-  const options = item.options ?? [];
-  const group = renderElement("div", { class: "st-swatches", role: "radiogroup", "aria-labelledby": labelId });
-  const buttons = options.map((option) => {
-    const button = renderElement("button", {
-      type: "button", role: "radio", class: "st-swatch", "aria-checked": "false", "aria-label": option.label, title: option.label, "data-value": option.value, html: renderIcon("check"),
-    });
+function renderSwatches(context: ControlContext): ControlView {
+  const options = context.item.options ?? [];
+  const radios = renderRadioGroup(context, "st-swatches", (option) => {
+    const button = renderElement("button", { type: "button", class: "st-swatch", "aria-label": option.label, title: option.label, html: renderIcon("check") });
     button.style.setProperty("--st-swatch", option.value);
-    button.addEventListener("click", () => { if (button.getAttribute("aria-checked") !== "true") void port.set(item.id, option.value); });
     return button;
   });
-  group.append(...buttons);
-  group.addEventListener("keydown", (event) => moveWithArrows(group, event));
   const name = renderElement("div", { class: "st-option-note", text: "" });
   return {
-    element: group, stacked: false, aside: name,
-    show: (entry) => {
-      for (const button of buttons) {
-        const on = button.dataset["value"] === entry.value;
-        button.setAttribute("aria-checked", String(on));
-        button.tabIndex = on ? 0 : -1;
-      }
-      name.textContent = options.find((option) => option.value === entry.value)?.label ?? "";
-    },
-    setEnabled: (enabled) => { for (const button of buttons) button.disabled = !enabled; },
+    element: radios.group, stacked: false, aside: name,
+    show: (entry) => { radios.show(entry.value); name.textContent = options.find((option) => option.value === entry.value)?.label ?? ""; },
+    setEnabled: radios.setEnabled,
   };
 }
 
