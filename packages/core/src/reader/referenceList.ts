@@ -1,5 +1,6 @@
 // Finds the References section, splits it into entries and looks citations up in it.
 import { normalizeText } from "../library/index.js";
+import { foldCitationKey, isCitationKey } from "./inTextReferences.js";
 import type { TextLine } from "./textLines.js";
 
 // Finds the References section and looks entries up in it so a citation hover can show the cited work.
@@ -42,6 +43,8 @@ export interface ReferenceEntry {
   text: string;
   /** Number from a leading "[12]", "12." or "(12)" marker, when present. */
   number: number | null;
+  /** Alphabetic key from a leading "[Zen26]" or "[B¨ac09]" marker (bibtex alpha, amsrefs), as printed; null otherwise. */
+  key: string | null;
   column: number;
   x: number;
   /** Baseline of the entry's first and last lines, PDF space (first > last). */
@@ -133,6 +136,15 @@ export function findEntryByNumber(entries: readonly ReferenceEntry[], n: number)
   return entries.find((e) => e.number === n) ?? null;
 }
 
+/**
+ * Lookup for plain-text alphabetic citations such as "[Zen26]"; spacing accents and case are ignored ("Bac09" finds "[B¨ac09]").
+ * @returns the entry whose leading marker carries that key, or null.
+ */
+export function findEntryByKey(entries: readonly ReferenceEntry[], key: string): ReferenceEntry | null {
+  const wanted = foldCitationKey(key);
+  return entries.find((e) => e.key !== null && foldCitationKey(e.key) === wanted) ?? null;
+}
+
 // Splits reference-section lines into entries by the first boundary signal that applies: numbered markers, hanging
 // indent, extra vertical gaps, or an author-list opening. Deliberately conservative: ambiguous layouts yield no entries.
 
@@ -145,6 +157,14 @@ function markerNumber(text: string): number | null {
   if (!token || !/\d/.test(token) && !/^[lI|]$/.test(token)) { return null; }
   const n = Number(token.replace(/[lI|]/g, "1").replace(/[Oo]/g, "0"));
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// "[Zen26] Q. Zeng, …", "[B¨ac09] Michael …", "[Stacks] The Stacks project …": an alphabetic key opens the entry.
+const KEY_MARKER = /^\[([^\s[\]]{2,24})\](?=\s|$)/u;
+
+function markerKey(text: string): string | null {
+  const m = KEY_MARKER.exec(text);
+  return m && markerNumber(text) === null && isCitationKey(m[1]!, true) ? m[1]! : null;
 }
 
 function appendLine(acc: string, next: string): string {
@@ -172,6 +192,7 @@ function build(group: TextLine[], looseNumber: number | null = null): ReferenceE
   return {
     text,
     number: looseNumber ?? markerNumber(first.text),
+    key: markerKey(first.text),
     column: first.column,
     x: first.x,
     yFirst: first.y,
@@ -197,6 +218,11 @@ function splitAt(lines: readonly TextLine[], startsEntry: (i: number) => boolean
 }
 
 function splitByMarkers(lines: readonly TextLine[]): ReferenceEntry[] | null {
+  if (lines.filter((l) => markerKey(l.text) !== null).length >= 2) {
+    // An alphabetic list splits on its keys only; text before the first key is a heading remnant or a page header.
+    const first = lines.findIndex((l) => markerKey(l.text) !== null);
+    return splitAt(lines.slice(first), (i) => markerKey(lines[first + i]!.text) !== null);
+  }
   if (lines.filter((l) => markerNumber(l.text) !== null).length < 2) { return null; }
   const entries: ReferenceEntry[] = [];
   let group: TextLine[] = [];

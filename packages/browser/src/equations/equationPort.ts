@@ -1,6 +1,8 @@
 // The browser reader's equation port: arXiv source fetched from the extension page, cached in the library's file system, then pix2tex through LabShelf Helper when the page has one, then an AI provider with a key kept in this browser.
 import {
   EPRINT_CACHE_DIR,
+  SOURCE_FACTS_SUFFIX,
+  createPaperSourceFacts,
   createAiVisionSource,
   createArxivEquationSource,
   createEquationExtractor,
@@ -13,12 +15,13 @@ import {
   type ILogger,
   type LibraryFileSystem,
   type PaperRecord,
+  type PaperSourceFactsPort,
 } from "@labshelf/core";
 import { helperCanOcr, type HelperState, type ILatexHelper } from "@labshelf/core/helper";
 
-// The cache keeps raw e-print bytes at `.research/sources/arxiv/<id>` in whichever store the library uses (folder or IndexedDB).
-export function createEprintCache(fs: LibraryFileSystem): EprintCache {
-  const pathOf = (arxivId: string): string => `${EPRINT_CACHE_DIR}/${arxivId}`;
+// The cache keeps raw e-print bytes at `.research/sources/arxiv/<id>` in whichever store the library uses (folder or IndexedDB); `suffix` names other files kept per id (SOURCE_FACTS_SUFFIX, the reader's source facts).
+export function createEprintCache(fs: LibraryFileSystem, suffix = ""): EprintCache {
+  const pathOf = (arxivId: string): string => `${EPRINT_CACHE_DIR}/${arxivId}${suffix}`;
   return {
     async read(arxivId) {
       const path = pathOf(arxivId);
@@ -32,6 +35,11 @@ export function createEprintCache(fs: LibraryFileSystem): EprintCache {
       await fs.writeFile(path, bytes);
     },
   };
+}
+
+/** The reader's source facts: the arXiv e-print fetched from the extension page, facts cached beside it. */
+export function createBrowserSourceFacts(fs: LibraryFileSystem, logger: ILogger): PaperSourceFactsPort {
+  return createPaperSourceFacts({ fetch: (url, init) => fetch(url, init), eprints: createEprintCache(fs), facts: createEprintCache(fs, SOURCE_FACTS_SUFFIX), logger });
 }
 
 const MODULE = "browser.equations";

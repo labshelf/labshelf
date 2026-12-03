@@ -3,6 +3,7 @@
  * browser extension page both call startReader with their own boot parameters and transport.
  */
 import type { ReaderStartupParams } from "../index.js";
+import { attachSourceFacts, attachSourceOutline } from "./sourceFacts.js";
 import type { QmdViewStatePort } from "../../qmd/index.js";
 import type { AiProvider } from "../../ai/credentials.js";
 import { installPolyfills } from "./polyfills.js";
@@ -68,13 +69,14 @@ export function startReader({ boot, transport, perf, pdf, viewState, saveAiKey, 
   const theme = new ThemeController(container, boot.themePreference, boot.effectiveTheme, boot.preview);
   host.on("applyTheme", (msg) => theme.apply(msg.theme, msg.effectiveTheme, msg.customTheme));
   host.on("customThemes", (msg) => theme.setCustomThemes(msg.themes));
+  const sourceFacts = attachSourceFacts(host);
 
   type Loaded = Awaited<ReturnType<typeof loadPdf>>;
 
   /** Builds the reader around an opened document; `logs` is the empty state's logs view, which the preview chrome takes over. */
   function openDocument(loaded: Loaded, logs?: LogsView): ReaderUi {
     const parts = createPdfjsReader(loaded.viewerLib, loaded.pdfDocument, container, findElement<HTMLDivElement>("viewer"), theme.pageTheme, boot.preview);
-    const ctx: ReaderContext = { boot, host, container, prefs: boot.prefs, viewState, saveAiKey, ...loaded, ...parts };
+    const ctx: ReaderContext = { boot, host, container, prefs: boot.prefs, viewState, saveAiKey, sourceFacts, ...loaded, ...parts };
     theme.attach(ctx.pdfViewer);
     const ui = wireReader(ctx, theme, perf, restore, loadingMsg, new PdfReloader(ctx, pdf ?? {}), logs);
     if (railChannel) { new DocumentMapLayout(ctx, (message) => host.post(message), railChannel); }
@@ -200,6 +202,7 @@ function wireReader(
   logs?: LogsView,
 ): ReaderUi {
   const ui = buildReaderUi(ctx, theme, logs);
+  attachSourceOutline(ctx.sourceFacts, ui.navigation);
   const citations = new PreviewCitations(ctx);
   const hover = new DeferredHover(ctx, theme, citations);
   const keyboard = new Keyboard(ctx, createActionRunner({ ctx, ui, hover }));
