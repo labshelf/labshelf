@@ -49,14 +49,23 @@ export function deriveSidecarBox(rects: ReadonlyArray<readonly [number, number, 
   return { x: round6(left), y: round6(top), width: round6(right - left), height: round6(bottom - top) };
 }
 
+/** The Zotero palette colour (0..255 RGB) each LabShelf colour is written as, which mapZoteroColor maps back to it. */
+export const ZOTERO_COLOR_RGB: Readonly<Record<AnnotationColor, readonly [number, number, number]>> = {
+  yellow: [0xff, 0xd4, 0x00],
+  red: [0xff, 0x66, 0x66],
+  green: [0x5f, 0xb2, 0x36],
+  blue: [0x2e, 0xa8, 0xe5],
+  pink: [0xe5, 0x6e, 0xee],
+};
+
 /** Zotero's annotation palette, each with the LabShelf colour it becomes. */
-const ZOTERO_PALETTE: ReadonlyArray<{ rgb: [number, number, number]; color: AnnotationColor }> = [
-  { rgb: [0xff, 0xd4, 0x00], color: "yellow" },
-  { rgb: [0xff, 0x66, 0x66], color: "red" },
-  { rgb: [0x5f, 0xb2, 0x36], color: "green" },
-  { rgb: [0x2e, 0xa8, 0xe5], color: "blue" },
+const ZOTERO_PALETTE: ReadonlyArray<{ rgb: readonly [number, number, number]; color: AnnotationColor }> = [
+  { rgb: ZOTERO_COLOR_RGB.yellow, color: "yellow" },
+  { rgb: ZOTERO_COLOR_RGB.red, color: "red" },
+  { rgb: ZOTERO_COLOR_RGB.green, color: "green" },
+  { rgb: ZOTERO_COLOR_RGB.blue, color: "blue" },
   { rgb: [0xa2, 0x8a, 0xe5], color: "pink" },
-  { rgb: [0xe5, 0x6e, 0xee], color: "pink" },
+  { rgb: ZOTERO_COLOR_RGB.pink, color: "pink" },
   { rgb: [0xf1, 0x98, 0x37], color: "red" },
   { rgb: [0xaa, 0xaa, 0xaa], color: "yellow" },
 ];
