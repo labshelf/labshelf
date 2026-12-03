@@ -28,12 +28,9 @@ export class ThemeController {
   private readonly themeListeners: Array<() => void> = [];
   /** The custom properties a custom theme set inline on <html>, cleared when a preset returns. */
   private inlineVars: string[] = [];
-  /** True while the theme follows the host's: the area around the pages is then the editor card's tone (reader.css), not the page colour. */
-  private followsHost = false;
 
   /**
-   * `desk` keeps the area around the pages to the preview stylesheet, a grey desk under the sheets, instead of the page colour;
-   * the pages still follow the theme.
+   * `desk` marks the sheet's preset on the root (`data-pdf-pages`), which the preview stylesheet draws the sheet with.
    */
   constructor(private readonly container: HTMLElement, preference: ReaderThemeRef, effective: EffectiveTheme, private readonly desk = false) {
     this.preference = preference;
@@ -75,9 +72,10 @@ export class ThemeController {
   }
 
   /**
-   * Applies a theme preference/effective pair: updates the chrome's data attribute and the page colours; on a desk, the sheet's
-   * preset too (`data-pdf-pages`, "custom" for a custom theme), which the preview stylesheet draws the sheet with.
-   * A custom theme also sets the chrome tokens inline on <html>, derived from its page and ink; a preset clears them.
+   * Applies a theme preference/effective pair to the paper only: the paper tokens' data attribute and the page colours; on a
+   * desk, the sheet's preset too (`data-pdf-pages`, "custom" for a custom theme), which the preview stylesheet draws the sheet with.
+   * A custom theme sets the paper tokens inline on <html>, from its page and ink; a preset clears them.
+   * INVARIANT: the chrome (toolbar, sidebar, popovers, the area around the pages) follows the host's theme, never this one.
    */
   apply(preference: ReaderThemeRef | undefined, effective: EffectiveTheme | undefined, customTheme?: CustomReaderTheme): void {
     if (preference) { this.preference = preference; }
@@ -85,9 +83,6 @@ export class ThemeController {
     this.effective = effective;
     const root = readerRoot();
     root.dataset["pdfTheme"] = effective;
-    // INVARIANT: "auto" follows the host's colour theme, so the chrome takes the host's surfaces too (reader.css [data-pdf-theme-follows]).
-    this.followsHost = !customTheme && this.preference === "auto";
-    if (this.followsHost) { root.dataset["pdfThemeFollows"] = "host"; } else { delete root.dataset["pdfThemeFollows"]; }
     for (const name of this.inlineVars) { root.style.removeProperty(name); }
     this.inlineVars = [];
     if (customTheme) {
@@ -104,15 +99,12 @@ export class ThemeController {
   }
 
   /**
-   * Pushes explicit background/text colours into the container and, once changed, into pdf.js' pageColors.
+   * Pushes explicit background/text colours into pdf.js' pageColors, and the link tone they call for into the container.
    */
   applyPageColors(bg: string, text: string): void {
     this.bg = bg;
     this.text = text;
     this.container.dataset["pdfLinkTone"] = isLightColour(bg) ? "dark" : "light";
-    // On a desk the area around the pages is the preview stylesheet's.
-    // Following the host's theme, reader.css paints it with the editor card's tone instead.
-    if (!this.desk) { this.container.style.background = this.followsHost ? "" : bg; }
     const viewer = this.pdfViewer;
     if (!viewer) { return; }
     const colors = derivePageColors(bg, text);

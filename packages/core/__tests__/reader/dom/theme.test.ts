@@ -6,20 +6,23 @@ import { ThemeController } from "../../../src/reader/dom/theme";
 import { findPagePreset } from "../../../src/reader/index";
 
 describe("ThemeController", () => {
-  it("takes the host's surfaces while the theme follows the host's, and the page colour around the pages otherwise", () => {
+  it("colours the paper only: the area around the pages and the chrome tokens stay the host's", () => {
     const container = document.createElement("div");
     const theme = new ThemeController(container, "auto", "dark");
-    expect(document.documentElement.dataset["pdfThemeFollows"]).toBe("host");
-    expect(container.style.background).toBe("");
+    const root = document.documentElement;
 
     theme.apply("sepia", "sepia");
-    expect(document.documentElement.dataset["pdfThemeFollows"]).toBeUndefined();
-    expect(container.style.background).not.toBe("");
+    expect(container.style.background).toBe("");
+    expect(root.style.getPropertyValue("--ls-reader-fg")).toBe("");
 
-    theme.apply("auto", "light");
-    expect(document.documentElement.dataset["pdfThemeFollows"]).toBe("host");
     theme.apply("custom:ink", "dark", { id: "ink", name: "Ink", page: "#101010", ink: "#eeeeee" } as never);
-    expect(document.documentElement.dataset["pdfThemeFollows"]).toBeUndefined();
+    expect(container.style.background).toBe("");
+    expect(root.style.getPropertyValue("--ls-reader-page")).toBe("#101010");
+    expect(root.style.getPropertyValue("--ls-reader-ink")).toBe("#eeeeee");
+    expect(root.style.getPropertyValue("--ls-reader-fg")).toBe("");
+
+    theme.apply("light", "light");
+    expect(root.style.getPropertyValue("--ls-reader-page")).toBe("");
   });
 
   it("tells effective-theme listeners about every applied theme, init included", () => {

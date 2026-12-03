@@ -6,81 +6,65 @@ import { PLOT_INVERT_FILTER, createDesignToken, type DesignToken } from "./token
 const READER_THEME_NAMES = ["dark", "light", "sepia", "high-contrast"] as const;
 export type ReaderThemeName = (typeof READER_THEME_NAMES)[number];
 
+/** A reader theme colours the paper only: the pages, the ink on them and the marks drawn over them. The chrome around the
+ * pages (toolbar, sidebar, popovers) follows the host's theme through the --ls-* tokens, whatever the paper's theme. */
 export interface ReaderTheme {
   /** Page background pdf.js paints. */
   page: string;
   /** Page text pdf.js paints; never a CSS variable, pdf.js reads it from `THEME_PRESETS`. */
   ink: string;
-  /** Backdrop around the pages. */
-  bg: string;
-  surface: string;
-  border: string;
-  fg: string;
-  desc: string;
-  hover: string;
-  active: string;
-  shadow: string;
   findHit: string;
   findCurrent: string;
   /** Fill of a region another version of the paper shows differently. */
   change: string;
-  /** CSS filter over a plot image, whose stored ink is dark on a transparent background: dark themes invert it, keeping hues. */
+  /** CSS filter over a plot image drawn on the paper (a text-box note), whose stored ink is dark on a transparent background:
+   * dark pages invert it, keeping hues. */
   plotFilter: string;
 }
 
 const DARK_FIND = { findHit: "rgba(255, 213, 0, .35)", findCurrent: "rgba(255, 140, 0, .6)", change: "rgba(255, 140, 0, .2)" };
 
-// The reader keeps its own chrome per theme, because a page theme can differ from the app theme.
 export const READER_THEMES: Record<ReaderThemeName, ReaderTheme> = {
-  dark: {
-    page: "#1e1e1e", ink: "#e8e8e8", bg: "#1e1e1e",
-    surface: "#252526", border: "#3c3c3c", fg: "#cccccc", desc: "#9a9a9a",
-    hover: "rgba(255, 255, 255, .09)", active: "rgba(255, 255, 255, .15)",
-    shadow: "0 4px 18px rgba(0, 0, 0, .45)", ...DARK_FIND, plotFilter: PLOT_INVERT_FILTER,
-  },
-  light: {
-    page: "#ffffff", ink: "#000000", bg: "#f0f0f0",
-    surface: "#f6f6f6", border: "#d4d4d4", fg: "#2b2b2b", desc: "#6b6b6b",
-    hover: "rgba(0, 0, 0, .07)", active: "rgba(0, 0, 0, .12)",
-    shadow: "0 4px 18px rgba(0, 0, 0, .18)", ...DARK_FIND, plotFilter: "none",
-  },
-  sepia: {
-    page: "#faf6ee", ink: "#3a2a1a", bg: "#e8dfc8",
-    surface: "#ede6d3", border: "#c8b89a", fg: "#4a3728", desc: "#72604e",
-    hover: "rgba(74, 55, 40, .1)", active: "rgba(74, 55, 40, .17)",
-    shadow: "0 4px 18px rgba(74, 55, 40, .25)", ...DARK_FIND, plotFilter: "none",
-  },
+  dark: { page: "#1e1e1e", ink: "#e8e8e8", ...DARK_FIND, plotFilter: PLOT_INVERT_FILTER },
+  light: { page: "#ffffff", ink: "#000000", ...DARK_FIND, plotFilter: "none" },
+  sepia: { page: "#faf6ee", ink: "#3a2a1a", ...DARK_FIND, plotFilter: "none" },
   "high-contrast": {
-    page: "#000000", ink: "#ffffff", bg: "#000000",
-    surface: "#000000", border: "#ffffff", fg: "#ffffff", desc: "#ffffff",
-    hover: "rgba(255, 255, 255, .2)", active: "rgba(255, 255, 255, .3)",
-    shadow: "0 4px 18px rgba(0, 0, 0, .45)",
+    page: "#000000", ink: "#ffffff",
     findHit: "rgba(0, 255, 255, .4)", findCurrent: "rgba(255, 0, 255, .6)", change: "rgba(255, 0, 255, .3)",
     plotFilter: PLOT_INVERT_FILTER,
   },
 };
 
-const CSS_ROLES = ["page", "bg", "surface", "border", "fg", "desc", "hover", "active", "shadow"] as const;
+/**
+ * The reader's chrome tokens, the same in every paper theme: they point at the host's own tokens, so the toolbar, the
+ * sidebar and the popovers keep the application's look while only the paper changes colour.
+ */
+const READER_CHROME_TOKENS: Record<string, string> = {
+  "--ls-reader-bg": "var(--ls-sidebar-bg, var(--ls-bg))",
+  "--ls-reader-card": "color-mix(in srgb, var(--ls-bg) 92%, var(--ls-fg))",
+  "--ls-reader-surface": "var(--ls-widget-bg)",
+  "--ls-reader-border": "var(--ls-border)",
+  "--ls-reader-fg": "var(--ls-fg)",
+  "--ls-reader-desc": "var(--ls-desc)",
+  "--ls-reader-hover": "var(--ls-toolbar-hover)",
+  "--ls-reader-active": "var(--ls-toolbar-active)",
+  "--ls-reader-shadow": "var(--ls-popup-shadow)",
+};
 
-function themeDeclarations(theme: ReaderTheme): string[] {
-  return [
-    ...CSS_ROLES.map((role) => `  --ls-reader-${role}: ${theme[role]};`),
-    `  --ls-reader-find-hit: ${theme.findHit};`,
-    `  --ls-reader-find-current: ${theme.findCurrent};`,
-    `  --ls-reader-change: ${theme.change};`,
-    `  --ls-reader-plot-filter: ${theme.plotFilter};`,
-  ];
+/** Every CSS custom property a paper theme sets, by name, for themes applied inline (custom themes). */
+export function readerThemeCssVars(theme: ReaderTheme): Record<string, string> {
+  return {
+    "--ls-reader-page": theme.page,
+    "--ls-reader-ink": theme.ink,
+    "--ls-reader-find-hit": theme.findHit,
+    "--ls-reader-find-current": theme.findCurrent,
+    "--ls-reader-change": theme.change,
+    "--ls-reader-plot-filter": theme.plotFilter,
+  };
 }
 
-/** Every CSS custom property a reader theme sets, by name, for themes applied inline (custom themes). */
-export function readerThemeCssVars(theme: ReaderTheme): Record<string, string> {
-  const vars: Record<string, string> = {};
-  for (const role of CSS_ROLES) { vars[`--ls-reader-${role}`] = theme[role]; }
-  vars["--ls-reader-find-hit"] = theme.findHit;
-  vars["--ls-reader-find-current"] = theme.findCurrent;
-  vars["--ls-reader-change"] = theme.change;
-  vars["--ls-reader-plot-filter"] = theme.plotFilter;
-  return vars;
+function themeDeclarations(theme: ReaderTheme): string[] {
+  return Object.entries(readerThemeCssVars(theme)).map(([name, value]) => `  ${name}: ${value};`);
 }
 
 /** @returns the channels of a #rrggbb colour. */
@@ -92,13 +76,6 @@ export function parseHex(hex: string): [number, number, number] {
 /** @returns the channels as #rrggbb. */
 export function toHex(rgb: readonly number[]): string {
   return `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`;
-}
-
-/** @returns `a` moved toward `b` by `t` (0..1), as #rrggbb. */
-function mixHex(a: string, b: string, t: number): string {
-  const x = parseHex(a);
-  const y = parseHex(b);
-  return toHex(x.map((c, i) => c + (y[i]! - c) * t));
 }
 
 /** WCAG 2 relative luminance (0..1) of a #rrggbb colour. */
@@ -116,28 +93,16 @@ export function isLightColour(hex: string): boolean {
 }
 
 /**
- * Builds a full reader theme from a custom theme's page and ink (#rrggbb): the chrome is mixed from the two, and the
- * shadow, find colours and plot filter come from the light or dark preset the page colour is closest to.
+ * Builds a paper theme from a custom theme's page and ink (#rrggbb): the find colours and plot filter come from the light
+ * or dark preset the page colour is closest to.
  */
 export function deriveReaderTheme(page: string, ink: string): ReaderTheme {
-  const base = READER_THEMES[isLightColour(page) ? "light" : "dark"];
-  const [r, g, b] = parseHex(ink);
-  return {
-    ...base,
-    page,
-    ink,
-    bg: mixHex(page, ink, 0.06),
-    surface: mixHex(page, ink, 0.04),
-    border: mixHex(page, ink, 0.2),
-    fg: mixHex(ink, page, 0.1),
-    desc: mixHex(ink, page, 0.38),
-    hover: `rgba(${r}, ${g}, ${b}, .09)`,
-    active: `rgba(${r}, ${g}, ${b}, .15)`,
-  };
+  return { ...READER_THEMES[isLightColour(page) ? "light" : "dark"], page, ink };
 }
 
-// The reader marks its theme on <html data-pdf-theme>; dark is also the default before
+// The reader marks its paper theme on <html data-pdf-theme>; dark is also the default before
 // the attribute is set. A theme block declares only what differs from dark, which it inherits from :root.
+// The chrome tokens sit in :root alone: they follow the host, never the paper.
 // The swatches of the theme picker show every theme at once.
 export function renderReaderThemesCss(): string {
   const swatches = READER_THEME_NAMES.flatMap((name) => [
@@ -151,7 +116,8 @@ export function renderReaderThemesCss(): string {
     "}",
     "",
   ]);
-  return [":root {", "  --ls-reader-toolbar-h: 38px;", ...darkDeclarations, ...swatches, "}", "", ...blocks].join("\n");
+  const chrome = Object.entries(READER_CHROME_TOKENS).map(([name, value]) => `  ${name}: ${value};`);
+  return [":root {", "  --ls-reader-toolbar-h: 38px;", ...chrome, ...darkDeclarations, ...swatches, "}", "", ...blocks].join("\n");
 }
 
 const CODE_ROLES = ["keyword", "command", "argument", "string", "number", "math", "comment", "heading", "reference", "bracket"] as const;
