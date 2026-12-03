@@ -25,6 +25,15 @@ describe("base64", () => {
   it("accepts canonical padded base64", () => {
     expect(["", "AA==", "AAA=", "AAAA", "+/8="].every(isCanonicalBase64)).toBe(true);
   });
+
+  it("decodes a multi-megabyte string without overflowing the stack", () => {
+    const bytes = new Uint8Array(8_000_001).fill(7);
+    expect(base64ToBytes(Buffer.from(bytes).toString("base64"))).toEqual(bytes);
+  });
+
+  it("rejects a pad before the last quad", () => {
+    expect(isCanonicalBase64("AA==AAAA")).toBe(false);
+  });
 });
 
 describe("bytesToBinary", () => {
