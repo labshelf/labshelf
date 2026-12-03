@@ -239,17 +239,21 @@ function renderFiles(entry: TemplateEntry, files: string[]): HTMLElement {
   return renderElement("div", { class: "ls-tpl-files-block" }, renderElement("div", { class: "ls-tpl-section", text: "Files" }), list);
 }
 
-function renderWarning(problem: string, onInstall: (() => void) | undefined): HTMLElement {
-  const install = onInstall ? renderElement("button", { class: "ls-btn ls-tpl-engine-install", type: "button" }, "Install LaTeX") : null;
+// A missing engine only matters at build time, so the note is neutral rather than a warning.
+function renderEngineNote(problem: string, onInstall: (() => void) | undefined): HTMLElement {
+  const install = onInstall
+    ? renderElement("button", { class: "ls-btn ls-tpl-needs-install", type: "button" },
+      renderElement("span", { html: renderIcon("download") }), renderElement("span", { text: "Install LaTeX" }))
+    : null;
   install?.addEventListener("click", () => {
     install.disabled = true;
     install.setAttribute("aria-busy", "true");
     install.replaceChildren(renderElement("span", { class: "spin", html: renderIcon("loader") }), renderElement("span", { text: "Installing…" }));
     onInstall?.();
   });
-  return renderElement("div", { class: "ls-tpl-engine", role: "note" },
-    renderElement("span", { class: "ls-tpl-engine-icon", html: renderIcon("warning") }),
-    renderElement("span", { class: "ls-tpl-engine-text", text: problem }),
+  return renderElement("div", { class: "ls-tpl-needs", role: "note" },
+    renderElement("span", { class: "ls-tpl-needs-icon", html: renderIcon("info") }),
+    renderElement("span", { class: "ls-tpl-needs-text", text: problem }),
     install);
 }
 
@@ -277,7 +281,7 @@ export function renderTemplatePage(options: TemplatePageOptions): TemplatePage {
   const setThumbnail = (dataUri: string | undefined): void =>
     updateThumbnailBox(preview, dataUri, `First page of the ${entry.name} template`);
   const setProblem = (problem: string | undefined, installable = false): void =>
-    warningSlot.replaceChildren(...(problem ? [renderWarning(problem, installable ? options.onInstall : undefined)] : []));
+    warningSlot.replaceChildren(...(problem ? [renderEngineNote(problem, installable ? options.onInstall : undefined)] : []));
   const setBusy = (busy: boolean): void => fillUseButton(use, busy);
   setThumbnail(options.thumbnail);
   setProblem(options.problem);

@@ -18,11 +18,11 @@ describe("deriveEngineProblem", () => {
   });
 
   it("names the missing engine", () => {
-    expect(deriveEngineProblem(entry(), available(["xelatex", "typst"]))).toContain("pdflatex");
+    expect(deriveEngineProblem(entry(), available(["xelatex", "typst"]))).toContain("pdfLaTeX");
   });
 
   it("names a missing engine other than the first", () => {
-    expect(deriveEngineProblem(entry({ engine: "lualatex" }), available(["pdflatex"]))).toContain("lualatex");
+    expect(deriveEngineProblem(entry({ engine: "lualatex" }), available(["pdflatex"]))).toContain("LuaLaTeX");
   });
 
   const typst = (compiler?: string) => entry({ format: "typst", engine: "typst", main: "main.typ", ...(compiler === undefined ? {} : { compiler }) });
@@ -45,6 +45,6 @@ describe("deriveEngineProblem", () => {
   });
 
   it("reports a missing typst engine", () => {
-    expect(deriveEngineProblem(typst("0.11.0"), available(["pdflatex"]))).toContain("typst");
+    expect(deriveEngineProblem(typst("0.11.0"), available(["pdflatex"]))).toContain("Typst");
   });
 });

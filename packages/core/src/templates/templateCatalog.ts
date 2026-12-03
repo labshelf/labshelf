@@ -3,6 +3,7 @@
 import type { FetchLike } from "../ports/index.js";
 import type { ProjectFormat } from "../writing/project/index.js";
 import type { TemplateFile } from "./communitySource.js";
+import { formatEngineLabel } from "../latex/index.js";
 import { isNewerVersion } from "./universeSource.js";
 import type { ProjectTemplate, TemplateEngine, TemplateKind, TemplateManifest } from "./templateManifest/index.js";
 
@@ -120,9 +121,12 @@ export interface AvailableEngines {
 }
 
 export function deriveEngineProblem(entry: TemplateEntry, available: AvailableEngines): string | undefined {
-  if (!available.engines.has(entry.engine)) { return `Needs ${entry.engine}, which is not available on this machine`; }
+  if (!available.engines.has(entry.engine)) {
+    const label = entry.engine === "typst" ? "Typst" : formatEngineLabel(entry.engine);
+    return `Builds with ${label}, which isn't installed on this computer yet`;
+  }
   if (entry.engine === "typst" && entry.compiler !== undefined && isNewerVersion(entry.compiler, available.typstVersion)) {
-    return `Needs Typst ${entry.compiler}; this machine has ${available.typstVersion}`;
+    return `Builds with Typst ${entry.compiler} or later; this computer has ${available.typstVersion}`;
   }
   return undefined;
 }
