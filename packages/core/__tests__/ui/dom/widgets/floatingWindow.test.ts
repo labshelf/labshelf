@@ -280,6 +280,15 @@ describe("7.2b moving, resizing and clamping", () => {
     expect(num(win.element, "height")).toBe(box.height + 40);
   });
 
+  it("does not start a move from a field in the head's tools", () => {
+    const win = open();
+    const field = document.createElement("input");
+    win.tools.append(field);
+    const left = num(win.element, "left");
+    drag(field, [400, 300], [500, 400]);
+    expect(num(win.element, "left")).toBe(left);
+  });
+
   it("gives the host a tools slot in the head and the title its tooltip", () => {
     const win = open(freshKind(), { tooltip: "A long paper title" });
     expect(head(win).contains(win.tools)).toBe(true);

@@ -389,15 +389,17 @@
 .ls-floating-window-tools .ls-btn { height: 22px; padding: 0 var(--ls-space-2); font-size: var(--ls-text-sm); white-space: nowrap; }
 .ls-consult-zoom { display: inline-flex; align-items: center; }
 .ls-consult-zoom .ls-floating-window-btn:disabled { opacity: .4; cursor: default; }
-.ls-consult-zoom-level {
-  min-width: 40px; height: 22px; padding: 0 var(--ls-space-1); border: 0; border-radius: var(--ls-radius); background: none;
-  color: var(--ls-desc); font: inherit; font-size: var(--ls-text-sm); font-variant-numeric: tabular-nums; cursor: pointer;
+.ls-consult-page {
+  display: inline-flex; align-items: center; gap: var(--ls-space-1); padding: 0 var(--ls-space-1);
+  color: var(--ls-desc); font-size: var(--ls-text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: text;
 }
-.ls-consult-zoom-level:hover, .ls-consult-zoom-level:focus-visible { background: var(--ls-list-hover); color: var(--ls-fg); outline: none; }
+.ls-consult-page-input {
+  box-sizing: content-box; height: 18px; padding: 0 2px; border: 1px solid transparent; border-radius: var(--ls-radius-sm);
+  background: none; color: var(--ls-fg); font: inherit; text-align: right;
+}
+.ls-consult-page-input:hover { border-color: var(--ls-border); }
+.ls-consult-page-input:focus { border-color: var(--ls-focus); outline: none; }
 .ls-floating-window-body:focus { outline: none; }
-/* A narrow window keeps the zoom buttons and drops the percentage. */
-.ls-floating-window { container-type: inline-size; }
-@container (max-width: 440px) { .ls-consult-zoom-level { display: none; } }
 .ls-consult-text { display: flex; flex-direction: column; }
 .ls-consult-text > * { flex: 1; min-height: 0; }
 /* Without its Consult button (the toolbar has one) the footer shows only while a window is open. */

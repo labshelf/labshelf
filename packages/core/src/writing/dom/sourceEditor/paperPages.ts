@@ -53,6 +53,8 @@ interface PaperPagesView {
   readonly zoom: number;
   /** Zooms the pages, clamped to 50–400%, keeping the point under `anchor` (client coordinates; the view's centre by default) in place. */
   setZoom(zoom: number, anchor?: { x: number; y: number }): void;
+  /** Scrolls 1-based `page` to the top of the view. */
+  goToPage(page: number): void;
   destroy(): void;
 }
 
@@ -60,6 +62,22 @@ export const MIN_PAPER_ZOOM = 0.5;
 export const MAX_PAPER_ZOOM = 4;
 /** The pages redraw this long after the last zoom step, so a pinch does not render every step. */
 const ZOOM_REDRAW_DELAY = 120;
+/** A wheel event zooms by exp(-deltaY × rate), its delta capped so one mouse notch is one step. */
+const WHEEL_ZOOM_RATE = 0.0035;
+const WHEEL_DELTA_CAP = 60;
+
+/** The page whose box spans client `y`, else the one nearest it. */
+function pageAt(st: ViewState, y: number): PageSlot | undefined {
+  let nearest: PageSlot | undefined;
+  let distance = Infinity;
+  for (const slot of st.slots) {
+    const box = slot.box.getBoundingClientRect();
+    const gap = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0;
+    if (gap === 0) return slot;
+    if (gap < distance) { nearest = slot; distance = gap; }
+  }
+  return nearest;
+}
 
 /** One page's box, its highlights and the layers drawn while it is near the viewport. */
 interface PageSlot { page: number; box: HTMLElement; marks: HTMLElement; highlights: PaperHighlightBox[]; layers: HTMLElement[]; width: number }
@@ -121,16 +139,23 @@ export function mountPaperPages(container: HTMLElement, options: PaperPagesOptio
   let timer: ReturnType<typeof setTimeout> | undefined;
   let redraw: ReturnType<typeof setTimeout> | undefined;
   const setZoom = (zoom: number, anchor?: { x: number; y: number }): void => {
-    const next = Math.min(MAX_PAPER_ZOOM, Math.max(MIN_PAPER_ZOOM, Math.round(zoom * 100) / 100));
+    // Unrounded, so the many small steps of a slow pinch add up.
+    const next = Math.min(MAX_PAPER_ZOOM, Math.max(MIN_PAPER_ZOOM, zoom));
     if (st.destroyed || next === st.zoom) return;
     const frame = scroller.getBoundingClientRect();
     const at = { x: (anchor?.x ?? frame.left + frame.width / 2) - frame.left, y: (anchor?.y ?? frame.top + frame.height / 2) - frame.top };
-    const ratio = next / st.zoom;
-    const point = { x: scroller.scrollLeft + at.x, y: scroller.scrollTop + at.y };
+    // The point under the anchor as a fraction of its page, since the gaps between pages do not scale.
+    const held = pageAt(st, at.y + frame.top);
+    const before = held?.box.getBoundingClientRect();
+    const fraction = before && before.width > 0 && before.height > 0
+      ? { x: (at.x + frame.left - before.left) / before.width, y: (at.y + frame.top - before.top) / before.height } : undefined;
     st.zoom = next;
     scroller.style.setProperty("--ls-paper-zoom", String(next));
-    scroller.scrollLeft = point.x * ratio - at.x;
-    scroller.scrollTop = point.y * ratio - at.y;
+    const after = held?.box.getBoundingClientRect();
+    if (after && fraction) {
+      scroller.scrollLeft += after.left + fraction.x * after.width - (at.x + frame.left);
+      scroller.scrollTop += after.top + fraction.y * after.height - (at.y + frame.top);
+    }
     clearTimeout(redraw);
     redraw = setTimeout(() => { if (!st.destroyed) for (const slot of st.slots) if (slot.layers.length > 0) drawSlot(st, slot); }, ZOOM_REDRAW_DELAY);
     options.onZoom?.(next);
@@ -139,7 +164,9 @@ export function mountPaperPages(container: HTMLElement, options: PaperPagesOptio
   scroller.addEventListener("wheel", (event) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
-    setZoom(st.zoom * Math.exp(-event.deltaY * 0.01), { x: event.clientX, y: event.clientY });
+    // A wheel notch (about 100px, or 3 lines) zooms about 20%, as a button does; a pinch's small deltas zoom smoothly.
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * scroller.clientHeight : event.deltaY;
+    setZoom(st.zoom * Math.exp(-Math.max(-WHEEL_DELTA_CAP, Math.min(WHEEL_DELTA_CAP, delta)) * WHEEL_ZOOM_RATE), { x: event.clientX, y: event.clientY });
   }, { passive: false });
   // The selection settles after the pointer is released.
   scroller.addEventListener("pointerup", (event) => {
@@ -162,6 +189,12 @@ export function mountPaperPages(container: HTMLElement, options: PaperPagesOptio
     ready,
     get zoom() { return st.zoom; },
     setZoom,
+    goToPage: (page) => {
+      const slot = st.slots[page - 1];
+      if (!slot) return;
+      const gap = Number.parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+      scroller.scrollTop += slot.box.getBoundingClientRect().top - scroller.getBoundingClientRect().top - gap;
+    },
     destroy: () => {
       st.destroyed = true;
       clearTimeout(timer);
@@ -271,7 +304,8 @@ function drawSlot(st: ViewState, slot: PageSlot): void {
   // Above the highlights so selecting over one still works, below the pins.
   slot.marks.after(text);
   slot.layers = [canvas, text];
-  void drawPdfPage(st.deck, canvas, slot.page, width);
+  // Once drawn the canvas fills its box, so a zoom stretches it until the redraw instead of leaving it at the old size.
+  void drawPdfPage(st.deck, canvas, slot.page, width).then(() => { canvas.style.width = "100%"; canvas.style.height = "100%"; });
   // A scan has no text: the page stays without a text layer, and clicks and pins work as on any page.
   void st.deck.textLayer?.(text, slot.page - 1, width / st.deck.pageSize(slot.page - 1).width).catch(() => false);
 }

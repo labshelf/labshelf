@@ -234,7 +234,7 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
   /** Dragging the head (not its buttons) moves the window; it stays inside the viewport. */
   function attachMove(head: HTMLElement, entry: Entry): void {
     head.addEventListener("pointerdown", (event) => {
-      if ((event.target as Element | null)?.closest("button")) return;
+      if ((event.target as Element | null)?.closest("button, input, select, textarea, a")) return;
       if (event.button !== undefined && event.button !== 0) return;
       event.preventDefault();
       const start = { x: event.clientX, y: event.clientY, left: entry.box.left, top: entry.box.top };
