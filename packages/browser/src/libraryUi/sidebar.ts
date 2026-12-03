@@ -5,6 +5,7 @@ import {
   type LibrarySidebar, type LibraryUi, type MenuEntry, type ProjectOffers, type SidebarProjectActions, type SidebarSpaceActions,
 } from "@labshelf/core/dom";
 import type { BrowserProjectRow, ProjectSession, ProjectsSource } from "../writing";
+import { requestSettingsCategory } from "./editorArea";
 import type { PagePrefs } from "./prefs";
 import type { PageSpaces } from "./spaces";
 
@@ -167,7 +168,7 @@ export function mountSidebarTree(
   slot.innerHTML = `<div class="tree-head"><span class="ls-brand">LabShelf</span></div>`;
   const head = slot.querySelector(".tree-head")!;
   if (project) head.append(headButton("ls-icon-btn", "Cloudflare relay for shared projects", "cloud", project.manageRelay));
-  head.append(headButton("ls-icon-btn", "Account", "user", () => openTab("account")));
+  head.append(headButton("ls-icon-btn", "Account", "user", () => { requestSettingsCategory("account"); openTab("settings"); }));
   head.append(headButton("ls-icon-btn", "Settings", "gear", () => openTab("settings")));
   const projects = project?.projects;
   const treeEl = slot.appendChild(document.createElement("div"));

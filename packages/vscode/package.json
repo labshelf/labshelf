@@ -1015,11 +1015,6 @@
           "group": "navigation@1"
         },
         {
-          "command": "labshelf.account",
-          "when": "view == labshelf.library",
-          "group": "navigation@2"
-        },
-        {
           "command": "labshelf.settings",
           "when": "view == labshelf.library",
           "group": "navigation@3"
@@ -1666,6 +1661,32 @@
           "type": "boolean",
           "default": false,
           "description": "Stop a LaTeX build at the first error instead of compiling despite errors."
+        },
+        "labshelf.writing.defaultEngine": {
+          "type": "string",
+          "default": "pdflatex",
+          "enum": ["pdflatex", "xelatex", "lualatex"],
+          "enumDescriptions": ["pdfLaTeX", "XeLaTeX: needed for system fonts and most non-Latin scripts.", "LuaLaTeX"],
+          "description": "The engine a LaTeX project builds with when it does not name its own."
+        },
+        "labshelf.library.defaultSort": {
+          "type": "string",
+          "default": "title",
+          "enum": ["title", "creator", "venue", "year", "lastRead", "status"],
+          "description": "The order a newly opened library list starts in. Sorting by a hidden column sorts by title instead."
+        },
+        "labshelf.library.sortDirection": {
+          "type": "string",
+          "default": "asc",
+          "enum": ["asc", "desc"],
+          "description": "Whether a newly opened library list sorts ascending or descending."
+        },
+        "labshelf.library.columns": {
+          "type": "array",
+          "default": ["creator", "year", "status"],
+          "items": { "type": "string", "enum": ["creator", "venue", "year", "lastRead", "status"] },
+          "uniqueItems": true,
+          "description": "The columns a newly opened library list shows beside the title."
         }
       }
     },

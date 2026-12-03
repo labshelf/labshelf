@@ -1,79 +1,157 @@
 /** @jest-environment jsdom */
-// Tests that the Settings tab shows the library folder and each setting, saves edits, rejects bad numbers and resets changed values.
+// Tests the Settings view: categories from the catalog, only what the host provides, saving each kind, Reset, dependent rows, secrets, actions, panels, search and focus asks.
 import type { SettingsTabPort, SettingsTabState, SettingsTabValue } from "../../../src/settingsTab/settingsTab.js";
 import { mountSettingsTabView } from "../../../src/settingsTab/dom/settingsTabView.js";
 
 const STATE: SettingsTabState = {
-  libraryPath: "/Users/me/Library",
-  sections: [{
-    id: "reader", title: "Reader", fields: [
-      { key: "labshelf.reader.vimKeys", label: "Vim keys", description: "Use `j` and `k`.", kind: "boolean", value: false, isDefault: true },
-      { key: "labshelf.reader.hoverDelayMs", label: "Hover delay (ms)", description: "", kind: "number", value: 300, isDefault: false, min: 0, max: 2000 },
-      { key: "labshelf.reader.defaultZoom", label: "Default zoom", description: "", kind: "pick", value: "auto", isDefault: true, options: [{ value: "auto", description: "Fits." }, { value: "page-width" }] },
-    ],
-  }],
+  values: {
+    "general.libraryFolder": { value: "/Users/me/Library", isDefault: true },
+    "reader.vimKeys": { value: false, isDefault: true },
+    "reader.hoverPreviews": { value: false, isDefault: true },
+    "reader.hoverDelayMs": { value: 300, isDefault: false },
+    "reader.defaultZoom": { value: "page-width", isDefault: true },
+    "library.columns": { value: ["creator", "year"], isDefault: false },
+    "ai.anthropicKey": { value: "", isDefault: true, isSet: true },
+    "cells.pythonPath": { value: "", isDefault: true, status: { text: "Found /usr/bin/python3", tone: "ok" } },
+  },
+  actions: ["ai.rebuildIndex"],
+  panels: ["account", "proxies"],
 };
 
-function fakePort(): SettingsTabPort & { sets: Array<[string, SettingsTabValue | undefined]>; libraryChanges: number } {
+function fakePort(initial: SettingsTabState = STATE) {
+  let listener: ((state: SettingsTabState) => void) | undefined;
   const port = {
-    sets: [] as Array<[string, SettingsTabValue | undefined]>,
-    libraryChanges: 0,
-    watch: (listener: (state: SettingsTabState) => void) => { listener(STATE); return () => undefined; },
-    set: async (key: string, value: SettingsTabValue | undefined) => { port.sets.push([key, value]); },
-    changeLibrary: async () => { port.libraryChanges += 1; },
-    openInEditor: async () => undefined,
-  };
+    calls: [] as Array<[string, string, (SettingsTabValue | undefined)?]>,
+    emit: (state: SettingsTabState) => listener?.(state),
+    watch: (next: (state: SettingsTabState) => void) => { listener = next; next(initial); return () => { listener = undefined; }; },
+    set: async (id: string, value: SettingsTabValue | undefined) => { port.calls.push(["set", id, value]); },
+    setSecret: async (id: string, value: string | undefined) => { port.calls.push(["secret", id, value]); },
+    runAction: async (id: string) => { port.calls.push(["action", id]); },
+    browse: async (id: string) => { port.calls.push(["browse", id]); },
+  } satisfies SettingsTabPort & Record<string, unknown>;
   return port;
 }
 
-const button = (root: HTMLElement, label: string): HTMLButtonElement | undefined =>
-  [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === label && !b.hidden);
+const tabs = (root: HTMLElement): string[] => [...root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent ?? "");
+const shownCategories = (root: HTMLElement): string[] =>
+  [...root.querySelectorAll<HTMLElement>(".st-category")].filter((c) => !c.hidden).map((c) => c.querySelector("h2")?.textContent ?? "");
+const control = <T extends HTMLElement>(root: HTMLElement, id: string): T => root.querySelector(`#setting-${id.replace(/[^a-zA-Z0-9]+/g, "-")}`) as T;
 
-describe("Settings tab view", () => {
-  it("shows the library folder, the section and the description's code", () => {
-    const root = document.createElement("div");
-    mountSettingsTabView(root, fakePort());
+function mount(port = fakePort(), panels: Record<string, (el: HTMLElement) => void> = {}) {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const view = mountSettingsTabView(root, port, { panels });
+  return { root, port, view };
+}
+
+describe("Settings view", () => {
+  afterEach(() => { document.body.replaceChildren(); });
+
+  it("lists only the categories the host provides something in, and a panel only with its mounter", () => {
+    const { root } = mount(fakePort(), { account: (el) => { el.textContent = "Account cards"; } });
+    expect(tabs(root)).toEqual(["General", "Reader", "Code cells", "Library", "Account", "AI"]);
+    expect(root.textContent).toContain("Account cards");
+    expect(shownCategories(root)).toEqual(["General"]);
     expect(root.textContent).toContain("/Users/me/Library");
-    expect(root.querySelector("h2:not(:first-child)")?.textContent ?? root.textContent).toContain("Reader");
-    expect([...root.querySelectorAll(".setting-desc code")].map((c) => c.textContent)).toEqual(["j", "k"]);
   });
 
-  it("saves a switch, a number and a pick, and resets a changed value", () => {
-    const root = document.createElement("div");
-    const port = fakePort();
-    mountSettingsTabView(root, port);
-    (root.querySelector("#setting-labshelf-reader-vimKeys") as HTMLInputElement).click();
-    const delay = root.querySelector("#setting-labshelf-reader-hoverDelayMs") as HTMLInputElement;
-    delay.value = "500";
-    delay.dispatchEvent(new Event("change"));
-    const zoom = root.querySelector("#setting-labshelf-reader-defaultZoom") as HTMLSelectElement;
-    zoom.value = "page-width";
+  it("switches category from the list and by the host's focus ask", () => {
+    const { root, port } = mount();
+    (root.querySelector("#settings-tab-reader") as HTMLButtonElement).click();
+    expect(shownCategories(root)).toEqual(["Reader"]);
+    port.emit({ ...STATE, focus: { category: "ai", seq: 1 } });
+    expect(shownCategories(root)).toEqual(["AI"]);
+    (root.querySelector("#settings-tab-reader") as HTMLButtonElement).click();
+    port.emit({ ...STATE, focus: { category: "ai", seq: 1 } });
+    expect(shownCategories(root)).toEqual(["Reader"]);
+  });
+
+  it("saves a switch, a number, a pick and a set of toggles, and resets a changed value", () => {
+    const { root, port } = mount();
+    control<HTMLInputElement>(root, "reader.vimKeys").click();
+    const zoom = control<HTMLSelectElement>(root, "reader.defaultZoom");
+    zoom.value = "auto";
     zoom.dispatchEvent(new Event("change"));
-    button(root, "Reset")?.click();
-    expect(port.sets).toEqual([
-      ["labshelf.reader.vimKeys", true],
-      ["labshelf.reader.hoverDelayMs", 500],
-      ["labshelf.reader.defaultZoom", "page-width"],
-      ["labshelf.reader.hoverDelayMs", undefined],
+    const chips = [...root.querySelectorAll<HTMLButtonElement>(".st-chip")];
+    chips.find((chip) => chip.textContent === "Venue")?.click();
+    (root.querySelector('[data-setting="library.columns"] .st-reset') as HTMLButtonElement).click();
+    expect(port.calls).toEqual([
+      ["set", "reader.vimKeys", true],
+      ["set", "reader.defaultZoom", "auto"],
+      ["set", "library.columns", ["creator", "venue", "year"]],
+      ["set", "library.columns", undefined],
     ]);
   });
 
-  it("puts an out-of-range number back instead of saving it", () => {
-    const root = document.createElement("div");
-    const port = fakePort();
-    mountSettingsTabView(root, port);
-    const delay = root.querySelector("#setting-labshelf-reader-hoverDelayMs") as HTMLInputElement;
-    delay.value = "99999";
+  it("refuses a number out of range, says why and shows the stored value again", () => {
+    const { root, port } = mount();
+    const delay = control<HTMLInputElement>(root, "reader.hoverDelayMs");
+    delay.value = "5000";
     delay.dispatchEvent(new Event("change"));
-    expect(port.sets).toEqual([]);
+    expect(port.calls).toEqual([]);
     expect(delay.value).toBe("300");
+    expect(root.querySelector('[data-setting="reader.hoverDelayMs"] .st-error')?.textContent).toBe("Enter a number from 0 to 2000.");
   });
 
-  it("asks the host to change the library folder", () => {
-    const root = document.createElement("div");
-    const port = fakePort();
-    mountSettingsTabView(root, port);
-    button(root, "Change folder…")?.click();
-    expect(port.libraryChanges).toBe(1);
+  it("dims a setting while the switch it depends on is off, and says which one", () => {
+    const { root, port } = mount();
+    const row = root.querySelector('[data-setting="reader.hoverDelayMs"]') as HTMLElement;
+    expect(row.classList.contains("is-off")).toBe(true);
+    expect(control<HTMLInputElement>(root, "reader.hoverDelayMs").disabled).toBe(true);
+    expect(row.querySelector<HTMLElement>(".st-off-hint")?.hidden).toBe(false);
+    port.emit({ ...STATE, values: { ...STATE.values, "reader.hoverPreviews": { value: true, isDefault: true } } });
+    expect(row.classList.contains("is-off")).toBe(false);
+    expect(control<HTMLInputElement>(root, "reader.hoverDelayMs").disabled).toBe(false);
+  });
+
+  it("writes a secret once, never shows it back, and removes it", () => {
+    const { root, port } = mount();
+    const input = control<HTMLInputElement>(root, "ai.anthropicKey");
+    expect(input.type).toBe("password");
+    expect(root.querySelector('[data-setting="ai.anthropicKey"]')?.textContent).toContain("A key is saved on this device");
+    input.value = "sk-123";
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(input.value).toBe("");
+    [...root.querySelectorAll<HTMLButtonElement>('[data-setting="ai.anthropicKey"] button')].find((b) => b.textContent === "Remove")?.click();
+    expect(port.calls).toEqual([["secret", "ai.anthropicKey", "sk-123"], ["secret", "ai.anthropicKey", undefined]]);
+  });
+
+  it("runs an action, browses for a path and shows the path's status", () => {
+    const { root, port } = mount();
+    (root.querySelector('[data-setting="ai.rebuildIndex"] button') as HTMLButtonElement).click();
+    (root.querySelector('[data-setting="cells.pythonPath"] .ls-btn') as HTMLButtonElement).click();
+    (root.querySelector('[data-setting="general.libraryFolder"] .ls-btn') as HTMLButtonElement).click();
+    expect(port.calls).toEqual([["action", "ai.rebuildIndex"], ["browse", "cells.pythonPath"], ["browse", "general.libraryFolder"]]);
+    expect(root.querySelector('[data-setting="cells.pythonPath"] .st-status')?.textContent).toBe("Found /usr/bin/python3");
+  });
+
+  it("searches every category by label, description and keywords, and says when nothing matches", () => {
+    const { root } = mount();
+    const search = root.querySelector(".st-search-input") as HTMLInputElement;
+    search.value = "vim";
+    search.dispatchEvent(new Event("input"));
+    expect(shownCategories(root)).toEqual(["Reader"]);
+    const visible = [...root.querySelectorAll<HTMLElement>('.st-category:not([hidden]) [data-setting]')].filter((row) => !row.hidden);
+    expect(visible.map((row) => row.dataset["setting"])).toEqual(["reader.vimKeys"]);
+    search.value = "api key";
+    search.dispatchEvent(new Event("input"));
+    expect(shownCategories(root)).toEqual(["AI"]);
+    search.value = "zzz";
+    search.dispatchEvent(new Event("input"));
+    expect(root.querySelector<HTMLElement>(".st-empty")?.hidden).toBe(false);
+    expect(root.querySelector(".st-empty")?.textContent).toBe("No settings match “zzz”.");
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(shownCategories(root)).toEqual(["General"]);
+  });
+
+  it("keeps a number the user is typing when the host sends a new state", () => {
+    const { root, port } = mount();
+    port.emit({ ...STATE, values: { ...STATE.values, "reader.hoverPreviews": { value: true, isDefault: true } } });
+    const delay = control<HTMLInputElement>(root, "reader.hoverDelayMs");
+    delay.focus();
+    delay.value = "45";
+    port.emit({ ...STATE, values: { ...STATE.values, "reader.hoverPreviews": { value: true, isDefault: true }, "reader.hoverDelayMs": { value: 400, isDefault: false } } });
+    expect(delay.value).toBe("45");
   });
 });

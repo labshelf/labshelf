@@ -4,6 +4,6 @@ export type { CitationFixDeps } from "./citationFixes.js";
 export { readBuiltPdf } from "./builtPdf.js";
 export { FocusFollower } from "./focusFollower.js";
 export { currentInlinePreviews, previewVisibility, provideInlinePreviews } from "./inlineRegistry.js";
-export { BuildPreviews, type InlinePreviewEndpoint } from "./panel.js";
+export { BuildPreviews, INLINE_SHOWN_KEY, type InlinePreviewEndpoint } from "./panel.js";
 export type { BodyPagesCount } from "./ports.js";
 export { registerShowInPreview, registerShowPreview } from "./synctex.js";

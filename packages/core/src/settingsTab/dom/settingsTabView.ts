@@ -1,153 +1,198 @@
-// Mounts the Settings tab: the library folder, then one section per settings group with a control per setting, each saved as it changes.
-import {
-  renderActionButton, renderCheckboxField, renderElement, renderInlineCode, renderNumberField, renderPickField, renderSettingRow, renderSettingsPage,
-  renderSettingsSection, renderTextField,
-} from "../../ui/dom/index.js";
-import type { SettingsTabField, SettingsTabPort, SettingsTabState, SettingsTabValue } from "../settingsTab.js";
+// Mounts the Settings view: a side column with the title, the search box and the categories, and the shown category's cards; a search shows the matches of every category at once.
+import { renderElement, renderIcon } from "../../ui/dom/index.js";
+import { SETTINGS_CATEGORIES, SETTINGS_ITEMS, type SettingsCategory, type SettingsCategoryId } from "../catalog.js";
+import type { SettingsTabPort, SettingsTabState } from "../settingsTab.js";
+import { isProvided, renderRow, type RowView, type SettingsPanelMount } from "./settingsRows.js";
 
-/** Text where `code` spans become inline code; everything else stays text, so no markup is injected. */
-function describe(text: string): Array<string | Node> {
-  return text.split("`").map((part, index) => (index % 2 === 1 ? renderInlineCode(part) : part)).filter((part) => part !== "");
+export type { SettingsPanelMount } from "./settingsRows.js";
+
+export interface SettingsTabViewOptions {
+  /** The host's own cards by panel id, e.g. `account`; a panel without a mounter is not shown. */
+  panels?: Readonly<Record<string, SettingsPanelMount>>;
+  /** The category shown first, until the host asks for another. */
+  category?: SettingsCategoryId;
 }
 
-/** One control: its row and the function that shows a new value without overwriting what the user is still typing. */
-interface FieldView { element: HTMLElement; show(field: SettingsTabField): void }
-
-function controlId(key: string): string {
-  return `setting-${key.replace(/[^a-zA-Z0-9]+/g, "-")}`;
+export interface SettingsTabView {
+  showCategory(id: SettingsCategoryId): void;
+  dispose(): void;
 }
 
-function listText(value: SettingsTabValue): string {
-  return Array.isArray(value) ? value.join(", ") : String(value);
+/** One category's page: its heading and cards, and the rows in it. */
+interface CategoryView { category: SettingsCategory; element: HTMLElement; rows: RowView[]; tab: HTMLButtonElement }
+
+/** The provided items, so the page is built again only when a host starts or stops providing one. */
+function layoutKey(state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>): string {
+  return SETTINGS_ITEMS.filter((item) => isProvided(item, state, panels)).map((item) => item.id).join("|");
 }
 
-/** The text a number, text or list field saves, read back into the setting's type; undefined when it is not valid. */
-function parseInput(field: SettingsTabField, text: string): SettingsTabValue | undefined {
-  const trimmed = text.trim();
-  if (field.kind === "list") return trimmed.split(/[\s,]+/).filter((word) => word !== "");
-  if (field.kind !== "number") return trimmed;
-  if (trimmed === "") return undefined;
-  const number = Number(trimmed);
-  if (!Number.isFinite(number)) return undefined;
-  if (field.min !== undefined && number < field.min) return undefined;
-  if (field.max !== undefined && number > field.max) return undefined;
-  return number;
-}
-
-/** A switch carrying the setting's label, acting on click (a click already carries the new value). */
-function renderBooleanField(port: SettingsTabPort, field: SettingsTabField): { control: Node; show(field: SettingsTabField): void } {
-  const box = renderCheckboxField({ id: controlId(field.key), label: field.label });
-  box.control.setAttribute("role", "switch");
-  box.control.addEventListener("click", () => { void port.set(field.key, box.control.checked); });
-  return { control: box.element, show: (next) => { box.control.checked = next.value === true; } };
-}
-
-/** A picker of the allowed values, with the chosen value's description under it. */
-function renderPickControl(port: SettingsTabPort, field: SettingsTabField): { control: Node; show(field: SettingsTabField): void } {
-  const options = field.options ?? [];
-  const pick = renderPickField({ id: controlId(field.key), options: options.map((option) => ({ value: option.value, label: option.value })), width: "md" });
-  const note = renderElement("div", { class: "setting-desc settings-tab-option", text: "" });
-  const showNote = (): void => {
-    const chosen = options.find((option) => option.value === pick.control.value);
-    note.replaceChildren(...describe(chosen?.description ?? ""));
-    note.hidden = !chosen?.description;
-  };
-  pick.control.addEventListener("change", () => { showNote(); void port.set(field.key, pick.control.value); });
-  return {
-    control: renderElement("div", {}, pick.element, note),
-    show: (next) => { pick.control.value = String(next.value); showNote(); },
-  };
-}
-
-/** A number, text or list input, saved on change (Enter or leaving it); an invalid number goes back to the stored one. */
-function renderInputControl(port: SettingsTabPort, field: SettingsTabField): { control: Node; show(field: SettingsTabField): void } {
-  const id = controlId(field.key);
-  const input = field.kind === "number"
-    ? renderNumberField({ id, min: field.min ?? Number.MIN_SAFE_INTEGER, max: field.max ?? Number.MAX_SAFE_INTEGER, step: 1, width: "sm" })
-    : renderTextField({ id, type: "text", placeholder: field.kind === "list" ? "Comma-separated" : "Automatic" });
-  let stored = "";
-  input.control.addEventListener("change", () => {
-    const value = parseInput(field, input.control.value);
-    if (value === undefined) { input.control.value = stored; return; }
-    void port.set(field.key, value);
+/** The cards of a category, one per group; a group of panels only is left bare, since panels bring their own cards. */
+function renderGroups(rows: RowView[]): HTMLElement[] {
+  const groups = new Map<string, RowView[]>();
+  for (const row of rows) groups.set(row.item.group, [...(groups.get(row.item.group) ?? []), row]);
+  return [...groups.entries()].map(([title, members]) => {
+    if (members.every((row) => row.item.type === "panel")) return renderElement("div", { class: "st-bare", "data-group": title }, ...members.map((row) => row.element));
+    return renderElement("section", { class: "st-card", "data-group": title, "aria-label": title },
+      renderElement("h3", { class: "st-card-title", text: title }), ...members.map((row) => row.element));
   });
-  input.control.addEventListener("keydown", (event) => { if (event.key === "Enter") input.control.blur(); });
-  return {
-    control: input.element,
-    show: (next) => {
-      const text = listText(next.value);
-      // A value the user is still typing is kept; only a field that still shows the last stored value follows the store.
-      if (document.activeElement !== input.control || input.control.value === stored) input.control.value = text;
-      stored = text;
+}
+
+function renderTab(category: SettingsCategory): HTMLButtonElement {
+  const tab = renderElement("button", {
+    class: "st-tab", type: "button", role: "tab", id: `settings-tab-${category.id}`, "aria-controls": `settings-panel-${category.id}`,
+    "aria-selected": "false", tabindex: "-1", html: renderIcon(category.icon),
+  });
+  tab.append(renderElement("span", { text: category.title }));
+  return tab;
+}
+
+function buildCategories(port: SettingsTabPort, state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>): CategoryView[] {
+  return SETTINGS_CATEGORIES.flatMap((category) => {
+    const rows = SETTINGS_ITEMS.filter((item) => item.category === category.id && isProvided(item, state, panels))
+      .flatMap((item) => renderRow(port, item, panels) ?? []);
+    if (rows.length === 0) return [];
+    const element = renderElement("section", {
+      class: "st-category", id: `settings-panel-${category.id}`, role: "tabpanel", "aria-labelledby": `settings-tab-${category.id}`,
     },
+    renderElement("header", { class: "st-category-head" },
+      renderElement("h2", { text: category.title }), renderElement("p", { class: "st-category-desc", text: category.description })),
+    ...renderGroups(rows));
+    return [{ category, element, rows, tab: renderTab(category) }];
+  });
+}
+
+/** Up and Down (and Home, End) move along the category list and show the category reached. */
+function onNavKey(nav: HTMLElement, event: KeyboardEvent): void {
+  const tabs = [...nav.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const at = tabs.indexOf(event.target as HTMLButtonElement);
+  const keys: Record<string, number> = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 };
+  const next = keys[event.key];
+  if (at === -1 || next === undefined) return;
+  event.preventDefault();
+  const tab = tabs[(next + tabs.length) % tabs.length];
+  tab?.focus();
+  tab?.click();
+}
+
+function renderSearch(): { element: HTMLElement; input: HTMLInputElement } {
+  const input = renderElement("input", {
+    class: "st-search-input", type: "search", placeholder: "Search settings", "aria-label": "Search settings", spellcheck: "false", autocomplete: "off",
+  });
+  return { element: renderElement("div", { class: "st-search" }, renderElement("span", { class: "st-search-icon", html: renderIcon("search") }), input), input };
+}
+
+/** Shows the rows of every category that match `query`, each category under its heading; returns how many rows match. */
+function applySearch(categories: CategoryView[], query: string): number {
+  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
+  let total = 0;
+  for (const view of categories) {
+    let shown = 0;
+    for (const row of view.rows) {
+      const match = words.every((word) => row.searchText.includes(word));
+      row.element.hidden = !match;
+      if (match) shown += 1;
+    }
+    for (const group of view.element.querySelectorAll<HTMLElement>("[data-group]")) {
+      group.hidden = [...group.querySelectorAll<HTMLElement>("[data-setting]")].every((row) => row.hidden);
+    }
+    view.element.hidden = shown === 0;
+    total += shown;
+  }
+  return total;
+}
+
+function clearSearch(categories: CategoryView[]): void {
+  for (const view of categories) {
+    for (const row of view.rows) row.element.hidden = false;
+    for (const group of view.element.querySelectorAll<HTMLElement>("[data-group]")) group.hidden = false;
+  }
+}
+
+/** The page frame: the side column (brand, title, search, categories) and the scrolling main column. */
+function renderShell(): { app: HTMLElement; nav: HTMLElement; search: ReturnType<typeof renderSearch>; content: HTMLElement; main: HTMLElement; empty: HTMLElement } {
+  const search = renderSearch();
+  const nav = renderElement("nav", { class: "st-nav", role: "tablist", "aria-orientation": "vertical", "aria-label": "Settings categories" });
+  const brand = renderElement("div", { class: "st-brand", html: renderIcon("logo") }, renderElement("span", { text: "LabShelf" }));
+  const side = renderElement("aside", { class: "st-side" }, brand, renderElement("h1", { class: "st-title", text: "Settings" }), search.element, nav);
+  const empty = renderElement("p", { class: "st-empty", text: "" });
+  const content = renderElement("div", { class: "st-content" });
+  const main = renderElement("div", { class: "st-main" }, content, empty);
+  return { app: renderElement("main", { class: "settings-app" }, side, main), nav, search, content, main, empty };
+}
+
+/** Shows the active category, or the matches of every category while a search is typed. */
+function renderPage(shell: ReturnType<typeof renderShell>, categories: CategoryView[], active: SettingsCategoryId | undefined): void {
+  const query = shell.search.input.value.trim();
+  shell.app.classList.toggle("is-searching", query !== "");
+  for (const view of categories) {
+    const selected = query === "" && view.category.id === active;
+    view.tab.setAttribute("aria-selected", String(selected));
+    view.tab.tabIndex = selected || (query !== "" && view === categories[0]) ? 0 : -1;
+  }
+  if (query === "") {
+    clearSearch(categories);
+    for (const view of categories) view.element.hidden = view.category.id !== active;
+    shell.empty.hidden = true;
+    return;
+  }
+  const total = applySearch(categories, query);
+  shell.empty.textContent = `No settings match “${query}”.`;
+  shell.empty.hidden = total > 0;
+}
+
+/** Cmd/Ctrl+F goes to the search box; Esc in it clears the search. Returns what removes the page-wide key. */
+function wireSearchKeys(root: HTMLElement, input: HTMLInputElement, onChange: () => void): () => void {
+  input.addEventListener("input", onChange);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && input.value !== "") { event.stopPropagation(); input.value = ""; onChange(); }
+  });
+  const onKey = (event: KeyboardEvent): void => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") { event.preventDefault(); input.focus(); input.select(); }
   };
+  root.ownerDocument.addEventListener("keydown", onKey);
+  return () => root.ownerDocument.removeEventListener("keydown", onKey);
 }
 
-function renderField(port: SettingsTabPort, field: SettingsTabField): FieldView {
-  const inner = field.kind === "boolean" ? renderBooleanField(port, field)
-    : field.kind === "pick" ? renderPickControl(port, field)
-      : renderInputControl(port, field);
-  const reset = renderActionButton({ label: "Reset", icon: "undo-2", onClick: () => port.set(field.key, undefined) });
-  const control = renderElement("div", { class: "settings-tab-control" }, inner.control, reset);
-  const row = field.kind === "boolean"
-    ? renderSettingRow({ description: describe(field.description) }, control)
-    : renderSettingRow({ label: field.label, labelFor: controlId(field.key), description: describe(field.description) }, control);
-  return {
-    element: row,
-    show: (next) => { inner.show(next); reset.hidden = next.isDefault; },
-  };
-}
-
-/** The library folder section: where the open library lives and the button that changes it. */
-function renderLibrarySection(port: SettingsTabPort): { element: HTMLElement; show(state: SettingsTabState): void } {
-  const path = renderElement("code", { class: "settings-tab-path", text: "" });
-  const none = renderElement("p", { class: "settings-desc", text: "No library folder is open." });
-  const change = renderActionButton({ label: "Change folder…", icon: "folder-open", onClick: () => port.changeLibrary() });
-  const element = renderSettingsSection(
-    { title: "Library", description: "The folder where LabShelf keeps your papers, notes and projects." },
-    renderElement("div", { class: "settings-tab-library" }, path, none),
-    renderElement("div", { class: "settings-actions" }, change),
-  );
-  return {
-    element,
-    show: (state) => {
-      path.textContent = state.libraryPath ?? "";
-      path.hidden = state.libraryPath === undefined;
-      none.hidden = state.libraryPath !== undefined;
-    },
-  };
-}
-
-/** The shape of the sections; the fields are built again only when it changes. */
-function layoutKey(state: SettingsTabState): string {
-  return state.sections.map((section) => `${section.id}:${section.fields.map((field) => `${field.key}/${field.kind}`).join(",")}`).join("|");
-}
-
-export function mountSettingsTabView(root: HTMLElement, port: SettingsTabPort): { dispose(): void } {
-  const library = renderLibrarySection(port);
-  const groups = renderElement("div", { class: "settings-tab-groups" });
-  const openInEditor = renderActionButton({ label: "Open in VS Code settings", icon: "external", onClick: () => port.openInEditor() });
-  root.append(renderSettingsPage({ title: "Settings", aside: openInEditor }, library.element, groups));
-
+export function mountSettingsTabView(root: HTMLElement, port: SettingsTabPort, options: SettingsTabViewOptions = {}): SettingsTabView {
+  const panels = options.panels ?? {};
+  const shell = renderShell();
+  root.append(shell.app);
+  let categories: CategoryView[] = [];
   let shownLayout: string | undefined;
-  let fields = new Map<string, FieldView>();
+  let active: SettingsCategoryId | undefined = options.category;
+  let lastFocus = 0;
+
+  const render = (): void => {
+    if (!categories.some((view) => view.category.id === active)) active = categories[0]?.category.id;
+    renderPage(shell, categories, active);
+  };
+  const showCategory = (id: SettingsCategoryId): void => {
+    active = id;
+    shell.search.input.value = "";
+    render();
+    shell.main.scrollTop = 0;
+  };
+  const disposeRows = (): void => { for (const view of categories) for (const row of view.rows) row.dispose(); };
   const show = (state: SettingsTabState): void => {
-    library.show(state);
-    const layout = layoutKey(state);
+    const layout = layoutKey(state, panels);
     if (layout !== shownLayout) {
       shownLayout = layout;
-      fields = new Map();
-      groups.replaceChildren(...state.sections.map((section) => renderSettingsSection(
-        { title: section.title },
-        ...section.fields.map((field) => {
-          const view = renderField(port, field);
-          fields.set(field.key, view);
-          return view.element;
-        }),
-      )));
+      disposeRows();
+      categories = buildCategories(port, state, panels);
+      for (const view of categories) view.tab.addEventListener("click", () => showCategory(view.category.id));
+      shell.nav.replaceChildren(...categories.map((view) => view.tab));
+      shell.content.replaceChildren(...categories.map((view) => view.element));
     }
-    for (const section of state.sections) for (const field of section.fields) fields.get(field.key)?.show(field);
+    for (const view of categories) for (const row of view.rows) row.show(state);
+    if (state.focus && state.focus.seq !== lastFocus) { lastFocus = state.focus.seq; showCategory(state.focus.category); return; }
+    render();
   };
+
+  shell.nav.addEventListener("keydown", (event) => onNavKey(shell.nav, event));
+  const stopKeys = wireSearchKeys(root, shell.search.input, render);
   const stop = port.watch(show);
-  return { dispose: () => { stop(); root.replaceChildren(); } };
+  return {
+    showCategory,
+    dispose: () => { stop(); stopKeys(); disposeRows(); root.replaceChildren(); },
+  };
 }

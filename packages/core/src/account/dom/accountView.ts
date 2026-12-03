@@ -1,6 +1,6 @@
-// Mounts the Account tab both apps open: the user name, the Cloudflare connection, the invitations by email switch and the remote access switch with its store.
+// Mounts the Account sections, the Account category of Settings in both apps: the user name, the Cloudflare connection, the invitations by email switch and the remote access switch with its store.
 import {
-  createToneLine, renderElement, renderActionButton, renderCheckboxField, renderNumberField, renderSettingRow, renderSettingsPage, renderSettingsSection,
+  createToneLine, renderElement, renderActionButton, renderCheckboxField, renderNumberField, renderSettingRow, renderSettingsSection,
   renderTextField,
 } from "../../ui/dom/index.js";
 import { RELAY_PURPOSE } from "../../relay/index.js";
@@ -265,10 +265,11 @@ function renderInvitationsSection(port: AccountPort): AccountSection {
   return { element, show };
 }
 
-export function mountAccountView(root: HTMLElement, port: AccountPort): { dispose(): void } {
+/** Mounts the four Account sections into `container`, e.g. a category of the Settings view; returns what stops them following the port. */
+export function mountAccountSections(container: HTMLElement, port: AccountPort): { dispose(): void } {
   const sections = [renderNameSection(port), renderCloudflareSection(port), renderInvitationsSection(port), renderRemoteSection(port)];
-  root.append(renderSettingsPage({ title: "Account" }, ...sections.map((section) => section.element)));
+  container.append(...sections.map((section) => section.element));
   const show = (state: AccountState): void => { for (const section of sections) section.show(state); };
   const stop = port.watch(show);
-  return { dispose: () => { stop(); root.replaceChildren(); } };
+  return { dispose: () => { stop(); for (const section of sections) section.element.remove(); } };
 }

@@ -4,7 +4,7 @@ import * as path from "node:path";
 import type { ILogger, LibraryFileSystem } from "../../../ports/index.js";
 import { deriveTexProblemClass, type DeckPageMap, type LatexBuildResult, type LatexToolchain, type TexInstallKind } from "../../../latex/index.js";
 import { readDeckPageMap, runLatexBuild, type ManagedTexProvider } from "../../../latex/node/index.js";
-import { deriveBuildRootFolder, type ProjectEntry } from "../../project/index.js";
+import { deriveBuildRootFolder, type LatexEngine, type ProjectEntry } from "../../project/index.js";
 import type { ProjectContentPort } from "../../projectService.js";
 import { removeFlatBuildFiles, updateProjectValues } from "../../project/node/index.js";
 import type { TypstBuildResult, TypstSession } from "../../../typst/index.js";
@@ -23,6 +23,8 @@ export interface ToolchainDeps {
   logger: ILogger;
   prompt: TexSetupAsk;
   tex: ManagedTexProvider;
+  /** The engine of a project that names none (Settings, Writing); pdfLaTeX without it. Read at each build, so a change applies to the next one. */
+  defaultEngine?: () => LatexEngine | undefined;
 }
 
 const INSTALL_TITLES: Readonly<Record<TexInstallKind, string>> = {
@@ -48,7 +50,7 @@ export async function ensureToolchain(
   project: Extract<ProjectEntry, { kind: "ready" }>,
   deps: ToolchainDeps,
 ): Promise<LatexToolchain | ToolchainMissing> {
-  const engine = project.settings.engine ?? "pdflatex";
+  const engine = project.settings.engine ?? deps.defaultEngine?.() ?? "pdflatex";
   const context = { folder: project.folder, engine };
   const found = await deps.tex.resolve(engine);
   if (found !== "missing") { return found; }

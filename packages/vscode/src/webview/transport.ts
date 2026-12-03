@@ -28,14 +28,29 @@ export function createWebviewTransport<Out, In extends object>(api: VsCodeApi): 
   };
 }
 
-/** Keeps the pane prefs in the webview state, which survives a hidden panel and a window reload. */
+/** The list defaults the host wrote on the mount point (Settings, Library); a page without them starts from the built-in ones. */
+function readRootDefaults(): Record<string, unknown> {
+  try {
+    const raw = document.getElementById("root")?.dataset["libraryDefaults"];
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps the pane prefs in the webview state, which survives a hidden panel and a window reload; a list never sorted yet starts from the Settings defaults. */
 export function createWebviewPrefs(api: VsCodeApi): PrefsPort {
+  const defaults = readRootDefaults();
   const state = (): Record<string, unknown> => {
     const raw = api.getState();
     return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   };
   return {
-    load: () => normalizePrefs(state()),
+    load: () => {
+      const saved = state();
+      return normalizePrefs("sortKey" in saved || "columns" in saved ? saved : { ...defaults, ...saved });
+    },
     save: (patch: Partial<LibraryUiPrefs>) => api.setState({ ...state(), ...patch }),
   };
 }
