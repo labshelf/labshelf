@@ -1,0 +1,121 @@
+schema: session/v1
+id: "7"
+goal: "Mendeley and Paperpile: real sample exports first (research/formats.md updated), then their adapters (folders/labels to folders/tags, Paperpile PDFs from the Google Drive folder), the open-access PDF offer after an import, and the product.md text about moving in and out (D9, D11)."
+depends_on: ["4"]
+owns:
+  - documents/plans/user-migration/
+  - packages/core/src/migration/mendeley/
+  - packages/core/src/migration/paperpile/
+  - packages/core/__tests__/migration/mendeley/
+  - packages/core/__tests__/migration/paperpile/
+  - documents/product.md
+  - packages/core/src/migration/index.ts
+  - packages/core/src/migration/source/
+  - packages/core/src/libraryUi/dom/flows/
+  - packages/core/src/libraryUi/protocol/
+  - packages/core/__tests__/libraryUi/
+  - packages/vscode/src/command/
+  - packages/vscode/__tests__/command/
+status: pending
+packages:
+  - id: "7.1"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "Gather real Mendeley Reference Manager (BibTeX, RIS) and Paperpile (JSON, BibTeX, RIS, a Google Drive folder listing) sample exports and record their confirmed field layout in research/formats.md sections 3 and 4 before any adapter code (D9)."
+    level: task
+    runner: {agent: implementer, model: sonnet}
+    depends_on: []
+    create:
+      - documents/plans/user-migration/research/samples/
+    edit:
+      - {path: documents/plans/user-migration/research/formats.md, lines: "125-157", why: "replace UNCONFIRMED Mendeley and Paperpile facts with what the samples show"}
+    read:
+      - {path: documents/plans/user-migration/research/formats.md, lines: "125-157", why: "open questions: mendeley-groups/mendeley-tags, Paperpile JSON keys (folders, labels, attachments), file/L1 fields, Drive names"}
+    decided:
+      - "FIRST acceptance item: the samples must come from the user (their own exports, personal data removed with their consent) or from public sample files with a stated URL; never invent a sample. If none is available, stop and report 'missing' with the exact files needed; 7.2 then waits."
+      - "Samples go to documents/plans/user-migration/research/samples/ (anonymised: names and titles may be replaced, structure kept) and become the fixtures of 7.2."
+      - "formats.md gains, per sample: the fields seen, how folders/labels/tags appear, the file/attachment field form, the PDF file names in the Drive folder; each fact marked CONFIRMED (sample <file>)."
+    acceptance:
+      - {id: "7.1a", check: "the samples come from the user or from public files with URLs (stated in formats.md); none is invented"}
+      - {id: "7.1b", check: "formats.md sections 3 and 4 state the confirmed Mendeley BibTeX/RIS and Paperpile JSON/BibTeX/RIS layouts with the sample file names"}
+    tests: {none: "research and documentation; the samples become 7.2's fixtures"}
+  - id: "7.2"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "Mendeley and Paperpile adapters on the confirmed layouts: Mendeley BibTeX/RIS with mendeley-groups/mendeley-tags to folders/tags; Paperpile JSON (folders to collections, labels to tags) and BibTeX/RIS; Paperpile PDFs matched from the Google Drive 'Paperpile' folder by 'Author Year - Title' name and by DOI in the PDF; registered in detection (D9)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["7.1"]
+    create:
+      - packages/core/src/migration/mendeley/index.ts
+      - packages/core/src/migration/mendeley/mendeleyReader.ts
+      - packages/core/src/migration/paperpile/index.ts
+      - packages/core/src/migration/paperpile/paperpileReader.ts
+      - packages/core/src/migration/paperpile/drivePdfs.ts
+    edit:
+      - {path: packages/core/src/migration/source/detect.ts, lines: "1-140", why: "paperpile-json detection (the JSON shape from 7.1) and kinds mendeley/paperpile"}
+      - {path: packages/core/src/migration/index.ts, lines: "1-40", why: "re-export mendeley and paperpile"}
+    read:
+      - {path: documents/plans/user-migration/research/formats.md, lines: "125-157", why: "confirmed layouts from 7.1"}
+      - {path: packages/core/src/migration/bibtex/bibtexReader.ts, lines: "1-200", why: "base reader to wrap"}
+      - {path: packages/core/src/migration/formats/risReader.ts, lines: "1-200", why: "base reader to wrap"}
+      - {path: packages/core/src/import/samePaper.ts, lines: "186-240", why: "matchPdfToPaper for DOI-in-PDF matching"}
+    seams:
+      - {path: packages/core/src/migration/mendeley/mendeleyReader.ts, signature: "export function readMendeleyLibrary(text: string, options: { name: string; format: \"bibtex\" | \"ris\" }): import(\"../model.js\").MigrationLibrary"}
+      - {path: packages/core/src/migration/paperpile/paperpileReader.ts, signature: "export function readPaperpileJson(text: string, options: { name: string }): import(\"../model.js\").MigrationLibrary"}
+      - {path: packages/core/src/migration/paperpile/drivePdfs.ts, signature: "export async function matchDrivePdfs(library: import(\"../model.js\").MigrationLibrary, source: import(\"../source/port.js\").MigrationSource, readDoi: (pdf: Uint8Array) => Promise<string | undefined>): Promise<import(\"../model.js\").MigrationLibrary>"}
+    decided:
+      - "Field layouts come from 7.1's confirmed sections of formats.md; where 7.1 left a point unconfirmed, the adapter ignores that field instead of guessing and says so in its file header."
+      - "Mendeley: source.kind mendeley (folder 'From Mendeley'); mendeley-groups paths become collections (path segments split on `/`), mendeley-tags become tags; the planner's preview note (ImportPreview.note) for kind mendeley: 'Mendeley exports do not include PDFs or highlights. To bring them, import your Mendeley library into Zotero (File › Import › Mendeley Reference Manager) and then import from Zotero.'"
+      - "Paperpile: source.kind paperpile; JSON folders -> collection tree, labels -> tags; Drive PDFs: every .pdf under the source (the Drive 'Paperpile' folder, 'All Papers' and letter subfolders) is matched first by normalised file name `<first author family> <year> - <title>` (case- and punctuation-insensitive, title prefix of 40 chars), then by readDoi(pdf) equal to the item's DOI; a matched PDF becomes the item's first attachment."
+      - "Testing policy: run only typecheck of core and the listed tests; fixtures are 7.1's samples."
+    acceptance:
+      - {id: "7.2a", check: "readMendeleyLibrary on the Mendeley samples gives folders as collections and tags"}
+      - {id: "7.2b", check: "readPaperpileJson on the Paperpile sample gives folders as collections and labels as tags; matchDrivePdfs attaches PDFs by name and by DOI"}
+      - {id: A9, check: "Mendeley and Paperpile sample exports import with folders/labels as folders/tags (tests with the samples gathered in 7.1)"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 7.2 --plan user-migration -- packages/core/__tests__/migration/mendeley packages/core/__tests__/migration/paperpile"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"
+  - id: "7.3"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "After an import with papers left without a PDF, the summary offers 'Find open-access PDFs', which runs the existing finder (importNetworkInput by DOI) for those papers with progress; the Mendeley/Paperpile note shows in the preview (D9)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["7.2"]
+    edit:
+      - {path: packages/core/src/libraryUi/dom/flows/importLibrary.ts, lines: "1-200", why: "summary with the Find open-access PDFs action when withoutPdf > 0"}
+      - {path: packages/core/src/libraryUi/protocol/messages.ts, lines: "15-300", why: "UiToHost findOpenAccessPdfs {paperIds} with validator"}
+      - {path: packages/vscode/src/command/importLibrary.ts, lines: "1-200", why: "handle findOpenAccessPdfs; preview note for mendeley; summary button"}
+    read:
+      - {path: packages/core/src/import/paper/networkImport.ts, lines: "268-300", why: "importNetworkInput and its open-access finder"}
+      - {path: packages/core/src/libraryUi/dom/hostMessages.ts, lines: "47-90", why: "libraryTaskDone handling from session 4"}
+    decided:
+      - "libraryTaskDone gains optional `withoutPdf: string[]` (paper ids that have a DOI and no PDF); when non-empty the summary toast has an action 'Find open-access PDFs' that sends findOpenAccessPdfs. The host runs the finder per DOI with progress (libraryTaskProgress) and attaches found PDFs to those papers; summary '<n> PDFs found, <m> not available'. The browser and terminal hosts get the same message in a later change if needed (terminal prints 'Run `labshelf add <doi>` to fetch an open-access PDF')."
+      - "Testing policy: run only typecheck of core and vscode and the listed tests."
+    acceptance:
+      - {id: "7.3a", check: "the summary after an import with DOI papers without PDF shows Find open-access PDFs and sends findOpenAccessPdfs with their ids; the VS Code host attaches a found PDF (fake finder)"}
+      - {id: "7.3b", check: "the preview for a Mendeley source shows the Zotero-route note"}
+      - {id: A9, check: "papers without a PDF are offered the open-access finder"}
+    tests:
+      hidden: []
+      command: "node scripts/agents/run.mjs test core --spec 7.3 --plan user-migration -- packages/core/__tests__/libraryUi/dom/flows/importLibrary.test.ts"
+    commands:
+      - "node scripts/agents/run.mjs typecheck core"
+      - "node scripts/agents/run.mjs typecheck vscode"
+  - id: "7.4"
+    plan: user-migration
+    sha: 7df93e63e
+    goal: "product.md Library section says how to move a library in (Zotero, Mendeley, Paperpile, BibTeX/RIS/CSL-JSON; what comes along; the one 'From …' folder; undo by deleting it) and out (the export bundle and how each manager imports it)."
+    level: task
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["7.3"]
+    edit:
+      - {path: documents/product.md, lines: "1-200", why: "Library section: moving in and out (find it with node scripts/docs/doc.mjs product)"}
+    decided:
+      - "Plain user-facing English, research concepts not formats first; state the limits from D9 and D13 (Mendeley PDFs and highlights through Zotero, no group libraries, no sync, ink annotations not kept)."
+    acceptance:
+      - {id: "7.4a", check: "product.md#library describes import and export as built, with the limits"}
+    tests: {none: "documentation"}
