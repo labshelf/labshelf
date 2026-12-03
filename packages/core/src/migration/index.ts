@@ -5,3 +5,4 @@ export * from "./formats/index.js";
 export * from "./source/index.js";
 export * from "./plan/index.js";
 export * from "./apply/index.js";
+export * from "./zotero/index.js";
