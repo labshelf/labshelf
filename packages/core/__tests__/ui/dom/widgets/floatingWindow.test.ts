@@ -259,6 +259,33 @@ describe("7.2b moving, resizing and clamping", () => {
     expect(num(win.element, "height")).toBeGreaterThan(420);
   });
 
+  it("resizes from the left and top edges, keeping the right and bottom edges put", () => {
+    const win = open();
+    const box = { left: num(win.element, "left"), top: num(win.element, "top"), width: num(win.element, "width"), height: num(win.element, "height") };
+    drag(win.element.querySelector(".ls-floating-window-edge-nw")!, [box.left, box.top], [box.left - 30, box.top - 20]);
+    expect(num(win.element, "left")).toBe(box.left - 30);
+    expect(num(win.element, "top")).toBe(box.top - 20);
+    expect(num(win.element, "width")).toBe(box.width + 30);
+    expect(num(win.element, "height")).toBe(box.height + 20);
+  });
+
+  it("resizes one axis from a side edge, and stops a left edge at the viewport", () => {
+    const win = open();
+    const box = { left: num(win.element, "left"), height: num(win.element, "height"), right: num(win.element, "left") + num(win.element, "width") };
+    drag(win.element.querySelector(".ls-floating-window-edge-w")!, [box.left, 300], [-5000, 900]);
+    expect(num(win.element, "left")).toBe(0);
+    expect(num(win.element, "left") + num(win.element, "width")).toBe(box.right);
+    expect(num(win.element, "height")).toBe(box.height);
+    drag(win.element.querySelector(".ls-floating-window-edge-s")!, [500, 500], [500, 540]);
+    expect(num(win.element, "height")).toBe(box.height + 40);
+  });
+
+  it("gives the host a tools slot in the head and the title its tooltip", () => {
+    const win = open(freshKind(), { tooltip: "A long paper title" });
+    expect(head(win).contains(win.tools)).toBe(true);
+    expect(head(win).querySelector(".ls-floating-window-title")?.getAttribute("title")).toBe("A long paper title");
+  });
+
   it("7.2b resizes by 16px per arrow key on the focused grip", () => {
     const win = open();
     press(grip(win), "ArrowRight");

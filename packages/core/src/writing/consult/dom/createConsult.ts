@@ -76,13 +76,13 @@ export function createConsult(options: ConsultOptions): Consult {
     const { ref } = entry;
     let view: Body | undefined;
     const win = windows.open({
-      kind: ref.kind, title: entry.label, icon: consultKindIcon(ref.kind),
+      kind: ref.kind, title: entry.short ?? entry.label, ...(entry.short === undefined ? {} : { tooltip: entry.label }), icon: consultKindIcon(ref.kind),
       ...(ref.kind === "pickedFile" ? {} : { onOpen: () => { void askConsult(client, { kind: "open", ref }).catch(onError); } }),
       onClose: () => view?.destroy(),
     });
     if (ref.kind === "paper") {
-      win.body.classList.add("ls-consult-with-actions");
-      view = mountPaperView(win.body, { client, paperId: ref.paperId, pdfSource: options.pdfSource, onError, ...(options.actions ? { actions: options.actions } : {}) });
+      // The paper's bar sits in the head, so the pages get the whole body.
+      view = mountPaperView(win.body, { client, paperId: ref.paperId, pdfSource: options.pdfSource, toolbar: win.tools, onError, ...(options.actions ? { actions: options.actions } : {}) });
       return win;
     }
     try {

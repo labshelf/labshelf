@@ -22,6 +22,8 @@ export type ConsultKind = "paper" | "notes" | "manuscript" | "code";
 export interface ConsultEntry {
   ref: ConsultRef;
   label: string;
+  /** A shorter name for the window's title, such as a paper's citation key; the label is then its hover text. */
+  short?: string;
   detail?: string;
   group?: string;
 }
@@ -70,7 +72,7 @@ function isConsultRef(value: unknown): value is ConsultRef {
 function isConsultEntry(value: unknown): value is ConsultEntry {
   if (!isRecord(value)) { return false; }
   const optional = (key: string): boolean => value[key] === undefined || isString(value[key]);
-  return isConsultRef(value["ref"]) && isString(value["label"]) && optional("detail") && optional("group");
+  return isConsultRef(value["ref"]) && isString(value["label"]) && optional("short") && optional("detail") && optional("group");
 }
 
 export function isConsultRequest(value: unknown): value is ConsultRequest {
