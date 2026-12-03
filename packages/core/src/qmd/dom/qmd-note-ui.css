@@ -21,7 +21,6 @@
 /* A list follows a paragraph with no gap: the strip straddles the edge between them, above both. */
 .qmd-editor .ProseMirror > .qmd-insert-gap:where(:has(+ :is(ul, ol))) { --qmd-gap: var(--ls-space-4); margin-block: calc(-0.5 * var(--qmd-gap)); position: relative; z-index: 6; }
 .qmd-editor .ProseMirror > :is(h1, h2, h3, h4, h5, h6) + .qmd-insert-gap { --qmd-gap: var(--ls-space-4); position: relative; z-index: 6; }
-.qmd-empty-choices { display: flex; flex-wrap: wrap; gap: var(--ls-space-2); }
 /* The line gutter, after VS Code's: a narrow column at the editor's left edge with the fold chevrons and the line numbers in the editor font. The numbers
    show while the pointer is over the gutter, and always with the Advanced switch on (plan advanced-notes D5), which also draws a bar beside each number
    over its block, stronger for the caret's; the chevrons fade in while the pointer is over the gutter, and a collapsed block's chevron always shows. The script places each line

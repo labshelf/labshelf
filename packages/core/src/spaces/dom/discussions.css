@@ -153,7 +153,7 @@
 .ds-composer .ProseMirror { min-height: 0; padding: var(--ls-space-3) 0; font-size: var(--ls-text-md); line-height: 1.5; }
 .ds-composer .qmd-editor { display: flex; flex-direction: row; align-items: flex-end; gap: var(--ls-space-5); }
 .ds-composer .qmd-editor-footer { order: -1; display: flex; flex: none; width: auto; padding: 0; border: 0; }
-.ds-composer .qmd-editor-footer > :not(.qmd-editor-insert), .ds-composer .qmd-empty-choices { display: none; }
+.ds-composer .qmd-editor-footer > :not(.qmd-editor-insert) { display: none; }
 .ds-composer .qmd-editor > :not(.qmd-editor-footer) { flex: 1; min-width: 0; }
 .ds-composer .qmd-editor-insert { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: calc(var(--ls-row-h) + var(--ls-space-5)); height: calc(var(--ls-row-h) + var(--ls-space-5));
   padding: 0; border: 1px solid var(--ls-border); border-radius: var(--ls-radius); background: transparent; color: var(--ls-fg); font-size: 0; }
