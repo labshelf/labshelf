@@ -1,13 +1,18 @@
 /*
- * Styles the settings page in the look of the Library, All projects and Spaces pages: a centred column under a page heading
- * (a LabShelf line over the serif title, a rule under it), each section a card, and a label, description and control per
- * setting with soft rules between settings. Requires tokens.css and base.css.
+ * The settings language every settings surface shares (the Settings view, its Account category and the browser's own cards):
+ * a page column, sections as a plain heading over a list of rows, and one row shape: label and description at the left, the
+ * control at the right (or under them for wide controls), a hairline between rows. One height, radius and hover for every
+ * control: inputs, menus, buttons, switches, choices and chips. Requires tokens.css and base.css.
  */
 .settings {
-  box-sizing: border-box; max-width: 880px; margin: 0 auto; padding: var(--ls-space-8) var(--ls-space-9) calc(var(--ls-space-9) * 2);
-  color: var(--ls-fg); font: var(--ls-font-size) / 1.4 var(--ls-font);
+  --set-control-h: 30px;
+  box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: var(--ls-space-8) var(--ls-space-9) calc(var(--ls-space-9) * 2);
+  color: var(--ls-fg); font: var(--ls-font-size) / 1.45 var(--ls-font);
 }
-.settings :focus-visible { outline: 1px solid var(--ls-focus); outline-offset: var(--ls-space-1); }
+.settings :focus-visible, .settings-app :focus-visible { outline: 2px solid var(--ls-focus); outline-offset: 2px; }
+.settings code, .settings-app code {
+  font-family: var(--ls-mono); font-size: var(--ls-text-sm); padding: 1px var(--ls-space-2); border-radius: var(--ls-radius-sm); background: var(--ls-kbd-bg);
+}
 
 /* ── Page heading ───────────────────────────────────────────────── */
 .settings-head {
@@ -16,49 +21,75 @@
 }
 .settings-head .ls-brand { grid-area: brand; display: inline-flex; align-items: center; gap: var(--ls-space-3); color: var(--ls-desc); font: var(--ls-text-md) var(--ls-font); }
 .settings-head .ls-brand svg { width: var(--ls-text-lg); height: var(--ls-text-lg); }
-.settings-head h1 {
-  grid-area: title; min-width: 0; margin: var(--ls-space-1) 0 0; color: var(--ls-fg); font: 600 calc(var(--ls-text-3xl) * 1.7) / 1.15 var(--ls-serif);
-  letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
+.settings-head h1 { grid-area: title; min-width: 0; margin: var(--ls-space-1) 0 0; font: 600 var(--ls-text-3xl) / 1.2 var(--ls-serif); letter-spacing: -.01em; }
 .settings-head > :nth-child(n + 3) { grid-area: aside; align-self: end; margin-bottom: var(--ls-space-2); }
 
-/* ── Sections: one card each ────────────────────────────────────── */
-.settings-section {
-  margin-top: var(--ls-space-7); padding: var(--ls-space-7) var(--ls-space-8) var(--ls-space-8);
-  border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-lg); background: var(--ls-sidebar-bg);
-}
+/* ── Sections: a plain heading over rows; the space between sections does the grouping ── */
+.settings-section { margin: 0; padding: 0; border: 0; background: none; }
+.settings-section + .settings-section, .settings-section + * > .settings-section:first-child, * + .settings-section { margin-top: var(--ls-space-9); }
 .settings-section[hidden] { display: none; }
-.settings-section h2 { margin: 0 0 var(--ls-space-2); font: 600 var(--ls-text-xl) / 1.3 var(--ls-font); }
-.settings-section > h2:last-child { margin-bottom: 0; }
-.settings-desc { margin: 0 0 var(--ls-space-6); font-size: var(--ls-text-md); color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
+.settings-section > h2 { margin: 0 0 var(--ls-space-1); font: 600 var(--ls-text-lg) / 1.3 var(--ls-font); color: var(--ls-fg); }
+.settings-desc { margin: 0 0 var(--ls-space-3); font-size: var(--ls-text-md); color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
 .settings-section > .settings-desc:last-child { margin-bottom: 0; }
-.settings code { font-family: var(--ls-mono); font-size: var(--ls-text-sm); padding: 1px var(--ls-space-2); border-radius: var(--ls-radius-sm); background: var(--ls-kbd-bg); }
+.settings-section > :not(h2, .settings-desc, .setting) { margin-top: var(--ls-space-4); }
 
-/* ── Settings: label, description, control; a soft rule between neighbours ── */
-.setting { margin: var(--ls-space-6) 0 0; }
-.setting + .setting { padding-top: var(--ls-space-6); border-top: 1px solid var(--ls-border-soft); }
-.setting-label { display: block; font-weight: 600; font-size: var(--ls-font-size); }
-.setting-desc { font-size: var(--ls-text-md); color: var(--ls-desc); margin: var(--ls-space-1) 0 var(--ls-space-4); line-height: 1.5; }
-.setting > .ls-checkbox + .setting-desc, .setting > :has(> .ls-checkbox:first-child) + .setting-desc { margin: var(--ls-space-2) 0 0; padding-left: calc(18px + var(--ls-space-4)); }
-.setting .ls-input { max-width: 420px; margin-top: var(--ls-space-2); }
-.setting .setting-input-sm { max-width: 120px; }
-.setting .setting-input-md { max-width: 320px; }
+/* ── Rows ───────────────────────────────────────────────────────── */
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ls-space-9); padding: var(--ls-space-5) 0; }
+.setting + .setting { border-top: 1px solid var(--ls-border-soft); }
+.setting-stacked { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-3); align-items: start; }
+.setting-text { min-width: 0; }
+.setting-head { display: flex; align-items: center; gap: var(--ls-space-2); min-height: 20px; }
+.setting-label { font-weight: 500; color: var(--ls-fg); }
+.setting-desc { margin-top: 2px; font-size: var(--ls-text-md); color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
+.setting-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--ls-space-3); min-width: 0; }
+.setting-stacked .setting-control { justify-content: flex-start; }
+.setting-stacked .setting-control > .ls-input:first-child, .setting-stacked .setting-control > .setting-grow { flex: 1 1 auto; }
 .setting.disabled { opacity: .5; pointer-events: none; }
+.setting-input-sm { width: 96px; }
+.setting-input-md { width: 240px; }
 
-/* ── Status line and actions ────────────────────────────────────── */
-.settings-status {
-  display: flex; align-items: center; gap: var(--ls-space-4); width: fit-content; max-width: 100%; margin: var(--ls-space-2) 0 var(--ls-space-6);
-  padding: var(--ls-space-3) var(--ls-space-5); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-pill); background: var(--ls-bg);
-  font-size: var(--ls-text-md); overflow-wrap: anywhere;
+/* ── Controls: one height, radius, border and hover ─────────────── */
+.settings .ls-input, .settings-app .ls-input {
+  box-sizing: border-box; height: var(--set-control-h, 30px); margin: 0; padding: 0 var(--ls-space-4); border: 1px solid var(--ls-input-border);
+  border-radius: var(--ls-radius); background: var(--ls-input-bg); color: var(--ls-input-fg); font: inherit; font-size: var(--ls-text-md);
+  transition: border-color var(--ls-fast, .12s);
 }
-.settings-status .ls-dot { flex: none; width: 8px; height: 8px; }
+.settings .ls-input:hover:not(:disabled), .settings-app .ls-input:hover:not(:disabled) { border-color: var(--ls-desc); }
+.settings .ls-input:focus, .settings-app .ls-input:focus { outline: none; border-color: var(--ls-focus); box-shadow: 0 0 0 1px var(--ls-focus); }
+.settings .ls-input:disabled, .settings-app .ls-input:disabled { opacity: .5; }
+.settings select.ls-input, .settings-app select.ls-input {
+  appearance: none; padding-right: calc(var(--ls-space-4) + 18px); cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+.settings .ls-btn, .settings-app .ls-btn {
+  box-sizing: border-box; height: var(--set-control-h, 30px); padding: 0 var(--ls-space-5); gap: var(--ls-space-2); border-radius: var(--ls-radius); font-size: var(--ls-text-md);
+  white-space: nowrap;
+}
+.settings .ls-btn svg, .settings-app .ls-btn svg { width: 14px; height: 14px; }
+.settings-actions { display: flex; align-items: center; gap: var(--ls-space-3); flex-wrap: wrap; }
+
+/* A switch: a checkbox with the switch role, drawn as a track and a knob. */
+.ls-switch, .settings input[type="checkbox"][role="switch"], .settings-app input[type="checkbox"][role="switch"] {
+  appearance: none; position: relative; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; cursor: pointer;
+  background: var(--ls-input-border); transition: background var(--ls-fast, .12s);
+}
+.ls-switch::after, .settings input[type="checkbox"][role="switch"]::after, .settings-app input[type="checkbox"][role="switch"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--ls-sheet-light, #fff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform var(--ls-fast, .12s);
+}
+.ls-switch:checked, .settings input[type="checkbox"][role="switch"]:checked, .settings-app input[type="checkbox"][role="switch"]:checked { background: var(--ls-button-bg); }
+.ls-switch:checked::after, .settings input[type="checkbox"][role="switch"]:checked::after, .settings-app input[type="checkbox"][role="switch"]:checked::after { transform: translateX(14px); }
+.ls-switch:disabled, .settings input[type="checkbox"][role="switch"]:disabled, .settings-app input[type="checkbox"][role="switch"]:disabled { opacity: .5; cursor: default; }
+
+/* ── Status line: a dot and words; the words carry the state ───── */
+.settings-status { display: flex; align-items: center; gap: var(--ls-space-3); margin: var(--ls-space-2) 0 0; color: var(--ls-desc); font-size: var(--ls-text-md); overflow-wrap: anywhere; }
+.settings-status:empty, .settings-status:has(> span:nth-child(2):empty) { display: none; }
+.settings-status .ls-dot { flex: none; width: 7px; height: 7px; }
 .settings-status-error { color: var(--ls-error); }
-.settings-actions { display: flex; align-items: center; gap: var(--ls-space-4); flex-wrap: wrap; }
-.settings-section > .settings-actions { margin-top: var(--ls-space-6); }
-.settings-section > .settings-status + .settings-actions { margin-top: 0; }
 
 @media (max-width: 640px) {
-  .settings { padding: var(--ls-space-7) var(--ls-space-7) var(--ls-space-9); }
-  .settings-section { padding: var(--ls-space-6) var(--ls-space-7) var(--ls-space-7); }
-  .settings-head h1 { font-size: calc(var(--ls-text-3xl) * 1.3); }
+  .settings { padding: var(--ls-space-7) var(--ls-space-6) var(--ls-space-9); }
+  .setting { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-3); }
+  .setting-control { justify-content: flex-start; }
 }
