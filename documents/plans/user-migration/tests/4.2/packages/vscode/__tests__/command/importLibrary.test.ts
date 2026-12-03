@@ -10,7 +10,7 @@ import { ZoteroLockedError } from '@labshelf/core/node';
 import { answerImportConfirm, cancelLibraryTask, runLibraryImport } from '../../src/command/importLibrary';
 import type { ImportLibraryDeps } from '../../src/command/importLibrary';
 import { exportLibrary } from '../../src/command/exportLibrary';
-import { registerImportCommands } from '../../src/command/importCommands';
+import { registerLibraryImportCommands } from '../../src/command/node/libraryImportCommands';
 import { makeGlue, pdfBytes, PAPERS_ROOT } from '../library/paperServiceHarness';
 import type { Glue } from '../library/paperServiceHarness';
 
@@ -468,13 +468,13 @@ describe('runLibraryImport — a Zotero data folder', () => {
     const run = runLibraryImport(deps);
     const preview = await waitForPreview(post);
 
-    expect(readZoteroDatabase.mock.calls[0]![0]).toBe(folder);
+    expect(readZoteroDatabase).toHaveBeenCalledWith(folder, expect.anything());
     answerImportConfirm(preview.requestId, false);
     await run;
   });
 });
 
-describe('registerImportCommands', () => {
+describe('registerLibraryImportCommands', () => {
   const commandHandler = (id: string): ((args?: unknown) => Promise<void>) => {
     const registered = (vscode.commands.registerCommand as jest.Mock).mock.calls.find(([name]) => name === id);
     if (!registered) { throw new Error(`${id} was not registered`); }
@@ -483,16 +483,24 @@ describe('registerImportCommands', () => {
 
   const register = (services: unknown) => {
     const context = { subscriptions: [] } as unknown as vscode.ExtensionContext;
-    registerImportCommands(context, jest.fn(async () => services) as never);
+    registerLibraryImportCommands(context, jest.fn(async () => services) as never);
     return context;
   };
 
-  it('A8 registers labshelf.importLibrary and labshelf.exportLibrary', () => {
+  it('A8 registers labshelf.importLibrary, labshelf.exportLibrary and the two internal task commands', () => {
     const context = register(null);
 
     const names = (vscode.commands.registerCommand as jest.Mock).mock.calls.map(([name]) => name);
-    expect(names).toEqual(expect.arrayContaining(['labshelf.addPaper', 'labshelf.addPaperByIdentifier', 'labshelf.importLibrary', 'labshelf.exportLibrary']));
+    expect(names).toEqual(expect.arrayContaining(['labshelf.importLibrary', 'labshelf.exportLibrary', 'labshelf.answerImportConfirm', 'labshelf.cancelLibraryTask']));
     expect(context.subscriptions.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('A8 leaves labshelf.addPaper and labshelf.addPaperByIdentifier to registerImportCommands', () => {
+    register(null);
+
+    const names = (vscode.commands.registerCommand as jest.Mock).mock.calls.map(([name]) => name);
+    expect(names).not.toContain('labshelf.addPaper');
+    expect(names).not.toContain('labshelf.addPaperByIdentifier');
   });
 
   it('A8 does nothing when no library is open', async () => {
