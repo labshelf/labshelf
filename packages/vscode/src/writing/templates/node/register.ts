@@ -15,7 +15,7 @@ import {
   createLibraryTemplateSources,
   TEMPLATE_SOURCES,
 } from "@labshelf/core";
-import { createSessionLogger, type ToolchainDeps } from "../../build/node/index.js";
+import { createSessionLogger, installTexOnRequest, type ToolchainDeps } from "../../build/node/index.js";
 import { runSafely } from "../../../command/index.js";
 import { OPEN_PROJECT_COMMAND, type WritingHost, type WritingProjects } from "../../projects/index.js";
 import { TYPST_VERSION } from "@labshelf/core/typst";
@@ -94,6 +94,7 @@ export function registerTemplates(deps: TemplatesDeps): void {
     logger: createSessionLogger(host),
     sources: createTemplateSources(host, deps.projects, fetch),
     engines: () => detectEngines(deps.tex),
+    installTex: () => installTexOnRequest({ tex: deps.tex, host }),
     createProject: createProjectInstaller(deps),
     publish: createPublishPorts({ tex: deps.tex, host, projects: deps.projects, builders: deps.builders, fetch: publishFetch }),
   });

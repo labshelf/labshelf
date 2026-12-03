@@ -12,11 +12,15 @@ body { overflow: hidden; }
 .ls-tpl-header { padding-top: var(--ls-space-8); }
 /* The source row is the place header Library, Projects and Spaces share: tabs with counts, the search well and ghost buttons. */
 .ls-tpl-navigation { margin-top: var(--ls-space-2); padding-bottom: var(--ls-space-4); border-bottom: 1px solid var(--ls-border-soft); }
+/* The row wraps instead of clipping: the tabs keep their full width (basis auto is their nowrap width) and the search with the buttons moves to the next line as one group; tabs wider than the whole row scroll. */
+.ls-tpl-navigation { flex-wrap: wrap; row-gap: var(--ls-space-4); }
+.ls-tpl-navigation > .ls-place-tabs { flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; }
+.ls-tpl-navigation > .ls-place-tabs::-webkit-scrollbar { display: none; }
 .ls-tpl-sources { list-style: none; margin: 0; padding: 0; }
 .ls-tpl-source { user-select: none; }
 .ls-tpl-source-note { display: inline-flex; align-items: center; gap: var(--ls-space-2); }
 .ls-tpl-source-note svg { width: var(--ls-space-6); height: var(--ls-space-6); }
-.ls-tpl-actions { display: contents; }
+.ls-tpl-actions { display: flex; align-items: center; gap: var(--ls-space-3); margin-left: auto; min-width: 0; }
 .ls-tpl-navigation input[type=search]::-webkit-search-cancel-button { appearance: none; }
 .ls-tpl-source-error { display: flex; align-items: flex-start; gap: var(--ls-space-4); margin-top: var(--ls-space-5); color: var(--ls-error); font-size: var(--ls-text-md); overflow-wrap: anywhere; }
 .ls-tpl-source-error svg { width: var(--ls-space-7); height: var(--ls-space-7); }
@@ -92,6 +96,9 @@ body { overflow: hidden; }
 }
 .ls-tpl-engine-icon { display: flex; flex-shrink: 0; color: var(--ls-warning); }
 .ls-tpl-engine-icon svg { width: var(--ls-text-lg); height: var(--ls-text-lg); }
+.ls-tpl-engine-text { flex: 1; min-width: 0; }
+.ls-tpl-engine:has(.ls-tpl-engine-install) { align-items: center; }
+.ls-tpl-engine-install { flex-shrink: 0; }
 .ls-tpl-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ls-space-6) var(--ls-space-8); margin: 0; padding-block: var(--ls-space-7); border-block: 1px solid var(--ls-border); width: 100%; }
 .ls-tpl-meta dt { color: var(--ls-desc); font-size: var(--ls-text-md); }
 .ls-tpl-meta dd { margin: 0; color: var(--ls-fg); font-size: var(--ls-text-md); overflow-wrap: anywhere; }
@@ -104,13 +111,10 @@ body { overflow: hidden; }
 .ls-tpl-file-path { font-family: var(--ls-mono); font-size: var(--ls-text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes ls-tpl-spin { to { transform: rotate(360deg); } }
 .ls-tpl .spin, .ls-tpl-spin { display: inline-flex; animation: ls-tpl-spin 1s linear infinite; }
-@container ls-tpl (max-width: 800px) {
-  .ls-tpl-navigation { flex-wrap: wrap; }
-  .ls-tpl-navigation > .ls-place-tabs { flex-basis: 100%; overflow-x: auto; }
-  .ls-tpl-navigation > .ls-search { margin-left: 0; flex: 1; width: auto; }
-}
 @container ls-tpl (max-width: 560px) {
   .ls-tpl-header, .ls-tpl-frame > main { padding-inline: var(--ls-space-7); }
+  .ls-tpl-actions { flex: 1 1 100%; }
+  .ls-tpl-actions > .ls-search { flex: 1 1 auto; width: auto; }
   .ls-tpl-facets-end { flex-wrap: wrap; }
   .ls-tpl-detail-body { grid-template-columns: minmax(0, 1fr); gap: var(--ls-space-8); }
   .ls-tpl-preview { padding: var(--ls-space-7); }

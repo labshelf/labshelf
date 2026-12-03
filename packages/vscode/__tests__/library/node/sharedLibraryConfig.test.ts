@@ -23,9 +23,9 @@ describe('listFirstRunChoices', () => {
     );
 
     expect(choices).toEqual([
-      { kind: 'folder', path: '/home/me/Dropbox/LabShelf', label: '~/Dropbox/LabShelf', detail: 'synced by Dropbox' },
-      { kind: 'folder', path: '/home/me/Sync/LabShelf', label: '~/Sync/LabShelf', detail: 'synced by Syncthing' },
-      { kind: 'folder', path: '/home/me/LabShelf', label: '~/LabShelf', detail: 'only on this computer' },
+      { kind: 'folder', path: '/home/me/Dropbox/LabShelf', label: '~/Dropbox/LabShelf', detail: 'synced by Dropbox', group: 'synced', name: 'Dropbox' },
+      { kind: 'folder', path: '/home/me/Sync/LabShelf', label: '~/Sync/LabShelf', detail: 'synced by Syncthing', group: 'synced', name: 'Syncthing' },
+      { kind: 'folder', path: '/home/me/LabShelf', label: '~/LabShelf', detail: 'only on this computer', group: 'local', name: 'Home folder' },
       { kind: 'browse', label: 'Choose a folder…' },
       { kind: 'migrate', label: MIGRATE_LABEL, detail: MIGRATE_DETAIL },
       { kind: 'guide', label: 'How to sync between computers…' },
@@ -39,6 +39,60 @@ describe('listFirstRunChoices', () => {
   it('4.3a shows the full path for a sync folder outside the home folder', () => {
     const [choice] = listFirstRunChoices([{ tool: 'onedrive', path: '/mnt/OneDrive' }], '/home/me');
     expect(choice?.label).toBe('/mnt/OneDrive/LabShelf');
+  });
+});
+
+describe('pickLibraryRoot quick pick', () => {
+  const home = os.homedir();
+  type Item = { label: string; kind?: number; description?: string; detail?: string };
+  const deps = {
+    sharedLibraryConfig: { readRoot: async () => null, recordRoot: jest.fn(async () => {}), path: () => '/config' },
+    createLogger: () => ({ log: jest.fn(async () => {}), error: jest.fn(async () => {}) }),
+  } as never;
+
+  // Resolves showQuickPick with undefined so the loop ends, and returns what it was shown.
+  async function shown(): Promise<{ items: Item[]; options: Record<string, unknown> }> {
+    const quickPick = vscode.window.showQuickPick as jest.Mock;
+    quickPick.mockResolvedValueOnce(undefined);
+    expect(await pickLibraryRoot(deps)).toBeUndefined();
+    const [items, options] = quickPick.mock.calls[0] as [Item[], Record<string, unknown>];
+    return { items, options };
+  }
+  const separators = (items: Item[]): (string | undefined)[] => items.filter((i) => i.kind === vscode.QuickPickItemKind.Separator).map((i) => i.label);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDetectSyncFolders.mockResolvedValue([]);
+    mockDetectLibraryFolder.mockResolvedValue({ isLibrary: false, paperCount: 0 });
+  });
+
+  it('shows synced folders, this computer and the other ways under their headings when sync folders exist', async () => {
+    mockDetectSyncFolders.mockResolvedValue([{ tool: 'dropbox', path: `${home}/Dropbox` }]);
+    const { items, options } = await shown();
+    expect(items).toEqual([
+      { label: 'Synced across your computers', kind: vscode.QuickPickItemKind.Separator },
+      expect.objectContaining({ label: '$(cloud) Dropbox', description: '~/Dropbox/LabShelf' }),
+      { label: 'This computer only', kind: vscode.QuickPickItemKind.Separator },
+      expect.objectContaining({ label: '$(home) Home folder', description: '~/LabShelf' }),
+      { label: '', kind: vscode.QuickPickItemKind.Separator },
+      expect.objectContaining({ label: '$(folder-opened) Choose another folder…' }),
+      expect.objectContaining({ label: MIGRATE_LABEL, detail: MIGRATE_DETAIL }),
+      expect.objectContaining({ label: '$(question) How do I sync between computers?' }),
+    ]);
+    expect(options).toEqual({
+      title: 'LabShelf: Choose where to keep your papers',
+      placeHolder: 'Your PDFs and notes go in this folder. You can move it later.',
+      matchOnDescription: true,
+    });
+  });
+
+  it('leaves out the synced heading when there are no sync folders', async () => {
+    const { items, options } = await shown();
+    expect(separators(items)).toEqual(['This computer only', '']);
+    expect(items.map((i) => i.label)).not.toContain('Synced across your computers');
+    expect(items.filter((i) => i.label.startsWith('$(cloud)'))).toEqual([]);
+    expect(items[1]).toEqual(expect.objectContaining({ label: '$(home) Home folder', description: '~/LabShelf' }));
+    expect(options['matchOnDescription']).toBe(true);
   });
 });
 
@@ -62,12 +116,20 @@ describe('applyLibraryChoice and listSidebarLibraryChoices', () => {
     mockDetectSyncFolders.mockResolvedValue([{ tool: 'dropbox', path: `${home}/Dropbox` }]);
     const choices = await listSidebarLibraryChoices();
     expect(choices).toEqual([
-      { id: 'folder:0', label: '~/Dropbox/LabShelf', detail: 'synced by Dropbox' },
-      { id: 'folder:1', label: '~/LabShelf', detail: 'only on this computer' },
-      { id: 'browse', label: 'Choose a folder…' },
-      { id: 'migrate', label: MIGRATE_LABEL, detail: MIGRATE_DETAIL },
-      { id: 'guide', label: 'How to sync between computers…' },
+      { id: 'folder:0', label: 'Dropbox', detail: '~/Dropbox/LabShelf', group: 'Synced across your computers' },
+      { id: 'folder:1', label: 'Home folder', detail: '~/LabShelf', group: 'This computer only' },
+      { id: 'browse', label: 'Choose another folder…', group: 'Other' },
+      { id: 'migrate', label: MIGRATE_LABEL, detail: MIGRATE_DETAIL, group: 'Other' },
+      { id: 'guide', label: 'How do I sync between computers?', group: 'Other' },
     ]);
+  });
+
+  it('lists only the home folder under This computer only when nothing is detected', async () => {
+    const choices = await listSidebarLibraryChoices();
+    expect(choices.map((c) => [c.id, c.group])).toEqual([
+      ['folder:0', 'This computer only'], ['browse', 'Other'], ['migrate', 'Other'], ['guide', 'Other'],
+    ]);
+    expect(choices[0]).toEqual({ id: 'folder:0', label: 'Home folder', detail: '~/LabShelf', group: 'This computer only' });
   });
 
   it('records a folder choice and returns its Uri', async () => {

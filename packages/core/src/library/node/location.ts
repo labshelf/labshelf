@@ -75,15 +75,20 @@ export interface LibraryFolderChoice {
   label: string;
   /** Which sync tool keeps the folder, or that it stays on this computer. */
   detail: string;
+  /** Whether a sync tool keeps the folder or it stays on this computer. */
+  group: "synced" | "local";
+  /** The place in a few words: the sync tool's name, or "Home folder". */
+  name: string;
 }
 
 export function listLibraryFolders(folders: readonly SyncFolder[], home: string): LibraryFolderChoice[] {
-  const synced = folders.map((folder) => {
+  const synced = folders.map((folder): LibraryFolderChoice => {
     const target = path.join(folder.path, LIBRARY_FOLDER_NAME);
-    return { path: target, label: formatPath(target, home), detail: `synced by ${formatSyncTool(folder.tool)}` };
+    const tool = formatSyncTool(folder.tool);
+    return { path: target, label: formatPath(target, home), detail: `synced by ${tool}`, group: "synced", name: tool };
   });
   const local = path.join(home, LIBRARY_FOLDER_NAME);
-  return [...synced, { path: local, label: formatPath(local, home), detail: "only on this computer" }];
+  return [...synced, { path: local, label: formatPath(local, home), detail: "only on this computer", group: "local", name: "Home folder" }];
 }
 
 /** A folder that cannot move stays where it is and is logged; the library move has already succeeded. */

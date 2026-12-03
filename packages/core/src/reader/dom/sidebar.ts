@@ -24,6 +24,8 @@ export interface SidebarPanel {
   readonly actions?: readonly HTMLElement[];
   onShow(): void;
   onHide(): void;
+  /** Told whether the sidebar fills the reader (the paper hidden): a note's Tools are offered only then. */
+  setFilled?(filled: boolean): void;
 }
 
 const DEFAULT_WIDTH = 220;
@@ -149,6 +151,7 @@ export class Sidebar {
     this.el.style.width = `${this.width}px`;
     // A closed sidebar always shows the paper; the hidden state comes back when it reopens.
     readerRoot().classList.toggle("rd-paper-hidden", this.open && this.paperHidden);
+    for (const name of Object.keys(this.panels) as SidebarTab[]) { this.panels[name].setFilled?.(this.open && this.paperHidden); }
     this.paperButton.setAttribute("aria-label", this.paperHidden ? "Show paper" : "Hide paper");
     this.paperButton.setAttribute("aria-pressed", this.paperHidden ? "true" : "false");
     for (const [name, btn] of this.tabButtons) {

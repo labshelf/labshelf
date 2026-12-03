@@ -48,14 +48,16 @@ export type GalleryToHost =
   /** The detail page opened; the host answers with an `engine`. */
   | { type: "detail"; template: TemplateAddress }
   | { type: "use"; template: TemplateAddress }
+  /** "Install LaTeX" on the engine warning; the host installs it and answers with a fresh `engine`. */
+  | { type: "engine.install"; template: TemplateAddress }
   | PublishToHost;
 
 export type HostToGallery =
   | { type: "source"; source: TemplateSourceId; listing: SourceListing }
   /** `dataUri` is absent when the template has no thumbnail or it cannot be fetched; the card keeps its placeholder. */
   | { type: "thumbnail"; template: TemplateAddress; dataUri?: string }
-  /** `problem` names what this machine lacks to build the template; absent when it can build it. */
-  | { type: "engine"; template: TemplateAddress; problem?: string }
+  /** `problem` names what this machine lacks to build the template; absent when it can build it. `installable` offers to install LaTeX. */
+  | { type: "engine"; template: TemplateAddress; problem?: string; installable?: boolean }
   /** "Use template" finished, was cancelled or failed; a failure also arrives as an error `notice`. */
   | { type: "use.settled"; template: TemplateAddress }
   | { type: "notice"; kind: "info" | "error"; text: string }
@@ -112,6 +114,7 @@ const SHAPES: Record<GalleryToHost["type"], Record<string, FieldCheck>> = {
   "thumbnails": { templates: isKeys },
   "detail": { template: isKey },
   "use": { template: isKey },
+  "engine.install": { template: isKey },
   "publish.start": {},
   "publish.check": { project: isProject, draft: isDraft },
   "publish.signIn": {},

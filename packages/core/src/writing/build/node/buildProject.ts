@@ -53,17 +53,22 @@ export async function ensureToolchain(
   const found = await deps.tex.resolve(engine);
   if (found !== "missing") { return found; }
   await deps.logger.log("WARN", MODULE, "No TeX installation found; asking which to install", context);
+  const failed = await offerTexInstall(deps, context);
+  if (failed) { return failed; }
+  const installed = await deps.tex.resolve(engine);
+  if (installed !== "missing") { return installed; }
+  await deps.logger.log("WARN", MODULE, "TeX is still missing after the install", context);
+  return { status: "toolchain-missing", reason: "install-failed", message: "The install finished but no TeX was found" };
+}
+
+/** Asks which TeX to install and installs it; undefined once installed, else why not. */
+export async function offerTexInstall(deps: ToolchainDeps, context: Record<string, unknown>): Promise<ToolchainMissing | undefined> {
   const kind = await deps.prompt.chooseInstall();
   if (!kind) {
     await deps.logger.log("INFO", MODULE, "The user declined the TeX install", context);
     return { status: "toolchain-missing", reason: "declined" };
   }
-  const failed = await install(deps, kind, context);
-  if (failed) { return failed; }
-  const installed = await deps.tex.resolve(engine);
-  if (installed !== "missing") { return installed; }
-  await deps.logger.log("WARN", MODULE, "TeX is still missing after the install", { ...context, kind });
-  return { status: "toolchain-missing", reason: "install-failed", message: `The ${kind} install finished but no TeX was found` };
+  return install(deps, kind, context);
 }
 
 // --- Building ---

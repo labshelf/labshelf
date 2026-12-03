@@ -165,6 +165,8 @@ button { font: inherit; color: inherit; }
 /* With the paper hidden the sidebar fills the reader (over its inline width) and the divider stays at the right edge to drag it back. */
 .rd-paper-hidden #pdf-shell { display: none; }
 .rd-paper-hidden #sidebar { flex: 1; width: auto !important; }
+/* While an open note shows its Tools, the note and the Tools are two cards of their own (notes.css) and the sidebar's card gives way. */
+#sidebar:has(.rd-notes-editor-pane:not(.is-tools-off) > .qmd-note-tools-column:not([hidden])) { background: transparent; border-color: transparent; box-shadow: none; }
 /* The sidebar's header is the reader toolbar's surface and height, so the two cards' headers line up: the tabs at the start as
    pressed icon buttons, the shown tab's actions and the paper button at the end. */
 .rd-sidebar-head[hidden] { display: none; }

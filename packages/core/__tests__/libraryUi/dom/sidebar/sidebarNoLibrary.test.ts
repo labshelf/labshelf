@@ -5,9 +5,10 @@ import type { SidebarLibraryChoice } from "../../../../src/libraryUi/index";
 import { folders, papers, compact } from "./sidebarFixture";
 
 const choices: SidebarLibraryChoice[] = [
-  { id: "browse", label: "Choose a folder" },
-  { id: "default", label: "Use the default location", detail: "In your home folder" },
-  { id: "new", label: "Create a new library" },
+  { id: "sync", label: "Dropbox", detail: "~/Dropbox/LabShelf", group: "Synced across your computers" },
+  { id: "default", label: "Home folder", detail: "~/LabShelf", group: "This computer only" },
+  { id: "browse", label: "Choose another folder…", group: "Other" },
+  { id: "new", label: "Create a new library", group: "Other" },
 ];
 
 function mount(collapsed: string[] = []) {
@@ -25,21 +26,41 @@ function mount(collapsed: string[] = []) {
 const buttons = (el: ParentNode): HTMLElement[] => [...el.querySelectorAll<HTMLElement>("button[data-choice]")];
 
 describe("no-library state", () => {
-  it("draws the three headings, each body with the message and one button per choice", () => {
+  it("draws the three headings, each body with the title, the message and one button per choice", () => {
     const { slot, sidebar } = mount();
     sidebar.setNoLibrary(choices);
     expect([...slot.querySelectorAll(".tree-section-label")].map((e) => e.textContent)).toEqual(["Library", "Projects", "Spaces"]);
     for (const id of ["library", "projects", "spaces"]) {
       const body = slot.querySelector(`[data-pane="${id}"]`)!.lastElementChild!;
-      expect(body.textContent).toContain("Choose where your library lives to start.");
-      expect(buttons(body).map((b) => b.dataset["choice"])).toEqual(["browse", "default", "new"]);
-      expect(compact(buttons(body)[0]!)).toBe("Chooseafolder");
-      expect(compact(buttons(body)[1]!.querySelector(".tree-empty-detail"))).toBe("Inyourhomefolder");
-      expect(buttons(body)[0]!.querySelector(".tree-empty-detail")).toBeNull();
+      expect(body.querySelector(".tree-empty-title")!.textContent).toBe("Choose where to keep your papers");
+      expect(body.textContent).toContain("Your PDFs and notes go in this folder. You can move it later.");
+      expect(buttons(body).map((b) => b.dataset["choice"])).toEqual(["sync", "default", "browse", "new"]);
+      expect(compact(buttons(body)[0]!)).toBe("Dropbox~/Dropbox/LabShelf");
+      expect(compact(buttons(body)[0]!.querySelector(".tree-empty-detail"))).toBe("~/Dropbox/LabShelf");
+      expect(compact(buttons(body)[1]!)).toBe("Homefolder~/LabShelf");
+      expect(compact(buttons(body)[1]!.querySelector(".tree-empty-detail"))).toBe("~/LabShelf");
+      expect(buttons(body)[2]!.querySelector(".tree-empty-detail")).toBeNull();
     }
     expect(slot.querySelector('[data-tree="space-new"]')).toBeNull();
     expect(slot.querySelector('[data-tree="blank"]')).toBeNull();
     expect(slot.querySelector(".tree-group")).toBeNull();
+  });
+
+  it("draws a group heading once per change of group, before the first choice of that group", () => {
+    const { slot, sidebar } = mount();
+    sidebar.setNoLibrary(choices);
+    for (const id of ["library", "projects", "spaces"]) {
+      const actions = slot.querySelector(`[data-pane="${id}"]`)!.querySelector(".tree-empty-actions")!;
+      const drawn = [...actions.children].map((e) => (e.classList.contains("tree-empty-group") ? `# ${e.textContent}` : (e as HTMLElement).dataset["choice"]));
+      expect(drawn).toEqual(["# Synced across your computers", "sync", "# This computer only", "default", "# Other", "browse", "new"]);
+    }
+  });
+
+  it("draws no heading for choices without a group", () => {
+    const { slot, sidebar } = mount();
+    sidebar.setNoLibrary([{ id: "a", label: "A" }, { id: "b", label: "B" }]);
+    expect(slot.querySelector(".tree-empty-group")).toBeNull();
+    expect(buttons(slot)).toHaveLength(6);
   });
 
   it("calls chooseLibrary with the id and activates no row", () => {
@@ -56,23 +77,23 @@ describe("no-library state", () => {
     const { slot, sidebar, chooseLibrary } = mount();
     sidebar.setNoLibrary(choices);
     slot.querySelector<HTMLElement>(".tree-empty-detail")!.click();
-    expect(chooseLibrary).toHaveBeenCalledWith("default");
+    expect(chooseLibrary).toHaveBeenCalledWith("sync");
   });
 
   it("shows only the heading of a collapsed section until it is toggled open", () => {
     const { slot, sidebar } = mount(["projects"]);
     sidebar.setNoLibrary(choices);
     expect(buttons(slot.querySelector('[data-pane="projects"]')!)).toHaveLength(0);
-    expect(buttons(slot)).toHaveLength(6);
+    expect(buttons(slot)).toHaveLength(8);
     slot.querySelector<HTMLElement>('[data-section="projects"]')!.click();
-    expect(buttons(slot.querySelector('[data-pane="projects"]')!)).toHaveLength(3);
+    expect(buttons(slot.querySelector('[data-pane="projects"]')!)).toHaveLength(4);
   });
 
   it("wins over an open project", () => {
     const { slot, sidebar } = mount();
     sidebar.setOpenProject({ id: "p", name: "P", trees: [] } as never);
     sidebar.setNoLibrary(choices);
-    expect(buttons(slot.querySelector('[data-pane="projects"]')!)).toHaveLength(3);
+    expect(buttons(slot.querySelector('[data-pane="projects"]')!)).toHaveLength(4);
   });
 
   it("setLibrary restores the normal content", () => {
