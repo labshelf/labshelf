@@ -2,7 +2,7 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
 
-import { deriveTexLiveGuideUrl, type ILogger, type LatexToolchain, type ToolchainMissing } from "@labshelf/core";
+import { LATEX_ENGINES, deriveTexLiveGuideUrl, type ILogger, type LatexEngine, type LatexToolchain, type ToolchainMissing } from "@labshelf/core";
 import { createSharedTexProvider, ensureToolchain as ensureCoreToolchain, offerTexInstall, type ProjectBuildDeps, type ToolchainDeps as CoreToolchainDeps } from "@labshelf/core/node";
 import { runSafely } from "../../../command/index.js";
 import type { ReadyProject } from "../../projects/index.js";
@@ -24,6 +24,12 @@ export async function reportToolchainMissing(missing: ToolchainMissing): Promise
   if (choice === OPEN_GUIDE) { await vscode.env.openExternal(vscode.Uri.parse(deriveTexLiveGuideUrl(process.platform))); }
 }
 
+/** The engine Settings names for projects that name none (labshelf.writing.defaultEngine), read at each build. */
+function readDefaultEngine(): LatexEngine | undefined {
+  const value = vscode.workspace.getConfiguration("labshelf.writing").get<string>("defaultEngine");
+  return LATEX_ENGINES.find((engine) => engine === value);
+}
+
 /** The program that builds the project, asking the user on the first build; undefined when nothing is ready to run. */
 export async function ensureToolchain(deps: ToolchainDeps, project: ReadyProject): Promise<LatexToolchain | undefined> {
   const session = deps.host.current();
@@ -34,6 +40,7 @@ export async function ensureToolchain(deps: ToolchainDeps, project: ReadyProject
       logger: session.logger,
       prompt: createVscodeToolchainAsk(),
       tex: deps.tex,
+      defaultEngine: readDefaultEngine,
     });
     if ("executable" in result) { toolchain = result; } else { await reportToolchainMissing(result); }
   });
@@ -71,6 +78,7 @@ export function createProjectBuildDeps(source: ProjectBuildDepsSource): ProjectB
     projectWriter: source.projects.fs,
     prompt: createVscodeToolchainAsk(),
     tex: source.tex,
+    defaultEngine: readDefaultEngine,
     projects: { projectBuildDir: (id) => source.projects.data.projectBuildDir(id) },
     typst: source.typst,
   };

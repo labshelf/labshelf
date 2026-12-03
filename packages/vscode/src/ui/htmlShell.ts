@@ -17,6 +17,8 @@ export interface HtmlShellOptions {
   wasm?: boolean;
   /** Allow inline style attributes and elements without the nonce: a page that hosts the PDF reader, whose pdf.js layers set styles inline. Drops the style nonce, since a nonce would switch 'unsafe-inline' off. */
   inlineStyles?: boolean;
+  /** `data-*` attributes of the mount point, e.g. defaults the page reads before its first message. */
+  rootData?: Readonly<Record<string, string>>;
 }
 
 export function renderHtmlShell(options: HtmlShellOptions): string {
@@ -30,8 +32,10 @@ export function renderHtmlShell(options: HtmlShellOptions): string {
 }
 
 /** The shell document around a given Content-Security-Policy; the webview shell and the deck shell differ only in their policy. */
-export function renderShellDocument(csp: string, options: Pick<HtmlShellOptions, "nonce" | "title" | "stylesheetUrl" | "scriptUrl">): string {
+export function renderShellDocument(csp: string, options: Pick<HtmlShellOptions, "nonce" | "title" | "stylesheetUrl" | "scriptUrl" | "rootData">): string {
   const { nonce, title, stylesheetUrl, scriptUrl } = options;
+  const escape = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const data = Object.entries(options.rootData ?? {}).map(([key, value]) => ` data-${key}="${escape(value)}"`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -42,7 +46,7 @@ export function renderShellDocument(csp: string, options: Pick<HtmlShellOptions,
 <link rel="stylesheet" href="${stylesheetUrl}"/>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"${data}></div>
 <script nonce="${nonce}" type="module" src="${scriptUrl}"></script>
 </body>
 </html>`;

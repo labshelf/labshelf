@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import type { AccountPort, AccountRemoteDetails, AccountState } from "../../src/account/account.js";
-import { mountAccountView } from "../../src/account/dom/accountView.js";
+import { mountAccountSections as mountAccountView } from "../../src/account/dom/accountView.js";
 import { DETAILS, NO_INVITATIONS, stateOf, viewPort } from "./accountFixtures.js";
 
 const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });

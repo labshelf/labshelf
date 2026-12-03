@@ -1,21 +1,7 @@
 /*
- * Styles the parts of the options page that exist only in the browser: the "Saved" flag, the theme segmented control, the
- * editable lists (proxies, custom resolvers) and the log box. Requires ui/styles/tokens.css, base.css and settings.css.
+ * Styles the cards of Settings that exist only in the browser: the editable lists (proxies, custom resolvers) and the log box.
+ * Requires ui/styles/tokens.css, base.css and settings.css.
  */
-.settings-saved { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ls-desc); opacity: 0; transition: opacity var(--ls-normal); }
-.settings-saved.show { opacity: 1; }
-.settings-saved svg { width: 14px; height: 14px; color: var(--ls-green); }
-
-.settings-seg { display: inline-flex; margin-top: 6px; border-radius: var(--ls-radius); overflow: hidden; border: 1px solid var(--ls-border-soft); }
-.settings-seg button {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: none; background: none; cursor: pointer;
-  font-size: 12px; color: var(--ls-desc); transition: background var(--ls-fast), color var(--ls-fast);
-}
-.settings-seg button svg { width: 14px; height: 14px; }
-.settings-seg button + button { border-left: 1px solid var(--ls-border-soft); }
-.settings-seg button:hover { background: var(--ls-list-hover); color: var(--ls-fg); }
-.settings-seg button.on { background: var(--ls-list-inactive-bg); color: var(--ls-fg); font-weight: 600; }
-
 .settings-log {
   margin: 0; padding: 10px 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
   font: 11px/1.5 var(--ls-mono); color: var(--ls-desc); background: var(--ls-bg); border: 1px solid var(--ls-border); border-radius: var(--ls-radius);

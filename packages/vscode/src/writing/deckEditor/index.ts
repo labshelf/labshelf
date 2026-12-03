@@ -10,6 +10,7 @@ import { readDeckText } from "./presenter.js";
 import { createDeckEditorProvider, type DeckEditorProviderDeps } from "./provider.js";
 
 export type { DeckEditorProviderDeps } from "./provider.js";
+export { clearGlobalCalibration, createGlobalCalibrationStore } from "./commands.js";
 
 const DECK_EDITOR_VIEW_TYPE = "labshelf.deckEditor";
 

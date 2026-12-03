@@ -26,7 +26,6 @@ const BUNDLES = {
   "spaces/spaces": "src/spaces/webview/spacesEntry.ts",
   "projects/projects": "src/writing/webview/allProjectsEntry.ts",
   "syncGuide/syncGuide": "src/library/webview/syncGuideEntry.ts",
-  "account/account": "src/spaces/webview/accountEntry.ts",
   "settings/settings": "src/spaces/webview/settingsEntry.ts",
 };
 

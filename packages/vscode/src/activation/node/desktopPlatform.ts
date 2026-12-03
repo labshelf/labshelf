@@ -1,5 +1,6 @@
 // Builds the desktop platform: Node adapters, the Node Writing registrations, the library flows over the user's disk, the sharing host and the cell hosts.
 import * as vscode from "vscode";
+import { provideSettingsDesktop } from "../settingsPanel.js";
 
 import { registerLibraryImportCommands } from "../../command/node/libraryImportCommands.js";
 import { registerCollab } from "../../collab/node/index.js";
@@ -24,7 +25,7 @@ import { registerNativeHostCommands } from "./nativeHost/index.js";
 import * as os from "node:os";
 import * as path from "node:path";
 import { spawn } from "node:child_process";
-import { FileProjectVersionStore, Logger, createAiVisionTableReader, createProjectContent, formatError, type AiCredentialStore, type AiProvider, type EquationPort, type ICellRunner, type ILogger, type ReaderHostPorts, type RunCellPort } from "@labshelf/core";
+import { FileProjectVersionStore, Logger, createAiVisionTableReader, createProjectContent, formatError, type AiCredentialStore, type AiProvider, type EquationPort, type ICellRunner, type ILogger, type ReaderHostPorts, type RunCellPort, type SettingsTabStatus } from "@labshelf/core";
 import {
   mergeText,
   NodeLibraryFileSystem,
@@ -167,6 +168,7 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
     registerPlatformCommands: (extensionContext, controller, projects, spaces) => {
       extensionContext.subscriptions.push(vscode.commands.registerCommand("labshelf.moveLibrary", () => runMoveLibraryCommand(controller)));
       extensionContext.subscriptions.push(vscode.commands.registerCommand("labshelf.setAiApiKey", () => ai.addKey()));
+      provideSettingsDesktop({ status: describeTool });
       registerNativeHostCommands(extensionContext, adapters);
       // Importing a library reads Zotero's database and the person's folders and zips from disk, so only the desktop host has it.
       registerLibraryImportCommands(extensionContext, () => controller.require());
@@ -210,6 +212,19 @@ function locateCellTool(language: "python" | "mathematica" | "r"): Promise<strin
     : language === "mathematica" ? ["wolframscript", "wolframscriptPath"] as const : ["Rscript", "rscriptPath"] as const;
   const override = vscode.workspace.getConfiguration("labshelf.cells").get<string>(setting)?.trim();
   return locateTool(tool, override ? { override } : {});
+}
+
+const CELL_TOOLS: Readonly<Record<string, "python" | "mathematica" | "r">> = { "cells.pythonPath": "python", "cells.rscriptPath": "r", "cells.wolframscriptPath": "mathematica" };
+
+/** Where the program of a path setting is, in words, for Settings: a cell language's tool, or the Python of pix2tex when one is set. */
+async function describeTool(id: string): Promise<SettingsTabStatus | undefined> {
+  const override = vscode.workspace.getConfiguration().get<string>(`labshelf.${id}`)?.trim() ?? "";
+  const language = CELL_TOOLS[id];
+  const found = language ? await locateCellTool(language) : override ? await locateTool("python", { override, env: {} }) : undefined;
+  if (override !== "" && found !== override) return { text: `Nothing found at ${override}${found ? `; ${found} is used instead` : ""}`, tone: "error" };
+  if (found) return { text: override ? `Found ${found}` : `Found ${found} automatically`, tone: "ok" };
+  if (!language) return { text: "Uses LabShelf's own pix2tex, installed when first needed, or a Python on PATH that has it", tone: "idle" };
+  return { text: language === "python" ? "No Python found; LabShelf offers to install its own when a cell first runs" : "Not found on this computer", tone: "idle" };
 }
 
 /**

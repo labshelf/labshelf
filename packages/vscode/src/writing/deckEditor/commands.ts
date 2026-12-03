@@ -50,6 +50,11 @@ export function createGlobalCalibrationStore(memento: vscode.Memento): Calibrati
   };
 }
 
+/** Forgets the device's poster calibration (Settings, Advanced); the ruler reads Not calibrated until the next one. */
+export async function clearGlobalCalibration(memento: vscode.Memento): Promise<void> {
+  await memento.update(CALIBRATION_KEY, undefined);
+}
+
 /** <extension>/dist/newDeck, for localResourceRoots. */
 function newDeckBundleDirectory(extensionUri: vscode.Uri): vscode.Uri {
   return vscode.Uri.joinPath(extensionUri, "dist", "newDeck");

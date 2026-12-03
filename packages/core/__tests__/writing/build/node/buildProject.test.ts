@@ -78,6 +78,14 @@ describe("ensureToolchain", () => {
     expect(fixture.prompt.calls).toEqual([]);
   });
 
+  it("uses the Settings default engine for a project without one, and the project's own engine over it", async () => {
+    const fixture = await buildFixture();
+    const deps = { ...fixture.deps, defaultEngine: () => "xelatex" as const };
+    expect(await ensureToolchain(fixture.project(), deps)).toMatchObject({ engine: "xelatex" });
+    expect(await ensureToolchain(fixture.project({ engine: "lualatex" }), deps)).toMatchObject({ engine: "lualatex" });
+    expect(fixture.tex.calls).toEqual(["resolve:xelatex", "resolve:lualatex"]);
+  });
+
   it("returns declined when TeX is missing and the user declines the install", async () => {
     const fixture = await buildFixture({ installed: false });
     expect(await ensureToolchain(fixture.project({ engine: "xelatex" }), fixture.deps)).toEqual({ status: "toolchain-missing", reason: "declined" });
