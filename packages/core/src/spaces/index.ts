@@ -28,7 +28,7 @@ export { SPACE_TABS, isSpaceQmdPath, parseSpacesMessage } from "./spacesProtocol
 export { parseDateDraft, parseTermDraft } from "./parseSpaceDrafts.js";
 export type { SpaceMutation } from "./spaceMutationParse.js";
 export type {
-  HomeAction, HostToSpaces, PaperPickItem, SpacePapersDownload, SpaceQmdAction, SpaceShareView, SpacesEndpoint, SpacesToHost, SpacesTransport, SpaceTab,
+  HomeAction, HostToSpaces, PaperPickItem, SpacePapersDownload, SpaceQmdAction, SpaceShareOutcome, SpaceShareView, SpacesEndpoint, SpacesToHost, SpacesTransport, SpaceTab,
 } from "./spacesProtocol.js";
 export type { SpacePeer, SpaceProjectChat, SpacesHostPort } from "./spacesHostPort.js";
 export { serveSpaces } from "./serveSpaces.js";

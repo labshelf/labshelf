@@ -18,7 +18,7 @@ export { importSharedPapers, importShareLink } from "./shareImport.js";
 export type { ImportSharedPapersOptions, SharedImportOutcome, ImportShareLinkOptions, ImportShareLinkResult } from "./shareImport.js";
 export {
   listPapersInFolder, listShareableFolders, createSharePaperInputs, createShareLink,
-  describeCopiedShareLink, OPEN_SHARE_FAILURE, describeRefusedShareLink, describeRevokeShareOutcome, describeRevokeShareNotice, SHARE_STAGE_TEXT, SHARE_WITH_ANNOTATIONS, SHARE_WITHOUT_ANNOTATIONS,
+  describeCopiedShareLink, OPEN_SHARE_FAILURE, describeRefusedShareLink, describeRevokeShareOutcome, describeRevokeShareNotice, SHARE_STAGE_TEXT,
   describeShareFailure, describeSharedImport, describeShareRightsNotice,
 } from "./folderShare.js";
 export type { FolderShareSources, ShareableFolder, CreateShareLinkOptions, ShareFolderStage, ShareNoticeText } from "./folderShare.js";

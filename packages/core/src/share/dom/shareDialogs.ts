@@ -1,9 +1,9 @@
 // Shows the share-link dialogs: share a folder, import a link, manage the links made, and the shared failure reporter.
-import { askInputBox, openProgressDialog, pickQuickEntry, showDialog, showToast } from "../../ui/dom/index.js";
+import { askInputBox, openProgressDialog, openSharePanel, pickQuickEntry, showDialog, showToast } from "../../ui/dom/index.js";
 import type { ShareHost, ShareLinkImportResult, ShareLinkView, ShareProgress } from "../index.js";
 import { parseShareLink } from "../shareLink.js";
 import {
-  SHARE_STAGE_TEXT, SHARE_WITHOUT_ANNOTATIONS, SHARE_WITH_ANNOTATIONS,
+  SHARE_STAGE_TEXT,
   describeCopiedShareLink, describeRefusedShareLink, describeRevokeShareNotice, describeRevokeShareOutcome,
   describeShareFailure, describeShareRightsNotice,
 } from "../folderShare.js";
@@ -22,55 +22,33 @@ export async function reportFailure(action: string, run: () => Promise<void>): P
   }
 }
 
-// Share a folder: rights notice, progress, then the link.
+// Share a folder: the share dialog makes the link, with or without the annotations, and shows it to copy.
 
 export function runShareFolderDialog(host: ShareHost, path: string): Promise<void> {
   return reportFailure("share the folder", async () => {
     const folder = await host.shareableFolder(path);
     if (!folder) { showToast("This folder holds no papers to share.", "info"); return; }
     const notice = describeShareRightsNotice(folder);
-    const choice = await showDialog({
-      title: notice.message,
-      message: notice.detail,
-      buttons: [
-        { id: "without", label: SHARE_WITHOUT_ANNOTATIONS },
-        { id: "with", label: SHARE_WITH_ANNOTATIONS, primary: true },
-      ],
+    await openSharePanel({
+      title: `Share "${folder.label}"`,
+      link: {
+        heading: "Share link",
+        offText: `${folder.count} ${folder.count === 1 ? "paper" : "papers"}, read-only. ${notice.message}`,
+        turnOnLabel: "Create link",
+        busyText: `Sharing "${folder.label}"…`,
+        option: { label: "Include my annotations", checked: true },
+        hint: `${notice.detail} Manage Shared Links lists and revokes the links you made.`,
+        turnOn: async (_signal, withAnnotations, progress) => {
+          const result = await host.shareFolder(path, withAnnotations, (p: ShareProgress) => {
+            if ("stage" in p) progress(`Sharing "${folder.label}": ${SHARE_STAGE_TEXT[p.stage]}`);
+          });
+          return result.kind === "shared" ? { link: result.link } : { notice: { tone: "warning", text: "Share links live on your Cloudflare relay. Connect Cloudflare to share a folder." } };
+        },
+        copy: (link) => host.copyText(link),
+      },
+      footerAction: { label: "Manage shared links…", run: () => void runManageShareLinksDialog(host) },
     });
-    if (!choice) return;
-    const progress = openProgressDialog({ title: `Sharing "${folder.label}"`, message: `Sharing "${folder.label}"…` });
-    let result;
-    try {
-      result = await host.shareFolder(path, choice === "with", (p: ShareProgress) => {
-        if ("stage" in p) progress.update(`Sharing "${folder.label}": ${SHARE_STAGE_TEXT[p.stage]}`);
-      });
-    } finally {
-      progress.close();
-    }
-    if (result.kind === "noRelay") {
-      await showNoticeDialog("Connect Cloudflare to share", "Share links live on your Cloudflare relay. Connect Cloudflare to share a folder.");
-      return;
-    }
-    await showLink(host, folder.label, result.link);
   });
-}
-
-async function showLink(host: ShareHost, label: string, link: string): Promise<void> {
-  const copied = await host.copyText(link);
-  const choice = await showDialog({
-    title: copied ? `Copied the link to "${label}"` : `The link to "${label}" is ready`,
-    message: `${copied ? "" : `${link}\n\n`}Anyone who has it can open these papers, until you revoke it in Manage Shared Links.`,
-    severity: "info",
-    buttons: [
-      ...(copied ? [] : [{ id: "copy" as const, label: "Copy Link" }]),
-      { id: "open" as const, label: "Open Link", primary: true },
-    ],
-  });
-  if (choice === "open") await host.openLink(link);
-  else if (choice === "copy") {
-    const again = await host.copyText(link);
-    showToast(again ? describeCopiedShareLink(label) : "The clipboard refused the copy; select the link and copy it.", again ? "ok" : "error");
-  }
 }
 
 // Import a link: asks for the link, shows progress, then offers the new folder.

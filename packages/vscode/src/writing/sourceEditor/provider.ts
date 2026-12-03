@@ -5,6 +5,7 @@ import {
   createNonce, createProjectNotesStore, isConsultOutbound, parseSourceEditorOutbound,
   type Annotation, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type SourceAuthority, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
+import { sharingWebviews } from "../../share/index.js";
 import type { EditorPrefsHost } from "./editorPrefsHost.js";
 import type { SourceFileComments, SourceFileSuggestions } from "../../collab/index.js";
 import { hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from "../../ui/index.js";
@@ -191,6 +192,8 @@ function createPanelBridges(deps: SourceEditorProviderDeps, document: vscode.Tex
     notes: { ...(project ? deps.noteSource(project) : NO_NOTES), read: (paperId) => deps.paperNotes.read(paperId) },
     projectNotes: project ? { store: createProjectNotesStore(createProjectNoteFiles(deps.projects), deps.logger), projectId: project.settings.id } : undefined,
     openNotes: deps.openNotes, ...(deps.highlightsOf && { highlightsOf: deps.highlightsOf }), ...(deps.openPaper && { openPaper: deps.openPaper }), dictionaries: deps.dictionaries, editorPrefs: deps.editorPrefs, logger: deps.logger,
+    // Share opens the project's dialog over this editor (attached to the sharing webviews below) rather than in the side bar.
+    shareProject: project ? () => sharingWebviews.openIn(webview, { kind: "shareProject", projectId: project.folder }) : undefined,
   });
 }
 
@@ -444,7 +447,7 @@ export function createSourceEditorProvider(deps: SourceEditorProviderDeps): vsco
         consult: openConsult(deps, project, page.post, autosave),
         inline: article ? openInlinePane(deps, panel, document, article) : undefined,
       };
-      const subscriptions = listenToPanel(deps, panel, session, createSourceView(document, page, cursor));
+      const subscriptions = [...listenToPanel(deps, panel, session, createSourceView(document, page, cursor)), sharingWebviews.attach(panel.webview)];
       // A saved or rewritten code file redraws the marks of the listings copied from it.
       subscriptions.push(codeChanges.subscribe(() => page.post({ type: "codeChanged" })));
       // A linked source file, a copy or the outputs file changed: the page resolves its output references again.

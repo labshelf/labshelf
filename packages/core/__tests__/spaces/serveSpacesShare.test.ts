@@ -32,41 +32,52 @@ async function setup(overrides: Partial<SpacesHostPort> = {}) {
 }
 
 describe("serveSpaces sharing", () => {
-  it("routes shareSpace, leaveSpace and downloadSpacePapers to the host", async () => {
-    const shareSpace = jest.fn(async () => undefined);
+  it("routes leaveSpace and downloadSpacePapers to the host, and answers shareSpace with the host's outcome", async () => {
+    const shareSpace = jest.fn(async () => ({ kind: "shared" as const, invite: "labshelf://join#s" }));
     const leaveSpace = jest.fn(async () => undefined);
     const downloadSpacePapers = jest.fn(async () => undefined);
     const { ui, posted } = await setup({ shareSpace, leaveSpace, downloadSpacePapers });
-    ui.post({ type: "shareSpace", id: "thesis" });
+    ui.post({ type: "shareSpace", id: "thesis", requestId: "r1" });
     ui.post({ type: "leaveSpace", id: "thesis" });
     ui.post({ type: "downloadSpacePapers", id: "thesis", what: { kind: "folder", folderId: "f1" } });
     await settle();
-    expect(shareSpace).toHaveBeenCalledWith("thesis");
+    expect(shareSpace).toHaveBeenCalledWith("thesis", expect.any(AbortSignal));
+    expect(posted).toContainEqual({ type: "spaceShareResult", requestId: "r1", result: { kind: "shared", invite: "labshelf://join#s" } });
     expect(leaveSpace).toHaveBeenCalledWith("thesis");
     expect(downloadSpacePapers).toHaveBeenCalledWith("thesis", { kind: "folder", folderId: "f1" });
     expect(posted.filter((m) => m.type === "error")).toEqual([]);
   });
 
-  it("posts an error with the action label when the host lacks the method", async () => {
+  it("answers a failed shareSpace when the host lacks the method, and posts an error for the other actions", async () => {
     const { ui, posted } = await setup();
-    ui.post({ type: "shareSpace", id: "thesis" });
+    ui.post({ type: "shareSpace", id: "thesis", requestId: "r1" });
     ui.post({ type: "leaveSpace", id: "thesis" });
     ui.post({ type: "downloadSpacePapers", id: "thesis", what: { kind: "space" } });
     await settle();
+    expect(posted).toContainEqual({ type: "spaceShareResult", requestId: "r1", result: { kind: "failed", message: "Sharing is not available here." } });
     expect(posted.filter((m) => m.type === "error").map((m) => (m as { action: string }).action))
-      .toEqual(["Share Space", "Stop sharing Space", "Download papers"]);
+      .toEqual(["Stop sharing Space", "Download papers"]);
   });
 
-  it("posts an error when the host method fails", async () => {
+  it("answers the failure's message when the host's share fails", async () => {
     const { ui, posted } = await setup({ shareSpace: async () => { throw new Error("no account"); } });
-    ui.post({ type: "shareSpace", id: "thesis" });
+    ui.post({ type: "shareSpace", id: "thesis", requestId: "r1" });
     await settle();
-    expect(posted).toContainEqual({ type: "error", action: "Share Space", message: "Share Space failed: no account" });
+    expect(posted).toContainEqual({ type: "spaceShareResult", requestId: "r1", result: { kind: "failed", message: "no account" } });
+  });
+
+  it("aborts the host's share when the page cancels it", async () => {
+    let signal!: AbortSignal;
+    const { ui } = await setup({ shareSpace: (_id: string, s: AbortSignal) => { signal = s; return new Promise(() => {}); } });
+    ui.post({ type: "shareSpace", id: "thesis", requestId: "r1" });
+    await settle();
+    ui.post({ type: "cancelShareSpace", requestId: "r1" });
+    expect(signal.aborted).toBe(true);
   });
 
   it("includes the share state and what the host can do in the Space view", async () => {
     const share: SpaceShareView = { shared: true, connected: false, problem: "Relay unreachable" };
-    const { ui, spaces } = await setup({ shareSpace: async () => undefined, downloadSpacePapers: async () => undefined, spaceShareState: () => share });
+    const { ui, spaces } = await setup({ shareSpace: async () => ({ kind: "noRelay" as const }), downloadSpacePapers: async () => undefined, spaceShareState: () => share });
     ui.post({ type: "ready", view: "space", id: "thesis" });
     await settle();
     expect(spaces()[0]).toMatchObject({ canShare: true, canDownload: true, share });
