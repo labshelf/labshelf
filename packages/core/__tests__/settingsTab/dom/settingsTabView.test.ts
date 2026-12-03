@@ -74,7 +74,7 @@ describe("Settings view", () => {
     zoom.dispatchEvent(new Event("change"));
     const chips = [...root.querySelectorAll<HTMLButtonElement>(".st-chip")];
     chips.find((chip) => chip.textContent === "Venue")?.click();
-    (root.querySelector('[data-setting="library.columns"] .st-reset') as HTMLButtonElement).click();
+    (root.querySelector('[data-setting="library.columns"] .setting-reset') as HTMLButtonElement).click();
     expect(port.calls).toEqual([
       ["set", "reader.vimKeys", true],
       ["set", "reader.defaultZoom", "auto"],
@@ -98,7 +98,7 @@ describe("Settings view", () => {
     const row = root.querySelector('[data-setting="reader.hoverDelayMs"]') as HTMLElement;
     expect(row.classList.contains("is-off")).toBe(true);
     expect(control<HTMLInputElement>(root, "reader.hoverDelayMs").disabled).toBe(true);
-    expect(row.querySelector<HTMLElement>(".st-off-hint")?.hidden).toBe(false);
+    expect(row.querySelector<HTMLElement>(".setting-off-hint")?.hidden).toBe(false);
     port.emit({ ...STATE, values: { ...STATE.values, "reader.hoverPreviews": { value: true, isDefault: true } } });
     expect(row.classList.contains("is-off")).toBe(false);
     expect(control<HTMLInputElement>(root, "reader.hoverDelayMs").disabled).toBe(false);
