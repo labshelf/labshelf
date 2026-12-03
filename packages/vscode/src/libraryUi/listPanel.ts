@@ -116,7 +116,19 @@ export async function listPanelHtml(webview: vscode.Webview, extensionUri: vscod
     stylesheetUrl: webview.asWebviewUri(vscode.Uri.joinPath(dir, `${bundle}.css`)).toString(),
     scriptUrl: webview.asWebviewUri(script).toString(),
     images: 'qmd',
+    ...(bundle === 'library' ? { rootData: { 'library-defaults': JSON.stringify(readLibraryListDefaults()) } } : {}),
   });
+}
+
+/** The sort and columns a library list starts with until the user changes them in it (Settings, Library). */
+function readLibraryListDefaults(): { sortKey?: string; sortDir?: 1 | -1; columns?: string[] } {
+  const config = vscode.workspace.getConfiguration('labshelf.library');
+  const columns = config.get<string[]>('columns');
+  return {
+    sortKey: config.get<string>('defaultSort') ?? 'title',
+    sortDir: config.get<string>('sortDirection') === 'desc' ? -1 : 1,
+    ...(Array.isArray(columns) ? { columns } : {}),
+  };
 }
 
 async function resolveShownFolder(wanted: LibraryNode | undefined, root: string, pathOps: PathOps): Promise<LibraryNode> {

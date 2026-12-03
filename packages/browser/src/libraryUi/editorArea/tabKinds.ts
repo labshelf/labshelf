@@ -1,10 +1,11 @@
 // Declares what a browser tab body gets and exports, and registers each kind's body next to its core spec.
-import { TAB_KIND_SPECS, createAccountSource, noteFilesPortFor, posixPathOps } from "@labshelf/core";
+import { TAB_KIND_SPECS, createAccountSource, noteFilesPortFor, posixPathOps, type SettingsCategoryId } from "@labshelf/core";
 import { createBrowserNoteFileIo } from "../../storage";
 import type { AccountRemote, ProjectNotesStore, ILogger, QmdViewStatePort, LibraryFileSystem, SelectionHub, ShareHost, TabKindName, TabKindSpec, TabParams } from "@labshelf/core";
 import { renderElement, type EditorTabBody } from "@labshelf/core/dom";
 import { createReaderUrl } from "../reader";
-import { bx } from "../../platform";
+import { StorageRingLogSink } from "../../platform";
+import { attachSettingsFocus } from "./settingsFocus";
 import type { CommentThreads, PageShare, ProjectSuggestions } from "../../collab";
 import type { HelperProject } from "@labshelf/core/helper";
 import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
@@ -139,41 +140,52 @@ const loadPaper = async (): Promise<TabModule> => ({
   },
 });
 
-/** Shows the Settings tab: the extension's options page in a frame, so it keeps its own autosave and sections. */
-const loadSettings = async (): Promise<TabModule> => ({
-  mountTab: (host) => {
-    const frame = renderElement("iframe", { class: "ls-workspace-fill ls-settings-frame", src: bx.runtime.getURL("options/index.html"), title: "Settings" });
-    host.append(frame);
-    return { dispose: () => frame.remove() };
-  },
-});
+type CoreDom = typeof import("@labshelf/core/dom");
+type Collab = typeof import("../../collab");
 
-/** Shows the Account tab: the shared Account view over the display name shared projects use, the page's Cloudflare relay and invitations switch; the body loads on first open. */
-async function loadAccount(): Promise<TabModule> {
-  const [{ mountAccountView }, { followMemberName, readMemberName, writeMemberName }] = await Promise.all([
-    import("@labshelf/core/dom"), import("../../collab"),
-  ]);
-  return {
-    mountTab: (host, _params, ctx) => {
-      const { relay, logger } = ctx;
-      const source = createAccountSource({
-        readUserName: async () => (await readMemberName()) ?? "",
-        writeUserName: writeMemberName,
-        cloudflare: () => relay,
-        remoteAccess: () => ctx.remote?.(),
-        invitations: () => ctx.sharing.offers().projects
-          ? { enabled: () => ctx.sharing.invitationsEnabled(), set: (on) => ctx.sharing.setInvitationsEnabled(on) }
-          : undefined,
-        logger,
-      });
-      const body = host.appendChild(renderElement("div", { class: "ls-workspace-fill" }));
-      const view = mountAccountView(body, source);
-      // The options page edits the same name; the tab follows it.
-      const stopName = followMemberName(() => { void source.refresh(); }, logger);
-      // The switch shows once the page offers project sharing.
-      const stopOffers = ctx.sharing.onOffersChange(() => { void source.refresh(); });
-      return { dispose: () => { stopName(); stopOffers(); view.dispose(); body.remove(); } };
-    },
+/** The Account sections over the page's relay, remote access and invitations, following the name other pages edit and the page's sharing offers. */
+function mountAccount(container: HTMLElement, ctx: TabContext, dom: CoreDom, collab: Collab): { dispose(): void } {
+  const { relay, logger } = ctx;
+  const source = createAccountSource({
+    readUserName: async () => (await collab.readMemberName()) ?? "",
+    writeUserName: collab.writeMemberName,
+    cloudflare: () => relay,
+    remoteAccess: () => ctx.remote?.(),
+    invitations: () => ctx.sharing.offers().projects
+      ? { enabled: () => ctx.sharing.invitationsEnabled(), set: (on) => ctx.sharing.setInvitationsEnabled(on) }
+      : undefined,
+    logger,
+  });
+  const view = dom.mountAccountSections(container, source);
+  const stopName = collab.followMemberName(() => { void source.refresh(); }, logger);
+  // The invitations switch shows once the page offers project sharing.
+  const stopOffers = ctx.sharing.onOffersChange(() => { void source.refresh(); });
+  return { dispose: () => { stopName(); stopOffers(); view.dispose(); } };
+}
+
+/**
+ * Shows Settings, on `category` when given (an Account tab of an older session opens on Account): the shared view over the browser's storage,
+ * with the Account category over the page's relay; the body loads on first open.
+ */
+function loadSettings(category?: SettingsCategoryId): () => Promise<TabModule> {
+  return async () => {
+    const [dom, { OPTIONS_PANEL_IDS, createBrowserSettingsPort, createOptionsPanels }, collab] = await Promise.all([
+      import("@labshelf/core/dom"), import("../../options"), import("../../collab"),
+    ]);
+    return {
+      mountTab: (host, _params, ctx) => {
+        const port = createBrowserSettingsPort({ logger: ctx.logger, panels: [...OPTIONS_PANEL_IDS, "account"] });
+        const body = host.appendChild(renderElement("div", { class: "ls-workspace-fill ls-settings-tab" }));
+        const panels = {
+          ...createOptionsPanels({ logger: ctx.logger, ring: new StorageRingLogSink(), saveSettings: port.saveSettings }),
+          account: (container: HTMLElement) => mountAccount(container, ctx, dom, collab),
+        };
+        if (category) port.focus(category);
+        const detach = attachSettingsFocus(port);
+        const view = dom.mountSettingsTabView(body, port, { panels });
+        return { dispose: () => { detach(); view.dispose(); port.dispose(); body.remove(); } };
+      },
+    };
   };
 }
 
@@ -199,6 +211,7 @@ export const TAB_KINDS: Record<TabKindName, TabKind> = {
     title: (p) => { const title = paperTabName(p["paperId"] ?? ""); return title ? `Notes: ${title}` : TAB_KIND_SPECS["paper-notes"].title(p); },
   },
   deck: define("deck", () => import("./deckTab.js")),
-  account: define("account", loadAccount),
-  settings: define("settings", loadSettings),
+  // Account is a category of Settings; an Account tab restored from an older session opens Settings on it.
+  account: define("account", loadSettings("account")),
+  settings: define("settings", loadSettings()),
 };

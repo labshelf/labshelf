@@ -1,13 +1,10 @@
-// Opens the Account tab (labshelf.account): the core Account view in one webview panel, answered from the desktop's relay and a device-local user name.
+// The Account category of Settings: its source over the desktop's relay and a device-local user name, and labshelf.account, which opens Settings on it.
 import * as vscode from "vscode";
-import {
-  createAccountSource, createNonce, serveAccount, type AccountCloudflare, type AccountInvitations, type AccountRemote, type AccountToHost, type HostToAccount, type ILogger,
-} from "@labshelf/core";
-import { createTabIcon, hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from "../ui/index.js";
+import { createAccountSource, type AccountCloudflare, type AccountInvitations, type AccountRemote, type AccountSource, type ILogger } from "@labshelf/core";
 
 const ACCOUNT_COMMAND = "labshelf.account";
 
-// The one user name of this VS Code: the Account tab saves it here and shares, presence, comments, suggestions and discussions read it.
+// The one user name of this VS Code: Settings, Account saves it here and shares, presence, comments, suggestions and discussions read it.
 const USER_NAME_KEY = "labshelf.account.userName";
 
 /** The saved user name over global state; a blank one counts as unset and `fallback` (the OS user name) answers instead. */
@@ -27,7 +24,7 @@ export function createUserNameStore(state: vscode.Memento, fallback: () => strin
   };
 }
 
-/** What only the desktop gives the Account tab: its Cloudflare relay and the name its shares use until one is saved. */
+/** What only the desktop gives the Account category: its Cloudflare relay and the name its shares use until one is saved. */
 export interface AccountDesktop {
   cloudflare: AccountCloudflare;
   defaultUserName: string;
@@ -37,43 +34,18 @@ export interface AccountDesktop {
   invitations?: (() => AccountInvitations | undefined) | undefined;
 }
 
-// Set where the platform registers the relay (the desktop); elsewhere the tab shows Connect disabled and an empty name.
+// Set where the platform registers the relay (the desktop); elsewhere Account shows Connect disabled and an empty name.
 let desktop: AccountDesktop | undefined;
 
-/** Lets the Account tab connect and disconnect Cloudflare; pass undefined to take it away. */
+/** Lets Account connect and disconnect Cloudflare; pass undefined to take it away. */
 export function provideAccountDesktop(next: AccountDesktop | undefined): void {
   desktop = next;
 }
 
-const accountBundleDirectory = (extensionUri: vscode.Uri): vscode.Uri => vscode.Uri.joinPath(extensionUri, "dist", "account");
-
-async function accountHtml(webview: vscode.Webview, extensionUri: vscode.Uri): Promise<string> {
-  const dir = accountBundleDirectory(extensionUri);
-  const script = vscode.Uri.joinPath(dir, "account.js");
-  if (!(await hasBundleFile(script))) {
-    return renderBundleMissingHtml({ title: "Account", heading: "Account bundle not built", file: "dist/account/account.js", reopen: "Account" });
-  }
-  return renderHtmlShell({
-    nonce: createNonce(),
-    cspSource: webview.cspSource,
-    title: "Account",
-    stylesheetUrl: webview.asWebviewUri(vscode.Uri.joinPath(dir, "account.css")).toString(),
-    scriptUrl: webview.asWebviewUri(script).toString(),
-  });
-}
-
-let current: vscode.WebviewPanel | undefined;
-
-async function openAccount(context: vscode.ExtensionContext, logger: ILogger | undefined): Promise<void> {
-  if (current) { current.reveal(); return; }
-  const { extensionUri, globalState } = context;
-  const panel = vscode.window.createWebviewPanel("labshelfAccount", "Account", vscode.ViewColumn.Active, {
-    enableScripts: true, localResourceRoots: [accountBundleDirectory(extensionUri), webviewChunksDir(extensionUri)],
-  });
-  current = panel;
-  panel.iconPath = createTabIcon(extensionUri);
-  const names = createUserNameStore(globalState, () => desktop?.defaultUserName ?? "");
-  const source = createAccountSource({
+/** The Account source the Settings tab's Account category reads: the saved user name, and the desktop's relay, remote access and invitations. */
+export function createVscodeAccountSource(context: vscode.ExtensionContext, logger: ILogger | undefined): AccountSource {
+  const names = createUserNameStore(context.globalState, () => desktop?.defaultUserName ?? "");
+  return createAccountSource({
     readUserName: async () => names.read(),
     writeUserName: (name) => names.write(name),
     cloudflare: () => desktop?.cloudflare,
@@ -81,20 +53,9 @@ async function openAccount(context: vscode.ExtensionContext, logger: ILogger | u
     invitations: () => desktop?.invitations?.(),
     ...(logger ? { logger } : {}),
   });
-  const handlers = new Set<(message: AccountToHost) => void>();
-  const stop = serveAccount({
-    post: (message: HostToAccount) => { void panel.webview.postMessage(message); },
-    subscribe: (handler) => { handlers.add(handler); return () => { handlers.delete(handler); }; },
-  }, source);
-  const subscriptions = [
-    panel.webview.onDidReceiveMessage((raw: AccountToHost) => handlers.forEach((handler) => handler(raw))),
-    // A connect or disconnect run from the command palette shows once the tab is visible again.
-    panel.onDidChangeViewState(() => { if (panel.visible) void source.refresh(); }),
-  ];
-  panel.onDidDispose(() => { current = undefined; stop(); subscriptions.forEach((s) => s.dispose()); });
-  panel.webview.html = await accountHtml(panel.webview, extensionUri);
 }
 
-export function registerAccountCommand(context: vscode.ExtensionContext, getLogger: () => ILogger | undefined): void {
-  context.subscriptions.push(vscode.commands.registerCommand(ACCOUNT_COMMAND, () => openAccount(context, getLogger())));
+/** labshelf.account opens Settings on its Account category. */
+export function registerAccountCommand(context: vscode.ExtensionContext): void {
+  context.subscriptions.push(vscode.commands.registerCommand(ACCOUNT_COMMAND, () => vscode.commands.executeCommand("labshelf.settings", "account")));
 }
