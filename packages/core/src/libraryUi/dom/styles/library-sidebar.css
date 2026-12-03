@@ -53,8 +53,8 @@
 }
 .tree:hover .tree-row::before, .tree:hover .tree-add-row::before { opacity: 1; }
 .tree-row:hover { background: var(--ls-list-hover); }
+/* The current row marks where the list is, not a selection, so it keeps the muted pill even while the tree has focus. */
 .tree-row.current { background: var(--ls-list-inactive-bg); }
-.tree:focus .tree-row.current { background: var(--ls-list-active-bg); color: var(--ls-list-active-fg); }
 .tree-row.focused { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
 .tree-row.drop-target { background: var(--ls-list-drop-bg) !important; outline: 1px dashed var(--ls-focus); outline-offset: -1px; }
 .tree-row[aria-selected="true"] .tree-label { font-weight: 600; }
@@ -87,7 +87,6 @@
 .tree-row[data-path] .tree-count, .tree-row[data-tag] .tree-count, .tree-row[data-project-folder] .tree-count { visibility: hidden; }
 .tree-row[data-path]:hover .tree-count, .tree-row[data-tag]:hover .tree-count, .tree-row[data-project-folder]:hover .tree-count { visibility: visible; }
 .tree-hash { color: var(--ls-link); }
-.tree:focus .tree-row.current .tree-count { color: inherit; opacity: .8; }
 .tree-empty { padding: var(--ls-space-3) var(--ls-space-4); font-size: var(--ls-text-md); line-height: 1.5; color: var(--ls-desc); }
 
 .tree-empty-actions { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-3); margin-top: var(--ls-space-4); }
