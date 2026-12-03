@@ -25,3 +25,4 @@ export * from "../share/node/index.js";
 export * from "../files/node/index.js";
 export * from "../remoteLibrary/node/index.js";
 export * from "../paperObjects/node/index.js";
+export * from "../migration/node/index.js";
