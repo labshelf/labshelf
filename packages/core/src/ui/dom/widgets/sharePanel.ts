@@ -1,6 +1,6 @@
-// Draws the share dialog every shared thing uses (a project, a folder of papers, a Space): a title with a close button,
-// an optional invite by email, the link with Copy once it is on (or the button that turns it on), a notice line and a footer.
-import { renderIcon } from "../../icons/index.js";
+// Draws the share dialog every shared thing uses (a project, a folder of papers, a Space): a head with the title and a close button,
+// an optional invite by email, the access card (who can open the link, with Turn on or Copy link and the link itself), a footnote and a footer.
+import { renderIcon, type IconName } from "../../icons/index.js";
 import { mountCombobox, type Combobox, type ComboboxSuggestion } from "../combobox.js";
 import { renderElement } from "../dom.js";
 import { mountOverlay } from "./dialog.js";
@@ -15,6 +15,9 @@ export interface SharePanelNotice {
 /** What turning the link on gave: the link, or a notice that says why there is none. */
 export type ShareLinkOutcome = { link: string } | { notice: SharePanelNotice };
 
+/** A line of the access card: who can open the link, then what they can do. */
+interface ShareAccessText { title: string; detail: string }
+
 export interface SharePanelOptions {
   /** The dialog's heading, such as `Share "Thesis"`. */
   title: string;
@@ -24,17 +27,16 @@ export interface SharePanelOptions {
     suggestions(): Promise<ComboboxSuggestion[]>;
     /** Sends one invitation and says how it went; a rejection shows as an error under the field. */
     send(email: string): Promise<SharePanelNotice>;
-    hint: string;
   };
   link: {
     /** The link when it is on already. */
     current?: string;
     /** Turn the link on as the panel opens, as for a share whose link has to be read from the host. */
     startOn?: boolean;
-    /** The section's name, such as "Invite link". */
+    /** The section's name, such as "General access". */
     heading: string;
-    /** What the section says while the link is off, before the button. */
-    offText: string;
+    off: ShareAccessText;
+    on: ShareAccessText;
     turnOnLabel: string;
     /** Shown while turning on, until a progress text replaces it. */
     busyText: string;
@@ -44,9 +46,11 @@ export interface SharePanelOptions {
     turnOn(signal: AbortSignal, option: boolean, progress: (text: string) => void): Promise<ShareLinkOutcome>;
     /** False when the clipboard refused the text; the link is then selected to copy by hand. */
     copy(link: string): Promise<boolean>;
-    /** Who can do what with the link, under it. */
-    hint: string;
   };
+  /** The small print under the access card, such as how the edits travel, with a page that explains more. */
+  footnote?: { text: string; learnMore?: { label: string; url: string } };
+  /** Opens the footnote's page where a plain link cannot (a webview); without it the link opens in a new tab. */
+  openLink?(url: string): void;
   /** Shown first, such as the share's connection problem. */
   notice?: SharePanelNotice;
   /** The footer's left button, such as Stop sharing on this device; the panel closes before it runs. `whenOn` hides it while the link is off. */
@@ -57,6 +61,7 @@ const COPIED_MS = 1800;
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
 const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const glyph = (name: IconName, className = "ls-share-glyph"): HTMLElement => renderElement("span", { class: className, "aria-hidden": "true", html: renderIcon(name) });
 
 function renderNotice(notice: SharePanelNotice | undefined, close: () => void): HTMLElement | null {
   if (!notice) return null;
@@ -94,42 +99,68 @@ function showNotice(p: Panel, notice: SharePanelNotice | undefined): void {
   p.noticeSlot.replaceChildren(...(box ? [box] : []));
 }
 
-const iconLabel = (glyph: "copy" | "link", label: string): HTMLElement[] =>
-  [renderElement("span", { html: renderIcon(glyph) }), renderElement("span", { text: label })];
+const iconLabel = (name: "copy" | "check" | "link", label: string): HTMLElement[] =>
+  [renderElement("span", { html: renderIcon(name) }), renderElement("span", { text: label })];
 
-function renderLinkOn(p: Panel, heading: HTMLElement, link: string): HTMLElement[] {
-  const field = renderElement("input", { class: "ls-input ls-share-link", type: "text", readonly: true, value: link, "aria-label": p.options.link.heading, spellcheck: "false" });
+/** The card's row: a round icon, who can open the link and what they can do (or a status), and the action at the right. */
+function renderAccessRow(on: boolean, title: string, detail: HTMLElement, action: HTMLElement): HTMLElement {
+  return renderElement("div", { class: "ls-share-access" },
+    glyph(on ? "globe" : "lock", `ls-share-access-icon${on ? " on" : ""}`),
+    renderElement("div", { class: "ls-share-access-text" }, renderElement("div", { class: "ls-share-access-title", text: title }), detail),
+    action);
+}
+
+const detailOf = (text: string): HTMLElement => renderElement("div", { class: "ls-share-access-detail", text });
+
+function renderLinkOn(p: Panel, link: string): HTMLElement {
+  const field = renderElement("input", { class: "ls-input ls-share-link", type: "text", readonly: true, value: link, "aria-label": "Link", spellcheck: "false" });
   field.addEventListener("focus", () => field.select());
   const copy = renderElement("button", { class: "ls-btn ls-btn-primary ls-share-copy", type: "button" }, ...iconLabel("copy", "Copy link"));
   copy.addEventListener("click", () => void copyLink(p, copy, field, link));
-  return [heading, renderElement("div", { class: "ls-share-row" }, field, copy), renderElement("p", { class: "ls-share-hint", text: p.options.link.hint })];
+  const { on } = p.options.link;
+  return renderElement("div", { class: "ls-share-card" }, renderAccessRow(true, on.title, detailOf(on.detail), copy), field);
 }
 
-function renderLinkBusy(heading: HTMLElement, state: Extract<LinkState, { kind: "busy" }>): HTMLElement[] {
+function renderLinkBusy(p: Panel, state: Extract<LinkState, { kind: "busy" }>): HTMLElement {
   const cancel = renderElement("button", { class: "ls-btn", type: "button", text: "Cancel" });
   cancel.addEventListener("click", () => state.controller.abort());
-  return [heading, renderElement("div", { class: "ls-share-row ls-share-busy" },
-    renderElement("span", { class: "ls-share-spinner", "aria-hidden": "true" }), renderElement("span", { class: "ls-share-status", "aria-live": "polite", text: state.text }), cancel)];
+  const status = renderElement("div", { class: "ls-share-access-detail ls-share-status", "aria-live": "polite" },
+    renderElement("span", { class: "ls-share-spinner", "aria-hidden": "true" }), renderElement("span", { class: "ls-share-status-text", text: state.text }));
+  return renderElement("div", { class: "ls-share-card" }, renderAccessRow(false, p.options.link.off.title, status, cancel));
 }
 
-function renderLinkOff(p: Panel, heading: HTMLElement): HTMLElement[] {
+function renderLinkOff(p: Panel): HTMLElement {
   const { link } = p.options;
   const turnOn = renderElement("button", { class: "ls-btn ls-btn-primary", type: "button" }, ...iconLabel("link", link.turnOnLabel));
   turnOn.addEventListener("click", () => void turnLinkOn(p));
-  const parts: HTMLElement[] = [heading, renderElement("div", { class: "ls-share-row ls-share-off" }, renderElement("span", { class: "ls-share-off-text", text: link.offText }), turnOn)];
+  const card = renderElement("div", { class: "ls-share-card" }, renderAccessRow(false, link.off.title, detailOf(link.off.detail), turnOn));
   if (link.option) {
     const check = renderElement("input", { type: "checkbox", checked: p.includeOption });
     check.addEventListener("change", () => { p.includeOption = check.checked; });
-    parts.push(renderElement("label", { class: "ls-share-option" }, check, renderElement("span", { text: link.option.label })));
+    card.append(renderElement("label", { class: "ls-share-option" }, check, renderElement("span", { text: link.option.label })));
   }
-  parts.push(renderElement("p", { class: "ls-share-hint", text: link.hint }));
-  return parts;
+  return card;
+}
+
+function renderFootnote(p: Panel): HTMLElement | null {
+  const note = p.options.footnote;
+  if (!note) return null;
+  const text = renderElement("span", { text: `${note.text} ` });
+  const more = note.learnMore;
+  if (more) {
+    const anchor = renderElement("a", { href: more.url, target: "_blank", rel: "noopener noreferrer", class: "ls-share-more" }, more.label, glyph("external"));
+    const open = p.options.openLink;
+    if (open) anchor.addEventListener("click", (event) => { event.preventDefault(); open(more.url); });
+    text.append(anchor);
+  }
+  return renderElement("p", { class: "ls-share-footnote" }, glyph("lock"), text);
 }
 
 function renderLink(p: Panel): void {
   const heading = renderElement("h3", { class: "ls-share-heading", id: `${p.id}-link`, text: p.options.link.heading });
   const { state } = p;
-  p.linkSection.replaceChildren(...(state.kind === "on" ? renderLinkOn(p, heading, state.link) : state.kind === "busy" ? renderLinkBusy(heading, state) : renderLinkOff(p, heading)));
+  const card = state.kind === "on" ? renderLinkOn(p, state.link) : state.kind === "busy" ? renderLinkBusy(p, state) : renderLinkOff(p);
+  p.linkSection.replaceChildren(...[heading, card, renderFootnote(p)].filter((n): n is HTMLElement => n !== null));
   renderFoot(p);
 }
 
@@ -141,13 +172,9 @@ function renderFoot(p: Panel): void {
     button.addEventListener("click", () => { p.close(); action.run(); });
     parts.push(button);
   }
-  const done = renderElement("button", { class: "ls-btn ls-share-close", type: "button", text: "Close" });
+  const done = renderElement("button", { class: "ls-btn ls-share-done", type: "button", text: "Done" });
   done.addEventListener("click", p.close);
   p.foot.replaceChildren(...parts, done);
-}
-
-function setCopyButton(button: HTMLButtonElement, copied: boolean): void {
-  button.replaceChildren(...(copied ? [renderElement("span", { html: renderIcon("check") }), renderElement("span", { text: "Copied" })] : iconLabel("copy", "Copy link")));
 }
 
 async function copyLink(p: Panel, button: HTMLButtonElement, field: HTMLInputElement, link: string): Promise<void> {
@@ -159,9 +186,14 @@ async function copyLink(p: Panel, button: HTMLButtonElement, field: HTMLInputEle
     showNotice(p, { tone: "error", text: "The clipboard refused the copy; the link is selected, so copy it by hand." });
     return;
   }
-  setCopyButton(button, true);
+  button.replaceChildren(...iconLabel("check", "Copied"));
+  button.classList.add("copied");
   if (p.copiedTimer !== undefined) clearTimeout(p.copiedTimer);
-  p.copiedTimer = setTimeout(() => { p.copiedTimer = undefined; setCopyButton(button, false); }, COPIED_MS);
+  p.copiedTimer = setTimeout(() => {
+    p.copiedTimer = undefined;
+    button.replaceChildren(...iconLabel("copy", "Copy link"));
+    button.classList.remove("copied");
+  }, COPIED_MS);
 }
 
 /** Turns the link on; true once it is on. A cancel or a closed dialog leaves it off and drops the outcome. */
@@ -176,7 +208,7 @@ async function turnLinkOn(p: Panel): Promise<boolean> {
   const progress = (text: string): void => {
     if (p.state !== busy) return;
     busy.text = text;
-    const status = p.linkSection.querySelector(".ls-share-status");
+    const status = p.linkSection.querySelector(".ls-share-status-text");
     if (status) status.textContent = text;
   };
   const outcome = await p.options.link.turnOn(controller.signal, p.includeOption, progress)
@@ -220,15 +252,14 @@ async function submitEmail(p: Panel, spec: NonNullable<SharePanelOptions["email"
 }
 
 function mountEmail(p: Panel, spec: NonNullable<SharePanelOptions["email"]>): EmailField {
-  const combobox = mountCombobox({ label: "Email address", type: "email", name: "email", placeholder: "name@example.org", suggestions: [] });
+  const combobox = mountCombobox({ label: "Email address", type: "email", name: "email", placeholder: "Add an email", suggestions: [] });
   void spec.suggestions().then((s) => { if (!p.closed) combobox.setSuggestions(s); }, () => undefined);
   const submit = renderElement("button", { class: "ls-btn ls-btn-primary", type: "submit", text: "Invite" });
   const status = renderElement("p", { class: "ls-share-status-line", "aria-live": "polite" });
   const section = renderElement("form", { class: "ls-share-section", "aria-labelledby": `${p.id}-email`, novalidate: true },
-    renderElement("h3", { class: "ls-share-heading", id: `${p.id}-email`, text: "Invite by email" }),
-    renderElement("div", { class: "ls-share-row" }, combobox.root, submit),
-    status,
-    renderElement("p", { class: "ls-share-hint", text: spec.hint }));
+    renderElement("h3", { class: "ls-share-heading", id: `${p.id}-email`, text: "Invite people" }),
+    renderElement("div", { class: "ls-share-row" }, renderElement("div", { class: "ls-share-email" }, glyph("mail"), combobox.root), submit),
+    status);
   combobox.input.addEventListener("input", () => { if (status.textContent) sayEmail(status, combobox.input, undefined); });
   section.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -252,7 +283,7 @@ export function openSharePanel(options: SharePanelOptions): Promise<void> {
     };
     const email = options.email ? mountEmail(p, options.email) : undefined;
     const box = renderElement("div", { class: "ls-dialog ls-share-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": `${id}-title` },
-      renderElement("div", { class: "ls-share-head" }, renderElement("h2", { class: "ls-share-title", id: `${id}-title`, text: options.title }), closeButton),
+      renderElement("div", { class: "ls-share-head" }, glyph("users", "ls-share-badge"), renderElement("h2", { class: "ls-share-title", id: `${id}-title`, text: options.title }), closeButton),
       renderElement("div", { class: "ls-share-body" }, p.noticeSlot, email?.section, p.linkSection),
       p.foot);
     const finish = (): void => {

@@ -1,6 +1,6 @@
 // Shows the share-link dialogs: share a folder, import a link, manage the links made, and the shared failure reporter.
 import { askInputBox, openProgressDialog, openSharePanel, pickQuickEntry, showDialog, showToast } from "../../ui/dom/index.js";
-import type { ShareHost, ShareLinkImportResult, ShareLinkView, ShareProgress } from "../index.js";
+import { SHARING_GUIDE_URL, type ShareHost, type ShareLinkImportResult, type ShareLinkView, type ShareProgress } from "../index.js";
 import { parseShareLink } from "../shareLink.js";
 import {
   SHARE_STAGE_TEXT,
@@ -33,19 +33,21 @@ export function runShareFolderDialog(host: ShareHost, path: string): Promise<voi
       title: `Share "${folder.label}"`,
       link: {
         heading: "Share link",
-        offText: `${folder.count} ${folder.count === 1 ? "paper" : "papers"}, read-only. ${notice.message}`,
+        off: { title: "No link yet", detail: `${folder.count} ${folder.count === 1 ? "paper" : "papers"}, read-only, until you revoke the link.` },
+        on: { title: "Anyone with the link", detail: "Can open these papers and download their PDFs, until you revoke it." },
         turnOnLabel: "Create link",
-        busyText: `Sharing "${folder.label}"…`,
+        busyText: "Creating the link…",
         option: { label: "Include my annotations", checked: true },
-        hint: `${notice.detail} Manage Shared Links lists and revokes the links you made.`,
         turnOn: async (_signal, withAnnotations, progress) => {
           const result = await host.shareFolder(path, withAnnotations, (p: ShareProgress) => {
-            if ("stage" in p) progress(`Sharing "${folder.label}": ${SHARE_STAGE_TEXT[p.stage]}`);
+            if ("stage" in p) progress(SHARE_STAGE_TEXT[p.stage].replace(/^./, (first) => first.toUpperCase()));
           });
           return result.kind === "shared" ? { link: result.link } : { notice: { tone: "warning", text: "Share links live on your Cloudflare relay. Connect Cloudflare to share a folder." } };
         },
         copy: (link) => host.copyText(link),
       },
+      footnote: { text: `${notice.message} The link lives encrypted on your Cloudflare relay.`, learnMore: { label: "How sharing works", url: SHARING_GUIDE_URL } },
+      openLink: (url) => void host.openLink(url),
       footerAction: { label: "Manage shared links…", run: () => void runManageShareLinksDialog(host) },
     });
   });

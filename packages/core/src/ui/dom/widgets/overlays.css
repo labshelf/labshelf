@@ -86,30 +86,68 @@
 .ls-dialog-msg { margin-top: 4px; font-size: 12px; color: var(--ls-desc); line-height: 1.5; overflow-wrap: anywhere; }
 .ls-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 16px; }
 
-/* The share dialog (sharePanel.ts): a head with the title and a close button, sections divided by rules, and a footer. */
-.ls-dialog.ls-share-dialog { width: min(520px, 94vw); max-height: 90vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.ls-share-head { display: flex; align-items: center; gap: var(--ls-space-4); padding: 14px 16px 12px 20px; border-bottom: 1px solid var(--ls-border); }
-.ls-share-title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.ls-share-body { display: flex; flex-direction: column; gap: 18px; padding: 16px 20px 18px; overflow-y: auto; }
+/* The share dialog (sharePanel.ts): a head with a badge, the email row, the access card, a footnote and a footer. */
+.ls-dialog.ls-share-dialog {
+  --ls-share-accent: var(--ls-button-bg);
+  width: min(500px, 94vw); max-height: 90vh; padding: 0; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--ls-radius-xl);
+}
+.ls-share-head { display: flex; align-items: center; gap: 12px; padding: 18px 16px 6px 22px; }
+.ls-share-badge {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%;
+  color: var(--ls-share-accent); background: color-mix(in srgb, var(--ls-share-accent) 16%, transparent);
+}
+.ls-share-badge svg { width: 18px; height: 18px; }
+.ls-share-title { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ls-share-x { align-self: flex-start; }
+.ls-share-body { display: flex; flex-direction: column; gap: 20px; padding: 14px 22px 20px; overflow-y: auto; }
 .ls-share-notice-slot:empty { display: none; }
-.ls-share-section { display: flex; flex-direction: column; gap: var(--ls-space-3); margin: 0; }
-.ls-share-section + .ls-share-section { padding-top: 16px; border-top: 1px solid var(--ls-border); }
-.ls-share-heading { margin: 0; font-size: 12px; font-weight: 600; }
-.ls-share-row { display: flex; align-items: center; gap: var(--ls-space-3); }
-.ls-share-row > .ls-combobox, .ls-share-row > .ls-input { flex: 1; min-width: 0; }
-.ls-share-row .ls-input { height: 28px; }
-.ls-share-row .ls-btn { height: 28px; flex-shrink: 0; }
-.ls-share-link { font-family: var(--ls-mono); font-size: 11.5px; text-overflow: ellipsis; }
-.ls-share-off { justify-content: space-between; flex-wrap: wrap; }
-.ls-share-off-text, .ls-share-status { font-size: 12px; color: var(--ls-fg); }
-.ls-share-busy .ls-share-status { flex: 1; color: var(--ls-desc); }
+.ls-share-section { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.ls-share-heading { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ls-desc); }
+.ls-share-row { display: flex; align-items: center; gap: 8px; }
+.ls-share-row .ls-btn, .ls-share-access .ls-btn { height: 32px; padding: 0 14px; font-size: 12px; flex-shrink: 0; border-radius: var(--ls-radius-lg); }
+.ls-share-email { position: relative; flex: 1; min-width: 0; }
+.ls-share-email > .ls-share-glyph { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ls-desc); pointer-events: none; z-index: 1; }
+.ls-share-email .ls-input { height: 32px; padding-left: 32px; border-radius: var(--ls-radius-lg); }
+.ls-share-glyph { display: inline-flex; }
+.ls-share-glyph svg { width: 14px; height: 14px; }
+
+/* The access card: who can open the link and what they can do, the action, then the link once it is on. */
+.ls-share-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  border: 1px solid var(--ls-border); border-radius: var(--ls-radius-xl); background: color-mix(in srgb, var(--ls-fg) 3%, transparent);
+}
+.ls-share-access { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.ls-share-access > .ls-btn { margin-left: auto; }
+.ls-share-access-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%;
+  color: var(--ls-desc); background: color-mix(in srgb, var(--ls-fg) 8%, transparent);
+}
+.ls-share-access-icon.on { color: var(--ls-green); background: color-mix(in srgb, var(--ls-green) 16%, transparent); }
+.ls-share-access-icon svg { width: 16px; height: 16px; }
+.ls-share-access-text { flex: 1 1 170px; min-width: 0; }
+.ls-share-access-title { font-size: 13px; font-weight: 600; line-height: 1.35; }
+.ls-share-access-detail { margin-top: 1px; font-size: 12px; line-height: 1.4; color: var(--ls-desc); }
+.ls-share-status { display: flex; align-items: center; gap: 6px; }
+.ls-share-link {
+  height: 30px; border-radius: var(--ls-radius-lg); font-family: var(--ls-mono); font-size: 11.5px; color: var(--ls-desc);
+  text-overflow: ellipsis; cursor: text;
+}
+.ls-share-link:focus { color: var(--ls-fg); }
+.ls-share-dialog .ls-share-copy.copied, .ls-share-dialog .ls-share-copy.copied:hover:not(:disabled) { background: var(--ls-green); color: #fff; }
+.ls-share-option { display: flex; align-items: center; gap: 8px; padding-left: 44px; font-size: 12px; cursor: pointer; }
 .ls-share-spinner {
-  width: 12px; height: 12px; flex-shrink: 0; border-radius: 50%;
-  border: 2px solid var(--ls-border); border-top-color: var(--ls-focus); animation: ls-share-spin .8s linear infinite;
+  width: 11px; height: 11px; flex-shrink: 0; border-radius: 50%;
+  border: 2px solid var(--ls-border); border-top-color: var(--ls-share-accent); animation: ls-share-spin .8s linear infinite;
 }
 @keyframes ls-share-spin { to { transform: rotate(360deg); } }
-.ls-share-option { display: flex; align-items: center; gap: var(--ls-space-3); font-size: 12px; cursor: pointer; }
-.ls-share-hint { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ls-desc); }
+.ls-share-footnote { display: flex; align-items: flex-start; gap: 6px; margin: 2px 2px 0; font-size: 11.5px; line-height: 1.5; color: var(--ls-desc); }
+.ls-share-footnote > .ls-share-glyph { margin-top: 2px; }
+.ls-share-footnote .ls-share-glyph svg { width: 12px; height: 12px; }
+.ls-share-more { display: inline-flex; align-items: center; gap: 3px; color: var(--ls-link); text-decoration: none; white-space: nowrap; }
+.ls-share-more:hover { text-decoration: underline; }
+.ls-share-more .ls-share-glyph svg { width: 11px; height: 11px; }
+
 .ls-share-status-line { margin: 0; font-size: 12px; line-height: 1.45; }
 .ls-share-status-line:empty { display: none; }
 .ls-share-status-line.ok { color: var(--ls-green); }
@@ -117,17 +155,16 @@
 .ls-share-status-line.error { color: var(--ls-error); }
 .ls-share-status-line.info { color: var(--ls-desc); }
 .ls-share-notice {
-  display: flex; align-items: center; gap: var(--ls-space-4); padding: 8px 10px; font-size: 12px; line-height: 1.45;
-  border: 1px solid var(--ls-border); border-left-width: 3px; border-radius: var(--ls-radius);
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 12px; line-height: 1.45;
+  border-radius: var(--ls-radius-lg); background: color-mix(in srgb, var(--ls-share-tone, var(--ls-focus)) 12%, transparent);
 }
 .ls-share-notice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.ls-share-notice.ok { border-left-color: var(--ls-green); }
-.ls-share-notice.info { border-left-color: var(--ls-focus); }
-.ls-share-notice.warning { border-left-color: var(--ls-yellow); }
-.ls-share-notice.error { border-left-color: var(--ls-error); }
-.ls-share-foot { display: flex; align-items: center; gap: var(--ls-space-3); padding: 10px 20px 12px; border-top: 1px solid var(--ls-border); }
+.ls-share-notice.ok { --ls-share-tone: var(--ls-green); }
+.ls-share-notice.warning { --ls-share-tone: var(--ls-yellow); }
+.ls-share-notice.error { --ls-share-tone: var(--ls-error); }
+.ls-share-foot { display: flex; align-items: center; gap: 8px; padding: 12px 22px 16px; border-top: 1px solid var(--ls-border); }
 .ls-share-foot > .ls-btn-ghost { margin-left: -10px; }
-.ls-share-close { margin-left: auto; }
+.ls-share-done { margin-left: auto; height: 30px; padding: 0 18px; font-size: 12px; border-radius: var(--ls-radius-lg); }
 @media (prefers-reduced-motion: reduce) { .ls-share-spinner { animation: none; } }
 
 @keyframes ls-pop { from { opacity: 0; transform: translateX(-50%) translateY(-4px); } to { opacity: 1; } }

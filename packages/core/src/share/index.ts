@@ -19,7 +19,7 @@ export type { ImportSharedPapersOptions, SharedImportOutcome, ImportShareLinkOpt
 export {
   listPapersInFolder, listShareableFolders, createSharePaperInputs, createShareLink,
   describeCopiedShareLink, OPEN_SHARE_FAILURE, describeRefusedShareLink, describeRevokeShareOutcome, describeRevokeShareNotice, SHARE_STAGE_TEXT,
-  describeShareFailure, describeSharedImport, describeShareRightsNotice,
+  describeShareFailure, describeSharedImport, describeShareRightsNotice, LIVE_SHARE_FOOTNOTE, SHARING_GUIDE_URL,
 } from "./folderShare.js";
 export type { FolderShareSources, ShareableFolder, CreateShareLinkOptions, ShareFolderStage, ShareNoticeText } from "./folderShare.js";
 export type {
