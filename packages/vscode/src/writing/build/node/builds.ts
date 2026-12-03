@@ -2,14 +2,14 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-import type { CheckProblem, FinishedBuild, ILogger, PdfjsLoader, ProjectBuildResult, ProjectEntry } from "@labshelf/core";
+import { formatError, type CheckProblem, type FinishedBuild, type ILogger, type PdfjsLoader, type ProjectBuildResult, type ProjectEntry } from "@labshelf/core";
 import { ProjectBuildQueue, checkProject, type ProjectBuildDeps } from "@labshelf/core/node";
 import { runSafely } from "../../../command/index.js";
-import { readBuiltPdf, type BuildPreviews } from "../../preview/index.js";
+import { readBuiltPdf } from "../../preview/index.js";
 import { CHECK_COMMAND, type ReadyProject, type WritingHost, type WritingProjects } from "../../projects/index.js";
 import { registerLatexTypingWrites, registerLatexWriteBuilds } from "../autoBuild.js";
 import { deriveCheckProblems } from "../check.js";
-import { ProjectProblems, readActiveProject, shouldHaltOnError, type BuildListener, type BuildProblems, type BuildTrigger, type ProjectBuilders } from "../builds.js";
+import { NO_MAIN_DETAIL, ProjectProblems, readActiveProject, shouldHaltOnError, type BuildListener, type BuildProblems, type BuildTrigger, type ProjectBuilders } from "../builds.js";
 import type { FindIncludeOnly } from "../includeOnly.js";
 import { createProjectBuildDeps, reportToolchainMissing } from "./toolchain.js";
 
@@ -22,6 +22,7 @@ interface LatexBuildsDeps {
 }
 
 const MODULE = "writing/build";
+const TOOLCHAIN_MISSING_DETAIL = "LaTeX is not installed. Install it from the Templates view or the notification.";
 
 function buildSummary(result: FinishedBuild, main: string): string {
   if (result.status === "succeeded") { return `$(check) Built ${path.basename(result.pdf)}`; }
@@ -44,6 +45,7 @@ export class LatexBuilds {
     const project = this.project(projectFolder);
     if (!session || !project || (trigger === "save" && this.declined.has(projectFolder))) { return undefined; }
     if (!project.main) {
+      this.deps.previews.couldNotBuild?.(projectFolder, NO_MAIN_DETAIL);
       await vscode.window.showErrorMessage(`Project "${project.settings.id}" has no main file. Choose one from the status bar.`);
       return undefined;
     }
@@ -61,6 +63,7 @@ export class LatexBuilds {
       return await this.finish(project, root, trigger, result);
     } catch (error) {
       spinner?.dispose();
+      this.deps.previews.couldNotBuild?.(projectFolder, formatError(error));
       await session.logger.error(MODULE, error, { projectFolder, root, trigger });
       await vscode.window.showErrorMessage(`Build of "${project.settings.id}" failed: ${String(error)}`);
       return undefined;
@@ -79,9 +82,11 @@ export class LatexBuilds {
   private async finish(project: ReadyProject, root: string, trigger: BuildTrigger, result: ProjectBuildResult): Promise<FinishedBuild | undefined> {
     if (result.status === "toolchain-missing") {
       this.declined.add(project.folder);
+      this.deps.previews.couldNotBuild?.(project.folder, TOOLCHAIN_MISSING_DETAIL);
       await reportToolchainMissing(result);
       return undefined;
     }
+    if (result.status === "no-main") { this.deps.previews.couldNotBuild?.(project.folder, NO_MAIN_DETAIL); }
     if (result.status === "cancelled" || result.status === "no-main") { return undefined; }
     this.declined.delete(project.folder);
     this.deps.diagnostics.publish(path.join(project.folder, root), result.problems);
@@ -96,7 +101,7 @@ interface LatexBuildDeps {
   host: WritingHost;
   tex: ProjectBuildDeps["tex"];
   projects: Pick<WritingProjects, "data" | "list" | "paths" | "fs" | "reload">;
-  previews: Pick<BuildPreviews, "building" | "finished">;
+  previews: BuildListener;
   diagnostics: Pick<BuildProblems, "publish">;
   /** The `\include` path a save builds alone while the preview's include-only toggle is on. */
   includeOnlyTarget?: FindIncludeOnly;

@@ -192,8 +192,16 @@ function unknownCommandHint(command: string | undefined, engine: LatexEngine): s
   return `${command} needs LuaLaTeX. Switch the compiler to LuaLaTeX.`;
 }
 
+const TEX_TREE_FILE = /\.(?:def|fd|cfg|clo|ldf|tfm|enc|map|pfb)$/;
+
 function missingFile(name: string): Explanation {
   const kind = /\.sty$/.test(name) ? "Package" : /\.cls$/.test(name) ? "Document class" : undefined;
+  if (!kind && TEX_TREE_FILE.test(name)) {
+    return {
+      message: `File "${name}" not found.`,
+      hint: `It ships with a TeX Live package that is not installed. Find it with \`tlmgr search --global --file /${name}\` and install that package, or install the full TeX Live scheme.`,
+    };
+  }
   if (!kind) { return { message: `File "${name}" not found.`, hint: "Paths are relative to the folder of the main file." }; }
   const pkg = name.replace(/\.(?:sty|cls)$/, "");
   return {
@@ -209,6 +217,7 @@ const ERROR_RULES: Rule[] = [
   }],
   [/^File [`'](.+?)' not found/, (match) => missingFile(match[1]!)],
   [/^I can't find file [`'](.+?)'/, (match) => missingFile(match[1]!)],
+  [/^Encoding file [`'](.+?)' not found/, (match) => missingFile(match[1]!)],
   [/^Environment (\S+) undefined/, (match) => ({ message: `Unknown environment "${match[1]}".`, hint: SPELLING_HINT })],
   [/^Missing \$ inserted/, () => ({
     message: "A math symbol is outside math mode.",

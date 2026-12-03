@@ -419,3 +419,80 @@ describe("reader cellState run info", () => {
     expect(posted.at(-1)).toEqual({ type: "cellState", requestId: "r1", state: "cancelled" });
   });
 });
+
+describe("ready with totalPages 0 (the empty state)", () => {
+  it("re-d delivers a held buildStatus", async () => {
+    const { host, posted } = setupHost();
+    host.setBuildStatus("failed", 3);
+    expect(posted).toHaveLength(0);
+    await host.handle({ command: "ready", totalPages: 0 });
+    expect(posted).toEqual([{ type: "buildStatus", state: "failed", errors: 3 }]);
+  });
+
+  it("re-d delivers a held buildStatus with its detail", async () => {
+    const { host, posted } = setupHost();
+    host.setBuildStatus("failed", 0, { detail: "latexmk is not installed." });
+    await host.handle({ command: "ready", totalPages: 0 });
+    expect(posted).toEqual([{ type: "buildStatus", state: "failed", errors: 0, detail: "latexmk is not installed." }]);
+  });
+
+  it("re-d posts later statuses at once", async () => {
+    const { host, posted } = setupHost();
+    await host.handle({ command: "ready", totalPages: 0 });
+    host.setBuildStatus("building");
+    expect(posted).toEqual([{ type: "buildStatus", state: "building", errors: 0 }]);
+  });
+
+  it("re-d tolerates the second ready of the document that follows, delivering held messages once", async () => {
+    const { host, posted } = setupHost();
+    host.setBuildStatus("building");
+    await host.handle({ command: "ready", totalPages: 0 });
+    await expect(host.handle({ command: "ready", totalPages: 9 })).resolves.toBeUndefined();
+    expect(posted.filter((m) => m.type === "buildStatus")).toHaveLength(1);
+  });
+
+  it("re-d does not log ready with totalPages 0 as a malformed message", async () => {
+    const { host, ports } = setupHost();
+    await host.handle({ command: "ready", totalPages: 0 });
+    expect(ports.logger.log).not.toHaveBeenCalledWith("WARN", "reader", "Ignored malformed reader message", expect.anything());
+  });
+});
+
+describe("setBuildStatus detail", () => {
+  it("re-f posts detail when extra.detail is given", async () => {
+    const { host, posted } = setupHost();
+    await host.handle({ command: "ready", totalPages: 4 });
+    host.setBuildStatus("failed", 0, { detail: "No LaTeX engine was found." });
+    expect(posted).toEqual([{ type: "buildStatus", state: "failed", errors: 0, detail: "No LaTeX engine was found." }]);
+  });
+
+  it("re-f posts no detail key without extra.detail", async () => {
+    const { host, posted } = setupHost();
+    await host.handle({ command: "ready", totalPages: 4 });
+    host.setBuildStatus("failed", 2);
+    expect(posted).toStrictEqual([{ type: "buildStatus", state: "failed", errors: 2 }]);
+    expect(Object.keys(posted[0]!)).not.toContain("detail");
+  });
+
+  it("re-f posts no detail key when only stale and builtAt are given", async () => {
+    const { host, posted } = setupHost();
+    await host.handle({ command: "ready", totalPages: 4 });
+    host.setBuildStatus("succeeded", 0, { stale: true, builtAt: 1700 });
+    expect(posted).toStrictEqual([{ type: "buildStatus", state: "succeeded", errors: 0, stale: true, builtAt: 1700 }]);
+  });
+
+  it("re-f posts detail together with stale and builtAt", async () => {
+    const { host, posted } = setupHost();
+    await host.handle({ command: "ready", totalPages: 4 });
+    host.setBuildStatus("failed", 1, { stale: true, builtAt: 5, detail: "Why." });
+    expect(posted).toEqual([{ type: "buildStatus", state: "failed", errors: 1, stale: true, builtAt: 5, detail: "Why." }]);
+  });
+
+  it("re-f holds the detail until ready like the rest of the status", async () => {
+    const { host, posted } = setupHost();
+    host.setBuildStatus("failed", 0, { detail: "Why." });
+    expect(posted).toHaveLength(0);
+    await host.handle({ command: "ready", totalPages: 4 });
+    expect(posted).toEqual([{ type: "buildStatus", state: "failed", errors: 0, detail: "Why." }]);
+  });
+});

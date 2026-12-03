@@ -10,7 +10,9 @@ import { ThemeController } from "./theme.js";
 import {
   type ReaderContext, installTextLayerFocusGuard, HostBridge, type ReaderTransport, type PerfMarks, createPdfjsReader,
 } from "./readerSession.js";
-import { describeLoadError, PdfReloader, loadPdf, type PdfSourceHooks } from "./pdfLoader.js";
+import { bootPdfjs, describeLoadError, PdfReloader, PdfUnavailableError, loadPdf, type PdfSourceHooks } from "./pdfLoader.js";
+import { PreviewEmpty } from "./previewEmpty.js";
+import type { LogsView } from "./previewProblems.js";
 import { DeferredHover, attachReaderHostMessages, buildReaderUi, mountReaderConsult, type ReaderUi } from "./readerUi.js";
 import type { ConsultSetup } from "../../writing/consult/dom/createConsult.js";
 import { ReadingPositionRestore, createActionRunner, attachExternalUrls, reportFirstRender } from "./startup.js";
@@ -49,7 +51,8 @@ interface ReaderStartOptions {
 
 /**
  * Builds the reader around the shell already in the document (READER_SHELL_BODY) and connects it to a host. Call once per document.
- * @returns resolves once the viewer is wired; on a load failure shows #error-msg and rejects so the host can log it.
+ * A build preview whose PDF does not exist yet shows its empty state instead (startPreview).
+ * @returns resolves once the viewer (or a preview's empty state) is wired; on a load failure shows #error-msg and rejects so the host can log it.
  */
 export function startReader({ boot, transport, perf, pdf, viewState, saveAiKey, consult, scope, railChannel }: ReaderStartOptions): Promise<void> {
   setReaderScope(scope);
@@ -65,22 +68,115 @@ export function startReader({ boot, transport, perf, pdf, viewState, saveAiKey, 
   host.on("applyTheme", (msg) => theme.apply(msg.theme, msg.effectiveTheme, msg.customTheme));
   host.on("customThemes", (msg) => theme.setCustomThemes(msg.themes));
 
-  async function start(): Promise<void> {
-    const loaded = await loadPdf(boot.assets, perf, pdf);
+  type Loaded = Awaited<ReturnType<typeof loadPdf>>;
+
+  /** Builds the reader around an opened document; `logs` is the empty state's logs view, which the preview chrome takes over. */
+  function openDocument(loaded: Loaded, logs?: LogsView): ReaderUi {
     const parts = createPdfjsReader(loaded.viewerLib, loaded.pdfDocument, container, findElement<HTMLDivElement>("viewer"), theme.pageTheme, boot.preview);
     const ctx: ReaderContext = { boot, host, container, prefs: boot.prefs, viewState, saveAiKey, ...loaded, ...parts };
     theme.attach(ctx.pdfViewer);
-    const ui = wireReader(ctx, theme, perf, restore, loadingMsg, new PdfReloader(ctx, pdf ?? {}));
+    const ui = wireReader(ctx, theme, perf, restore, loadingMsg, new PdfReloader(ctx, pdf ?? {}), logs);
     if (railChannel) { new DocumentMapLayout(ctx, (message) => host.post(message), railChannel); }
     if (consult && !boot.preview) { attachConsult(ctx, ui, consult); }
+    return ui;
   }
 
-  return start().catch((err: unknown) => {
+  const showError = (err: unknown): never => {
     loadingMsg.hidden = true;
     errorMsg.hidden = false;
     errorMsg.textContent = describeLoadError(err);
     throw err;
+  };
+
+  if (boot.preview) { return startPreview({ boot, host, perf, pdf, container, loadingMsg, openDocument, showError }); }
+  return loadPdf(boot.assets, perf, pdf).then((loaded) => { openDocument(loaded); }).catch(showError);
+}
+
+interface PreviewStart {
+  boot: ReaderStartupParams;
+  host: HostBridge;
+  perf: PerfMarks;
+  pdf: PdfSourceHooks | undefined;
+  container: HTMLElement;
+  loadingMsg: HTMLElement;
+  openDocument(loaded: Awaited<ReturnType<typeof loadPdf>>, logs?: LogsView): ReaderUi;
+  showError(err: unknown): never;
+}
+
+/**
+ * Opens a build preview, whose PDF may not exist yet. Until a read finds it the preview shows its empty state, driven by
+ * the host's buildStatus, previewRoots and showLogs, and every reloadDocument reads again; the first readable PDF starts
+ * the reader in place, and attachReaderHostMessages takes those messages over (the handlers here stop acting).
+ * @returns resolves once the document or the empty state is shown; rejects on any other load failure before that, after showing #error-msg.
+ */
+function startPreview({ boot, host, perf, pdf, container, loadingMsg, openDocument, showError }: PreviewStart): Promise<void> {
+  const libs = bootPdfjs(boot.assets, perf, pdf);
+  const empty = new PreviewEmpty({ post: (msg) => host.post(msg), logsParent: container.parentElement ?? container });
+  let opened = false;
+  let emptyShown = false;
+  let loading = false;
+  // A reloadDocument that arrived while a read was in flight; that read may predate the file, so one more read follows a miss.
+  let again = false;
+  let settle: { resolve(): void; reject(err: unknown): void };
+  const started = new Promise<void>((resolve, reject) => { settle = { resolve, reject }; });
+
+  const showEmpty = (): void => {
+    if (emptyShown || opened) { return; }
+    emptyShown = true;
+    loadingMsg.hidden = true;
+    empty.show();
+    // The host holds build status, roots and reloads until ready; the document posts ready again once it is laid out.
+    host.post({ command: "ready", totalPages: 0 });
+    settle.resolve();
+  };
+
+  const attempt = (): void => {
+    if (opened) { return; }
+    if (loading) { again = true; return; }
+    loading = true;
+    again = false;
+    loadPdf(boot.assets, perf, pdf, libs).then((loaded) => {
+      loading = false;
+      opened = true;
+      empty.hide();
+      try {
+        const ui = openDocument(loaded, empty.logs);
+        // The chrome starts from what the empty state was last told.
+        if (empty.lastRoots) { ui.previewChrome?.applyRoots(empty.lastRoots); }
+        if (empty.lastBuild) { ui.previewChrome?.applyBuild(empty.lastBuild); }
+        settle.resolve();
+      } catch (err) {
+        try { showError(err); } catch (shown) { settle.reject(shown); }
+      }
+    }, (err: unknown) => {
+      loading = false;
+      if (err instanceof PdfUnavailableError) {
+        showEmpty();
+        if (again) { attempt(); }
+        return;
+      }
+      if (!emptyShown) {
+        try { showError(err); } catch (shown) { settle.reject(shown); }
+        return;
+      }
+      console.warn("LabShelf reader: the preview PDF could not be opened", err);
+    });
+  };
+
+  host.on("buildStatus", (msg) => {
+    if (opened) { return; }
+    empty.applyBuild(msg);
+    showEmpty();
   });
+  host.on("previewRoots", (msg) => { if (!opened) { empty.applyRoots(msg.roots); } });
+  host.on("showLogs", (msg) => { if (!opened) { empty.openLogs(msg.root); } });
+  host.on("reloadDocument", (msg) => {
+    if (opened) { return; }
+    if (msg.pdfUrl !== undefined) { boot.assets.pdfUrl = msg.pdfUrl; }
+    attempt();
+  });
+  attempt();
+  return started;
 }
 
 /** Asks the host for its consult once and shows it in the toolbar; leaving the page closes its windows, which flushes and releases their files. */
@@ -100,8 +196,9 @@ function wireReader(
   restore: ReadingPositionRestore,
   loadingMsg: HTMLElement,
   reloader: PdfReloader,
+  logs?: LogsView,
 ): ReaderUi {
-  const ui = buildReaderUi(ctx, theme);
+  const ui = buildReaderUi(ctx, theme, logs);
   const citations = new PreviewCitations(ctx);
   const hover = new DeferredHover(ctx, theme, citations);
   const keyboard = new Keyboard(ctx, createActionRunner({ ctx, ui, hover }));

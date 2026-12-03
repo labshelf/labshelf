@@ -146,8 +146,9 @@ export type HostToWebview =
   /**
    * `errors` counts the failed build's errors; it is 0 for the other states.
    * `builtAt` is the last successful build of the shown root in epoch milliseconds; `stale` marks a source saved or edited since.
+   * `detail` is one plain sentence on why the build could not run (a missing engine, say); a preview without a PDF shows it instead of the error count.
    */
-  | { type: "buildStatus"; state: BuildState; errors: number; stale?: boolean; builtAt?: number }
+  | { type: "buildStatus"; state: BuildState; errors: number; stale?: boolean; builtAt?: number; detail?: string }
   /** Scrolls the reader to a point and marks it, e.g. the editor cursor's position found through SyncTeX. */
   | { type: "revealPoint"; point: PagePoint }
   /** Marks regions as changed, e.g. against another version of the paper; replaces earlier marks, and an empty list clears them. */
@@ -172,6 +173,7 @@ export interface ReaderTimeline {
 export type WebviewToHost =
   | { command: "toggleDetails" }
   | { command: "ready-for-init" }
+  /** The document is laid out, or (totalPages 0) a build preview shows its empty state; a document that opens later posts it again. */
   | { command: "ready"; totalPages: number }
   | {
       command: "perf";

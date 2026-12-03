@@ -1,6 +1,6 @@
 // Reader page pieces that tests import without running the page: the browser-chord guards, the library-changed notice and the build-preview mode.
 import type { BuildState, DocumentMap, ILogger, PaperRecord, PreviewPorts, PreviewRequest, PreviewBuildRoots, ReaderHostController, SidecarChange } from "@labshelf/core";
-import { createWindowRailChannel, type ReaderRailChannel } from "@labshelf/core/dom";
+import { PdfUnavailableError, createWindowRailChannel, type ReaderRailChannel } from "@labshelf/core/dom";
 import { bx, type LibraryChangedEvent, type ReaderThemesChangedEvent } from "../../platform";
 
 /** @returns whether the page runs on an Apple platform, where the command key is the shortcut modifier. */
@@ -68,12 +68,18 @@ function isDocumentMap(v: unknown): v is DocumentMap {
 
 /**
  * Listens to the parent page's `reloadDocument`, `buildStatus` and `previewRoots` messages.
- * @returns the readBytes hook that reads the latest PDF the page handed over, waiting for the first one.
+ * @returns the readBytes hook that reads the latest PDF the page handed over, waiting for the first one; a build status that
+ *   arrives first means no PDF exists yet, so the hook rejects with PdfUnavailableError and the reader shows its empty state
+ *   (the host holds the status until the reader is ready), then loads the PDF when the first `reloadDocument` arrives.
  */
 export function attachPreviewPage(host: Pick<ReaderHostController, "reloadDocument" | "setBuildStatus" | "setPreviewRoots" | "setDocumentMap" | "revealSourceLine">): () => Promise<ArrayBuffer> {
   let latestUrl: string | undefined;
   let gotFirst: (url: string) => void = () => undefined;
   const first = new Promise<string>((resolve) => { gotFirst = resolve; });
+  let statusBeforePdf: () => void = () => undefined;
+  const noPdf = new Promise<undefined>((resolve) => { statusBeforePdf = () => resolve(undefined); });
+  // Set once readBytes gave up for lack of a PDF: the first one that arrives then reloads the reader instead of answering a read.
+  let gaveUp = false;
   window.addEventListener("message", (event: MessageEvent) => {
     if (!isFromParentPage(event)) return;
     const msg = event.data as { type?: unknown; pdfUrl?: unknown; state?: unknown; errors?: unknown; stale?: unknown; builtAt?: unknown; roots?: unknown; map?: unknown; file?: unknown; line?: unknown };
@@ -82,8 +88,9 @@ export function attachPreviewPage(host: Pick<ReaderHostController, "reloadDocume
       latestUrl = msg.pdfUrl;
       // The URL changes on every build; reloading without one keeps the reader's page, offset and zoom.
       if (isFirst) gotFirst(latestUrl);
-      else host.reloadDocument();
+      if (!isFirst || gaveUp) host.reloadDocument();
     } else if (msg.type === "buildStatus" && BUILD_STATES.includes(msg.state as BuildState)) {
+      if (latestUrl === undefined) statusBeforePdf();
       host.setBuildStatus(msg.state as BuildState, typeof msg.errors === "number" ? msg.errors : 0, {
         ...(typeof msg.stale === "boolean" ? { stale: msg.stale } : {}),
         ...(typeof msg.builtAt === "number" ? { builtAt: msg.builtAt } : {}),
@@ -97,7 +104,10 @@ export function attachPreviewPage(host: Pick<ReaderHostController, "reloadDocume
     }
   });
   return async () => {
-    await first;
+    if (latestUrl === undefined && await Promise.race([first, noPdf]) === undefined) {
+      gaveUp = true;
+      throw new PdfUnavailableError("preview.pdf", 404);
+    }
     const url = latestUrl ?? "";
     const response = await fetch(url);
     if (!response.ok) throw new Error(`Could not read the preview PDF (HTTP ${response.status}).`);

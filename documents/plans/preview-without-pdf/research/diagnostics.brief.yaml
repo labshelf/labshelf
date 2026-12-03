@@ -13,13 +13,13 @@ edit:
   - {path: packages/core/src/latex/log.ts, lines: "195-232", why: "ERROR_RULES: add /^Encoding file [`'](.+?)' not found/ -> missingFile; missingFile: tlmgr hint for TeX-tree files (.def .fd .cfg .clo .map)"}
   - {path: packages/core/src/latex/problems.ts, lines: "11-17", why: "only if wording changes"}
 read:
-  - {path: packages/core/src/latex/log.ts, lines: "76-110, 256-270", why: "Package X Error parsing; rules match text without source prefix"}
-  - {path: packages/core/src/latex/node/run.ts, lines: "181-190, 217-262", why: "findProblems prefixes basename; buildLatexProject"}
+  - {path: packages/core/src/latex/log.ts, lines: "76-270", why: "Package X Error parsing; rules match text without source prefix"}
+  - {path: packages/core/src/latex/node/run.ts, lines: "181-262", why: "findProblems prefixes basename; buildLatexProject"}
   - {path: packages/core/src/latex/biber/node/biber.ts, lines: "58-76", why: "runBiber WASM vs native, fail()"}
   - {path: packages/vscode/src/writing/build/builds.ts, lines: "84-92", why: "Problems panel: message + '\\n' + hint"}
 callers:
   - {symbol: findBiberProblems, path: packages/core/src/latex/node/run.ts, lines: "259-262"}
-  - {symbol: deriveTexProblemClass, path: packages/core/src/writing/build/node/buildProject.ts, lines: "144"}
+  - {symbol: deriveTexProblemClass, path: packages/core/src/writing/build/node/buildProject.ts, lines: "144-144"}
 tests:
   - {path: packages/core/__tests__/latex/build/node/findBiberProblems.test.ts, covers: "fallbacks incl. 'see main.blg'; toEqual"}
   - {path: packages/core/__tests__/latex/biber/extractBiberErrors.test.ts, covers: "ERROR lines"}

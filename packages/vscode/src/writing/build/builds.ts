@@ -19,7 +19,12 @@ export type BuildTrigger = "command" | "save" | "focus";
 export interface BuildListener {
   building(projectFolder: string, root: string): void;
   finished(project: ReadyProject, root: string, result: FinishedBuild, trigger: BuildTrigger): void;
+  /** A build ended without a result (no toolchain, no main file, an error); `detail` says why. A cancelled build is not reported. */
+  couldNotBuild?(projectFolder: string, detail: string): void;
 }
+
+/** What a preview shows when a build cannot start because the project has no main file. */
+export const NO_MAIN_DETAIL = "This project has no main file to compile.";
 
 /** The builder each project format offers to commands that need a fresh build. */
 export type ProjectBuilders = Record<ProjectFormat, { request(projectFolder: string, root: string, trigger: "command" | "focus", includeOnly?: string): Promise<{ status: string } | undefined> }>;

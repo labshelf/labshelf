@@ -8,6 +8,7 @@ const sendMessage = jest.fn(async () => undefined);
 jest.mock("../../../src/platform", () => ({ bx: { runtime: { sendMessage } } }));
 
 import type { Annotation, ILogger } from "@labshelf/core";
+import { PdfUnavailableError } from "@labshelf/core/dom";
 import { attachPreviewPage, createPreviewPorts, sendSidecarChange } from "../../../src/libraryUi/reader/readerPreview";
 
 const parent = { postMessage: jest.fn() };
@@ -37,6 +38,22 @@ describe("attachPreviewPage", () => {
     window.dispatchEvent(message({ type: "previewRoots", roots }, parent, "https://evil.example"));
     window.dispatchEvent(message({ type: "previewRoots", roots: { main: "main.tex" } }));
     expect(h.setPreviewRoots).not.toHaveBeenCalled();
+  });
+
+  it("rejects the first read with PdfUnavailableError when a build status arrives before any PDF, then reloads the reader on the first PDF", async () => {
+    const h = host();
+    const readBytes = attachPreviewPage(h);
+    const read = readBytes();
+    window.dispatchEvent(message({ type: "buildStatus", state: "failed", errors: 0 }));
+    await expect(read).rejects.toBeInstanceOf(PdfUnavailableError);
+    expect(h.setBuildStatus).toHaveBeenCalledWith("failed", 0, {});
+    expect(h.reloadDocument).not.toHaveBeenCalled();
+    window.dispatchEvent(message({ type: "reloadDocument", pdfUrl: "blob:first" }));
+    expect(h.reloadDocument).toHaveBeenCalledTimes(1);
+    const fetchPdf = jest.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(3) }));
+    (globalThis as { fetch?: unknown }).fetch = fetchPdf;
+    expect((await readBytes()).byteLength).toBe(3);
+    expect(fetchPdf).toHaveBeenCalledWith("blob:first");
   });
 });
 

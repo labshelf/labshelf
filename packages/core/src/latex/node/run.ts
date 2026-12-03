@@ -9,7 +9,7 @@ import { readOptionalFile } from "../../library/node/index.js";
 import { isInside } from "../../path/index.js";
 import { nodePathOps } from "../../path/node/index.js";
 import type { ILogger } from "../../ports/index.js";
-import { extractBiberErrors } from "../biber/index.js";
+import { explainBiberFailure } from "../biber/index.js";
 import { parseTexLog, type BuildProblem } from "../log.js";
 import { formatEngineLabel, type LatexToolchain } from "../toolchain.js";
 import { withToolchainOnPath } from "./systemTex.js";
@@ -209,9 +209,9 @@ const BIBER_FAILED = "Latexmk: Error return from 'biber ";
 export async function findBiberProblems(output: string, outDir: string, job: string, mainFile: string): Promise<LocatedProblem[]> {
   if (!output.includes(BIBER_FAILED)) { return []; }
   const blg = (await readOptionalFile(path.join(outDir, `${job}.blg`))) ?? "";
-  const errors = extractBiberErrors(blg);
-  const messages = errors.length > 0 ? errors : extractBiberErrors(output);
-  return (messages.length > 0 ? messages : [`see ${job}.blg`]).map((message) => ({ severity: "error", message: `Biber: ${message}`, file: mainFile }));
+  const explained = explainBiberFailure(blg, output);
+  if (explained.length === 0) { return [{ severity: "error", message: `Biber: see ${job}.blg`, file: mainFile }]; }
+  return explained.map(({ message, hint }) => ({ severity: "error", message: `Biber: ${message}`, ...(hint ? { hint } : {}), file: mainFile }));
 }
 
 export interface CompileRequest {

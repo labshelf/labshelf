@@ -42,6 +42,8 @@ export interface BuildPreviewsDeps extends Pick<ReaderPanelDeps, "extensionUri" 
   buildRootOf: BuildRootOf;
   /** Builds a root of the project again. */
   recompile: (projectFolder: string, root: string) => Promise<unknown>;
+  /** Starts the build a preview attached to a never-built root waits for; the host applies the auto compile setting. */
+  requestBuild?(projectFolder: string, root: string, trigger: "focus"): void;
   /** The open projects; the preview sends its roots again when they reload. */
   projects: Pick<WritingProjects, "list" | "onDidChange" | "data" | "paths" | "reload" | "fs">;
   /** The finding count of each project's last check. */
@@ -243,11 +245,33 @@ export class BuildPreviews implements BuildListener {
     if (last) { endpoint.controller.setBuildStatus(last.state, last.errors, this.stale.statusOf(projectFolder, shown)); }
     endpoint.setShown(this.inlineShown());
     if (first) { previewOpened.fire(projectFolder); }
+    void this.requestFirstBuild(projectFolder, endpoint, shown);
     this.roots.resend(projectFolder);
     this.maps.resend(projectFolder);
     const pending = this.pendingReveal.get(projectFolder);
     if (pending && pending.until > Date.now()) { endpoint.controller.revealPoint(pending.point); }
     return { dispose: () => this.detachInline(projectFolder, endpoint) };
+  }
+
+  /** Starts one build of a root that has no PDF and no build running or recorded, so a preview attached to it does not wait for a save. */
+  private async requestFirstBuild(projectFolder: string, endpoint: InlinePreviewEndpoint, root: string): Promise<void> {
+    const request = this.deps.requestBuild;
+    if (!request || this.builds.stateOf(projectFolder, root)) { return; }
+    try {
+      const entry = this.deps.projects.list().find((candidate) => candidate.kind === "ready" && candidate.folder === projectFolder);
+      if (entry?.kind !== "ready") { return; }
+      if (await readBuiltPdf(this.deps.projects, entry, root)) { return; }
+      // The tab may have left, or a build may have started, while the PDF was looked up.
+      if (!this.inline.get(projectFolder)?.has(endpoint) || this.builds.stateOf(projectFolder, root)) { return; }
+      request(projectFolder, root, "focus");
+    } catch (error) {
+      void this.deps.host.current()?.logger.error(PREVIEW_LOG_MODULE, error, { projectFolder, root, action: "requestFirstBuild" });
+    }
+  }
+
+  /** Tells the project's open previews that a build they wait for ended without a result (no toolchain, no main file, an error); a cancelled build is not reported. */
+  couldNotBuild(projectFolder: string, detail: string): void {
+    for (const reader of this.readersOf(projectFolder)) { reader.setBuildStatus("failed", 0, { detail }); }
   }
 
   private detachInline(projectFolder: string, endpoint: InlinePreviewEndpoint): void {
@@ -312,10 +336,13 @@ export class BuildPreviews implements BuildListener {
     this.roots.invalidate(project.folder, root);
     this.applyFinished(project, root, result, trigger);
     // A failed main build asked for with the command opens the reader's logs once the reader knows the roots. A build on save
-    // keeps the PDF: the logs view takes focus, which would leave the editor and close its completion list mid-word.
-    const logsOf = result.status === "failed" && root === project.main && trigger === "command" ? root : undefined;
+    // that left a PDF keeps it: the logs view takes focus, which would leave the editor and close its completion list mid-word.
+    // A failed build of a root with no PDF opens them whatever its trigger: there is no PDF to keep in view.
+    const failed = result.status === "failed";
+    const commandMain = failed && root === project.main && trigger === "command";
+    const noPdf = failed && !commandMain ? readBuiltPdf(this.deps.projects, project, root).then((pdf) => pdf === undefined, () => false) : Promise.resolve(false);
     this.maps.publish(project);
-    void this.roots.publish(project).then(() => { if (logsOf !== undefined) { this.primaryReader(project.folder)?.showLogs(logsOf); } });
+    void Promise.all([this.roots.publish(project), noPdf]).then(([, missing]) => { if (failed && (commandMain || missing)) { this.primaryReader(project.folder)?.showLogs(root); } });
   }
 
   private applyFinished(project: ReadyProject, root: string, result: FinishedBuild, trigger: BuildTrigger): void {

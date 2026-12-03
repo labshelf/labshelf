@@ -487,9 +487,34 @@ kbd {
 }
 #error-msg { color: var(--ls-error); }
 
+/* ── Preview without a PDF: Not compiled yet, Compiling…, The build failed (each in words, the icon only repeats it) ── */
+#preview-empty {
+  position: absolute; z-index: 10; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(360px, calc(100% - 48px));
+  display: flex; flex-direction: column; align-items: center; gap: var(--ls-space-2); padding: var(--ls-space-5) var(--ls-space-4);
+  text-align: center; color: var(--ls-reader-fg);
+}
+#preview-empty[hidden] { display: none; }
+.rd-empty-icon { display: inline-flex; width: 28px; height: 28px; color: var(--ls-reader-desc); }
+.rd-empty-icon svg { width: 28px; height: 28px; }
+#preview-empty[data-state="failed"] .rd-empty-icon { color: var(--ls-error); }
+#preview-empty[data-state="building"] .rd-empty-icon { animation: rd-spin 1.2s linear infinite; }
+.rd-empty-title { margin: 0; font-size: var(--ls-text-lg); font-weight: 600; }
+.rd-empty-body { margin: 0; font-size: var(--ls-text-md); line-height: 1.5; color: var(--ls-reader-desc); overflow-wrap: anywhere; }
+.rd-empty-actions:empty { display: none; }
+.rd-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ls-space-2); margin-top: var(--ls-space-2); }
+.rd-empty-btn {
+  padding: 5px 14px; border: 1px solid var(--ls-reader-border); border-radius: var(--ls-radius-sm);
+  background: var(--ls-reader-surface); color: var(--ls-reader-fg); font: inherit; font-size: var(--ls-text-md); cursor: pointer;
+}
+.rd-empty-btn:hover:not(:disabled) { background: var(--ls-reader-hover); }
+.rd-empty-btn:focus-visible { outline: 2px solid var(--ls-focus); outline-offset: 1px; }
+.rd-empty-btn:disabled { opacity: .5; cursor: default; }
+.rd-empty-btn.rd-empty-primary { background: var(--ls-button-bg); color: var(--ls-button-fg); border-color: transparent; font-weight: 600; }
+.rd-empty-btn.rd-empty-primary:hover { background: var(--ls-button-hover); }
+
 @media (prefers-reduced-motion: reduce) {
   #toolbar, #find-bar, #status-pill, #viewerContainer, #build-banner { transition: none; }
-  .rd-sync-marker { animation: none; }
+  .rd-sync-marker, #preview-empty[data-state="building"] .rd-empty-icon { animation: none; }
 }
 
 /* Underlines keep the text clear and follow each measured line of the selection. */

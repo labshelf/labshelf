@@ -116,11 +116,59 @@ export function createBiberAssignment({ command, root }: BiberCommand): string {
 
 // ---- Biber's error messages in its log (.blg) ----
 
-const ERROR_LINE = /^(?:\[\d+\] [^>]*> )?ERROR - (.+)$/;
+const ERROR_LINE = /^(?:\[\d+\] [^>]*> )?(?:ERROR|FATAL) - (.+)$/;
 
 export function extractBiberErrors(blg: string): string[] {
   return blg.split(/\r?\n/).flatMap((line) => {
     const message = ERROR_LINE.exec(line.trim())?.[1];
     return message === undefined ? [] : [message];
   });
+}
+
+export interface BiberExplanation {
+  message: string;
+  hint?: string;
+}
+
+const CONTROL_FILE_MISMATCH = /Found biblatex control file version (\S+?), expected version (\S+?)\.?(?:\s|$)/;
+
+// PLATFORM: the ways a missing biber shows up: Node's spawn error, a POSIX shell, and the Windows shell.
+const BIBER_MISSING = [/Biber could not run:.*\bENOENT\b/i, /\bbiber: (?:command )?not found/i, /'?\bbiber\b'? is not recognized/i];
+
+// PLATFORM: latexmk prints these lines around the `$biber` command.
+const BIBER_RUNNING = /^Running ['"]?\s*(?:\S*[\\/])?biber\b(.*)$/i;
+const LATEXMK_ERROR_RETURN = /^Latexmk: Error return from /;
+
+const LAST_LINES = 3;
+
+/** The lines Biber printed itself: after latexmk's "Running biber" line and before its "Error return" line. */
+function biberOutputLines(output: string): { lines: string[]; job: string | undefined } {
+  const all = output.split(/\r?\n/);
+  const start = all.findIndex((line) => BIBER_RUNNING.test(line.trim()));
+  if (start < 0) { return { lines: [], job: undefined }; }
+  const end = all.findIndex((line, index) => index > start && LATEXMK_ERROR_RETURN.test(line.trim()));
+  const args = BIBER_RUNNING.exec(all[start]!.trim())![1]!.replace(/['"]/g, "").trim();
+  const job = args.split(/\s+/).pop()?.split(/[\\/]/).pop();
+  const lines = all.slice(start + 1, end < 0 ? undefined : end).map((line) => line.trim()).filter((line) => line !== "");
+  return { lines, job: job || undefined };
+}
+
+/** What a failed Biber run says went wrong: its real cause and how to fix it, else its own lines; empty when there is no text. */
+export function explainBiberFailure(blg: string, output: string): BiberExplanation[] {
+  const mismatch = CONTROL_FILE_MISMATCH.exec(blg) ?? CONTROL_FILE_MISMATCH.exec(output);
+  if (mismatch) {
+    return [{
+      message: `Biber and biblatex versions do not match (control file ${mismatch[1]}, Biber expects ${mismatch[2]}).`,
+      hint: "Update both from the same TeX Live release: `tlmgr update biber biblatex`.",
+    }];
+  }
+  if (BIBER_MISSING.some((pattern) => pattern.test(output) || pattern.test(blg))) {
+    return [{ message: "Biber is not installed.", hint: "Install it with `tlmgr install biber` or your system's biber package." }];
+  }
+  const errors = extractBiberErrors(blg);
+  const own = errors.length > 0 ? errors : extractBiberErrors(output);
+  if (own.length > 0) { return own.map((message) => ({ message })); }
+  const { lines, job } = biberOutputLines(output);
+  const last = lines.slice(-LAST_LINES);
+  return last.map((message, index) => index === last.length - 1 && job ? { message, hint: `The full Biber log is in ${job}.blg.` } : { message });
 }

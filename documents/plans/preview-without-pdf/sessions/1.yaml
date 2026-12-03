@@ -1,7 +1,225 @@
 schema: session/v1
 id: "1"
-goal: TODO
+goal: "The build preview handles a missing PDF and failed builds, and build problems explain what failed"
 depends_on: []
-owns: []
+owns:
+  - documents/plans/preview-without-pdf/
+  - documents/ui.md
+  - packages/core/src/reader/
+  - packages/core/src/latex/
+  - packages/core/__tests__/reader/
+  - packages/core/__tests__/latex/
+  - packages/vscode/src/writing/preview/
+  - packages/vscode/src/writing/build/
+  - packages/vscode/src/writing/typst/
+  - packages/vscode/__tests__/writing/
+  - packages/browser/src/reader/index.html
+  - packages/browser/src/libraryUi/reader/
+  - packages/browser/__tests__/libraryUi/reader/
 status: pending
-packages: []
+packages:
+  - id: reader-empty
+    plan: preview-without-pdf
+    goal: "In the build preview (boot.preview), a PDF that does not exist yet no longer kills the reader: it shows a document-free empty state that follows buildStatus and previewRoots (Compile, Compiling…, Build failed with Show problems and the detail line), and the first reloadDocument that yields a readable PDF starts the full reader in place."
+    level: behaviour
+    runner:
+      agent: implementer
+      model: opus
+    sha: e710b9380
+    edit:
+      - path: packages/core/src/reader/dom/reader.ts
+        lines: 58-83
+        why: "branch here: register document-free preview handlers before load; empty state; post ready(totalPages 0); first reloadDocument runs the full load"
+      - path: packages/core/src/reader/dom/pdfLoader.ts
+        lines: 36-72
+        why: split pdf.js boot from byte read; typed 'not available' error; drop paper.pdf label for previews
+      - path: packages/core/src/reader/dom/previewChrome.ts
+        lines: 21-92
+        why: split document-free part from document-bound part (or attachDocument(ctx))
+      - path: packages/core/src/reader/dom/readerUi.ts
+        lines: 225-390
+        why: attachPreview / attachReaderHostMessages exist only with a document
+      - path: packages/core/src/reader/dom/styles/reader.css
+        lines: 394-490
+        why: empty-state style
+      - path: packages/core/src/reader/protocol/readerPrefs.ts
+        lines: 84-98
+        why: READER_SHELL_BODY; mirror in packages/browser/src/reader/index.html 28-30
+      - path: packages/core/src/reader/hostController.ts
+        lines: 172-182
+        why: postWhenReady holds messages until 'ready', which needs laid-out pages
+    read:
+      - path: packages/core/src/reader/dom/startup.ts
+        lines: 25-95
+        why: ReadingPositionRestore posts ready-for-init and ready
+      - path: packages/core/src/reader/dom/readerSession.ts
+        lines: 117-143
+        why: HostBridge has no queue
+      - path: packages/vscode/src/writing/sourceEditor/webview/inlinePreview.ts
+        lines: 103-135
+        why: inline transport buffers until listen
+      - path: packages/browser/src/libraryUi/reader/readerPage.ts
+        lines: 190-205
+        why: browser openPreview
+      - path: packages/browser/src/writing/builds.ts
+        lines: 80-210
+        why: failed first build posts no pdf
+    callers:
+      - symbol: startReader
+        path: packages/vscode/src/reader/webview/readerEntry.ts
+        lines: 28-28
+      - symbol: startReader
+        path: packages/vscode/src/writing/sourceEditor/webview/inlineReader.ts
+        lines: 24-24
+      - symbol: startReader
+        path: packages/browser/src/libraryUi/reader/readerPage.ts
+        lines: 194-243
+      - symbol: attachReaderHostMessages
+        path: packages/core/src/reader/dom/reader.ts
+        lines: 103-111
+    commands:
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/reader/dom/readerUi.test.ts packages/core/__tests__/reader/dom/pdfLoader.test.ts packages/core/__tests__/reader/dom/previewChrome.test.ts packages/core/__tests__/reader/hostController.test.ts
+    decided:
+      - "readPdfBytes throws a typed PdfUnavailableError (exported from pdfLoader.ts) on a non-ok HTTP response; its message names the file of the URL (decoded basename, query stripped), never the PDF_FILE constant. describeLoadError keeps today's wording for the non-preview reader apart from the file name."
+      - "No new boot flag: the reader detects the missing PDF itself, so the browser path is covered too."
+      - "New document-free module packages/core/src/reader/dom/previewEmpty.ts renders the empty state into a new #preview-empty element added to READER_SHELL_BODY (readerPrefs.ts) and to the hand copy in packages/browser/src/reader/index.html. Copy: not built -> title 'Not compiled yet', body 'This document has no PDF yet. Compile it to see the preview.', button Compile; building -> 'Compiling…'; failed -> title 'The build failed', body the buildStatus detail when present else 'N errors' ('1 error'), buttons 'Show problems' and Compile. Compile posts the same message the preview header's Recompile posts. Show problems opens LogsView (document-free) for the shown root from previewRoots; LogsView opens on its own when a failed status arrives in the empty state. Styles in reader.css with existing --ls-* tokens; the state reads without colour."
+      - "Protocol: the buildStatus message gains optional detail?: string (one plain sentence on why the build could not run); HostController.setBuildStatus takes it in extra ({stale, builtAt, detail}), sent only when given. Document it where the buildStatus message is documented."
+      - "startReader in preview mode registers buildStatus, previewRoots, showLogs and reloadDocument handlers on the HostBridge before awaiting the load. While no document exists they drive the empty state; once the document starts, attachReaderHostMessages takes them over (check how HostBridge.on replaces a handler)."
+      - "In the empty state the reader posts {command: 'ready', totalPages: 0} once so the host flushes held messages; check every consumer of ready tolerates totalPages 0 and a later second ready."
+      - "The empty state shows when the load fails with PdfUnavailableError, or when a buildStatus arrives while the load is still pending (the browser readBytes waits for the first reloadDocument). On reloadDocument (with or without pdfUrl) the load is retried; success removes the empty state and runs the rest of start() unchanged (chrome, PdfReloader, theme.attach, document map, deck); failure keeps the empty state."
+      - "Any other load failure (corrupt PDF, missing pdf.js) and the non-preview reader keep the #error-msg card."
+      - "documents/ui.md, reader section: one sentence on the build preview's empty and failed states (fetch the section with doc.mjs ui, edit with Read offset/limit)."
+      - "PdfUnavailableError lives in packages/core/src/reader/dom/pdfUnavailable.ts (stub created at plan time) and pdfLoader.ts re-exports it; previewEmpty.ts also starts as a stub."
+      - "plan red rejects some tests as expected: re-d/re-e fix existing behaviour, so they fail on assertions, and some re-e tests are regression guards that pass today."
+    acceptance:
+      - {id: re-a, check: "a preview boot whose PDF fetch returns 404 shows #preview-empty with 'Not compiled yet' and a Compile button, and no 'Failed to initialize' text; Compile posts the recompile message"}
+      - {id: re-b, check: "in the empty state buildStatus building shows 'Compiling…'; failed with errors 3 shows 'The build failed' and '3 errors'; with detail it shows the detail; Show problems opens the logs view for the shown root"}
+      - {id: re-c, check: "a reloadDocument whose PDF is readable removes the empty state and shows the document; later buildStatus and reloadDocument take the normal path"}
+      - {id: re-d, check: "the empty state posts ready with totalPages 0, so a buildStatus held by HostController is delivered"}
+      - {id: re-e, check: "the non-preview reader with a 404 still shows the error card, naming the real file instead of paper.pdf"}
+      - {id: re-f, check: "setBuildStatus with extra.detail posts detail; without it the message has no detail key"}
+    tests:
+      hidden:
+        - documents/plans/preview-without-pdf/tests/reader-empty/packages/core/__tests__/reader/dom/previewEmpty.test.ts
+        - documents/plans/preview-without-pdf/tests/reader-empty/packages/core/__tests__/reader/dom/pdfUnavailable.test.ts
+        - documents/plans/preview-without-pdf/tests/reader-empty/packages/core/__tests__/reader/hostController.test.ts
+      command: "node scripts/agents/run.mjs test core --spec reader-empty --plan preview-without-pdf -- packages/core/__tests__/reader/dom/previewEmpty.test.ts packages/core/__tests__/reader/dom/pdfUnavailable.test.ts packages/core/__tests__/reader/hostController.test.ts"
+  - id: host-status
+    plan: preview-without-pdf
+    goal: "In VS Code every build the article preview waits for ends with a status it can show: builds that end without previews.finished send a failed status with a detail line, a never-built root starts a build when its tab preview attaches, and a failed build that leaves no PDF opens the logs whatever its trigger."
+    level: behaviour
+    runner:
+      agent: implementer
+      model: sonnet
+    sha: e710b9380
+    depends_on: [reader-empty]
+    edit:
+      - path: packages/browser/src/libraryUi/reader/readerPreview.ts
+        lines: 73-107
+        why: readBytes rejects with PdfUnavailableError on a status before any PDF
+      - path: packages/vscode/src/writing/preview/panel.ts
+        lines: 219-232
+        why: "prepareInline/attachInline: a never-built root has no build state; start one"
+      - path: packages/vscode/src/writing/preview/panel.ts
+        lines: 322-348
+        why: "applyFinished: success sends reloadDocument() without url then succeeded; failure only setBuildStatus('failed', count)"
+    callers:
+      - symbol: BuildPreviews.prepareInline
+        path: packages/vscode/src/writing/sourceEditor/provider.ts
+        lines: 276-276
+      - symbol: BuildPreviews.attachInline
+        path: packages/vscode/src/writing/sourceEditor/provider.ts
+        lines: 292-292
+      - symbol: BuildPreviews.building
+        path: packages/vscode/src/writing/build/node/builds.ts
+        lines: 55-55
+      - symbol: BuildPreviews.finished
+        path: packages/vscode/src/writing/build/node/builds.ts
+        lines: 88-88
+      - symbol: BuildPreviews.finished
+        path: packages/vscode/src/writing/typst/node/typstBuilds.ts
+        lines: 83-102
+      - symbol: FocusFollower.follow
+        path: packages/vscode/src/writing/preview/focusFollower.ts
+        lines: 48-48
+    commands:
+      - node scripts/agents/run.mjs test vscode -- packages/vscode/__tests__/writing/preview/panel.test.ts
+      - node scripts/agents/run.mjs test vscode -- packages/vscode/__tests__/writing/preview/inlinePreview.test.ts
+    decided:
+      - "Depends on reader-empty for the detail field of setBuildStatus."
+      - "LatexBuilds.request paths that end without previews.finished (toolchain missing or declined, no main file, a thrown error) call a new BuildPreviews method that sends setBuildStatus('failed', 0, {detail}) to the project's previews. Details: toolchain missing -> 'LaTeX is not installed. Install it from the Templates view or the notification.'; no main -> 'This project has no main file to compile.'; thrown -> the formatError text. A cancelled build sends nothing. Same for the Typst builds where they end silently."
+      - "attachInline: when the root has no built PDF (readBuiltPdf undefined) and no build is running or recorded for it, request one build with trigger 'focus' through the builder FocusFollower uses, honouring the auto-compile setting; never two builds for one attach (check FocusFollower and the builders' de-duplication)."
+      - "applyFinished: a failed build whose root has no built PDF calls showLogs(root) on the previews whatever the trigger; with a PDF the current behaviour stays."
+      - "Seam for hs-b: BuildPreviewsDeps gains optional requestBuild?(projectFolder: string, root: string, trigger: \"focus\"): void. registerWritingView wires it to builders[project.settings.format].request(folder, root, \"focus\") and applies the auto-compile setting there (the same gate recompileRoot/FocusFollower use). attachInline calls it exactly once when readBuiltPdf(projects, project, root) is undefined and builds.stateOf(folder, root) is undefined; never when a PDF exists or a state is recorded."
+      - "Browser follow-up from reader-empty: packages/browser/src/libraryUi/reader/readerPreview.ts readBytes waits for the first reloadDocument while HostController holds buildStatus until ready, so a failed first build leaves Loading PDF forever. When the parent relays a buildStatus (any state) before any PDF, readBytes rejects with PdfUnavailableError (from @labshelf/core reader dom pdfLoader) so the reader shows its empty state, posts ready and receives the held status; a later reloadDocument loads the PDF through the reader retry path. Add one test next to the existing readerPreview tests."
+    acceptance:
+      - {id: hs-a, check: "a request that stops because the toolchain is missing sends failed with errors 0 and the LaTeX-not-installed detail to attached inline previews"}
+      - {id: hs-b, check: "attaching an inline preview to a never-built root starts exactly one build; attaching to a built root starts none"}
+      - {id: hs-c, check: "a failed save or focus build of a root with no PDF sends showLogs for that root; with a PDF it does not"}
+      - {id: hs-d, check: "a cancelled build sends no failed status"}
+    tests:
+      hidden:
+        - documents/plans/preview-without-pdf/tests/host-status/packages/vscode/__tests__/writing/preview/panel.test.ts
+      command: "node scripts/agents/run.mjs test vscode --spec host-status --plan preview-without-pdf -- packages/vscode/__tests__/writing/preview/panel.test.ts"
+  - id: diagnostics
+    plan: preview-without-pdf
+    goal: "Build problems say what failed and how to fix it: a missing TeX-tree file such as ly1enc.def names how to find and install its package, and a failed Biber run reports its real cause (not installed, version mismatch, its own error lines, or its last output lines) with a hint instead of 'see main.blg'."
+    level: behaviour
+    runner:
+      agent: implementer
+      model: sonnet
+    sha: e710b9380
+    edit:
+      - path: packages/core/src/latex/node/run.ts
+        lines: 205-215
+        why: "findBiberProblems fallback: explain missing biber, version mismatch, last lines; add hint"
+      - path: packages/core/src/latex/biber/biber.ts
+        lines: 117-127
+        why: extractBiberErrors matches ERROR only, not FATAL; add runtime-neutral explainBiberFailure(blg, output) -> {message, hint}
+      - path: packages/core/src/latex/log.ts
+        lines: 195-232
+        why: "ERROR_RULES: add /^Encoding file [`'](.+?)' not found/ -> missingFile; missingFile: tlmgr hint for TeX-tree files (.def .fd .cfg .clo .map)"
+      - path: packages/core/src/latex/problems.ts
+        lines: 11-17
+        why: only if wording changes
+    read:
+      - path: packages/core/src/latex/log.ts
+        lines: 76-270
+        why: Package X Error parsing; rules match text without source prefix
+      - path: packages/core/src/latex/node/run.ts
+        lines: 181-262
+        why: findProblems prefixes basename; buildLatexProject
+      - path: packages/core/src/latex/biber/node/biber.ts
+        lines: 58-76
+        why: runBiber WASM vs native, fail()
+      - path: packages/vscode/src/writing/build/builds.ts
+        lines: 84-92
+        why: "Problems panel: message + '\\n' + hint"
+    callers:
+      - symbol: findBiberProblems
+        path: packages/core/src/latex/node/run.ts
+        lines: 259-262
+      - symbol: deriveTexProblemClass
+        path: packages/core/src/writing/build/node/buildProject.ts
+        lines: 144-144
+    commands:
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/latex/build/node/findBiberProblems.test.ts
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/latex/log
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/latex/biber
+    decided:
+      - "log.ts: a new ERROR_RULES entry for /^Encoding file [`'](.+?)' not found/ goes to missingFile. missingFile keeps .sty and .cls exactly as today; other TeX-tree files (.def .fd .cfg .clo .ldf .tfm .enc .map .pfb) keep the message 'File \"<name>\" not found.' (so deriveTexProblemClass still auto-installs it) with the hint 'It ships with a TeX Live package that is not installed. Find it with `tlmgr search --global --file /<name>` and install that package, or install the full TeX Live scheme.' Other files keep the folder hint."
+      - "biber.ts: extractBiberErrors also matches 'FATAL - ' lines. New runtime-neutral explainBiberFailure(blg, output): {message, hint?}[]: control file version mismatch ('Found biblatex control file version X, expected version Y') -> 'Biber and biblatex versions do not match (control file X, Biber expects Y).' hint 'Update both from the same TeX Live release: `tlmgr update biber biblatex`.'; biber missing (ENOENT, 'command not found', 'is not recognized') -> 'Biber is not installed.' hint 'Install it with `tlmgr install biber` or your system's biber package.'; else the ERROR/FATAL lines; else the last 3 non-empty lines of Biber's part of the latexmk output (between the Running biber line and 'Latexmk: Error return') with hint 'The full Biber log is in <job>.blg.'; 'see <job>.blg' only when there is no text at all."
+      - "findBiberProblems uses explainBiberFailure and passes the hint; messages keep the 'Biber: ' prefix. Update the existing findBiberProblems test expectations that change."
+      - "plan red rejects these tests as expected: they fix existing code, so they fail on real assertions (not not-implemented), and the dg-b tests are regression guards that pass today."
+    acceptance:
+      - {id: dg-a, check: "a TeX log with '! Package fontenc Error: Encoding file `ly1enc.def' not found.' yields 'File \"ly1enc.def\" not found.' with the tlmgr search hint, and deriveTexProblemClass finds ly1enc.def"}
+      - {id: dg-b, check: "the missingpkg .sty problem and hint are unchanged"}
+      - {id: dg-c, check: "biber output with the control file version mismatch yields the mismatch message and hint"}
+      - {id: dg-d, check: "'Biber could not run: spawn biber ENOENT', or a shell 'biber: command not found', yields 'Biber is not installed.' with the install hint"}
+      - {id: dg-e, check: "a 'FATAL - ' line in the .blg is reported; with no ERROR/FATAL lines the last Biber output lines are reported with the .blg hint; 'see main.blg' only when there is no text"}
+    tests:
+      hidden:
+        - documents/plans/preview-without-pdf/tests/diagnostics/packages/core/__tests__/latex/log/missingTexTreeFile.test.ts
+        - documents/plans/preview-without-pdf/tests/diagnostics/packages/core/__tests__/latex/biber/explainBiberFailure.test.ts
+        - documents/plans/preview-without-pdf/tests/diagnostics/packages/core/__tests__/latex/build/node/findBiberDiagnostics.test.ts
+      command: "node scripts/agents/run.mjs test core --spec diagnostics --plan preview-without-pdf -- packages/core/__tests__/latex/log/missingTexTreeFile.test.ts packages/core/__tests__/latex/biber/explainBiberFailure.test.ts packages/core/__tests__/latex/build/node/findBiberDiagnostics.test.ts"

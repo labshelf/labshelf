@@ -74,9 +74,10 @@ export interface ReaderUi {
 }
 
 /**
+ * @param logs a build preview's logs view that already exists (the empty state's, before the PDF opened); absent, the preview makes its own.
  * @returns every UI piece of the reader, constructed in the order their listeners must register.
  */
-export function buildReaderUi(ctx: ReaderContext, theme: ThemeController): ReaderUi {
+export function buildReaderUi(ctx: ReaderContext, theme: ThemeController, logs?: LogsView): ReaderUi {
   const history = new NavigationHistory(ctx);
   const zoom = new Zoom(ctx);
   const goToPage = pageJumper(ctx, history);
@@ -116,7 +117,7 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController): Reade
     openLogs: (rootPath) => console.warn(`LabShelf reader: no logs view to open for ${rootPath}`),
     consult,
   };
-  if (ctx.boot.preview) { attachPreview(ctx, theme, ui); }
+  if (ctx.boot.preview) { attachPreview(ctx, theme, ui, logs); }
   return ui;
 }
 
@@ -210,10 +211,10 @@ function bindReaderToolbar(ctx: ReaderContext, { toolbar, sidebar, findBar, boxT
 }
 
 /** Mounts the preview's logs view and chrome; Comment in the selection bubble follows the shown root's source links. */
-function attachPreview(ctx: ReaderContext, theme: ThemeController, ui: ReaderUi): void {
+function attachPreview(ctx: ReaderContext, theme: ThemeController, ui: ReaderUi, existingLogs: LogsView | undefined): void {
   const post = (msg: WebviewToHost): void => ctx.host.post(msg);
   // The pane covers #viewerContainer's parent, so it neither scrolls with the pages nor hides the sidebar.
-  const logs = new LogsView({ parent: ctx.container.parentElement ?? ctx.container, post });
+  const logs = existingLogs ?? new LogsView({ parent: ctx.container.parentElement ?? ctx.container, post });
   ui.openLogs = (rootPath) => logs.open(rootPath);
   const chrome = mountPreviewChrome({
     post, logs, outline: createPreviewOutlineSource(ctx),

@@ -1,19 +1,25 @@
 // Loads the pdf and reloads it in place when the host replaces the file.
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { PDF_FILE } from "../../library/index.js";
 import { formatError } from "../../errors/index.js";
 import { type ReaderAssets, deriveClampedPage } from "../index.js";
 import type { PdfjsLib, PdfjsReaderLib, PerfMarks, PdfPosition, ReaderContext } from "./readerSession.js";
 import { installPageRecolor, RecolorCanvasFactory } from "./pageRecolor.js";
+import { PdfUnavailableError } from "./pdfUnavailable.js";
+
+export { PdfUnavailableError };
 
 /**
  * Loads pdf.js and the paper's bytes as fast as the webview allows, and records the open timeline.
  */
 
-interface LoadedPdf {
+interface LoadedPdf extends PdfjsLibs {
+  pdfDocument: PDFDocumentProxy;
+}
+
+/** pdf.js and its viewer, imported once per page; a preview without a PDF keeps them for its next read. */
+export interface PdfjsLibs {
   pdfjsLib: PdfjsLib;
   viewerLib: PdfjsReaderLib;
-  pdfDocument: PDFDocumentProxy;
 }
 
 /**
@@ -29,45 +35,55 @@ export interface PdfSourceHooks {
 }
 
 /**
- * @returns the pdf.js libraries and the opened document.
+ * Opens the PDF of `assets.pdfUrl`; the bytes are read while pdf.js is imported.
+ * @param booted pdf.js already booted (bootPdfjs), as a build preview keeps it across reads of a PDF that may not exist yet; given,
+ *   pdf.js is not imported again and the bytes bypass the HTTP cache, since a build replaces the file.
+ * @returns the pdf.js libraries and the opened document; rejects with PdfUnavailableError when the PDF does not exist.
  */
-export async function loadPdf(assets: ReaderAssets, perf: PerfMarks, hooks: PdfSourceHooks = {}): Promise<LoadedPdf> {
-  if (!assets.pdfjsUrl || !assets.viewerUrl) { throw new Error("PDF.js viewer assets are unavailable."); }
-
-  // Kick off every download at t=0 so the PDF bytes and the worker source
-  // arrive while pdf.js is still being fetched and compiled. The webview host
-  // serves neither Accept-Ranges nor Content-Length, so pdf.js would stream
-  // the whole file anyway — only later, after the imports had finished.
-  const pdfBytesPromise = startPdfBytes(assets, perf, hooks);
-  const worker = startWorker(assets, perf, hooks);
-
-  const pdfjsLib = (await import(assets.pdfjsUrl)) as PdfjsLib;
-  perf.mark("pdfjsImported");
-  // pdf_viewer.mjs reads the core library from this global.
-  (globalThis as { pdfjsLib?: PdfjsLib }).pdfjsLib = pdfjsLib;
-
-  if (worker.own) { pdfjsLib.GlobalWorkerOptions.workerPort = worker.own; }
-  const workerReady = bootFetchedWorker(pdfjsLib, worker.source, perf);
-  const [viewerLib, pdfBytes] = await Promise.all([
-    import(assets.viewerUrl) as Promise<PdfjsReaderLib>,
-    pdfBytesPromise,
-    workerReady,
-  ]);
-  perf.mark("viewerImported");
-
+export async function loadPdf(assets: ReaderAssets, perf: PerfMarks, hooks: PdfSourceHooks = {}, booted?: Promise<PdfjsLibs>): Promise<LoadedPdf> {
+  const pdfBytesPromise = startPdfBytes(assets, perf, hooks, booted !== undefined);
+  const libs = booted ?? bootPdfjs(assets, perf, hooks);
+  // pdf.js first, so a missing viewer is reported as such even when the PDF is missing too.
+  const { pdfjsLib, viewerLib } = await libs;
+  const pdfBytes = await pdfBytesPromise;
   const pdfDocument = await openPdfDocument(pdfjsLib, assets, pdfBytes);
   perf.mark("docLoaded");
-
   return { pdfjsLib, viewerLib, pdfDocument };
 }
 
 /**
+ * Imports pdf.js and its viewer and starts the worker. Called at t=0 beside the byte read, so the PDF bytes and the worker
+ * source arrive while pdf.js is still being fetched and compiled. The webview host serves neither Accept-Ranges nor
+ * Content-Length, so pdf.js would stream the whole file anyway — only later, after the imports had finished.
+ * @returns the libraries; rejects when the viewer assets are unavailable.
+ */
+export function bootPdfjs(assets: ReaderAssets, perf: PerfMarks, hooks: PdfSourceHooks = {}): Promise<PdfjsLibs> {
+  const libs = (async (): Promise<PdfjsLibs> => {
+    if (!assets.pdfjsUrl || !assets.viewerUrl) { throw new Error("PDF.js viewer assets are unavailable."); }
+    const worker = startWorker(assets, perf, hooks);
+    const pdfjsLib = (await import(assets.pdfjsUrl)) as PdfjsLib;
+    perf.mark("pdfjsImported");
+    // pdf_viewer.mjs reads the core library from this global.
+    (globalThis as { pdfjsLib?: PdfjsLib }).pdfjsLib = pdfjsLib;
+
+    if (worker.own) { pdfjsLib.GlobalWorkerOptions.workerPort = worker.own; }
+    const workerReady = bootFetchedWorker(pdfjsLib, worker.source, perf);
+    const [viewerLib] = await Promise.all([import(assets.viewerUrl) as Promise<PdfjsReaderLib>, workerReady]);
+    perf.mark("viewerImported");
+    return { pdfjsLib, viewerLib };
+  })();
+  libs.catch(() => { /* surfaced by loadPdf's await */ });
+  return libs;
+}
+
+/**
  * @returns the paper's bytes, read through the host's hook or fetched; `fresh` bypasses the HTTP cache for a reload.
+ * A response that is not ok rejects with PdfUnavailableError naming the URL's file.
  */
 function readPdfBytes(assets: ReaderAssets, hooks: PdfSourceHooks, fresh: boolean): Promise<ArrayBuffer> {
   if (hooks.readBytes) { return hooks.readBytes(); }
   return fetch(assets.pdfUrl, fresh ? { cache: "no-store" } : {}).then((r) => {
-    if (!r.ok) { throw new Error(`Could not read ${PDF_FILE} (HTTP ${r.status}).`); }
+    if (!r.ok) { throw new PdfUnavailableError(assets.pdfUrl, r.status); }
     return r.arrayBuffer();
   });
 }
@@ -81,8 +97,8 @@ async function openPdfDocument(pdfjsLib: PdfjsLib, assets: ReaderAssets, data: A
   return pdfDocument;
 }
 
-function startPdfBytes(assets: ReaderAssets, perf: PerfMarks, hooks: PdfSourceHooks): Promise<ArrayBuffer> {
-  const bytes = readPdfBytes(assets, hooks, false).then((buf) => {
+function startPdfBytes(assets: ReaderAssets, perf: PerfMarks, hooks: PdfSourceHooks, fresh: boolean): Promise<ArrayBuffer> {
+  const bytes = readPdfBytes(assets, hooks, fresh).then((buf) => {
     perf.mark("pdfFetched");
     perf.set("pdfBytes", buf.byteLength);
     return buf;
@@ -106,7 +122,7 @@ function startWorker(assets: ReaderAssets, perf: PerfMarks, hooks: PdfSourceHook
   const source: Promise<string | null> = !own && assets.workerUrl
     ? fetch(assets.workerUrl).then((r) => r.text())
     : Promise.resolve(null);
-  source.catch(() => { /* surfaced by loadPdf's await */ });
+  source.catch(() => { /* surfaced by bootPdfjs's await */ });
   return { own, source };
 }
 
