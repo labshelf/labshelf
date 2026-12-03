@@ -89,7 +89,7 @@ describe("createGalleryHost", () => {
     await host.handle({ type: "detail", template: key("universe", "u") });
     await host.handle({ type: "detail", template: key("community", "a") });
     expect(posts).toEqual([
-      { type: "engine", template: key("universe", "u"), problem: "Needs pdflatex, which is not available on this machine" },
+      { type: "engine", template: key("universe", "u"), problem: "Builds with pdfLaTeX, which isn't installed on this computer yet" },
       { type: "engine", template: key("community", "a") },
     ]);
   });
@@ -105,7 +105,7 @@ describe("createGalleryHost", () => {
     await host.handle({ type: "engine.install", template: key("universe", "u") });
     expect(installTex).toHaveBeenCalledTimes(1);
     expect(posts).toEqual([
-      { type: "engine", template: key("universe", "u"), problem: "Needs pdflatex, which is not available on this machine", installable: true },
+      { type: "engine", template: key("universe", "u"), problem: "Builds with pdfLaTeX, which isn't installed on this computer yet", installable: true },
       { type: "engine", template: key("universe", "u") },
     ]);
   });
