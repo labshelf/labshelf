@@ -19,7 +19,7 @@ function sameStat(a: FileStat | undefined, b: FileStat): boolean {
 }
 
 /** What the writer last read from or wrote to disk: the text, and the stat that gates the next check. */
-interface DiskState { base: string | undefined; lastStat: FileStat | undefined; pendingCopy?: { other: string; copyPath: string } }
+interface DiskState { base: string | undefined; lastStat: FileStat | undefined; pendingCopy: { other: string; copyPath: string } | undefined }
 
 async function syncFile(options: FileWriterOptions, state: DiskState): Promise<void> {
   const { path, replica, files, textMerge } = options;
@@ -75,7 +75,7 @@ export function createFileWriter(options: FileWriterOptions): FileWriter {
   const { path, replica } = options;
   const scheduler = options.scheduler ?? systemScheduler;
   const delay = options.persistDelayMs ?? PERSIST_DELAY_MS;
-  const state: DiskState = { base: undefined, lastStat: undefined };
+  const state: DiskState = { base: undefined, lastStat: undefined, pendingCopy: undefined };
   let tail: Promise<void> = Promise.resolve();
   let cancelTimer: (() => void) | undefined;
   let stopped = false;

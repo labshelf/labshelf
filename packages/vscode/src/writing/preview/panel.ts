@@ -11,6 +11,8 @@ import type { BuildRootOf, ReadyProject, WritingHost, WritingProjects } from "..
 import { BuildRootsPublisher } from "./buildRootsPublisher.js";
 import { expectedPdf, isDeckFile, readBuiltPdf } from "./builtPdf.js";
 import type { CitationFixDeps } from "./citationFixes.js";
+import { announcePreviewChange, readInlineOpenWith } from "./inlineRegistry.js";
+import { RootStatuses } from "./rootStatuses.js";
 import { previewPanelSource } from "./previewPanelSource.js";
 import type { BodyPagesCount } from "./ports.js";
 import { showInPreview } from "./synctex.js";
@@ -82,43 +84,8 @@ export interface InlinePreviewStart {
   root: string;
 }
 
-/** What a preview's banner shows for a root: the build state, its error count and the extras (staleness, or why no build could run). */
-interface RootStatus {
-  state: Parameters<PreviewReader["setBuildStatus"]>[0];
-  errors: number;
-  extra: NonNullable<Parameters<PreviewReader["setBuildStatus"]>[2]>;
-}
-
-/** The part of BuildPreviews the LabShelf editor's inline previews use. */
-export type InlinePreviewHost = Pick<BuildPreviews, "prepareInline" | "attachInline" | "focusInline" | "setInlineShown" | "inlineShown">;
-
 // How long after a jump an article tab that attaches still scrolls to it: the tab the jump opened mounts its PDF within this.
 const PENDING_REVEAL_MS = 8000;
-
-/** Fires with the project folder whose inline preview attached, detached, showed or hid. */
-const previewOpened = new vscode.EventEmitter<string>();
-
-// Whether a project shows its preview inside its article tabs, and then whether the panes are shown; undefined for a project without one.
-let inlineOpen: (projectFolder: string) => boolean | undefined = () => undefined;
-
-/** Which projects have their preview open, for the LabShelf editors' PDF toggle; fires with the project folder whose preview opened or closed. */
-export const previewVisibility = {
-  isOpen: (projectFolder: string): boolean => inlineOpen(projectFolder) ?? false,
-  onDidChange: previewOpened.event,
-};
-
-let inlineHost: InlinePreviewHost | undefined;
-
-/** Makes a BuildPreviews the one the LabShelf editor's article tabs attach to; the returned disposable withdraws it. */
-export function provideInlinePreviews(previews: InlinePreviewHost): vscode.Disposable {
-  inlineHost = previews;
-  return { dispose: () => { if (inlineHost === previews) { inlineHost = undefined; } } };
-}
-
-/** The previews the article tabs attach to; undefined before the writing view registers them. */
-export function currentInlinePreviews(): InlinePreviewHost | undefined {
-  return inlineHost;
-}
 
 // The build PDF shows only inline in the article's editor tab; LabShelf has no separate build-preview panel (user decision) — do not add one.
 export class BuildPreviews implements BuildListener {
@@ -126,8 +93,7 @@ export class BuildPreviews implements BuildListener {
   private focusedInline: InlinePreviewEndpoint | undefined;
   // The root (relative to the project folder) whose PDF each project's open preview shows; its banner and reloads follow only that root.
   private readonly shown = new Map<string, string>();
-  // Why the project's last build could not run (no toolchain, no main file, an error), until a later build starts or finishes; it outlives the tabs, so a preview attached later shows it and starts no first build.
-  private readonly notBuilt = new Map<string, string>();
+  private readonly statuses: RootStatuses;
   /** The last build of every root a project has built, for views that summarise builds. */
   readonly builds: BuildRootBuilds;
   private readonly synctex: ProjectSynctex;
@@ -147,9 +113,10 @@ export class BuildPreviews implements BuildListener {
     this.builds = new BuildRootBuilds(deps.paths);
     this.synctex = new ProjectSynctex(deps.host, deps.paths, deps.data);
     this.stale = new StaleSources(deps.paths, vscodeSourceEvents, Date.now, (folder, root) => this.resendStatus(folder, root));
+    this.statuses = new RootStatuses(this.builds, this.stale);
     this.roots = new BuildRootsPublisher(deps, { readers: { folders: () => this.previewFolders(), of: (folder) => this.readersOf(folder) }, shown: this.shown, builds: this.builds, synctex: this.synctex });
     this.maps = new DocumentMapPublisher(deps, { readers: { of: (folder) => this.readersOf(folder) }, shown: (folder) => this.shownRoot(folder), synctex: this.synctex });
-    inlineOpen = (folder) => (this.inline.has(folder) ? this.inlineShown() : undefined);
+    readInlineOpenWith((folder) => (this.inline.has(folder) ? this.inlineShown() : undefined));
   }
 
   /** The folders whose article tabs show a preview. */
@@ -184,7 +151,7 @@ export class BuildPreviews implements BuildListener {
     }
     for (const [folder, endpoints] of this.inline) {
       for (const endpoint of endpoints) { endpoint.setShown(shown); }
-      previewOpened.fire(folder);
+      announcePreviewChange(folder);
     }
   }
 
@@ -212,10 +179,10 @@ export class BuildPreviews implements BuildListener {
     endpoints.add(endpoint);
     if (!this.shown.has(projectFolder)) { this.shown.set(projectFolder, root); }
     const shown = this.shown.get(projectFolder)!;
-    const last = this.recordedStatus(projectFolder, shown);
+    const last = this.statuses.recorded(projectFolder, shown);
     if (last) { endpoint.controller.setBuildStatus(last.state, last.errors, last.extra); }
     endpoint.setShown(this.inlineShown());
-    if (first) { previewOpened.fire(projectFolder); }
+    if (first) { announcePreviewChange(projectFolder); }
     void this.requestFirstBuild(projectFolder, endpoint, shown);
     this.roots.resend(projectFolder);
     this.maps.resend(projectFolder);
@@ -224,30 +191,17 @@ export class BuildPreviews implements BuildListener {
     return { dispose: () => this.detachInline(projectFolder, endpoint) };
   }
 
-  /** The status recorded for a root: a build that could not run, else a running or failed build; undefined when nothing failed or runs. */
-  private recordedStatus(projectFolder: string, root: string): RootStatus | undefined {
-    const detail = this.notBuilt.get(projectFolder);
-    if (detail !== undefined) { return { state: "failed", errors: 0, extra: { detail } }; }
-    const last = this.builds.stateOf(projectFolder, root);
-    return last && { ...last, extra: this.stale.statusOf(projectFolder, root) };
-  }
-
-  /** The status a root's banner shows: the recorded one, else its last build succeeded. */
-  private statusOf(projectFolder: string, root: string): RootStatus {
-    return this.recordedStatus(projectFolder, root) ?? { state: "succeeded", errors: 0, extra: this.stale.statusOf(projectFolder, root) };
-  }
-
   /** Starts one build of a root that has no PDF and no build running, recorded or unable to run, so a preview attached to it does not wait for a save. */
   private async requestFirstBuild(projectFolder: string, endpoint: InlinePreviewEndpoint, root: string): Promise<void> {
     const request = this.deps.requestBuild;
     // INVARIANT: a build that could not run is recorded, so attaching again neither retries it nor asks the user again; the Build command does.
-    if (!request || this.recordedStatus(projectFolder, root)) { return; }
+    if (!request || this.statuses.recorded(projectFolder, root)) { return; }
     try {
       const entry = this.deps.projects.list().find((candidate) => candidate.kind === "ready" && candidate.folder === projectFolder);
       if (entry?.kind !== "ready") { return; }
       if (await readBuiltPdf(this.deps.projects, entry, root)) { return; }
       // The tab may have left, or a build may have started, while the PDF was looked up.
-      if (!this.inline.get(projectFolder)?.has(endpoint) || this.recordedStatus(projectFolder, root)) { return; }
+      if (!this.inline.get(projectFolder)?.has(endpoint) || this.statuses.recorded(projectFolder, root)) { return; }
       request(projectFolder, root, "focus");
     } catch (error) {
       void this.deps.host.current()?.logger.error(PREVIEW_LOG_MODULE, error, { projectFolder, root, action: "requestFirstBuild" });
@@ -256,7 +210,7 @@ export class BuildPreviews implements BuildListener {
 
   /** Tells the project's open previews, and those attached later, that a build they wait for ended without a result (no toolchain, no main file, an error); a cancelled build is not reported. */
   couldNotBuild(projectFolder: string, detail: string): void {
-    this.notBuilt.set(projectFolder, detail);
+    this.statuses.couldNotBuild(projectFolder, detail);
     for (const reader of this.readersOf(projectFolder)) { reader.setBuildStatus("failed", 0, { detail }); }
   }
 
@@ -268,7 +222,7 @@ export class BuildPreviews implements BuildListener {
     this.inline.delete(projectFolder);
     this.shown.delete(projectFolder);
     this.maps.forget(projectFolder);
-    previewOpened.fire(projectFolder);
+    announcePreviewChange(projectFolder);
   }
 
   /** Marks the article tab focused last, which revealed points and logs go to. */
@@ -303,14 +257,14 @@ export class BuildPreviews implements BuildListener {
   // An edit sends the shown root's state again with `stale` set; only a successful build clears it.
   private resendStatus(projectFolder: string, root: string): void {
     if (this.shownRoot(projectFolder) !== root) { return; }
-    const last = this.statusOf(projectFolder, root);
+    const last = this.statuses.of(projectFolder, root);
     for (const reader of this.readersOf(projectFolder)) { reader.setBuildStatus(last.state, last.errors, last.extra); }
   }
 
   /** Tells an open preview that a build of the root it shows started. */
   building(projectFolder: string, root: string): void {
     this.builds.started(projectFolder, root);
-    this.notBuilt.delete(projectFolder);
+    this.statuses.clear(projectFolder);
     this.rootBuildChanged.fire();
     this.stale.building(projectFolder, root);
     if (this.shownRoot(projectFolder) === root) {
@@ -334,7 +288,7 @@ export class BuildPreviews implements BuildListener {
 
   private applyFinished(project: ReadyProject, root: string, result: FinishedBuild, trigger: BuildTrigger): void {
     const errors = this.builds.finished(project.folder, root, result);
-    this.notBuilt.delete(project.folder);
+    this.statuses.clear(project.folder);
     this.rootBuildChanged.fire();
     if (result.status === "failed") { this.stale.failed(project.folder, root); } else { this.stale.succeeded(project.folder, root); }
     const status = this.stale.statusOf(project.folder, root);
@@ -384,7 +338,7 @@ export class BuildPreviews implements BuildListener {
     if (this.shown.get(project.folder) !== root) {
       this.shown.set(project.folder, root);
       this.synctex.invalidate(project.folder);
-      const last = this.statusOf(project.folder, root);
+      const last = this.statuses.of(project.folder, root);
       for (const endpoint of endpoints) {
         endpoint.showDocument(this.deps.uriOf(pdf), this.deps.paths.basename(pdf));
         endpoint.controller.setBuildStatus(last.state, last.errors, last.extra);

@@ -34,6 +34,26 @@ it.each(['{', '{"version":2,"files":{}}', '{"version":1,"files":{"../escape":[]}
   expect(logger.logs.some(log => log.level === 'WARN')).toBe(true);
 });
 
+it('keeps the valid entries of a device file with an invalid one when appending', async () => {
+  const valid = { hash: hash(1), parent: null, by: 'app', at: 1 };
+  await fs.writeText(file(a), JSON.stringify({ version: 1, files: { 'src/main.tex': [valid, { hash: 'bad' }], 'src/other.tex': [valid], '../escape': [valid] } }));
+  await addWriteRecord(fs, '/project', a, entry(2), logger);
+  const records = await readWriteRecords(fs, '/project', logger);
+  expect(records.get('src/main.tex')).toEqual([valid, { hash: hash(2), parent: null, by: 'mirror', at: 2 }]);
+  expect(records.get('src/other.tex')).toEqual([valid]);
+  expect(records.has('../escape')).toBe(false);
+  expect(logger.logs.some(log => log.level === 'WARN')).toBe(true);
+});
+
+it('copies a device file that is not JSON aside before an append rewrites it', async () => {
+  await fs.writeText(file(a), '{ torn');
+  await addWriteRecord(fs, '/project', a, entry(), logger);
+  const aside = fs.fileList().filter(name => name.startsWith(`${file(a)}.corrupt-`));
+  expect(aside).toHaveLength(1);
+  expect(await fs.readText(aside[0]!)).toBe('{ torn');
+  expect(recordFor(await readWriteRecords(fs, '/project', logger), 'src/main.tex', hash(1))).toBeDefined();
+});
+
 it('merges two device files without writing the peer file', async () => {
   await addWriteRecord(fs, '/project', b, { ...entry(2), by: 'app', parent: hash(1) }, logger);
   const peer = await fs.readText(file(b));
