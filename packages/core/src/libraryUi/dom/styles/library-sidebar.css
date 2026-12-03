@@ -53,8 +53,9 @@
 }
 .tree:hover .tree-row::before, .tree:hover .tree-add-row::before { opacity: 1; }
 .tree-row:hover { background: var(--ls-list-hover); }
-/* The current row marks where the list is, not a selection, so it keeps the muted pill even while the tree has focus. */
-.tree-row.current { background: var(--ls-list-inactive-bg); }
+/* The current row marks where the list is, not a selection: a faint tint lighter than hover and a brighter icon, so only hover reads as a pill. */
+.tree-row.current:not(:hover) { background: color-mix(in srgb, var(--ls-fg) 4%, transparent); }
+.tree-row.current .tree-icon { color: var(--ls-fg); }
 .tree-row.focused { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
 .tree-row.drop-target { background: var(--ls-list-drop-bg) !important; outline: 1px dashed var(--ls-focus); outline-offset: -1px; }
 .tree-row[aria-selected="true"] .tree-label { font-weight: 600; }
