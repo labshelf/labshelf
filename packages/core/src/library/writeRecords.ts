@@ -31,34 +31,51 @@ function validRecord(value: unknown): value is WriteRecord {
     && (by === 'mirror' || by === 'app') && typeof at === 'number' && Number.isFinite(at) && at >= 0;
 }
 
-function parseRecords(text: string): WriteRecords | undefined {
+/** The valid entries of a device file and how many invalid paths or entries were dropped; undefined when the file is
+ * not a version 1 record file at all. */
+function parseRecords(text: string): { records: WriteRecords; dropped: number } | undefined {
   const root = parseJsonObject(text);
   if (!root) { return undefined; }
   const { version, files } = root;
   if (version !== 1 || !files || typeof files !== 'object' || Array.isArray(files)) { return undefined; }
   const records: WriteRecords = new Map();
+  let dropped = 0;
   for (const [path, entries] of Object.entries(files)) {
-    if (checkRelativePath(path) || !Array.isArray(entries) || !entries.every(validRecord)) { return undefined; }
-    records.set(path, entries.slice(-50));
+    if (checkRelativePath(path) || !Array.isArray(entries)) { dropped += 1; continue; }
+    const valid = entries.filter(validRecord);
+    dropped += entries.length - valid.length;
+    if (valid.length > 0) { records.set(path, valid.slice(-50)); }
   }
-  return records;
+  return { records, dropped };
 }
 
 const WRITE_RECORDS_MODULE = 'library.writeRecords';
 const pending = new WeakMap<WriteRecordFileSystem, Map<string, Promise<void>>>();
 const directory = (folder: string) => `${folder.replace(/\/+$/, '')}/.labshelf/writes`;
 
-async function readDevice(fs: WriteRecordFileSystem, file: string, logger: ILogger): Promise<WriteRecords> {
-  const records = parseRecords(await fs.readText(file));
-  if (records) { return records; }
-  await logger.log('WARN', WRITE_RECORDS_MODULE, 'Treated an invalid write record file as empty', { file });
+/** A device's records; invalid entries are dropped. With `preserve`, a file that is no record file at all is copied
+ * aside first, since the append that follows rewrites it. */
+async function readDevice(fs: WriteRecordFileSystem, file: string, logger: ILogger, preserve = false): Promise<WriteRecords> {
+  const text = await fs.readText(file);
+  const parsed = parseRecords(text);
+  if (parsed) {
+    if (parsed.dropped > 0) { await logger.log('WARN', WRITE_RECORDS_MODULE, 'Dropped invalid write records', { file, dropped: parsed.dropped }); }
+    return parsed.records;
+  }
+  if (!preserve) {
+    await logger.log('WARN', WRITE_RECORDS_MODULE, 'Treated an invalid write record file as empty', { file });
+    return new Map();
+  }
+  const aside = `${file}.corrupt-${Date.now()}`;
+  await fs.writeText(aside, text);
+  await logger.log('WARN', WRITE_RECORDS_MODULE, 'Moved an invalid write record file aside', { file, aside });
   return new Map();
 }
 
 async function append(fs: WriteRecordFileSystem, folder: string, deviceId: string, entry: WriteRecordEntry, logger: ILogger): Promise<void> {
   const dir = directory(folder);
   const file = `${dir}/${deviceId}.json`;
-  const records = (await fs.listDir(dir)).includes(`${deviceId}.json`) ? await readDevice(fs, file, logger) : new Map();
+  const records = (await fs.listDir(dir)).includes(`${deviceId}.json`) ? await readDevice(fs, file, logger, true) : new Map();
   const { path, hash, parent, by, at } = entry;
   records.set(path, [...records.get(path) ?? [], { hash, parent, by, at }].slice(-50));
   await fs.ensureDir(dir);

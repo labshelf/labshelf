@@ -173,7 +173,7 @@ describe("a drag the system cancels", () => {
     expect(remove.mock.calls.map(([type]) => type).sort()).toEqual(["pointercancel", "pointermove", "pointerup"]);
     expect(posted(post, "moveNote")).toEqual([]);
     expect(document.querySelector(".rd-box-draft")).toBeNull();
-    // Later pointer events no longer reach the abandoned drag.
+    // Later pointer events do not reach the abandoned drag.
     window.dispatchEvent(new MouseEvent("pointerup", { clientX: 160, clientY: 100 }));
     expect(posted(post, "moveNote")).toEqual([]);
     remove.mockRestore();

@@ -3,6 +3,7 @@ export { readActiveProjectSource, readRawLogFile } from "./buildRoots.js";
 export type { CitationFixDeps } from "./citationFixes.js";
 export { readBuiltPdf } from "./builtPdf.js";
 export { FocusFollower } from "./focusFollower.js";
-export { BuildPreviews, currentInlinePreviews, previewVisibility, provideInlinePreviews, type InlinePreviewEndpoint, type InlinePreviewHost, type InlinePreviewStart } from "./panel.js";
+export { currentInlinePreviews, previewVisibility, provideInlinePreviews } from "./inlineRegistry.js";
+export { BuildPreviews, type InlinePreviewEndpoint } from "./panel.js";
 export type { BodyPagesCount } from "./ports.js";
 export { registerShowInPreview, registerShowPreview } from "./synctex.js";
