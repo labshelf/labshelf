@@ -1,5 +1,6 @@
 /** Fetches registry responses on the host's fetch for every client: bounded wait, JSON parsing, and undefined after a WARN on any failure; also the record shape, text helpers and contact address they share. */
 import { formatError } from "../../errors/index.js";
+import { decodeEntities } from "../htmlPage.js";
 import type { ILogger } from "../../ports/index.js";
 import type { ResolvedMetadata } from "./metadata.js";
 
@@ -85,5 +86,7 @@ export function matchTag(content: string, tagName: string): string | undefined {
 }
 
 export function parseXmlText(value: string | undefined): string | undefined {
-  return value?.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() || undefined;
+  // CDATA is unwrapped first so its text is kept literally, then tags go, then entities are decoded once.
+  const unwrapped = value?.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_whole, text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;"));
+  return decodeEntities(unwrapped?.replace(/<[^>]+>/g, "") ?? "").replace(/\s+/g, " ").trim() || undefined;
 }

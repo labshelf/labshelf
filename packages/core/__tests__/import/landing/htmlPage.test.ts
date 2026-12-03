@@ -49,4 +49,8 @@ describe("decodeEntities", () => {
   it("decodes named, decimal and hex entities and leaves unknown ones", () => {
     expect(decodeEntities("Tom&#225;s &amp; Jos&#xe9; &unknown;")).toBe("Tomás & José &unknown;");
   });
+
+  it("leaves a numeric entity that is not a character as written instead of throwing", () => {
+    expect(decodeEntities("a &#9999999999; b &#x110000; c &#xD800; d &#65;")).toBe("a &#9999999999; b &#x110000; c &#xD800; d A");
+  });
 });

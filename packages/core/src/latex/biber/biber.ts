@@ -147,8 +147,11 @@ function biberOutputLines(output: string): { lines: string[]; job: string | unde
   const start = all.findIndex((line) => BIBER_RUNNING.test(line.trim()));
   if (start < 0) { return { lines: [], job: undefined }; }
   const end = all.findIndex((line, index) => index > start && LATEXMK_ERROR_RETURN.test(line.trim()));
-  const args = BIBER_RUNNING.exec(all[start]!.trim())![1]!.replace(/['"]/g, "").trim();
-  const job = args.split(/\s+/).pop()?.split(/[\\/]/).pop();
+  const args = BIBER_RUNNING.exec(all[start]!.trim())![1]!;
+  // A job name with a space is quoted: a quoted last argument is the job, else the last token. The quote that closes latexmk's
+  // own `'biber ...'` has no partner, so it is skipped.
+  const quoted = /(?:"([^"]*)"|'([^']*)')['\s]*$/.exec(args);
+  const job = (quoted ? (quoted[1] ?? quoted[2])! : args.replace(/['"]/g, "").trim().split(/\s+/).pop())?.split(/[\\/]/).pop();
   const lines = all.slice(start + 1, end < 0 ? undefined : end).map((line) => line.trim()).filter((line) => line !== "");
   return { lines, job: job || undefined };
 }

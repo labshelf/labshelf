@@ -51,7 +51,7 @@ describe("renderHighlightedHtml palette (B6)", () => {
   });
 
   it("is what the reader paints its colour swatches with", () => {
-    const readerCss = readFileSync(join(SRC, "reader/dom/styles/reader.css"), "utf8");
+    const readerCss = ["reader.css", "reader-shell.css"].map((f) => readFileSync(join(SRC, "reader/dom/styles", f), "utf8")).join("\n");
     for (const name of Object.keys(HIGHLIGHT_COLORS)) {
       expect(readerCss).toMatch(new RegExp(`\\.rd-color-${name} \\{ (--rd-annotation-color: var\\(--ls-hl-${name}\\); )?background: var\\(--ls-hl-${name}\\); \\}`));
       expect(renderTokensCss()).toContain(`--ls-hl-${name}: ${HIGHLIGHT_COLORS[name as keyof typeof HIGHLIGHT_COLORS]};`);

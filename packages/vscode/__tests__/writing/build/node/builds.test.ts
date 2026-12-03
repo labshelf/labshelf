@@ -24,10 +24,9 @@ describe("registerLatexBuild", () => {
 
   interface Options { root: string; includeOnly?: string; onCompile?: (root: string) => void }
 
-  function setup(over: Parameters<typeof readyEntry>[1] = {}) {
+  function setup(over: Parameters<typeof readyEntry>[1] = {}, previews: { building: jest.Mock; finished: jest.Mock; couldNotBuild?: jest.Mock } = { building: jest.fn(), finished: jest.fn() }) {
     const projects = fakeProjects([readyEntry("/p/paper", over)]);
     const diagnostics = { publish: jest.fn() };
-    const previews = { building: jest.fn(), finished: jest.fn() };
     const host = fakeHost();
     let result: Result = failed;
     const request = jest.fn((_project: unknown, options: Options) => {
@@ -108,6 +107,14 @@ describe("registerLatexBuild", () => {
       expect(diagnostics.publish).not.toHaveBeenCalled();
     });
 
+    it("stops asking on a preview's first build after the toolchain prompt is dismissed", async () => {
+      const { builds, request, answer } = setup();
+      answer({ status: "toolchain-missing" });
+      await builds.request("/p/paper", "main.tex", "focus");
+      expect(await builds.request("/p/paper", "main.tex", "focus")).toBeUndefined();
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
     it("asks saves again after a build that ran", async () => {
       const { builds, request, answer } = setup();
       answer({ status: "toolchain-missing" });
@@ -123,6 +130,15 @@ describe("registerLatexBuild", () => {
       await builds.request("/p/paper", "main.tex", "command");
       expect(window["showErrorMessage"]).toHaveBeenCalledWith(expect.stringContaining("has no main file"));
       expect(request).not.toHaveBeenCalled();
+    });
+
+    it("tells the preview about a missing main file without a modal on save or a preview's first build", async () => {
+      const previews = { building: jest.fn(), finished: jest.fn(), couldNotBuild: jest.fn() };
+      const { builds } = setup({ main: undefined }, previews);
+      await builds.request("/p/paper", "main.tex", "focus");
+      await builds.request("/p/paper", "main.tex", "save");
+      expect(window["showErrorMessage"]).not.toHaveBeenCalled();
+      expect(previews.couldNotBuild).toHaveBeenCalledTimes(2);
     });
 
     it("logs a build that throws, shows it, and resolves with nothing", async () => {

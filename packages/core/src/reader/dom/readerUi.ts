@@ -1,4 +1,4 @@
-// Builds the reader UI, the hover previews created after first render, and wires the host messages to them.
+// Builds the reader UI, and wires the host messages to it; the deferred hover preview lives in deferredHover.ts.
 import { deriveClampedPage, type WebviewToHost } from "../index.js";
 import { renderIcon } from "../../ui/index.js";
 import { findElement, renderElement, showToast } from "../../ui/dom/index.js";
@@ -26,14 +26,12 @@ import { EquationTool } from "./equationTool.js";
 import { createEquationPopover, type EquationPopover } from "./equationPopover.js";
 import { loadCoreMath, renderMathInto } from "../../qmd/dom/index.js";
 import { ReadingPositionReporter } from "./startup.js";
-import { DestPreview } from "./destPreview.js";
-import { HoverPreview } from "./hoverPreview.js";
-import type { PreviewCitations } from "./citations.js";
-import { CitationResolver, FloatResolver, PageTextCache } from "./textLayer.js";
 import { formatError } from "../../errors/index.js";
+import { cellRunInfoOf } from "../../qmd/compute/index.js";
+import type { DeferredHover } from "./deferredHover.js";
+import type { PreviewCitations } from "./citations.js";
 import { openCiteDialog, type CiteChoiceMemory } from "./citeDialog.js";
 import { readerCiteClient } from "./citeClient.js";
-import { cellRunInfoOf } from "../../qmd/compute/index.js";
 import { createConsult, type Consult, type ConsultSetup, type ManuscriptWindow } from "../../writing/consult/dom/createConsult.js";
 import { createReaderCitation } from "../../writing/citations/citeFromReader.js";
 import { readerLayer } from "./scope.js";
@@ -244,16 +242,6 @@ function pageJumper(ctx: ReaderContext, history: NavigationHistory): (page: numb
   };
 }
 
-/**
- * Holds the hover preview, which is built at idle time after the first page renders because reading page one never needs it.
- */
-
-interface DocumentText {
-  citations: CitationResolver;
-  floats: FloatResolver;
-  pageText: PageTextCache;
-}
-
 /** Reports a preview PDF that could not reload, at the top of the reader. */
 export class BuildBanner {
   private readonly root = findElement("build-banner");
@@ -274,47 +262,6 @@ export class BuildBanner {
     this.root.className = kind;
     this.root.replaceChildren(glyph, renderElement("span", {}, text));
     this.root.hidden = false;
-  }
-}
-
-export class DeferredHover {
-  private preview: HoverPreview | null = null;
-
-  constructor(
-    private readonly ctx: ReaderContext,
-    private readonly theme: ThemeController,
-    private readonly citations: PreviewCitations,
-  ) {
-    ctx.eventBus.on(DOCUMENT_REPLACED, () => {
-      if (!this.preview) { return; }
-      const text = this.readText();
-      this.preview.useText(text.citations, text.floats, text.pageText);
-    });
-  }
-
-  /**
-   * Closes the popup if the preview exists yet.
-   */
-  close(): void {
-    this.preview?.close();
-  }
-
-  /**
-   * Builds the preview once the browser is idle.
-   */
-  createWhenIdle(): void {
-    requestIdleCallback(() => {
-      const text = this.readText();
-      this.preview = new HoverPreview(this.ctx, text.citations, text.floats, new DestPreview(this.ctx, this.theme), this.citations, text.pageText);
-    });
-  }
-
-  // The reference list is located and captions are indexed in the background, so the first hover answers at once.
-  private readText(): DocumentText {
-    const pageText = new PageTextCache(this.ctx);
-    const text = { citations: new CitationResolver(pageText), floats: new FloatResolver(pageText), pageText };
-    if (this.ctx.prefs.hoverPreviews) { text.citations.warmUp(); text.floats.warmUp(); }
-    return text;
   }
 }
 

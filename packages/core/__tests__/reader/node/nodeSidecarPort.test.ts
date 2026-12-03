@@ -29,6 +29,16 @@ describe("createNodeSidecarPort", () => {
     expect(await port.read("new-paper")).toBe('{"annotations":[],"theme":"auto"}');
   });
 
+  it("keeps an unreadable sidecar as data.json.corrupt-<suffix> beside it before the store overwrites it", async () => {
+    const { layout } = await setup();
+    const port = createNodeSidecarPort(layout);
+    await port.write("p1", '{"annotations": [');
+    await new PaperSidecarStore(port, { now: () => "2026-10-07T12:00:00.000Z" }).setTheme("p1", "dark");
+    expect(await listFiles(layout.paperDataRoot())).toEqual(["p1/data.json", "p1/data.json.corrupt-2026-10-07T120000000Z"]);
+    expect(await fs.readFile(`${layout.paperDataPath("p1")}.corrupt-2026-10-07T120000000Z`, "utf8")).toBe('{"annotations": [');
+    expect(normalizePaperSidecar(JSON.parse((await port.read("p1"))!)).theme).toBe("dark");
+  });
+
   it("overwrites atomically: no temp file is left in the sidecar folder or the temp folder", async () => {
     const { layout } = await setup();
     const port = createNodeSidecarPort(layout);

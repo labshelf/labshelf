@@ -140,7 +140,7 @@ export interface Setup {
   origins: unknown[];
 }
 
-export function setup(options: { disk?: string; doc?: string; persistDelayMs?: number; reportErrors?: boolean } = {}): Setup {
+export function setup(options: { disk?: string; doc?: string; persistDelayMs?: number; reportErrors?: boolean; copyId?: () => string } = {}): Setup {
   const disk = options.disk ?? "base\n";
   const files = new FakeFiles({ [PATH]: disk });
   const scheduler = new ManualScheduler();
@@ -150,7 +150,7 @@ export function setup(options: { disk?: string; doc?: string; persistDelayMs?: n
   const origins: unknown[] = [];
   replica.doc.on("update", (_update: Uint8Array, origin: unknown) => { origins.push(origin); });
   const writer = createFileWriter({
-    path: PATH, replica, files, textMerge, scheduler, copyId: () => COPY_ID,
+    path: PATH, replica, files, textMerge, scheduler, copyId: options.copyId ?? (() => COPY_ID),
     ...(options.persistDelayMs === undefined ? {} : { persistDelayMs: options.persistDelayMs }),
     onConflict: (path, copyPath) => { conflicts.push([path, copyPath]); },
     ...(options.reportErrors === false ? {} : { onError: (error: unknown) => { errors.push(error); } }),

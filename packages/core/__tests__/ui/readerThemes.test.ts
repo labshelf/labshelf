@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READER_THEMES, THEME_PRESETS, deriveReaderTheme, readerThemeCssVars, renderTokensCss, renderVscodeHostCss } from "@labshelf/core";
 
-const READER_CSS = readFileSync(join(__dirname, "../../src/reader/dom/styles/reader.css"), "utf8");
+const READER_CSS = ["reader.css", "reader-shell.css"].map((f) => readFileSync(join(__dirname, "../../src/reader/dom/styles", f), "utf8")).join("\n");
 
 describe("reader themes", () => {
   it("hand pdf.js the page colours of the theme table", () => {

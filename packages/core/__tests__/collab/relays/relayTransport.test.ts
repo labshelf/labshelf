@@ -1,7 +1,7 @@
 /** Pins the relay path: an hour of typing within the free plan, catch-up with nobody online, reconnects after a drop, and the claim and ticket requests. */
 import { createHash } from "node:crypto";
 import {
-  addRelayShare, createRelayPresence, createRelayProbe, createRelaySelector, fetchTicket, PUT_INTERVAL_MS, RelayRequestError, SNAPSHOT_AFTER_PUTS,
+  addRelayShare, createRelayPresence, createRelayProbe, createRelaySelector, createRelayTransport, fetchTicket, PUT_INTERVAL_MS, RelayRequestError, SNAPSHOT_AFTER_PUTS,
 } from "../../../src/collab/relays/index";
 import { MESSAGE_KIND } from "../../../src/collab/index";
 import { RELAY_PROTOCOL_VERSION } from "../../../src/relay/index";
@@ -9,6 +9,7 @@ import { ONE, openGroupClient, RelayHosts, TWO } from "./relayGroup";
 import { FakeClock, seededRandom } from "../fakeNetwork";
 import { FakeRelay, runFor } from "./fakeRelay";
 import { openRelayClient, RELAY_URL, type RelayClient } from "./relayClient";
+import { fakeLogger } from "../testSession";
 
 const SHARE_ID = "a".repeat(32);
 
@@ -166,6 +167,25 @@ describe("relay transport and relay sync", () => {
     expect(a!.relay.connected && b!.relay.connected).toBe(true);
     expect(a!.logger.log).toHaveBeenCalledWith("WARN", "collab.relay", "Relay socket is down; reconnecting", expect.objectContaining({ attempt: 1 }));
     await Promise.all([a!.close(), b!.close()]);
+  });
+});
+
+describe("relay transport socket failures", () => {
+  it("retries with backoff when the socket cannot be created", async () => {
+    const clock = new FakeClock();
+    const logger = fakeLogger();
+    let attempts = 0;
+    const transport = createRelayTransport({
+      relayUrl: RELAY_URL, shareId: SHARE_ID, relayToken: "t", logger, scheduler: clock,
+      fetch: answering(200, { v: "2.0", ticket: "x", expires: 1 }),
+      socketFactory: () => { attempts += 1; throw new SyntaxError("bad url"); },
+    });
+    await runFor(clock, 50);
+    expect(attempts).toBe(1);
+    expect(logger.log).toHaveBeenCalledWith("WARN", "collab.relay", "Relay socket is down; reconnecting", expect.objectContaining({ attempt: 1, reason: expect.stringContaining("bad url") }));
+    await runFor(clock, 5000);
+    expect(attempts).toBeGreaterThan(1);
+    await transport.close();
   });
 });
 

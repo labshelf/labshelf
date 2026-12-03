@@ -281,7 +281,12 @@ class RelayConnection implements RelayTransport {
       return this.dropped(`ticket: ${String(error)}`);
     }
     if (this.closed) { return; }
-    const socket = (this.options.socketFactory ?? createGlobalRelayConnection)(deriveRelayConnectionUrl(relayUrl, shareId, ticket));
+    let socket: RelayConnectionPort;
+    try {
+      socket = (this.options.socketFactory ?? createGlobalRelayConnection)(deriveRelayConnectionUrl(relayUrl, shareId, ticket));
+    } catch (error) {
+      return this.dropped(`socket: ${String(error)}`);
+    }
     this.socket = socket;
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {

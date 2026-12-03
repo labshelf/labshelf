@@ -333,10 +333,16 @@ export class NoteBoxLayer {
           : { x: clamp(start.x + dx, 0, 1 - start.w), y: clamp(start.y + dy, 0, 1 - start.h), w: start.w, h: start.h };
         showDraft(page, draft);
       };
-      const onUp = (up: PointerEvent): void => {
+      const stop = (): void => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
         showDraft(page, null);
+      };
+      // A cancelled pointer abandons the drag: the box stays where it was.
+      const onCancel = (): void => { stop(); };
+      const onUp = (up: PointerEvent): void => {
+        stop();
         if (!draft) {
           if (!resizing) { this.startEdit(view, { x: up.clientX, y: up.clientY }); }
           return;
@@ -350,6 +356,7 @@ export class NoteBoxLayer {
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
     });
   }
 }

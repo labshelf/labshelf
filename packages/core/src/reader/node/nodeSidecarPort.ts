@@ -29,5 +29,8 @@ export function createNodeSidecarPort(
     async write(paperId, text) {
       await writeFileAtomic(layout.paperDataPath(paperId), text, layout.tmpDir());
     },
+    async preserveUnreadable(paperId, text, suffix) {
+      await writeFileAtomic(`${layout.paperDataPath(paperId)}.corrupt-${suffix}`, text, layout.tmpDir());
+    },
   };
 }

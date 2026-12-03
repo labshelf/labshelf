@@ -24,8 +24,13 @@ export async function fetchArxivByIdentifier(env: RegistryEnv, arxivId: string):
 export function parseArxivFeed(xml: string): RegistryEntry[] {
   return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)]
     .map((match) => match[1] ?? "")
-    .filter((entry) => !/<title>\s*Error/i.test(entry))
+    .filter((entry) => !isArxivErrorEntry(entry))
     .map(mapArxivEntry);
+}
+
+/** arXiv answers a bad request with an entry whose title is exactly "Error" and whose id points at `/api/errors`. */
+function isArxivErrorEntry(entry: string): boolean {
+  return /<title>\s*Error\s*<\/title>/i.test(entry) || /<id>[^<]*\/api\/errors/i.test(entry);
 }
 
 function mapArxivEntry(entry: string): RegistryEntry {

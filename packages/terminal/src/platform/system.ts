@@ -50,6 +50,29 @@ export async function copyToClipboard(text: string, osc52?: (sequence: string) =
 
 const PAGE_PLACEHOLDER = "{page}";
 
+/** Splits a command line into words; single or double quotes keep spaces inside one word ("C:\\Program Files\\x.exe" -p). */
+export function splitCommandLine(line: string): string[] {
+  const words: string[] = [];
+  let word = "";
+  let inWord = false;
+  let quote: string | null = null;
+  for (const char of line) {
+    if (quote) {
+      if (char === quote) { quote = null; } else { word += char; }
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      inWord = true;
+    } else if (/\s/.test(char)) {
+      if (inWord) { words.push(word); word = ""; inWord = false; }
+    } else {
+      word += char;
+      inWord = true;
+    }
+  }
+  if (inWord) { words.push(word); }
+  return words;
+}
+
 /** Whether the configured PDF viewer command takes a page through a `{page}` token. */
 export function canReaderOpenPage(viewer: string | undefined): boolean {
   return viewer?.includes(PAGE_PLACEHOLDER) ?? false;
@@ -64,15 +87,16 @@ export function openExternal(target: string, viewer?: string, page = 1): void {
   let command: string;
   let args: string[];
   if (viewer && viewer.trim()) {
-    const parts = viewer.trim().split(/\s+/);
+    const parts = splitCommandLine(viewer);
     command = parts[0]!;
     args = [...parts.slice(1).map((part) => part.replaceAll(PAGE_PLACEHOLDER, String(page))), target];
   } else if (process.platform === "darwin") {
     command = "open";
     args = [target];
   } else if (process.platform === "win32") {
-    command = "cmd";
-    args = ["/c", "start", "", target];
+    // explorer.exe takes the path as a plain argument; `cmd /c start` would re-parse `&`, `^` and `%` in it.
+    command = "explorer.exe";
+    args = [target];
   } else {
     command = "xdg-open";
     args = [target];
@@ -159,8 +183,9 @@ export async function moveToTrash(target: string): Promise<string> {
  */
 export function runEditor(file: string, env: NodeJS.ProcessEnv = process.env): boolean {
   const editor = env["VISUAL"] || env["EDITOR"] || (hasCommand("nvim") ? "nvim" : hasCommand("vim") ? "vim" : "vi");
-  // $EDITOR may carry arguments ("code --wait"), so it goes through the shell; the file is single-quoted.
-  const quoted = `'${file.replace(/'/g, "'\\''")}'`;
+  // $EDITOR may carry arguments ("code --wait"), so it goes through the shell. The file is single-quoted for sh;
+  // cmd.exe has no single quotes, so on Windows it is double-quoted (a Windows file name cannot contain `"`).
+  const quoted = process.platform === "win32" ? `"${file}"` : `'${file.replace(/'/g, "'\\''")}'`;
   const result = spawnSync(`${editor} ${quoted}`, { stdio: "inherit", shell: true });
   return result.status === 0;
 }

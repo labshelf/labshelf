@@ -27,6 +27,11 @@ export interface SidecarPort {
   /** The sidecar text, or null when the paper has none yet. */
   read(paperId: string): Promise<string | null>;
   write(paperId: string, text: string): Promise<void>;
+  /**
+   * Keeps `text`, a sidecar that exists but could not be parsed, in a sibling file named with `suffix`, so the write that
+   * replaces it does not destroy the user's annotations. Optional: a port without it overwrites without a copy.
+   */
+  preserveUnreadable?(paperId: string, text: string, suffix: string): Promise<void>;
 }
 
 /** The native-messaging port a native-host client talks through; each app adapts its platform's port to it. */

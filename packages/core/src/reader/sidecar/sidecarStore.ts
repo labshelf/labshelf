@@ -164,22 +164,44 @@ export class PaperSidecarStore {
    * @returns the paper's sidecar, or empty data when it is absent or unreadable.
    */
   async load(paperId: string): Promise<PaperSidecar> {
+    return (await this.read(paperId)).data;
+  }
+
+  // `unreadable` is the raw text of a file that exists but did not parse, which a write would destroy.
+  private async read(paperId: string): Promise<{ data: PaperSidecar; unreadable: string | null }> {
     const text = await this.port.read(paperId);
-    if (text === null) { return createEmptyPaperSidecar(); }
+    if (text === null) { return { data: createEmptyPaperSidecar(), unreadable: null }; }
     try {
-      return normalizePaperSidecar(JSON.parse(text) as unknown);
+      return { data: normalizePaperSidecar(JSON.parse(text) as unknown), unreadable: null };
     } catch (error) {
       void this.logger?.log("WARN", "sidecar", "Sidecar is not valid JSON; loading it as empty", { paperId, error: String(error) });
-      return createEmptyPaperSidecar();
+      return { data: createEmptyPaperSidecar(), unreadable: text };
+    }
+  }
+
+  // A truncated or conflict-marked file loads as empty; keep its text aside before the first write replaces it.
+  private async preserveUnreadable(paperId: string, text: string): Promise<void> {
+    const suffix = this.now().replace(/[^0-9A-Za-z-]/g, "");
+    try {
+      if (!this.port.preserveUnreadable) {
+        void this.logger?.log("WARN", "sidecar", "This sidecar port cannot keep a copy of an unreadable sidecar; it is being overwritten", { paperId });
+        return;
+      }
+      await this.port.preserveUnreadable(paperId, text, suffix);
+      void this.logger?.log("WARN", "sidecar", "Kept a copy of the unreadable sidecar before overwriting it", { paperId, suffix });
+    } catch (error) {
+      // Not being able to keep a copy must not stop the user from annotating.
+      void this.logger?.error("sidecar", error, { paperId, action: "preserve unreadable sidecar" });
     }
   }
 
   private async mutate<T>(paperId: string, change: (data: PaperSidecar) => T | null): Promise<T | null> {
     return this.queue.run(paperId, async () => {
-      const data = await this.load(paperId);
+      const { data, unreadable } = await this.read(paperId);
       const result = change(data);
       if (result !== null) {
         if (data.deleted) { data.deleted = removeStaleDeletionMarkers(data.deleted, this.now()); }
+        if (unreadable !== null) { await this.preserveUnreadable(paperId, unreadable); }
         await this.port.write(paperId, serializePaperSidecar(data));
       }
       return result;

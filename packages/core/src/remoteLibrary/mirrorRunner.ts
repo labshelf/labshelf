@@ -10,10 +10,11 @@ import { stateForMirror, type MirrorRow, type MirrorState, type MirrorStateStore
 
 /** `leftOut` lists the files not sent because the Mirror is full or would pass its limit; `warn` is used ≥ 90% of the limit. */
 export interface MirrorStorage { store: MirrorStore; used: number; limit: number; warn: boolean; full: boolean; leftOut: string[] }
-/** `edits` and `storage` are missing on a skipped run, which never read the status. */
+/** `edits` and `storage` are missing on a skipped run, which never read the status. `error` names the relay or state
+ * failure that stopped a partial run, so it reads apart from a run stopped by the cap, the limit or a lost lease. */
 export interface MirrorRunResult {
   status: "synced" | "partial" | "skipped"; uploaded: number; deleted: number; skipped: { path: string; reason: string }[];
-  edits?: MirrorEditsResult; storage?: MirrorStorage;
+  edits?: MirrorEditsResult; storage?: MirrorStorage; error?: string;
 }
 
 export interface MirrorRunnerDeps {
@@ -143,7 +144,14 @@ class Sender {
   async sendFiles(entries: Changed[]): Promise<boolean> {
     for (const { file } of entries) {
       if (!await this.renewed()) { return false; }
-      const content = await file.read();
+      let content: string | Uint8Array;
+      try {
+        content = await file.read();
+      } catch (error) {
+        // A file deleted or locked since the diff is left for the next run; the rest of the run goes on.
+        this.skipped.push({ path: file.path, reason: errorReason(error, "The file could not be read.") });
+        continue;
+      }
       const bytes = typeof content === "string" ? encoder.encode(content) : content;
       if (bytes.byteLength > MAX_MIRROR_FILE_BYTES) { this.skipped.push({ path: file.path, reason: "The file is over the 64 MiB limit." }); continue; }
       const hash = await deriveTextSha256Hex(bytes);
@@ -200,16 +208,21 @@ async function synchronise(deps: MirrorRunnerDeps, cap: number, skipped: Skipped
   const planned = planBudget(changed, state.rows, status, progress.leftOut);
   const gone = overCap ? [] : Object.keys(state.rows).filter((path) => !present.has(path));
   const sender = new Sender(deps, state, progress, skipped);
+  let error: string | undefined;
   try {
     const sent = await sender.sendBatches(planned.filter((entry) => entry.text !== undefined))
       && await sender.sendFiles(planned.filter((entry) => entry.text === undefined));
     // Files left out for the limit do not hold the deletes, which free space for them.
     if (sent && progress.complete) { await sender.deleteGone(gone); }
-  } catch {
+  } catch (caught) {
     progress.complete = false;
+    error = errorReason(caught, String(caught));
   }
   const complete = progress.complete && !overCap && progress.leftOut.length === 0;
-  return { status: complete ? "synced" : "partial", uploaded: progress.uploaded, deleted: progress.deleted, skipped, edits, storage: storageOf(status, progress) };
+  return {
+    status: complete ? "synced" : "partial", uploaded: progress.uploaded, deleted: progress.deleted, skipped, edits, storage: storageOf(status, progress),
+    ...(error === undefined ? {} : { error }),
+  };
 }
 
 export function createMirrorRunner(deps: MirrorRunnerDeps): { run(): Promise<MirrorRunResult> } {

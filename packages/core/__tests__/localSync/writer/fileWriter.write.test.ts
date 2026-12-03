@@ -1,5 +1,5 @@
 // Pins createFileWriter writing: the debounced write of the doc, the merge with an outside change and the conflict copy.
-import { PATH, COPY_PATH, MARKERS, setup, LINES } from "./fileWriterHarness.js";
+import { PATH, COPY_PATH, MARKERS, setup, settle, LINES } from "./fileWriterHarness.js";
 
 describe("createFileWriter: write", () => {
   it("2.1a exposes the path it writes", () => {
@@ -149,5 +149,39 @@ describe("createFileWriter: write", () => {
     replica.replace("one\nTWO doc\nthree\n");
     await scheduler.advance(300);
     expect([...files.entries.keys()].sort()).toEqual([PATH, COPY_PATH].sort());
+  });
+  it("2.1c keeps keystrokes typed while the conflict copy is being written", async () => {
+    const { files, scheduler, replica, writer } = setup({ disk: "one\ntwo\nthree\n" });
+    await writer.start();
+    files.external(PATH, "one\nTWO disk\nthree\n");
+    replica.replace("one\nTWO doc\nthree\n");
+    const release = files.hold("write");
+    const syncing = writer.sync();
+    await settle();
+    replica.replace("one\nTWO doc typed\nthree\n");
+    release();
+    await syncing;
+    expect(replica.text()).toBe("one\nTWO doc typed\nthree\n");
+    await scheduler.advance(300);
+    expect(files.text(PATH)).toBe("one\nTWO doc typed\nthree\n");
+    expect(files.text(COPY_PATH)).toBe("one\nTWO disk\nthree\n");
+  });
+
+  it("2.1c leaves one conflict copy when the main write fails and a later sync retries it", async () => {
+    let next = 0;
+    const { files, replica, writer, conflicts, errors } = setup({ disk: "one\ntwo\nthree\n", copyId: () => `copy-${(next += 1)}` });
+    await writer.start();
+    files.external(PATH, "one\nTWO disk\nthree\n");
+    replica.replace("one\nTWO doc\nthree\n");
+    const failingMain = files.write.bind(files);
+    let calls = 0;
+    files.write = (path, text) => (path === PATH && (calls += 1) === 1 ? Promise.reject(new Error("main write failed")) : failingMain(path, text));
+    await writer.sync();
+    expect(errors).toHaveLength(1);
+    await writer.sync();
+    const copies = [...files.entries.keys()].filter((path) => path !== PATH);
+    expect(copies).toEqual([`${PATH}.labshelf-conflict-copy-1`]);
+    expect(files.text(PATH)).toBe("one\nTWO doc\nthree\n");
+    expect(conflicts).toEqual([[PATH, copies[0]]]);
   });
 });

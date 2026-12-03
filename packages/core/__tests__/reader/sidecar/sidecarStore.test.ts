@@ -179,7 +179,7 @@ describe('PaperSidecarStore theme and reading state', () => {
     const s = store(memoryPort());
     await s.addHighlight('p', 1, 'a', 'yellow');
     await s.setTheme('p', 'sepia');
-    const withSidebar = { ...reading, sidebar: { open: true, tab: 'outline' as const, width: 260 } };
+    const withSidebar = { ...reading, sidebar: { open: true, tab: 'notes' as const, width: 260 } };
     await s.setReadingState('p', withSidebar);
     const data = await s.load('p');
     expect(data.annotations).toHaveLength(1);
@@ -272,6 +272,56 @@ describe('PaperSidecarStore logging', () => {
     const log = jest.fn(async () => undefined);
     await new PaperSidecarStore(memoryPort(), { logger: { log, error: jest.fn(async () => undefined) } }).load('p');
     expect(log).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaperSidecarStore with an unreadable sidecar', () => {
+  const truncated = '{"annotations": [{"id": "a", "type": "highlight"';
+
+  function keepingPort(seed: Record<string, string>) {
+    const port = memoryPort(seed);
+    const kept: { id: string; text: string; suffix: string }[] = [];
+    return Object.assign(port, { kept, async preserveUnreadable(id: string, text: string, suffix: string) { kept.push({ id, text, suffix }); } });
+  }
+
+  it('keeps the raw text aside before the first write replaces it, and only once', async () => {
+    const port = keepingPort({ p: truncated });
+    const s = store(port);
+    await s.addHighlight('p', 1, 'text', 'red');
+    await s.setReadingState('p', { page: 2, scaleValue: '1', updatedAt: 't' });
+    expect(port.kept).toEqual([{ id: 'p', text: truncated, suffix: '2026-10-07T120000000Z' }]);
+    expect((JSON.parse(port.files['p']!) as { annotations: unknown[] }).annotations).toHaveLength(1);
+  });
+
+  it('does not keep anything for a readable or missing sidecar', async () => {
+    const port = keepingPort({ q: serializePaperSidecar(createEmptyPaperSidecar()) });
+    const s = store(port);
+    await s.setTheme('q', 'dark');
+    await s.setTheme('new', 'dark');
+    expect(port.kept).toEqual([]);
+  });
+
+  it('does not keep a copy when the change writes nothing', async () => {
+    const port = keepingPort({ p: truncated });
+    await store(port).deleteAnnotation('p', 'nope');
+    expect(port.kept).toEqual([]);
+    expect(port.files['p']).toBe(truncated);
+  });
+
+  it('still saves, and logs the failure, when the copy cannot be kept', async () => {
+    const port = keepingPort({ p: truncated });
+    port.preserveUnreadable = async () => { throw new Error('disk full'); };
+    const error = jest.fn(async () => undefined);
+    const s = new PaperSidecarStore(port, { now: () => '2026-10-07T12:00:00.000Z', newId: () => 'x', logger: { log: jest.fn(async () => undefined), error } });
+    await s.addHighlight('p', 1, 'text', 'red');
+    expect(error).toHaveBeenCalled();
+    expect((JSON.parse(port.files['p']!) as { annotations: unknown[] }).annotations).toHaveLength(1);
+  });
+
+  it('still saves through a port that cannot keep a copy', async () => {
+    const port = memoryPort({ p: truncated });
+    await store(port).addHighlight('p', 1, 'text', 'red');
+    expect((JSON.parse(port.files['p']!) as { annotations: unknown[] }).annotations).toHaveLength(1);
   });
 });
 

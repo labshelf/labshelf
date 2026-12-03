@@ -52,7 +52,7 @@ export class BoxTool {
       // A click where nothing fits creates nothing and leaves the mode on.
       const box = draft ? snapBox(draft, rects) : fitEmptyBox(origin, rects);
       if (box) { this.create(pageNumber, box); }
-    });
+    }, () => showDraft(page, null));
   }
 
   private create(page: number, box: PageRect): void {
