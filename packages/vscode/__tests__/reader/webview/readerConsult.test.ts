@@ -133,7 +133,7 @@ describe("10.2 The VS Code reader webview builds the consult over the reader cha
     const s = setup();
     const found = (await withConsult(s));
     const bytes = new Uint8Array([1, 2, 3]).buffer;
-    const source = found.pdfSource!(bytes);
+    const source = await found.pdfSource!(bytes);
     expect(source.assets).toBe(assets);
     const read = await source.readBytes();
     expect(new Uint8Array(read)).toEqual(new Uint8Array([1, 2, 3]));

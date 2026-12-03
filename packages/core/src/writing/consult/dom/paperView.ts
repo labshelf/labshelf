@@ -1,15 +1,17 @@
-// The body of a paper's consult window: its pages read-only, with its highlights and note pins and the browser's own text selection. When the
-// surface writes (ConsultActions), a selection, a highlight or a note pin opens a bubble to cite it, and a fixed bar cites the paper or the page in view.
+// The body of a paper's consult window: its pages read-only, with its highlights and note pins and the browser's own text selection, zoomed by the
+// bar's buttons, Ctrl/Cmd with the wheel or +/-, or a pinch. When the surface writes (ConsultActions), a selection, a highlight or a note pin opens a
+// bubble to cite it, and the bar cites the paper or the page in view.
 import type { PdfDeckSource } from "../../../decks/dom/pdfDeck.js";
 import { base64ToBytes } from "../../../encoding/base64.js";
 import { formatError } from "../../../errors/index.js";
 import type { Annotation } from "../../../model/index.js";
 import { parseItemFile, type ItemFile } from "../../../qmd/item/index.js";
+import { renderIcon } from "../../../ui/icons/index.js";
 import { renderElement, renderTextButton } from "../../../ui/dom/index.js";
 import type { PillButton } from "../../../ui/dom/widgets/pillBar.js";
 import { findScopeNote, type CitationScope } from "../../citations/citationScopes.js";
 import { deriveNotePage } from "../../citations/citeTargets.js";
-import { deriveNotePins, mountPaperPages, type PaperSelection } from "../../dom/sourceEditor/paperPages.js";
+import { deriveNotePins, MAX_PAPER_ZOOM, MIN_PAPER_ZOOM, mountPaperPages, type PaperSelection } from "../../dom/sourceEditor/paperPages.js";
 import { createActionBubble, isQuotable, renderActionBar, type ActionBubble, type ConsultActions } from "./consultActions.js";
 import { askConsult, type ConsultClient } from "./consultClient.js";
 
@@ -18,10 +20,54 @@ export interface PaperView { ready: Promise<void>; destroy(): void }
 export interface PaperViewOptions {
   client: ConsultClient;
   paperId: string;
-  pdfSource(bytes: ArrayBuffer): PdfDeckSource;
+  pdfSource(bytes: ArrayBuffer): PdfDeckSource | Promise<PdfDeckSource>;
   /** The surface's actions, read when used; undefined (or absent) leaves the window read-only with Copy. */
   actions?(): ConsultActions | undefined;
+  /** Where the bar goes, such as the window's head; above the pages in `body` when absent. */
+  toolbar?: HTMLElement;
   onError?(error: unknown): void;
+}
+
+const ZOOM_STEP = 1.25;
+
+/** The zoom buttons: out, the percentage (which resets to 100%), in; inert until the pages are mounted. */
+class ZoomControls {
+  readonly element: HTMLElement;
+  private readonly out = zoomButton("Zoom out", "zoom-out");
+  private readonly reset = renderElement("button", { type: "button", class: "ls-consult-zoom-level", title: "Reset zoom", "aria-label": "Reset zoom" }, "100%");
+  private readonly in = zoomButton("Zoom in", "zoom-in");
+  private pages: { readonly zoom: number; setZoom(zoom: number): void } | undefined;
+
+  constructor() {
+    this.element = renderElement("div", { class: "ls-consult-zoom", role: "group", "aria-label": "Zoom" }, this.out, this.reset, this.in);
+    this.out.addEventListener("click", () => this.step(1 / ZOOM_STEP));
+    this.in.addEventListener("click", () => this.step(ZOOM_STEP));
+    this.reset.addEventListener("click", () => this.pages?.setZoom(1));
+  }
+
+  attach(pages: { readonly zoom: number; setZoom(zoom: number): void }): void { this.pages = pages; this.show(pages.zoom); }
+
+  show(zoom: number): void {
+    this.reset.textContent = `${Math.round(zoom * 100)}%`;
+    this.out.disabled = zoom <= MIN_PAPER_ZOOM;
+    this.in.disabled = zoom >= MAX_PAPER_ZOOM;
+  }
+
+  /** Ctrl/Cmd with + or =, - and 0, as browsers zoom; true when the key was one. */
+  onKey(event: KeyboardEvent): boolean {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
+    if (event.key === "+" || event.key === "=") this.step(ZOOM_STEP);
+    else if (event.key === "-") this.step(1 / ZOOM_STEP);
+    else if (event.key === "0") this.pages?.setZoom(1);
+    else return false;
+    return true;
+  }
+
+  private step(factor: number): void { if (this.pages) this.pages.setZoom(this.pages.zoom * factor); }
+}
+
+function zoomButton(label: string, icon: "zoom-in" | "zoom-out"): HTMLButtonElement {
+  return renderElement("button", { type: "button", class: "ls-floating-window-btn", title: label, "aria-label": label, html: renderIcon(icon) });
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -136,27 +182,40 @@ export function mountPaperView(body: HTMLElement, options: PaperViewOptions): Pa
   let destroyed = false;
   let pages: { destroy(): void } | undefined;
   let actions: PaperActions | undefined;
+  /** The bar when it went into the host's toolbar, which outlives this view. */
+  const toolbarBar = (): Element | null | undefined => options.toolbar?.querySelector(":scope > .ls-consult-paper-bar");
   const showError = (error: unknown): void => {
     if (destroyed) return;
+    toolbarBar()?.remove();
     pages?.destroy();
     pages = undefined;
     body.replaceChildren(renderElement("p", { class: "ls-consult-error", role: "alert", text: `Could not open the paper: ${formatError(error)}` }));
   };
+  const zoom = new ZoomControls();
+  const onKey = (event: KeyboardEvent): void => { if (zoom.onKey(event)) { event.preventDefault(); event.stopPropagation(); } };
+  // A click in the pages focuses the body, so the zoom keys reach it.
+  if (!body.hasAttribute("tabindex")) body.tabIndex = -1;
+  body.addEventListener("keydown", onKey);
   const ready = (async (): Promise<void> => {
     const paper = await readPaper(options.client, options.paperId);
+    const source = await options.pdfSource(paper.bytes);
     if (destroyed) return;
     const shown: Shown = { annotations: paper.annotations, notes: paper.notes, pageInView: undefined };
     const paperActions = new PaperActions(body, options, shown);
     actions = paperActions;
-    body.append(paperActions.element);
+    const bar = renderElement("div", { class: "ls-consult-paper-bar" }, paperActions.element, zoom.element);
+    if (options.toolbar) options.toolbar.append(bar);
+    else body.append(bar);
     const view = mountPaperPages(body, {
-      source: options.pdfSource(paper.bytes), annotations: paper.annotations, notes: deriveNotePins(paper.notes, paper.annotations),
+      source, annotations: paper.annotations, notes: deriveNotePins(paper.notes, paper.annotations),
       onSelection: (selection) => paperActions.onSelection(selection),
       onHighlightClick: (id) => paperActions.onHighlight(id),
       onNoteClick: (id) => paperActions.onNote(id),
       onPageInView: (page) => { shown.pageInView = page; paperActions.sync(); },
+      onZoom: (level) => zoom.show(level),
     });
     pages = view;
+    zoom.attach(view);
     await view.ready;
   })().catch(showError);
   return {
@@ -164,6 +223,8 @@ export function mountPaperView(body: HTMLElement, options: PaperViewOptions): Pa
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      body.removeEventListener("keydown", onKey);
+      toolbarBar()?.remove();
       actions?.destroy();
       pages?.destroy();
       pages = undefined;

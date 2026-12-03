@@ -48,7 +48,7 @@ const byTitle = (a: PaperRecord, b: PaperRecord): number => a.title.localeCompar
 async function listPapers(io: ConsultIo): Promise<ConsultEntry[]> {
   return [...(await io.listPapers())].sort(byTitle).map((paper) => {
     const detail = paperDetail(paper);
-    return { ref: { kind: "paper", paperId: paper.id }, label: paper.title, ...(detail === undefined ? {} : { detail }) };
+    return { ref: { kind: "paper", paperId: paper.id }, label: paper.title, ...(paper.citeKey ? { short: paper.citeKey } : {}), ...(detail === undefined ? {} : { detail }) };
   });
 }
 

@@ -107,19 +107,20 @@ const peerStore = createPeerStore();
 /** The consult windows beside the editor: the chooser, one floating window per consulted file or paper, and the footer; built once by start(). */
 let consult: Consult | undefined;
 
-/** The consult controller over the host's envelopes; its paper view reads the pdf.js assets the host serves once they are known. */
+/** The consult controller over the host's envelopes; its paper view asks the host for the pdf.js assets when a paper opens. */
 function createPageConsult(): { consult: Consult; receive: ReturnType<typeof createWebviewConsult>["receive"] } {
   const webview = createWebviewConsult((message) => transport.post(message as unknown as SourceEditorOutbound));
-  let assets: Awaited<ReturnType<typeof requestPdfAssets>> | undefined;
-  void requestPdfAssets(ports).then((found) => { assets = found; }, () => undefined);
+  // A page restored before the host located pdf.js is refused, so a failed request is forgotten and the next paper asks again.
+  let assets: ReturnType<typeof requestPdfAssets> | undefined;
+  const pdfAssets = (): ReturnType<typeof requestPdfAssets> => {
+    assets ??= requestPdfAssets(ports).catch((error: unknown) => { assets = undefined; throw error; });
+    return assets;
+  };
   return {
     receive: webview.receive,
     consult: createConsult({
       client: webview.client, openFile: webview.openFile,
-      pdfSource: (bytes) => {
-        if (!assets) { throw new Error("The PDF viewer is not available."); }
-        return { assets, readBytes: async () => bytes.slice(0) };
-      },
+      pdfSource: async (bytes) => ({ assets: await pdfAssets(), readBytes: async () => bytes.slice(0) }),
       onError: (error) => { console.error("[sourceEditor.webview]", error); },
       // INVARIANT: the host lists and browses code files relative to the project folder, as a listing records them.
       actions: () => mountedEditor && createEditorConsultActions(mountedEditor, (ref) => (ref.kind === "code" ? ref.path : undefined)),
