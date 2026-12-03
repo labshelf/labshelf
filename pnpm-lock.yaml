@@ -167,6 +167,9 @@ importers:
       '@napi-rs/canvas':
         specifier: ^1.0.9
         version: 1.0.9
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.3
       hunspell-asm:
         specifier: 4.0.2
         version: 4.0.2
