@@ -76,9 +76,11 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
     ...(paperObjects ? { paperObjects } : {}),
   });
 
-  registerLibraryCommands({ context, controller, folderHost, librarySidebar }); platform.registerPlatformCommands?.(context, controller, writing.projects, spaces);
+  registerLibraryCommands({ context, controller, folderHost, librarySidebar });
 
   registerServiceCommands(context, controller, requireServices, aiService); logPaperEvents(events, controller.currentServices());
+  // Last: the platform runs what a first-run choice deferred (the desktop's library import) once every command exists.
+  platform.registerPlatformCommands?.(context, controller, writing.projects, spaces);
 }
 
 /** @returns the builder of the reader's equation port over the open library: its disk, its papers and its root for the e-print cache. */

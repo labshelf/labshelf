@@ -238,6 +238,8 @@ export class LibrarySidebarView implements vscode.WebviewViewProvider {
       case "addFiles": await vscode.commands.executeCommand("labshelf.addPaperHere", node); break;
       case "renameFolder": await vscode.commands.executeCommand("labshelf.renameFolder", node); break;
       case "removeFolder": await vscode.commands.executeCommand("labshelf.deleteFolder", node); break;
+      // The sidebar has no export dialog, so the folder export always embeds the highlights.
+      case "exportFolder": await vscode.commands.executeCommand("labshelf.exportLibrary", { folder: node.dirPath, embedHighlights: true }); break;
       case "import": { const uris = parseUriList(m.uris); if (uris.length > 0) { await this._deps.importFiles(uris, node.dirPath); } break; }
       case "moveFolder": await this._deps.moveFolder(node.dirPath, this._node(m.target).dirPath); break;
     }

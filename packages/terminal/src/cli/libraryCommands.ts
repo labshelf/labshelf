@@ -28,6 +28,7 @@ import { copyToClipboard, openExternal, canReaderOpenPage } from "../platform/in
 import { formatFitted, deriveStringWidth } from "../screen/index.js";
 import { STATUS_GLYPH } from "../libraryUi/index.js";
 import { readStringFlag, type CliArgs } from "./args.js";
+import { runExportLibrary, runImportLibrary } from "./migrationCommands.js";
 import { runProjectCommand } from "./project/index.js";
 import { Output, UsageError } from "./usage.js";
 
@@ -165,6 +166,8 @@ export async function runLibraryCommand(ctx: AppContext, args: CliArgs, io: Outp
     case "tag": case "tags": return runTag(ctx, positionals, io);
     case "mv": return runMv(ctx, positionals, io);
     case "copy": return runCopy(ctx, positionals, io);
+    case "import-library": return runImportLibrary(ctx, args, io);
+    case "export-library": return runExportLibrary(ctx, args, io);
     default: return runProjectCommand(ctx, args, io);
   }
 }

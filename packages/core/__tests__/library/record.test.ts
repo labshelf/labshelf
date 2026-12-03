@@ -1,0 +1,55 @@
+/** createPaperRecord reads the type, isbn and editors keys of metadata.yaml. */
+import { createPaperRecord } from "@labshelf/core";
+
+const location = { id: "imai1986", path: "/lib/papers/imai1986", hasPdf: true };
+const KNOWN_TYPES = [
+  "article", "book", "booklet", "inbook", "incollection", "inproceedings", "manual",
+  "mastersthesis", "misc", "phdthesis", "proceedings", "techreport", "unpublished",
+];
+
+describe("createPaperRecord type, isbn and editors", () => {
+  it("1.1a reads a known BibTeX type from metadata.yaml", () => {
+    expect(createPaperRecord({ title: "T", type: "inproceedings" }, location).type).toBe("inproceedings");
+  });
+
+  it("1.1a reads every known BibTeX type", () => {
+    for (const type of KNOWN_TYPES) {
+      expect(createPaperRecord({ title: "T", type }, location).type).toBe(type);
+    }
+  });
+
+  it("1.1a ignores an unknown type", () => {
+    const record = createPaperRecord({ title: "T", type: "podcast" }, location);
+    expect(record.type).toBeUndefined();
+  });
+
+  it("1.1a ignores a type that is not a string", () => {
+    expect(createPaperRecord({ title: "T", type: 7 }, location).type).toBeUndefined();
+    expect(createPaperRecord({ title: "T", type: ["book"] }, location).type).toBeUndefined();
+  });
+
+  it("1.1a leaves type absent when metadata.yaml has none", () => {
+    expect(createPaperRecord({ title: "T" }, location).type).toBeUndefined();
+  });
+
+  it("1.1a reads isbn like issn", () => {
+    const record = createPaperRecord({ title: "T", isbn: "978-3-16-148410-0", issn: "1234-5678" }, location);
+    expect(record.isbn).toBe("978-3-16-148410-0");
+    expect(record.issn).toBe("1234-5678");
+  });
+
+  it("1.1a ignores an isbn that is not a string", () => {
+    expect(createPaperRecord({ title: "T", isbn: 9783161484100 }, location).isbn).toBeUndefined();
+  });
+
+  it("1.1a reads editors as a list of names", () => {
+    const record = createPaperRecord({ title: "T", authors: ["A One"], editors: ["Ed Itor", "Jo Dee"] }, location);
+    expect(record.editors).toEqual(["Ed Itor", "Jo Dee"]);
+    expect(record.authors).toEqual(["A One"]);
+  });
+
+  it("1.1a leaves editors absent when the key is missing or empty", () => {
+    expect(createPaperRecord({ title: "T" }, location).editors).toBeUndefined();
+    expect(createPaperRecord({ title: "T", editors: [] }, location).editors).toBeUndefined();
+  });
+});

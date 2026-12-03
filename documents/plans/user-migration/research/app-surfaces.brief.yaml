@@ -1,0 +1,51 @@
+schema: brief/v1
+area: user-migration UI and glue (Import library… and Export library… in core library UI, VS Code, browser, terminal)
+question: "where do Import library… / Export library… flows live in each app, and what dialog, progress, picker and save primitives exist"
+sha: 7df93e63e
+reuse:
+  - {symbol: showDialog / askDialog / openProgressDialog / mountFormDialog / mountOverlay, path: packages/core/src/ui/dom/widgets/dialog.ts, lines: "62-200", why: "modal primitives; openProgressDialog {update, close, signal} is the only cancellable progress UI; no checkbox/list preview dialog exists"}
+  - {symbol: renderPickerDialog, path: packages/core/src/ui/dom/widgets/pickerDialog.ts, lines: "1-60", why: "heading, picker row, free body, aria-live status, footer; styled by reader/dom/styles/cite-dialog.css; shell for the import preview. Hand-made checkbox lists: writing/dom/sourceEditor/citePickDialog.ts"}
+  - {symbol: pickQuickEntry, path: packages/core/src/ui/dom/widgets/quickInput.ts, lines: "81-120", why: "single-pick list (choose the source)"}
+  - {symbol: showMenu, path: packages/core/src/ui/dom/widgets/menu.ts, lines: "57-70", why: "Share menu in libraryChrome.ts:206-222 is the menu pattern"}
+  - {symbol: showToast, path: packages/core/src/ui/dom/widgets/toast.ts, lines: "11-30", why: "host notice/progress messages become toasts"}
+  - {symbol: importPapers / importPapersFromDialog / reportImport, path: packages/vscode/src/command/importProgress.ts, lines: "27-110", why: "VS Code import shape: showOpenDialog -> nested withProgress -> countImportOutcomes summary (core shared wording)"}
+  - {symbol: zipSync + showSaveDialog, path: packages/vscode/src/writing/projects/exportInstall.ts, lines: "80-110", why: "only zip writer (fflate, vscode dep only)"}
+  - {symbol: downloadBytes, path: packages/browser/src/platform/bx.ts, lines: "16-36", why: "browser save of a .zip"}
+  - {symbol: pickLocalPdf, path: packages/browser/src/libraryUi/host/handlers.ts, lines: "292-301", why: "<input type=file> picker pattern; folder via webkitdirectory or showDirectoryPicker (Chromium only)"}
+  - {symbol: listFirstRunChoices / applyLibraryChoice, path: packages/vscode/src/library/node/sharedLibraryConfig.ts, lines: "25-40,92-175", why: "first-run choices folder:N, browse, guide; a migrate choice must still choose a library root first"}
+  - {symbol: runCommand, path: packages/terminal/src/libraryUi/libraryScreen/actions/commandLine.ts, lines: "13-50", why: "TUI : commands; export <file.bib> pattern via ask prompt + taskStatus"}
+edit:
+  - {path: packages/core/src/libraryUi/dom/libraryChrome.ts, lines: "189-222,235", why: "Import library… / Export library… entries (menu pattern from Share)"}
+  - {path: packages/core/src/libraryUi/dom/flows/pdfFlows.ts, lines: "78-100", why: "flow shape; new importLibrary.ts flow beside it, exported from dom/flows/index.ts"}
+  - {path: packages/core/src/libraryUi/protocol/messages.ts, lines: "15-117,288", why: "UiToHost/HostToUi unions plus validator table (or parseUiMessage drops the message)"}
+  - {path: packages/core/src/libraryUi/dom/hostMessages.ts, lines: "47-72", why: "HostToUi cases open the preview dialog"}
+  - {path: packages/vscode/src/libraryUi/handlers.ts, lines: "290-330", why: "route UiToHost to commands"}
+  - {path: packages/vscode/src/command/importCommands.ts, lines: "34-47", why: "register labshelf.importLibrary / labshelf.exportLibrary (new file command/importLibrary.ts)"}
+  - {path: packages/vscode/package.json, lines: "184-196,962-976", why: "contributes.commands and view/title menus"}
+  - {path: packages/browser/src/libraryUi/host/context.ts, lines: "120-160", why: "browser message router"}
+  - {path: packages/terminal/src/cli/libraryCommands.ts, lines: "153-170,212-247", why: "add import-library / export-library (import is already an alias of add)"}
+  - {path: packages/terminal/src/cli/usage.ts, lines: "10-45", why: "usage text"}
+  - {path: packages/terminal/src/cli/args.ts, lines: "10-30", why: "value flags must be declared"}
+  - {path: packages/terminal/src/libraryUi/libraryScreen/actions/commandLine.ts, lines: "19-22", why: "TUI :import-library / :export-library"}
+read:
+  - {path: packages/vscode/src/activation/node/desktopPlatform.ts, lines: "100-160", why: "VS Code is desktop-only (no web entry); node:sqlite reachable in core */node folders"}
+  - {path: packages/core/src/libraryUi/hostConfig.ts, lines: "1-60", why: "per-app capabilities to gate import/export"}
+  - {path: packages/core/src/libraryUi/paperHandlers.ts, lines: "1-130", why: "LibraryUiHost port"}
+  - {path: packages/browser/src/storage/libraryFileSystem.ts, lines: "1-60", why: "folder (bridge|picked) or IndexedDB behind one LibraryFileSystem"}
+  - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "1-20,80-100,224-256", why: "invariant: PDF bytes never cross runtime messaging; page and background write files themselves"}
+  - {path: packages/terminal/src/terminalEntry.ts, lines: "95-105", why: "runLibraryCommand entry; AppContext"}
+callers:
+  - {symbol: sendAddPaperRequest, path: packages/core/src/libraryUi/dom/libraryChrome.ts, lines: "235"}
+  - {symbol: registerImportCommands, path: packages/vscode/src/command/commandRegistration.ts, lines: "191"}
+  - {symbol: runLibraryCommand, path: packages/terminal/src/terminalEntry.ts, lines: "103"}
+tests:
+  - {path: packages/core/__tests__/libraryUi/dom/sidebar/sidebarNoLibrary.test.ts, covers: "no-library sidebar choices"}
+  - {path: packages/vscode/__tests__/library/node/sharedLibraryConfig.test.ts, covers: "first-run choices"}
+contracts: ["ui#principles", "ui#applying-the-principles", "product#library", "product#home"]
+commands: []
+risks:
+  - "ui.md: self-explanatory import with defaults, no routine prompts, states (empty/loading/error), keyboard, themes, research concepts not formats; Cancel first, primary last."
+  - "sidebar-no-library plan is done; a migrate first-run choice is one more SidebarLibraryChoice in listFirstRunChoices; the uncommitted dom/sidebar and reader notes edits are not ours: avoid."
+  - "Browser: no local file import flow in the library page; folder pick Chromium-only; no zip writer (add fflate)."
+  - "Terminal: CLI preview = --dry-run table; TUI ask overlay purpose."
+  - "Keep Import library distinct from the writing-project labshelf.writing.importBibliography."

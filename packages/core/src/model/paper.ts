@@ -8,6 +8,8 @@ import type { PdfVersion } from "./pdf.js";
 
 export interface BibliographicFields {
   authors?: string[] | undefined;
+  // CONTRACT: documents/contracts/library-format.md#metadatayaml
+  editors?: string[] | undefined;
   year?: number | undefined;
   summary?: string | undefined;
   journal?: string | undefined;
@@ -18,16 +20,18 @@ export interface BibliographicFields {
   doi?: string | undefined;
   url?: string | undefined;
   issn?: string | undefined;
+  // CONTRACT: documents/contracts/library-format.md#metadatayaml
+  isbn?: string | undefined;
   language?: string | undefined;
   /** Author or publisher supplied subject terms, when the PDF or a registry states them. */
   keywords?: string[] | undefined;
 }
 
 export const BIBLIOGRAPHIC_STRING_FIELDS = [
-  "summary", "journal", "publisher", "volume", "issue", "pages", "doi", "url", "issn", "language",
+  "summary", "journal", "publisher", "volume", "issue", "pages", "doi", "url", "issn", "isbn", "language",
 ] as const satisfies ReadonlyArray<keyof BibliographicFields>;
 
-export const BIBLIOGRAPHIC_FIELDS = ["authors", "year", ...BIBLIOGRAPHIC_STRING_FIELDS, "keywords"] as const satisfies ReadonlyArray<keyof BibliographicFields>;
+export const BIBLIOGRAPHIC_FIELDS = ["authors", "editors", "year", ...BIBLIOGRAPHIC_STRING_FIELDS, "keywords"] as const satisfies ReadonlyArray<keyof BibliographicFields>;
 
 export interface PaperRecord extends BibliographicFields {
   id: string;
@@ -35,6 +39,9 @@ export interface PaperRecord extends BibliographicFields {
   path: string;
   citeKey: string;
   status: ReadingStatus;
+  // The lower-case BibTeX entry type (a standard type, see createPaperRecord); absent means article.
+  // CONTRACT: documents/contracts/library-format.md#metadatayaml
+  type?: string | undefined;
   // Absent until the PDF has been checked (papers imported before this existed).
   textLayer?: TextLayerDetails;
   // The user's own labels, set when saving from the browser.

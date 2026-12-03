@@ -10,6 +10,9 @@ import { isNoteFileRequest, type NoteFileReply, type NoteFileRequest } from "../
 import { isBoolean, isCount, isNonEmptyString, isNonEmptyStringList, isString, isStringArray } from "../../guards/index.js";
 import { isLibraryPath, isProjectPath } from "../../path/index.js";
 import { type AllProjectsToHost, type HostToAllProjects, parseAllProjectsMessage } from "../../writing/allProjects/index.js";
+
+/** What the host shows before an import writes anything: counts, the target folder and every item with its state. */
+export interface ImportPreview { requestId: string; sourceLabel: string; rootFolder: string; counts: { new: number; held: number; attachPdf: number; withoutPdf: number; problems: number }; items: Array<{ title: string; state: "new" | "held" | "attach-pdf" | "problem"; folder: string; problem?: string | undefined }>; note?: string | undefined }
 export type { PaperFile, PaperFilesState } from "../../library/index.js";
 
 export type UiToHost =
@@ -78,7 +81,16 @@ export type UiToHost =
   | { type: "space.open"; id: string }
   | { type: "clipboard.write"; text: string; label?: string }
   | { type: "citationMap.refresh" }
-  | { type: "citationMap.import"; workId: string; doi: string };
+  | { type: "citationMap.import"; workId: string; doi: string }
+  /** Asks the host to pick a library to import from; it answers with `importLibraryPreview`. */
+  | { type: "importLibrary" }
+  /** Answers an `importLibraryPreview`: the host writes only when `confirmed`. */
+  | { type: "importLibraryConfirm"; requestId: string; confirmed: boolean }
+  /** Exports the whole library, or the papers under `folder`, as a zip the host saves. */
+  | { type: "exportLibrary"; folder?: string; embedHighlights: boolean }
+  | { type: "cancelLibraryTask"; requestId: string }
+  /** Looks up open-access PDFs by DOI for these papers, which have a DOI and no PDF, and attaches the ones found. */
+  | { type: "findOpenAccessPdfs"; paperIds: string[] };
 
 export type HostToUi =
   | { type: "snapshot"; snapshot: LibraryUiSnapshot }
@@ -114,7 +126,12 @@ export type HostToUi =
   | { type: "citationMap.show"; state: CitationMapState }
   | { type: "citationMap.imported"; workId: string }
   /** The host has already told the user why with an error `notice`; the UI only clears the row's busy state. */
-  | { type: "citationMap.importFailed"; workId: string };
+  | { type: "citationMap.importFailed"; workId: string }
+  /** What an import would do, shown before anything is written; the UI answers with `importLibraryConfirm`. */
+  | { type: "importLibraryPreview"; preview: ImportPreview }
+  | { type: "libraryTaskProgress"; requestId: string; done: number; total: number; label: string }
+  /** The task ended; `summary` is the sentence the UI shows, `withoutPdf` the ids of the papers with a DOI and no PDF, which the UI offers to look up. */
+  | { type: "libraryTaskDone"; requestId: string; summary: string; withoutPdf?: string[] };
 
 /** What the reader's sidecar says about a paper, for the row marks and the Last read column. */
 export interface PaperStats {
@@ -294,6 +311,11 @@ const SHAPES: Record<UiToHost["type"], Record<string, FieldCheck>> = {
   "clipboard.write": { text: isString, label: (v) => v === undefined || isString(v) },
   "citationMap.refresh": {},
   "citationMap.import": { workId: isWorkId, doi: isDoi },
+  "importLibrary": {},
+  "importLibraryConfirm": { requestId: isNonEmptyString, confirmed: isBoolean },
+  "exportLibrary": { folder: (v) => v === undefined || isLibraryPath(v), embedHighlights: isBoolean },
+  "cancelLibraryTask": { requestId: isNonEmptyString },
+  "findOpenAccessPdfs": { paperIds: isNonEmptyStringList },
 };
 
 /** @returns the message when it is one the UI can send with valid fields, else null */

@@ -194,6 +194,18 @@
         "icon": "$(link)"
       },
       {
+        "command": "labshelf.importLibrary",
+        "title": "Import Library from Zotero, Mendeley or Paperpile…",
+        "category": "LabShelf",
+        "icon": "$(library)"
+      },
+      {
+        "command": "labshelf.exportLibrary",
+        "title": "Export Library…",
+        "category": "LabShelf",
+        "icon": "$(export)"
+      },
+      {
         "command": "labshelf.makeSearchable",
         "title": "Research: Make Scanned Paper Searchable (OCR)",
         "category": "LabShelf"
@@ -976,6 +988,16 @@
           "command": "labshelf.newFolderAtRoot",
           "when": "view == labshelf.library",
           "group": "1_add@2"
+        },
+        {
+          "command": "labshelf.importLibrary",
+          "when": "view == labshelf.library",
+          "group": "1_add@3"
+        },
+        {
+          "command": "labshelf.exportLibrary",
+          "when": "view == labshelf.library",
+          "group": "1_add@4"
         },
         {
           "command": "labshelf.library.refresh",

@@ -209,7 +209,8 @@ describe("bibtexFor", () => {
     expect(text).not.toContain("file =");
     expect(text).toContain("@article{a,");
     expect(text).toContain("title = {Second braced}");
-    expect(text).toContain("},\n  keywords = {labshelf, imported}\n}\n\n@article{b,");
+    expect(text).toContain("  doi = {10.1/a}\n}\n\n@article{b,");
+    expect(text).not.toContain("keywords");
     expect(text.endsWith("}\n")).toBe(true);
   });
 });

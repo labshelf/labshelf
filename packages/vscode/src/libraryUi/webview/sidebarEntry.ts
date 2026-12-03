@@ -38,6 +38,7 @@ const actions: SidebarActions = {
   refresh: () => post({ type: "refresh" }),
   renameFolder: (path) => post({ type: "renameFolder", path }),
   removeFolder: (path) => post({ type: "removeFolder", path }),
+  exportFolder: (path) => post({ type: "exportFolder", path }),
 };
 const sidebar = mountLibrarySidebar(root.appendChild(document.createElement("div")), {
   actions,

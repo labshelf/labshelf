@@ -25,12 +25,14 @@ export const nodeSharedLibraryConfig: SharedLibraryConfig = {
 type FirstRunChoice =
   | { kind: "folder"; path: string; label: string; detail: string }
   | { kind: "browse"; label: string }
+  | { kind: "migrate"; label: string; detail: string }
   | { kind: "guide"; label: string };
 
 export function listFirstRunChoices(detected: readonly SyncFolder[], home: string): FirstRunChoice[] {
   return [
     ...listLibraryFolders(detected, home).map((folder): FirstRunChoice => ({ kind: "folder", ...folder })),
     { kind: "browse", label: "Choose a folder…" },
+    { kind: "migrate", label: "Coming from Zotero, Mendeley or Paperpile?", detail: "Choose where your LabShelf library goes, then bring your papers in." },
     { kind: "guide", label: "How to sync between computers…" },
   ];
 }
@@ -38,6 +40,35 @@ export function listFirstRunChoices(detected: readonly SyncFolder[], home: strin
 export interface PickLibraryRootDeps {
   sharedLibraryConfig: SharedLibraryConfig;
   createLogger(appLogPath: string): ILogger;
+  /** Starts the library import a migrate choice asks for; without it labshelf.importLibrary runs right away. */
+  startImport?(): Promise<void>;
+}
+
+async function runImportCommand(): Promise<void> {
+  await vscode.commands.executeCommand("labshelf.importLibrary");
+}
+
+/**
+ * Holds the import of a migrate choice made before the import commands exist (the first-run pick runs during
+ * activation, before they are registered) and runs it once commandsRegistered is called; after that, start runs it at once.
+ */
+export function createPendingImport(run: () => Promise<void> = runImportCommand): {
+  start(): Promise<void>;
+  commandsRegistered(onError: (error: unknown) => void): void;
+} {
+  let registered = false;
+  let pending = false;
+  return {
+    start: async () => {
+      if (registered) { await run(); } else { pending = true; }
+    },
+    commandsRegistered: (onError) => {
+      registered = true;
+      if (!pending) { return; }
+      pending = false;
+      run().catch(onError);
+    },
+  };
 }
 
 type PickedChoice = vscode.QuickPickItem & { choice: FirstRunChoice };
@@ -64,8 +95,7 @@ async function confirmExistingLibrary(target: string): Promise<boolean> {
   return answer === "Open";
 }
 
-async function record(target: string, deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined> {
-  const logger = deps.createLogger(createDeviceLocalLayout(target).appLogPath);
+async function record(target: string, deps: PickLibraryRootDeps, logger: ILogger): Promise<vscode.Uri | undefined> {
   try {
     await deps.sharedLibraryConfig.recordRoot(target, logger);
     await logger.log("INFO", "firstRun", "Library location chosen", { root: target });
@@ -83,6 +113,20 @@ async function resolveTarget(choice: Exclude<FirstRunChoice, { kind: "guide" }>)
   return target && await confirmExistingLibrary(target) ? target : undefined;
 }
 
+// Records the confirmed folder; a migrate choice then starts the import over the library it just chose.
+async function recordChoice(choice: FirstRunChoice, target: string, deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined> {
+  const logger = deps.createLogger(createDeviceLocalLayout(target).appLogPath);
+  const root = await record(target, deps, logger);
+  if (root && choice.kind === "migrate") { startImport(deps, logger); }
+  return root;
+}
+
+// Not awaited: the import waits on the person's answers while the chosen library opens, and its failure never undoes the choice.
+function startImport(deps: PickLibraryRootDeps, logger: ILogger): void {
+  const run = async (): Promise<void> => { await (deps.startImport ?? runImportCommand)(); };
+  run().catch((error: unknown) => { void logger.error("firstRun", error, { action: "import library" }); });
+}
+
 async function currentChoices(): Promise<FirstRunChoice[]> {
   const home = os.homedir();
   return listFirstRunChoices(await detectSyncFolders({ home, env: process.env, platform: process.platform }), home);
@@ -92,7 +136,7 @@ async function currentChoices(): Promise<FirstRunChoice[]> {
 export async function pickLibraryRoot(deps: PickLibraryRootDeps): Promise<vscode.Uri | undefined> {
   for (;;) {
     const items: PickedChoice[] = (await currentChoices()).map((choice) => ({
-      label: choice.label, ...(choice.kind === "folder" ? { detail: choice.detail } : {}), choice,
+      label: choice.label, ...(choice.kind === "folder" || choice.kind === "migrate" ? { detail: choice.detail } : {}), choice,
     }));
     const picked = await vscode.window.showQuickPick(items, { title: "LabShelf: Where should your library live?" });
     if (!picked) { return undefined; }
@@ -101,11 +145,11 @@ export async function pickLibraryRoot(deps: PickLibraryRootDeps): Promise<vscode
       continue;
     }
     const target = await resolveTarget(picked.choice);
-    if (target) { return record(target, deps); }
+    if (target) { return recordChoice(picked.choice, target, deps); }
   }
 }
 
-// The choices with the ids the sidebar sends back: the folders by position, then "browse" and "guide".
+// The choices with the ids the sidebar sends back: the folders by position, then "browse", "migrate" and "guide".
 async function identifiedChoices(): Promise<{ id: string; choice: FirstRunChoice }[]> {
   let folderIndex = 0;
   return (await currentChoices()).map((choice) => ({ id: choice.kind === "folder" ? `folder:${folderIndex++}` : choice.kind, choice }));
@@ -114,7 +158,7 @@ async function identifiedChoices(): Promise<{ id: string; choice: FirstRunChoice
 /** The first-run choices as the sidebar lists them; the ids are what applyLibraryChoice takes back. */
 export async function listSidebarLibraryChoices(): Promise<SidebarLibraryChoice[]> {
   return (await identifiedChoices()).map(({ id, choice }): SidebarLibraryChoice =>
-    choice.kind === "folder" ? { id, label: choice.label, detail: choice.detail } : { id, label: choice.label });
+    choice.kind === "folder" || choice.kind === "migrate" ? { id, label: choice.label, detail: choice.detail } : { id, label: choice.label });
 }
 
 /** Applies one choice clicked in the sidebar like the first-run quick pick would. @returns the chosen root, or undefined for the guide, a cancel, an unknown id or a failed save */
@@ -126,5 +170,5 @@ export async function applyLibraryChoice(id: string, deps: PickLibraryRootDeps):
     return undefined;
   }
   const target = await resolveTarget(choice);
-  return target ? record(target, deps) : undefined;
+  return target ? recordChoice(choice, target, deps) : undefined;
 }
