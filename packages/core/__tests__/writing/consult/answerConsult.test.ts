@@ -70,6 +70,13 @@ describe("answerConsult list paper", () => {
     expect(entries[2]!.detail).toBeUndefined();
   });
 
+  it("gives a paper with a citation key the key as its short window title", async () => {
+    const io = makeIo({ papers: [paper("a", "A", { citeKey: "smith2020" }), paper("b", "B")] });
+    const entries = await entriesOf(io, "paper");
+    expect(entries[0]!.short).toBe("smith2020");
+    expect(entries[1]!.short).toBeUndefined();
+  });
+
   it("7.1a reports canBrowse false for paper, notes and manuscript lists even when io.browse exists", async () => {
     const io = makeIo({}, { browse: async () => null });
     for (const what of ["paper", "notes", "manuscript"] as const) {

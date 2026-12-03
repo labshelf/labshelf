@@ -1,5 +1,6 @@
-// Non-modal floating windows: a card with a head (icon, title, Open, close), a body the host fills and a corner grip. The user drags it by the head, sizes it by
-// the grip or the arrow keys, and clicking or focusing inside raises it above the others of its manager; Escape inside closes it. No scrim, no focus trap.
+// Non-modal floating windows: a card with a head (icon, title, the host's tools, Open, close) and a body the host fills. The user drags it by the head, sizes it
+// by any edge or corner (or the corner grip's arrow keys), and clicking or focusing inside raises it above the others of its manager; Escape inside closes it.
+// No scrim, no focus trap.
 import { renderIcon, type IconName } from "../../icons/index.js";
 import { renderElement } from "../dom.js";
 
@@ -27,6 +28,8 @@ export interface FloatingWindowSpec {
   /** Keys the remembered size. */
   kind: string;
   title: string;
+  /** The head title's hover text, such as the full name behind a short title. */
+  tooltip?: string;
   /** An icon name of the core icon set, shown before the title. */
   icon?: string;
   /** Adds an Open button to the head that calls it. */
@@ -41,6 +44,8 @@ export interface FloatingWindow {
   readonly element: HTMLElement;
   /** The area the host fills. */
   readonly body: HTMLElement;
+  /** A slot in the head, before Open and Close, for the host's own compact buttons. */
+  readonly tools: HTMLElement;
   /** The head's title; setting it also names the dialog. */
   title: string;
   raise(): void;
@@ -60,6 +65,12 @@ export interface FloatingWindows {
 }
 
 interface Entry { win: FloatingWindow; box: Box; closing: boolean }
+
+/** The edges a handle moves: -1 the left or top edge, 1 the right or bottom one, 0 neither. */
+type Edges = readonly [x: -1 | 0 | 1, y: -1 | 0 | 1];
+const HANDLES: ReadonlyArray<readonly [name: string, edges: Edges]> = [
+  ["n", [0, -1]], ["s", [0, 1]], ["w", [-1, 0]], ["e", [1, 0]], ["nw", [-1, -1]], ["ne", [1, -1]], ["sw", [-1, 1]], ["se", [1, 1]],
+];
 
 function clamp(value: number, min: number, max: number): number { return Math.min(max, Math.max(min, value)); }
 
@@ -123,26 +134,40 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
     sizes.set(kind, size);
     apply(entry, clampPosition({ ...entry.box, ...size }));
   };
+  /** Sizes `from` by dragging its `edges` by (dx, dy): a left or top edge moves the window too, so the opposite edge stays put. */
+  const resizeEdges = (entry: Entry, from: Box, edges: Edges, dx: number, dy: number, kind: string): void => {
+    const { maxWidth, maxHeight } = limits();
+    // A left or top edge stops at the viewport, so the window never grows past it.
+    const growX = edges[0] === -1 ? Math.min(-dx, from.left) : edges[0] * dx;
+    const growY = edges[1] === -1 ? Math.min(-dy, from.top) : edges[1] * dy;
+    const width = clamp(from.width + growX, MIN_WIDTH, maxWidth);
+    const height = clamp(from.height + growY, MIN_HEIGHT, maxHeight);
+    const left = edges[0] === -1 ? from.left + from.width - width : from.left;
+    const top = edges[1] === -1 ? from.top + from.height - height : from.top;
+    sizes.set(kind, { width, height });
+    apply(entry, clampPosition({ left, top, width, height }));
+  };
   const refit = (entry: Entry): void => apply(entry, clampPosition({ ...entry.box, ...clampSize(entry.box.width, entry.box.height) }));
 
   function open(spec: FloatingWindowSpec): FloatingWindow {
     const id = `ls-floating-window-${++windowCount}`;
     let title = spec.title;
-    const titleEl = renderElement("span", { class: "ls-floating-window-title", text: title });
+    const titleEl = renderElement("span", { class: "ls-floating-window-title", text: title, title: spec.tooltip ?? title });
     const head = renderElement("header", { class: "ls-floating-window-head" },
       spec.icon ? renderElement("span", { class: "ls-floating-window-icon", "aria-hidden": "true", html: renderIcon(spec.icon as IconName) }) : null,
       titleEl);
     const openButton = spec.onOpen ? headButton("Open", "external") : null;
     const closeButton = headButton("Close", "x");
+    const tools = renderElement("div", { class: "ls-floating-window-tools" });
     const actions = renderElement("div", { class: "ls-floating-window-actions" }, openButton, closeButton);
-    head.append(actions);
+    head.append(tools, actions);
     const body = renderElement("div", { class: "ls-floating-window-body" });
     const element = renderElement("section", { class: "ls-floating-window", id, role: "dialog", "aria-label": title }, head, body);
 
     let closePromise: Promise<void> | null = null;
     let closed = false;
     const win: FloatingWindow = {
-      id, kind: spec.kind, element, body,
+      id, kind: spec.kind, element, body, tools,
       get title() { return title; },
       set title(value: string) {
         title = value;
@@ -181,6 +206,7 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
       void win.close();
     });
     attachMove(head, entry);
+    for (const [name, edges] of HANDLES) element.append(renderEdge(entry, spec.kind, name, edges));
     element.append(renderGrip(entry, spec.kind));
     window.addEventListener("resize", onViewportResize);
 
@@ -225,22 +251,40 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
     });
   }
 
+  /** Calls `move` with the pointer's travel from a press on `handle` until it is released. */
+  function trackDrag(handle: HTMLElement, event: PointerEvent, move: (dx: number, dy: number) => void): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const start = { x: event.clientX, y: event.clientY };
+    handle.setPointerCapture?.(event.pointerId);
+    const onMove = (next: PointerEvent): void => move(next.clientX - start.x, next.clientY - start.y);
+    const end = (): void => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+
+  /** An invisible strip along one edge or corner; dragging it sizes the window from that side. */
+  function renderEdge(entry: Entry, kind: string, name: string, edges: Edges): HTMLElement {
+    const edge = renderElement("div", { class: `ls-floating-window-edge ls-floating-window-edge-${name}`, "aria-hidden": "true" });
+    edge.addEventListener("pointerdown", (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      const from = { ...entry.box };
+      trackDrag(edge, event, (dx, dy) => resizeEdges(entry, from, edges, dx, dy, kind));
+    });
+    return edge;
+  }
+
   /** The corner grip: dragging it, or the arrow keys while it has focus (Shift for bigger steps), sizes the window between the limits. */
   function renderGrip(entry: Entry, kind: string): HTMLElement {
     const grip = renderElement("div", { class: "ls-floating-window-resize", role: "separator", tabindex: "0", "aria-label": "Resize", title: "Drag to resize" });
     grip.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      const start = { x: event.clientX, y: event.clientY, width: entry.box.width, height: entry.box.height };
-      grip.setPointerCapture?.(event.pointerId);
-      const move = (next: PointerEvent): void => resizeTo(entry, start.width + next.clientX - start.x, start.height + next.clientY - start.y, kind);
-      const end = (): void => {
-        grip.removeEventListener("pointermove", move);
-        grip.removeEventListener("pointerup", end);
-        grip.removeEventListener("pointercancel", end);
-      };
-      grip.addEventListener("pointermove", move);
-      grip.addEventListener("pointerup", end);
-      grip.addEventListener("pointercancel", end);
+      const from = { width: entry.box.width, height: entry.box.height };
+      trackDrag(grip, event, (dx, dy) => resizeTo(entry, from.width + dx, from.height + dy, kind));
     });
     grip.addEventListener("keydown", (event) => {
       const step = event.shiftKey ? RESIZE_STEP_SHIFT : RESIZE_STEP;

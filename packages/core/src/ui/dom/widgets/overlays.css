@@ -251,7 +251,7 @@
 .ls-note-popover-body .qmd-editor-footer { position: sticky; bottom: 0; background: var(--ls-widget-bg); }
 .ls-note-popover-body .qmd-editor-footer:empty { display: none; }
 .ls-note-popover-resize {
-  position: absolute; right: 0; bottom: 0; z-index: 2; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; opacity: .5;
+  position: absolute; right: 0; bottom: 0; z-index: 3; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; opacity: .5;
   background: linear-gradient(135deg, transparent 55%, var(--ls-desc) 55%, var(--ls-desc) 62%, transparent 62%, transparent 75%, var(--ls-desc) 75%, var(--ls-desc) 82%, transparent 82%);
 }
 .ls-note-popover-resize:hover, .ls-note-popover-resize:focus-visible { opacity: 1; }
@@ -266,7 +266,6 @@
   background: var(--ls-widget-bg); border: 1px solid var(--ls-border); border-radius: var(--ls-radius-xl, var(--ls-radius-lg)); box-shadow: var(--ls-widget-shadow);
   color: var(--ls-fg); font-family: var(--ls-font); animation: ls-pop-menu var(--ls-fast) ease-out;
 }
-.ls-floating-window.is-front { border-color: var(--ls-focus); }
 .ls-floating-window-head {
   display: flex; align-items: center; gap: var(--ls-space-3); padding: var(--ls-space-2) var(--ls-space-2) var(--ls-space-2) var(--ls-space-4);
   border-bottom: 1px solid var(--ls-border); color: var(--ls-desc); font-size: var(--ls-text-sm); cursor: grab; user-select: none; touch-action: none;
@@ -275,6 +274,8 @@
 .ls-floating-window-icon { display: inline-flex; flex: none; }
 .ls-floating-window-icon svg, .ls-floating-window-btn svg { width: var(--ls-text-md); height: var(--ls-text-md); vertical-align: middle; }
 .ls-floating-window-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ls-fg); font-weight: 600; }
+.ls-floating-window-tools { display: flex; align-items: center; gap: var(--ls-space-1); flex: none; }
+.ls-floating-window-tools:empty { display: none; }
 .ls-floating-window-actions { display: flex; align-items: center; gap: var(--ls-space-1); margin-left: auto; }
 .ls-floating-window-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
@@ -286,6 +287,19 @@
   position: absolute; right: 0; bottom: 0; z-index: 2; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; opacity: .5;
   background: linear-gradient(135deg, transparent 55%, var(--ls-desc) 55%, var(--ls-desc) 62%, transparent 62%, transparent 75%, var(--ls-desc) 75%, var(--ls-desc) 82%, transparent 82%);
 }
+/* Invisible strips along each edge and corner (floatingWindow.ts renderEdge); the corners sit above the edges. */
+.ls-floating-window-edge { position: absolute; z-index: 1; touch-action: none; }
+.ls-floating-window-edge-n, .ls-floating-window-edge-s { left: 6px; right: 6px; height: 6px; cursor: ns-resize; }
+.ls-floating-window-edge-n { top: 0; }
+.ls-floating-window-edge-s { bottom: 0; }
+.ls-floating-window-edge-w, .ls-floating-window-edge-e { top: 6px; bottom: 6px; width: 6px; cursor: ew-resize; }
+.ls-floating-window-edge-w { left: 0; }
+.ls-floating-window-edge-e { right: 0; }
+.ls-floating-window-edge-nw, .ls-floating-window-edge-ne, .ls-floating-window-edge-sw, .ls-floating-window-edge-se { z-index: 2; width: 10px; height: 10px; }
+.ls-floating-window-edge-nw { top: 0; left: 0; cursor: nwse-resize; }
+.ls-floating-window-edge-ne { top: 0; right: 0; cursor: nesw-resize; }
+.ls-floating-window-edge-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.ls-floating-window-edge-se { bottom: 0; right: 0; cursor: nwse-resize; }
 .ls-floating-window-resize:hover, .ls-floating-window-resize:focus-visible { opacity: 1; }
 .ls-floating-window :focus-visible { outline: 1px solid var(--ls-focus); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .ls-floating-window { animation: none; } }
@@ -329,9 +343,24 @@
 .ls-consult-bubble[hidden] { display: none; }
 /* A window that cites or lists keeps its fixed actions above its content, which scrolls on its own. */
 .ls-floating-window-body.ls-consult-with-actions { display: flex; flex-direction: column; overflow: hidden; }
-.ls-consult-with-actions > :not(.ls-consult-actions) { flex: 1; min-height: 0; overflow: auto; }
+.ls-consult-with-actions > :not(.ls-consult-actions, .ls-consult-paper-bar) { flex: 1; min-height: 0; overflow: auto; }
 .ls-consult-actions { flex: none; display: flex; align-items: center; gap: var(--ls-space-2); padding: var(--ls-space-2) var(--ls-space-3); border-bottom: 1px solid var(--ls-border); }
 .ls-consult-actions[hidden] { display: none; }
+/* A paper window's bar (paperView.ts): Cite paper, Cite page and the zoom, in the window's head to leave the pages the whole body. */
+.ls-consult-paper-bar { display: flex; align-items: center; gap: var(--ls-space-2); }
+.ls-floating-window-tools .ls-consult-actions { padding: 0; border: 0; gap: var(--ls-space-1); }
+.ls-floating-window-tools .ls-btn { height: 22px; padding: 0 var(--ls-space-2); font-size: var(--ls-text-sm); white-space: nowrap; }
+.ls-consult-zoom { display: inline-flex; align-items: center; }
+.ls-consult-zoom .ls-floating-window-btn:disabled { opacity: .4; cursor: default; }
+.ls-consult-zoom-level {
+  min-width: 40px; height: 22px; padding: 0 var(--ls-space-1); border: 0; border-radius: var(--ls-radius); background: none;
+  color: var(--ls-desc); font: inherit; font-size: var(--ls-text-sm); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.ls-consult-zoom-level:hover, .ls-consult-zoom-level:focus-visible { background: var(--ls-list-hover); color: var(--ls-fg); outline: none; }
+.ls-floating-window-body:focus { outline: none; }
+/* A narrow window keeps the zoom buttons and drops the percentage. */
+.ls-floating-window { container-type: inline-size; }
+@container (max-width: 440px) { .ls-consult-zoom-level { display: none; } }
 .ls-consult-text { display: flex; flex-direction: column; }
 .ls-consult-text > * { flex: 1; min-height: 0; }
 /* Without its Consult button (the toolbar has one) the footer shows only while a window is open. */
