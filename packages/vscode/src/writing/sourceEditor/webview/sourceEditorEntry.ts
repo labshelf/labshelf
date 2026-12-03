@@ -22,12 +22,12 @@ import "@labshelf/core/styles/deck-shell-poster.css";
 import "@labshelf/core/styles/deck-shell-style.css";
 import "@labshelf/core/styles/deck-shell-grid.css";
 import "./sourceEditor.css";
-import { createPeerCursors, findElement, mountFloatingSearch, type FloatingSearch, type IconName, type MenuEntry, type PeerCursor, type PeerCursorSource } from "@labshelf/core/dom";
+import { createPeerCursors, findElement, mountFloatingSearch, openRequestedShareDialogs, type FloatingSearch, type IconName, type MenuEntry, type PeerCursor, type PeerCursorSource } from "@labshelf/core/dom";
 import { createConsult, createEditorConsultActions, type Consult } from "@labshelf/core/consult";
 import { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
 import { createDeckToolbarGroups, createSelectionListener, readDeckKindOf, mountSourceEditor, mountSourceNotesPanel, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, runTableDialog, showInOpenEditor, type ReviewMode, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
 import { createFilledTableSnippet, isConsultInbound, isNotedSource, parseSourceEditorInbound, type HostToSearch, type ILogger, type SearchTransport, type SourceEditorAction, type SourceEditorInbound, type WrapKind, type SourceEditorOutbound } from "@labshelf/core";
-import { createWebviewTransport } from "../../../webview/index.js";
+import { createWebviewShareClient, createWebviewTransport } from "../../../webview/index.js";
 import { createCitationPorts, requestPdfAssets } from "./citationPorts.js";
 import { createWebviewConsult } from "./consultPorts.js";
 import { createBuildFeed, mountWorkspaceInWebview } from "./deckWorkspacePorts.js";
@@ -44,6 +44,7 @@ const channel = createWebviewTransport<SourceEditorOutbound, object>(vscodeApi);
 // The article preview's pane and reader messages go to the pane alone, never to the editor's handlers.
 const transport = withoutInlinePreview(channel);
 const post = (message: SourceEditorOutbound): void => transport.post(message);
+openRequestedShareDialogs(createWebviewShareClient(vscodeApi)); // Share's dialog opens over the editor; the host serves its calls.
 
 /** The file's language, from its extension in init; the table is written in it. */
 let language: "latex" | "typst" = "latex";

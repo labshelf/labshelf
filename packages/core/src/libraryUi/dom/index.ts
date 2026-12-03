@@ -15,4 +15,4 @@ export { renderIconButton, renderField, renderLoading, mountDetailPane, mountDet
 export { attachHostMessages } from "./hostMessages.js";
 export { createUiCompositionRoot, type UiContext } from "./uiContext.js";
 export { mountEditorArea, type EditorArea, type EditorAreaOptions, type EditorAreaPrefsPort, type EditorAreaSide, type EditorTab, type EditorTabAction, type EditorTabBody, type EditorTabView } from "./editorArea/index.js";
-export { runShareDialog } from "./runShareDialog.js";
+export { openRequestedShareDialogs, runShareDialog } from "./runShareDialog.js";

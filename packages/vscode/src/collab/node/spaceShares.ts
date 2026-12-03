@@ -1,5 +1,5 @@
 // Runs live Space shares on the desktop: the Space list the share workflows see, the sync beside each connected Space share,
-// and the share, leave and download actions of the Space pages with their progress, prompts and notices.
+// and the share, leave and download actions of the Space pages (whose share dialog runs in the page).
 import * as vscode from "vscode";
 
 import {
@@ -17,7 +17,7 @@ import {
 import type { ActiveServices } from "../../command/index.js";
 import type { SpaceSharingHost, SpacesService } from "../../spaces/index.js";
 import type { WritingProjects } from "../../writing/index.js";
-import { JOIN_COMMAND, reportFailure } from "./commands.js";
+import { reportFailure } from "./commands.js";
 import type { ActiveShares } from "./session.js";
 
 /** The Spaces of the open library as the extension's Spaces service holds them. */
@@ -121,40 +121,9 @@ function spacePresenceOf(deps: SpaceShareHostDeps): ReturnType<typeof createSpac
   });
 }
 
-async function shareSpace(deps: SpaceShareHostDeps, ops: OpenSpaceOps, spaceId: string): Promise<void> {
-  const name = nameOf(deps.ports(), spaceId);
-  const aborted = new AbortController();
-  try {
-    const outcome = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: `Sharing the Space "${name}"…`, cancellable: true },
-      (_progress, token) => {
-        token.onCancellationRequested(() => aborted.abort());
-        return ops().ops.share(spaceId, aborted.signal);
-      },
-    );
-    if (outcome.kind === "shared") {
-      const copy = "Copy Invite Link";
-      const choice = await vscode.window.showInformationMessage(`The Space "${name}" is shared. Send its invite link to the people you share it with.`, copy);
-      if (choice === copy) { await vscode.env.clipboard.writeText(outcome.invite); }
-    } else if (outcome.kind === "noKey") {
-      const join = "Join";
-      const choice = await vscode.window.showWarningMessage(`This device has no key of the shared Space "${name}". Paste its invite to reconnect.`, join);
-      if (choice === join) { await vscode.commands.executeCommand(JOIN_COMMAND); }
-    }
-    // noRelay: the relay prompt the workflow showed is the whole answer.
-  } catch (error) {
-    if (aborted.signal.aborted) { return; }
-    reportFailure(deps.ports().logger, `share the Space "${name}"`, error, { spaceId });
-  }
-}
-
+/** Stops sharing on this device; the Space page confirmed it already. */
 async function leaveSpace(deps: SpaceShareHostDeps, ops: OpenSpaceOps, spaceId: string): Promise<void> {
   const name = nameOf(deps.ports(), spaceId);
-  const leave = "Stop Sharing";
-  const choice = await vscode.window.showWarningMessage(`Stop sharing the Space "${name}" on this device?`, {
-    modal: true, detail: "The other members keep the Space, and its files stay here. Its projects stay shared.",
-  }, leave);
-  if (choice !== leave) { return; }
   try {
     await ops().ops.leave(spaceId);
     void vscode.window.showInformationMessage(`The Space "${name}" is no longer shared on this device.`);
@@ -203,7 +172,8 @@ export function createSpaceSharingHost(deps: SpaceShareHostDeps): SpaceSharingHo
       const subscriptions = [deps.shares.onDidChange(listener), deps.spaces.onDidChangeSpaces(() => listener())];
       return () => subscriptions.forEach((subscription) => subscription.dispose());
     },
-    shareSpace: (spaceId) => shareSpace(deps, ops, spaceId),
+    // The Space page's share dialog shows the outcome and any failure.
+    shareSpace: (spaceId, signal) => ops().ops.share(spaceId, signal),
     leaveSpace: (spaceId) => leaveSpace(deps, ops, spaceId),
     downloadSpacePapers: (spaceId, what) => downloadSpacePapers(deps, ops, spaceId, what),
   };

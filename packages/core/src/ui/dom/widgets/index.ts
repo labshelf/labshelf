@@ -1,9 +1,10 @@
 /**
- * Exports the widgets' public API: menu, section panel, dialog, quick input, toast, the Arc mark and the page-level widgets.
+ * Exports the widgets' public API: menu, section panel, dialog, share panel, quick input, toast, the Arc mark and the page-level widgets.
  */
 export { showMenu, showPopover, closeMenu, type MenuItem, type SubmenuItem, type MenuEntry, type MenuTreeEntry, type MenuAnchor, type MenuOptions } from "./menu.js";
 export { showSectionPanel, type SectionPanel, type SectionPanelItem, type SectionPanelSection } from "./sectionPanel.js";
 export { showDialog, askDialog, mountOverlay, mountFormDialog, openProgressDialog, type DialogButton, type DialogOptions, type ProgressDialog, type ProgressDialogOptions } from "./dialog.js";
+export { openSharePanel, type ShareLinkOutcome, type SharePanelNotice, type SharePanelOptions } from "./sharePanel.js";
 export { pickQuickEntry, askInputBox, type QuickPickEntry, type QuickPickItem, type QuickPickOptions, type QuickInputSeparator, type InputBoxOptions } from "./quickInput.js";
 export { showToast, type ToastKind } from "./toast.js";
 export { editMenuEntries, formatModKey, runClipboardCommand, type EditMenuActions } from "./editMenu.js";

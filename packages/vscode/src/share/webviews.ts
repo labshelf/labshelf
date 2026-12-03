@@ -1,4 +1,4 @@
-// Keeps the webviews that show the sharing dialogs, serves each of them once serving starts, hands the Library sidebar the dialog to open, and names the share-link commands that web-safe code starts.
+// Keeps the webviews that show the sharing dialogs, serves each of them once serving starts, hands the Library sidebar (or the editor that asked) the dialog to open, and names the share-link commands that web-safe code starts.
 import * as vscode from "vscode";
 
 import { isShareMessage, type ShareDialogRequest, type ShareReply } from "@labshelf/core";
@@ -54,6 +54,16 @@ export class ShareWebviews {
     this.pending = request;
     await vscode.commands.executeCommand(LIBRARY_VIEW_FOCUS);
     this.flush();
+  }
+
+  /** Opens the dialog in `webview` itself (a LabShelf editor), which must be attached and served; otherwise in the Library sidebar. */
+  async openIn(webview: vscode.Webview, request: ShareDialogRequest): Promise<void> {
+    const entry = [...this.attached].find((candidate) => candidate.webview === webview);
+    if (entry?.served) {
+      const reply: ShareReply = { channel: "sharing", type: "open", request };
+      if (await webview.postMessage(reply)) { return; }
+    }
+    await this.open(request);
   }
 
   private flush(): void {
