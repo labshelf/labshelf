@@ -6,6 +6,6 @@
   const light = pref === "light" || (pref !== "dark" && window.matchMedia("(prefers-color-scheme: light)").matches);
   const root = document.documentElement;
   root.dataset["theme"] = light ? "light" : "dark";
-  // The reader page paints its chrome from data-pdf-theme; start it on the "auto" theme until the paper's own arrives.
+  // The reader page paints its pages from data-pdf-theme; start them on the "auto" theme until the paper's own arrives.
   if (root.dataset["pdfTheme"] !== undefined) root.dataset["pdfTheme"] = light ? "light" : "dark";
 })();

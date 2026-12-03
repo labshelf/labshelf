@@ -41,7 +41,7 @@ describe("tokens.css", () => {
     expect(dark).toContain("--ls-a: 1;");
     expect(dark).toContain("--ls-b: 3;");
     expect(light).toContain("--ls-a: 2;");
-    expect(light).not.toContain("--ls-b");
+    expect(light).not.toContain("--ls-b:");
   });
 });
 

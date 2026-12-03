@@ -25,16 +25,20 @@ button { font: inherit; color: inherit; }
   border: 1px solid var(--ls-reader-border); border-radius: var(--ls-card-radius, 8px); overflow: hidden;
 }
 #sidebar-resizer:not([hidden]) + #pdf-shell { margin-left: 0; }
-/* A theme that follows the host's (auto) takes the surfaces the LabShelf editor has: the side bar's tone behind the card (the tone of All papers)
-   and, around the pages, the card tone of the editor and the build preview (preview.css), a step off the host's editor background. The pages
-   keep the preset's colours. */
-[data-pdf-theme-follows="host"] { --ls-reader-bg: var(--ls-sidebar-bg, var(--ls-bg)); --ls-reader-card: color-mix(in srgb, var(--ls-bg) 92%, var(--ls-fg)); }
-[data-pdf-theme-follows="host"] #viewerContainer { background: var(--ls-reader-card); }
 #viewerContainer {
   position: absolute; inset: 0; overflow: auto; outline: none;
   /* Room for the overlay toolbar so page one is never covered at scrollTop 0. */
   padding: calc(var(--ls-reader-toolbar-h) + 8px) 12px 12px;
-  background: var(--ls-reader-page); transition: background-color 120ms ease;
+  /* Around the pages, the card tone of the editor and the build preview: the paper theme colours the pages alone. */
+  background: var(--ls-reader-card);
+}
+/* Whatever sits on the paper (text-box notes, the box being drawn) takes the paper's colours rather than the chrome's. */
+#viewer {
+  --ls-reader-bg: var(--ls-reader-page); --ls-reader-surface: var(--ls-reader-page);
+  --ls-reader-fg: var(--ls-reader-ink); --ls-reader-desc: color-mix(in srgb, var(--ls-reader-ink) 62%, var(--ls-reader-page));
+  --ls-reader-border: color-mix(in srgb, var(--ls-reader-ink) 20%, var(--ls-reader-page));
+  --ls-reader-hover: color-mix(in srgb, var(--ls-reader-ink) 9%, transparent);
+  --ls-reader-active: color-mix(in srgb, var(--ls-reader-ink) 15%, transparent);
 }
 #viewer .page { box-shadow: var(--ls-page-shadow); }
 #viewerContainer { --rd-link-ink: #91b8d0; --rd-link-ink-hover: #6fb9e5; --rd-link-blend: darken; }
@@ -105,7 +109,7 @@ button { font: inherit; color: inherit; }
 #find-bar.rd-find-open { display: flex; }
 .rd-find-input {
   width: 220px; height: 24px; padding: 0 7px; border-radius: 4px; outline: none;
-  border: 1px solid var(--ls-reader-border); background: var(--ls-reader-page); color: var(--ls-reader-fg); font: inherit;
+  border: 1px solid var(--ls-reader-border); background: var(--ls-input-bg); color: var(--ls-reader-fg); font: inherit;
 }
 .rd-find-input:focus { border-color: var(--ls-focus); }
 .rd-find-input.rd-find-notfound { border-color: var(--ls-error); }
@@ -138,7 +142,7 @@ button { font: inherit; color: inherit; }
   border: 1px solid transparent; background: none; color: var(--ls-reader-fg); font: inherit;
 }
 .rd-page-input:hover { border-color: var(--ls-reader-border); }
-.rd-page-input:focus { border-color: var(--ls-focus); background: var(--ls-reader-page); text-align: center; }
+.rd-page-input:focus { border-color: var(--ls-focus); background: var(--ls-input-bg); text-align: center; }
 .rd-page-total { padding-right: 4px; color: var(--ls-reader-desc); white-space: nowrap; }
 .rd-zoom-label { min-width: 46px; height: 22px; padding: 0 4px; border: 0; border-radius: 4px; background: none; cursor: pointer; }
 .rd-zoom-label:hover { background: var(--ls-reader-hover); }

@@ -107,7 +107,7 @@ export type HostToWebview =
     }
   /** The host's answers to the reader's consult windows, as the source editor receives them. */
   | ConsultInbound
-  /** `effectiveTheme` is the preset the chrome falls back to; a custom theme also sends its colours. */
+  /** `effectiveTheme` is the preset the paper falls back to; a custom theme also sends its colours. The chrome follows the host either way. */
   | { type: "applyTheme"; theme: ReaderThemeRef; effectiveTheme: EffectiveTheme; customTheme?: CustomReaderTheme }
   /** Replaces the list of custom themes, after this or another reader saved or deleted one. */
   | { type: "customThemes"; themes: CustomReaderTheme[] }
