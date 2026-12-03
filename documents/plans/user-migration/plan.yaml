@@ -122,15 +122,20 @@ sessions:
     file: sessions/4.yaml
     depends_on: ["2"]
     owns:
+      - packages/vscode/src/activation/libraryRootController.ts
       - documents/plans/user-migration/
       - packages/core/src/libraryUi/dom/flows/
       - packages/core/src/libraryUi/protocol/
       - packages/core/src/libraryUi/dom/libraryChrome.ts
       - packages/core/src/libraryUi/dom/hostMessages.ts
+      - packages/core/src/libraryUi/dom/sidebar/librarySidebar.ts
+      - packages/core/src/libraryUi/dom/sidebar/sidebarView.ts
       - packages/core/src/libraryUi/dom/styles/
       - packages/core/__tests__/libraryUi/
       - packages/vscode/src/command/
       - packages/vscode/src/libraryUi/handlers.ts
+      - packages/vscode/src/libraryUi/listPanel.ts
+      - packages/vscode/src/activation/registerPanelCommands.ts
       - packages/vscode/src/library/node/sharedLibraryConfig.ts
       - packages/vscode/package.json
       - packages/vscode/__tests__/command/
