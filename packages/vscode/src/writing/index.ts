@@ -2,7 +2,7 @@
 export {
   findOwningProject, registerBuildRootCommands, registerBuildRootStatusBar,
   registerExportCommands, registerInstallCommand, registerProjectCommands, registerProjectItemCommands, ProjectReadingLists, registerReadingListCommands,
-  type ConvertProject, type ReadyProject,
+  type ConvertProject, type PandocSetup, type ReadyProject,
 } from "./projects/index.js";
 export { registerBibliographyCheck } from "./bibliographyCheck.js";
 export { openPaperLinkText, registerEditorActions, registerInsertActions, registerPaperLinks, registerNoteLinks, registerCodeLinks, ProjectBacklinks } from "./citations/index.js";

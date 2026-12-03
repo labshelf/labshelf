@@ -118,13 +118,13 @@ interface WritingParts {
 }
 
 /** The host values the Writing view reads; `convertDocument` is absent where documents cannot be converted. */
-type WritingAdapters = Pick<HostAdapters, "paths" | "uriOf" | "fs" | "createProjectWriteTracking" | "createProjectData" | "deviceLayout" | "reader" | "pdfjs" | "convertDocument">;
+type WritingAdapters = Pick<HostAdapters, "paths" | "uriOf" | "fs" | "createProjectWriteTracking" | "createProjectData" | "deviceLayout" | "reader" | "pdfjs" | "convertDocument" | "pandoc">;
 
 function registerProjectAndFigureCommands(parts: WritingParts): void {
-  const { context, controller, host, projects, readingLists, listPapers, adapters: { convertDocument } } = parts;
+  const { context, controller, host, projects, readingLists, listPapers, adapters: { convertDocument, pandoc } } = parts;
   registerProjectCommands({ context, host, projects });
   registerProjectItemCommands({ context, host, projects });
-  registerExportCommands({ context, host, projects, ...(convertDocument && { convertDocument }) });
+  registerExportCommands({ context, host, projects, ...(convertDocument && { convertDocument }), ...(pandoc && { pandoc }) });
   registerBuildRootCommands({ context, host, projects });
   registerBuildRootStatusBar(context, projects);
   registerReadingListCommands({ context, host, projects, readingLists, listPapers });

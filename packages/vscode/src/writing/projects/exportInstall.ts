@@ -69,17 +69,70 @@ const MODULE = "writing.export";
 
 export type ExportKind = "pdf" | "systemViewer" | "projectZip" | "arxivZip" | DocumentExport;
 
-/** Converts a project root to a document; pandoc on the desktop. */
-export type ConvertProject = (request: { format: ProjectFormat; folder: string; main: string; target: DocumentExport; output: string }) => Promise<void>;
+/** Converts a project root to a document; pandoc on the desktop, `executable` when given, else the one on PATH. */
+export type ConvertProject = (request: { format: ProjectFormat; folder: string; main: string; target: DocumentExport; output: string; executable?: string }) => Promise<void>;
+
+/** Finds and installs the pandoc the desktop converts with (core's PandocProvider). */
+export interface PandocSetup {
+  /** The managed pandoc, then one on PATH; undefined when neither exists. */
+  resolve(): Promise<string | undefined>;
+  /** The download an install needs; undefined where LabShelf has no pandoc build to install. */
+  offer(): { version: string; bytes: number } | undefined;
+  install(onProgress?: (message: string) => void): Promise<string>;
+}
 
 export interface ExportProjectDeps {
   logger: ILogger;
   projects: Pick<WritingProjects, "data" | "paths" | "fs">;
   /** Absent where documents cannot be converted, which leaves the document targets unregistered. */
   convertDocument?: ConvertProject;
+  /** Absent leaves convertDocument to find pandoc itself. */
+  pandoc?: PandocSetup;
 }
 
 const DOCUMENT_FILTERS: Record<DocumentExport, string> = { docx: "Word", markdown: "Markdown", html: "HTML" };
+
+const INSTALL_PANDOC = "Install pandoc";
+const OPEN_PANDOC_SITE = "Open pandoc.org";
+const PANDOC_SITE = "https://pandoc.org/installing.html";
+
+async function openPandocSite(): Promise<void> {
+  await vscode.env.openExternal(vscode.Uri.parse(PANDOC_SITE));
+}
+
+async function installPandoc(deps: ExportProjectDeps, pandoc: PandocSetup): Promise<string | undefined> {
+  try {
+    return await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Installing pandoc", cancellable: false },
+      (progress) => pandoc.install((message) => progress.report({ message })));
+  } catch (error) {
+    await deps.logger.error(MODULE, error, { step: "install pandoc" });
+    const choice = await vscode.window.showErrorMessage(`pandoc could not be installed: ${formatError(error)}`, OPEN_PANDOC_SITE);
+    if (choice === OPEN_PANDOC_SITE) { await openPandocSite(); }
+    return undefined;
+  }
+}
+
+/** The pandoc to convert with, offering to install it when missing; undefined when the export cannot go on. */
+async function ensurePandoc(deps: ExportProjectDeps, pandoc: PandocSetup, target: DocumentExport): Promise<string | undefined> {
+  const found = await pandoc.resolve();
+  if (found) { return found; }
+  const offer = pandoc.offer();
+  const size = offer ? `about ${Math.round(offer.bytes / 1_000_000)} MB` : "";
+  await deps.logger.log("INFO", MODULE, "pandoc is missing; offering the install", { target, ...(offer ?? {}) });
+  const choice = await vscode.window.showInformationMessage(
+    `Exporting to ${DOCUMENT_FILTERS[target]} needs pandoc, which is not installed on this computer.`,
+    {
+      modal: true,
+      detail: offer
+        ? `LabShelf can install pandoc ${offer.version} (${size} to download) for every LabShelf app. You can also install it yourself from pandoc.org.`
+        : "Install pandoc from pandoc.org, then export again.",
+    },
+    ...(offer ? [INSTALL_PANDOC] : []),
+    OPEN_PANDOC_SITE,
+  );
+  if (choice === OPEN_PANDOC_SITE) { await openPandocSite(); }
+  return choice === INSTALL_PANDOC ? await installPandoc(deps, pandoc) : undefined;
+}
 
 /** Asks where to save, starting in the project folder at `<project id><suffix>.<extension>`; undefined when cancelled. */
 async function askDestination(project: ReadyProject, suffix: string, extension: string, filter: string): Promise<vscode.Uri | undefined> {
@@ -109,9 +162,11 @@ async function saveZip(deps: ExportProjectDeps, project: ReadyProject, root: str
 
 async function saveDocument(deps: ExportProjectDeps, project: ReadyProject, root: string, target: DocumentExport): Promise<void> {
   if (!deps.convertDocument) { throw new Error(`Exporting to ${DOCUMENT_FILTERS[target]} is not available here.`); }
+  const executable = deps.pandoc ? await ensurePandoc(deps, deps.pandoc, target) : undefined;
+  if (deps.pandoc && !executable) { return; }
   const destination = await askDestination(project, "", DOCUMENT_EXPORT_EXTENSIONS[target], DOCUMENT_FILTERS[target]);
   if (!destination) { return; }
-  await deps.convertDocument({ format: project.settings.format, folder: project.folder, main: root, target, output: destination.fsPath });
+  await deps.convertDocument({ format: project.settings.format, folder: project.folder, main: root, target, output: destination.fsPath, ...(executable && { executable }) });
 }
 
 async function run(deps: ExportProjectDeps, project: ReadyProject, root: string, target: ExportKind): Promise<void> {
@@ -143,6 +198,8 @@ interface ExportCommandsDeps {
   host: WritingHost;
   projects: WritingProjects;
   convertDocument?: ConvertProject;
+  /** Builds the pandoc setup with the open library's logger; absent leaves convertDocument to find pandoc itself. */
+  pandoc?: (logger: ILogger) => PandocSetup;
 }
 
 const EXPORT_COMMANDS: Record<string, ExportKind> = {
@@ -158,7 +215,7 @@ const DOCUMENT_COMMANDS: Record<string, ExportKind> = {
   "labshelf.writing.exportHtml": "html",
 };
 
-async function exportEntry({ host, projects, convertDocument }: ExportCommandsDeps, entry: ProjectEntry | undefined, target: ExportKind): Promise<void> {
+async function exportEntry({ host, projects, convertDocument, pandoc }: ExportCommandsDeps, entry: ProjectEntry | undefined, target: ExportKind): Promise<void> {
   const session = host.current();
   if (!session || entry?.kind !== "ready") { return; }
   if (!entry.main) {
@@ -166,7 +223,8 @@ async function exportEntry({ host, projects, convertDocument }: ExportCommandsDe
     void vscode.window.showWarningMessage(`Set the main document of ${entry.settings.id} to export it.`);
     return;
   }
-  await exportProject({ logger: session.logger, projects, ...(convertDocument && { convertDocument }) }, entry, entry.main, target);
+  const converter = convertDocument && { convertDocument, ...(pandoc && { pandoc: pandoc(session.logger) }) };
+  await exportProject({ logger: session.logger, projects, ...converter }, entry, entry.main, target);
 }
 
 /** Registers the document exports only where documents can be converted; the manifest hides them elsewhere. */

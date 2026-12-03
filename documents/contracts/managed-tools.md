@@ -40,6 +40,14 @@ The pin holds the version and, per OS and architecture (`darwin-arm64`, `darwin-
 
 PLATFORM: on macOS the install removes the quarantine attribute from `chrome/<version>/`.
 
+### Pandoc
+
+`pandoc/` holds `<version>/` (the unpacked archive of one pandoc GitHub release), `pandoc-pin.json` (`{ version, sha256 }`) and `.staging-pandoc-*/`. It counts as installed once `pandoc-pin.json` names the pinned version and the pinned executable exists inside `<version>/`. Exporting a project to Word, Markdown or HTML runs the managed pandoc, then one on PATH; when neither exists, VS Code offers the install with its download size and a link to pandoc.org, and downloads only when the user accepts.
+
+The pin (`writing/project/node/managedPandoc.ts`) holds the version and, per OS and architecture (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `win32-x64`; `win32-arm64` uses the x86_64 build), the archive URL, its format (zip or tar.gz), its SHA-256, its size and the executable path inside it. The install follows the same steps as Chrome's, through the same pinned-tool installer (`latex/node/pinnedTool.ts`): the shared `.lock`, the download verified before unpacking, the executable checked, `<version>/` replaced and `pandoc-pin.json` written last.
+
+PLATFORM: on macOS the install removes the quarantine attribute from `pandoc/<version>/`.
+
 ## Lock
 
 Only LabShelf apps change `tex/`, `python/`, `pix2tex/` and `chrome/`, and only while they hold that folder's `.lock` (`chrome/` uses the `.lock` of the shared tools folder). An app creates it exclusively with the JSON `{ pid, operation, startedAt }` and removes it when the change ends, whether it succeeded or failed.
