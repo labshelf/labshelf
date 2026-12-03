@@ -126,26 +126,44 @@ function appendTags(t: SidebarState, library: HTMLElement): void {
   if (open) for (const { tag, count } of t.tags) body.append(renderTagRow(tag, count, createTagQuery(tag) === query));
 }
 
-/** The empty state of a section while there is no library: a title and message, then the choices, each new group under its heading. */
+/** The Library body while there is no library, as a VS Code welcome view: the cloud folders found (or a tip to install one), the local folder and the browse link, then the other choices as links. */
 function renderNoLibrary(choices: readonly SidebarLibraryChoice[]): HTMLElement {
-  const actions = renderElement("div", { class: "tree-empty-actions" });
-  let group = "";
-  for (const c of choices) {
-    if (c.group && c.group !== group) actions.append(renderElement("div", { class: "tree-empty-group", text: c.group }));
-    group = c.group ?? group;
-    actions.append(renderElement("button", {
-      class: "ls-btn", "data-choice": c.id, tabindex: "-1",
-      html: escapeHtml(c.label) + (c.detail ? `<span class="tree-empty-detail">${escapeHtml(c.detail)}</span>` : ""),
-    }));
+  const welcome = renderElement("div", { class: "tree-welcome" });
+  welcome.append(renderElement("p", { class: "tree-welcome-title", text: "Pick a folder for your LabShelf." }));
+  const link = (c: SidebarLibraryChoice): HTMLElement => renderElement("button", { class: "tree-welcome-link", "data-choice": c.id, tabindex: "-1", text: c.label });
+  // A folder choice reads as icon, label, and its path under the label.
+  const iconOf = { place: "cloud", local: "folder", browse: "folder-open" } as const;
+  const iconLink = (c: SidebarLibraryChoice & { role: keyof typeof iconOf }): HTMLElement => renderElement("button", {
+    class: "tree-welcome-link", "data-choice": c.id, tabindex: "-1", html: `${renderIcon(iconOf[c.role])}<span>${escapeHtml(c.label)}</span>`,
+  });
+  const places = choices.filter((c) => c.role === "place");
+  const list = renderElement("div", { class: "tree-welcome-places" });
+  const appendPlace = (c: SidebarLibraryChoice): void => {
+    const place = renderElement("div", { class: "tree-welcome-place" });
+    place.append(iconLink(c as SidebarLibraryChoice & { role: "place" | "local" }));
+    if (c.detail) place.append(renderElement("span", { class: "tree-welcome-detail", text: c.detail }));
+    list.append(place);
+  };
+  if (places.length === 0) {
+    list.append(renderElement("p", { class: "tree-welcome-tip", text: "No cloud folder found. Install iCloud, Google Drive or Dropbox and keep it there to sync between computers and never lose it." }));
+  } else {
+    list.append(renderElement("p", { text: "These cloud folders are on this computer. Keep LabShelf in one to sync it between your computers and never lose it:" }));
+    places.forEach(appendPlace);
   }
-  const empty = renderElement("div", { class: "tree-empty" });
-  empty.append(
-    renderElement("p", { class: "tree-empty-title", text: "Choose where to keep your papers" }),
-    renderElement("p", { text: "Your PDFs and notes go in this folder. You can move it later." }),
-    actions,
-  );
-  return empty;
+  choices.filter((c) => c.role === "local").forEach(appendPlace);
+  for (const c of choices.filter((c) => c.role === "browse")) list.append(iconLink(c as SidebarLibraryChoice & { role: "browse" }));
+  welcome.append(list);
+  const rest = choices.filter((c) => c.role === undefined);
+  if (rest.length > 0) {
+    const links = renderElement("div", { class: "tree-welcome-links" });
+    links.append(...rest.map(link));
+    welcome.append(links);
+  }
+  return welcome;
 }
+
+/** The Projects and Spaces body while there is no library: one line pointing at the choices in Library. */
+const renderNoLibraryNote = (): HTMLElement => renderElement("p", { class: "tree-welcome tree-welcome-note", text: "Choose a library folder above to start." });
 
 function appendLibrary(t: SidebarState, tree: LibraryTree, frag: DocumentFragment): void {
   const open = !t.collapsed.has("library");
@@ -175,7 +193,7 @@ function appendProjects(t: SidebarState, frag: DocumentFragment): void {
   const open = !t.collapsed.has("projects");
   const body = appendPane(frag, "projects", renderSectionRow("projects", "Projects", open), open);
   if (!open) return;
-  if (t.noLibrary) { body.append(renderNoLibrary(t.noLibrary)); return; }
+  if (t.noLibrary) { body.append(renderNoLibraryNote()); return; }
   body.classList.add("tree-pane-stack");
   // An open project owns the section; the project list and the gallery return when it closes.
   if (t.openProject) { addOpenProject(t, body, appendPane, () => render(t)); return; }
@@ -196,6 +214,7 @@ export function render(t: SidebarState): void {
   if (t.projects) appendProjects(t, frag);
   if (t.spaces) appendSpaces(t, frag);
   t.el.replaceChildren(frag);
+  t.el.classList.toggle("no-library", t.noLibrary !== null);
   t.el.querySelectorAll<HTMLElement>(".tree-pane").forEach((p) => { p.lastElementChild!.scrollTop = scrolled.get(p.dataset["pane"]) ?? 0; });
   drawFocus(t);
 }
@@ -224,7 +243,7 @@ function appendSpaces(t: SidebarState, frag: DocumentFragment): void {
   const body = appendPane(frag, "spaces", renderSectionRow("spaces", "Spaces", open, action), open);
   body.setAttribute("role", "group");
   if (!open) return;
-  if (t.noLibrary) body.append(renderNoLibrary(t.noLibrary));
+  if (t.noLibrary) body.append(renderNoLibraryNote());
   else body.append(...renderSpaceRows(t));
 }
 
