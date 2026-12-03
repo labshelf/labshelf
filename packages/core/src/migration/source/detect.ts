@@ -2,6 +2,7 @@
 import { readBibtexLibrary } from "../bibtex/index.js";
 import { readCslLibrary, readRisLibrary } from "../formats/index.js";
 import type { MigrationLibrary, MigrationSourceKind } from "../model.js";
+import { readZoteroRdfLibrary } from "../zotero/rdfReader.js";
 import type { MigrationEntry, MigrationSource } from "./port.js";
 
 export type DetectedInput = { kind: "zotero-db"; path: string } | { kind: "rdf" | "bibtex" | "ris" | "csl" | "paperpile-json"; path: string } | { kind: "none" }
@@ -16,7 +17,7 @@ const FILE_KINDS: ReadonlyArray<{ kind: "rdf" | "bibtex" | "ris" | "csl"; extens
   { kind: "csl", extensions: [".json"] },
 ];
 
-const BUILT_IN_READERS: Partial<Record<string, MigrationReader>> = { bibtex: readBibtexLibrary, ris: readRisLibrary, csl: readCslLibrary };
+const BUILT_IN_READERS: Partial<Record<string, MigrationReader>> = { rdf: readZoteroRdfLibrary, bibtex: readBibtexLibrary, ris: readRisLibrary, csl: readCslLibrary };
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes).replace(/^﻿/, "");
 
@@ -67,7 +68,7 @@ const dirnameOf = (path: string): string => path.slice(0, Math.max(0, path.lastI
 export async function readMigrationSource(source: MigrationSource, input: DetectedInput, options: { kind?: MigrationSourceKind | undefined; readers?: Partial<Record<string, MigrationReader>> | undefined } = {}): Promise<MigrationLibrary> {
   if (input.kind === "none") throw new Error("Nothing to import was found");
   if (input.kind === "zotero-db") throw new Error("Zotero database needs the desktop app");
-  const read = BUILT_IN_READERS[input.kind] ?? options.readers?.[input.kind];
+  const read = options.readers?.[input.kind] ?? BUILT_IN_READERS[input.kind];
   if (!read) throw new Error(`No reader for ${input.kind} files`);
   const library = read(decode(await source.read(input.path)), { name: source.name, kind: options.kind });
   const base = dirnameOf(input.path);
