@@ -3,6 +3,8 @@ export * from "./model.js";
 export * from "./bibtex/index.js";
 export * from "./formats/index.js";
 export * from "./source/index.js";
+export * from "./mendeley/index.js";
+export * from "./paperpile/index.js";
 export * from "./plan/index.js";
 export * from "./apply/index.js";
 export * from "./zotero/index.js";
