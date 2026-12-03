@@ -8,6 +8,7 @@ import { PaperImporter, PaperTextLayers, VscodeFileSystem, ensureLibraryStructur
 import { addTextLayerJobs } from "../command/index.js";
 import type { ActiveServices } from "../command/index.js";
 import { createDocumentPaperNotesPort } from "../localSync/index.js";
+import { resolveLibraryRoot } from "../library/index.js";
 import { type HostAdapters } from "./hostAdapters.js";
 import { ExternalChangeHandling } from "./externalChangeHandling.js";
 
@@ -123,9 +124,22 @@ export class LibraryRootController {
     return this.activeServices;
   }
 
-  // Returns the current services or asks where the library lives and builds services from the answer.
+  // Roots whose services are being built, by path.
+  private readonly building = new Map<string, Promise<ActiveServices>>();
+  // The root require() opened from the recorded setting, until an explicit applyRoot claims it.
+  private unclaimedRoot: string | undefined;
+
+  // Returns the current services, the build in flight, or one built over the recorded root; asks where the
+  // library lives only when no root is recorded. A caller that records a root and then waits on a command
+  // that needs the library (the first-run import) thus never triggers a second question.
   async require(): Promise<ActiveServices | null> {
-    return this.activeServices ?? this.reconfigure();
+    if (this.activeServices) { return this.activeServices; }
+    const inFlight = [...this.building.values()].pop();
+    if (inFlight) { return inFlight; }
+    const recorded = await resolveLibraryRoot(this.adapters.sharedLibraryConfig);
+    if (!recorded) { return this.reconfigure(); }
+    // A build that started while the recorded root was read is the one to share.
+    return this.activeServices ?? [...this.building.values()].pop() ?? this.startRoot(recorded, false);
   }
 
   // Always asks where the library lives, even when a library is already configured.
@@ -135,8 +149,25 @@ export class LibraryRootController {
   }
 
   // The single place that builds services for a root and wires everything that follows it:
-  // the Library sidebar (via onDidChangeRoot), the external-change watcher.
+  // the Library sidebar (via onDidChangeRoot), the external-change watcher. Services that require() already
+  // built (or is building) for this same root are returned once instead of building them twice.
   async applyRoot(root: vscode.Uri): Promise<ActiveServices> {
+    const key = root.fsPath;
+    const inFlight = this.building.get(key);
+    const opened = this.unclaimedRoot === key && this.root?.fsPath === key ? this.activeServices : null;
+    if (inFlight ?? opened) { this.unclaimedRoot = undefined; }
+    return inFlight ?? opened ?? this.startRoot(root, true);
+  }
+
+  private startRoot(root: vscode.Uri, claimed: boolean): Promise<ActiveServices> {
+    const key = root.fsPath;
+    this.unclaimedRoot = claimed ? undefined : key;
+    const build = this.buildAndWire(root).finally(() => this.building.delete(key));
+    this.building.set(key, build);
+    return build;
+  }
+
+  private async buildAndWire(root: vscode.Uri): Promise<ActiveServices> {
     const services = await this.build(this.context, root, this.events, this.adapters);
     this.root = root;
     this.activeServices = services;
