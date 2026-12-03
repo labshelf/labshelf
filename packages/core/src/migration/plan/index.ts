@@ -2,3 +2,4 @@
 export { planMigration } from "./planMigration.js";
 export type { MigrationPlan, PlannedItem, PlannedState } from "./planMigration.js";
 export { deriveRootFolderName, deriveSafeFolderName } from "./folderNames.js";
+export { deriveImportCountSentences } from "./previewText.js";
