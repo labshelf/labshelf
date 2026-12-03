@@ -9,6 +9,7 @@ import {
   ConflictHandling, VscodeFileSystem, createLibraryEvents, moveLibraryRootToConfig, registerConflictCommand, registerSyncGuideCommand, resolveLibraryRoot, type LibraryEvents,
 } from "../library/index.js";
 import type { ExtensionPlatform } from "./extensionPlatform.js";
+import { createVsCodeSourceFacts } from "../equations/equationPort.js";
 import type { HostAdapters } from "./hostAdapters.js";
 import { ExternalChangeHandling } from "./externalChangeHandling.js";
 import { LibraryRootController } from "./libraryRootController.js";
@@ -72,7 +73,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
     editorPrefs, diskMerge, currentServices: () => controller.currentServices(), libraryRoot: () => controller.currentRoot(), logger: writing.logger,
     cite: createReaderCite({ projects: writing.projects, activeSource: writing.activeSource }), projects: writing.projects, activeSource: writing.activeSource,
     sourceEditor: { ...libraryEditorDeps(controller, noteSource, platform.createDictionaries?.(context, writing.logger)), ...(outputSources ? { outputSources } : {}) },
-    ...(platform.createEquationPort ? { createEquationPort: equationPortOf(context, controller, platform) } : {}),
+    ...(platform.createEquationPort ? { createEquationPort: equationPortOf(context, controller, platform), createSourceFacts: sourceFactsOf(context, controller, platform) } : {}),
     ...(paperObjects ? { paperObjects } : {}),
   });
 
@@ -93,6 +94,15 @@ function equationPortOf(context: vscode.ExtensionContext, controller: LibraryRoo
       recordOf: (paperId) => services.paperService.findPaper(paperId),
       version: String(context.extension.packageJSON.version),
     });
+  };
+}
+
+/** @returns the builder of the reader's source facts over the open library's e-print cache; offered where the equation port is (arXiv is fetched locally). */
+function sourceFactsOf(context: vscode.ExtensionContext, controller: LibraryRootController, platform: ExtensionPlatform): NonNullable<PanelCommandsDeps["createSourceFacts"]> {
+  return (services) => {
+    const root = controller.currentRoot()?.fsPath;
+    if (!root) { return undefined; }
+    return createVsCodeSourceFacts({ fs: services.fileSystem, join: platform.adapters.paths.join, root, logger: services.logger, version: String(context.extension.packageJSON.version) });
   };
 }
 

@@ -1,5 +1,5 @@
 /** Exports the equation extraction domain: reading a paper's arXiv source, finding its equations and the AI vision source. */
-export { EPRINT_CACHE_DIR, loadEprint, unpackEprint, type EprintCache, type EprintFiles } from "./arxivSource.js";
+export { EPRINT_CACHE_DIR, loadEprint, unpackEprint, type EprintCache, type EprintFiles, type UnpackOptions } from "./arxivSource.js";
 export { findMainFile, flattenSource } from "./flatten.js";
 export { listEquations, type SourceEquation } from "./enumerate.js";
 export { collectMacros, expandMacros, type MacroTable } from "./macros.js";

@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { attachHoverCard, findElement, showMenu, type MenuEntry, renderElement } from "../../ui/dom/index.js";
 import {
   type PageArea, type PreviewBuildRoots, type WebviewToHost, type OutlineRow, type BuildOptions, type PreviewBuildRoot,
-  deriveOutlineRows, type RawOutlineNode, deriveClampedPage,
+  deriveOutlineRows, deriveClampedPage,
 } from "../index.js";
 import type { ReaderContext } from "./readerSession.js";
 import { type LogsView, mountProblemMarks, mountLimitMeter } from "./previewProblems.js";
@@ -12,7 +12,8 @@ import { renderIcon } from "../../ui/index.js";
 import { formatEngineLabel } from "../../latex/index.js";
 import { AUTO_COMPILE_MODES, LATEX_ENGINES, formatAutoCompileLabel } from "../../writing/index.js";
 import { renderReaderIconButton, buildMenu, updatePopoverOpen, type MenuItem } from "./elements.js";
-import { resolveOutlinePages } from "./navigationPanel.js";
+import { loadReaderOutline, resolveOutlinePages } from "./outlineLoader.js";
+import { PageTextCache } from "./textLayer.js";
 import { derivePaperBody, derivePdfTextLines, type PdfTextItem } from "../../writing/checks/index.js";
 import { readerLayer, readerRoot } from "./scope.js";
 
@@ -332,13 +333,9 @@ export function createPreviewOutlineSource(ctx: ReaderContext): PreviewOutlineSo
   return {
     async load() {
       const doc = ctx.pdfDocument;
-      let raw: RawOutlineNode[] | null = null;
-      try {
-        raw = (await doc.getOutline()) as RawOutlineNode[] | null;
-      } catch (err) {
-        console.warn("LabShelf reader: could not read the PDF outline", err);
-      }
-      const rows = deriveOutlineRows(raw);
+      // Without its own outline the PDF's text gives one, so the trail still names the section.
+      const loaded = await loadReaderOutline(ctx, new PageTextCache(ctx), null);
+      const rows = deriveOutlineRows(loaded?.nodes ?? []);
       return { rows, pages: await resolveOutlinePages(doc, rows, () => doc === ctx.pdfDocument) };
     },
     currentPage: () => ctx.pdfViewer.currentPageNumber,

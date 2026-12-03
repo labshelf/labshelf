@@ -7,6 +7,7 @@ import type { ReaderSidecarStore } from "./sidecar/index.js";
 import type { CellLanguage, NoteFileReply, NoteFileRequest, PaperNotesStore, RunCellPort } from "../qmd/index.js";
 import type { MathRequest, MathResult } from "../qmd/compute/index.js";
 import type { PaperObjectsPort } from "../paperObjects/types.js";
+import type { PaperSourceFacts, PaperSourceFactsPort } from "../paperSource/index.js";
 import type { LatexEngine } from "../writing/project/index.js";
 import type { BuildSchedule } from "../writing/build/index.js";
 import type { CiteReply, CiteRequest } from "../writing/citations/index.js";
@@ -104,6 +105,8 @@ export interface ReaderHostPorts {
   paperObjects?: PaperObjectsPort;
   /** Answers the reader's consult windows; absent means the reader shows no Consult. */
   consult?: ReaderConsultPort;
+  /** Reads the paper's LaTeX source facts (arXiv e-print) once the reader is ready; absent means the reader never receives `sourceFacts`. */
+  sourceFacts?: PaperSourceFactsPort;
   /** Present only when the reader previews a build. */
   preview?: PreviewPorts;
   now?: () => number;
@@ -128,6 +131,8 @@ export interface HostState {
   /** JSON of the notes the reader last received. */
   lastNotesKey: string;
   openedAt: number;
+  /** The paper's source facts, loaded once on the first `ready` and posted again on every later one. */
+  sourceFacts?: Promise<PaperSourceFacts | undefined>;
 }
 
 /** The fields of `applyTheme` for one theme ref. */

@@ -1,7 +1,7 @@
 // Reads the text of pdf pages and resolves citations and figure or table floats from it.
 import { deriveFloatRegion, type PdfRegion } from "../geometry.js";
 import type { FloatKind } from "../inTextReferences.js";
-import { findEntryAtY, findEntryByNumber, findReferencesStart, matchAuthorYear, splitReferenceEntries, type AuthorYearQuery, type ReferenceEntry } from "../referenceList.js";
+import { findEntryAtY, findEntryByKey, findEntryByNumber, findReferencesStart, matchAuthorYear, splitReferenceEntries, type AuthorYearQuery, type ReferenceEntry } from "../referenceList.js";
 import { MAX_INDEXED_PAGES, analysePageText, readTextItems, type PageText } from "../pageText.js";
 import { type TextLine, findCaptionLines, pickCaption } from "../textLines.js";
 import type { ReaderContext } from "./readerSession.js";
@@ -10,11 +10,17 @@ import type { ReaderContext } from "./readerSession.js";
  * Locates the References section and extracts the entry a citation link points at. Text extraction and layout analysis are lazy and cached per page.
  */
 
-interface ResolvedEntry {
+export interface ResolvedEntry {
   text: string;
   pageNumber: number;
   /** Top of the entry's first line in PDF space, for jumping to it. */
   y: number;
+  /** The printed alphabetic label the entry starts with ("Zen26"), or null. */
+  key: string | null;
+}
+
+function toList(entry: ReferenceEntry | null): ReferenceEntry[] {
+  return entry ? [entry] : [];
 }
 
 interface ReferencesRegion {
@@ -71,14 +77,17 @@ export class CitationResolver {
    * @returns the entry text and its page, or null.
    */
   async entryNumbered(n: number): Promise<ResolvedEntry | null> {
-    const region = await this.getRegion();
-    if (!region) { return null; }
-    const last = this.lastReferencesPage(region);
-    for (let p = region.pageNumber; p <= last; p++) {
-      const hit = findEntryByNumber(await this.pageEntries(p), n);
-      if (hit) { return { text: hit.text, pageNumber: p, y: hit.yFirst + hit.lineHeight }; }
-    }
-    return null;
+    return (await this.searchEntries((entries) => toList(findEntryByNumber(entries, n)), 1))[0] ?? null;
+  }
+
+  /**
+   * Lookup for alphabetic-key citations ("[Zen26]", "[B¨ac09; Wei19]") in PDFs whose citations are plain text.
+   * @returns the entries found, in the order of the keys; keys without an entry are skipped.
+   */
+  async entriesByKey(keys: readonly string[]): Promise<ResolvedEntry[]> {
+    const out: ResolvedEntry[] = [];
+    for (const key of keys) { out.push(...await this.searchEntries((entries) => toList(findEntryByKey(entries, key)), 1)); }
+    return out;
   }
 
   /**
@@ -86,13 +95,18 @@ export class CitationResolver {
    * @returns the matching entries with their page (several when the list has several candidates), or [].
    */
   async entriesByAuthorYear(query: AuthorYearQuery): Promise<ResolvedEntry[]> {
+    return this.searchEntries((entries) => matchAuthorYear(entries, query), 3);
+  }
+
+  // Scans the References pages from the heading onward, collecting what `pick` finds on each page, up to `limit`.
+  private async searchEntries(pick: (entries: ReferenceEntry[]) => ReferenceEntry[], limit: number): Promise<ResolvedEntry[]> {
     const region = await this.getRegion();
     if (!region) { return []; }
     const out: ResolvedEntry[] = [];
     const last = this.lastReferencesPage(region);
-    for (let p = region.pageNumber; p <= last && out.length < 3; p++) {
-      for (const hit of matchAuthorYear(await this.pageEntries(p), query)) {
-        if (out.length < 3) { out.push({ text: hit.text, pageNumber: p, y: hit.yFirst + hit.lineHeight }); }
+    for (let p = region.pageNumber; p <= last && out.length < limit; p++) {
+      for (const hit of pick(await this.pageEntries(p)).slice(0, limit - out.length)) {
+        out.push({ text: hit.text, pageNumber: p, y: hit.yFirst + hit.lineHeight, key: hit.key });
       }
     }
     return out;
@@ -112,12 +126,14 @@ export class CitationResolver {
     const total = this.pages.numPages;
     const span = Math.min(MAX_SCAN_PAGES, Math.max(MIN_SCAN_PAGES, Math.ceil(total * SCAN_FRACTION)));
     const first = Math.max(1, total - span + 1);
+    let found: ReferencesRegion | null = null;
     for (let p = total; p >= first; p--) {
       const { lines } = await this.pages.get(p);
       const idx = findReferencesStart(lines);
-      if (idx >= 0) { return { pageNumber: p, headingLine: lines[idx]!, headingIndex: idx }; }
+      // A running head ("30 REFERENCES") repeats the heading on every page of the list: the earliest page of the run is the real one.
+      if (idx >= 0) { found = { pageNumber: p, headingLine: lines[idx]!, headingIndex: idx }; } else if (found) { break; }
     }
-    return null;
+    return found;
   }
 
   private async pageEntries(pageNumber: number): Promise<ReferenceEntry[]> {

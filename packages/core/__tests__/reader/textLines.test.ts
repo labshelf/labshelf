@@ -239,3 +239,21 @@ describe('pickCaption', () => {
     expect(pickCaption(hits, 'equation', '3')).toBe(-1);
   });
 });
+
+describe('findCaptionLines with equation numbers on the left (leqno)', () => {
+  it('finds a formula line that opens with its number at the left edge', () => {
+    const hits = findCaptionLines([
+      line('(5.1) ηN = 1 on B(pN, 2),', 700, { xEnd: 330 }),
+      line('(2.2) K (a) ⊗ M −→ Mq −→ M', 650, { xEnd: 360 }),
+    ], W, null);
+    expect(hits.map((h) => [h.kind, h.label])).toEqual([['equation', '5.1'], ['equation', '2.2']]);
+  });
+
+  it('ignores enumerated prose items and indented lines', () => {
+    expect(findCaptionLines([
+      line('(1) C∞(Rm+1) is flat over C∞(Rm);', 700, { xEnd: 300 }),
+      line('(2) every submersion p is flat, and the statement holds for all', 680),
+      line('(3.1) x = y', 660, { x: 250, xEnd: 320 }),
+    ], W, null)).toEqual([]);
+  });
+});
