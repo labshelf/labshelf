@@ -119,6 +119,8 @@ export interface ReaderPanelDeps {
   extractEquation?: NonNullable<ReaderHostPorts["extractEquation"]>;
   /** The library's papers for the notes' From paper…; absent where PDF regions cannot be rendered (the web), and the reader hides it. */
   paperObjects?: NonNullable<ReaderHostPorts["paperObjects"]>;
+  /** Reads the paper's arXiv source facts for the reader; absent where arXiv cannot be fetched (the web). */
+  sourceFacts?: NonNullable<ReaderHostPorts["sourceFacts"]>;
   /** Builds the panel's consult port over the panel's own post; absent where the reader offers no Consult (previews, version compare, the web). The panel disposes it when it closes. */
   consult?: (post: (message: ConsultInbound) => void) => { handle(message: ConsultOutbound): Promise<void>; dispose(): void };
 }

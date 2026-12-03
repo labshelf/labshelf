@@ -182,6 +182,14 @@ export const previewHandlers: Pick<
   },
 };
 
+/** Loads the paper's source facts in the background (once per reader) and posts them when there are any; a failure posts nothing. */
+function postSourceFacts(ctx: HostContext): void {
+  const { ports, state } = ctx;
+  if (!ports.sourceFacts) { return; }
+  state.sourceFacts ??= ports.sourceFacts.factsOf(ports.paper).catch(() => undefined);
+  void state.sourceFacts.then((facts) => { if (facts) { ports.post({ type: "sourceFacts", facts }); } });
+}
+
 // Handles the reader session messages: the init handshake, readiness, open timing, and theme choice.
 
 export const sessionHandlers: Pick<
@@ -229,6 +237,7 @@ export const sessionHandlers: Pick<
     void ports.logger.log("INFO", READER_LOG_MODULE, "Reader ready", { paperId: ports.paper.id, totalPages: msg.totalPages });
     for (const held of state.held.values()) { ports.post(held); }
     state.held.clear();
+    postSourceFacts(ctx);
   },
 
   perf: (ctx, msg) => {

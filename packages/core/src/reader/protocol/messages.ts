@@ -16,6 +16,7 @@ import type { DocumentMap } from "../../writing/documentMap/index.js";
 import { isCiteRequest, type CiteReplyMessage } from "./citeProtocol.js";
 import type { PdfRegion } from "../geometry.js";
 import type { EquationOutcome } from "../hostPorts.js";
+import type { PaperSourceFacts } from "../../paperSource/types.js";
 import { isConsultOutbound, type ConsultInbound, type ConsultOutbound } from "../../writing/protocol.js";
 
 // Declares the boot parameters, preferences and shared vocabulary of the reader protocol.
@@ -162,7 +163,9 @@ export type HostToWebview =
   /** The shown root's headings and marks for the preview's rail; replaces the earlier map. */
   | { type: "documentMap"; map: DocumentMap }
   /** Scrolls the reader to where the rail places a source line (1-based, `file` project-relative); a host without SyncTeX sends it for the editor cursor. */
-  | { type: "revealSourceLine"; file: string; line: number };
+  | { type: "revealSourceLine"; file: string; line: number }
+  /** The paper's LaTeX source facts (arXiv e-print), sent after `ready` when the host has them; a reader that ignores it loses nothing. */
+  | { type: "sourceFacts"; facts: PaperSourceFacts };
 
 // Declares the messages the reader sends to the host (discriminant: `command`).
 

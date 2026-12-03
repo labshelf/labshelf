@@ -1,7 +1,7 @@
 // Builds the reader's equation port for VS Code: the arXiv source over an e-print cache in the library folder, then the pix2tex source and its install when the host supplies them, then the AI vision source over the host's key store; the AI key offer is true while no key is stored.
 import {
-  EPRINT_CACHE_DIR, createAiVisionSource, createArxivEquationSource, createEquationExtractor,
-  type AiCredentialStore, type EprintCache, type EquationPort, type EquationSource, type FetchLike, type ILogger, type LibraryFileSystem, type PaperRecord, type PostFetch,
+  EPRINT_CACHE_DIR, SOURCE_FACTS_SUFFIX, createAiVisionSource, createPaperSourceFacts, createArxivEquationSource, createEquationExtractor,
+  type AiCredentialStore, type EprintCache, type EquationPort, type EquationSource, type FetchLike, type ILogger, type LibraryFileSystem, type PaperRecord, type PaperSourceFactsPort, type PostFetch,
 } from "@labshelf/core";
 
 export interface EquationPortDeps {
@@ -37,12 +37,12 @@ export interface Pix2texHost {
 }
 
 // An old-style arXiv id has a slash (hep-th/9901001), which must not become a folder.
-const cacheFileName = (arxivId: string): string => `${arxivId.replace(/[^A-Za-z0-9._-]/g, "_")}.eprint`;
+const cacheFileName = (arxivId: string, suffix: string): string => `${arxivId.replace(/[^A-Za-z0-9._-]/g, "_")}${suffix}`;
 
-/** The arXiv e-print cache under the library's `.research/sources/arxiv/`, shared by the equation port and "From paper…". */
-export function createEprintCache(deps: Pick<EquationPortDeps, "fs" | "join" | "root">): EprintCache {
+/** The arXiv e-print cache under the library's `.research/sources/arxiv/`, shared by the equation port, "From paper…" and the reader's source facts; `suffix` names the kind of file (`.eprint` raw e-prints, SOURCE_FACTS_SUFFIX parsed facts). */
+export function createEprintCache(deps: Pick<EquationPortDeps, "fs" | "join" | "root">, suffix = ".eprint"): EprintCache {
   const dir = deps.join(deps.root, ...EPRINT_CACHE_DIR.split("/"));
-  const fileOf = (arxivId: string) => deps.join(dir, cacheFileName(arxivId));
+  const fileOf = (arxivId: string) => deps.join(dir, cacheFileName(arxivId, suffix));
   return {
     async read(arxivId) {
       const file = fileOf(arxivId);
@@ -58,6 +58,13 @@ export function createEprintCache(deps: Pick<EquationPortDeps, "fs" | "join" | "
 /** The global fetch with the User-Agent arXiv sees for this extension version. */
 export function userAgentFetch(version: string): FetchLike {
   return (url, init) => globalThis.fetch(url, { ...init, headers: { ...init?.headers, "User-Agent": `LabShelf-VSCode/${version}` } });
+}
+
+/** The reader's source facts over the library's e-print cache; the facts JSON sits beside each e-print. */
+export function createVsCodeSourceFacts(deps: Pick<EquationPortDeps, "fs" | "join" | "root" | "logger" | "version">): PaperSourceFactsPort {
+  return createPaperSourceFacts({
+    fetch: userAgentFetch(deps.version), eprints: createEprintCache(deps), facts: createEprintCache(deps, SOURCE_FACTS_SUFFIX), logger: deps.logger,
+  });
 }
 
 /** The global fetch the AI providers are posted through. */

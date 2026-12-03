@@ -363,7 +363,7 @@ function tag(entry: CitationEntry): HTMLElement | null {
   return entry.bib ? renderElement("span", { class: "rd-cite-tag", text: "BIB" }) : null;
 }
 
-function renderCitationHead(entry: CitationEntry): HTMLElement {
+export function renderCitationHead(entry: CitationEntry): HTMLElement {
   const record: CitationCardPaper | CitationBibEntry | undefined = entry.paper ?? entry.bib;
   const title = record?.title ?? entry.key;
   const { site } = entry;

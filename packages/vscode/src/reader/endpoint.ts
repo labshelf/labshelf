@@ -57,6 +57,7 @@ export function createReaderEndpoint(deps: ReaderPanelDeps, source: ReaderSource
     ...(deps.restartCell ? { restartCell: deps.restartCell } : {}), ...(deps.installPython ? { installPython: deps.installPython } : {}),
     ...(deps.extractEquation ? { extractEquation: deps.extractEquation } : {}),
     ...(deps.paperObjects ? { paperObjects: deps.paperObjects } : {}),
+    ...(deps.sourceFacts && !source.preview ? { sourceFacts: deps.sourceFacts } : {}),
     ...(consult ? { consult: { handle: (message: ConsultOutbound) => consult.handle(message) } } : {}),
     ...(deps.noteFileIo ? { noteFiles: (request: NoteFileRequest) => answerNoteFileRequest(deps.noteFileIo!, paper.path, request) } : {}),
     logger: deps.logger,

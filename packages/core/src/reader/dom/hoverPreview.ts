@@ -3,14 +3,18 @@ import type { CitationResolver, FloatResolver, PageTextCache } from "./textLayer
 import type { ReaderContext } from "./readerSession.js";
 import type { PreviewCitations } from "./citations.js";
 import type { DestPreview } from "./destPreview.js";
+import { StatementResolver, deriveStatementCrop } from "./statementResolver.js";
 import {
   findDestAnchor, DestContent, FLOAT_TITLES, createDestHoverAnchor, renderTextContent, runUnderPointer, TextAnchors,
 } from "./hoverTarget.js";
 import { findElement, renderElement } from "../../ui/dom/index.js";
 import type { InTextReference } from "../inTextReferences.js";
+import type { StatementReference } from "../statementReferences.js";
 import { deriveClampedNumber, renderReaderIconButton } from "./elements.js";
 import { renderIcon } from "../../ui/index.js";
 import { isReaderKeyEvent } from "./scope.js";
+import { renderSourceCitation, renderSourceLabels, type CitationHit } from "./sourceCitationCard.js";
+import { deriveEquationContexts } from "../sourceEquationRefs.js";
 
 // Opens one hover popup for a PDF link annotation or a text reference under the pointer.
 // Owns the timers, targets and the `attempt` token that drops stale async work.
@@ -24,6 +28,8 @@ class ReferenceContent {
     private readonly ctx: ReaderContext,
     private readonly resolver: CitationResolver,
     private readonly floats: FloatResolver,
+    private readonly statements: StatementResolver,
+    private readonly pages: PageTextCache,
     private readonly preview: DestPreview,
     private readonly citations: PreviewCitations,
   ) {}
@@ -34,26 +40,37 @@ class ReferenceContent {
     const pageNumber = Number(pageEl?.dataset["pageNumber"]);
     if (!ref || !pageEl || !pageNumber) { return null; }
     if (ref.kind === "float") { return this.prepareFloat(target, ref, pageEl, pageNumber, isCurrent); }
+    if (ref.kind === "statement") { return this.prepareStatement(target, ref, pageEl, pageNumber, isCurrent); }
     return (await this.citations.textCard(target, pageEl, pageNumber)) ?? this.prepareCitation(ref);
   }
 
-  private async prepareCitation(ref: Exclude<InTextReference, { kind: "float" }>): Promise<PopupContent | null> {
-    const hits: Array<{ text: string; pageNumber: number; y: number }> = [];
+  private async prepareCitation(ref: Exclude<InTextReference, { kind: "float" | "statement" }>): Promise<PopupContent | null> {
+    const hits: CitationHit[] = [];
     let missing = 0;
+    let listed = 0;
     if (ref.kind === "numeric") {
       for (const n of ref.numbers.slice(0, MAX_MARKER_ENTRIES)) {
         const hit = await this.resolver.entryNumbered(n);
-        if (hit) { hits.push(hit); }
+        if (hit) { hits.push({ ...hit, number: n }); }
       }
-      missing = ref.numbers.length - hits.length;
+      listed = ref.numbers.length;
+      missing = listed - hits.length;
+    } else if (ref.kind === "key") {
+      hits.push(...await this.resolver.entriesByKey(ref.keys.slice(0, MAX_MARKER_ENTRIES)));
+      listed = ref.keys.length;
+      missing = listed - hits.length;
     } else {
       hits.push(...await this.resolver.entriesByAuthorYear(ref));
     }
+    const facts = this.ctx.sourceFacts?.current;
+    const openUrl = (url: string): void => { this.ctx.host.post({ command: "openExternalLink", url }); };
     const first = hits[0];
-    if (!first) { return null; }
-    const texts = hits.map((hit) => hit.text);
-    if (ref.kind === "numeric" && missing > 0 && ref.numbers.length > MAX_MARKER_ENTRIES) { texts.push(`+${missing} more`); }
-    return renderTextContent(texts, () => this.jumpTo(first.pageNumber, null, first.y));
+    if (!first) { return ref.kind === "key" ? renderSourceLabels(facts, ref.keys.slice(0, MAX_MARKER_ENTRIES), openUrl) : null; }
+    const more = missing > 0 && listed > MAX_MARKER_ENTRIES ? `+${missing} more` : null;
+    const jump = (): void => this.jumpTo(first.pageNumber, null, first.y);
+    const card = renderSourceCitation(facts, hits, more, jump, openUrl);
+    if (card) { return card; }
+    return renderTextContent(more ? [...hits.map((hit) => hit.text), more] : hits.map((hit) => hit.text), jump);
   }
 
   private async prepareFloat(
@@ -65,12 +82,7 @@ class ReferenceContent {
   ): Promise<PopupContent | null> {
     const found = await this.floats.find(ref.floatKind, ref.label);
     if (!found || !isCurrent()) { return null; }
-    if (found.pageNumber === pageNumber) {
-      const view = this.ctx.pdfViewer.getPageView(pageNumber - 1) as { viewport?: { convertToPdfPoint(x: number, y: number): number[] } } | undefined;
-      const at = target.rect();
-      const pdfY = view?.viewport?.convertToPdfPoint(0, at.top + at.height / 2 - pageEl.getBoundingClientRect().top - pageEl.clientTop)[1];
-      if (pdfY !== undefined && Math.abs(pdfY - found.captionY) < SAME_PLACE_POINTS) { return null; }
-    }
+    if (this.isSamePlace(target, pageEl, pageNumber, found.pageNumber, found.captionY)) { return null; }
     const canvas = await this.preview.renderRegion(found.pageNumber, found.region);
     if (!canvas) { return null; }
     return {
@@ -79,6 +91,38 @@ class ReferenceContent {
       copyText: null,
       jump: () => this.jumpTo(found.pageNumber, found.region.x0, found.region.yTop),
     };
+  }
+
+  /** Previews a statement as its cropped text, a section as a band from its heading; only targets found in this PDF. */
+  private async prepareStatement(
+    target: HoverAnchor,
+    ref: StatementReference,
+    pageEl: HTMLElement,
+    pageNumber: number,
+    isCurrent: () => boolean,
+  ): Promise<PopupContent | null> {
+    const found = await this.statements.find(ref);
+    if (!found || !isCurrent()) { return null; }
+    // Hovering the heading itself ("Lemma 4.1." opening the statement) should not preview it.
+    if (this.isSamePlace(target, pageEl, pageNumber, found.pageNumber, found.y)) { return null; }
+    const name = `${ref.word.charAt(0).toUpperCase()}${ref.word.slice(1)} ${ref.label}`;
+    const jump = (): void => this.jumpTo(found.pageNumber, found.x, found.y);
+    const crop = found.section ? null : await deriveStatementCrop(this.pages, found.pageNumber, { x: found.x, y: found.y }, isCurrent);
+    if (!isCurrent()) { return null; }
+    const canvas = crop
+      ? await this.preview.renderRegions(crop.parts)
+      : await this.preview.render(found.pageNumber, found.x, found.y);
+    if (!canvas) { return null; }
+    return { title: `${name} · ${crop ? crop.pages : `Page ${found.pageNumber}`}`, body: canvas, copyText: null, jump };
+  }
+
+  // Whether the hovered reference sits where its target is: a caption's own label, a statement's own heading.
+  private isSamePlace(target: HoverAnchor, pageEl: HTMLElement, pageNumber: number, targetPage: number, targetY: number): boolean {
+    if (targetPage !== pageNumber) { return false; }
+    const view = this.ctx.pdfViewer.getPageView(pageNumber - 1) as { viewport?: { convertToPdfPoint(x: number, y: number): number[] } } | undefined;
+    const at = target.rect();
+    const pdfY = view?.viewport?.convertToPdfPoint(0, at.top + at.height / 2 - pageEl.getBoundingClientRect().top - pageEl.clientTop)[1];
+    return pdfY !== undefined && Math.abs(pdfY - targetY) < SAME_PLACE_POINTS;
   }
 
   /** Goes through the link service so the jump lands in the back/forward history like a followed link. */
@@ -114,7 +158,8 @@ export class HoverPreview {
     pageText: PageTextCache,
   ) {
     this.links = new DestContent(ctx, resolver, pageText, preview, citations);
-    this.references = new ReferenceContent(ctx, resolver, floats, preview, citations);
+    this.references = this.createReferences(resolver, floats, pageText);
+    ctx.sourceFacts?.subscribe((facts) => this.texts.setEquationContexts(deriveEquationContexts(facts)));
     const viewer = findElement("viewer");
     viewer.addEventListener("mouseover", (e) => this.onOver(e));
     viewer.addEventListener("mouseout", (e) => this.onOut(e));
@@ -133,7 +178,14 @@ export class HoverPreview {
   useText(resolver: CitationResolver, floats: FloatResolver, pageText: PageTextCache): void {
     this.close();
     this.links = new DestContent(this.ctx, resolver, pageText, this.preview, this.citations);
-    this.references = new ReferenceContent(this.ctx, resolver, floats, this.preview, this.citations);
+    this.references = this.createReferences(resolver, floats, pageText);
+  }
+
+  // Statement headings are indexed here rather than by the host: only the hover preview needs them.
+  private createReferences(resolver: CitationResolver, floats: FloatResolver, pageText: PageTextCache): ReferenceContent {
+    const statements = new StatementResolver(pageText);
+    if (this.enabled) { statements.warmUp(); }
+    return new ReferenceContent(this.ctx, resolver, floats, statements, pageText, this.preview, this.citations);
   }
 
   /**
