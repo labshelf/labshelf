@@ -7,7 +7,8 @@ import { BIBLIOGRAPHIC_STRING_FIELDS, type BibliographicFields, type PaperRecord
 import { formatError } from "../../errors/index.js";
 import { stemOf } from "../../path/index.js";
 import { deriveCiteKeySlug, ensureCiteKey } from "../citeKey.js";
-import { PAPER_NOTES_FILE, PDF_FILE } from "../layout.js";
+import { BIB_FILE, METADATA_FILE, PAPER_NOTES_FILE, PDF_FILE } from "../layout.js";
+import type { ReadingStatus } from "../record.js";
 import type { MutationContext } from "./paperRecordWrite.js";
 import { MUTATIONS_MODULE, findPdfsToImport } from "./folderReads.js";
 
@@ -28,6 +29,7 @@ export interface ParsedImport extends PaperRecordMetadata {
 export function deriveMetadataFields(meta: PaperRecordMetadata): Partial<PaperRecord> {
   const out: Partial<PaperRecord> = {};
   if (meta.authors?.length) { out.authors = meta.authors; }
+  if (meta.editors?.length) { out.editors = meta.editors; }
   if (meta.year) { out.year = meta.year; }
   for (const key of BIBLIOGRAPHIC_STRING_FIELDS) {
     const value = meta[key];
@@ -70,11 +72,39 @@ export interface CreatePaperInput {
   pdf?: Uint8Array | undefined;
   /** The file name the metadata records as the paper's source. */
   sourceName: string;
+  /** The full notes.qmd text, written as is; absent writes an empty notes.qmd. */
+  notes?: string | undefined;
+  /** The reading status; absent means unread. A status other than unread stamps statusChangedAt unless fields has one. */
+  status?: ReadingStatus | undefined;
+  /** Extra files written into the paper folder next to paper.pdf; a clashing name gets ` 2`, ` 3` before its extension. */
+  attachments?: ReadonlyArray<{ name: string; bytes: Uint8Array }> | undefined;
+}
+
+// The paper's own files, which an attachment never replaces.
+const PAPER_OWN_FILES = [PDF_FILE, METADATA_FILE, BIB_FILE, PAPER_NOTES_FILE];
+
+/**
+ * Reduces each attachment name to its base name and numbers one that repeats a paper file or an earlier attachment,
+ * ignoring case: `data.csv` becomes `data 2.csv`.
+ * @returns the names to write, in the order given
+ */
+function deriveAttachmentNames(names: readonly string[]): string[] {
+  const taken = new Set(PAPER_OWN_FILES.map((name) => name.toLowerCase()));
+  return names.map((raw) => {
+    const name = raw.slice(Math.max(raw.lastIndexOf("/"), raw.lastIndexOf("\\")) + 1);
+    const dot = name.lastIndexOf(".");
+    const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+    let candidate = name;
+    for (let n = 2; taken.has(candidate.toLowerCase()); n += 1) { candidate = `${stem} ${n}${extension}`; }
+    taken.add(candidate.toLowerCase());
+    return candidate;
+  });
 }
 
 /**
  * No explicit mkdir: every adapter's writeFile creates the folder, and the browser store's mkdir would leave a stray `.keep`
- * marker. The paper starts with an empty notes.qmd, which reads as a paper without notes.
+ * marker. The paper starts with the given notes text, else an empty notes.qmd, which reads as a paper without notes.
+ * Attachments are written before metadata.yaml so a files description may refer to them.
  * @returns the stored record
  */
 export async function createPaper(
@@ -87,10 +117,18 @@ export async function createPaper(
   const id = await ensureCiteKey(paper.citeKey, takenIds, (key) => ctx.fs.exists(ctx.paths.join(targetDir, key)));
   const folder = ctx.paths.join(targetDir, id);
   if (paper.pdf) { await ctx.fs.writeFile(ctx.paths.join(folder, PDF_FILE), paper.pdf); }
-  const record: PaperRecord = { id, path: folder, citeKey: id, status: "unread", hasPdf: Boolean(paper.pdf), ...paper.fields };
+  const attachments = paper.attachments ?? [];
+  const names = deriveAttachmentNames(attachments.map((attachment) => attachment.name));
+  for (const [index, attachment] of attachments.entries()) {
+    await ctx.fs.writeFile(ctx.paths.join(folder, names[index]!), attachment.bytes);
+  }
+  const status = paper.status ?? "unread";
+  const record: PaperRecord = { id, path: folder, citeKey: id, status, hasPdf: Boolean(paper.pdf), ...paper.fields };
+  if (status !== "unread" && record.statusChangedAt === undefined) { record.statusChangedAt = new Date().toISOString(); }
   const { hasPdf: _hasPdf, ...stored } = record;
   await ctx.artifacts.writePaperArtifacts(folder, stored, paper.sourceName);
-  await ctx.fs.writeFile(ctx.paths.join(folder, PAPER_NOTES_FILE), new Uint8Array());
+  const notes = paper.notes === undefined ? new Uint8Array() : new TextEncoder().encode(paper.notes);
+  await ctx.fs.writeFile(ctx.paths.join(folder, PAPER_NOTES_FILE), notes);
   return record;
 }
 
