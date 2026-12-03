@@ -1015,6 +1015,11 @@
           "group": "navigation@1"
         },
         {
+          "command": "labshelf.account",
+          "when": "view == labshelf.library",
+          "group": "navigation@2"
+        },
+        {
           "command": "labshelf.settings",
           "when": "view == labshelf.library",
           "group": "navigation@3"
