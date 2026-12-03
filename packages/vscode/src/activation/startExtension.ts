@@ -289,11 +289,11 @@ function createLibraryController(
     onConflicts: (copies) => conflicts.onConflicts(copies),
     scanConflicts: adapters.scanLibraryConflicts,
   });
-  const controller: LibraryRootController = new LibraryRootController(context, events, externalChangeHandling, adapters, () => platform.chooseLibraryRoot());
+  const controller: LibraryRootController = new LibraryRootController(context, events, externalChangeHandling, adapters, () => platform.browseLibraryRoot());
   return controller;
 }
 
-/** Opens the configured library, or asks where a new one lives. @returns the AI service, when one started. */
+/** Opens the configured library, or reveals the Library sidebar to choose one. @returns the AI service, when one started. */
 async function loadConfiguredLibrary(
   context: vscode.ExtensionContext,
   events: LibraryEvents,
@@ -305,8 +305,12 @@ async function loadConfiguredLibrary(
     adapters.createLogger(adapters.deviceLayout(root).appLogPath));
   const savedRoot = await resolveLibraryRoot(adapters.sharedLibraryConfig)
     ?? (unmigratedRoot ? vscode.Uri.file(unmigratedRoot) : undefined);
-  const initialRoot = savedRoot ?? await platform.chooseLibraryRoot();
-  if (!initialRoot) { return null; }
+  const initialRoot = savedRoot;
+  if (!initialRoot) {
+    // No library yet: the Library sidebar's welcome view is where it is chosen.
+    Promise.resolve(vscode.commands.executeCommand("labshelf.library.focus")).catch(() => undefined);
+    return null;
+  }
 
   // The progress bar on the Library view covers the time the index takes to open.
   let aiService: AiService | null = null;
@@ -315,8 +319,7 @@ async function loadConfiguredLibrary(
     aiService = await startAiService(context, events, services, adapters);
     return services;
   });
-  // A root chosen a moment ago already answered where the library lives, so only a saved root is offered a move.
-  if (savedRoot && platform.afterSavedLibraryOpened) {
+  if (savedRoot &&platform.afterSavedLibraryOpened) {
     platform.afterSavedLibraryOpened(controller).catch((error: unknown) => {
       void controller.currentServices()?.logger.error("libraryMove", error, { action: "offer library move" });
     });

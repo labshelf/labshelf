@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { applyLibraryChoice, createPendingImport, pickLibraryRoot } from '../../../src/library/node/sharedLibraryConfig';
+import { applyLibraryChoice, createPendingImport } from '../../../src/library/node/sharedLibraryConfig';
 
 const mockDetectSyncFolders = jest.fn();
 const mockDetectLibraryFolder = jest.fn();
@@ -12,7 +12,6 @@ jest.mock('@labshelf/core/node', () => ({
   detectLibraryFolder: (...args: unknown[]) => mockDetectLibraryFolder(...args),
 }));
 
-const MIGRATE_LABEL = 'Coming from Zotero, Mendeley or Paperpile?';
 const executeCommand = vscode.commands.executeCommand as jest.Mock;
 const importCalls = () => executeCommand.mock.calls.filter(([name]) => name === 'labshelf.importLibrary').length;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -28,8 +27,7 @@ describe('the first-run migrate choice', () => {
       ...(startImport ? { startImport } : {}),
     } as never;
   };
-  const pickMigrate = () => {
-    (vscode.window.showQuickPick as jest.Mock).mockImplementationOnce(async (items: { label: string }[]) => items.find((item) => item.label === MIGRATE_LABEL));
+  const pickMigrateFolder = () => {
     (vscode.window.showOpenDialog as jest.Mock).mockResolvedValueOnce([vscode.Uri.file(picked)]);
   };
 
@@ -45,9 +43,9 @@ describe('the first-run migrate choice', () => {
 
   it('4.4d runs labshelf.importLibrary only once the commands are registered', async () => {
     const pending = createPendingImport();
-    pickMigrate();
+    pickMigrateFolder();
 
-    const root = await pickLibraryRoot(deps(pending.start));
+    const root = await applyLibraryChoice('migrate', deps(pending.start));
     await flush();
 
     expect(root?.fsPath).toBe(vscode.Uri.file(picked).fsPath);
@@ -73,8 +71,8 @@ describe('the first-run migrate choice', () => {
 
   it('4.4d a failing deferred import is reported, not thrown', async () => {
     const pending = createPendingImport(async () => { throw new Error('no such command'); });
-    pickMigrate();
-    await pickLibraryRoot(deps(pending.start));
+    pickMigrateFolder();
+    await applyLibraryChoice('migrate', deps(pending.start));
     const onError = jest.fn();
 
     expect(() => pending.commandsRegistered(onError)).not.toThrow();
@@ -85,9 +83,9 @@ describe('the first-run migrate choice', () => {
 
   it('4.4d a failing import command does not reject the choice, which still returns the root, and is logged', async () => {
     executeCommand.mockImplementation(async (name: string) => { if (name === 'labshelf.importLibrary') { throw new Error('command not found'); } });
-    pickMigrate();
+    pickMigrateFolder();
 
-    const root = await pickLibraryRoot(deps());
+    const root = await applyLibraryChoice('migrate', deps());
     await flush();
 
     expect(root?.fsPath).toBe(vscode.Uri.file(picked).fsPath);

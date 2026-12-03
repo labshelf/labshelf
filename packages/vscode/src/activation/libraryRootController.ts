@@ -1,5 +1,5 @@
 // Owns the active library root and its built services, rebuilding both through one path whether the root
-// comes from the first-run question, a move or a saved setting.
+// comes from the Library sidebar's welcome view, a move or a saved setting.
 import * as vscode from "vscode";
 
 import { LibraryStore, PaperService, PaperNotesStore, PaperSidecarStore, ReaderThemeStore, EditorPrefsStore, PdfImportParser, BibtexService, createLibraryLayout, createPaperNotesLocator, movePaperNotesToPaperFolders, scanLibrary, type MutationContext } from "@labshelf/core";
@@ -110,7 +110,7 @@ export class LibraryRootController {
     readonly events: LibraryEvents,
     private readonly externalChangeHandling: ExternalChangeHandling,
     private readonly adapters: HostAdapters,
-    private readonly chooseRoot: () => Promise<vscode.Uri | undefined>,
+    private readonly browseRoot: () => Promise<vscode.Uri | undefined>,
     private readonly build: typeof buildServices = buildServices,
   ) {
     context.subscriptions.push(this.changeEmitter);
@@ -129,22 +129,26 @@ export class LibraryRootController {
   // The root require() opened from the recorded setting, until an explicit applyRoot claims it.
   private unclaimedRoot: string | undefined;
 
-  // Returns the current services, the build in flight, or one built over the recorded root; asks where the
-  // library lives only when no root is recorded. A caller that records a root and then waits on a command
-  // that needs the library (the first-run import) thus never triggers a second question.
+  // Gives the current services, the build in flight, or one built over the recorded root. With no root
+  // recorded it reveals the Library sidebar, whose welcome view is where the library location is chosen,
+  // and gives nothing back. No dialog opens here, so a caller that records a root and then waits on a command
+  // that needs the library (the first-run import) never triggers a second question.
   async require(): Promise<ActiveServices | null> {
     if (this.activeServices) { return this.activeServices; }
     const inFlight = [...this.building.values()].pop();
     if (inFlight) { return inFlight; }
     const recorded = await resolveLibraryRoot(this.adapters.sharedLibraryConfig);
-    if (!recorded) { return this.reconfigure(); }
+    if (!recorded) {
+      await vscode.commands.executeCommand("labshelf.library.focus");
+      return null;
+    }
     // A build that started while the recorded root was read is the one to share.
     return this.activeServices ?? [...this.building.values()].pop() ?? this.startRoot(recorded, false);
   }
 
-  // Always asks where the library lives, even when a library is already configured.
+  // Always asks for a folder, even when a library is already configured.
   async reconfigure(): Promise<ActiveServices | null> {
-    const root = await this.chooseRoot();
+    const root = await this.browseRoot();
     return root ? this.applyRoot(root) : null;
   }
 

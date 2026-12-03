@@ -39,7 +39,7 @@ function registerAddPaperAndConfigureCommands(deps: LibraryCommandsDeps): void {
     }),
   );
 
-  // Configure or reconfigure the library root through the first-run question.
+  // Switch the library root: the native folder dialog (a first library is chosen in the Library sidebar's welcome view).
   context.subscriptions.push(
     vscode.commands.registerCommand("labshelf.configureLibrary", async () => {
       const services = await controller.reconfigure();

@@ -25,9 +25,9 @@ export interface CellHosts {
 export interface ExtensionPlatform {
   adapters: HostAdapters;
   registerWriting: RegisterPlatformWriting;
-  /** Asks where the library lives and records the answer; undefined when the user cancelled. */
-  chooseLibraryRoot(): Promise<vscode.Uri | undefined>;
-  /** What the Library sidebar offers while no library is set: the first-run choices, and applying one clicked there (the chosen root, or undefined). */
+  /** Opens the native folder dialog (confirming an existing library) and records the folder; undefined when the user cancelled. */
+  browseLibraryRoot(): Promise<vscode.Uri | undefined>;
+  /** What the Library sidebar offers while no library is set: the folder choices, and applying one clicked there (the chosen root, or undefined). */
   libraryChoices?: { list(): Promise<SidebarLibraryChoice[]>; choose(id: string): Promise<vscode.Uri | undefined> };
   /** Runs once a saved library opened; the desktop offers to move it into a sync folder. */
   afterSavedLibraryOpened?(controller: LibraryRootController): Promise<void>;

@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 
 import { registerLibraryImportCommands } from "../../command/node/libraryImportCommands.js";
 import { registerCollab } from "../../collab/node/index.js";
-import { applyLibraryChoice, listSidebarLibraryChoices, nodeSharedLibraryConfig, pickLibraryRoot, offerLibraryMove, runMoveLibraryCommand } from "../../library/node/index.js";
+import { applyLibraryChoice, listSidebarLibraryChoices, nodeSharedLibraryConfig, offerLibraryMove, runMoveLibraryCommand } from "../../library/node/index.js";
 import { createPendingImport } from "../../library/node/sharedLibraryConfig.js";
 import { registerShareLinks } from "../../share/node/index.js";
 import { sharingWebviews } from "../../share/index.js";
@@ -141,13 +141,13 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
   const adapters = createNodeAdapters(context);
   let pix2tex: Pix2texHost | undefined;
   const ai = createAiKeyHost(context);
-  // The first-run pick runs before the import commands are registered, so its migrate choice waits for them.
+  // A choice can be made before the import commands are registered, so a migrate choice waits for them.
   const pendingImport = createPendingImport();
   const libraryChoiceDeps = { ...adapters, startImport: pendingImport.start };
   return {
     adapters,
     registerWriting: registerNodeWriting,
-    chooseLibraryRoot: () => pickLibraryRoot(libraryChoiceDeps),
+    browseLibraryRoot: () => applyLibraryChoice("browse", libraryChoiceDeps),
     libraryChoices: { list: listSidebarLibraryChoices, choose: (id) => applyLibraryChoice(id, libraryChoiceDeps) },
     afterSavedLibraryOpened: offerLibraryMove,
     createCellHosts,
