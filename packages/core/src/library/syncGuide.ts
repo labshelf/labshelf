@@ -1,5 +1,5 @@
 /** Holds the "How to sync between computers" guide every app renders: its shape, and the text of which sync tools carry a library and how to set each up. */
-export type SyncGuidePlatform = "macOS" | "Windows" | "Linux";
+export type SyncGuidePlatform = "macOS" | "Windows" | "Linux" | "Any browser";
 
 export interface SyncGuideTool {
   id: string;
@@ -18,6 +18,8 @@ export interface SyncGuide {
   tools: readonly SyncGuideTool[];
   /** The option for people who want no cloud service. */
   noCloud: { title: string; tool: SyncGuideTool };
+  /** An extra on top of any of the above, not instead of it: the library opened from a browser. */
+  browser: { title: string; tool: SyncGuideTool };
   afterSetup: { title: string; steps: readonly string[]; conflictNote: string };
 }
 
@@ -99,6 +101,21 @@ export const syncGuide: SyncGuide = {
         "Install Syncthing on every computer from the site below and open its web page (http://127.0.0.1:8384).",
         "On each computer, choose Add Remote Device and enter the device ID of the other one, then accept the request on the other side.",
         "Share the folder that holds the library with the other computers. Both must be on at the same time for changes to travel.",
+      ],
+    },
+  },
+  browser: {
+    title: "Also in any browser:",
+    tool: {
+      id: "cloudflare",
+      name: "Cloudflare",
+      pitch: "Works with any choice above. Open your library from any browser, even on a computer that is not yours, with nothing to install.",
+      url: "https://dash.cloudflare.com/sign-up",
+      platforms: ["Any browser"],
+      steps: [
+        "Choose your library folder first; Cloudflare adds to it, it does not replace it.",
+        "In LabShelf's Account tab, choose Connect Cloudflare and sign in (a free account is enough).",
+        "Turn on Remote access, then open labshelf.org/open/ from any browser and sign in with the same Cloudflare account.",
       ],
     },
   },

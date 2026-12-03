@@ -3,8 +3,8 @@ import { PAPERS_DIR, type FolderTreeNode } from "../library/index.js";
 import type { SidebarRow } from "../spaces/index.js";
 import { isProjectTreeView, type ProjectTreeView, type SidebarOpenProject, type SidebarProjectItem, type TreePaper } from "./folderModel.js";
 
-/** A way to pick where the library lives, offered while there is none; `detail` is a second line under the label; `group` is the heading drawn before the first of a run of choices with the same group. */
-export interface SidebarLibraryChoice { id: string; label: string; detail?: string; group?: string }
+/** A way to pick where the library lives, offered while there is none: `browse` opens a folder picker and follows the folders, a `place` is a cloud folder found on this computer and `local` the folder kept on this computer only, both with their path as `detail`; any other is a link. */
+export interface SidebarLibraryChoice { id: string; label: string; detail?: string; role?: "browse" | "place" | "local" }
 
 export type HostToSidebar =
   | { type: "spaces"; rows: SidebarRow[] }
@@ -14,7 +14,7 @@ export type HostToSidebar =
   | { type: "projects"; projects: SidebarProjectItem[] }
   /** The project open in the window with its trees, or null when none is open. */
   | { type: "openProject"; project: SidebarOpenProject | null }
-  /** There is no library yet: the sidebar offers these choices in each section. */
+  /** There is no library yet: the sidebar offers these choices in Library. */
   | { type: "noLibrary"; choices: SidebarLibraryChoice[] };
 
 /** What a row or title action of the open project's trees asks for; `view` and `key` name the row. */

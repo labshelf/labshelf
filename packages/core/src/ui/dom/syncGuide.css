@@ -24,4 +24,4 @@
 .sync-guide-link { display: inline-flex; align-items: center; gap: var(--ls-space-3); border-radius: var(--ls-radius-sm); }
 .sync-guide-link .sync-guide-icon svg { width: 1em; height: 1em; }
 
-.sync-guide-no-cloud { border-top: 1px solid var(--ls-border); border-left: 2px solid var(--ls-focus); padding-left: var(--ls-space-7); margin-top: var(--ls-space-7); }
+.sync-guide-no-cloud, .sync-guide-browser { border-top: 1px solid var(--ls-border); border-left: 2px solid var(--ls-focus); padding-left: var(--ls-space-7); margin-top: var(--ls-space-7); }
