@@ -51,7 +51,7 @@ describe('theme presets', () => {
     expect(derivePageColors(THEME_PRESETS.light.bg, THEME_PRESETS.light.text)).toBeNull();
     expect(derivePageColors('#FFFFFF', '#000000')).toBeNull();
     expect(derivePageColors(THEME_PRESETS.dark.bg, THEME_PRESETS.dark.text)).toEqual({
-      background: '#1e1e1e', foreground: '#e8e8e8',
+      background: '#1e1e1e', foreground: '#e8e8e8', keepHue: true,
     });
   });
 

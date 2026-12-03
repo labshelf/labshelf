@@ -151,4 +151,15 @@ describe("collab store", () => {
     const log = await fs.readFile(path.join(dir, "docs", `${deriveDocFileStem(SHARE_ID, "a.typ")}.log`));
     expect(log).toEqual(record(updates[0]!));
   });
+  it("reads a corrupt map file as absent and moves it aside so a later save keeps it", async () => {
+    const storage = createNodeCollabStorage({ dir, shareId: SHARE_ID });
+    await fs.writeFile(path.join(dir, "known.json"), "{not json");
+    await expect(storage.loadMap("known")).resolves.toBeUndefined();
+    await storage.saveMap("known", { "a.typ": "h" });
+    const names = await fs.readdir(dir);
+    const aside = names.filter((name) => name.startsWith("known.json.corrupt-"));
+    expect(aside).toHaveLength(1);
+    expect(await fs.readFile(path.join(dir, aside[0]!), "utf8")).toBe("{not json");
+    await expect(storage.loadMap("known")).resolves.toEqual({ "a.typ": "h" });
+  });
 });

@@ -7,7 +7,8 @@ import type { ActiveSource } from "../activeSource.js";
 import { openSourceAt } from "../openSourceAt.js";
 import { BUILD_COMMAND, readActiveProject } from "../build/index.js";
 import type { WritingProjects } from "../projects/index.js";
-import { NOT_BUILT_MESSAGE, NOT_IN_PREVIEW_MESSAGE, NO_SOURCE_MESSAGE, PREVIEW_LOG_MODULE, TYPST_SOURCE_LINKS_MESSAGE, readBuiltPdf, type BuildPreviews } from "./panel.js";
+import { readBuiltPdf } from "./builtPdf.js";
+import { NOT_BUILT_MESSAGE, NOT_IN_PREVIEW_MESSAGE, NO_SOURCE_MESSAGE, PREVIEW_LOG_MODULE, TYPST_SOURCE_LINKS_MESSAGE, type BuildPreviews } from "./panel.js";
 
 
 function editorColumn(): vscode.ViewColumn {

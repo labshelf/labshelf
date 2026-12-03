@@ -160,6 +160,29 @@ describe('registry clients', () => {
 
     serve('<feed><entry><title>Error</title></entry></feed>');
     expect(await fetchArxivByIdentifier(env, '0000.0000')).toBeUndefined();
+
+    serve('<feed><entry><id>http://arxiv.org/api/errors#incorrect_id_format_for_1</id><title>Error</title><summary>bad id</summary></entry></feed>');
+    expect(await fetchArxivByIdentifier(env, '1')).toBeUndefined();
+  });
+
+  it('keeps an arXiv paper whose title merely starts with "Error"', async () => {
+    serve(
+      '<feed><entry><id>http://arxiv.org/abs/2001.00001v1</id><title>Error Mitigation for Short-Depth Quantum Circuits</title><summary>s</summary></entry></feed>',
+    );
+    expect(await fetchArxivByIdentifier(env, '2001.00001')).toMatchObject({
+      title: 'Error Mitigation for Short-Depth Quantum Circuits',
+    });
+  });
+
+  it('decodes XML entities and CDATA in registry text once, after stripping tags', async () => {
+    serve(
+      '<feed><entry><id>http://arxiv.org/abs/2001.00002v1</id><title>Q&amp;A in R&amp;D</title>' +
+        '<summary>x &lt; y, it&#x27;s &quot;fine&quot; &amp;amp; <![CDATA[a < b & <c>]]></summary></entry></feed>',
+    );
+    expect(await fetchArxivByIdentifier(env, '2001.00002')).toMatchObject({
+      title: 'Q&A in R&D',
+      summary: 'x < y, it\'s "fine" &amp; a < b & <c>',
+    });
   });
 
   it('maps a PubMed summary and resolves a PMC id to a PMID', async () => {

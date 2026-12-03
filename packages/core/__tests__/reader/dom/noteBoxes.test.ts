@@ -155,3 +155,27 @@ it("opens the box's note in the sidebar with the text it shows", () => {
   box().querySelector<HTMLButtonElement>(".rd-note-box-open")!.click();
   expect(openFull).toHaveBeenCalledWith("n1", "Text");
 });
+
+describe("a drag the system cancels", () => {
+  function dragBox() {
+    const ctx = setup();
+    ctx.layer.show([note("hello")]);
+    const target = ctx.box();
+    target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, clientY: 100 }));
+    return { ...ctx, target };
+  }
+
+  it("removes its listeners, abandons the move and saves nothing", () => {
+    const remove = jest.spyOn(window, "removeEventListener");
+    const { post } = dragBox();
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 160, clientY: 100 }));
+    window.dispatchEvent(new Event("pointercancel"));
+    expect(remove.mock.calls.map(([type]) => type).sort()).toEqual(["pointercancel", "pointermove", "pointerup"]);
+    expect(posted(post, "moveNote")).toEqual([]);
+    expect(document.querySelector(".rd-box-draft")).toBeNull();
+    // Later pointer events no longer reach the abandoned drag.
+    window.dispatchEvent(new MouseEvent("pointerup", { clientX: 160, clientY: 100 }));
+    expect(posted(post, "moveNote")).toEqual([]);
+    remove.mockRestore();
+  });
+});

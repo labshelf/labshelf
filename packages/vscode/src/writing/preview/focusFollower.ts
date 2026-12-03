@@ -4,7 +4,8 @@ import type * as vscode from "vscode";
 import type { ProjectFormat } from "@labshelf/core";
 import type { ActiveSource } from "../activeSource.js";
 import { findOwningProject, type BuildRootOf, type ReadyProject, type WritingHost, type WritingProjects } from "../projects/index.js";
-import { PREVIEW_LOG_MODULE, isDeckFile, readBuiltPdf, type BuildPreviews } from "./panel.js";
+import { isDeckFile, readBuiltPdf } from "./builtPdf.js";
+import { PREVIEW_LOG_MODULE, type BuildPreviews } from "./panel.js";
 
 /** What the focus follower reads and drives. */
 export interface FocusFollowerDeps {

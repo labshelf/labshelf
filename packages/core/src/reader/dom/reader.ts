@@ -13,7 +13,8 @@ import {
 import { bootPdfjs, describeLoadError, PdfReloader, PdfUnavailableError, loadPdf, type PdfSourceHooks } from "./pdfLoader.js";
 import { PreviewEmpty } from "./previewEmpty.js";
 import type { LogsView } from "./previewProblems.js";
-import { DeferredHover, attachReaderHostMessages, buildReaderUi, mountReaderConsult, type ReaderUi } from "./readerUi.js";
+import { attachReaderHostMessages, buildReaderUi, mountReaderConsult, type ReaderUi } from "./readerUi.js";
+import { DeferredHover } from "./deferredHover.js";
 import type { ConsultSetup } from "../../writing/consult/dom/createConsult.js";
 import { ReadingPositionRestore, createActionRunner, attachExternalUrls, reportFirstRender } from "./startup.js";
 import { attachCitationClicks, PreviewCitations } from "./citations.js";

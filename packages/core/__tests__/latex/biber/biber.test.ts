@@ -82,6 +82,14 @@ describe("explainBiberFailure", () => {
     expect(result.some((e) => e.hint === "The full Biber log is in main.blg.")).toBe(true);
   });
 
+  it("names a job with a space by its whole quoted name, and a quoted path by its file", () => {
+    const hint = (running: string): string | undefined =>
+      explainBiberFailure("", `${running}\nBiber died\nLatexmk: Error return from 'biber x'`).find((e) => e.hint)?.hint;
+    expect(hint(`Running 'biber "my paper"'`)).toBe("The full Biber log is in my paper.blg.");
+    expect(hint(`Running 'biber --quiet "build/my paper"'`)).toBe("The full Biber log is in my paper.blg.");
+    expect(hint(`Running 'biber build/main'`)).toBe("The full Biber log is in main.blg.");
+  });
+
   it("dg-e keeps fewer than three lines as they are", () => {
     const output = "Running 'biber main'\nOnly line\nLatexmk: Error return from 'biber main'";
     const result = explainBiberFailure("", output);

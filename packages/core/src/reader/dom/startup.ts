@@ -2,7 +2,8 @@
 import { type HostToWebview, deriveClampedPage, type ReadingState } from "../index.js";
 import type { ThemeController } from "./theme.js";
 import type { HostBridge, PerfMarks, ReaderContext, PdfPosition } from "./readerSession.js";
-import type { ReaderUi, DeferredHover } from "./readerUi.js";
+import type { ReaderUi } from "./readerUi.js";
+import type { DeferredHover } from "./deferredHover.js";
 import { createDebouncer } from "../../async/index.js";
 import { isPresetScale } from "../viewNavigation.js";
 import type { ReaderAction } from "../keymap.js";

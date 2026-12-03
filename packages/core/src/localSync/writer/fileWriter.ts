@@ -19,7 +19,7 @@ function sameStat(a: FileStat | undefined, b: FileStat): boolean {
 }
 
 /** What the writer last read from or wrote to disk: the text, and the stat that gates the next check. */
-interface DiskState { base: string | undefined; lastStat: FileStat | undefined }
+interface DiskState { base: string | undefined; lastStat: FileStat | undefined; pendingCopy?: { other: string; copyPath: string } }
 
 async function syncFile(options: FileWriterOptions, state: DiskState): Promise<void> {
   const { path, replica, files, textMerge } = options;
@@ -30,12 +30,20 @@ async function syncFile(options: FileWriterOptions, state: DiskState): Promise<v
     if (local !== state.base) { await files.write(path, local); state.base = local; }
   } else {
     const result = mergeLocalFile({ path, base: state.base, local, other: disk }, textMerge, options.copyId?.());
-    if (result.conflict) {
-      await files.write(result.conflict.copyPath, result.conflict.text);
-      options.onConflict?.(path, result.conflict.copyPath);
-    }
+    // INVARIANT: no await between reading `local` and replacing the doc, so keystrokes typed meanwhile are never reset;
+    // they fire their own persist and the next sync writes them.
     replica.replace(result.text, DISK_ORIGIN);
-    if (result.text !== disk) { await files.write(path, result.text); }
+    if (result.conflict) {
+      // The copy goes first so the disk side survives a failing main write; a retry of the same disk text reuses its path, so retries leave one copy.
+      const copyPath = state.pendingCopy?.other === disk ? state.pendingCopy.copyPath : result.conflict.copyPath;
+      await files.write(copyPath, result.conflict.text);
+      state.pendingCopy = { other: disk, copyPath };
+      if (result.text !== disk) { await files.write(path, result.text); }
+      state.pendingCopy = undefined;
+      options.onConflict?.(path, copyPath);
+    } else if (result.text !== disk) {
+      await files.write(path, result.text);
+    }
     state.base = result.text;
   }
   state.lastStat = await options.files.stat(path);

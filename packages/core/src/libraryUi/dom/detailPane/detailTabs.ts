@@ -15,6 +15,7 @@ import { escapeHtml, renderIcon } from "../../../ui/index.js";
 import { formatAuthors, STATUS_LABEL } from "../../../library/index.js";
 import { renderAttachmentsSectionHtml } from "./attachments.js";
 import { canEditFields, renderAbstractEditorHtml, renderRecordSectionsHtml } from "./fieldEditor.js";
+import { renderAbstractTextHtml } from "./abstractMath.js";
 import type { Backlink } from "../../../writing/index.js";
 
 export interface TabSpec {
@@ -214,7 +215,7 @@ function abstractBody(pane: PaneState, v: PaperView): string {
     return (edit ? `<div class="muted-note kv-editable"${edit}>${escapeHtml(hint)} Click to add one.</div>` : renderMuted(hint)) + keywords;
   }
   const long = summary.length > ABSTRACT_CLAMP_AT;
-  return `<div class="detail-abstract${long && !pane.abstractOpen ? " clamped" : ""}${edit ? " kv-editable" : ""}"${edit}>${escapeHtml(summary)}</div>` +
+  return `<div class="detail-abstract${long && !pane.abstractOpen ? " clamped" : ""}${edit ? " kv-editable" : ""}"${edit}>${renderAbstractTextHtml(summary)}</div>` +
     (long ? `<div class="abstract-actions"><button class="link-btn more-link" type="button" data-action="toggleAbstract">${pane.abstractOpen ? "Show less" : "Show more"}</button></div>` : "") + keywords;
 }
 

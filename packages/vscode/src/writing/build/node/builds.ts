@@ -31,7 +31,7 @@ function buildSummary(result: FinishedBuild, main: string): string {
 }
 
 export class LatexBuilds {
-  // Folders whose toolchain prompt the user dismissed; saves stop asking until the Build command runs.
+  // Folders whose toolchain prompt the user dismissed; saves and preview attaches stop asking until the Build command runs.
   private readonly declined = new Set<string>();
 
   constructor(private readonly deps: LatexBuildsDeps) {}
@@ -43,10 +43,11 @@ export class LatexBuilds {
   async request(projectFolder: string, root: string, trigger: BuildTrigger, includeOnly?: string): Promise<FinishedBuild | undefined> {
     const session = this.deps.host.current();
     const project = this.project(projectFolder);
-    if (!session || !project || (trigger === "save" && this.declined.has(projectFolder))) { return undefined; }
+    if (!session || !project || (trigger !== "command" && this.declined.has(projectFolder))) { return undefined; }
     if (!project.main) {
       this.deps.previews.couldNotBuild?.(projectFolder, NO_MAIN_DETAIL);
-      await vscode.window.showErrorMessage(`Project "${project.settings.id}" has no main file. Choose one from the status bar.`);
+      // Only the command asks: a save or a preview attach would raise the modal again every time.
+      if (trigger === "command") { await vscode.window.showErrorMessage(`Project "${project.settings.id}" has no main file. Choose one from the status bar.`); }
       return undefined;
     }
     let spinner: vscode.Disposable | undefined;

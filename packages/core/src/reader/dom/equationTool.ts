@@ -1,6 +1,6 @@
 // Runs the equation box mode: a drag over a page sends the box (page, PDF rect, text under it and a PNG) to the host to extract its LaTeX.
 import { bytesToBase64 } from "../../encoding/base64.js";
-import { MAX_EQUATION_PNG_BYTES } from "../protocol/messages.js";
+import { MAX_EQUATION_PNG_BYTES } from "../protocol/messageGuards.js";
 import type { PageRect } from "../textBoxPlacement.js";
 import { pageRectToPdfRegion, renderRegionPng, textInRegion, type PdfPageLike, type TextItemLike } from "./equationCrop.js";
 import { showDraft } from "./noteBoxPlacement.js";
@@ -66,7 +66,7 @@ export class EquationTool {
       const box = new DOMRect(frame.left + rect.x * frame.width, frame.top + rect.y * frame.height, rect.w * frame.width, rect.h * frame.height);
       if (box.width < MIN_DRAG_PX || box.height < MIN_DRAG_PX) { return; }
       this.send(pageNumber, rect, box);
-    });
+    }, () => showDraft(page, null));
   }
 
   private send(pageNumber: number, rect: PageRect, box: DOMRect): void {

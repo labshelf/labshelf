@@ -77,6 +77,10 @@
 /* Long lines tire the eye in a wide pane: the abstract keeps a reading measure. */
 .ls-details .detail-abstract { max-width: 70ch; font-size: var(--ls-text-lg); line-height: 1.6; user-select: text; white-space: pre-wrap; }
 .ls-details .detail-abstract.clamped { -webkit-line-clamp: 7; -webkit-box-orient: vertical; display: -webkit-box; overflow: hidden; }
+/* Typeset math in an abstract; the SVG's baseline offset comes through --qmd-math-valign (see parseMathSvg). */
+.ls-details .abstract-math svg { vertical-align: var(--qmd-math-valign); max-width: 100%; }
+.ls-details .abstract-math.is-display { display: block; margin: var(--ls-space-3) 0; text-align: center; overflow-x: auto; }
+.ls-details .abstract-math.is-error { font-family: var(--ls-font-mono, monospace); color: var(--ls-desc); }
 .ls-details .abstract-actions { display: flex; gap: var(--ls-space-6); margin-top: var(--ls-space-4); }
 .ls-details .kw-list { display: flex; flex-wrap: wrap; gap: var(--ls-space-3); }
 .ls-details .kw {

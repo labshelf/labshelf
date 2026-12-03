@@ -10,6 +10,7 @@ import {
 import { derivePaperView, type PaneState } from "./paneState.js";
 import { fillAttachmentRows, type AttachmentRows } from "./attachments.js";
 import { cancelFieldEdit, commitFieldEdit, startFieldEdit } from "./fieldEditor.js";
+import { typesetAbstractMath } from "./abstractMath.js";
 import {
   renderAnnotationListHtml, renderAnnotationsTabHtml, renderDetailsTabHtml, renderPaperTabBarHtml, renderRelatedTabHtml, renderUsedInTabHtml, renderPaperLine,
 } from "./detailTabs.js";
@@ -78,6 +79,7 @@ function render(pane: Pane): void {
   pane.el.innerHTML = ids.length === 0 ? "" : ids.length > 1 ? multiDetailHtml(pane, ids) : singleHtml(pane, ids[0]!);
   // Before the scroll and focus come back, so a short note being typed in a file row keeps its field.
   pane.fileRows = fillAttachmentRows(pane, pane.fileRows);
+  void typesetAbstractMath(pane.el);
   pane.el.scrollTop = scroll;
   if (!keep) {
     if (pane.tagEditing) pane.el.querySelector<HTMLInputElement>(".tag-input")?.focus();

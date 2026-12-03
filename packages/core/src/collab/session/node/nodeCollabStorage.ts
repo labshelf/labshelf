@@ -77,8 +77,16 @@ export function createNodeCollabStorage({ dir, shareId }: NodeCollabStorageOptio
     },
     appendUpdate: (docId, update) => fs.appendFile(`${docBase(docId)}.log`, logRecord(update)),
     loadMap: async (name) => {
-      const text = await readOptional(mapFile(name));
-      return text === undefined ? undefined : JSON.parse(text.toString("utf8")) as unknown;
+      const file = mapFile(name);
+      const text = await readOptional(file);
+      if (text === undefined) { return undefined; }
+      try {
+        return JSON.parse(text.toString("utf8")) as unknown;
+      } catch {
+        // A corrupt map reads as absent so the share still opens; it is moved aside first so the next save cannot destroy it.
+        await fs.rename(file, `${file}.corrupt-${Date.now()}`);
+        return undefined;
+      }
     },
     saveMap: (name, entries) => writeFileAtomic(mapFile(name), JSON.stringify(entries)),
     readBlob: async (hash) => {

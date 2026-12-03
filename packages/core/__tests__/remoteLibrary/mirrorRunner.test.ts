@@ -172,8 +172,28 @@ describe("createMirrorRunner", () => {
     const state = memoryStore();
     const files = ["a", "b", "c"].map((c) => file(`src/${c}.png`, new Uint8Array([c.charCodeAt(0)]), "asset"));
     const result = await runnerFor(() => files, relay, state).run();
-    expect(result).toMatchObject({ status: "partial", uploaded: 1 });
+    expect(result).toMatchObject({ status: "partial", uploaded: 1, error: "relay down" });
     expect(Object.keys(state.current!.rows)).toEqual(["src/a.png"]);
+  });
+
+  it("a run stopped by the cap carries no error, so it reads apart from a failed run", async () => {
+    const files = ["a", "b"].map((c) => file(`src/${c}.tex`, `text ${c}`));
+    const result = await runnerFor(() => files, fakeRelay(), memoryStore(), { cap: 1 }).run();
+    expect(result.status).toBe("partial");
+    expect(result).not.toHaveProperty("error");
+  });
+
+  it("a file that can no longer be read when sent is skipped, the rest are sent and the deletes still run", async () => {
+    const relay = fakeRelay();
+    const state = memoryStore({ version: 2, generation: "g1", rows: { "gone.png": { hash: "x", size: 1, kind: "asset" } } });
+    let reads = 0;
+    const vanishing: MirrorFile = { path: "a.png", kind: "asset", read: async () => { reads += 1; if (reads > 1) { throw new Error("ENOENT a.png"); } return new Uint8Array([1]); } };
+    const files = [vanishing, file("b.png", new Uint8Array([2]), "asset")];
+    const result = await runnerFor(() => files, relay, state).run();
+    expect(result.skipped).toEqual([{ path: "a.png", reason: "ENOENT a.png" }]);
+    expect(relay.fileCalls.map((c) => c.path)).toEqual(["b.png"]);
+    expect(result).toMatchObject({ uploaded: 1, deleted: 1 });
+    expect(result).not.toHaveProperty("error");
   });
 
   it("leaves out the files whose upload would pass the limit, still deletes, and reports the storage", async () => {

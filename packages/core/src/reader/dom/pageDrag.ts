@@ -30,15 +30,21 @@ export function beginPageDrag(down: PointerEvent): PageDrag | null {
   return { page, pageNumber, frame, origin: at(down), at };
 }
 
-/** Calls `onMove` for each pointer move until the pointer is released, then `onUp` once. */
-export function trackPointer(onMove: (e: PointerEvent) => void, onUp: (e: PointerEvent) => void): void {
-  const up = (e: PointerEvent): void => {
+/**
+ * Calls `onMove` for each pointer move until the pointer is released, then `onUp` once; a cancelled pointer (palm rejection,
+ * an OS gesture) calls `onCancel` once instead, so the drag is abandoned rather than committed. Either way every listener is removed.
+ */
+export function trackPointer(onMove: (e: PointerEvent) => void, onUp: (e: PointerEvent) => void, onCancel: () => void): void {
+  const stop = (): void => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", up);
-    onUp(e);
+    window.removeEventListener("pointercancel", cancel);
   };
+  const up = (e: PointerEvent): void => { stop(); onUp(e); };
+  const cancel = (): void => { stop(); onCancel(); };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", cancel);
 }
 
 function clamp01(value: number): number {
