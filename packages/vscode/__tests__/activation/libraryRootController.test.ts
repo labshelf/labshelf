@@ -4,6 +4,11 @@ import { createLibraryEvents } from '../../src/library/index.js';
 import type { ActiveServices } from '../../src/command/index.js';
 
 const buildServices = jest.fn();
+const resolveRecordedRoot = jest.fn();
+jest.mock('../../src/library/index.js', () => ({
+  ...jest.requireActual('../../src/library/index.js'),
+  resolveLibraryRoot: (...args: unknown[]) => resolveRecordedRoot(...args),
+}));
 
 import type { HostAdapters } from '../../src/activation/index.js';
 import { LibraryRootController } from '../../src/activation/libraryRootController.js';
@@ -20,26 +25,27 @@ function fakeContext(): vscode.ExtensionContext {
 describe('LibraryRootController', () => {
   beforeEach(() => {
     buildServices.mockReset();
-    chooseRoot.mockReset();
+    browseRoot.mockReset();
+    resolveRecordedRoot.mockReset();
   });
 
   // The watcher is stubbed: this suite is about one rebuild path, not its wiring.
   const sharedLibraryConfig = { readRoot: jest.fn(), recordRoot: jest.fn(), path: jest.fn() };
   const adapters = { paths: {}, sharedLibraryConfig } as unknown as HostAdapters;
 
-  const chooseRoot = jest.fn();
+  const browseRoot = jest.fn();
 
   function makeController(): LibraryRootController {
     const context = fakeContext();
     const events = createLibraryEvents();
     const externalChangeHandling = { watch: jest.fn() } as unknown as ExternalChangeHandling;
-    return new LibraryRootController(context, events, externalChangeHandling, adapters, chooseRoot, buildServices);
+    return new LibraryRootController(context, events, externalChangeHandling, adapters, browseRoot, buildServices);
   }
 
-  it('require() builds services once and caches the result', async () => {
+  it('require() builds services once over the recorded root and caches the result', async () => {
     const services = fakeServices();
     buildServices.mockResolvedValue(services);
-    chooseRoot.mockResolvedValue(vscode.Uri.file('/library'));
+    resolveRecordedRoot.mockResolvedValue(vscode.Uri.file('/library'));
     const controller = makeController();
 
     const first = await controller.require();
@@ -48,14 +54,27 @@ describe('LibraryRootController', () => {
     expect(first).toBe(services);
     expect(second).toBe(services);
     expect(buildServices).toHaveBeenCalledTimes(1);
-    expect(chooseRoot).toHaveBeenCalledTimes(1);
+    expect(browseRoot).not.toHaveBeenCalled();
+  });
+
+  it('require() with no recorded root reveals the Library sidebar and asks nothing', async () => {
+    resolveRecordedRoot.mockResolvedValue(undefined);
+    const execute = jest.spyOn(vscode.commands, 'executeCommand').mockResolvedValue(undefined);
+
+    expect(await makeController().require()).toBeNull();
+
+    expect(execute).toHaveBeenCalledWith('labshelf.library.focus');
+    expect(browseRoot).not.toHaveBeenCalled();
+    expect(buildServices).not.toHaveBeenCalled();
+    execute.mockRestore();
   });
 
   it('reconfigure() always rebuilds, even when services are already cached', async () => {
     const first = fakeServices();
     const second = fakeServices();
     buildServices.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
-    chooseRoot.mockResolvedValue(vscode.Uri.file('/library'));
+    browseRoot.mockResolvedValue(vscode.Uri.file('/other'));
+    resolveRecordedRoot.mockResolvedValue(vscode.Uri.file('/library'));
     const controller = makeController();
 
     await controller.require();
@@ -63,6 +82,15 @@ describe('LibraryRootController', () => {
 
     expect(result).toBe(second);
     expect(buildServices).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconfigure() applies the root the folder picker returns', async () => {
+    const services = fakeServices();
+    buildServices.mockResolvedValue(services);
+    browseRoot.mockResolvedValue(vscode.Uri.file('/picked'));
+
+    expect(await makeController().reconfigure()).toBe(services);
+    expect(buildServices).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fsPath: '/picked' }), expect.anything(), adapters);
   });
 
   it('builds services over the host adapters', async () => {
@@ -74,9 +102,9 @@ describe('LibraryRootController', () => {
     expect(buildServices).toHaveBeenCalledWith(expect.anything(), root, expect.anything(), adapters);
   });
 
-  it('reconfigure() leaves the open library alone when the question is cancelled', async () => {
+  it('reconfigure() leaves the open library alone and returns null when the folder picker is cancelled', async () => {
     buildServices.mockResolvedValue(fakeServices());
-    chooseRoot.mockResolvedValue(undefined);
+    browseRoot.mockResolvedValue(undefined);
     const controller = makeController();
     await controller.applyRoot(vscode.Uri.file('/library'));
 
