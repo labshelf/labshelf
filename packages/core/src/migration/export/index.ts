@@ -6,5 +6,6 @@ export { writeCslLibrary } from "./cslWriter.js";
 export { writeZoteroRdfLibrary } from "./rdfWriter.js";
 export { embedAnnotations, derivePdfRect } from "./embedAnnotations.js";
 export { buildExportBundle } from "./bundle.js";
+export { buildLibraryExport } from "./buildLibraryExport.js";
 export { deriveBundleNames } from "./bundleNames.js";
 export { formatNotesMarkdown, deriveHighlightComments } from "./notesMarkdown.js";

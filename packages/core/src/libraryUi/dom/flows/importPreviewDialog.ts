@@ -1,4 +1,5 @@
 // The import preview: what an import from another tool would do, shown before anything is written, with Cancel and Import.
+import { deriveImportCountSentences } from "../../../migration/plan/index.js";
 import { renderElement, renderPickerDialog, renderTextButton } from "../../../ui/dom/index.js";
 
 /** What the host plans to import, as the preview shows it; `rootFolder` is the new folder the papers go into. */
@@ -14,18 +15,6 @@ const STATE_WORDS: Record<ImportItem["state"], string> = {
   "attach-pdf": "PDF added to your paper",
   "problem": "Problem",
 };
-
-/** The non-zero counts as sentences, in a fixed order. */
-function countSentences(counts: ImportPreview["counts"]): string[] {
-  const sentences: Array<[number, string]> = [
-    [counts.new, "new papers"],
-    [counts.held, "already in your library"],
-    [counts.attachPdf, "PDFs added to papers you have"],
-    [counts.withoutPdf, "without a PDF"],
-    [counts.problems, "with problems"],
-  ];
-  return sentences.filter(([n]) => n > 0).map(([n, text]) => `${n} ${text}`);
-}
 
 function renderItem(item: ImportItem): HTMLElement {
   const state = item.state === "problem" && item.problem ? `${STATE_WORDS.problem}: ${item.problem}` : STATE_WORDS[item.state];
@@ -52,7 +41,7 @@ export function showImportPreview(preview: ImportPreview): Promise<boolean> {
     dialog.body.classList.add("ls-import-body");
     dialog.body.append(
       renderElement("p", { text: `Papers will go into a new folder: ${preview.rootFolder}` }),
-      renderElement("ul", { class: "ls-import-counts" }, ...countSentences(preview.counts).map((text) => renderElement("li", { text }))),
+      renderElement("ul", { class: "ls-import-counts" }, ...deriveImportCountSentences(preview.counts).map((text) => renderElement("li", { text }))),
       ...(preview.note ? [renderElement("p", { class: "ls-import-note", text: preview.note })] : []),
       renderElement("ul", { class: "ls-import-items", "aria-label": "Papers to import" }, ...preview.items.map(renderItem)),
     );

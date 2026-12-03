@@ -97,3 +97,26 @@ describe('sidebar without a library', () => {
   });
 });
 
+
+describe('sidebar Export folder…', () => {
+  it('runs labshelf.exportLibrary with the folder on disk and the highlights embedded', async () => {
+    const view = new LibrarySidebarView({
+      extensionUri: vscode.Uri.file('/extension'), events: createLibraryEvents(), getSnapshot: () => ({ papers: new Map(), collections: new Map() }),
+      paths: { sep: '/', join: (...parts: string[]) => parts.join('/') },
+      projects: { rows: async () => [], onDidChange: new vscode.EventEmitter<void>().event },
+      projectTrees: { snapshot: async () => null, onDidChange: new vscode.EventEmitter<void>().event },
+    } as never);
+    let receive: (raw: unknown) => void = () => {};
+    await view.resolveWebviewView({ webview: {
+      onDidReceiveMessage: (fn: typeof receive) => { receive = fn; }, postMessage: jest.fn(async () => true),
+    }, onDidDispose: jest.fn() } as never);
+    view.setLibrary(vscode.Uri.file('/lib/papers'));
+    (vscode.commands.executeCommand as jest.Mock).mockClear();
+
+    receive({ type: 'exportFolder', path: 'papers/Thesis' });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith('labshelf.exportLibrary', { folder: '/lib/papers/Thesis', embedHighlights: true });
+    view.dispose();
+  });
+});

@@ -158,6 +158,9 @@ sessions:
     file: sessions/6.yaml
     depends_on: ["3", "4", "5"]
     owns:
+      - packages/core/src/libraryUi/dom/flows/
+      - packages/core/src/migration/export/
+      - packages/core/src/migration/plan/
       - documents/plans/user-migration/
       - packages/browser/src/libraryUi/host/
       - packages/browser/__tests__/libraryUi/
@@ -166,6 +169,14 @@ sessions:
       - packages/terminal/__tests__/
       - packages/vscode/src/command/
       - packages/vscode/__tests__/command/
+      - packages/browser/src/libraryUi/sidebar.ts
+      - packages/core/src/libraryUi/dom/mountLibraryUi.ts
+      - packages/core/src/libraryUi/sidebarMessages.ts
+      - packages/core/__tests__/libraryUi/
+      - packages/vscode/src/libraryUi/webview/sidebarEntry.ts
+      - packages/vscode/src/libraryUi/sidebarView.ts
+      - packages/vscode/__tests__/libraryUi/
+      - packages/terminal/src/library/paperService.ts
   - id: "7"
     file: sessions/7.yaml
     depends_on: ["4"]
@@ -183,3 +194,4 @@ sessions:
       - packages/core/__tests__/libraryUi/
       - packages/vscode/src/command/
       - packages/vscode/__tests__/command/
+      - packages/vscode/src/libraryUi/handlers.ts
