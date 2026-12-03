@@ -9,7 +9,7 @@ import type { QmdViewStatePort } from "../../qmd/index.js";
 import { LibraryViewStore, type PrefsPort } from "../store/index.js";
 import { mountCitationMap } from "./citationMapView.js";
 import { attachDropZone } from "./paperDrag.js";
-import { askRemoveFolder, askCreateFolder, askRenameFolder } from "./flows/index.js";
+import { askRemoveFolder, askCreateFolder, askRenameFolder, exportLibrary } from "./flows/index.js";
 import { attachHostMessages } from "./hostMessages.js";
 import { mountPaperList } from "./list/index.js";
 import { buildFrame, mountListHeader, renderDetailToggle } from "./libraryChrome.js";
@@ -51,6 +51,8 @@ export interface LibraryUi {
   store: LibraryViewStore;
   /** The folder prompts, so host glue offers the same New, Rename and Delete. */
   folders: { create(parent: string): void; rename(path: string): void; remove(path: string): void };
+  /** Export folder…: the same dialog and `exportLibrary` message as Export library…, for the library folder at `path`. */
+  exportFolder(path: string): void;
   /** Makes `el` accept dropped papers and move them into `folder`. */
   dropTarget(el: HTMLElement, folder: string): void;
   dispose(): void;
@@ -105,6 +107,7 @@ export function mountLibraryUi(host: HTMLElement, options: LibraryUiOptions): Li
       rename: (path) => { void askRenameFolder(ctx, path); },
       remove: (path) => { void askRemoveFolder(ctx, path); },
     },
+    exportFolder: (path) => { exportLibrary(ctx, path); },
     dropTarget: (el, folder) => attachDropZone(ctx, el, folder),
     dispose: () => { offs.forEach((off) => off()); frame.root.remove(); },
   };

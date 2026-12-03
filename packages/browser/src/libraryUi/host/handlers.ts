@@ -6,15 +6,18 @@
  * INVARIANT: PDF bytes never cross runtime messaging; the page and the background write the library files themselves.
  */
 import {
-  PAPERS_DIR, PDF_FILE, deriveBaseName, deriveParentDir, formatAnnotationsMarkdown, formatError, formatKeptFieldNotice, formatPdfSourceLabel,
-  hostOf, isPdfBytes, isUnderDir, type LibraryFileSystem, type LibraryUiHost, type MissingPdfAction, type PaperRecord, type PdfAccess, type ReadingStatus, type Reference,
+  PAPERS_DIR, PDF_FILE, PaperSidecarStore, deriveBaseName, deriveParentDir, formatAnnotationsMarkdown, formatError, formatKeptFieldNotice, formatPdfSourceLabel,
+  hostOf, isPdfBytes, isUnderDir, type DirectoryHandleLike, type LibraryFileSystem, type LibraryUiHost, type MissingPdfAction, type PaperRecord, type PdfAccess, type ReadingStatus, type Reference,
 } from "@labshelf/core";
+import { pickQuickEntry } from "@labshelf/core/dom";
 import { attachPdfToPaper } from "../../capture";
 import {
-  bx, downloadTextFile, sendRuntime, type AttachPdfReply, type BrowserTab, type CopyRequestReply, type WriteOutcome,
+  bx, downloadBytes, downloadTextFile, sendRuntime, type AttachPdfReply, type BrowserTab, type CopyRequestReply, type WriteOutcome,
 } from "../../platform";
 import { openReader } from "../reader";
-import { createLibraryFileSystem } from "../../storage";
+import { canPickFolder } from "../../storage/library/location";
+import { createLibraryFileSystem, createLibraryMutationContext, createSidecarPort, refreshFromFiles } from "../../storage";
+import type { BrowserMigrationDeps } from "./migration";
 import { getBrowserCellPorts } from "../../helper";
 import type { HostContext } from "./context";
 
@@ -289,15 +292,55 @@ async function findPdfOnline(ctx: HostContext, searching: Set<string>, id: strin
   await reportFind(ctx, id, result, replace);
 }
 
-function pickLocalPdf(ctx: HostContext, id: string): void {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".pdf,application/pdf";
-  input.addEventListener("change", () => {
-    const file = input.files?.[0];
-    if (file) void ingestLocalPdf(ctx, id, file).catch((err: unknown) => ctx.notice("error", formatError(err)));
+/** Opens the browser's file chooser (needs a click); resolves undefined when the person closes it without a file. */
+function pickFile(accept: string): Promise<File | undefined> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.addEventListener("change", () => resolve(input.files?.[0]));
+    input.addEventListener("cancel", () => resolve(undefined));
+    input.click();
   });
-  input.click();
+}
+
+/** Opens the browser's folder chooser for reading (Chromium only); resolves undefined when the person closes it. */
+async function pickFolder(): Promise<DirectoryHandleLike | undefined> {
+  try {
+    return (await window.showDirectoryPicker!({ mode: "read" })) as unknown as DirectoryHandleLike;
+  } catch (err) {
+    if ((err as { name?: unknown }).name === "AbortError") return undefined;
+    throw err;
+  }
+}
+
+function pickLocalPdf(ctx: HostContext, id: string): void {
+  void pickFile(".pdf,application/pdf").then((file) => (file ? ingestLocalPdf(ctx, id, file) : undefined)).catch((err: unknown) => ctx.notice("error", formatError(err)));
+}
+
+const SOURCE_CHOICES = { folder: "Choose a folder", file: "Choose a file" } as const;
+
+/** What Import library… reads and writes through: the page's library files, its cached papers and the browser's pickers and download. */
+export function createMigrationDeps(ctx: HostContext): BrowserMigrationDeps {
+  const log = ctx.log;
+  // Built on first use: attaching the host does not open library storage until an import or export runs.
+  let mutations: ReturnType<typeof createLibraryMutationContext> | undefined;
+  let sidecar: PaperSidecarStore | undefined;
+  return {
+    get mutations() { return (mutations ??= createLibraryMutationContext(log)); },
+    get sidecar() { return (sidecar ??= new PaperSidecarStore(createSidecarPort(createLibraryFileSystem()), { logger: log })); },
+    listPapers: async () => ctx.snapshots.current().papers,
+    takenIds: () => ctx.snapshots.current().papers.map((paper) => paper.id),
+    post: (message) => ctx.endpoint.post(message),
+    notice: ctx.notice,
+    canPickFolder,
+    chooseSourceKind: (choices) => pickQuickEntry(choices.map((value) => ({ label: SOURCE_CHOICES[value], value })), { title: "Import library" }),
+    pickFolder,
+    pickFile,
+    download: downloadBytes,
+    // The imported papers are on disk; the cached records the library lists are rebuilt from the files.
+    reload: async () => { await refreshFromFiles(log); await ctx.snapshots.reload(); },
+  };
 }
 
 /** `openPaper` shows a paper whose PDF checked out; it defaults to the reader page in its own browser tab. */

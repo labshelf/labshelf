@@ -24,13 +24,14 @@ const papers = [
   paper("b2", "papers/A/B", "deeper", "reading"),
 ];
 
-interface Setup { store: LibraryViewStore; slot: HTMLElement; prefs: PagePrefs; saved: string[][]; openTab: jest.Mock }
+interface Setup { store: LibraryViewStore; slot: HTMLElement; prefs: PagePrefs; saved: string[][]; openTab: jest.Mock; exportFolder: jest.Mock }
 
 function mount(expanded: string[] = [], sections = { library: true, projects: true }): Setup {
   const store = new LibraryViewStore({ folders, papers, loading: false });
   const saved: string[][] = [];
   const prefs = { treeExpanded: () => expanded, saveTreeExpanded: (p: string[]) => { saved.push(p); }, collapsedSections: () => [], saveCollapsedSections: jest.fn() } as unknown as PagePrefs;
-  const ui = { sidebar: null, store, folders: { create: jest.fn(), rename: jest.fn(), remove: jest.fn(), share: jest.fn() }, dropTarget: jest.fn(), dispose: jest.fn() } as unknown as LibraryUi;
+  const exportFolder = jest.fn();
+  const ui = { sidebar: null, store, exportFolder, folders: { create: jest.fn(), rename: jest.fn(), remove: jest.fn(), share: jest.fn() }, dropTarget: jest.fn(), dispose: jest.fn() } as unknown as LibraryUi;
   const sharing = createShareHost({ place: "this browser", logger: { log: async () => undefined, error: async () => undefined }, clipboard: { write: async () => undefined }, openLink: async () => undefined });
   const slot = document.createElement("div");
   document.body.replaceChildren(slot);
@@ -41,7 +42,7 @@ function mount(expanded: string[] = [], sections = { library: true, projects: tr
     sharing, () => undefined,
   ) : null;
   mountSidebarTree(ui, slot, prefs, projects && { projects, manageRelay: jest.fn() }, openTab, sections.library, sharing);
-  return { store, slot, prefs, saved, openTab };
+  return { store, slot, prefs, saved, openTab, exportFolder };
 }
 
 const rows = (slot: HTMLElement): HTMLElement[] => [...slot.querySelectorAll<HTMLElement>(".tree-row")];
@@ -84,5 +85,27 @@ describe("sidebar tree glue", () => {
     expect(slot.querySelector('[data-pane="library"]')).toBeNull();
     expect(slot.querySelector('[data-pane="projects"]')).not.toBeNull();
     expect(paperRow(slot, "r1")).toBeNull();
+  });
+
+  it("6.1 the folder menu's Export folder… opens the Library tab and exports that folder", () => {
+    const { slot, openTab, exportFolder } = mount();
+    slot.querySelector<HTMLElement>('[data-path="papers/A"]')!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const entry = [...document.querySelectorAll<HTMLElement>(".ls-menu-item")].find((i) => i.querySelector(".ls-menu-label")?.textContent === "Export folder…");
+    expect(entry).toBeDefined();
+    openTab.mockClear();
+    entry!.click();
+    expect(exportFolder).toHaveBeenCalledTimes(1);
+    expect(exportFolder).toHaveBeenCalledWith("papers/A");
+    expect(openTab).toHaveBeenCalledWith("library");
+    document.querySelectorAll(".ls-menu").forEach((n) => n.remove());
+  });
+
+  it("6.1 Export folder… passes the path of a nested folder", () => {
+    const { slot, exportFolder } = mount(["papers/A"]);
+    slot.querySelector<HTMLElement>('[data-path="papers/A/B"]')!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const entry = [...document.querySelectorAll<HTMLElement>(".ls-menu-item")].find((i) => i.querySelector(".ls-menu-label")?.textContent === "Export folder…");
+    entry!.click();
+    expect(exportFolder).toHaveBeenCalledWith("papers/A/B");
+    document.querySelectorAll(".ls-menu").forEach((n) => n.remove());
   });
 });
