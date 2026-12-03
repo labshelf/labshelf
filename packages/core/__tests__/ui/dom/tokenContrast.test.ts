@@ -87,11 +87,9 @@ const PAIRS: Record<string, [string, string]> = {
   "folder file type on editor background": ["--ls-file-dir", "--ls-bg"],
 };
 
+// The reader's chrome tokens point at the host's, checked by PAIRS; a paper theme sets the page and its ink.
 const READER_PAIRS: Record<string, [string, string]> = {
-  "reader text on page": ["--ls-reader-fg", "--ls-reader-page"],
-  "reader text on toolbar surface": ["--ls-reader-fg", "--ls-reader-surface"],
-  "reader muted text on toolbar surface": ["--ls-reader-desc", "--ls-reader-surface"],
-  "reader text on reader background": ["--ls-reader-fg", "--ls-reader-bg"],
+  "ink on page": ["--ls-reader-ink", "--ls-reader-page"],
 };
 
 const THEMES: Record<string, string[]> = {

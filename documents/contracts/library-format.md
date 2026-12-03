@@ -125,7 +125,7 @@ The custom reader themes, one list for the whole library, so every app and paper
 - Every app writes identical bytes: themes sorted by `id`, keys in the order shown, `deleted` last and only on tombstones, two-space indent.
 - Deleting a theme leaves a tombstone (`"deleted": true`, newer `updatedAt`) so a stale copy cannot bring it back. Per `id` the larger `updatedAt` wins.
 - An entry with a bad id, colour, name or date is ignored on read; a file that is not JSON reads as empty.
-- The reader derives its chrome (surfaces, borders, text) from `page` and `ink`, and falls back to the light or dark preset's shadow and find colours by the page's luminance.
+- A theme colours the paper only: the reader paints the pages with `page` and `ink` and takes the find colours and plot filter of the light or dark preset by the page's luminance. The chrome around the pages follows the app's theme.
 
 ## Editor preferences: `editor-prefs.json`
 

@@ -117,17 +117,20 @@
 .rd-note-editor.qmd-editor .ProseMirror > p + p { margin-top: var(--ls-space-4); }
 .rd-note-editor.qmd-editor .ProseMirror ul, .rd-note-editor.qmd-editor .ProseMirror ol { padding-left: var(--ls-space-7); }
 
-/* The reader's page theme can differ from the surrounding application's theme. */
+/* Notes take the reader's tokens: the chrome's in the sidebar and popovers, the paper's in a text box on a page (#viewer, reader-shell.css). */
 .rd-note-editor, .rd-floating-note-body, .rd-note-box-content {
   --qmd-surface: var(--ls-reader-surface);
   --ls-fg: var(--ls-reader-fg); --ls-desc: var(--ls-reader-desc);
   --ls-border: var(--ls-reader-border); --ls-border-soft: var(--ls-reader-border);
   --ls-code-bg: color-mix(in srgb, var(--ls-reader-fg) 5%, var(--ls-reader-surface));
   --ls-toolbar-hover: var(--ls-reader-hover); --ls-toolbar-active: var(--ls-reader-active);
-  --ls-input-bg: var(--ls-reader-page); --ls-input-fg: var(--ls-reader-fg); --ls-input-border: var(--ls-reader-border);
+}
+/* A text box sits on the paper, so its plots and fields follow the paper's brightness. */
+.rd-note-box-content {
+  --ls-input-bg: var(--ls-reader-page); --ls-input-fg: var(--ls-reader-ink); --ls-input-border: var(--ls-reader-border);
   --ls-plot-filter: var(--ls-reader-plot-filter);
 }
-/* Code colours follow the application's theme; mixing in the page's text colour keeps them readable on a page of the other brightness. */
+/* Code colours follow the application's theme; mixing in the text colour keeps them readable on a page of the other brightness. */
 .rd-note-editor .qmd-cell, .rd-floating-note-body .qmd-cell, .rd-note-box-content .qmd-cell {
   --qmd-syntax-keyword: color-mix(in srgb, var(--ls-code-keyword) 70%, var(--ls-reader-fg));
   --qmd-syntax-argument: color-mix(in srgb, var(--ls-code-argument) 70%, var(--ls-reader-fg));
