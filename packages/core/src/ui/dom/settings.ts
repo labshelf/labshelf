@@ -1,4 +1,4 @@
-/** Settings page components shared by the VS Code settings webview and the browser options page: page, section, row, fields, tone line and action button. */
+/** Settings components every settings surface shares: page, section, row, switch, fields, tone line and action button. */
 import { renderIcon, type IconName } from "../icons/index.js";
 import { renderElement } from "./dom.js";
 
@@ -30,23 +30,42 @@ export interface SettingRowOptions {
   label?: string;
   /** Ties the label to a control by id; without it the label is plain text (e.g. for a group of buttons). */
   labelFor?: string;
+  /** The label's own id, for a group of buttons that names itself by it. */
+  labelId?: string;
   description?: SettingsContent;
+  /** The control goes under the label instead of at its right: for wide controls such as a path or a list. */
+  stacked?: boolean;
+  /** Nodes beside the label, e.g. a Reset button. */
+  head?: ReadonlyArray<Node | null>;
+  /** Nodes under the description, e.g. a status line. */
+  after?: ReadonlyArray<Node | null>;
 }
 
 function labelNode(options: SettingRowOptions): HTMLElement | null {
   if (options.label === undefined) { return null; }
   return options.labelFor
-    ? renderElement("label", { class: "setting-label", for: options.labelFor, text: options.label })
-    : renderElement("span", { class: "setting-label", text: options.label });
+    ? renderElement("label", { class: "setting-label", for: options.labelFor, id: options.labelId, text: options.label })
+    : renderElement("span", { class: "setting-label", id: options.labelId, text: options.label });
 }
 
-/** Labelled rows read label, description, control; a row without a label (a checkbox carries its own) reads control, description. */
+/** One row of settings: label and description at the left, the control at the right (or under them when stacked). */
 export function renderSettingRow(options: SettingRowOptions, control: Node): HTMLElement {
   const label = labelNode(options);
+  const head = label || options.head?.length ? renderElement("div", { class: "setting-head" }, label, ...(options.head ?? [])) : null;
   const description = options.description === undefined
     ? null
     : renderElement("div", { class: "setting-desc" }, ...renderContentNodes(options.description));
-  return renderElement("div", { class: "setting" }, label, ...(label ? [description, control] : [control, description]));
+  return renderElement("div", { class: `setting ${options.stacked ? "setting-stacked" : "setting-inline"}` },
+    renderElement("div", { class: "setting-text" }, head, description, ...(options.after ?? [])),
+    renderElement("div", { class: "setting-control" }, control),
+  );
+}
+
+/** A switch: a checkbox with the switch role, acting on click (a click already carries the new value, and a detached control fires no change event). */
+export function renderSwitch(id: string, onClick: (checked: boolean) => void): HTMLInputElement {
+  const control = renderElement("input", { id, type: "checkbox", role: "switch", class: "ls-switch" });
+  control.addEventListener("click", () => { onClick(control.checked); });
+  return control;
 }
 
 /** Dims a setting that has no effect while another one is off. */

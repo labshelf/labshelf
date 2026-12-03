@@ -1,5 +1,5 @@
 // Mounts the Settings view: a side column with the title, the search box and the categories, and the shown category's cards; a search shows the matches of every category at once.
-import { renderElement, renderIcon } from "../../ui/dom/index.js";
+import { renderElement, renderIcon, renderSettingsSection } from "../../ui/dom/index.js";
 import { SETTINGS_CATEGORIES, SETTINGS_ITEMS, type SettingsCategory, type SettingsCategoryId } from "../catalog.js";
 import type { SettingsTabPort, SettingsTabState } from "../settingsTab.js";
 import { isProvided, renderRow, type RowView, type SettingsPanelMount } from "./settingsRows.js";
@@ -31,9 +31,10 @@ function renderGroups(rows: RowView[]): HTMLElement[] {
   const groups = new Map<string, RowView[]>();
   for (const row of rows) groups.set(row.item.group, [...(groups.get(row.item.group) ?? []), row]);
   return [...groups.entries()].map(([title, members]) => {
-    if (members.every((row) => row.item.type === "panel")) return renderElement("div", { class: "st-bare", "data-group": title }, ...members.map((row) => row.element));
-    return renderElement("section", { class: "st-group", "data-group": title, "aria-label": title },
-      renderElement("h3", { class: "st-group-title", text: title }), renderElement("div", { class: "st-rows" }, ...members.map((row) => row.element)));
+    if (members.every((row) => row.item.type === "panel")) return renderElement("div", { class: "setting-panels", "data-group": title }, ...members.map((row) => row.element));
+    const section = renderSettingsSection({ title }, ...members.map((row) => row.element));
+    section.dataset["group"] = title;
+    return section;
   });
 }
 
@@ -76,7 +77,7 @@ function onNavKey(nav: HTMLElement, event: KeyboardEvent): void {
 
 function renderSearch(): { element: HTMLElement; input: HTMLInputElement } {
   const input = renderElement("input", {
-    class: "st-search-input", type: "search", placeholder: "Search settings", "aria-label": "Search settings", spellcheck: "false", autocomplete: "off",
+    class: "ls-input st-search-input", type: "search", placeholder: "Search settings", "aria-label": "Search settings", spellcheck: "false", autocomplete: "off",
   });
   return { element: renderElement("div", { class: "st-search" }, renderElement("span", { class: "st-search-icon", html: renderIcon("search") }), input), input };
 }

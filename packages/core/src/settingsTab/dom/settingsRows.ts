@@ -1,5 +1,5 @@
 // The rows of the Settings view: a setting (label, description, control, Reset), an action (a button with its note) and a panel a host mounts.
-import { renderElement, renderIcon } from "../../ui/dom/index.js";
+import { renderElement, renderIcon, renderSettingRow } from "../../ui/dom/index.js";
 import { findSettingsItem, SETTINGS_CATEGORIES, type SettingsActionItem, type SettingsFieldItem, type SettingsItem, type SettingsPanelItem } from "../catalog.js";
 import type { SettingsTabPort, SettingsTabState } from "../settingsTab.js";
 import { renderControl } from "./settingsControls.js";
@@ -37,9 +37,16 @@ function isEnabled(dependsOn: string | undefined, state: SettingsTabState): bool
 function renderOffHint(dependsOn: string | undefined): HTMLElement | null {
   if (!dependsOn) return null;
   const parent = findSettingsItem(dependsOn);
-  const hint = renderElement("div", { class: "st-off-hint", text: `Turn on “${parent?.label ?? dependsOn}” to change this.` });
+  const hint = renderElement("div", { class: "setting-off-hint", text: `Turn on “${parent?.label ?? dependsOn}” to change this.` });
   hint.hidden = true;
   return hint;
+}
+
+/** Marks a row for the search and the view: its id, and an indent when it depends on another switch. */
+function markRow(element: HTMLElement, item: SettingsFieldItem | SettingsActionItem): HTMLElement {
+  element.dataset["setting"] = item.id;
+  if (item.dependsOn) element.classList.add("setting-child");
+  return element;
 }
 
 function renderFieldRow(port: SettingsTabPort, item: SettingsFieldItem): RowView {
@@ -47,20 +54,12 @@ function renderFieldRow(port: SettingsTabPort, item: SettingsFieldItem): RowView
   const labelId = `${id}-label`;
   const control = renderControl({ port, item, id, labelId });
   const groupLike = item.kind === "segmented" || item.kind === "multi" || (item.kind === "path" && item.readOnly);
-  const label = groupLike
-    ? renderElement("span", { id: labelId, class: "st-label", text: item.label })
-    : renderElement("label", { id: labelId, class: "st-label", for: id, text: item.label });
-  const reset = renderElement("button", { class: "ls-icon-btn st-reset", type: "button", "aria-label": `Reset ${item.label} to default`, title: "Reset to default", html: renderIcon("undo-2") });
+  const reset = renderElement("button", { class: "ls-icon-btn setting-reset", type: "button", "aria-label": `Reset ${item.label} to default`, title: "Reset to default", html: renderIcon("undo-2") });
   reset.addEventListener("click", () => { void port.set(item.id, undefined); });
   const offHint = renderOffHint(item.dependsOn);
-  const text = renderElement("div", { class: "st-row-text" },
-    renderElement("div", { class: "st-row-head" }, label, reset),
-    renderElement("div", { class: "st-desc" }, ...describe(item.description)),
-    offHint,
-  );
-  const element = renderElement("div", {
-    class: `st-row${control.stacked ? " st-row-stacked" : ""}${item.dependsOn ? " st-row-child" : ""}`, "data-setting": item.id,
-  }, text, renderElement("div", { class: "st-row-control" }, control.element));
+  const element = markRow(renderSettingRow({
+    label: item.label, labelId, ...(groupLike ? {} : { labelFor: id }), description: describe(item.description), stacked: control.stacked, head: [reset], after: [offHint],
+  }, control.element), item);
   const resettable = item.kind !== "secret" && !item.readOnly;
   return {
     element, item, searchText: searchTextOf(item),
@@ -92,14 +91,7 @@ function renderActionRow(port: SettingsTabPort, item: SettingsActionItem): RowVi
   });
   const note = renderStatusLine();
   const offHint = renderOffHint(item.dependsOn);
-  const element = renderElement("div", { class: `st-row${item.dependsOn ? " st-row-child" : ""}`, "data-setting": item.id },
-    renderElement("div", { class: "st-row-text" },
-      renderElement("div", { class: "st-row-head" }, renderElement("span", { class: "st-label", text: item.label })),
-      renderElement("div", { class: "st-desc" }, ...describe(item.description)),
-      note.element, offHint,
-    ),
-    renderElement("div", { class: "st-row-control" }, button),
-  );
+  const element = markRow(renderSettingRow({ label: item.label, description: describe(item.description), after: [note.element, offHint] }, button), item);
   return {
     element, item, searchText: searchTextOf(item),
     show(state) {
@@ -114,7 +106,7 @@ function renderActionRow(port: SettingsTabPort, item: SettingsActionItem): RowVi
 }
 
 function renderPanelRow(item: SettingsPanelItem, mount: SettingsPanelMount): RowView {
-  const element = renderElement("div", { class: "st-panel", "data-setting": item.id });
+  const element = renderElement("div", { class: "setting-panel", "data-setting": item.id });
   const mounted = mount(element);
   return { element, item, searchText: searchTextOf(item), show() {}, dispose: () => { mounted?.dispose(); } };
 }
