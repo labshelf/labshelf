@@ -26,14 +26,14 @@ function layoutKey(state: SettingsTabState, panels: Readonly<Record<string, Sett
   return SETTINGS_ITEMS.filter((item) => isProvided(item, state, panels)).map((item) => item.id).join("|");
 }
 
-/** The cards of a category, one per group; a group of panels only is left bare, since panels bring their own cards. */
+/** The groups of a category, each a heading over its rows; a group of panels only is left bare, since panels bring their own headings. */
 function renderGroups(rows: RowView[]): HTMLElement[] {
   const groups = new Map<string, RowView[]>();
   for (const row of rows) groups.set(row.item.group, [...(groups.get(row.item.group) ?? []), row]);
   return [...groups.entries()].map(([title, members]) => {
     if (members.every((row) => row.item.type === "panel")) return renderElement("div", { class: "st-bare", "data-group": title }, ...members.map((row) => row.element));
-    return renderElement("section", { class: "st-card", "data-group": title, "aria-label": title },
-      renderElement("h3", { class: "st-card-title", text: title }), ...members.map((row) => row.element));
+    return renderElement("section", { class: "st-group", "data-group": title, "aria-label": title },
+      renderElement("h3", { class: "st-group-title", text: title }), renderElement("div", { class: "st-rows" }, ...members.map((row) => row.element)));
   });
 }
 

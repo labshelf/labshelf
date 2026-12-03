@@ -1,6 +1,6 @@
 /*
- * The Settings view: a side column (brand, title, search, categories) beside the shown category, whose settings sit in cards of
- * rows: label and description at the left, the control at the right, or under them for wide controls. Requires tokens.css,
+ * The Settings view: a side column (brand, title, search, categories) beside the shown category, whose settings read as one
+ * list under plain group headings: label and description at the left, the control at the right, or under them for wide controls. Requires tokens.css,
  * base.css and settings.css (the Account cards use its section and row styles).
  */
 .settings-app {
@@ -41,41 +41,42 @@
 .is-searching .st-tab { color: var(--ls-desc); }
 
 /* ── Main column ─────────────────────────────────────────────────── */
-.st-main { min-height: 0; overflow-y: auto; padding: var(--ls-space-8) var(--ls-space-9) calc(var(--ls-space-9) * 2); }
-.st-content, .st-empty { max-width: 760px; margin: 0 auto; }
+.st-main { min-height: 0; overflow-y: auto; padding: var(--ls-space-9) var(--ls-space-9) calc(var(--ls-space-9) * 2); }
+.st-content, .st-empty { max-width: 720px; margin: 0 auto; }
 .st-empty { padding: var(--ls-space-9) 0; color: var(--ls-desc); text-align: center; }
-.st-category + .st-category { margin-top: var(--ls-space-9); }
-.st-category-head { margin-bottom: var(--ls-space-7); }
-.st-category-head h2 { margin: 0; font: 600 var(--ls-text-2xl) / 1.25 var(--ls-font); }
-.st-category-desc { margin: var(--ls-space-2) 0 0; color: var(--ls-desc); font-size: var(--ls-text-md); }
-.is-searching .st-category-head { margin-bottom: var(--ls-space-5); }
-.is-searching .st-category-head h2 { font-size: var(--ls-text-lg); }
+.st-category + .st-category { margin-top: calc(var(--ls-space-9) * 1.5); }
+.st-category-head { margin-bottom: var(--ls-space-8); padding-bottom: var(--ls-space-6); border-bottom: 1px solid var(--ls-border-soft); }
+.st-category-head h2 { margin: 0; font: 600 var(--ls-text-3xl) / 1.2 var(--ls-serif); letter-spacing: -.01em; }
+.st-category-desc { margin: var(--ls-space-3) 0 0; color: var(--ls-desc); font-size: var(--ls-text-md); }
+.is-searching .st-category-head { margin-bottom: var(--ls-space-5); padding-bottom: var(--ls-space-4); }
+.is-searching .st-category-head h2 { font-size: var(--ls-text-xl); }
 .is-searching .st-category-desc { display: none; }
 
-/* Cards: a title over rows with soft rules between them. Panels bring their own cards (settings.css .settings-section). */
-.st-card, .st-bare .settings-section {
-  margin: 0 0 var(--ls-space-7); padding: var(--ls-space-6) var(--ls-space-7) var(--ls-space-3);
-  border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-lg); background: var(--ls-sidebar-bg);
-}
-.st-bare .settings-section { padding-bottom: var(--ls-space-7); }
-.st-bare .settings-section h2 { font-size: var(--ls-text-lg); }
-.st-card-title { margin: 0 0 var(--ls-space-2); color: var(--ls-desc); font: 600 var(--ls-text-sm) / 1.4 var(--ls-font); letter-spacing: .04em; text-transform: uppercase; }
+/* Groups: a plain heading over its rows, no frame; the space between groups does the grouping. */
+.st-group + .st-group, .st-group + .st-bare, .st-bare + .st-group, .st-bare + .st-bare { margin-top: var(--ls-space-9); }
+.st-group-title { margin: 0 0 var(--ls-space-2); color: var(--ls-fg); font: 600 var(--ls-text-lg) / 1.3 var(--ls-font); }
 
-/* ── Rows ────────────────────────────────────────────────────────── */
-.st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: var(--ls-space-8); padding: var(--ls-space-5) 0; }
-.st-row + .st-row { border-top: 1px solid var(--ls-border-soft); }
-.st-row-stacked { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-4); }
-.st-row-child { margin-left: var(--ls-space-8); padding-left: var(--ls-space-6); border-left: 2px solid var(--ls-border-soft); }
-.st-row + .st-row-child { border-top: 0; padding-top: 0; }
+/* Panels bring their own sections (settings.css); inside Settings they lose their frame and read like the groups. */
+.st-bare .settings-section { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.st-bare .settings-section + .settings-section { margin-top: var(--ls-space-9); }
+.st-bare .settings-section h2 { margin: 0 0 var(--ls-space-2); font: 600 var(--ls-text-lg) / 1.3 var(--ls-font); }
+.st-bare .settings-section > .settings-desc { margin-bottom: var(--ls-space-5); }
+
+/* ── Rows: label and description at the left, the control at the right, a hairline between rows ── */
+.st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ls-space-9); padding: var(--ls-space-6) 0; }
+.st-rows > .st-row + .st-row { border-top: 1px solid var(--ls-border-soft); }
+.st-row-stacked { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-4); align-items: start; }
+.st-rows > .st-row-child { padding: 0 0 var(--ls-space-6) var(--ls-space-8); border-top: 0 !important; }
 .st-row-head { display: flex; align-items: center; gap: var(--ls-space-2); min-height: 22px; }
-.st-label { font-weight: 600; }
+.st-label { font-weight: 500; }
 .st-desc { margin-top: 2px; color: var(--ls-desc); font-size: var(--ls-text-md); line-height: 1.5; overflow-wrap: anywhere; }
-.st-row-control { display: flex; align-items: center; justify-content: flex-end; min-height: 22px; }
+.st-row-control { display: flex; align-items: center; justify-content: flex-end; }
 .st-row-stacked .st-row-control { justify-content: flex-start; }
-.st-row-stacked .st-row-control > * { flex: 1 1 auto; max-width: 560px; }
-.st-row.is-off .st-row-head, .st-row.is-off .st-desc, .st-row.is-off .st-row-control { opacity: .5; }
-.st-off-hint { margin-top: var(--ls-space-2); color: var(--ls-desc); font-size: var(--ls-text-sm); font-style: italic; }
-.st-reset { width: 22px; height: 22px; padding: 0; opacity: .7; }
+.st-row-stacked .st-row-control > * { flex: 1 1 auto; }
+.st-row.is-off .st-row-head, .st-row.is-off .st-desc, .st-row.is-off .st-row-control { opacity: .45; }
+.st-off-hint { margin-top: var(--ls-space-2); color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.st-reset { width: 22px; height: 22px; padding: 0; opacity: .55; }
+.st-reset:hover, .st-reset:focus-visible { opacity: 1; }
 .st-reset svg { width: 14px; height: 14px; }
 
 /* ── Controls ────────────────────────────────────────────────────── */
@@ -148,5 +149,5 @@
   .st-row:not(.st-row-stacked) { grid-template-columns: minmax(0, 1fr); row-gap: var(--ls-space-3); }
   .st-row-control, .st-pick { justify-content: flex-start; align-items: flex-start; }
   .st-option-note { text-align: left; }
-  .st-row-child { margin-left: var(--ls-space-4); }
+  .st-rows > .st-row-child { padding-left: var(--ls-space-6); }
 }
