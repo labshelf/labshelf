@@ -5,7 +5,7 @@
  */
 import * as vscode from 'vscode';
 import { createNonce, isUnderDir } from '@labshelf/core';
-import type { Annotation, BacklinkMap, CiteKeyRenameIo, ILogger, LibrarySnapshot, LibraryUiHost, NoteFileIo, NoteLinkIndex, PaperFilesState, PaperNotesStore, PaperRecord, PaperService, PathOps, RunCellPort, SimilarPaper, SpaceStore, SpacesHostPort, TextLayerJobView } from '@labshelf/core';
+import type { Annotation, BacklinkMap, CiteKeyRenameIo, HostToUi, ILogger, LibrarySnapshot, LibraryUiHost, NoteFileIo, NoteLinkIndex, PaperFilesState, PaperNotesStore, PaperRecord, PaperService, PathOps, RunCellPort, SimilarPaper, SpaceStore, SpacesHostPort, TextLayerJobView } from '@labshelf/core';
 import type { LibraryEvents } from '../library/index.js';
 import { sharingWebviews } from '../share/index.js';
 import { createTabIcon, hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from '../ui/index.js';
@@ -173,6 +173,11 @@ export class ListWebviewPanel {
   /** Brings the panel forward and searches for papers with this tag. */
   public static async showTag(deps: ListPanelDeps, tag: string): Promise<void> {
     await ListWebviewPanel._revealOrOpen(deps)?._feed.queue.post({ type: 'searchTag', tag });
+  }
+
+  /** Reveals or opens the panel, without changing its folder, and posts the message to the UI once it is ready. */
+  public static async postMessage(deps: ListPanelDeps, message: HostToUi): Promise<void> {
+    await ListWebviewPanel._revealOrOpen(deps)?._feed.queue.post(message);
   }
 
   // Brings the panel forward on whatever folder it shows; createOrShow would navigate it.

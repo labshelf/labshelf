@@ -1,0 +1,39 @@
+schema: brief/v1
+area: library import and export (Zotero/Mendeley/Paperpile/EndNote/BibTeX/RIS/CSL-JSON/PDF folders in; papers/PDFs/notes/highlights/tags out)
+question: "what does LabShelf support today for moving a library in and out, across core, vscode, browser and terminal"
+sha: 1762bf1b5
+reuse:
+  - {symbol: parseBibEntries, path: packages/core/src/writing/citations/bibliography.ts, lines: "35-60", why: "the only BibTeX parser: tolerant, skips @comment/@preamble/@string, returns {type,key,fields(lowercase map),start,end}. No @string expansion, no LaTeX-accent decoding, no `file`/`keywords`/`groups` handling. Reusable base for Zotero/Better BibTeX/Paperpile .bib import"}
+  - {symbol: planBibImport, path: packages/core/src/writing/citations/bibliographyImport.ts, lines: "52-82", why: "dedup: an entry is 'held' if a library paper has the same DOI or arXiv id (findInLibrary) or same cite key (case-insensitive), or repeats an earlier entry of the file. No title/author/year fuzzy match"}
+  - {symbol: createPaperFromBibEntry / deriveBibPaperInput, path: packages/core/src/writing/citations/bibliographyImport.ts, lines: "24-57", why: "creates a PDF-less paper (createPaper) from title, author, year, journal/venue (card.venue), publisher, url, volume, number->issue, pages, doi, citekey=entry.key. Dropped: keywords/tags, abstract, file (PDF path), note, issn, language, isbn, entry type (always @article on re-export), collections/groups"}
+  - {symbol: createPaper, path: packages/core/src/library/mutations/paperImport.ts, lines: "80-100", why: "writes <targetDir>/<id>/ with optional paper.pdf, metadata.yaml, bib.bib and an empty notes.qmd. This is the single entry for any new importer (pass pdf bytes in `paper.pdf`)"}
+  - {symbol: importPaths / findPdfsToImport / importPdf / importPdfs, path: packages/core/src/library/mutations/paperImport.ts, lines: "129-217", why: "folder-of-PDFs import: findPdfsToImport (folderReads.ts:38-70) walks a folder recursively for PDFs, then each PDF is parsed (XMP/DOI/front page/registries) and dedup'd by DOI only (findByDoi). The imported paper lands flat in ONE target folder: source subfolder structure is NOT mirrored. Tags/status not imported. A PDF with no DOI is never deduped"}
+  - {symbol: importNetworkInput, path: packages/core/src/import/paper/networkImport.ts, lines: "268-300", why: "URL/DOI/arXiv/PMID/ISBN import with registry metadata and open-access PDF finder; useful for resolving a bib entry that has a DOI but no PDF"}
+  - {symbol: formatAnnotationsMarkdown, path: packages/core/src/reader/protocol/readerPrefs.ts, lines: "164-190", why: "only highlight/annotation export format: Markdown grouped by page"}
+  - {symbol: exportAnnotations, path: packages/core/src/reader/hostMessages.ts, lines: "80-90", why: "reader host port: copies the Markdown to the clipboard or saves a file; vscode registerPanelCommands.ts:182, browser packages/browser/src/libraryUi/host/handlers.ts:80"}
+  - {symbol: createBibtexEntry / BibtexService.writePaperArtifacts, path: packages/core/src/import/bibtex/bibtexEntry.ts, lines: "26-45,126-150", why: "EXPORT only. Emits @article for every paper, always keywords = {labshelf, imported} (user tags NOT written). Writes metadata.yaml + bib.bib per paper"}
+edit: []
+read:
+  - {path: packages/core/src/writing/citations/bibliographyImport.ts, lines: "1-110", why: "whole .bib import pipeline"}
+  - {path: packages/vscode/src/writing/citations/importBibliography.ts, lines: "1-90", why: "ONLY UI surface for .bib import: project command labshelf.writing.importBibliography; requires a writing project"}
+  - {path: packages/vscode/src/command/importCommands.ts, lines: "34-47", why: "labshelf.addPaper and labshelf.addPaperByIdentifier"}
+  - {path: packages/terminal/src/cli/libraryCommands.ts, lines: "161-162,212-247", why: "CLI add|import and bib -o; no .bib import in terminal"}
+  - {path: packages/terminal/src/libraryUi/libraryScreen/actions/paperExportActions.ts, lines: "11-67", why: "TUI yanks and B/:export BibTeX file"}
+  - {path: packages/core/src/libraryUi/dom/flows/paperFlows.ts, lines: "170-185", why: "shared library UI copy citation; add-PDF flows in pdfFlows.ts"}
+  - {path: packages/core/src/library/mutations/folderReads.ts, lines: "38-70", why: "recursive PDF discovery"}
+  - {path: packages/core/src/share/shareImport.ts, lines: "1-30", why: "share-link import into a fresh folder skipping held papers"}
+callers:
+  - {symbol: parseBibEntries, path: packages/vscode/src/writing/citations/importBibliography.ts, lines: "57-57"}
+  - {symbol: importPaths, path: packages/terminal/src/library/paperService.ts, lines: "207-209"}
+  - {symbol: importAny, path: packages/terminal/src/cli/libraryCommands.ts, lines: "212-219"}
+  - {symbol: importInputs, path: packages/terminal/src/libraryUi/libraryScreen/actions/createAndRename.ts, lines: "38-60"}
+  - {symbol: exportAnnotations, path: packages/browser/src/libraryUi/host/handlers.ts, lines: "80-100"}
+tests: []
+contracts: ["contracts/library-format#layout", "contracts/library-format#paper-identity", "contracts/library-format#metadatayaml", "contracts/library-format#generated-files"]
+commands: ["node scripts/docs/doc.mjs contracts/library-format"]
+risks:
+  - "IN: no Zotero/Mendeley/Paperpile/EndNote/RIS/CSL-JSON code anywhere."
+  - "BibTeX import ignores file, keywords, groups, abstract, notes; no @string expansion; LaTeX escapes kept verbatim (unverified); VS Code writing-project only."
+  - "PDF-folder import flattens subfolders; dedup by DOI only; embedded PDF annotations not read."
+  - "OUT: no RIS/CSL-JSON/CSV, no whole-library bundle, no notes/PDF copy-out, no annotation embedding into PDFs, tags not exported."
+  - "PORTABILITY: papers/<folder>/<id>/ holds paper.pdf, metadata.yaml, bib.bib, notes.qmd; highlights in .research/papers/<id>/data.json; browser-without-folder library in IndexedDB has no way out."

@@ -23,6 +23,10 @@ Library:
   status <id…> <unread|reading|done>
   tag <id…> +tag -tag              add / remove tags
   mv <id…> <collection>            move papers to a collection
+  import-library <path> [--from zotero|mendeley|paperpile|bibtex|ris|csl] [--dry-run]
+                                   import a Zotero, Mendeley or Paperpile library (a data folder, export folder, .zip or file); --dry-run only shows what would happen
+  export-library -o <file.zip> [--folder <path>] [--no-embed]
+                                   write the library (or a folder) as a zip other tools import; --no-embed leaves highlights out of the PDF copies
 
 Writing:
   install [project-dir]            import the papers a writing project lists in labshelf.yaml and the library lacks

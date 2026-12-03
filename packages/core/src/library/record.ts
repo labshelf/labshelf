@@ -49,7 +49,10 @@ export function createPaperRecord(meta: Record<string, unknown>, location: Paper
     status: isReadingStatus(status) ? status : "unread",
     hasPdf: location.hasPdf,
   };
+  if (isBibtexEntryType(meta["type"])) { record.type = meta["type"]; }
   if (authors.length) { record.authors = authors; }
+  const editors = stringList(meta["editors"]);
+  if (editors.length) { record.editors = editors; }
   if (typeof meta["year"] === "number") { record.year = meta["year"]; }
   for (const key of BIBLIOGRAPHIC_STRING_FIELDS) {
     const value = meta[key];
@@ -65,6 +68,16 @@ export function createPaperRecord(meta: Record<string, unknown>, location: Paper
   if (isIsoTimestamp(meta["statusChangedAt"])) { record.statusChangedAt = meta["statusChangedAt"]; }
   if (isIsoTimestamp(meta["trashedAt"])) { record.trashedAt = meta["trashedAt"]; }
   return record;
+}
+
+// The BibTeX entry types a record keeps; any other `type` in metadata.yaml is ignored.
+const BIBTEX_ENTRY_TYPES: ReadonlySet<string> = new Set([
+  "article", "book", "booklet", "inbook", "incollection", "inproceedings", "manual", "mastersthesis", "misc", "phdthesis",
+  "proceedings", "techreport", "unpublished",
+]);
+
+function isBibtexEntryType(value: unknown): value is string {
+  return typeof value === "string" && BIBTEX_ENTRY_TYPES.has(value);
 }
 
 function isIsoTimestamp(value: unknown): value is string {

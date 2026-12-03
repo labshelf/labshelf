@@ -46,8 +46,9 @@ The source of truth for a paper; every paper list is rebuilt from it. Each key b
 - `trashedAt` (ISO timestamp) belongs to the Trash actions: Move to Trash sets it, Restore removes it, and Delete Forever deletes the folder. Absent means not trashed; it syncs like every metadata key.
 - `files` (name to description) belongs to the action that describes files, which also drops names missing on disk.
 - `hasPdf` is derived on each device and never written.
+- `type` (the BibTeX entry type, lower case: article, book, booklet, inbook, incollection, inproceedings, manual, mastersthesis, misc, phdthesis, proceedings, techreport or unpublished; absent means article and any other value is ignored), `isbn` and `editors` (a list of display names) belong to the metadata refresh and the import, like `journal` and `authors`. `type` is not written for an article.
 
-`metadata.yaml` and `bib.bib` are written together.
+`metadata.yaml` and `bib.bib` are written together. `bib.bib` uses the paper's `type` and that type's venue field for `journal`: `journal` for article and misc, `booktitle` for inproceedings, incollection and inbook, `school` for phdthesis and mastersthesis, `institution` for techreport, and none for the other types, whose `publisher` carries it. The summary goes to `abstract`. `keywords` lists the paper's keywords then its tags, without repeats ignoring case, and is left out when there are none.
 
 ## labshelf.yaml
 
@@ -78,7 +79,7 @@ libraryFolders: [ml/optimization]
 
 LabShelf owns these in a project. The first line says so, and edits are overwritten.
 
-- `labshelf.bib`: one entry per cited key that matches a library paper, plus one per library paper the user listed in `papers` and one per paper of the project's `libraryFolders`, whether cited or not, without `file`. A Typst main that already calls `#bibliography` is left alone. In a shared project see [collaboration.md](collaboration.md#bibliography).
+- `labshelf.bib`: one entry per cited key that matches a library paper, plus one per library paper the user listed in `papers` and one per paper of the project's `libraryFolders`, whether cited or not, without `file`. Each entry follows the `bib.bib` rule of [metadata.yaml](#metadatayaml): the paper's type, its venue field and `keywords` from its keywords then its tags. A Typst main that already calls `#bibliography` is left alone. In a shared project see [collaboration.md](collaboration.md#bibliography).
 - `labshelf-values.tex`: LaTeX projects with `values:`. Defines `\lsvalue{<file>.<path>}` for each JSON leaf. The main file gets `\input{labshelf-values}` once. It also defines `\lsvalue{<source>.<path>.<key>}` for every leaf of a `values` link's copy ([linked outputs](#values)), so a project with linked values gets the file without `values:`.
 
 ## Project folder: `.labshelf/`

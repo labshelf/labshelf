@@ -40,3 +40,4 @@ export * from "./projectChat/index.js";
 export * from "./qmd/index.js";
 export * from "./decks/index.js";
 export * from "./qr/index.js";
+export * from "./migration/index.js";

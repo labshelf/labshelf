@@ -2,7 +2,7 @@
 // annotation export and the reader's own contributed keybindings.
 import * as vscode from "vscode";
 
-import { PaperFileService, exportAnnotations, findSimilarPapers, type AiService, type EquationPort, type ILogger, type LibraryUiHost, type PaperObjectsPort, type ReaderCommandId, type RunCellPort } from "@labshelf/core";
+import { PaperFileService, exportAnnotations, findSimilarPapers, type AiService, type EquationPort, type HostToUi, type ILogger, type LibraryUiHost, type PaperObjectsPort, type ReaderCommandId, type RunCellPort } from "@labshelf/core";
 import { PdfReaderPanel, ReaderPanel, createVsCodeExportPorts, createVsCodeNoteFileIo, type ReaderCite } from "../reader/index.js";
 import {
   ListWebviewPanel,
@@ -107,6 +107,11 @@ function registerOpenListTabCommand(deps: PanelCommandsDeps): void {
     vscode.commands.registerCommand("labshelf.revealPaper", async (paperId: string) => {
       const services = await requireServices();
       if (services) { await ListWebviewPanel.revealPaper(listPanelDeps(deps, services), paperId); }
+    }),
+    // Run by commands that answer in the library view (the library import's preview), so it has no package.json contribution.
+    vscode.commands.registerCommand("labshelf.postToListTab", async (message: HostToUi) => {
+      const services = await requireServices();
+      if (services) { await ListWebviewPanel.postMessage(listPanelDeps(deps, services), message); }
     }),
     vscode.commands.registerCommand("labshelf.searchListTag", async (tag: string) => {
       const services = await requireServices();

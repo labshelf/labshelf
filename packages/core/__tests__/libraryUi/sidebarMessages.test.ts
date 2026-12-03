@@ -14,6 +14,7 @@ describe('parseSidebarMessage', () => {
     [{ type: 'addFiles', path: 'papers' }],
     [{ type: 'renameFolder', path: 'papers/ml' }],
     [{ type: 'removeFolder', path: 'papers/ml' }],
+    [{ type: 'exportFolder', path: 'papers/ml' }],
     [{ type: 'import', path: 'papers/ml', uris: 'file:///a.pdf\nfile:///b.pdf' }],
     [{ type: 'moveFolder', path: 'papers/ml', target: 'papers/vision' }],
     [{ type: 'moveFolder', path: 'papers/ml', target: 'papers' }],

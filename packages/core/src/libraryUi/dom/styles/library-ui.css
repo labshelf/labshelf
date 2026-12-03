@@ -15,6 +15,20 @@
 :is(.ls-library, .ls-details) .mono { font-family: var(--ls-mono); font-size: var(--ls-text-sm); }
 :is(.ls-library, .ls-details) .muted-note { color: var(--ls-desc); font-style: italic; font-size: var(--ls-text-sm); line-height: 1.5; }
 
+/* ── Import preview (mounted on the body, on the cite-dialog shell) ── */
+.ls-import-preview .ls-import-body { display: flex; flex-direction: column; gap: var(--ls-space-3); padding: var(--ls-space-3); border: none; }
+.ls-import-preview .ls-import-body p, .ls-import-preview .ls-import-counts { margin: 0; }
+.ls-import-preview .ls-import-counts { padding-left: var(--ls-space-6); }
+.ls-import-preview .ls-import-note { color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.ls-import-preview .ls-import-items {
+  flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none;
+  border: 1px solid var(--ls-border); border-radius: var(--ls-radius-sm);
+}
+.ls-import-preview .ls-import-item { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--ls-space-3); padding: var(--ls-space-2) var(--ls-space-3); border-bottom: 1px solid var(--ls-border); }
+.ls-import-preview .ls-import-state { color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.ls-import-preview .ls-import-problem .ls-import-state { color: var(--ls-error); }
+.ls-import-preview .ls-import-folder { grid-column: 1 / -1; color: var(--ls-desc); font-size: var(--ls-text-sm); }
+
 /* ── Frame and sashes ───────────────────────────────────────────── */
 /* The page around .ls-library fills the window; the host's #root is the flex column that holds it. */
 html, body { height: 100%; overflow: hidden; }

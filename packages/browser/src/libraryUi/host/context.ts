@@ -7,9 +7,10 @@ import { askInputBox, pickQuickEntry } from "@labshelf/core/dom";
 import { bx, type LibraryChangedEvent } from "../../platform";
 import { createBrowserNoteFileIo, createLibraryFileSystem, createLibraryMutations, createPaperNotesPort, type LibraryMutations } from "../../storage";
 import {
-  addTabPaper, createFolder, createLibraryUiHost, createPaperFileHandlers, createPdfHandlers, exportAnnotations, offerOpenTabs, removeFolder,
+  addTabPaper, createFolder, createLibraryUiHost, createMigrationDeps, createPaperFileHandlers, createPdfHandlers, exportAnnotations, offerOpenTabs, removeFolder,
   renameFolder, setReadingStatus, writeClipboard, type PaperFileHandlers, type PdfHandlers,
 } from "./handlers";
+import { createBrowserMigration, type BrowserMigration } from "./migration";
 import { createBrowserShareHost, type ShareLinkRelay } from "./browserShareHost";
 import { createUsedIn, openNote, type UsedIn, type UsedInSource } from "./usedIn";
 import { createLibrarySnapshots, createSidecarReads, watchLibraryChanges, type LibrarySnapshots, type SidecarReads } from "./snapshots";
@@ -102,9 +103,10 @@ interface Handlers {
   ui: LibraryUiHost;
   pdf: PdfHandlers;
   files: PaperFileHandlers;
+  migration: BrowserMigration;
 }
 
-function dispatch(ctx: HostContext, { ui, pdf, files }: Handlers, loaded: () => Promise<void>, m: UiToHost, options: LibraryHostOptions, repeat: boolean): void {
+function dispatch(ctx: HostContext, { ui, pdf, files, migration }: Handlers, loaded: () => Promise<void>, m: UiToHost, options: LibraryHostOptions, repeat: boolean): void {
   switch (m.type) {
     case "ready": run(ctx, () => onReady(ctx, loaded, options.initialPaper, repeat)); return;
     case "navigate": ctx.folder = m.folder; return;
@@ -148,6 +150,10 @@ function dispatch(ctx: HostContext, { ui, pdf, files }: Handlers, loaded: () => 
     case "project.openSource": options.usedIn?.openProjectFile(m.project, m.file, m.line); return;
     case "note.open": openNoteRef(options, m.ref); return;
     case "space.open": void options.spaces?.port?.openSpace(m.id, "papers"); return;
+    case "importLibrary": run(ctx, () => migration.importLibrary()); return;
+    case "importLibraryConfirm": migration.confirm(m.requestId, m.confirmed); return;
+    case "exportLibrary": run(ctx, () => migration.exportLibrary(m.folder, m.embedHighlights)); return;
+    case "cancelLibraryTask": migration.cancel(m.requestId); return;
     case "clipboard.write": run(ctx, () => writeClipboard(ctx, m.text, m.label)); return;
     default:
       // The page declares none of the capabilities behind the other messages (text layer, similar content, reveal,
@@ -204,7 +210,7 @@ export function attachLibraryHost(
     if (!paper) return { type: "noteFile.reply", requestId: request.requestId, error: "That paper is not in the library." };
     return answerNoteFileRequest(noteFileIo, paper.path, request);
   };
-  const handlers: Handlers = { ui: { ...createLibraryUiHost(ctx), noteFiles }, pdf, files: createPaperFileHandlers(ctx, pdf.open) };
+  const handlers: Handlers = { ui: { ...createLibraryUiHost(ctx), noteFiles }, pdf, files: createPaperFileHandlers(ctx, pdf.open), migration: createBrowserMigration(createMigrationDeps(ctx)) };
   // The router asks for a paper path while the first load is still running; both wait on the same load.
   let firstLoad: Promise<void> | null = null;
   const loaded = (): Promise<void> => (firstLoad ??= ctx.snapshots.load());
