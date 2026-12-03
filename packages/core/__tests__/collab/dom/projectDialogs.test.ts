@@ -55,7 +55,7 @@ describe("share dialog", () => {
     void runShareProjectDialog(host, "p1");
     await flush();
     expect(linkField()).toBeNull();
-    clickButton("Turn on link sharing");
+    clickButton("Turn on");
     await flush();
     expect(host.shareProject).toHaveBeenCalledWith("p1", expect.any(AbortSignal));
     expect(linkField()?.value).toBe("labshelf://join#new");
@@ -65,7 +65,7 @@ describe("share dialog", () => {
     const host = fakeHost({ shareProject: jest.fn(async () => ({ kind: "noRelay" as const })) });
     void runShareProjectDialog(host, "p1");
     await flush();
-    clickButton("Turn on link sharing");
+    clickButton("Turn on");
     await flush();
     expect(document.body.textContent).toContain("Connect Cloudflare to share");
     expect(linkField()).toBeNull();
@@ -76,9 +76,9 @@ describe("share dialog", () => {
     const host = fakeHost({ shareProject: jest.fn((_id, s) => new Promise(() => { signal = s; })) });
     const done = runShareProjectDialog(host, "p1");
     await flush();
-    clickButton("Turn on link sharing");
+    clickButton("Turn on");
     await flush();
-    clickButton("Close");
+    clickButton("Done");
     await done;
     expect(signal.aborted).toBe(true);
   });

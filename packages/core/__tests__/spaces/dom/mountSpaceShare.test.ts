@@ -41,7 +41,7 @@ describe('Space header share control', () => {
     const c = mountPage(snapshot({ canShare: true, share: { shared: false, connected: false } }));
     button(c.root, 'Share')!.click();
     expect(c.sent.filter(m => m.type === 'shareSpace')).toEqual([]);
-    button(document.body, 'Turn on link sharing')!.click();
+    button(document.body, 'Turn on')!.click();
     const request = c.sent.find((m): m is Extract<SpacesToHost, { type: 'shareSpace' }> => m.type === 'shareSpace')!;
     expect(request.id).toBe('s');
     c.receive({ type: 'spaceShareResult', requestId: request.requestId, result: { kind: 'shared', invite: 'labshelf://join#s' } });
@@ -53,9 +53,9 @@ describe('Space header share control', () => {
   it('cancels the host share when the dialog closes while it runs', async () => {
     const c = mountPage(snapshot({ canShare: true, share: { shared: false, connected: false } }));
     button(c.root, 'Share')!.click();
-    button(document.body, 'Turn on link sharing')!.click();
+    button(document.body, 'Turn on')!.click();
     const request = c.sent.find((m): m is Extract<SpacesToHost, { type: 'shareSpace' }> => m.type === 'shareSpace')!;
-    button(document.body, 'Close')!.click();
+    button(document.body, 'Done')!.click();
     await flush();
     expect(c.sent).toContainEqual({ type: 'cancelShareSpace', requestId: request.requestId });
     c.dispose();
