@@ -105,12 +105,24 @@ export function createCellRuns(): CellRuns {
   };
 }
 
+/** How often the output is placed again on a body that changed while it was being placed, before the last placement is written anyway. */
+const STORE_ATTEMPTS = 5;
+
+// Placing the output awaits, so a host update can change the body meanwhile: the output is placed again on the body read after the await, never written over the newer one.
 async function storeResult(target: CellRunTarget, label: string, result: CellResult, params: CellRequest["params"]): Promise<void> {
-  const body = await target.read();
-  if (body === undefined) { return; }
-  const next = await writeCellOutput(body, label, result, { ran: new Date().toISOString(), ...(params ? { params } : {}) });
-  if (next !== body) { await target.write(next); }
-  await target.push();
+  const meta = { ran: new Date().toISOString(), ...(params ? { params } : {}) };
+  let body = await target.read();
+  for (let attempt = 1; body !== undefined; attempt++) {
+    const next = await writeCellOutput(body, label, result, meta);
+    const now = await target.read();
+    if (now === undefined) { return; }
+    if (now === body || attempt >= STORE_ATTEMPTS) {
+      if (next !== body) { await target.write(next); }
+      break;
+    }
+    body = now;
+  }
+  if (body !== undefined) { await target.push(); }
 }
 
 export type MathOp = "eval" | "numeric" | "solve" | "check";

@@ -3,7 +3,7 @@
 import * as Y from "yjs";
 import { mountNoteFile, type NoteFileOptions } from "../../../src/qmd/dom/mountNoteFile";
 import { listQmdItems } from "../../../src/qmd/qmdDocItems";
-import { readQmdDoc, setQmdDocText } from "../../../src/qmd/sharedQmdDoc";
+import { readQmdDoc, readQmdDocText, setQmdDocText } from "../../../src/qmd/sharedQmdDoc";
 
 // jsdom cannot build an EditorView with ySyncPlugin, so the item editors are fakes that record what they were given.
 interface FakeMount { root: HTMLElement; options: Record<string, any>; handle: Record<string, jest.Mock>; destroyed: boolean }
@@ -40,7 +40,7 @@ const A = "n-AAA";
 const B = "n-BBB";
 const C = "n-CCC";
 const item = (id: string, body: string, attrs = ` author="Ana"`): string => `::: {#${id} .labshelf-item${attrs}}\n${body}\n:::\n`;
-const FILE = `Intro.\n\n${item(A, "First item", ` author="Ana" created="2026-03-04T10:00:00Z"`)}\n${item(B, "Second item")}`;
+const FILE = `${item(A, "First item", ` author="Ana" created="2026-03-04T10:00:00Z"`)}\n${item(B, "Second item")}`;
 
 const bodies = (doc: Y.Doc): Y.Map<Y.XmlFragment> => readQmdDoc(doc).get("bodies") as Y.Map<Y.XmlFragment>;
 const mountsOf = (): FakeMount[] => mockMounts.filter((mount) => !mount.destroyed);
@@ -129,7 +129,7 @@ describe("mountNoteFile with live", () => {
     const { host, doc, handle } = mount(`${FILE}\n${item(C, "Third item")}`);
     expect(mockMounts).toHaveLength(3);
     const kept = [handle.editors[0]!.handle, handle.editors[2]!.handle];
-    setQmdDocText(doc, `Intro.\n\n${item(A, "First item", ` author="Ana" created="2026-03-04T10:00:00Z"`)}\n${item(C, "Third item")}`, "edit");
+    setQmdDocText(doc, `${item(A, "First item", ` author="Ana" created="2026-03-04T10:00:00Z"`)}\n${item(C, "Third item")}`, "edit");
     expect(mockMounts).toHaveLength(3);
     expect(mockMounts.map((mount) => mount.destroyed)).toEqual([false, true, false]);
     expect(cardIds(host)).toEqual([A, C]);
@@ -225,5 +225,31 @@ describe("mountNoteFile with live", () => {
     setQmdDocText(doc, FILE, "peer");
     expect(cardIds(host)).toEqual([A, B]);
     expect(mockMounts.filter((mount) => mount.options["collab"]).map((mount) => mount.options["collab"].fragment)).toEqual([bodies(doc).get(A), bodies(doc).get(B)]);
+  });
+});
+
+// Contract qmd-items#items: the notes view shows each non-blank loose text in file order with the items, as editable text.
+describe("mountNoteFile with live, loose text", () => {
+  const WITH_INTRO = `Intro.\n\n${item(A, "First item")}`;
+
+  it("shows the loose text before an item in its own card, in doc order", () => {
+    const { host, handle } = mount(WITH_INTRO);
+    expect(handle.editors.map((editor) => editor.itemId)).toEqual(["loose-0", A]);
+    expect(host.querySelector<HTMLElement>('.qmd-note-file-item[data-loose-key="loose-0"]')).not.toBeNull();
+    expect(mockMounts[0]!.options["body"]).toBe("Intro.");
+  });
+
+  it("writes an edit of the loose text into the doc's loose segment, keeping the blank line after it", () => {
+    const { doc } = mount(WITH_INTRO);
+    mockMounts[0]!.options["onChange"]("Intro, edited.\n");
+    expect(readQmdDocText(doc)).toBe(`Intro, edited.\n\n${item(A, "First item")}`);
+    expect(mockMounts[0]!.handle["setBody"]).not.toHaveBeenCalled();
+  });
+
+  it("shows a loose text changed in the doc without mounting its editor again", () => {
+    const { doc } = mount(WITH_INTRO);
+    setQmdDocText(doc, `Intro from a peer.\n\n${item(A, "First item")}`, "remote");
+    expect(mockMounts).toHaveLength(2);
+    expect(mockMounts[0]!.handle["setBody"]).toHaveBeenCalledWith("Intro from a peer.");
   });
 });

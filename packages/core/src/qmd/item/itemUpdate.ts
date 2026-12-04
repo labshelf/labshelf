@@ -16,6 +16,7 @@ import {
   type ItemAnchor,
   type ItemFile,
   type ItemSegment,
+  type LooseText,
   type Segment,
 } from "./itemFile.js";
 
@@ -118,13 +119,35 @@ export function addItem(file: ItemFile, item: CreateItemInput): ItemFile {
   return checked({ segments: joinLoose(segments) }, item.id);
 }
 
-/** Throws when no item or more than one has the id, or the body is unsafe. */
+/** The key of the file's `n`-th loose text (0-based, counting blank ones), which the notes view saves it under. */
+const LOOSE_KEY = /^loose-(\d+)$/;
+
+/**
+ * Throws when no item or more than one has the id, or the body is unsafe. An id `loose-<n>` that no item has sets the file's `n`-th loose text instead:
+ * only its bytes change, it keeps whether it ended its last line, and it may not change how the rest of the file reads.
+ */
 export function setItemBody(file: ItemFile, id: string, body: string): ItemFile {
+  const loose = LOOSE_KEY.exec(id);
+  if (loose && !file.segments.some((segment) => segment.kind === "item" && segment.id === id)) return setLooseText(file, Number(loose[1]), id, body);
   const index = indexOfItem(file, id);
   const eol = extractLineEnding(serializeItemFile(file));
   const segments = [...file.segments];
   segments[index] = { ...(segments[index] as ItemSegment), body: prepareBody(id, body, eol) };
   return checked({ segments }, id);
+}
+
+function setLooseText(file: ItemFile, n: number, id: string, text: string): ItemFile {
+  const index = file.segments.flatMap((segment, at) => (segment.kind === "loose" ? [at] : []))[n];
+  if (index === undefined) { throw new Error(`Item ${id}: the file has no such loose text`); }
+  const eol = extractLineEnding(serializeItemFile(file));
+  const ended = /(?:\r\n|\n|\r)$/.test((file.segments[index] as LooseText).text);
+  let prepared = text.replace(/\r\n|\n|\r/g, eol);
+  // The next segment still starts a line, and a file without a final line break keeps it so.
+  if (ended && prepared !== "" && !prepared.endsWith(eol)) { prepared += eol; }
+  if (!ended) { prepared = prepared.replace(/(?:\r\n|\n|\r)$/, ""); }
+  const segments = [...file.segments];
+  segments[index] = { kind: "loose", text: prepared };
+  return checked({ segments: joinLoose(segments) }, id);
 }
 
 /** Removes the item and the empty line that separated it, never other loose text. Throws when the id is not unique. */
