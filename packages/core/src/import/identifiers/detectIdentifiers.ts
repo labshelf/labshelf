@@ -1,16 +1,13 @@
 // Finds DOI, arXiv, PubMed, PMC and ISBN identifiers in a PDF's metadata, link annotations and text.
 import { parseString } from "../../guards/index.js";
 import { ARXIV_ID_SOURCE } from "./arxiv.js";
-import { normalizeDoiCandidate } from "./doi.js";
+import { DOI_SOURCE, normalizeDoiCandidate } from "./doi.js";
 import { decodeUrlEscapes } from "../../url/index.js";
 import type { DetectedIdentifier, IdentifierType } from "./detectedIdentifier.js";
 
 // TRAP: returns ranked candidates, not one guess; OCR or damaged-font text holds near-misses only an online lookup can tell apart.
 
-// A whitelist, not a "not whitespace" scan: PDF text runs a DOI into the next
-// word, and the SICI form (`10.1002/(SICI)1097-4571(199806)49:8<693::AID-ASI4>3.0.CO;2-O`)
-// needs `<>:;()` to stay whole.
-const DOI_PATTERN = /10\.\d{4,9}\/[-._;()/:a-z0-9<>+]+/gi;
+const DOI_PATTERN = new RegExp(DOI_SOURCE, "gi");
 const ARXIV_PATTERN = new RegExp(String.raw`arxiv[.:\s/]*(?:org\/(?:abs|pdf)\/)?(${ARXIV_ID_SOURCE})(?:v\d+)?`, "gi");
 const PMID_PATTERN = /\bPMID[:\s]*(\d{7,8})\b/gi;
 const PMCID_PATTERN = /\b(PMC\d{6,8})\b/gi;

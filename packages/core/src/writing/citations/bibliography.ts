@@ -256,6 +256,16 @@ export interface GeneratedBibliography {
   resolved: string[];
   /** Cited keys no library paper has; they are left to the user's own .bib files. */
   missing: string[];
+  /** Written keys more than one library paper carries (absent when none): the paper written, and the ids left out. */
+  duplicateKeys?: DuplicateCiteKey[];
+}
+
+export interface DuplicateCiteKey {
+  key: string;
+  /** The id of the paper written under the key: the one whose id equals the key, else the smallest id. */
+  kept: string;
+  /** The other papers with that cite key, sorted. */
+  others: string[];
 }
 
 /** The same keys and papers always give the same bytes: entries in key order, no file paths, LF line ends. */
@@ -267,7 +277,12 @@ export function createBibliography(keys: readonly string[], papers: readonly Pap
   // BibTeX keys are case-sensitive, so `Smith2020` and `smith2020` are different citations.
   const entries = resolved.map((key) => createBibtexEntry(library.get(key)!, { includeFile: false }));
   const text = [BIBLIOGRAPHY_HEADER, ...entries].join("\n\n") + "\n";
-  return { text, resolved, missing };
+  const duplicateKeys = resolved.flatMap((key): DuplicateCiteKey[] => {
+    const kept = library.get(key)!.id;
+    const others = papers.filter((paper) => paper.citeKey === key && paper.id !== kept).map((paper) => paper.id).sort();
+    return others.length > 0 ? [{ key, kept, others }] : [];
+  });
+  return duplicateKeys.length > 0 ? { text, resolved, missing, duplicateKeys } : { text, resolved, missing };
 }
 
 // --- Main-file line ---
@@ -372,6 +387,10 @@ export async function updateProjectBibliography(
   const text = project.settings.shared === undefined ? generated.text : await mergedIntoShared(context, bibPath, current, generated.text);
   const written = needed && current !== text;
   if (written) { await fs.writeText(bibPath, text); }
+  // Logged with each write, not on every save.
+  for (const duplicate of written ? generated.duplicateKeys ?? [] : []) {
+    await logger.log("WARN", "citations", "several library papers share a cited key; labshelf.bib keeps the one that owns it", { folder: project.folder, ...duplicate });
+  }
   let mainLine: BibliographyUpdate["mainLine"] = "not-needed";
   // PLATFORM: Typst fails the build when #bibliography names a missing file, so the line follows the file.
   if (generated.resolved.length > 0 && project.settings.bibliography === undefined) {

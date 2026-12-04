@@ -8,6 +8,6 @@ export { importPaths, importPdfs, deriveMetadataFields, isLowConfidenceImport, w
 export { countImportOutcomes, createDoiFinder, importPdf, createPaper, isPdfBytes } from "./paperImport.js";
 export { findPdfsToImport, type PdfDiscovery } from "./folderReads.js";
 export type { ImportHooks, ImportProgress, ParsedImport, PaperRecordMetadata, ImportCounts } from "./paperImport.js";
-export type { ImportDeps, ImportOptions, ImportOutcome, PdfParse, CreatePaperInput } from "./paperImport.js";
+export type { ImportDeps, ImportOptions, PaperIdentityQuery, ImportOutcome, PdfParse, CreatePaperInput } from "./paperImport.js";
 export { PaperService, PaperFileService } from "./paperService.js";
 export type { PaperUpdateSink, PdfPresence } from "./paperService.js";

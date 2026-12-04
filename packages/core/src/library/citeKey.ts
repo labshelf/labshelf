@@ -1,6 +1,7 @@
 /** Generates "authorYearWord" cite keys and claims them without collisions (the key is the paper id and folder name). */
 // CONTRACT: documents/contracts/library-format.md#paper-identity
 
+import { deriveFamilyName } from "./record.js";
 import { normalizeText } from "./searchText.js";
 
 // Title words that make a poor cite-key suffix.
@@ -19,7 +20,9 @@ export function deriveCiteKeySlug(text: string): string {
 
 /** "authorYearWord" cite key (vaswani2017attention); a timestamp key when the metadata has nothing to build from. */
 export function createCiteKey(meta: CiteKeyMetadata, fallbackTitle: string): string {
-  const lastName = deriveCiteKeySlug(meta.authors?.[0]?.trim().split(/\s+/).pop() ?? "");
+  // The last word of the family name, so "Kowalski, Andres M." and "Andres M. Kowalski" give the same key.
+  const first = meta.authors?.[0]?.trim();
+  const lastName = deriveCiteKeySlug(first ? deriveFamilyName(first).split(/\s+/).pop() ?? "" : "");
   const year = meta.year ? String(meta.year) : "";
   const word = (meta.title ?? fallbackTitle)
     .split(/\s+/)

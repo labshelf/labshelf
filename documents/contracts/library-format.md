@@ -31,9 +31,10 @@ An empty `notes.qmd` is a paper without notes. Older versions kept the notes at 
 ## Paper identity
 
 - The paper id is the folder name and starts out equal to the cite key. It never changes, also when the paper moves or its cite key is edited. The sidecar is keyed by id and the notes live in the paper folder, so annotations and notes follow the paper and a move orphans nothing.
-- A new id is `authorYearWord` (`vaswani2017attention`). The surname comes only from a registry record or the PDF's XMP, never from a guess. A new id never collides, case-insensitively, with any paper or folder. Existing ids are never regenerated.
+- A new id is `authorYearWord` (`vaswani2017attention`). The surname comes only from a registry record or the PDF's XMP, never from a guess, and is the last word of the first author's family name, so "Kowalski, Andres M." and "Andres M. Kowalski" give the same key. Authors are stored as "Given Family" from every registry. A new id never collides, case-insensitively, with any paper or folder. Existing ids are never regenerated.
 - The user may edit the cite key (the Details tab): only `citekey` in metadata.yaml and the bib.bib entry change, never the folder, so the cite key may differ from the id afterwards. An edited key uses only `[A-Za-z0-9_:.-]` (the `labshelf:` link grammar) and must not equal, case-insensitively, another paper's cite key or id; a case-only change of the paper's own key is allowed.
-- When two papers share a cite key, the smallest id wins in every lookup.
+- When two papers share a cite key (a hand edit, a sync), the paper that owns the key (its id equals the key) wins in every lookup, labshelf.bib included; otherwise the smallest id wins. A later paper never replaces the owner's entry, and the generated bibliography reports the shared key (`duplicateKeys`: the key, the id kept and the others) with a `WARN` when labshelf.bib is written.
+- Every add path (Add by identifier, a PDF link, a local PDF, a batch) runs one identity check before writing (`findInLibrary`, given to imports as `ImportDeps.findPaper`): the same DOI; the same arXiv id, read from an arXiv id, a `10.48550/arXiv.` DOI or an arxiv.org link on either side; or the same normalised title (20 characters or more) with years at most one apart. A match returns `duplicate` with the existing id and writes nothing.
 
 ## metadata.yaml
 
@@ -46,7 +47,7 @@ The source of truth for a paper; every paper list is rebuilt from it. Each key b
 - `trashedAt` (ISO timestamp) belongs to the Trash actions: Move to Trash sets it, Restore removes it, and Delete Forever deletes the folder. Absent means not trashed; it syncs like every metadata key.
 - `files` (name to description) belongs to the action that describes files, which also drops names missing on disk.
 - `hasPdf` is derived on each device and never written.
-- `type` (the BibTeX entry type, lower case: article, book, booklet, inbook, incollection, inproceedings, manual, mastersthesis, misc, phdthesis, proceedings, techreport or unpublished; absent means article and any other value is ignored), `isbn` and `editors` (a list of display names) belong to the metadata refresh and the import, like `journal` and `authors`. `type` is not written for an article.
+- `type` (the BibTeX entry type, lower case: article, book, booklet, inbook, incollection, inproceedings, manual, mastersthesis, misc, phdthesis, proceedings, techreport or unpublished; absent means article and any other value is ignored), `isbn`, `edition` (as the source wrote it, `2`) and `editors` (a list of display names) belong to the metadata refresh and the import, like `journal` and `authors`. `type` is not written for an article.
 
 `metadata.yaml` and `bib.bib` are written together. `bib.bib` uses the paper's `type` and that type's venue field for `journal`: `journal` for article and misc, `booktitle` for inproceedings, incollection and inbook, `school` for phdthesis and mastersthesis, `institution` for techreport, and none for the other types, whose `publisher` carries it. The summary goes to `abstract`. `keywords` lists the paper's keywords then its tags, without repeats ignoring case, and is left out when there are none.
 

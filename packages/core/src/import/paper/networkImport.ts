@@ -107,7 +107,10 @@ async function importIdentifier(
     const { metadata, identifier } = found;
     const deps = env.importDeps();
     const doi = metadata.doi ?? (identifier.type === "doi" ? identifier.value : undefined);
-    const existingId = doi ? deps.findByDoi(doi) : undefined;
+    // The single identity check: an arXiv DOI or id finds the preprint saved without one, a title and year the copy.
+    const existingId = (doi ? deps.findByDoi(doi) : undefined) ?? deps.findPaper({
+      doi, arxivId: identifier.type === "arxiv" ? identifier.value : undefined, url: metadata.url, title: metadata.title, year: metadata.year,
+    });
     if (existingId) { return { status: "duplicate", existingId, input }; }
 
     const isArxiv = identifier.type === "arxiv";

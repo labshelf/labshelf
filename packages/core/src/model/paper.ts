@@ -17,6 +17,8 @@ export interface BibliographicFields {
   volume?: string | undefined;
   issue?: string | undefined;
   pages?: string | undefined;
+  /** The edition of a book, as the source wrote it ("2", "Second"). */
+  edition?: string | undefined;
   doi?: string | undefined;
   url?: string | undefined;
   issn?: string | undefined;
@@ -28,7 +30,7 @@ export interface BibliographicFields {
 }
 
 export const BIBLIOGRAPHIC_STRING_FIELDS = [
-  "summary", "journal", "publisher", "volume", "issue", "pages", "doi", "url", "issn", "isbn", "language",
+  "summary", "journal", "publisher", "volume", "issue", "pages", "edition", "doi", "url", "issn", "isbn", "language",
 ] as const satisfies ReadonlyArray<keyof BibliographicFields>;
 
 export const BIBLIOGRAPHIC_FIELDS = ["authors", "editors", "year", ...BIBLIOGRAPHIC_STRING_FIELDS, "keywords"] as const satisfies ReadonlyArray<keyof BibliographicFields>;

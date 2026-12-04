@@ -130,7 +130,7 @@ describe("readBibtexLibrary on a Zotero export", () => {
     expect(fields.venue).toBe("Nature");
     expect(fields.volume).toBe("5");
     expect(fields.issue).toBe("2");
-    expect(fields.pages).toBe("10-20");
+    expect(fields.pages).toBe("10--20");
     expect(fields.doi).toBe("10.1038/abc");
     expect(fields.url).toBe("https://example.org/paper");
     expect(fields.abstract).toBe("An abstract about Straße.");

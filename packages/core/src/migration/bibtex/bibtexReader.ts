@@ -112,7 +112,8 @@ function deriveFields(entry: BibEntry, problems: string[]): MigrationFields {
   const archive = `${raw("archiveprefix")} ${raw("eprinttype")}`;
   const eprint = raw("eprint");
   const arxiv = /arxiv/i.test(archive) && eprint !== "" ? normalizeArxivIdentifier(eprint) ?? eprint : undefined;
-  const pages = decodeLatex(raw("pages").replace(/-{2,}/g, "-")).replace(/[–—]/g, "-") || undefined;
+  // A range keeps the BibTeX en dash "--" so bib.bib writes it back as the source had it.
+  const pages = decodeLatex(raw("pages")).replace(/\s*[–—]\s*/g, "--") || undefined;
   const editors = deriveNames(entry.fields.get("editor"));
   const optional: Partial<Record<keyof MigrationFields, string | number | undefined>> = {
     year: deriveYear(raw("year"), raw("date")),
@@ -121,6 +122,7 @@ function deriveFields(entry: BibEntry, problems: string[]): MigrationFields {
     volume: text("volume"),
     issue: text("number", "issue"),
     pages,
+    edition: text("edition"),
     doi,
     url,
     issn: text("issn"),

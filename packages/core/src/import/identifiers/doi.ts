@@ -2,9 +2,11 @@
 
 import { decodeUrlEscapes } from "../../url/index.js";
 
-// DOI: starts with 10. then a registrant prefix, slash, and suffix. Stops at
-// characters that end a DOI inside a URL, a query string or markup.
-const DOI_SCAN = /\b(10\.\d{4,}(?:\.\d+)*\/[^\s"',<>[\]{}|^`#?]+)/;
+// DOI: starts with 10. then a registrant prefix, slash, and suffix. A whitelist, not a "not whitespace" scan: PDF text
+// runs a DOI into the next word, and the SICI form (`10.1175/1520-0469(1963)020<0130:DNF>2.0.CO;2`) needs `<>:;()`
+// to stay whole. Every DOI parser scans with this one body; `normalizeDoiCandidate` then trims what markup added.
+export const DOI_SOURCE = String.raw`10\.\d{4,9}(?:\.\d+)*\/[-._;()/:<>+*a-z0-9]+`;
+const DOI_SCAN = new RegExp(String.raw`(?<![a-z0-9])(${DOI_SOURCE})`, "i");
 const DOI_SHAPE = /^10\.\d{4,}(?:\.\d+)*\/\S/;
 
 /** A string known to be DOI-shaped; made only by `toDoi` or the DOI extractors below. */
@@ -38,7 +40,7 @@ export function toDoi(value: string): Doi | undefined {
  * @returns The bare DOI, or undefined when nothing DOI-shaped is left.
  */
 export function normalizeDoiCandidate(raw: string): Doi | undefined {
-  let doi = decodeUrlEscapes(raw).replace(/[?#].*$/s, "");
+  let doi = trimMarkup(decodeUrlEscapes(raw).replace(/[?#].*$/s, ""));
   doi = doi.replace(/[.,;:]+$/, "").replace(/\.pdf$/i, "");
   while (/[)\]]$/.test(doi) && openers(doi) < closers(doi)) {
     doi = doi.slice(0, -1).replace(/[.,;:]+$/, "");
@@ -92,4 +94,20 @@ function closers(text: string): number {
 
 function countOf(text: string, char: string): number {
   return text.split(char).length - 1;
+}
+
+// Cuts the candidate at the first `<` or `>` that is not part of a SICI `<digits…>` group: a `</a>` or a `>` closing
+// the tag the DOI sits in ends it, while `<0130:DNF>` and `<501::AID-JBM10>` stay.
+function trimMarkup(doi: string): string {
+  let open = -1;
+  for (let i = 0; i < doi.length; i++) {
+    if (doi[i] === "<") {
+      if (open !== -1 || !/\d/.test(doi[i + 1] ?? "")) { return doi.slice(0, open !== -1 ? open : i); }
+      open = i;
+    } else if (doi[i] === ">") {
+      if (open === -1) { return doi.slice(0, i); }
+      open = -1;
+    }
+  }
+  return open === -1 ? doi : doi.slice(0, open);
 }

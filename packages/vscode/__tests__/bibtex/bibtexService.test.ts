@@ -46,9 +46,10 @@ describe('bibtexEntry', () => {
     expect(result).toContain('Alice Foo and Bob Bar');
   });
 
-  it('uses "Unknown" as author when authors array is empty', () => {
+  it('writes no author field when the authors array is empty', () => {
     const result = createBibtexEntry(makePaper({ authors: [] }));
-    expect(result).toContain('author = {Unknown}');
+    expect(result).not.toContain('author =');
+    expect(result).not.toContain('Unknown');
   });
 
   it('includes doi when present', () => {
@@ -56,10 +57,9 @@ describe('bibtexEntry', () => {
     expect(result).toContain('doi = {10.000/test}');
   });
 
-  it('strips curly braces from field values', () => {
+  it('keeps balanced curly braces in field values', () => {
     const result = createBibtexEntry(makePaper({ title: 'A {nested} title' }));
-    expect(result).not.toContain('{nested}');
-    expect(result).toContain('A nested title');
+    expect(result).toContain('title = {A {nested} title}');
   });
 });
 

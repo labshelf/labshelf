@@ -346,8 +346,11 @@ function editDistance(a: string, b: string): number {
 /** Indexes library papers by cite key, the way every writing feature resolves a citation. Keys are case-sensitive, as in BibTeX. */
 export function derivePapersByCiteKey(papers: readonly PaperRecord[]): Map<string, PaperRecord> {
   const byKey = new Map<string, PaperRecord>();
-  // INVARIANT: on a duplicate cite key the paper with the smallest id wins, so the result does not depend on scan order.
-  const ordered = [...papers].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // INVARIANT: on a duplicate cite key the paper that owns the key (its id, the folder name, equals the key) wins, then
+  // the smallest id, so the result does not depend on scan order and a later paper never takes a cited key over.
+  // CONTRACT: documents/contracts/library-format.md#paper-identity
+  const owns = (paper: PaperRecord): number => (paper.id === paper.citeKey ? 0 : 1);
+  const ordered = [...papers].sort((a, b) => owns(a) - owns(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const paper of ordered) { if (!byKey.has(paper.citeKey)) { byKey.set(paper.citeKey, paper); } }
   return byKey;
 }

@@ -11,7 +11,7 @@ function toRecord(item: MigrationItem): PaperRecord {
   const { fields } = item;
   return {
     id: item.key, path: "", status: "unread", citeKey: item.citeKey ?? item.key, type: item.entryType, title: fields.title, authors: fields.authors, editors: fields.editors,
-    year: fields.year, journal: fields.venue, publisher: fields.publisher, volume: fields.volume, issue: fields.issue, pages: fields.pages, doi: fields.doi, url: fields.url,
+    year: fields.year, journal: fields.venue, publisher: fields.publisher, volume: fields.volume, issue: fields.issue, pages: fields.pages, edition: fields.edition, doi: fields.doi, url: fields.url,
     issn: fields.issn, isbn: fields.isbn, language: fields.language, summary: fields.abstract, keywords: item.keywords, tags: item.tags,
   };
 }

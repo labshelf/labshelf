@@ -1,6 +1,6 @@
 /** Imports picked PDFs, folders and network inputs into the library, and checks papers for a text layer, giving scans one by OCR. */
 import {
-  createDoiFinder, importNetworkInput, importPaths,
+  createDoiFinder, createPaperFinder, importNetworkInput, importPaths,
   formatError,
   createPaperFiles,
   shouldWriteVerdict,
@@ -73,7 +73,9 @@ export class PaperImporter {
   }
 
   private importDeps(papers: PaperRecord[]): ImportDeps {
-    return { parse: this.parse, findByDoi: createDoiFinder(papers), takenIds: () => papers.map((paper) => paper.id) };
+    return {
+      parse: this.parse, findByDoi: createDoiFinder(papers), findPaper: createPaperFinder(papers), takenIds: () => papers.map((paper) => paper.id),
+    };
   }
 
   private async indexAdded(outcome: ImportOutcome): Promise<void> {

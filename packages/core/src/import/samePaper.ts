@@ -1,8 +1,9 @@
 // Decides whether records describe the same work: two bibliographic records, a queried paper against the library, and a PDF against the library's papers without one.
-import { deriveFamilyName, normalizeText, normalizeTitleForMatch } from "../library/index.js";
+import { deriveFamilyName, normalizeText, normalizeTitleForMatch, type PaperIdentityQuery } from "../library/index.js";
 import type { PaperRecord } from "../model/index.js";
 import { countCommon } from "../text/index.js";
 import {
+  arxivIdOfRecord,
   extractArxivIdentifierFromDoi,
   extractArxivIdentifierFromUrl,
   extractDoi,
@@ -92,35 +93,39 @@ export function deriveSurname(name: string): string {
 }
 
 // Library lookup: a DOI or arXiv id settles it; otherwise the normalised title must match and the years must not disagree.
+// CONTRACT: documents/contracts/library-format.md#paper-identity
 
-
-export interface PaperQuery {
-  doi?: string | undefined;
-  arxivId?: string | undefined;
-  title?: string | undefined;
-  year?: number | undefined;
-}
+/** What the lookup reads of a library paper; a record with fewer fields only matches on the ones it has. */
+export type LibraryPaperIdentity = Pick<PaperRecord, "id"> & Partial<Pick<PaperRecord, "doi" | "url" | "title" | "year">>;
 
 // Shorter titles ("Introduction", "Editorial") are too common to identify a paper.
 const MIN_TITLE_CHARS = 20;
 
-/** @returns the library record describing the queried paper, if any */
-export function findInLibrary(records: PaperRecord[], query: PaperQuery): PaperRecord | undefined {
-  const doi = query.doi?.toLowerCase();
+/**
+ * The library's one identity check, used by every add path: the same DOI, the same arXiv id (from an arXiv id, a
+ * 10.48550 DOI or an arxiv.org link on either side), or the same normalised title with years at most one apart.
+ * @returns the library record describing the queried paper, if any
+ */
+export function findInLibrary<T extends LibraryPaperIdentity>(records: readonly T[], query: PaperIdentityQuery): T | undefined {
+  const doi = query.doi ? (extractDoi(query.doi) ?? query.doi).toLowerCase() : undefined;
   if (doi) {
     const hit = records.find((r) => r.doi?.toLowerCase() === doi);
     if (hit) return hit;
   }
-  const arxiv = query.arxivId?.toLowerCase().replace(/v\d+$/, "");
+  const arxiv = (normalizeArxivIdentifier(query.arxivId ?? "") ?? arxivIdOfRecord({ doi, url: query.url }))?.toLowerCase();
   if (arxiv) {
-    const hit = records.find((r) =>
-      r.doi?.toLowerCase() === `10.48550/arxiv.${arxiv}` || (r.url ?? "").toLowerCase().includes(`arxiv.org/abs/${arxiv}`));
+    const hit = records.find((r) => arxivIdOfRecord(r)?.toLowerCase() === arxiv);
     if (hit) return hit;
   }
   const title = query.title ? normalizeTitleForMatch(query.title) : "";
   if (title.length < MIN_TITLE_CHARS) return undefined;
   return records.find((r) =>
-    normalizeTitleForMatch(r.title) === title && !(query.year && r.year && Math.abs(query.year - r.year) > 1));
+    r.title !== undefined && normalizeTitleForMatch(r.title) === title && !(query.year && r.year && Math.abs(query.year - r.year) > 1));
+}
+
+/** @returns an ImportDeps `findPaper` over the papers an app knows: the id `findInLibrary` finds for a query */
+export function createPaperFinder(papers: readonly LibraryPaperIdentity[]): (query: PaperIdentityQuery) => string | undefined {
+  return (query) => findInLibrary(papers, query)?.id;
 }
 
 // PDF matching: an id found in the PDF's URL or referrer settles it, else the page-1 title.

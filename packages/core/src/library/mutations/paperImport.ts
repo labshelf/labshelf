@@ -134,11 +134,26 @@ export async function createPaper(
 
 export type PdfParse = (bytes: Uint8Array, fileStem: string) => Promise<ParsedImport>;
 
+/** What an import knows about the paper it is adding, for the identity check against the library. */
+export interface PaperIdentityQuery {
+  doi?: string | undefined;
+  arxivId?: string | undefined;
+  url?: string | undefined;
+  title?: string | undefined;
+  year?: number | undefined;
+}
+
 /** What an import needs from the app: the parser and what its index knows about the library. */
 export interface ImportDeps {
   parse: PdfParse;
   /** @returns the id of the paper with this DOI, compared ignoring case (see `doiLookup`) */
   findByDoi(doi: string): string | undefined;
+  /**
+   * The library's identity check (`createPaperFinder`, documents/contracts/library-format.md#paper-identity): same DOI,
+   * same arXiv id, or same title and year.
+   * @returns the id of the paper the query describes
+   */
+  findPaper(query: PaperIdentityQuery): string | undefined;
   /** Every paper id the app knows; a new cite key avoids them, ignoring case. */
   takenIds(): Iterable<string>;
 }
@@ -181,7 +196,9 @@ export async function importPdf(
     if (bytes.byteLength === 0) {
       throw new Error("PDF buffer was consumed during parsing; the file could not be copied into the library.");
     }
-    const existingId = parsed.doi ? deps.findByDoi(parsed.doi) : undefined;
+    // A PDF without a DOI still names its paper through an arXiv link or its title and year.
+    const existingId = (parsed.doi ? deps.findByDoi(parsed.doi) : undefined)
+      ?? deps.findPaper({ doi: parsed.doi, url: parsed.url, title: parsed.title, year: parsed.year });
     if (existingId) { return { status: "duplicate", existingId, input }; }
 
     const record = await createPaper(ctx, deps.takenIds(), targetDir, {
@@ -228,6 +245,7 @@ export async function importPdfs(
   const batchDeps: ImportDeps = {
     parse: deps.parse,
     findByDoi: (doi) => deps.findByDoi(doi) ?? claimedDois.get(doi.toLowerCase()),
+    findPaper: (query) => deps.findPaper(query) ?? (query.doi ? claimedDois.get(query.doi.toLowerCase()) : undefined),
     takenIds: () => [...deps.takenIds(), ...claimedIds],
   };
   const outcomes: ImportOutcome[] = [];

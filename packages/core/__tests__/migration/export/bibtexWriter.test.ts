@@ -87,14 +87,21 @@ describe("writeBibtexLibrary entries", () => {
     expect(text).toContain("  isbn = {9783161484100}");
   });
 
-  it("5.1c writes author = {Unknown} for an item without author", () => {
+  it("5.1c writes no author field for an item without author", () => {
     const text = writeBibtexLibrary(libraryOf([item("anon", "article", { title: "T", authors: [] })]));
-    expect(text).toContain("  author = {Unknown}");
+    expect(text).not.toContain("author =");
+    expect(text).not.toContain("Unknown");
   });
 
-  it("5.1c strips braces from values", () => {
-    const text = writeBibtexLibrary(libraryOf([item("braces", "article", { title: "A {B} title" })]));
-    expect(text).toContain("  title = {A B title}");
+  it("5.1c keeps balanced braces and drops an unmatched one", () => {
+    const text = writeBibtexLibrary(libraryOf([item("braces", "article", { title: "A {B} title" }), item("open", "article", { title: "An {open title" })]));
+    expect(text).toContain("  title = {A {B} title}");
+    expect(text).toContain("  title = {An open title}");
+  });
+
+  it("5.1c writes the edition of a book", () => {
+    const text = writeBibtexLibrary(libraryOf([item("strogatz", "book", { title: "Nonlinear Dynamics and Chaos", edition: "2" })]));
+    expect(text).toContain("  edition = {2}");
   });
 
   it("5.1c separates entries by a blank line and ends the text with a newline", () => {

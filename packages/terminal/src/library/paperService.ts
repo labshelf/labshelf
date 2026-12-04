@@ -5,6 +5,7 @@ import * as path from "node:path";
 import {
   createFolder,
   createDoiFinder,
+  createPaperFinder,
   updatePaperTags,
   importNetworkInput,
   importPaths,
@@ -114,6 +115,7 @@ export class TerminalPaperService {
     return {
       parse: async (bytes, stem) => (await this.deps.pdfParser()).parse(bytes, stem),
       findByDoi: createDoiFinder(this.records()),
+      findPaper: createPaperFinder(this.records()),
       takenIds: () => papers.keys(),
     };
   }

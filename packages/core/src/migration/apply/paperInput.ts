@@ -19,7 +19,7 @@ function deriveRecordFields(item: MigrationItem, tags: readonly string[]): Creat
   const optional = {
     editors: fields.editors?.length ? [...fields.editors] : undefined,
     year: fields.year, journal: fields.venue, publisher: fields.publisher, volume: fields.volume, issue: fields.issue,
-    pages: fields.pages, doi: fields.doi, url: fields.url, issn: fields.issn, isbn: fields.isbn, language: fields.language,
+    pages: fields.pages, edition: fields.edition, doi: fields.doi, url: fields.url, issn: fields.issn, isbn: fields.isbn, language: fields.language,
     summary: fields.abstract,
     keywords: item.keywords.length ? [...item.keywords] : undefined,
     tags: tags.length ? [...tags] : undefined,
