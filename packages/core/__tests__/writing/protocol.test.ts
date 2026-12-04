@@ -376,6 +376,10 @@ describe("source editor protocol: code listings", () => {
     expect(parseSourceEditorOutbound({ type: "codeChanged" })).toBeUndefined();
   });
 
+  it("parses notesChanged and drops any other key", () => {
+    expect(parseSourceEditorInbound({ type: "notesChanged", path: "notes/a.qmd" })).toEqual({ type: "notesChanged" });
+  });
+
   it("accepts listCodeFiles and readCodeFile with a path, dropping unknown keys", () => {
     expect(parseSourceEditorOutbound(request("listCodeFiles", { extra: 1 }))).toEqual({ type: "request", id: 7, method: "listCodeFiles", params: {} });
     expect(parseSourceEditorOutbound(request("readCodeFile", { path: "../code/fit.py", extra: 1 }))).toEqual({ type: "request", id: 7, method: "readCodeFile", params: { path: "../code/fit.py" } });

@@ -123,6 +123,8 @@ export interface SourceEditor extends SourceUpdates {
   refreshCodeLinks(): void;
   /** Reads the outputs file and the sources again and redraws the references' marks, after the host saw an output or the outputs file change. */
   refreshOutputLinks(): void;
+  /** Reads the notes again and redraws the marks of the equations copied from them, after the host saw a note change. */
+  refreshNoteLinks(): void;
   /** Writes pending edits now; resolves whether the file is saved afterwards (false when the write failed). */
   flush(): Promise<boolean>;
   /** Saves pending edits, then removes the editor. */
@@ -185,6 +187,7 @@ function createEditorHandle(m: MountedEditor): SourceEditor {
     refreshCodeLinks: () => { if (codeLinks) void codeLinks.refresh(view); },
     outputLinks: outputLinks && outputLinks.actionsFor(view),
     refreshOutputLinks: () => { if (outputLinks) void outputLinks.refresh(view); },
+    refreshNoteLinks: () => { if (noteLinks) void noteLinks.refresh(view); },
     citeFromLibrary: citeFromLibrary && (() => citeFromLibrary(view)),
     scopedCiting: scopedCiting && { text: scopedCiting.text, cite: (paperId, scope, quoted) => scopedCiting.cite(view, paperId, scope, quoted) },
     insertCodeExcerpt: codeLinks && ((excerpt) => codeLinks.insertExcerpt(view, excerpt)),
@@ -203,6 +206,17 @@ function createEditorHandle(m: MountedEditor): SourceEditor {
     showSelectionPopupSettings: m.showPopupSettings,
     showTypingHelpers: (onChange) => openTypingHelpersDialog({ language: kind, helpers: m.typing.control.get(), onChange, showShortcuts: () => openShortcutsDialog(view), view }),
   };
+}
+
+/**
+ * Runs `refresh` when the page comes back (the window takes focus or the page is shown again), since a note, code file or
+ * output the links copy from may have changed meanwhile where no host watcher sees it: in another app or another tab.
+ */
+function refreshOnReturn(refresh: () => void): () => void {
+  const onVisible = (): void => { if (document.visibilityState === "visible") refresh(); };
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", onVisible);
+  return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", onVisible); };
 }
 
 export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDeps): Promise<SourceEditor> {
@@ -249,7 +263,8 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   const stopComments = commentsSupport?.attach(view);
   const stopReview = review?.attach(view);
   const unregister = registerEditor(view, deps, save.flush, saved, refreshAll);
-  const stops = [stopProblems, stopComments, stopReview];
+  const stopReturn = refreshOnReturn(refreshAll);
+  const stops = [stopProblems, stopComments, stopReview, stopReturn];
   return createEditorHandle({ deps, view, kind, labels, save, noteRefresh, noteLinks, codeLinks, outputLinks, citeFromLibrary, scopedCiting, review, spelling, typing, popup, showPopupSettings, unregister, stops });
 }
 

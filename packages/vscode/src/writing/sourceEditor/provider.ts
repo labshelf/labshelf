@@ -17,7 +17,7 @@ import { buildReaderBoot, createReaderEndpoint, getReaderPrefs, readReaderBundle
 import { isArticleSource, isReaderEnvelope, isReaderPaneMessage, readerPaneBoot, readerPaneSetShown, wrapReaderMessage, type ReaderPaneMessage } from "./readerPane.js";
 import { projectChatAvailability } from "../projectChat/index.js";
 import { createSourceBridges, type ReviewModeStore, type SourceBridges, type SourceReviewMode } from "./bridges.js";
-import { createCodeChangeFeed } from "./codeFiles.js";
+import { createCodeChangeFeed, createNoteChangeFeed } from "./codeFiles.js";
 import { openProjectOutputs, type OutputSourceHost } from "../outputs/index.js";
 import { createDeckWorkspaceBridge, currentPdfjs, isDeckSource, type DeckWorkspaceBridge } from "./deckWorkspaceHost.js";
 import { describePdfjsAssets, pdfjsResourceRoots } from "./pdfjsAssets.js";
@@ -421,6 +421,7 @@ function openConsult(deps: SourceEditorProviderDeps, project: ReturnType<typeof 
 
 export function createSourceEditorProvider(deps: SourceEditorProviderDeps): vscode.CustomTextEditorProvider {
   const codeChanges = createCodeChangeFeed();
+  const noteChanges = createNoteChangeFeed();
   return {
     async resolveCustomTextEditor(document, panel) {
       const { extensionUri, logger } = deps;
@@ -451,6 +452,8 @@ export function createSourceEditorProvider(deps: SourceEditorProviderDeps): vsco
       const subscriptions = [...listenToPanel(deps, panel, session, createSourceView(document, page, cursor)), sharingWebviews.attach(panel.webview)];
       // A saved or rewritten code file redraws the marks of the listings copied from it.
       subscriptions.push(codeChanges.subscribe(() => page.post({ type: "codeChanged" })));
+      // A saved or rewritten note redraws the marks of the equations copied from it.
+      subscriptions.push(noteChanges.subscribe(() => page.post({ type: "notesChanged" })));
       // A linked source file, a copy or the outputs file changed: the page resolves its output references again.
       if (project && deps.outputSources) {
         const outputs = openProjectOutputs(deps.outputSources, { folder: project.folder, projectId: project.settings.id }, deps.projects.fs, deps.projects.paths.join);
