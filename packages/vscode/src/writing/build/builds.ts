@@ -172,10 +172,10 @@ async function buildActive(deps: BuildCommandDeps): Promise<void> {
   const main = project.main ?? "";
   const file = readActiveSourceFile(deps.activeSource)?.fsPath;
   const root = file ? await deps.buildRootOf(project.folder, main, file) : main;
-  await deps.builders[project.settings.format].request(project.folder, root, "command");
+  await deps.builders[deriveRootFormat(project.settings.format, root)].request(project.folder, root, "command");
 }
 
-/** Registers Build Project: saves every editor and builds the active file's project with the builder for its format. */
+/** Registers Build Project: saves every editor and builds the active file's root with the builder for the root's format. */
 export function registerBuildCommand(deps: BuildCommandDeps): void {
   deps.context.subscriptions.push(vscode.commands.registerCommand(BUILD_COMMAND, () => buildActive(deps)));
 }

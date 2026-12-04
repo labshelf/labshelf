@@ -205,6 +205,15 @@ describe("registerBuildCommand", () => {
       expect(builders.latex.request).toHaveBeenCalledWith("/p/tex", "book.tex", "command");
     });
 
+    it("builds a .typ root of a LaTeX project with the Typst builder", async () => {
+      const { builders, buildRootOf } = setup();
+      buildRootOf.mockResolvedValue("notes.typ");
+      openInEditor("/p/tex/notes.typ");
+      await commandHandler(BUILD_COMMAND)();
+      expect(builders.typst.request).toHaveBeenCalledWith("/p/tex", "notes.typ", "command");
+      expect(builders.latex.request).not.toHaveBeenCalled();
+    });
+
     it("tells the user to open a project file when the active file is outside every project", async () => {
       const { builders } = setup();
       openInEditor("/elsewhere/a.typ");

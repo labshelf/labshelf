@@ -11,7 +11,7 @@ describe("focus follower", () => {
   const paper = readyEntry("/p/paper") as ReadyProject;
   const other = readyEntry("/p/other") as ReadyProject;
 
-  function setup(opts: { open: ReadyProject | undefined; pdfs: string[]; roots: Record<string, string> }) {
+  function setup(opts: { open: ReadyProject | undefined; pdfs: string[]; roots: Record<string, string>; previewed?: string[] }) {
     (vscode.workspace.fs.stat as jest.Mock).mockImplementation(async (uri: { fsPath: string }) => {
       if (!opts.pdfs.includes(uri.fsPath)) { throw Object.assign(new Error("FileNotFound"), { code: "FileNotFound" }); }
       return {};
@@ -24,7 +24,7 @@ describe("focus follower", () => {
       projects: fakeProjects([paper, other]),
       buildRootOf,
       builders: { latex: { request }, typst: { request: jest.fn() } },
-      previews: { showRoot: show },
+      previews: { showRoot: show, hasPreview: (folder: string) => (opts.previewed ?? []).includes(folder) },
       host: fakeHost(),
       activeSource: createActiveSource(vscode.window),
     });
@@ -48,7 +48,7 @@ describe("focus follower", () => {
       expect(request).not.toHaveBeenCalled();
     });
 
-    it("ignores files of no project, of another project, and any file when no project is open", async () => {
+    it("ignores files of no project, and files of a project that is neither open nor previewed", async () => {
       const a = setup({ open: paper, pdfs: ["/p/paper/main.pdf", "/p/other/main.pdf"], roots: {} });
       await a.follower.follow("/elsewhere/x.tex");
       await a.follower.follow("/p/other/main.tex");
@@ -58,6 +58,17 @@ describe("focus follower", () => {
         expect(show).not.toHaveBeenCalled();
         expect(request).not.toHaveBeenCalled();
       }
+    });
+
+    // G43 F7: a project's files opened without opening the project; notes.typ's tab showed notes.pdf and focusing main.tex left it there.
+    it("switches the preview of a project that is not open back to the focused file's root", async () => {
+      const { follower, show, request } = setup({
+        open: undefined, previewed: ["/p/paper"], pdfs: ["/p/paper/main.pdf", "/p/paper/notes.pdf"], roots: { "/p/paper/notes.typ": "notes.typ" },
+      });
+      await follower.follow("/p/paper/notes.typ");
+      await follower.follow("/p/paper/main.tex");
+      expect(show).toHaveBeenLastCalledWith(paper, "main.tex", "/p/paper/main.pdf");
+      expect(request).not.toHaveBeenCalled();
     });
 
     it("shows the main PDF and requests a focus build when the focused root is not built", async () => {
