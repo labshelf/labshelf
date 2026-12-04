@@ -57,7 +57,8 @@ describe("answerReaderCite targets", () => {
     const a = project("a", "latex", { title: "Alpha", papers: [{ key: "smith2020" }] }, "main.tex");
     const b = project("b", "typst", { bibliography: "refs.bib" }, "main.typ");
     const fx = setup([a, b], {
-      a: ["z.tex", "main.tex", "b.tex", "fig.png", "sec/intro.tex", "notes.typ"],
+      // Linked-output copies and the generated values file are not manuscripts.
+      a: ["z.tex", "main.tex", "b.tex", "fig.png", "sec/intro.tex", "notes.typ", "outputs/sim/results/sweep.tex", "outputs/sim/results/sweep-2.tex", "labshelf-values.tex", "paper/labshelf-values.tex"],
       b: ["main.typ", "a.typ", "x.tex"],
     }, { b: ["a.typ", "gone.typ"] });
     const reply = await answerReaderCite(fx.io, paper, { kind: "targets" });

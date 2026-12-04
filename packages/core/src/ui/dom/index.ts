@@ -5,7 +5,7 @@ export { findElement, renderElement, renderHighlightedHtml, formatShortTime, rea
 export { headButton } from "./headButton.js";
 export { mountCombobox, type Combobox, type ComboboxOptions, type ComboboxSuggestion } from "./combobox.js";
 export { renderIcon, type IconName } from "../icons/index.js";
-export { resolveTheme, applyThemeToDocument, deriveNextThemePref, type ThemePref, type ResolvedTheme } from "./theme.js";
+export { resolveTheme, applyThemeToDocument, deriveNextThemePref, followVscodeTheme, vscodeThemeOf, type ThemePref, type ResolvedTheme } from "./theme.js";
 export * from "./widgets/index.js";
 export { mountPlaceHeader, type PlaceHeader, type PlaceHeaderOptions, type PlaceHeaderHandlers } from "./placeHeader.js";
 export { toggleLinePopover, type LinePopoverOptions } from "./linePopover.js";

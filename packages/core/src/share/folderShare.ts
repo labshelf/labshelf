@@ -109,7 +109,7 @@ export interface ShareNoticeText { message: string; detail: string }
 export const SHARING_GUIDE_URL = "https://labshelf.org/#s9";
 
 /** The share dialog's small print for a live share (a project or a Space). */
-export const LIVE_SHARE_FOOTNOTE = { text: "End-to-end encrypted through your Cloudflare relay.", learnMore: { label: "How sharing works", url: SHARING_GUIDE_URL } };
+export const LIVE_SHARE_FOOTNOTE = { text: "End-to-end encrypted: edits travel through the project's relay.", learnMore: { label: "How sharing works", url: SHARING_GUIDE_URL } };
 
 export function describeShareRightsNotice(folder: { label: string; count: number }): ShareNoticeText {
   return {

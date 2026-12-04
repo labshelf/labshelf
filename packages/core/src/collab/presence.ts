@@ -30,6 +30,8 @@ export interface PresenceState extends Partial<RelayReport> {
   head: string | null;
   /** Absent from older peers; null when no conversation is open. */
   conversation?: ConversationPresence | null;
+  /** A random id the user's app keeps for all its windows, so one person in two windows counts once; absent from older peers. */
+  user?: string;
 }
 
 const isTextOrNull = (value: unknown): value is string | null => value === null || typeof value === "string";
@@ -61,7 +63,20 @@ export function isPeerPresence(value: unknown): value is PresenceState {
     && isTextOrNull(state.file) && isTextOrNull(state.anchor) && isTextOrNull(state.head)
     && (state.relay === undefined || isTextOrNull(state.relay))
     && (state.relaysDown === undefined || isDownMap(state.relaysDown))
-    && (state.conversation === undefined || state.conversation === null || isConversation(state.conversation));
+    && (state.conversation === undefined || state.conversation === null || isConversation(state.conversation))
+    && (state.user === undefined || typeof state.user === "string");
+}
+
+/** The other people in the share, one state each: windows with the same `user` count once, and those of `self` (this user's other windows) not at all. */
+export function listOtherPeople(presence: Pick<PresenceStore, "remote">, self: string | undefined): PresenceState[] {
+  const people = new Map<string, PresenceState>();
+  presence.remote().forEach((state, clientId) => {
+    if (self !== undefined && state.user === self) { return; }
+    const key = state.user === undefined ? `client:${clientId}` : `user:${state.user}`;
+    // The window that has a file open says more about where the person is.
+    if (!people.has(key) || (people.get(key)!.file === null && state.file !== null)) { people.set(key, state); }
+  });
+  return [...people.values()];
 }
 
 const LOG_MODULE = "collab.awareness";

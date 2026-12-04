@@ -1,5 +1,5 @@
 /** Pins that cursors reach the other peers of a share, leave with their peer and are never trusted blindly. */
-import { attachPresence, type PresenceStore, type PresenceState, CHANNEL_KIND } from "../../src/collab/index";
+import { attachPresence, listOtherPeople, type PresenceStore, type PresenceState, CHANNEL_KIND } from "../../src/collab/index";
 import { FakeClock, FakeNetwork, runUntil } from "./fakeNetwork";
 import { awarenessKey, openSession, type TestClient } from "./testSession";
 
@@ -69,6 +69,22 @@ describe("awareness", () => {
   it("hides remote states that do not have the presence shape", async () => {
     const [a, b] = [await attach("a"), await attach("b")];
     (a.awareness as { setLocalState(s: unknown): void }).setLocalState({ name: 5, colour: [] });
+    expect(await runUntil(clock, () => b.awareness.getStates().size === 1)).toBe(true);
+    expect(b.remote().size).toBe(0);
+  });
+
+  it("counts the same user in two windows once and leaves out this user's other windows", async () => {
+    const [me, myOtherWindow, ada, adaSecondWindow] = [await attach("a"), await attach("b"), await attach("c"), await attach("d")];
+    myOtherWindow.setLocal({ ...state("Me"), user: "u-me" });
+    ada.setLocal({ ...state("Ada"), user: "u-ada" });
+    adaSecondWindow.setLocal({ ...state("Ada"), user: "u-ada", file: null });
+    expect(await runUntil(clock, () => me.remote().size === 3)).toBe(true);
+    expect(listOtherPeople(me, "u-me").map((person) => person.name)).toEqual(["Ada"]);
+  });
+
+  it("drops a user id that is not a string", async () => {
+    const [a, b] = [await attach("a"), await attach("b")];
+    (a.awareness as { setLocalState(s: unknown): void }).setLocalState({ ...state("Ada"), user: 5 });
     expect(await runUntil(clock, () => b.awareness.getStates().size === 1)).toBe(true);
     expect(b.remote().size).toBe(0);
   });

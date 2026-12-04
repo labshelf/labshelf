@@ -72,7 +72,10 @@ describe("TypstBuilds saved builds", () => {
   it.each(["save", "command"] as const)("%s goes through the queue for the requested root, which need not be the main", async (trigger) => {
     const { builds, deps, request } = setup({ main: "main.typ" });
     await builds.request("/p/paper", "chapters/two/main.typ", trigger);
-    expect(request).toHaveBeenCalledWith(expect.objectContaining({ folder: "/p/paper" }), { root: "chapters/two/main.typ" });
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ folder: "/p/paper" }), { root: "chapters/two/main.typ", onCompile: expect.any(Function) });
+    // The start reaches the preview, so the save that triggered the build is not left as "Source changed" after it succeeds.
+    (request.mock.calls as unknown as Array<[unknown, { onCompile(): void }]>)[0]![1].onCompile();
+    expect(deps.previews.building).toHaveBeenCalledWith("/p/paper", "chapters/two/main.typ");
     expect(run).not.toHaveBeenCalled();
     expect(deps.diagnostics.publish).toHaveBeenCalledWith(path.join("/p/paper", "chapters/two/main.typ"), []);
     expect(deps.previews.finished).toHaveBeenCalledWith(expect.anything(), "chapters/two/main.typ", succeeded, trigger);

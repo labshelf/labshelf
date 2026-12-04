@@ -92,9 +92,6 @@
             "filenamePattern": "**/papers/**/notes.qmd"
           },
           {
-            "filenamePattern": "**/notes/*.qmd"
-          },
-          {
             "filenamePattern": "**/notes/**/*.qmd"
           }
         ],
@@ -183,13 +180,13 @@
       },
       {
         "command": "labshelf.addPaper",
-        "title": "Research: Add Paper",
+        "title": "Add Paper",
         "category": "LabShelf",
         "icon": "$(file-add)"
       },
       {
         "command": "labshelf.addPaperByIdentifier",
-        "title": "Research: Add Paper by DOI or Link…",
+        "title": "Add Paper by DOI or Link…",
         "category": "LabShelf",
         "icon": "$(link)"
       },
@@ -207,17 +204,17 @@
       },
       {
         "command": "labshelf.makeSearchable",
-        "title": "Research: Make Scanned Paper Searchable (OCR)",
+        "title": "Make Scanned Paper Searchable (OCR)",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.makeLibrarySearchable",
-        "title": "Research: Make All Scanned Papers Searchable (OCR)",
+        "title": "Make All Scanned Papers Searchable (OCR)",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.openPaper",
-        "title": "Research: Open Paper",
+        "title": "Open Paper",
         "category": "LabShelf"
       },
       {
@@ -227,37 +224,37 @@
       },
       {
         "command": "labshelf.searchLibrary",
-        "title": "Research: Search Library",
+        "title": "Search Library",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.generateBibTeX",
-        "title": "Research: Generate BibTeX",
+        "title": "Generate BibTeX",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.rebuildIndex",
-        "title": "Research: Rebuild Index",
+        "title": "Rebuild Index",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.openPaperPdf",
-        "title": "Research: Open Paper PDF",
+        "title": "Open Paper PDF",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.openPaperFolder",
-        "title": "Research: Reveal Paper Folder",
+        "title": "Reveal Paper Folder",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.copyCitation",
-        "title": "Research: Copy Citation Key",
+        "title": "Copy Citation Key",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.openListTab",
-        "title": "Research: Open List Tab",
+        "title": "Open List Tab",
         "category": "LabShelf"
       },
       {
@@ -302,12 +299,12 @@
       },
       {
         "command": "labshelf.openPdfViewer",
-        "title": "Research: Open PDF Viewer",
+        "title": "Open PDF Viewer",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.deletePaper",
-        "title": "Research: Remove Paper",
+        "title": "Remove Paper",
         "category": "LabShelf"
       },
       {
@@ -441,20 +438,22 @@
       },
       {
         "command": "labshelf.fetchMetadata",
-        "title": "Research: Fetch Metadata for Paper"
+        "title": "Fetch Metadata for Paper",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.resolveMissingMetadata",
-        "title": "Research: Resolve Missing Metadata"
+        "title": "Resolve Missing Metadata",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.openPaperPdfExternal",
-        "title": "Research: Open Paper PDF in Default Viewer",
+        "title": "Open Paper PDF in Default Viewer",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.exportAnnotations",
-        "title": "Research: Export Annotations to Markdown",
+        "title": "Export Annotations to Markdown",
         "category": "LabShelf"
       },
       {
@@ -494,7 +493,7 @@
       },
       {
         "command": "labshelf.templates.open",
-        "title": "Research: Browse Templates…",
+        "title": "Browse Templates…",
         "category": "LabShelf",
         "icon": "$(add)"
       },
@@ -506,34 +505,34 @@
       },
       {
         "command": "labshelf.writing.newBlankProject",
-        "title": "Research: New Blank Project…",
+        "title": "New Blank Project…",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.templates.saveProject",
-        "title": "Research: Save Project as Template…",
+        "title": "Save Project as Template…",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.templates.publish",
-        "title": "Research: Publish Project as Template…",
+        "title": "Publish Project as Template…",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.addExistingFolder",
-        "title": "Research: Add Existing Folder as Project…",
+        "title": "Add Existing Folder as Project…",
         "category": "LabShelf",
         "icon": "$(folder-opened)"
       },
       {
         "command": "labshelf.writing.refresh",
-        "title": "Research: Refresh Projects",
+        "title": "Refresh Projects",
         "category": "LabShelf",
         "icon": "$(refresh)"
       },
       {
         "command": "labshelf.writing.openProject",
-        "title": "Research: Open Project",
+        "title": "Open Project",
         "category": "LabShelf"
       },
       {
@@ -573,57 +572,57 @@
       },
       {
         "command": "labshelf.writing.reveal",
-        "title": "Research: Reveal Project Folder",
+        "title": "Reveal Project Folder",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.downloadPdf",
-        "title": "Research: Download PDF",
+        "title": "Download PDF",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.openPdfExternally",
-        "title": "Research: Open PDF in System Viewer",
+        "title": "Open PDF in System Viewer",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.downloadSource",
-        "title": "Research: Download Source (.zip)",
+        "title": "Download Source (.zip)",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.downloadArxiv",
-        "title": "Research: Download for arXiv (.zip)",
+        "title": "Download for arXiv (.zip)",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.exportWord",
-        "title": "Research: Export as Word (.docx)",
+        "title": "Export as Word (.docx)",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.exportMarkdown",
-        "title": "Research: Export as Markdown (.md)",
+        "title": "Export as Markdown (.md)",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.exportHtml",
-        "title": "Research: Export as HTML (.html)",
+        "title": "Export as HTML (.html)",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.copyProject",
-        "title": "Research: Make a Copy of Project…",
+        "title": "Make a Copy of Project…",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.revealOutline",
-        "title": "Research: Go to Heading",
+        "title": "Go to Heading",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.removeProject",
-        "title": "Research: Remove Project from LabShelf",
+        "title": "Remove Project from LabShelf",
         "category": "LabShelf"
       },
       {
@@ -633,38 +632,38 @@
       },
       {
         "command": "labshelf.writing.pickMain",
-        "title": "Research: Choose Main Document",
+        "title": "Choose Main Document",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.pickCompiler",
-        "title": "Research: Choose LaTeX Compiler",
+        "title": "Choose LaTeX Compiler",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.build",
-        "title": "Research: Build Project",
+        "title": "Build Project",
         "category": "LabShelf",
         "icon": "$(play)"
       },
       {
         "command": "labshelf.writing.checkBeforeSubmitting",
-        "title": "Research: Check Before Submitting",
+        "title": "Check Before Submitting",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.markVersion",
-        "title": "Research: Mark Version",
+        "title": "Mark Version",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.compareVersions",
-        "title": "Research: Compare Versions",
+        "title": "Compare Versions",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.showHistory",
-        "title": "Research: Show Project History",
+        "title": "Show Project History",
         "category": "LabShelf",
         "icon": "$(history)"
       },
@@ -675,116 +674,126 @@
       },
       {
         "command": "labshelf.writing.showPreview",
-        "title": "Research: Show Preview",
+        "title": "Show Preview",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.togglePreview",
-        "title": "Research: Toggle PDF Preview",
+        "title": "Toggle PDF Preview",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.showInPreview",
-        "title": "Research: Show in Preview",
+        "title": "Show in Preview",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.bold",
-        "title": "Research: Bold",
+        "title": "Bold",
         "category": "LabShelf",
         "icon": "$(bold)"
       },
       {
         "command": "labshelf.writing.italic",
-        "title": "Research: Italic",
+        "title": "Italic",
         "category": "LabShelf",
         "icon": "$(italic)"
       },
       {
         "command": "labshelf.writing.insertSymbol",
-        "title": "Research: Insert Symbol",
+        "title": "Insert Symbol",
         "category": "LabShelf",
         "icon": "$(symbol-operator)"
       },
       {
         "command": "labshelf.writing.insertTable",
-        "title": "Research: Insert Table",
+        "title": "Insert Table",
         "category": "LabShelf",
         "icon": "$(table)"
       },
       {
         "command": "labshelf.writing.insertImage",
-        "title": "Research: Insert Image",
+        "title": "Insert Image",
         "category": "LabShelf",
         "icon": "$(file-media)"
       },
       {
         "command": "labshelf.writing.citeFromLibrary",
-        "title": "Research: Cite from Library",
+        "title": "Cite from Library",
         "category": "LabShelf",
         "icon": "$(quote)"
       },
       {
         "command": "labshelf.writing.insertFromNote",
-        "title": "Research: Insert from Note",
+        "title": "Insert from Note",
         "category": "LabShelf",
         "icon": "$(symbol-operator)"
       },
       {
         "command": "labshelf.writing.updateFromNote",
-        "title": "Research: Update from Note",
+        "title": "Update from Note",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.showNoteDiff",
-        "title": "Research: Show Note Differences",
+        "title": "Show Note Differences",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.insertCode",
-        "title": "LabShelf: Insert Code…",
+        "title": "Insert Code…",
+        "category": "LabShelf",
         "icon": "$(code)"
       },
       {
         "command": "labshelf.writing.linkOutput",
-        "title": "LabShelf: Link Output…",
+        "title": "Link Output…",
+        "category": "LabShelf",
         "icon": "$(link)"
       },
       {
         "command": "labshelf.writing.runOutputSource",
-        "title": "LabShelf: Run Output Source"
+        "title": "Run Output Source",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.updateOutput",
-        "title": "LabShelf: Update Output"
+        "title": "Update Output",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.linkOutputSource",
-        "title": "LabShelf: Link Output Source to Code"
+        "title": "Link Output Source to Code",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.outputSourceSettings",
-        "title": "LabShelf: Output Source Settings"
+        "title": "Output Source Settings",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.copyCodeToManuscript",
-        "title": "LabShelf: Insert into Manuscript…"
+        "title": "Insert into Manuscript…",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.updateFromCode",
-        "title": "LabShelf: Update from Code"
+        "title": "Update from Code",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.showCodeDiff",
-        "title": "LabShelf: Show Code Differences"
+        "title": "Show Code Differences",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.openCodeSource",
-        "title": "LabShelf: Open Code Source"
+        "title": "Open Code Source",
+        "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.searchInProject",
-        "title": "Research: Search in Project",
+        "title": "Search in Project",
         "category": "LabShelf",
         "icon": "$(search)"
       },
@@ -870,7 +879,7 @@
       },
       {
         "command": "labshelf.writing.regenerateFigure",
-        "title": "Research: Regenerate Figure",
+        "title": "Regenerate Figure",
         "category": "LabShelf",
         "icon": "$(sync)"
       },
@@ -1038,6 +1047,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "labshelf.openSettings",
+          "when": "false"
+        },
+        {
+          "command": "labshelf.ai.openSettings",
+          "when": "false"
+        },
         {
           "command": "labshelf.writing.shareProject",
           "when": "false"

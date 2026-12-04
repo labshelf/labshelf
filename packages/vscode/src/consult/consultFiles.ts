@@ -2,12 +2,11 @@
 // a qmd note takes the notes editor's item edits; a release or the panel's disposal ends each session exactly once.
 import * as vscode from "vscode";
 import {
-  answerConsult, createPaperFiles, formatError,
-  type ConsultDocOutbound, type ConsultFileInit, type ConsultInbound, type ConsultIo, type ConsultOutbound, type ConsultRef, type ILogger, type PaperRecord, type ReadyProject,
+  answerConsult, formatError,
+  type ConsultDocOutbound, type ConsultFileInit, type ConsultInbound, type ConsultIo, type ConsultOutbound, type ConsultRef, type ILogger, type PaperRecord,
 } from "@labshelf/core";
 import type { WritingProjects } from "../writing/projects/index.js";
-import { resolveCodeFile } from "../writing/codeSource.js";
-import { deriveConsultCodeRoot } from "./consultIo.js";
+import { resolveConsultTarget } from "./consultIo.js";
 import { createDocumentSync } from "../writing/sourceEditor/documentSync.js";
 import { lineBreakOf, type SourceAuthorities } from "../writing/sourceEditor/authorities.js";
 import { createItemApplier } from "../writing/notesEditor/provider.js";
@@ -32,34 +31,6 @@ interface Session {
   dispose(): void;
 }
 
-/** A file named by the window, with the path its init shows. */
-interface Target { uri: vscode.Uri; path: string }
-
-const isUnsafePath = (path: string): boolean =>
-  path === "" || path.startsWith("/") || path.startsWith("\\") || /^[A-Za-z]:/.test(path) || path.split(/[\\/]/).includes("..");
-
-async function resolveTarget(deps: ConsultFilesDeps, ref: ConsultRef): Promise<Target> {
-  switch (ref.kind) {
-    case "manuscript":
-    case "projectNote": {
-      if (isUnsafePath(ref.path)) { throw new Error(`${ref.path} is not a path inside the project.`); }
-      const project = deps.projects.list().find((entry): entry is ReadyProject => entry.kind === "ready" && entry.settings.id === ref.projectId);
-      if (!project) { throw new Error("The project is not open in this workspace."); }
-      return { uri: vscode.Uri.file(deps.projects.paths.join(project.folder, ...ref.path.split("/"))), path: ref.path };
-    }
-    case "paperNotes": {
-      const paper = (await deps.library.listPapers()).find((listed) => listed.id === ref.paperId);
-      if (!paper) { throw new Error("The paper is not in the library."); }
-      return { uri: vscode.Uri.file(createPaperFiles(paper.path, deps.projects.paths.join).notes), path: `${paper.title} notes.qmd` };
-    }
-    case "code": {
-      const root = deriveConsultCodeRoot(deps.projectFolder);
-      return { uri: resolveCodeFile(root, ref.path), path: ref.path };
-    }
-    default:
-      throw new Error("This file is not opened as text.");
-  }
-}
 
 function openText(deps: ConsultFilesDeps, key: string, document: vscode.TextDocument, path: string): { session: Session; file: ConsultFileInit } {
   const { authorities } = deps;
@@ -120,7 +91,7 @@ export function createConsultFiles(deps: ConsultFilesDeps): { handle(message: Co
     release(key);
     let opened: { session: Session; file: ConsultFileInit };
     try {
-      const target = await resolveTarget(deps, ref);
+      const target = await resolveConsultTarget(deps, ref);
       const document = await vscode.workspace.openTextDocument(target.uri);
       if (disposed) { return; }
       opened = target.uri.path.toLowerCase().endsWith(".qmd") ? openQmd(deps, key, document, target.path) : openText(deps, key, document, target.path);

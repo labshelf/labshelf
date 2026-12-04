@@ -121,9 +121,17 @@ describe("page argument", () => {
 describe("citation hover", () => {
   it("derives the content with the cited page's highlights first", () => {
     const content = deriveCitationHoverContent(paper, annotations, notes, 9);
-    expect(content).toMatchObject({ title: paper.title, byline: "A. Smith · 2020", meta: "NeurIPS · Reading", highlightsLabel: "Your highlights on p. 9", notes: ["Another", "Remember this"] });
-    expect(content.highlights.map((item) => item.page)).toEqual([9, 4]);
+    expect(content).toMatchObject({ title: paper.title, byline: "A. Smith · 2020", meta: "NeurIPS · Reading", notes: ["Another", "Remember this"] });
+    expect(content.highlightGroups.map((group) => [group.label, group.highlights.map((item) => item.page)])).toEqual([["Your highlights on p. 9", [9]], ["Other highlights", [4]]]);
     expect(content.summary.length).toBeLessThanOrEqual(201);
+  });
+
+  it("does not list another page's highlights under the cited page's heading", () => {
+    const groups = (page?: number) => deriveCitationHoverContent(paper, annotations, notes, page).highlightGroups.map((group) => [group.label, group.highlights.map((item) => item.page)]);
+    expect(groups(2)).toEqual([["Your highlights", [4, 9]]]);
+    expect(groups()).toEqual([["Your highlights", [4, 9]]]);
+    const dom = renderCitationHover(paper, deriveCitationHoverContent(paper, annotations, notes, 9), {});
+    expect([...dom.querySelectorAll(".cm-cite-hover-label")].map((label) => label.textContent)).toEqual(["Your highlights on p. 9", "Other highlights", "Latest notes"]);
   });
 
   it("renders the buttons for the deps it has", () => {

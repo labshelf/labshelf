@@ -8,6 +8,7 @@ import { newItemId, parseItemFile, sameItemBody, type ItemSegment } from "../ite
 import { diffNoteFileText } from "../noteFileEdit.js";
 import type { NoteFilesPort } from "../noteFiles.js";
 import type { QmdViewStatePort } from "../noteViewState.js";
+import { formatLocalDay } from "../../time/index.js";
 import { renderElement, showToast } from "../../ui/dom/index.js";
 import { createCellRunGroup, type CellRunGroup } from "./cellRunStatus.js";
 import { createCellsAbove, type OnEvalMath } from "./evalMathBridge.js";
@@ -105,10 +106,16 @@ function listNoteFileEntries(text: string): { items: Item[]; frames: Map<string,
   return { items, frames };
 }
 
-/** The editor header's `meta`, with only the fields the item has. */
+/** The editor header's `meta`, with only the fields the item has; the date is the local day of the UTC `created`, as the PDF prints it. */
 const metaOf = (item: Item): { author?: string; date?: string } => ({
-  ...(item.author === undefined ? {} : { author: item.author }), ...(item.created === undefined ? {} : { date: item.created.slice(0, 10) }),
+  ...(item.author === undefined ? {} : { author: item.author }), ...(item.created === undefined ? {} : { date: localDayOf(item.created) }),
 });
+
+/** The local YYYY-MM-DD of an ISO timestamp; a value that does not parse is shown as written. */
+function localDayOf(created: string): string {
+  const time = Date.parse(created);
+  return Number.isNaN(time) ? created.slice(0, 10) : formatLocalDay(time);
+}
 
 /** `live` marks an editor of a doc item, which the live follower owns. */
 interface Mounted { itemId: string; handle: QmdEditorHandle; card: HTMLElement; live?: boolean }

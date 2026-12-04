@@ -6,7 +6,8 @@
 import { formatError } from "../../errors/index.js";
 import { LATEX_PACKAGES, packageEdit, type LatexPackage } from "../../latex/index.js";
 import type { PaperRecord } from "../../model/index.js";
-import { DEFAULT_BIBLIOGRAPHY, type ProjectFormat, type ReadyProject } from "../project/index.js";
+import { DEFAULT_BIBLIOGRAPHY, VALUES_FILE_NAME, type ProjectFormat, type ReadyProject } from "../project/index.js";
+import { OUTPUTS_FOLDER } from "../outputLinks/index.js";
 import { sourceExtensionOf } from "../project/buildRoot.js";
 import { buildCodeInsert, deriveListingStyle, type CodeExcerpt } from "../codeLinks/index.js";
 import { placeBlockAt } from "../noteLinks/index.js";
@@ -67,10 +68,13 @@ export type ManuscriptInsert =
 
 const LISTINGS_HINT = "Add \\usepackage{listings} to the main file's preamble so the listing compiles.";
 
-/** The source files of a project: recent ones first (most recent first), then the main file, then the rest alphabetically. */
+/** Files LabShelf writes itself: linked-output copies under outputs/ and labshelf-values.tex, rewritten on every Update or build. */
+const isGeneratedSource = (path: string): boolean => path.startsWith(`${OUTPUTS_FOLDER}/`) || path === VALUES_FILE_NAME || path.endsWith(`/${VALUES_FILE_NAME}`);
+
+/** The source files of a project, generated ones left out: recent ones first (most recent first), then the main file, then the rest alphabetically. */
 async function listSourceFiles(io: ReaderCiteIo, project: ReadyProject): Promise<{ files: string[]; hasRecent: boolean }> {
   const extension = sourceExtensionOf(project.settings.format);
-  const sources = (await io.listFiles(project)).filter((path) => path.toLowerCase().endsWith(extension));
+  const sources = (await io.listFiles(project)).filter((path) => path.toLowerCase().endsWith(extension) && !isGeneratedSource(path));
   const available = new Set(sources);
   const ordered: string[] = [];
   const take = (path: string | undefined): void => {

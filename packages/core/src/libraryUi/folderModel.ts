@@ -120,7 +120,7 @@ const pad = (value: number): string => String(value).padStart(2, "0");
 
 function engineOf(entry: ReadyEntry): string {
   if (entry.settings.format === "typst") return "typst";
-  return entry.settings.engine ?? "compiler not chosen";
+  return entry.settings.engine ?? "default compiler";
 }
 
 /** One line per fact worth a glance; the reading and stale-figure lines appear only when they have something to say. */

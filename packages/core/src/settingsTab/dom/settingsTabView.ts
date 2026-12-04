@@ -22,9 +22,9 @@ export interface SettingsTabView {
 /** One category's page: its heading and cards, and the rows in it. */
 interface CategoryView { category: SettingsCategory; element: HTMLElement; rows: RowView[]; tab: HTMLButtonElement }
 
-/** The provided items, so the page is built again only when a host starts or stops providing one. */
-function layoutKey(state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>): string {
-  return SETTINGS_ITEMS.filter((item) => isProvided(item, state, panels)).map((item) => item.id).join("|");
+/** The provided items, so the page is built again only when a host starts or stops providing one or the upcoming switch turns. */
+function layoutKey(state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>, upcoming: boolean): string {
+  return SETTINGS_ITEMS.filter((item) => isProvided(item, state, panels, upcoming)).map((item) => item.id).join("|");
 }
 
 const isPanel = (row: RowView): boolean => row.item.type === "panel" || row.item.type === "mockPanel";
@@ -70,9 +70,9 @@ function renderTab(category: SettingsCategory): HTMLButtonElement {
   return tab;
 }
 
-function buildCategories(context: RowContext, state: SettingsTabState): CategoryView[] {
+function buildCategories(context: RowContext, state: SettingsTabState, upcoming: boolean): CategoryView[] {
   return SETTINGS_CATEGORIES.flatMap((category) => {
-    const rows = SETTINGS_ITEMS.filter((item) => item.category === category.id && isProvided(item, state, context.panels))
+    const rows = SETTINGS_ITEMS.filter((item) => item.category === category.id && isProvided(item, state, context.panels, upcoming))
       .flatMap((item) => renderRow(context, item) ?? []);
     if (rows.length === 0) return [];
     const element = renderElement("section", {
@@ -132,16 +132,27 @@ function clearSearch(categories: CategoryView[]): void {
   }
 }
 
-/** The page frame: the side column (brand, title, search, categories) and the scrolling main column. */
-function renderShell(): { app: HTMLElement; nav: HTMLElement; search: ReturnType<typeof renderSearch>; content: HTMLElement; main: HTMLElement; empty: HTMLElement } {
+/** The switch under the categories that shows the settings that do not work yet; off, so the page lists only working settings. */
+function renderUpcoming(): { element: HTMLElement; input: HTMLInputElement } {
+  const input = renderElement("input", { type: "checkbox" });
+  const element = renderElement("label", { class: "st-upcoming", title: "Settings LabShelf will offer soon. They do not work yet and their changes are not saved." },
+    input, renderElement("span", { text: "Show upcoming settings" }));
+  return { element, input };
+}
+
+/** The page frame: the side column (brand, title, search, categories, the upcoming switch) and the scrolling main column. */
+function renderShell(): {
+  app: HTMLElement; nav: HTMLElement; search: ReturnType<typeof renderSearch>; upcoming: HTMLInputElement; content: HTMLElement; main: HTMLElement; empty: HTMLElement;
+} {
   const search = renderSearch();
+  const upcoming = renderUpcoming();
   const nav = renderElement("nav", { class: "st-nav", role: "tablist", "aria-orientation": "vertical", "aria-label": "Settings categories" });
   const brand = renderElement("div", { class: "st-brand", html: renderIcon("logo") }, renderElement("span", { text: "LabShelf" }));
-  const side = renderElement("aside", { class: "st-side" }, brand, renderElement("h1", { class: "st-title", text: "Settings" }), search.element, nav);
+  const side = renderElement("aside", { class: "st-side" }, brand, renderElement("h1", { class: "st-title", text: "Settings" }), search.element, nav, upcoming.element);
   const empty = renderElement("p", { class: "st-empty", text: "" });
   const content = renderElement("div", { class: "st-content" });
   const main = renderElement("div", { class: "st-main" }, content, empty);
-  return { app: renderElement("main", { class: "settings-app" }, side, main), nav, search, content, main, empty };
+  return { app: renderElement("main", { class: "settings-app" }, side, main), nav, search, upcoming: upcoming.input, content, main, empty };
 }
 
 /** Shows the active category, or the matches of every category while a search is typed. */
@@ -203,11 +214,12 @@ export function mountSettingsTabView(root: HTMLElement, port: SettingsTabPort, o
   const context: RowContext = { port, panels, mocks: new Map(), refresh: showRows };
   const show = (state: SettingsTabState): void => {
     lastState = state;
-    const layout = layoutKey(state, panels);
+    const upcoming = shell.upcoming.checked;
+    const layout = layoutKey(state, panels, upcoming);
     if (layout !== shownLayout) {
       shownLayout = layout;
       disposeRows();
-      categories = buildCategories(context, state);
+      categories = buildCategories(context, state, upcoming);
       for (const view of categories) view.tab.addEventListener("click", () => showCategory(view.category.id));
       shell.nav.replaceChildren(...categories.map((view) => view.tab));
       shell.content.replaceChildren(...categories.map((view) => view.element));
@@ -218,6 +230,7 @@ export function mountSettingsTabView(root: HTMLElement, port: SettingsTabPort, o
   };
 
   shell.nav.addEventListener("keydown", (event) => onNavKey(shell.nav, event));
+  shell.upcoming.addEventListener("change", () => { if (lastState) show(lastState); });
   const stopKeys = wireSearchKeys(root, shell.search.input, render);
   const stop = port.watch(show);
   return {

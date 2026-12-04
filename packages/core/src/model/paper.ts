@@ -24,13 +24,17 @@ export interface BibliographicFields {
   issn?: string | undefined;
   // CONTRACT: documents/contracts/library-format.md#metadatayaml
   isbn?: string | undefined;
+  /** The arXiv id without version ("1602.03837", "hep-th/9711200"), and its primary category ("gr-qc"). */
+  // CONTRACT: documents/contracts/library-format.md#metadatayaml
+  arxiv?: string | undefined;
+  arxivClass?: string | undefined;
   language?: string | undefined;
   /** Author or publisher supplied subject terms, when the PDF or a registry states them. */
   keywords?: string[] | undefined;
 }
 
 export const BIBLIOGRAPHIC_STRING_FIELDS = [
-  "summary", "journal", "publisher", "volume", "issue", "pages", "edition", "doi", "url", "issn", "isbn", "language",
+  "summary", "journal", "publisher", "volume", "issue", "pages", "edition", "doi", "url", "issn", "isbn", "arxiv", "arxivClass", "language",
 ] as const satisfies ReadonlyArray<keyof BibliographicFields>;
 
 export const BIBLIOGRAPHIC_FIELDS = ["authors", "editors", "year", ...BIBLIOGRAPHIC_STRING_FIELDS, "keywords"] as const satisfies ReadonlyArray<keyof BibliographicFields>;

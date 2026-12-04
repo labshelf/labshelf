@@ -33,8 +33,8 @@ export function normalizeArxivIdentifier(raw: string): string | undefined {
   return BARE_ARXIV_ID.test(id) ? id : undefined;
 }
 
-/** The arXiv id a paper record names through its DOI or its URL, in bare form. */
-export function arxivIdOfRecord(record: Pick<PaperRecord, "doi" | "url">): string | undefined {
-  const id = extractArxivIdentifierFromDoi(record.doi) ?? (record.url ? extractArxivIdentifierFromUrl(record.url) : undefined);
+/** The arXiv id a paper record names through its `arxiv` field, its DOI or its URL, in bare form. */
+export function arxivIdOfRecord(record: Pick<PaperRecord, "doi" | "url"> & Partial<Pick<PaperRecord, "arxiv">>): string | undefined {
+  const id = record.arxiv ?? extractArxivIdentifierFromDoi(record.doi) ?? (record.url ? extractArxivIdentifierFromUrl(record.url) : undefined);
   return id === undefined ? undefined : normalizeArxivIdentifier(id);
 }

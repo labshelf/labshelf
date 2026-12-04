@@ -229,7 +229,18 @@ export function mountPaperView(body: HTMLElement, options: PaperViewOptions): Pa
     body.replaceChildren(renderElement("p", { class: "ls-consult-error", role: "alert", text: `Could not open the paper: ${formatError(error)}` }));
   };
   const zoom = new PageControls();
-  const onKey = (event: KeyboardEvent): void => { if (zoom.onKey(event)) { event.preventDefault(); event.stopPropagation(); } };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") {
+      // The first Escape clears a selection in the pages; it is marked handled, so the window closes only on the next one.
+      const selection = globalThis.getSelection?.();
+      if (selection && !selection.isCollapsed && selection.anchorNode && body.contains(selection.anchorNode)) {
+        selection.removeAllRanges();
+        event.preventDefault();
+      }
+      return;
+    }
+    if (zoom.onKey(event)) { event.preventDefault(); event.stopPropagation(); }
+  };
   // A click in the pages focuses the body, so the zoom keys reach it.
   if (!body.hasAttribute("tabindex")) body.tabIndex = -1;
   body.addEventListener("keydown", onKey);

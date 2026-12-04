@@ -44,7 +44,7 @@ export interface ImportedPaper {
   /** Which version `pdf` is, when its source said so. */
   pdfVersion?: PdfVersion | undefined;
   /** Fields set on top of the metadata (an identifier the user typed, an abstract URL, the user's tags). */
-  extra?: Partial<Pick<PaperRecord, "doi" | "url" | "tags">>;
+  extra?: Partial<Pick<PaperRecord, "doi" | "url" | "arxiv" | "tags">>;
   /** The cite key the paper asks for instead of the one built from its metadata. */
   citeKey?: string;
   /** The file name the sidecar records as the paper's source. */
@@ -122,6 +122,7 @@ async function importIdentifier(
       extra: {
         ...(identifier.type === "doi" && !metadata.doi ? { doi: identifier.value } : {}),
         ...(isArxiv && !metadata.url ? { url: `https://arxiv.org/abs/${identifier.value}` } : {}),
+        ...(isArxiv && !metadata.arxiv ? { arxiv: identifier.value } : {}),
       },
       ...(isArxiv ? { sourceName: `${identifier.value}.pdf` } : {}),
       ...(options.citeKey ? { citeKey: options.citeKey } : {}),

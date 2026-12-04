@@ -48,4 +48,6 @@
 .dtg-swatches { display: flex; gap: 2px; }
 .dtg-swatch { width: var(--ls-space-3); height: var(--ls-space-3); border: 1px solid var(--ls-border); border-radius: var(--ls-radius-sm); }
 
-.dtg-actions { display: flex; justify-content: flex-end; gap: var(--ls-space-2); }
+.dtg-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--ls-space-2); }
+.dtg-hint { margin-right: auto; color: var(--ls-desc); font-size: var(--ls-text-xs); }
+.dtg-hint[hidden] { display: none; }

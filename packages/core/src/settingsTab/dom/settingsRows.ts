@@ -177,11 +177,11 @@ export function renderRow(context: RowContext, item: SettingsItem): RowView | un
 
 /**
  * Whether a host provides an item: a setting it reports, an action it can run, or a panel it mounts and the view was given. Previews are
- * always shown, a preview card only beside the panel it names.
+ * shown only while `upcoming` is on (Show upcoming settings), a preview card only beside the panel it names.
  */
-export function isProvided(item: SettingsItem, state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>): boolean {
-  if (item.type === "mockPanel") return item.requiresPanel === undefined || (state.panels.includes(item.requiresPanel) && panels[item.requiresPanel] !== undefined);
-  if (item.mock) return true;
+export function isProvided(item: SettingsItem, state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>, upcoming: boolean): boolean {
+  if (item.type === "mockPanel") return upcoming && (item.requiresPanel === undefined || (state.panels.includes(item.requiresPanel) && panels[item.requiresPanel] !== undefined));
+  if (item.mock) return upcoming;
   if (item.type === "field") return state.values[item.id] !== undefined;
   if (item.type === "action") return state.actions.includes(item.id);
   return state.panels.includes(item.id) && panels[item.id] !== undefined;

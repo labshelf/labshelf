@@ -5,7 +5,7 @@ import { deckSizeOrientation, orientDeckSize, type DeckKind, type DeckSize, type
 import { DECK_STYLE_PRESETS } from "../deckStylePresets.js";
 import { sameSize } from "../deckSizes.js";
 import { DEFAULT_DECK_STYLE, type DeckStyle } from "../deckStyleTokens.js";
-import { listDeckTemplates, listTemplateSizes, type DeckTemplate, type DeckTemplateChoice, type DeckTemplateFormat, type DeckTemplateGalleryInit } from "../deckTemplates.js";
+import { deckGalleryHeading, listDeckTemplates, listTemplateSizes, type DeckTemplate, type DeckTemplateChoice, type DeckTemplateFormat, type DeckTemplateGalleryInit } from "../deckTemplates.js";
 
 export interface DeckTemplateGalleryOptions extends DeckTemplateGalleryInit { onCreate(choice: DeckTemplateChoice): void; onCancel(): void }
 
@@ -14,7 +14,6 @@ interface Palette { label: string; name: string; style: DeckStyle | null; kit: b
 
 const KIND_LABEL: Record<DeckKind, string> = { talk: "Presentation", poster: "Poster" };
 const FORMAT_LABEL: Record<DeckTemplateFormat, string> = { html: "Visual", latex: "LaTeX", typst: "Typst" };
-const HEADING: Record<DeckKind, string> = { talk: "New presentation", poster: "New poster" };
 const SWATCH_TOKENS = ["primary", "accent", "background", "text"] as const;
 
 const pressedButton = (label: string, pressed: boolean, cls: string, ...children: Array<Node | string>): HTMLButtonElement =>
@@ -98,6 +97,8 @@ interface GalleryView {
   state: GalleryState;
   title: HTMLInputElement;
   create: HTMLButtonElement;
+  /** Says why Create is disabled: shown while the title is empty. */
+  hint: HTMLElement;
   cancel: HTMLButtonElement;
   slots: { kind: HTMLElement; format: HTMLElement; template: HTMLElement; size: HTMLElement; palette: HTMLElement };
   element: HTMLElement;
@@ -111,11 +112,14 @@ function createGalleryPalettes(options: DeckTemplateGalleryOptions): Palette[] {
   ];
 }
 
+let hintIds = 0;
+
 /** The gallery's elements, empty slots included, laid out in order. */
 function createGalleryView(options: DeckTemplateGalleryOptions): GalleryView {
   const formats: DeckTemplateFormat[] = options.formats.length > 0 ? [...options.formats] : ["html"];
   const title = renderElement("input", { type: "text", class: "ls-input dtg-title-input", "aria-label": "Title" });
-  const create = renderElement("button", { type: "button", class: "ls-btn ls-btn-primary dtg-create", text: "Create" });
+  const hint = renderElement("span", { class: "dtg-hint", id: `dtg-hint-${++hintIds}`, text: "Enter a title to create" });
+  const create = renderElement("button", { type: "button", class: "ls-btn ls-btn-primary dtg-create", text: "Create", "aria-describedby": hint.id });
   const cancel = renderElement("button", { type: "button", class: "ls-btn dtg-cancel", text: "Cancel" });
   const slots = {
     kind: renderElement("div", { class: "dtg-slot" }),
@@ -124,7 +128,7 @@ function createGalleryView(options: DeckTemplateGalleryOptions): GalleryView {
     size: renderElement("div", { class: "dtg-slot dtg-size" }),
     palette: renderElement("div", { class: "dtg-slot" }),
   };
-  const heading = options.kind ? HEADING[options.kind] : "New talk or poster";
+  const heading = deckGalleryHeading(options.kind);
   const element = renderElement("div", { class: "dtg", role: "dialog", "aria-modal": "true", "aria-label": heading },
     renderElement("h2", { class: "dtg-heading", text: heading }),
     slots.kind, slots.format,
@@ -132,9 +136,9 @@ function createGalleryView(options: DeckTemplateGalleryOptions): GalleryView {
     renderElement("div", { class: "dtg-label", text: "Template" }), slots.template,
     slots.size,
     renderElement("div", { class: "dtg-label", text: "Palette" }), slots.palette,
-    renderElement("div", { class: "dtg-actions" }, cancel, create));
+    renderElement("div", { class: "dtg-actions" }, hint, cancel, create));
   const state: GalleryState = { kind: options.kind ?? "talk", format: formats[0]!, template: "generic", orientation: "portrait", size: { w: 1920, h: 1080, unit: "px" }, palette: 0 };
-  return { options, formats, palettes: createGalleryPalettes(options), state, title, create, cancel, slots, element };
+  return { options, formats, palettes: createGalleryPalettes(options), state, title, create, hint, cancel, slots, element };
 }
 
 function renderKind(view: GalleryView): void {
@@ -236,8 +240,11 @@ function changed(view: GalleryView): void {
 
 /** Wires the title, keys and buttons; returns the function that removes them. */
 function wireGallery(view: GalleryView): () => void {
-  const { options, state, title, create, cancel, element, palettes } = view;
-  const syncCreate = (): void => { create.disabled = title.value.trim() === ""; };
+  const { options, state, title, create, hint, cancel, element, palettes } = view;
+  const syncCreate = (): void => {
+    create.disabled = title.value.trim() === "";
+    hint.hidden = !create.disabled;
+  };
   const submit = (): void => {
     const text = title.value.trim();
     if (text === "") return;

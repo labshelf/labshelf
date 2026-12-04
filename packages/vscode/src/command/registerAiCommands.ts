@@ -17,9 +17,8 @@ export function registerAiCommands(
 ): void {
   context.subscriptions.push(
     vscode.commands.registerCommand("labshelf.ai.rebuildIndex", withAiService(getAiService, rebuildIndex)),
-    vscode.commands.registerCommand("labshelf.ai.openSettings", () => {
-      vscode.commands.executeCommand("workbench.action.openSettings", "labshelf.ai");
-    }),
+    // Lands on the AI category of the LabShelf Settings tab, the one settings page, rather than VS Code's settings filtered by id.
+    vscode.commands.registerCommand("labshelf.ai.openSettings", () => vscode.commands.executeCommand("labshelf.settings", "ai")),
   );
 }
 

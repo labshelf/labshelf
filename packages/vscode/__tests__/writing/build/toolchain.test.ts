@@ -91,10 +91,19 @@ describe("compilerStatusBar", () => {
       expect(item.show).toHaveBeenCalled();
     });
 
-    it("invites a choice when labshelf.yaml has no engine", () => {
+    it("shows the engine the build uses when labshelf.yaml names none: the Settings default, else pdfLaTeX", () => {
+      const config = (vscode.workspace as unknown as { _config: Record<string, unknown>; _fireConfigChange(section: string): void });
       const { item } = setup([latex()]);
       openInEditor("/code/repo/a.tex");
-      expect(item.text).toBe("$(gear) Choose compiler");
+      expect(item.text).toBe("$(gear) pdfLaTeX $(chevron-down)");
+      expect(item.tooltip).toMatch(/default/);
+      config._config["labshelf.writing"] = { defaultEngine: "xelatex" };
+      try {
+        config._fireConfigChange("labshelf.writing.defaultEngine");
+        expect(item.text).toBe("$(gear) XeLaTeX $(chevron-down)");
+      } finally {
+        delete config._config["labshelf.writing"];
+      }
     });
 
     it("hides for Typst projects, files outside projects and non-file documents", () => {

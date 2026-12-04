@@ -120,8 +120,8 @@ export const FILE_TYPE_TOKENS = {
   "file-pdf": createDesignToken("#d9837c", "#b84a42"),
   "file-md": createDesignToken("#7d9fe0", "#4069b8"),
   "file-ref": createDesignToken("#7d9fe0", "#4069b8"),
-  "file-tex": createDesignToken("#8cc27a", "#4a8a3a"),
-  "file-typ": createDesignToken("#4cc4c9", "#1f8a93"),
+  "file-tex": createDesignToken("#8cc27a", "#3f7a31"),
+  "file-typ": createDesignToken("#4cc4c9", "#1a7880"),
   "file-dir": createDesignToken("#d2a865", "#946618"),
 } satisfies Record<string, DesignToken>;
 

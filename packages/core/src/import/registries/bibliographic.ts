@@ -1,5 +1,6 @@
 /** Looks up arXiv, PubMed, Europe PMC and DBLP records, and reads arXiv Atom answers and PubMed author affiliations. */
 import { parseString } from "../../guards/index.js";
+import { arxivIdOfRecord } from "../identifiers/index.js";
 import { extractYear } from "./metadata.js";
 import { fetchJson, fetchText, findFirstNonEmpty, matchTag, normalizeArray, parseXmlText, type RegistryEntry, type RegistryEnv } from "./http.js";
 
@@ -34,7 +35,10 @@ function isArxivErrorEntry(entry: string): boolean {
 }
 
 function mapArxivEntry(entry: string): RegistryEntry {
-  // A preprint has no DOI until it is published; `<id>` is its abstract page.
+  // A preprint has no DOI until it is published; `<id>` is its abstract page, pinned to a version.
+  const page = parseXmlText(matchTag(entry, "id"));
+  const arxiv = page ? arxivIdOfRecord({ url: page }) : undefined;
+  const arxivClass = /<arxiv:primary_category\b[^>]*\bterm="([^"]+)"/.exec(entry)?.[1];
   return {
     title: parseXmlText(matchTag(entry, "title")),
     authors: [...entry.matchAll(/<author>\s*<name>([\s\S]*?)<\/name>\s*<\/author>/g)]
@@ -43,7 +47,9 @@ function mapArxivEntry(entry: string): RegistryEntry {
     year: extractYear(matchTag(entry, "published") ?? matchTag(entry, "updated")),
     journal: parseXmlText(matchTag(entry, "arxiv:journal_ref")) ?? "arXiv preprint",
     doi: parseXmlText(matchTag(entry, "arxiv:doi")),
-    url: parseXmlText(matchTag(entry, "id")),
+    url: arxiv ? `https://arxiv.org/abs/${arxiv}` : page,
+    ...(arxiv ? { arxiv } : {}),
+    ...(arxivClass ? { arxivClass } : {}),
     summary: parseXmlText(matchTag(entry, "summary")),
   };
 }

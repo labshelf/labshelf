@@ -2,6 +2,7 @@
 import "@labshelf/core/styles/tokens.css";
 import "@labshelf/core/styles/code-themes.css";
 import "@labshelf/core/styles/vscodeHost.css";
+import "../../../webview/theme.js";
 import "@labshelf/core/styles/base.css";
 import "@labshelf/core/styles/project-history.css";
 import { findElement, mountProjectHistory } from "@labshelf/core/dom";

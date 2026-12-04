@@ -98,7 +98,8 @@ export class TypstBuilds {
       return undefined;
     }
     try {
-      const result = await this.deps.queue.request(project, { root });
+      // Like a LaTeX build, the start is reported so a source saved before it no longer counts as changed once it succeeds.
+      const result = await this.deps.queue.request(project, { root, onCompile: () => this.deps.previews.building(projectFolder, root) });
       if (result.status === "no-main") { this.deps.previews.couldNotBuild?.(projectFolder, NO_MAIN_DETAIL); }
       if (result.status === "toolchain-missing") { this.deps.previews.couldNotBuild?.(projectFolder, TYPST_UNAVAILABLE_DETAIL); }
       if (result.status === "cancelled" || result.status === "no-main" || result.status === "toolchain-missing") { return undefined; }

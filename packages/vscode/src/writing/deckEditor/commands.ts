@@ -2,7 +2,7 @@
 import * as vscode from "vscode";
 
 import {
-  createNonce, deckFolderName, deckRootOf, deckTemplateFormats, detectSourceDeckKind, findFreeDeckName, lastDeckPageMap, parseDeckTemplateChoice, readTalkPages, scaffoldDeckFromTemplate,
+  createNonce, deckFolderName, deckGalleryHeading, deckRootOf, deckTemplateFormats, detectSourceDeckKind, findFreeDeckName, lastDeckPageMap, parseDeckTemplateChoice, readTalkPages, scaffoldDeckFromTemplate,
   type DeckKind, type DeckKit, type DeckTemplateChoice, type DeckTemplateGalleryInit, type ILogger,
 } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
@@ -82,7 +82,8 @@ async function newDeckPanelHtml(webview: vscode.Webview, extensionUri: vscode.Ur
  */
 export function openNewDeckPanel(extensionUri: vscode.Uri, init: DeckTemplateGalleryInit): Promise<DeckTemplateChoice | null> {
   return new Promise((resolve) => {
-    const panel = vscode.window.createWebviewPanel(NEW_DECK_VIEW_TYPE, NEW_DECK_TITLE, vscode.ViewColumn.Active, {
+    // The tab says what the gallery heading says: New poster or New presentation when the command named the kind.
+    const panel = vscode.window.createWebviewPanel(NEW_DECK_VIEW_TYPE, deckGalleryHeading(init.kind), vscode.ViewColumn.Active, {
       enableScripts: true,
       localResourceRoots: [newDeckBundleDirectory(extensionUri), webviewChunksDir(extensionUri)],
     });

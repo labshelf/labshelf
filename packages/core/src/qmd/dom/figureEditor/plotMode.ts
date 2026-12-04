@@ -186,7 +186,7 @@ export function createPlotMode(ctx: ModeContext): FigureMode {
     const model = ctx.model();
     if (st.selected !== null && st.selected >= model.fns.length) st.selected = null;
     renderPlotPanels(shell.left, model, st.selected, host.loadMath, actions);
-    renderPlotInspector(shell.inspector, { model, selected: st.selected, tab: st.tab, loadMath: host.loadMath }, { change, tab: (t) => { st.tab = t; refresh(); }, deselect: () => { st.selected = null; refresh(); },
+    renderPlotInspector(shell.inspector, { model, selected: st.selected, tab: st.tab, loadMath: host.loadMath }, { change, preview: (next) => { ctx.change(next); stage.render(next, st.view); }, tab: (t) => { st.tab = t; refresh(); }, deselect: () => { st.selected = null; refresh(); },
       newPanelFor: (i) => { const panels = panelsOf(ctx.model()); const fn = ctx.model().fns[i]!; const dims = isFn3d(fn) ? 3 : 2; change({ ...ctx.model(), panels: [...panels, { dims, layout: emptyLayout(dims) }], fns: ctx.model().fns.map((f, j) => (j === i ? onPanel(f, panels.length) : f)) }); } });
     stage.render(model, st.view);
     showPlotStatus(shell, model);

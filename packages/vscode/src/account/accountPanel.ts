@@ -24,6 +24,17 @@ export function createUserNameStore(state: vscode.Memento, fallback: () => strin
   };
 }
 
+const PRESENCE_USER_KEY = "labshelf.collab.presenceUser";
+
+/** The random id this VS Code's windows publish in presence, so collaborators count this user once; made on first use. */
+export function readPresenceUser(state: vscode.Memento): string {
+  const saved = state.get<string>(PRESENCE_USER_KEY);
+  if (saved) { return saved; }
+  const made = globalThis.crypto.randomUUID();
+  void state.update(PRESENCE_USER_KEY, made);
+  return made;
+}
+
 /** What only the desktop gives the Account category: its Cloudflare relay and the name its shares use until one is saved. */
 export interface AccountDesktop {
   cloudflare: AccountCloudflare;

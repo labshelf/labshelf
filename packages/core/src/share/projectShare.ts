@@ -3,6 +3,7 @@
  * that composes them, and the notices for store failures.
  */
 import type { ShareConnection, ShareConnectionState } from "../collab/session/index.js";
+import type { MirrorApp } from "../collab/mirror/index.js";
 import type { ProjectEntry } from "../writing/project/index.js";
 import type { ProjectShareState, JoinProjectResult, ShareHost, ShareProjectResult, ShareLinkImportResult } from "./libraryShareHost.js";
 import { joinSharedProject, leaveSharedProject, startProjectShare, type JoinOutcome } from "./projectShareFlows.js";
@@ -29,9 +30,11 @@ function deriveIneligibleReason(entry: ProjectEntry): string | undefined {
   return entry.settings.trashed ? TRASHED : undefined;
 }
 
-function mirrorProblem(mirror: ShareConnectionState["mirror"]): string | undefined {
+/** `app` is the app asking: another of its own windows holding the folder writes the same files, so that is no problem. */
+function mirrorProblem(mirror: ShareConnectionState["mirror"], app: MirrorApp | undefined): string | undefined {
   if (mirror.kind === "stopped") { return `Edits are not written to disk: ${mirror.reason}`; }
   if (mirror.kind === "running") { return undefined; }
+  if (mirror.holder !== "tab" && mirror.holder.app === app) { return undefined; }
   const who = mirror.holder === "tab" ? "Another tab of this browser" : mirror.holder.app === "vscode" ? "VS Code" : "The browser";
   return `${who} mirrors this project's files; edits here are not written to disk.`;
 }
@@ -41,10 +44,10 @@ export function deriveProjectName(entry: ProjectEntry): string {
   return entry.kind === "ready" ? entry.settings.title ?? entry.settings.id : entry.folder.split(/[\\/]/).filter(Boolean).pop() ?? entry.folder;
 }
 
-/** What keeps a connected share's edits from this device's storage or disk; undefined when nothing does. */
-export function deriveConnectionProblem(connection: ShareConnection): string | undefined {
+/** What keeps a connected share's edits from this device's storage or disk; undefined when nothing does. `app` is the asking app, when known. */
+export function deriveConnectionProblem(connection: ShareConnection, app?: MirrorApp): string | undefined {
   const state = connection.state();
-  return state.persistenceFailure ?? mirrorProblem(state.mirror);
+  return state.persistenceFailure ?? mirrorProblem(state.mirror, app);
 }
 
 function deriveProjectShare(entry: ProjectEntry, connection: ShareConnection | undefined): ProjectShareState {

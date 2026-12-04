@@ -298,9 +298,9 @@ describe("openNewDeckPanel", () => {
     (vscode.workspace.fs.stat as jest.Mock).mockImplementation(async () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }));
   });
 
-  it("5.3c creates the New talk or poster panel with scripts enabled in the active column", async () => {
+  it("5.3c creates the New talk or poster panel, titled like the gallery heading of its kind, with scripts enabled in the active column", async () => {
     const { result, panel } = await open();
-    expect(vscode.window.createWebviewPanel).toHaveBeenCalledWith("labshelf.newDeck", "New talk or poster", vscode.ViewColumn.Active, expect.objectContaining({ enableScripts: true }));
+    expect(vscode.window.createWebviewPanel).toHaveBeenCalledWith("labshelf.newDeck", "New presentation", vscode.ViewColumn.Active, expect.objectContaining({ enableScripts: true }));
     await send(panel, { type: "cancel" });
     await result;
   });

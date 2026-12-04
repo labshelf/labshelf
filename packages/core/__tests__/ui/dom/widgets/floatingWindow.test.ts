@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // Tests the non-modal floating windows: what open mounts, dragging the head, resizing by the grip and the arrow keys within the limits, clamping into the
-// viewport, the stacking cap and raising, Escape, the size kept per kind, the 24px offset of successive windows, and close, closeAll and onChange.
+// viewport, the stacking cap and raising, Escape, the size kept per kind, the least-covering place of each next window, the notice for a window the cap closed, and close, closeAll and onChange.
 import * as widgets from "../../../../src/ui/dom/widgets/index";
 import { createFloatingWindows, type FloatingWindow, type FloatingWindows } from "../../../../src/ui/dom/widgets/floatingWindow";
 
@@ -363,6 +363,15 @@ describe("7.2b moving, resizing and clamping", () => {
 });
 
 describe("7.2c stacking, raising and Escape", () => {
+  it("says which window the cap closed (qa_cons3 C4)", async () => {
+    const first = open(freshKind(), { title: "Magnetic pendulum notes" });
+    open(); open(); open();
+    open();
+    await flush();
+    expect(first.closed).toBe(true);
+    expect(document.querySelector(".ls-toast")?.textContent).toContain("Magnetic pendulum notes");
+  });
+
   it("7.2c closes the oldest when a fifth window opens", async () => {
     const wins = [open(), open(), open(), open()];
     expect(manager.list()).toHaveLength(4);
@@ -506,28 +515,23 @@ describe("7.2d size memory and placement", () => {
     expect(Math.abs(centreY - VIEW_H / 2)).toBeLessThanOrEqual(2);
   });
 
-  it("7.2d offsets each next window by 24px right and down", () => {
+  it("places each next window where it covers the open ones least, so four windows keep their heads in view (qa_cons3 C5)", () => {
+    setViewport(1280, 800);
     const kind = freshKind();
-    const a = open(kind);
-    const b = open(kind);
-    const c = open(kind);
-    expect(num(b.element, "left") - num(a.element, "left")).toBe(24);
-    expect(num(b.element, "top") - num(a.element, "top")).toBe(24);
-    expect(num(c.element, "left") - num(b.element, "left")).toBe(24);
-    expect(num(c.element, "top") - num(b.element, "top")).toBe(24);
+    const wins = [open(kind), open(kind), open(kind), open(kind)];
+    const rect = (win: FloatingWindow) => ({ left: num(win.element, "left"), top: num(win.element, "top"), right: num(win.element, "left") + num(win.element, "width"), bottom: num(win.element, "top") + num(win.element, "height") });
+    for (let i = 0; i < wins.length; i += 1) {
+      for (let j = i + 1; j < wins.length; j += 1) {
+        const a = rect(wins[i]!);
+        const b = rect(wins[j]!);
+        const overlap = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        expect(overlap).toBeLessThan(520 * 420 / 4);
+      }
+      inside(wins[i]!, 1280, 800);
+    }
   });
 
-  it("7.2d offsets from the last opened window, not from the front one", () => {
-    const kind = freshKind();
-    const a = open(kind);
-    const b = open(kind);
-    a.raise();
-    const c = open(kind);
-    expect(num(c.element, "left") - num(b.element, "left")).toBe(24);
-    expect(num(c.element, "top") - num(b.element, "top")).toBe(24);
-  });
-
-  it("7.2d clamps the offset windows into a small viewport", () => {
+  it("7.2d keeps the placed windows inside a small viewport", () => {
     setViewport(700, 500);
     const kind = freshKind();
     const wins = [open(kind), open(kind), open(kind), open(kind)];
@@ -647,5 +651,104 @@ describe("7.2e close, closeAll and onChange", () => {
     off();
     open();
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("keyboard focus (qa_cons3 C1, C10, qa_rob2 K1, qa_cons F6)", () => {
+  const opener = (): HTMLButtonElement => {
+    const page = document.createElement("button");
+    document.body.append(page);
+    page.focus();
+    return page;
+  };
+  const inWindow = (win: FloatingWindow): boolean => win.element.contains(document.activeElement);
+  const pressFocused = (key: string, shiftKey = false): void => press(document.activeElement ?? document.body, key, shiftKey);
+
+  it("moves focus into a window when it opens, so Escape reaches it", async () => {
+    opener();
+    const win = open();
+    expect(inWindow(win)).toBe(true);
+    pressFocused("Escape");
+    await flush();
+    expect(win.closed).toBe(true);
+  });
+
+  it("gives focus back to what had it when Escape closes the window", async () => {
+    const page = opener();
+    open();
+    pressFocused("Escape");
+    await flush();
+    expect(document.activeElement).toBe(page);
+  });
+
+  it("gives focus back when the Close button closes the window", async () => {
+    const page = opener();
+    const win = open();
+    button(win, "Close")!.focus();
+    click(button(win, "Close")!);
+    await flush();
+    expect(document.activeElement).toBe(page);
+  });
+
+  it("leaves focus where it is when a window without focus closes", async () => {
+    opener();
+    const win = open();
+    const other = opener();
+    await win.close();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it("does not close a window for an Escape something inside it already handled", async () => {
+    const win = open();
+    win.body.addEventListener("keydown", (event) => { if (event.key === "Escape") event.preventDefault(); });
+    press(win.body, "Escape");
+    await flush();
+    expect(win.closed).toBe(false);
+  });
+
+  it("F6 cycles from the page to the windows front to back, then back to the page; Shift+F6 goes the other way", () => {
+    const page = opener();
+    const a = open();
+    const b = open();
+    page.focus();
+    pressFocused("F6");
+    expect(inWindow(b)).toBe(true);
+    pressFocused("F6");
+    expect(inWindow(a)).toBe(true);
+    pressFocused("F6");
+    expect(document.activeElement).toBe(page);
+    pressFocused("F6", true);
+    expect(inWindow(a)).toBe(true);
+  });
+});
+
+describe("viewport changes and the kept-clear top (qa_cons3 C8, C9)", () => {
+  const box = (win: FloatingWindow): string => ["left", "top", "width", "height"].map((key) => num(win.element, key as "left")).join(",");
+
+  it("keeps windows apart and shrinks them when the viewport narrows, and restores them when it widens again", () => {
+    setViewport(1280, 800);
+    const kind = freshKind();
+    const wins = [open(kind), open(kind), open(kind), open(kind)];
+    const before = wins.map(box);
+    setViewport(900, 800);
+    window.dispatchEvent(new Event("resize"));
+    const places = wins.map((win) => `${num(win.element, "left")},${num(win.element, "top")}`);
+    expect(new Set(places).size).toBe(4);
+    for (const win of wins) {
+      inside(win, 900, 800);
+      expect(num(win.element, "width")).toBeLessThan(520);
+    }
+    setViewport(1280, 800);
+    window.dispatchEvent(new Event("resize"));
+    expect(wins.map(box)).toEqual(before);
+  });
+
+  it("keeps a window below the surface's toolbar when dragged to the top", () => {
+    const own = createFloatingWindows({ root, topInset: () => 40 });
+    const win = own.open({ kind: freshKind(), title: "under the toolbar" });
+    drag(head(win), [400, 300], [-5000, -5000]);
+    expect(num(win.element, "top")).toBe(40);
+    expect(num(win.element, "left")).toBe(0);
+    void own.closeAll();
   });
 });

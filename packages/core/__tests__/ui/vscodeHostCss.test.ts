@@ -23,6 +23,11 @@ describe("vscodeHost.css", () => {
     for (const role of roles) expect(css).toMatch(new RegExp(`--ls-${role}: [^;]*var\\(--vscode-`));
   });
 
+  // Webviews set <html data-theme="light"> in light themes; the light token block must not win over the VS Code variables.
+  it("keeps the mapping when <html> carries data-theme", () => {
+    expect(renderVscodeHostCss()).toMatch(/^:root, :root\[data-theme\] \{$/m);
+  });
+
   it("leaves the serif title face on its brand stack", () => {
     expect(renderVscodeHostCss()).not.toContain("--ls-serif");
   });

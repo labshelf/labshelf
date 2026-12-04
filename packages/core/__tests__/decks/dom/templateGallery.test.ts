@@ -8,7 +8,7 @@ jest.mock("../../../src/decks/typstDecks", () => ({ TYPST_DECKS_ENABLED: true })
 import { DEFAULT_DECK_STYLE } from "../../../src/decks/deckStyleTokens";
 import { DECK_STYLE_PRESETS } from "../../../src/decks/deckStylePresets";
 import { deckSizeOrientation, type DeckKind } from "../../../src/decks/deckSizes";
-import { listDeckTemplates, listTemplateSizes, type DeckTemplateChoice, type DeckTemplateFormat } from "../../../src/decks/deckTemplates";
+import { deckGalleryHeading, listDeckTemplates, listTemplateSizes, type DeckTemplateChoice, type DeckTemplateFormat } from "../../../src/decks/deckTemplates";
 import type { DeckKit } from "../../../src/decks/deckKit";
 import { mountDeckTemplateGallery } from "../../../src/decks/dom/templateGallery";
 
@@ -216,6 +216,18 @@ describe("5.2b Create hands over the choice", () => {
     expect(create.disabled).toBe(false);
     typeTitle(m, "");
     expect(create.disabled).toBe(true);
+  });
+
+  it("says a title is required while Create is disabled, and names the gallery by its kind", () => {
+    const m = mount({ kind: "poster" });
+    const create = topButton(m, "Create");
+    const hint = m.host.querySelector<HTMLElement>(`#${create.getAttribute("aria-describedby")}`);
+    expect(hint?.textContent).toBe("Enter a title to create");
+    expect(hint?.hidden).toBe(false);
+    typeTitle(m, "My poster");
+    expect(hint?.hidden).toBe(true);
+    expect(m.element.getAttribute("aria-label")).toBe(deckGalleryHeading("poster"));
+    expect([deckGalleryHeading("poster"), deckGalleryHeading("talk"), deckGalleryHeading()]).toEqual(["New poster", "New presentation", "New talk or poster"]);
   });
 
   it("5.2b a default talk gives talk, html, generic, the trimmed title, 16:9 and style null", () => {

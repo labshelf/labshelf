@@ -184,7 +184,7 @@ function createSourceView(document: vscode.TextDocument, page: Page, cursor: { l
 function createPanelBridges(deps: SourceEditorProviderDeps, document: vscode.TextDocument, webview: vscode.Webview): SourceBridges {
   const project = document.uri.scheme === "file" ? findOwningProject(deps.projects, document.uri.fsPath) : undefined;
   return createSourceBridges({
-    outputs: project && deps.outputSources ? openProjectOutputs(deps.outputSources, { folder: project.folder, projectId: project.settings.id }, deps.projects.fs, deps.projects.paths.join) : undefined,
+    outputs: project && deps.outputSources ? openProjectOutputs(deps.outputSources, project, deps.projects.fs, deps.projects.paths.join) : undefined,
     citations: { store: { fs: deps.projects.fs, paths: deps.projects.paths, logger: deps.logger }, pdfAssets: () => describePdfjsAssets(webview, currentPdfjs()) },
     comments: deps.comments?.(),
     // A file in no project has no mode to keep, so it offers no review.
@@ -456,7 +456,7 @@ export function createSourceEditorProvider(deps: SourceEditorProviderDeps): vsco
       subscriptions.push(noteChanges.subscribe(() => page.post({ type: "notesChanged" })));
       // A linked source file, a copy or the outputs file changed: the page resolves its output references again.
       if (project && deps.outputSources) {
-        const outputs = openProjectOutputs(deps.outputSources, { folder: project.folder, projectId: project.settings.id }, deps.projects.fs, deps.projects.paths.join);
+        const outputs = openProjectOutputs(deps.outputSources, project, deps.projects.fs, deps.projects.paths.join);
         subscriptions.push(outputs.watch(() => page.post({ type: "outputsChanged" })));
       }
       subscriptions.push({ dispose: () => session.bridges.dispose() });

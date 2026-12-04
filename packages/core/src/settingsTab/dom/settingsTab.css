@@ -35,6 +35,8 @@
 .st-tab svg { flex: none; width: 16px; height: 16px; }
 .st-tab:hover { background: var(--st-hover); color: var(--ls-fg); }
 .st-tab[aria-selected="true"] { background: var(--st-selected); color: var(--ls-fg); font-weight: 500; }
+.st-upcoming { display: flex; align-items: center; gap: var(--ls-space-3); margin-top: var(--ls-space-5); padding: 0 var(--ls-space-4); color: var(--ls-desc); font-size: var(--ls-text-sm); cursor: pointer; }
+.st-upcoming input { margin: 0; }
 
 /* ── Main column: the category's heading over its cards ──────────── */
 .st-main { min-height: 0; overflow-y: auto; padding: var(--ls-space-9) var(--ls-space-9) calc(var(--ls-space-9) * 2); }

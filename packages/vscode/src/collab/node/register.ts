@@ -1,6 +1,5 @@
 // Wires project collaboration on the desktop: the share, join and leave commands, the owner's relay, editor binding, presence, comments and status bar,
 // and the stores behind invitations by email (the library's identity in SecretStorage, its contacts and the switch in global state).
-import * as os from "node:os";
 import * as vscode from "vscode";
 
 import {
@@ -32,7 +31,8 @@ import { createDeviceIdentity, createDeviceLocalLayout, createNodeProjectReadCom
 import type { LibraryRootController } from "../../activation/index.js";
 import { openLibraryLogger } from "../../activation/index.js";
 import { openRelayAccounts, registerRelay, withDevRelayAccount, CONNECT_RELAY_COMMAND } from "../../relay/node/index.js";
-import { createUserNameStore } from "../../account/index.js";
+import { createUserNameStore, readPresenceUser } from "../../account/index.js";
+import { readOsUserName } from "../../account/node/osUserName.js";
 import type { WritingProjects } from "../../writing/index.js";
 import { provideProjectChatBackend } from "../../writing/projectChat/index.js";
 import { provideProjectShareFacts } from "../../writing/projects/index.js";
@@ -56,15 +56,10 @@ import { SharedEditors, SharedPresence } from "./editors.js";
 import { ActiveShares, connectDesktopShare, removeShareDir, ShareKeys } from "./session.js";
 import { attachSpaceShareOf, createSharedSpaceCatalog, createSpaceShareDeps, createSpaceSharingHost, type SpaceSource } from "./spaceShares.js";
 
-/** The OS user name, which answers while no name is saved in the Account tab. */
-function osUserName(): string {
-  try {
-    return os.userInfo().username;
-  } catch {
-    // PLATFORM: userInfo throws for a user without a passwd entry, as in some containers.
-    return "LabShelf user";
-  }
-}
+// Read once: the full name comes from a child process, and the name is read at every presence publish.
+let osName: string | undefined;
+/** The OS full name (else the login), which answers while no name is saved in the Account tab. */
+const osUserName = (): string => (osName ??= readOsUserName());
 
 /** A reload of the projects or the Spaces also follows a change of library. */
 function resumeShares(host: CollabHost, spaces: SpaceSource | undefined): vscode.Disposable {
@@ -304,7 +299,7 @@ function createHost(context: vscode.ExtensionContext, controller: Controller, pr
   const libraryRoot = () => controller.currentRoot()?.fsPath;
   // The editors and the presence read the shares through these closures, which run only after `shares` exists.
   const editors: SharedEditors = new SharedEditors(() => shares.list(), logger);
-  const presence: SharedPresence = new SharedPresence(editors, () => shares.list(), userName);
+  const presence: SharedPresence = new SharedPresence(editors, () => shares.list(), userName, readPresenceUser(context.globalState));
   // A Space share also syncs its projects and papers while connected; `ports` exists by the time a share connects.
   const spaceDeps = { ports: () => ports, spaces, services: () => controller.currentServices() ?? undefined, projects };
   const shares: ActiveShares = new ActiveShares((share) => vscode.Disposable.from(
@@ -375,7 +370,7 @@ function provideShareFacts(shares: ActiveShares, userName: () => string): vscode
 export function registerCollab(context: vscode.ExtensionContext, controller: Controller, projects: WritingProjects, spaces?: SpaceSource): InvitingCollabHost {
   const userName = savedUserName(context.globalState);
   const host = createHost(context, controller, projects, spaces, userName);
-  registerShareStatusBar(context, host);
+  registerShareStatusBar(context, host, readPresenceUser(context.globalState));
   const noticeFailures = createStoreFailureNotices(host.ports, "window", (message) => { void vscode.window.showErrorMessage(message); });
   const noticeConflicts = createOfflineConflictNotices(host.ports, (message) => { void vscode.window.showWarningMessage(message); });
   // `updateRegistration` moves the directory registration and the cards on a rotation; registerRelay passes it on to the rotation's deps.

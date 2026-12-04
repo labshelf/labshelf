@@ -77,11 +77,12 @@ export function createCodeLinkSource(folder: string): CodeLinkSource {
 /**
  * Shows the OS file dialog over code files and answers the picked file's path relative to the project folder, after adding it
  * to the allow-list; undefined when the user cancels, or picks a file that is not code or that no relative path reaches (another drive).
+ * `labels` title the dialog and its button (Insert code's by default).
  */
-export async function browseCodeFile(projectRoot: vscode.Uri): Promise<string | undefined> {
+export async function browseCodeFile(projectRoot: vscode.Uri, labels: { title: string; openLabel: string } = { title: "Insert code from a file", openLabel: "Pick" }): Promise<string | undefined> {
   const [file] = await vscode.window.showOpenDialog({
-    canSelectMany: false, canSelectFiles: true, canSelectFolders: false, defaultUri: projectRoot, openLabel: "Pick",
-    title: "Insert code from a file", filters: { Code: [...CODE_FILE_EXTENSIONS], "All files": ["*"] },
+    canSelectMany: false, canSelectFiles: true, canSelectFolders: false, defaultUri: projectRoot, openLabel: labels.openLabel,
+    title: labels.title, filters: { Code: [...CODE_FILE_EXTENSIONS], "All files": ["*"] },
   }) ?? [];
   if (!file) { return undefined; }
   const name = file.path.slice(file.path.lastIndexOf("/") + 1);

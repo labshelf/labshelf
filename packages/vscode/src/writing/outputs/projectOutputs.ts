@@ -2,7 +2,9 @@
 // CONTRACT: documents/contracts/library-format.md#linked-outputs
 import * as vscode from "vscode";
 
-import { OUTPUTS_FILE_PATH, OUTPUTS_FOLDER, createDebouncer, parseOutputsFile, type LibraryFileSystem, type OutputProjectFiles, type OutputSourcePort } from "@labshelf/core";
+import {
+  OUTPUTS_FILE_PATH, OUTPUTS_FOLDER, createDebouncer, parseOutputsFile, type LibraryFileSystem, type OutputProjectFiles, type OutputSourcePort, type ReadyProject,
+} from "@labshelf/core";
 
 /** The source ports of every project on this machine; built by the desktop platform, absent on the web. */
 export interface OutputSourceHost {
@@ -12,6 +14,8 @@ export interface OutputSourceHost {
   onDidChange: vscode.Event<void>;
   /** Shows the runs' output, for a failed run's "Show Output". */
   showOutput?(): void;
+  /** The project's outputs file was written (a link created, updated or run): regenerates what the project derives from its copies, such as labshelf-values.tex, so a build outside LabShelf sees the new values. */
+  outputsWritten?(project: ReadyProject): Promise<void>;
 }
 
 /** The segments of a project-relative POSIX path; an absolute path, a backslash or one that climbs out of the folder throws. */
@@ -22,8 +26,10 @@ function projectSegments(path: string): string[] {
   return segments;
 }
 
-/** The project's files over the library disk (whose writes are atomic), confined to the project folder. */
-function createOutputProjectFiles(fs: Pick<LibraryFileSystem, "readFile" | "writeFile" | "exists" | "ensureDir">, join: (...parts: string[]) => string, projectFolder: string): OutputProjectFiles {
+/** The project's files over the library disk (whose writes are atomic), confined to the project folder; `outputsWritten` follows each write of the outputs file, which every copy write ends with. */
+function createOutputProjectFiles(
+  fs: Pick<LibraryFileSystem, "readFile" | "writeFile" | "exists" | "ensureDir">, join: (...parts: string[]) => string, projectFolder: string, outputsWritten?: () => Promise<void>,
+): OutputProjectFiles {
   const target = (path: string): { file: string; folder: string } => {
     const segments = projectSegments(path);
     return { file: join(projectFolder, ...segments), folder: join(projectFolder, ...segments.slice(0, -1)) };
@@ -38,6 +44,7 @@ function createOutputProjectFiles(fs: Pick<LibraryFileSystem, "readFile" | "writ
       const { file, folder } = target(path);
       await fs.ensureDir(folder);
       await fs.writeFile(file, bytes);
+      if (path === OUTPUTS_FILE_PATH) { await outputsWritten?.(); }
     },
   };
 }
@@ -106,9 +113,9 @@ export interface ProjectOutputs {
 }
 
 export function openProjectOutputs(
-  host: OutputSourceHost, project: { folder: string; projectId: string }, fs: Pick<LibraryFileSystem, "readFile" | "writeFile" | "exists" | "ensureDir">, join: (...parts: string[]) => string,
+  host: OutputSourceHost, project: ReadyProject, fs: Pick<LibraryFileSystem, "readFile" | "writeFile" | "exists" | "ensureDir">, join: (...parts: string[]) => string,
 ): ProjectOutputs {
-  const files = createOutputProjectFiles(fs, join, project.folder);
-  const sources = host.portFor(project.projectId);
+  const files = createOutputProjectFiles(fs, join, project.folder, host.outputsWritten && (() => host.outputsWritten!(project)));
+  const sources = host.portFor(project.settings.id);
   return { files, sources, watch: (onChange) => watchProjectOutputs({ projectFolder: project.folder, files, sources, onDidChangeSources: host.onDidChange, onChange }) };
 }

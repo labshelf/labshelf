@@ -8,8 +8,9 @@ jest.mock("@labshelf/core/node", () => ({
   readSourceFile: jest.fn(async () => undefined),
   readGitRemote: jest.fn(async () => "git@github.com:ana/x.git"),
   runSourceCommand: jest.fn(async () => ({ status: "finished", code: 0, output: "ok" })),
+  updateProjectValues: jest.fn(async () => ({ written: true, leaves: [], mainLine: "present" })),
 }));
-const node = jest.requireMock("@labshelf/core/node") as { runSourceCommand: jest.Mock; listSourceFolder: jest.Mock };
+const node = jest.requireMock("@labshelf/core/node") as { runSourceCommand: jest.Mock; listSourceFolder: jest.Mock; updateProjectValues: jest.Mock };
 
 function memento() {
   const values = new Map<string, unknown>();
@@ -30,6 +31,15 @@ function create() {
 beforeEach(() => { jest.clearAllMocks(); });
 
 describe("output source host", () => {
+  it("regenerates labshelf-values.tex when a project's outputs file was written, and only logs a failure", async () => {
+    const { host } = create();
+    const project = { kind: "ready", folder: "/p", location: "external", settings: { id: "p1", format: "latex" }, main: "main.tex" } as never;
+    await host.outputsWritten!(project);
+    expect(node.updateProjectValues).toHaveBeenCalledWith(project, expect.anything(), expect.objectContaining({ text: expect.any(Function) }));
+    node.updateProjectValues.mockRejectedValueOnce(new Error("disk full"));
+    await expect(host.outputsWritten!(project)).resolves.toBeUndefined();
+  });
+
   it("stores a picked folder under the project and source key, separately per project", async () => {
     const { host, globalState } = create();
     window.showOpenDialog.mockResolvedValueOnce([vscode.Uri.file("/code/exp")]);

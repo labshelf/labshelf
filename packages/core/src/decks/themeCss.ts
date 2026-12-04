@@ -137,5 +137,7 @@ export function setThemeProperty(css: string, name: string, value: string): stri
   while (insertAt > rule.bodyFrom && isWhitespace(css[insertAt - 1])) insertAt--;
   const last = declarations[declarations.length - 1];
   const semicolon = last && !last.terminated ? ";" : "";
-  return `${css.slice(0, insertAt)}${semicolon}\n  ${name}: ${value};\n${css.slice(insertAt)}`;
+  const rest = css.slice(insertAt);
+  // The whitespace before `}` is kept after the new line, so it gets no newline of its own: repeated appends add no blank lines.
+  return `${css.slice(0, insertAt)}${semicolon}\n  ${name}: ${value};${/^\r?\n/.test(rest) ? "" : "\n"}${rest}`;
 }

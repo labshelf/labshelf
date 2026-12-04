@@ -55,8 +55,8 @@ interface ItemBase {
   /** More words the search matches. */
   keywords?: string;
   /**
-   * A preview of a setting that does not work yet: every host shows it, its control changes only the view's own memory (nothing is saved
-   * or run), and the view marks it Preview in words.
+   * A preview of a setting that does not work yet: hidden until the view's Show upcoming settings switch is on, its control changes only the
+   * view's own memory (nothing is saved or run), and the view marks it Preview in words.
    */
   mock?: boolean;
 }

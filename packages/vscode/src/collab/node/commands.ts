@@ -5,10 +5,12 @@ import * as vscode from "vscode";
 import {
   deriveConnectionProblem,
   formatError,
+  listOtherPeople,
   offerOwnRelay,
   removeOwnRelayOffer,
   type ILogger,
   type OwnRelayOffer,
+  type PresenceState,
   type ProjectEntry,
   type RelayAccountStore,
   type ShareConnection,
@@ -183,24 +185,43 @@ function describeRelays(share: ShareConnection): { text: string; tooltip: string
   return { text: current ? ` · via ${relayName(current)}` : "", tooltip: `${use}\nRelays, in the order collaborators try them:${lines.join("")}\n` };
 }
 
-function describe(share: ShareConnection): { text: string; tooltip: string } {
-  const online = share.session.peers.length;
+/** "Ada (main.tex)", or the name alone while they have no shared file open. */
+const describePerson = (person: PresenceState): string => (person.file === null ? person.name : `${person.name} (${person.file})`);
+
+/** `self` is this user's presence id: their other windows are neither counted nor listed. */
+function describe(share: ShareConnection, self: string | undefined): { text: string; tooltip: string } {
+  const people = share.session.status === "closed" ? [] : listOtherPeople(share.presence, self);
   const relay = describeRelays(share);
-  if (share.session.status === "closed" || online === 0) {
-    return { text: `$(broadcast) Shared · offline${relay.text}`, tooltip: `No collaborator is connected. Edits sync when one opens the project.${relay.tooltip}` };
+  if (people.length === 0) {
+    return { text: `$(broadcast) Shared · nobody else online${relay.text}`, tooltip: `No collaborator is connected. Edits sync when one opens the project.${relay.tooltip}` };
   }
-  return { text: `$(broadcast) Shared · ${online} online${relay.text}`, tooltip: `${online} collaborator${online === 1 ? "" : "s"} connected.${relay.tooltip}` };
+  const others = people.length === 1 ? "1 other" : `${people.length} others`;
+  return { text: `$(broadcast) Shared · ${others} online${relay.text}`, tooltip: `Online besides you: ${people.map(describePerson).join(", ")}.${relay.tooltip}` };
 }
 
-export function registerShareStatusBar(context: vscode.ExtensionContext, host: CollabHost): void {
+/** `self` is this user's presence id, shared by all their windows. */
+export function registerShareStatusBar(context: vscode.ExtensionContext, host: CollabHost, self?: string): void {
   const item = vscode.window.createStatusBarItem("labshelf.collab", vscode.StatusBarAlignment.Left, 49);
   item.name = "LabShelf Sharing";
   item.command = MANAGE_COMMAND;
+  // The shown share's presence, followed so the count changes as people come and go.
+  let watched: { share: ShareConnection; stop(): void } | undefined;
+  const follow = (share: ShareConnection | undefined): void => {
+    if (watched?.share === share) { return; }
+    watched?.stop();
+    watched = undefined;
+    if (!share) { return; }
+    const { awareness } = share.presence;
+    const onChange = (): void => update();
+    awareness.on("change", onChange);
+    watched = { share, stop: () => awareness.off("change", onChange) };
+  };
   const update = (): void => {
     const share = currentShare(host);
+    follow(share);
     if (!share) { item.hide(); return; }
-    const { text, tooltip } = describe(share);
-    const problem = deriveConnectionProblem(share);
+    const { text, tooltip } = describe(share, self);
+    const problem = deriveConnectionProblem(share, "vscode");
     item.text = problem === undefined ? text : text.replace("$(broadcast)", "$(warning)");
     item.tooltip = `${problem === undefined ? "" : `${problem}\n`}${tooltip} Click to manage the project's sharing.`;
     item.backgroundColor = problem === undefined ? undefined : new vscode.ThemeColor("statusBarItem.errorBackground");
@@ -208,6 +229,7 @@ export function registerShareStatusBar(context: vscode.ExtensionContext, host: C
   };
   context.subscriptions.push(
     item,
+    { dispose: () => watched?.stop() },
     host.shares.onDidChange(update),
     vscode.window.onDidChangeActiveTextEditor(update),
     vscode.commands.registerCommand(MANAGE_COMMAND, async () => {

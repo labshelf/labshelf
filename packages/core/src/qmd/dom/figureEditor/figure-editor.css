@@ -162,3 +162,5 @@
 /* The drawing is ink on paper, as its TikZ prints, whatever the page theme. */
 .fe-drawing-paper { --ls-fg: #1f2328; --ls-desc: #57606a; --ls-bg: var(--fe-paper); --ls-drawing-grid: rgba(31, 35, 40, .18); color: #1f2328; background: var(--fe-paper); }
 .fe-drawing-paper .qmd-drawing-editor-root, .fe-drawing-paper .qmd-drawing-canvas { background: var(--fe-paper); border: none; }
+/* The in-place label field takes the paper's ink and ground, not the page's dark widget background under the paper's dark ink. */
+.fe-drawing-paper .qmd-drawing-field { background: #ffffff; color: #1f2328; }

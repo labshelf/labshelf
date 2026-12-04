@@ -49,8 +49,6 @@ export function createBrowserConsultIo(deps: BrowserConsultDeps): ConsultIo {
         (await codeLinkSource(fs, project).list()).map((path) => posixPathOps.join(project.folder, path))));
       return lists.flat();
     },
-    // The window opens in the page; there is nothing more to show.
-    open: async () => undefined,
     ...(picked.available ? { browse: () => picked.pick() } : {}),
   };
 }
@@ -129,6 +127,8 @@ export function createBrowserConsultSetup(deps: { fs: LibraryFileSystem; logger:
     openFile,
     // pdf.js transfers the buffer to its worker, so each read gets its own copy.
     pdfSource: (bytes) => ({ assets: extensionPdfAssets(), createWorker: createPdfWorker, readBytes: async () => bytes.slice(0) }),
+    // The windows are the page's own view of a file; there is no fuller tab to open, so they show no Open button.
+    canOpen: false,
   };
 }
 
