@@ -9,8 +9,8 @@ export type { EditorPlotly } from "./editorPlotly.js";
 /** The note files the editor uses (a NoteFilesPort fits it): the write of a large table's CSV and the pick of a file to import. Declared here so the editor does not reach back into qmd/. */
 export interface FigureEditorFiles { write(path: string, bytes: Uint8Array): Promise<void>; pickTextFile(accept: readonly string[]): Promise<{ name: string; text: string } | null> }
 
-/** One write of the editor: the model, its PNG, the picture its LaTeX guard holds (TikZ or pgfplots, null for none) and a drawing's SVG. */
-export interface FigureEditorResult { model: FigureModel; png: FigurePng | null; picture: string | null; svg: string | null }
+/** One write of the editor: the model, its PNG, the picture its LaTeX guard holds (TikZ or pgfplots, null for none, with `issue` saying why) and a drawing's SVG. */
+export interface FigureEditorResult { model: FigureModel; png: FigurePng | null; picture: string | null; svg: string | null; issue?: string }
 
 /**
  * What the note gives the editor; `done` gets each write (Apply, Done) and null when the editor closes without writing.
@@ -25,6 +25,8 @@ export interface FigureEditorHost {
   missing?: string;
   /** The kinds a new figure may be; with one, the editor opens on it without the chooser. All three when absent. */
   kinds?: readonly FigureKind[];
+  /** The figure is written as LaTeX: the data mode offers only the chart types pgfplots draws, and a write without a pgfplots picture keeps the editor open with the reason. */
+  latex?: boolean;
   /** The breadcrumb's first part and the back button's place, "Note" when absent. */
   place?: string;
   done(result: FigureEditorResult | null): void;

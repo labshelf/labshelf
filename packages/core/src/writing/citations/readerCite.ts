@@ -4,6 +4,7 @@
  */
 
 import { formatError } from "../../errors/index.js";
+import { LATEX_PACKAGES, packageEdit, type LatexPackage } from "../../latex/index.js";
 import type { PaperRecord } from "../../model/index.js";
 import { DEFAULT_BIBLIOGRAPHY, type ProjectFormat, type ReadyProject } from "../project/index.js";
 import { sourceExtensionOf } from "../project/buildRoot.js";
@@ -62,7 +63,7 @@ export type ManuscriptInsert =
   /** `excerpt.path` is ignored: the listing records `pathIn(project)`, the code file's POSIX path relative to the picked project's folder (`../` allowed). */
   | { kind: "code"; excerpt: CodeExcerpt; pathIn(project: ReadyProject): string };
 
-const LISTINGS_HINT = "Add \\usepackage{listings} to the preamble so the listing compiles.";
+const LISTINGS_HINT = "Add \\usepackage{listings} to the main file's preamble so the listing compiles.";
 
 /** The source files of a project: recent ones first (most recent first), then the main file, then the rest alphabetically. */
 async function listSourceFiles(io: ReaderCiteIo, project: ReadyProject): Promise<{ files: string[]; hasRecent: boolean }> {
@@ -132,7 +133,7 @@ async function listTargets(io: ReaderCiteIo, subject: ManuscriptInsert): Promise
 /** The listing for a source file of the project: minted when the file or a main file of the project (one with \documentclass) loads it, else listings; a raw block in Typst. */
 async function buildListingFor(
   io: ReaderCiteIo, project: ReadyProject, path: string, text: string, subject: Extract<ManuscriptInsert, { kind: "code" }>,
-): Promise<{ listing: string; hint?: string }> {
+): Promise<{ listing: string; needs?: LatexPackage }> {
   const excerpt = { ...subject.excerpt, path: subject.pathIn(project) };
   if (project.settings.format === "typst") { return { listing: await buildCodeInsert("typst", "listings", excerpt) }; }
   const texts = [text];
@@ -141,7 +142,7 @@ async function buildListingFor(
     if (content.includes("\\documentclass")) { texts.push(content); }
   }
   const { style, needsPackage } = deriveListingStyle(texts);
-  return { listing: await buildCodeInsert("latex", style, excerpt), ...(needsPackage ? { hint: LISTINGS_HINT } : {}) };
+  return { listing: await buildCodeInsert("latex", style, excerpt), ...(needsPackage ? { needs: LATEX_PACKAGES[style] } : {}) };
 }
 
 async function insertText(io: ReaderCiteIo, subject: ManuscriptInsert, request: Extract<CiteRequest, { kind: "insert" }>): Promise<CiteReply> {
@@ -154,9 +155,17 @@ async function insertText(io: ReaderCiteIo, subject: ManuscriptInsert, request: 
   const at = toRawOffset(raw, request.offset);
   if (subject.kind === "code") {
     const text = raw.replace(/\r\n/g, "\n");
-    const { listing, hint } = await buildListingFor(io, project, request.path, text, subject);
+    const { listing, needs } = await buildListingFor(io, project, request.path, text, subject);
     const block = placeBlockAt(text, Math.min(request.offset, text.length), listing);
-    await io.insert(project, request.path, at, raw.includes("\r\n") ? block.replace(/\n/g, "\r\n") : block);
+    const crlf = (value: string): string => (raw.includes("\r\n") ? value.replace(/\n/g, "\r\n") : value);
+    await io.insert(project, request.path, at, crlf(block));
+    // The listing goes in first, after the preamble, so the preamble's offset still holds.
+    const edit = needs && packageEdit(text, [needs]);
+    let hint: string | undefined = needs && LISTINGS_HINT;
+    if (edit && "at" in edit && edit.at <= request.offset) {
+      await io.insert(project, request.path, toRawOffset(raw, edit.at), crlf(edit.insert));
+      hint = `Added \\usepackage{${needs!.name}} to the preamble for the listing.`;
+    }
     return { kind: "inserted", path: request.path, citation: listing, ...(hint === undefined ? {} : { hint }) };
   }
   const { paper } = subject;

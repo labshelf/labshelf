@@ -112,5 +112,3 @@ export function buildOutputInsert(link: OutputLink, format: OutputFormat, manusc
   return { text: extension === ".typ" ? `#include "${copy}"` : `#raw(read("${copy}"))`, block: true };
 }
 
-/** Whether a LaTeX preamble loads booktabs, which a linked table's rules need. */
-export const loadsBooktabs = (text: string): boolean => /^[^%\n]*\\usepackage(?:\[[^\]]*\])?\{[^}]*\bbooktabs\b[^}]*\}/m.test(text);

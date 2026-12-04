@@ -280,7 +280,7 @@ A reference is the range of the path or key, so the editor marks just that.
 Link output… inserts on lines of its own at the cursor, except values, which go inline:
 
 - A figure file (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.pdf`, `.eps`): in LaTeX a `figure[htbp]` with `\centering`, `\includegraphics[width=\linewidth]{<copy>}`, an empty `\caption{}` and `\label{fig:<stem>}`; in Typst `#figure(image("<copy>", width: 100%), caption: [])`.
-- A table, or any other file, in LaTeX: `\input{<copy without .tex>}`; the editor says to add `\usepackage{booktabs}` when the preamble lacks it. In Typst: `#include "<copy>"` for a `.typ` copy, `#raw(read("<copy>"))` for another file.
+- A table, or any other file, in LaTeX: `\input{<copy without .tex>}`; the editor adds `\usepackage{booktabs}` (and `graphicx` for an `\includegraphics` figure) to the file's preamble when it lacks it, or names it when the file has no preamble of its own. In Typst: `#include "<copy>"` for a `.typ` copy, `#raw(read("<copy>"))` for another file.
 - Values: in LaTeX one `\lsvalue{<key>}` per picked key, joined by spaces; in Typst `#json("<copy>").<key>` for each.
 - A Typst manuscript in a subfolder names the copy from the project root (`/outputs/…`), since Typst resolves a path from the file's folder.
 

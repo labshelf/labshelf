@@ -168,8 +168,8 @@ describe("6.3b image-only charts", () => {
     expect(formatChartPgf(m, null)).toBeNull();
   });
 
-  it("6.3b a table over 2000 rows gives null", () => {
-    const n = 2001;
+  it("6.3b a table over 2000 rows is plotted every n-th row, said in a comment", () => {
+    const n = 12000;
     const big: ChartTable = {
       cols: [
         { name: "x", values: Array.from({ length: n }, (_, i) => i) },
@@ -177,19 +177,29 @@ describe("6.3b image-only charts", () => {
       ],
     };
     const m = dataChart(big, [{ type: "scatter", x: "A", y: "B", mode: "lines" }], "6a7b8c9d");
-    expect(formatChartPgf(m, big)).toBeNull();
+    const pgf = formatChartPgf(m, big) ?? "";
+    expect(pgf).toContain("% Every 6th of the table's 12000 rows is plotted");
+    expect(pgf.match(/\(\d+,\d+\)/g)).toHaveLength(2000);
+    expect(pgf).toContain("(11994,23988)");
   });
 
   it("6.3b a data chart with no table gives null", () => {
     expect(formatChartPgf(LINE, null)).toBeNull();
   });
 
-  it("6.3b a bar chart with text x uses symbolic x coords", () => {
+  it("6.3b a bar chart with text x draws the categories at their indices with their names as tick labels", () => {
     const table: ChartTable = { cols: [{ name: "fruit", values: ["apple", "pear", "plum"] }, { name: "n", values: [3, 5, 2] }] };
     const m = dataChart(table, [{ type: "bar", x: "A", y: "B" }], "7a8b9c0d");
     const pgf = formatChartPgf(m, table) ?? "";
     expect(pgf).toMatch(/ybar/);
-    expect(pgf).toMatch(/symbolic x coords\s*=\s*\{[^}]*apple[^}]*pear[^}]*plum[^}]*\}/);
+    expect(pgf).toContain("xtick={0,1,2}, xticklabels={{apple},{pear},{plum}}");
+    expect(pgf).toContain("coordinates {(0,3) (1,5) (2,2)}");
+  });
+
+  it("6.3b a bar category with _, accents or symbols is written escaped, not dropped", () => {
+    const table: ChartTable = { cols: [{ name: "method", values: ["Leapfrog_v2", "Méthode", "RK4 & co"] }, { name: "error", values: [0.1, 0.2, 0.3] }] };
+    const m = dataChart(table, [{ type: "bar", x: "A", y: "B" }], "7a8b9c0e");
+    expect(formatChartPgf(m, table)).toContain("xticklabels={{Leapfrog\\_v2},{Méthode},{RK4 \\& co}}");
   });
 
   it("6.3b a bar chart with numeric x has no symbolic x coords", () => {

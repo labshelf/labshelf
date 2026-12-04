@@ -3,7 +3,7 @@
 // series inspector; a status bar. A click on a point selects its series and its row in the table.
 import { askDialog, renderElement, showToast, wsButton, wsCheck, wsSegmented, wsSelect, wsToggle } from "../../../ui/dom/index.js";
 import { columnLetter, EXPORT_THEME, figurePlotly, parseCsv, type ChartTable, type ChartTrace, type FigureModel } from "../../chart/index.js";
-import { chartFigureParts, commitChart, figurePgf } from "./chartParts.js";
+import { chartFigureParts, commitChart, figureCode } from "./chartParts.js";
 import { mountDataGrid, type ColumnBadge } from "./dataGrid.js";
 import { renderDataInspector, type DataTab } from "./dataInspector.js";
 import { renderDataPanels, seriesColour, tableRows, type DataPanelActions } from "./dataPanels.js";
@@ -12,16 +12,16 @@ import { mountStagePlot, type StagePlot } from "./stagePlot.js";
 
 const IMPORT_TYPES: readonly string[] = [".csv", ".tsv", ".txt"];
 
-/** The chart types the toolbar offers and the series each makes. */
-const CHART_TYPES: readonly { id: string; label: string; patch: Partial<ChartTrace> }[] = [
+/** The chart types the toolbar offers and the series each makes; `image` ones have no pgfplots form, so a LaTeX source does not offer them. */
+const CHART_TYPES: readonly { id: string; label: string; patch: Partial<ChartTrace>; image?: true }[] = [
   { id: "lines+markers", label: "Scatter with lines", patch: { type: "scatter", mode: "lines+markers" } },
   { id: "lines", label: "Line", patch: { type: "scatter", mode: "lines" } },
   { id: "markers", label: "Scatter", patch: { type: "scatter", mode: "markers" } },
   { id: "area", label: "Area", patch: { type: "scatter", mode: "lines", fill: "tozeroy" } },
   { id: "bar", label: "Bar", patch: { type: "bar" } },
-  { id: "histogram", label: "Histogram", patch: { type: "histogram" } },
-  { id: "box", label: "Box", patch: { type: "box" } },
-  { id: "pie", label: "Pie", patch: { type: "pie" } },
+  { id: "histogram", label: "Histogram", patch: { type: "histogram" }, image: true },
+  { id: "box", label: "Box", patch: { type: "box" }, image: true },
+  { id: "pie", label: "Pie", patch: { type: "pie" }, image: true },
 ];
 
 function chartTypeOf(trace: ChartTrace | undefined): string {
@@ -110,7 +110,8 @@ function panelActions(ctx: ModeContext, st: DataState, grid: DataGrid, edit: Dat
 
 /** The toolbar: select or pan, the chart type of the selected series (of every series with none selected), Axes, Legend and Fit. */
 function dataToolbar(ctx: ModeContext, st: DataState, plot: StagePlot, edit: DataEdits): { typeSelect: HTMLSelectElement; legend: { set(on: boolean): void } } {
-  const typeSelect = wsSelect(CHART_TYPES.map((t) => ({ value: t.id, label: t.label })), chartTypeOf(ctx.model().traces[st.selected ?? 0]), (id) => {
+  const offered = CHART_TYPES.filter((t) => ctx.host.latex !== true || t.image !== true);
+  const typeSelect = wsSelect(offered.map((t) => ({ value: t.id, label: t.label })), chartTypeOf(ctx.model().traces[st.selected ?? 0]), (id) => {
     const patch = CHART_TYPES.find((t) => t.id === id)!.patch;
     edit.setTraces(ctx.model().traces.map((t, i) => (st.selected === null || i === st.selected ? (({ fill: _f, mode: _m, ...rest }) => ({ ...rest, ...patch }))(t) as ChartTrace : t)));
   }, "Chart type");
@@ -193,7 +194,7 @@ export function createDataMode(ctx: ModeContext): FigureMode {
       if (placed.model === null) { showToast(`Could not write the data file: ${placed.error}`, "error"); return null; }
       return { model: placed.model, ...(await chartFigureParts(host.loadPlotly, model, st.table)) };
     },
-    code: async (model) => figurePgf(model, st.table) ?? `% No pgfplots picture: this figure is stored as an image.\n${JSON.stringify(model, null, 2)}`,
+    code: async (model) => figureCode(model, st.table),
     destroy() { plot.destroy(); grid.destroy(); },
   };
 }

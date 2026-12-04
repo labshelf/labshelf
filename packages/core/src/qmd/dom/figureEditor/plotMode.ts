@@ -3,7 +3,7 @@
 // inspector; a status bar naming the visible functions, the panels and what each parameter controls.
 import { renderElement, showToast, wsButton, wsCheck, wsSegmented, wsToggle } from "../../../ui/dom/index.js";
 import { emptyLayout, type ChartFn, type ChartVar, type FigureModel, type FigurePanel } from "../../chart/index.js";
-import { chartFigureParts, figurePgf } from "./chartParts.js";
+import { chartFigureParts, figureCode } from "./chartParts.js";
 import { FN_VARS, fnName, isFn3d } from "./fnTex.js";
 import type { FigureMode, ModeContext } from "./modeTypes.js";
 import { renderPlotInspector, type PlotTab } from "./plotInspector.js";
@@ -195,7 +195,7 @@ export function createPlotMode(ctx: ModeContext): FigureMode {
 
   return {
     async parts(model) { return { model, ...(await chartFigureParts(host.loadPlotly, model, null)) }; },
-    code: async (model) => figurePgf(model, null) ?? `% No pgfplots picture: a figure of several panels is stored as an image.\n${JSON.stringify(model, null, 2)}`,
+    code: async (model) => figureCode(model, null),
     destroy() { sweep.stop(); stage.destroy(); shell.setCenter(null); },
   };
 }

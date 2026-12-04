@@ -12,7 +12,7 @@ type Cell = number | string | null;
 const WIDTH_CM = 16;
 /** The PNG export's size in pixels, the aspect when the layout sets none. */
 const DEFAULT_PX = { width: 640, height: 400 };
-/** A table with more rows than this is too large to write as coordinates. */
+/** The most table rows written as coordinates, so pdflatex's main memory holds the figure; a longer table is sampled evenly. */
 const MAX_ROWS = 2000;
 const DEFAULT_SAMPLES_2D = 100;
 const DEFAULT_SAMPLES_3D = 30;
@@ -22,13 +22,11 @@ const DEFAULT_ANGLE: [number, number] = [0, 2 * Math.PI];
 /** Plotly's default 3D camera eye. */
 const DEFAULT_EYE = { x: 1.25, y: 1.25, z: 1.25 };
 const FILL_OPACITY = 0.3;
-/** Category names written as symbolic coordinates: plain ASCII text that is safe in a TeX control sequence name and as a tick label. */
-const SYMBOL = /^[A-Za-z0-9][A-Za-z0-9 .+-]*$/;
-
 class Unmappable extends Error {}
 
-function unmappable(): never {
-  throw new Unmappable();
+/** Stops the picture with the reason, in words for the user, that pgfplots cannot draw the chart. */
+function unmappable(reason = "a number in the figure is not finite"): never {
+  throw new Unmappable(reason);
 }
 
 /** A number in short decimal form: six significant digits, never -0. */
@@ -74,7 +72,7 @@ function exprs(fn: ChartFn, count: number, own: readonly string[], model: ChartM
     const text = fn.expr[part];
     if (text === undefined) { unmappable(); }
     const parsed = parseExpr(text, { vars: own, params });
-    if (!parsed.ok) { unmappable(); }
+    if (!parsed.ok) { unmappable(`the expression ${text} has no pgfplots form`); }
     out.push(formatPgfExpr(parsed.ast, env));
   }
   return out;
@@ -83,7 +81,7 @@ function exprs(fn: ChartFn, count: number, own: readonly string[], model: ChartM
 interface Plot { line: string; name: string | undefined }
 
 function fn2dPlot(fn: ChartFn, index: number, model: ChartModel): Plot {
-  if ((fn.rel ?? "=") !== "=") { unmappable(); }
+  if ((fn.rel ?? "=") !== "=") { unmappable("an inequality has no pgfplots form"); }
   const colour = `color=${colourOf(fn.color, index)}`;
   const steps = Array.isArray(fn.steps) ? fn.steps[0] : fn.steps;
   const samples = `samples=${samplesOf(steps, DEFAULT_SAMPLES_2D)}`;
@@ -111,7 +109,7 @@ function fn2dPlot(fn: ChartFn, index: number, model: ChartModel): Plot {
       return { line: `\\addplot${opts([domain, samples, colour, "no markers"])}({(${r})*cos(x)},{(${r})*sin(x)});`, name: fn.name };
     }
     default:
-      return unmappable();
+      return unmappable("an implicit curve has no pgfplots form");
   }
 }
 
@@ -138,7 +136,7 @@ function fn3dPlot(fn: ChartFn, index: number, model: ChartModel): Plot {
       return { line: `\\addplot3${opts(["variable=t", domain, samples, "samples y=0", `color=${colourOf(fn.color, index)}`, "no markers"])}({${x}},{${y}},{${z}});`, name: fn.name };
     }
     default:
-      return unmappable();
+      return unmappable("this kind of 3D function has no pgfplots form");
   }
 }
 
@@ -158,20 +156,26 @@ function isText(cells: readonly Cell[]): boolean {
   return cells.some((cell) => typeof cell === "string" && cell.trim() !== "");
 }
 
-/** The coordinate of one cell: a number, or a symbolic category; null for a gap. */
-function coordinate(cell: Cell | undefined, symbolic: boolean): string | null {
-  if (symbolic) {
-    if (typeof cell !== "string" || cell.trim() === "") { return null; }
-    return SYMBOL.test(cell.trim()) ? cell.trim() : unmappable();
+/** The category of a cell on a text axis: its trimmed text, or null for a gap; a number is its decimal text. */
+function categoryOf(cell: Cell | undefined): string | null {
+  if (typeof cell === "number") { return Number.isFinite(cell) ? String(cell) : null; }
+  return typeof cell === "string" && cell.trim() !== "" ? cell.trim() : null;
+}
+
+/** The coordinate of one cell: a number, or on a category axis the category's index in `categories`; null for a gap. */
+function coordinate(cell: Cell | undefined, categories: readonly string[] | null): string | null {
+  if (categories !== null) {
+    const category = categoryOf(cell);
+    return category === null ? null : String(categories.indexOf(category));
   }
   return typeof cell === "number" && Number.isFinite(cell) ? num(cell) : null;
 }
 
-function coordinates(columns: readonly (readonly Cell[])[], symbolic: readonly boolean[]): string {
+function coordinates(columns: readonly (readonly Cell[])[], categories: readonly (readonly string[] | null)[]): string {
   const rows = Math.max(0, ...columns.map((c) => c.length));
   const points: string[] = [];
   for (let i = 0; i < rows; i += 1) {
-    const parts = columns.map((c, j) => coordinate(c[i], symbolic[j] === true));
+    const parts = columns.map((c, j) => coordinate(c[i], categories[j] ?? null));
     if (parts.every((p): p is string => p !== null)) { points.push(`(${parts.join(",")})`); }
   }
   return `coordinates {${points.join(" ")}}`;
@@ -186,35 +190,40 @@ interface DataAxis { options: string[]; plots: Plot[]; is3d: boolean }
 
 function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
   const traces = model.traces;
-  if (traces.length === 0) { unmappable(); }
+  if (traces.length === 0) { unmappable("the figure has no series"); }
   const is3d = traces.every((t) => t.type === "scatter3d");
-  if (!is3d && traces.some((t) => t.type !== "scatter" && t.type !== "bar")) { unmappable(); }
+  const other = traces.find((t) => !is3d && t.type !== "scatter" && t.type !== "bar");
+  if (other !== undefined) { unmappable(`a ${other.type} series has no pgfplots form; use Line, Scatter, Area or Bar`); }
   const allBars = traces.every((t) => t.type === "bar");
   const horizontal = allBars && traces.every((t) => t.orientation === "h");
-  if (traces.some((t) => t.type === "bar" && (t.orientation === "h") !== horizontal)) { unmappable(); }
-  // The category axis is x for vertical bars and lines, y for horizontal bars; it is symbolic when any trace has text on it.
+  if (traces.some((t) => t.type === "bar" && (t.orientation === "h") !== horizontal)) { unmappable("bars of one figure have to be all vertical or all horizontal"); }
+  // The category axis is x for vertical bars and lines, y for horizontal bars; it holds categories when any trace has text on it,
+  // drawn at their indices and labelled with their escaped names, so any name prints as typed.
   const symbolic = !is3d && traces.some((t) => isText(columnOf(table, t.x)));
   const categories: string[] = [];
+  if (symbolic) {
+    for (const trace of traces) {
+      for (const cell of columnOf(table, trace.x)) {
+        const c = categoryOf(cell);
+        if (c !== null && !categories.includes(c)) { categories.push(c); }
+      }
+    }
+  }
+  const cats = symbolic ? categories : null;
   const plots = traces.map((trace: ChartTrace, index: number): Plot => {
     const colour = colourOf(trace.color, index);
     const xs = columnOf(table, trace.x);
     const ys = columnOf(table, trace.y);
-    if (symbolic) {
-      for (const cell of xs) {
-        const c = coordinate(cell, true);
-        if (c !== null && !categories.includes(c)) { categories.push(c); }
-      }
-    }
     if (trace.type === "scatter3d") {
       const zs = columnOf(table, trace.z?.[0]);
-      return { line: `\\addplot3${opts([`color=${colour}`, ...markOptions(trace.mode, "markers")])} ${coordinates([xs, ys, zs], [false, false, false])};`, name: trace.name };
+      return { line: `\\addplot3${opts([`color=${colour}`, ...markOptions(trace.mode, "markers")])} ${coordinates([xs, ys, zs], [])};`, name: trace.name };
     }
     if (trace.type === "bar") {
       const own = allBars ? [] : ["ybar"];
-      const points = horizontal ? coordinates([ys, xs], [false, symbolic]) : coordinates([xs, ys], [symbolic, false]);
+      const points = horizontal ? coordinates([ys, xs], [null, cats]) : coordinates([xs, ys], [cats]);
       return { line: `\\addplot${opts([...own, `fill=${colour}`, `draw=${colour}`])} ${points};`, name: trace.name };
     }
-    const points = coordinates([xs, ys], [symbolic, false]);
+    const points = coordinates([xs, ys], [cats]);
     if (trace.fill !== undefined && trace.fill !== "none") {
       return { line: `\\addplot${opts([`color=${colour}`, `fill=${colour}`, `fill opacity=${FILL_OPACITY}`, "no markers"])} ${points} \\closedcycle;`, name: trace.name };
     }
@@ -224,7 +233,7 @@ function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
   if (allBars) { options.push(`${horizontal ? "xbar" : "ybar"}${model.layout.barmode === "stack" ? " stacked" : ""}`); }
   if (symbolic) {
     const axis = horizontal ? "y" : "x";
-    options.push(`symbolic ${axis} coords={${categories.join(",")}}`, `${axis}tick=data`);
+    options.push(`${axis}tick={${categories.map((_, i) => i).join(",")}}`, `${axis}ticklabels={${categories.map((c) => `{${escapeLatexText(c)}}`).join(",")}}`);
   }
   return { options, plots, is3d };
 }
@@ -253,21 +262,32 @@ function viewOf(model: ChartModel): string {
   return `view={${round(az)}}{${round(el)}}`;
 }
 
+/** The table's rows, every n-th of them when it has more than MAX_ROWS, and the note the picture then carries. */
+function sampled(table: ChartTable): { table: ChartTable; note: string | null } {
+  const rows = Math.max(0, ...table.cols.map((c) => c.values.length));
+  if (rows <= MAX_ROWS) { return { table, note: null }; }
+  const step = Math.ceil(rows / MAX_ROWS);
+  const cols = table.cols.map((c) => ({ ...c, values: c.values.filter((_, i) => i % step === 0) }));
+  return { table: { ...table, cols }, note: `% Every ${step}th of the table's ${rows} rows is plotted, so pdflatex can hold the figure; the figure keeps all of them.` };
+}
+
 function picture(model: ChartModel, table: ChartTable | null): string {
   const layout = model.layout;
   let plots: Plot[];
   let extra: string[] = [];
+  let note: string | null = null;
   let is3d = model.kind === "fn3d";
   if (model.kind === "data") {
-    if (table === null) { unmappable(); }
-    if (Math.max(0, ...table.cols.map((c) => c.values.length)) > MAX_ROWS) { unmappable(); }
-    const data = dataPlots(model, table);
+    if (table === null) { unmappable("the figure has no table"); }
+    const rows = sampled(table);
+    note = rows.note;
+    const data = dataPlots(model, rows.table);
     plots = data.plots;
     extra = data.options;
     is3d = data.is3d;
   } else {
     const visible = model.fns.map((fn, index) => ({ fn, index })).filter(({ fn }) => fn.hidden !== true);
-    if (visible.length === 0) { unmappable(); }
+    if (visible.length === 0) { unmappable("the figure has no visible function"); }
     plots = visible.map(({ fn, index }) => (is3d ? fn3dPlot(fn, index, model) : fn2dPlot(fn, index, model)));
   }
   const isFn = model.kind !== "data";
@@ -283,7 +303,7 @@ function picture(model: ChartModel, table: ChartTable | null): string {
     ...extra,
     "trig format plots=rad",
   ];
-  const lines = ["\\begin{tikzpicture}", `\\begin{axis}${opts(options)}`];
+  const lines = ["\\begin{tikzpicture}", ...(note === null ? [] : [note]), `\\begin{axis}${opts(options)}`];
   for (const plot of plots) {
     lines.push(plot.line);
     if (layout.legend.show && plot.name !== undefined && plot.name !== "") { lines.push(`\\addlegendentry{${escapeLatexText(plot.name)}}`); }
@@ -294,15 +314,22 @@ function picture(model: ChartModel, table: ChartTable | null): string {
 
 /**
  * The pgfplots text of a chart, between the guard lines and without them: a tikzpicture with one axis and an \addplot per
- * visible function or trace. Null (image-only) for a chart pgfplots cannot draw: pie, heatmap, contour, surface, mesh3d,
- * histogram and box traces, implicit curves, relations other than '=', a chart with nothing visible, a data chart with no
- * table or with more than 2000 rows, or an expression that does not parse.
+ * visible function or trace; a table over 2000 rows is plotted every n-th row, said in a comment. Otherwise the reason, in
+ * words for the user, that pgfplots cannot draw it: pie, heatmap, contour, surface, mesh3d, histogram and box traces,
+ * implicit curves, relations other than '=', a chart with nothing visible, a data chart with no table, or an expression that
+ * does not parse.
  */
-export function formatChartPgf(model: ChartModel, table: ChartTable | null): string | null {
+export function chartPgf(model: ChartModel, table: ChartTable | null): { text: string } | { reason: string } {
   try {
-    return picture(model, table);
+    return { text: picture(model, table) };
   } catch (error) {
-    if (error instanceof Unmappable) { return null; }
+    if (error instanceof Unmappable) { return { reason: error.message }; }
     throw error;
   }
+}
+
+/** The pgfplots text of a chart (chartPgf), or null when pgfplots cannot draw it and the chart stays image-only. */
+export function formatChartPgf(model: ChartModel, table: ChartTable | null): string | null {
+  const pgf = chartPgf(model, table);
+  return "text" in pgf ? pgf.text : null;
 }

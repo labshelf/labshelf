@@ -10,7 +10,8 @@ import {
 import { showToast } from "../../../ui/dom/index.js";
 import { pickCodeExcerpt, type CodePickMemory, type CodePickSource } from "./codePickDialog.js";
 import { blockButton } from "./blockButton.js";
-import { applyRangeEdit, createLinkController, insertBlock, openDiffDialog, type LinkActions, type LinkButton, type LinkController, type LinkMark, type LinkRuntime } from "./linkMarks.js";
+import { LATEX_PACKAGES } from "../../../latex/index.js";
+import { applyRangeEdit, createLinkController, ensurePackages, insertBlock, openDiffDialog, type LinkActions, type LinkButton, type LinkController, type LinkMark, type LinkRuntime } from "./linkMarks.js";
 
 const MODULE = "editor.codeLinks";
 
@@ -122,7 +123,7 @@ async function insertExcerptBlock(deps: CodeLinkDeps, view: EditorView, excerpt:
     return false;
   }
   insertBlock(view, block);
-  if (deps.language === "latex" && needsPackage) showToast(`Add \\usepackage{${style === "minted" ? "minted" : "listings"}} to the preamble.`, "info");
+  if (deps.language === "latex" && needsPackage) ensurePackages(view, [style === "minted" ? LATEX_PACKAGES.minted : LATEX_PACKAGES.listings], "listing");
   return true;
 }
 

@@ -4,12 +4,13 @@
 import type { Extension } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, type Tooltip } from "@codemirror/view";
 import {
-  createOutputLinks, loadsBooktabs, type ILogger, type OutputLinks, type OutputPreview, type OutputProjectFiles, type OutputSourcePort,
+  createOutputLinks, type ILogger, type OutputLinks, type OutputPreview, type OutputProjectFiles, type OutputSourcePort,
   type ResolvedOutputReference,
 } from "../../../index.js";
 import { formatRelativeTime } from "../../../time/index.js";
 import { askDialog, askInputBox, renderElement, showDialog, showToast } from "../../../ui/dom/index.js";
-import { createGuard, createMarksField, createLinkRefresh, insertBlock, linkTheme, type Guard } from "./linkMarks.js";
+import { LATEX_PACKAGES } from "../../../latex/index.js";
+import { createGuard, createMarksField, createLinkRefresh, ensurePackages, insertBlock, linkTheme, type Guard } from "./linkMarks.js";
 import { pickOutputLink } from "./outputLinkDialog.js";
 
 const MODULE = "editor.outputLinks";
@@ -185,7 +186,10 @@ export function createEditorOutputLinks(support: OutputLinkSupport, options: { l
         if (!picked) return;
         const { insert } = await links.create(picked);
         if (insert.block) { insertBlock(view, insert.text); } else { view.dispatch(view.state.replaceSelection(insert.text)); view.focus(); }
-        if (options.language === "latex" && picked.kind === "table" && !loadsBooktabs(view.state.doc.toString())) showToast("Add \\usepackage{booktabs} to the preamble.", "info");
+        if (options.language === "latex") {
+          if (picked.kind === "table") ensurePackages(view, [LATEX_PACKAGES.booktabs], "table");
+          if (insert.text.includes("\\includegraphics")) ensurePackages(view, [LATEX_PACKAGES.graphicx], "figure");
+        }
         await refresh(view);
       }),
     }),
