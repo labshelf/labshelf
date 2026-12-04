@@ -4,7 +4,7 @@ import { indentUnit } from "@codemirror/language";
 import { EditorSelection, type ChangeSpec, type Extension } from "@codemirror/state";
 import { keymap, type EditorView } from "@codemirror/view";
 import { deriveLatexIndents, deriveSelectionWrap, type WrapKind } from "../../../index.js";
-import { placeBlock } from "./linkMarks.js";
+import { insertBlock, placeBlock } from "./linkMarks.js";
 import { reviewEdit } from "./review.js";
 
 /** `$1` and `${1:Caption}` become CodeMirror fields, `$0` the final cursor, and `\\`, `\$`, `\}` their literal characters. */
@@ -36,6 +36,8 @@ export interface SourceUpdates {
   insertText(text: string): void;
   /** Inserts a core block snippet (an image, a table) at the main selection, or just after the listing, math or preamble that holds it, and starts its tab stops. */
   insertSnippet(textMateSnippet: string): void;
+  /** Inserts a finished block (a code listing) on lines of its own at the main selection, or just after the listing, comment, math or preamble that holds it. */
+  insertBlock(block: string): void;
   /** Wraps each selection in the style's markup, or removes the markup when it is already there; an empty selection gets an empty pair. */
   wrap(style: WrapKind): void;
   /** Re-indents the whole LaTeX text by its environments and groups, as one undoable edit; Typst is left as it is. */
@@ -88,6 +90,7 @@ export function createSourceUpdates(view: EditorView, language: SourceLanguage):
       insertTemplate(view, own ? `\n${textMateSnippet}` : textMateSnippet, from, to);
       view.focus();
     },
+    insertBlock: (block) => insertBlock(view, block, language),
     wrap: (style) => { wrapSelections(view, language, style); view.focus(); },
     indentDocument: () => { if (language === "latex") indentDocument(view); view.focus(); },
   };

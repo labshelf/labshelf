@@ -16,7 +16,7 @@ jest.mock("vscode", () => {
 });
 
 type Posted = { type: string; [key: string]: unknown };
-type Updates = { insertText(text: string): void; insertSnippet(snippet: string): void; wrap(style: "bold" | "italic"): void };
+type Updates = { insertText(text: string): void; insertSnippet(snippet: string): void; insertBlock(block: string): void; wrap(style: "bold" | "italic"): void };
 
 function fakeDocument(file: string, initial: string) {
   const document = {
@@ -126,6 +126,17 @@ describe("the view's updates", () => {
     updates.insertSnippet("\\begin{table}${1}\n$0");
 
     expect(commands()).toEqual([{ type: "command", command: { kind: "insertSnippet", snippet: "\\begin{table}${1}\n$0" } }]);
+  });
+
+  // G45 I10: Insert Code's listing goes to the page as a block, so the page keeps it out of a listing the caret is in.
+  it("insertBlock posts one command message with the block for the page to place", async () => {
+    const { fromPage, updates, commands } = await open();
+    fromPage({ type: "ready" });
+    await settle();
+
+    updates.insertBlock("\\begin{lstlisting}\ny\n\\end{lstlisting}");
+
+    expect(commands()).toEqual([{ type: "command", command: { kind: "insertBlock", block: "\\begin{lstlisting}\ny\n\\end{lstlisting}" } }]);
   });
 
   it.each(["bold", "italic"] as const)("4.2c wrap(%s) posts one command message with the style", async (style) => {

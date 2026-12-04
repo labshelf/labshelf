@@ -6,6 +6,8 @@ import type { WrapKind } from "@labshelf/core";
 export interface SourceViewUpdates {
   insertText(text: string): void;
   insertSnippet(snippet: string): void;
+  /** Inserts a block on lines of its own at the cursor, or just after the listing, comment, math or preamble that holds the cursor (core's deriveBlockOffset). */
+  insertBlock(block: string): void;
   wrap(style: WrapKind): void;
   /** Opens the page's Cite from Library popup, which inserts the citation and saves its scope itself. */
   citeFromLibrary(): void;

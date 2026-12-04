@@ -32,6 +32,7 @@ const inbound: SourceEditorInbound[] = [
   { type: "problems", problems: [{ line: 3, severity: "error", message: "Undefined control sequence" }, { line: 4, severity: "warning", message: "w" }, { line: 5, severity: "info", message: "i" }] },
   { type: "command", command: { kind: "insertText", text: "x" } },
   { type: "command", command: { kind: "insertSnippet", snippet: "\\frac{${1}}{${2}}" } },
+  { type: "command", command: { kind: "insertBlock", block: "\\begin{lstlisting}\ny\n\\end{lstlisting}" } },
   { type: "command", command: { kind: "wrap", style: "bold" } },
   { type: "command", command: { kind: "wrap", style: "italic" } },
   { type: "response", id: 1, ok: true, value: { papers: [1, 2] } },
