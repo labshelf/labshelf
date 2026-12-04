@@ -41,6 +41,8 @@ export type SourceEditorInbound =
   | { type: "suggestions"; suggestions: FileSuggestion[] }
   // A code file of the project was saved or changed on disk: the editor reads the listings' files again.
   | { type: "codeChanged" }
+  // A note (.qmd) was saved or changed on disk: the editor reads the notes its equations were copied from again.
+  | { type: "notesChanged" }
   // A linked source folder, a copy under outputs/ or .labshelf/outputs.json changed: the editor resolves its output references again.
   | { type: "outputsChanged" }
   // The typing helpers changed in editor-prefs.json (here or in the other app): every open editor applies them.
@@ -240,7 +242,7 @@ function parseInboundBody(value: Record<string, unknown>): SourceEditorInbound |
       const suggestions = parseSuggestions(value.suggestions);
       return suggestions && { type: "suggestions", suggestions };
     }
-    case "codeChanged": case "outputsChanged":
+    case "codeChanged": case "notesChanged": case "outputsChanged":
       return { type: value.type };
     case "typing": {
       const typing = parseTypingHelpers(value.typing);

@@ -4,7 +4,7 @@
  */
 // The source editor saves a file with the line endings it was read with, flushes on demand and reveals a line.
 import { EditorView } from "@codemirror/view";
-import type { ILogger } from "@labshelf/core";
+import { buildInsert, listNoteInsertables, type ILogger, type NoteInsertSource } from "@labshelf/core";
 import type { HelperChange } from "../../../../src/helper/index";
 import { mountSourceEditor, type SourceFileAccess } from "../../../../src/writing/dom/sourceEditor/editor";
 import { reloadOpenEditor, showInOpenEditor } from "../../../../src/writing/dom/sourceEditor/openEditors";
@@ -120,6 +120,46 @@ describe("source editor", () => {
     expect(edits).toEqual([{ text: "one\ntwo\n" }]);
     view.dispatch({ changes: { from: 4, insert: "!" } });
     expect(edits[1]).toEqual({ changes: [{ from: 4, to: 4, insert: "!" }] });
+    await editor.dispose();
+  });
+});
+
+describe("equations inserted from a note", () => {
+  const note = (formula: string): string => `$$ ${formula} $$ {#eq-energy}\n`;
+
+  async function mountWithNote() {
+    const notes = { text: note("E = mc^2") };
+    const source: NoteInsertSource = {
+      listProjectNotes: async () => [{ path: "notes/energy.qmd", title: "Energy" }], readProjectNote: async () => notes.text,
+      listCitedPaperIds: async () => [], readPaperNote: async () => undefined,
+    };
+    const [item] = await listNoteInsertables(source);
+    const text = await buildInsert(item!, "latex");
+    const files: SourceFileAccess = { list: async () => ["main.tex"], read: async () => text, write: async () => undefined };
+    const host = document.createElement("div");
+    const editor = await mountSourceEditor(host, { projectId: "p", path: "main.tex", files, papers: async () => [], helper: undefined, logger, onDirty: () => undefined, noteLinks: source });
+    return { editor, view: EditorView.findFromDOM(host)!, notes };
+  }
+
+  const staleMark = async (view: EditorView): Promise<Element | null> => {
+    for (let tries = 0; tries < 50 && !view.dom.querySelector(".ls-origin-stale"); tries++) await new Promise((resolve) => setTimeout(resolve, 2));
+    return view.dom.querySelector(".ls-origin-stale");
+  };
+
+  it("marks the copy stale when the host says a note changed", async () => {
+    const { editor, view, notes } = await mountWithNote();
+    expect(await staleMark(view)).toBeNull();
+    notes.text = note("E = mc^3");
+    editor.refreshNoteLinks();
+    expect(await staleMark(view)).not.toBeNull();
+    await editor.dispose();
+  });
+
+  it("marks the copy stale when the page comes back after the note changed elsewhere", async () => {
+    const { editor, view, notes } = await mountWithNote();
+    notes.text = note("E = mc^3");
+    window.dispatchEvent(new Event("focus"));
+    expect(await staleMark(view)).not.toBeNull();
     await editor.dispose();
   });
 });

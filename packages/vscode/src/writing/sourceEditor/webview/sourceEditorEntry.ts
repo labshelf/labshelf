@@ -360,6 +360,7 @@ function start(): void {
     else if (message.type === "suggestions") { ports.deliverSuggestions(message); }
     else if (message.type === "peers") { peerStore.set(message.peers); }
     else if (message.type === "codeChanged") { mountedEditor?.refreshCodeLinks(); }
+    else if (message.type === "notesChanged") { mountedEditor?.refreshNoteLinks(); }
     else if (message.type === "outputsChanged") { mountedEditor?.refreshOutputLinks(); }
     else if (message.type === "typing") { mountedEditor?.typing.set(message.typing); }
     else if (message.type === "selectionPopup") { mountedEditor?.selectionPopup.set(message.selectionPopup); }
