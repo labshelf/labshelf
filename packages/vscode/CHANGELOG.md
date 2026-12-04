@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4
+
+- Fixes: papers get their text layer and are indexed again (the PDF reader failed to load them inside VS Code), and an equation's number no longer overlaps the step marks beside it in notes.
+- **Insert from Note** is easy to reach: from the Command Palette, the LabShelf editor's ⋯ menu and the consult chooser.
+- Messages in the LabShelf editor for `.tex` and `.typ` files are visible; they were drawn without their styles.
+- A new Marketplace page with short demos of each part of LabShelf.
+
 ## 0.0.3
 
 - Import a library from Zotero, Mendeley, Paperpile, BibTeX, RIS or CSL-JSON, with a preview before anything is written; papers left without a PDF can look for an open-access copy.

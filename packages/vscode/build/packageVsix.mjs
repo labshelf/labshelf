@@ -50,6 +50,13 @@ async function writeManifest() {
   await writeFile(join(stage, "package.json"), JSON.stringify(manifest, null, 2));
 }
 
+/** vsce turns the README's relative links into repository URLs but ignores repository.directory, so the package folder is passed explicitly. */
+function pageBaseUrls() {
+  const { url, directory } = createRequire(join(pkgRoot, "package.json"))("./package.json").repository;
+  const repo = url.replace(/\.git$/, "");
+  return ["--baseContentUrl", `${repo}/blob/HEAD/${directory}`, "--baseImagesUrl", `${repo}/raw/HEAD/${directory}`];
+}
+
 async function main() {
   const target = parseTarget();
   const outFile = join(process.env.LABSHELF_VM_SHARE || pkgRoot, `labshelf-${target}.vsix`);
@@ -65,7 +72,7 @@ async function main() {
     await writeManifest();
     await writeFile(join(stage, ".vscodeignore"), "**/*.map\n**/*.d.ts\n");
     run("npm", ["install", "--omit=dev", "--no-package-lock", "--ignore-scripts", ...TARGETS[target]], stage);
-    run("npx", ["--yes", "@vscode/vsce", "package", "--target", target, "-o", outFile], stage);
+    run("npx", ["--yes", "@vscode/vsce", "package", "--target", target, ...pageBaseUrls(), "-o", outFile], stage);
   } finally {
     await rm(stage, { recursive: true, force: true });
   }
