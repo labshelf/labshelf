@@ -1,6 +1,6 @@
 // Reads and edits the relay list of a share's index doc: the relays members offered, in the order clients try them.
 import type { Doc } from "yjs";
-import { isHttpsUrl } from "../invite.js";
+import { isRelayUrl } from "../invite.js";
 
 /** `addedBy` is the LabShelf user name of the member who offered the relay, the same on each of their devices. */
 export interface RelayEntry {
@@ -14,7 +14,7 @@ export const readShareIndexDocRelays = (index: Doc) => index.getArray<RelayEntry
 const isRelayEntry = (value: unknown): value is RelayEntry => {
   const entry = value as Partial<RelayEntry> | null;
   return typeof entry === "object" && entry !== null && typeof entry.addedBy === "string"
-    && typeof entry.url === "string" && isHttpsUrl(entry.url);
+    && typeof entry.url === "string" && isRelayUrl(entry.url);
 };
 
 /** The valid entries in list order, each URL once; peers write the index, so their entries are untrusted. */
@@ -27,9 +27,9 @@ export function readRelayList(index: Doc): RelayEntry[] {
   });
 }
 
-/** Appends a relay; false when the URL is not `https:` or is listed already. */
+/** Appends a relay; false when the URL is not a relay URL (`isRelayUrl`) or is listed already. */
 export function addRelay(index: Doc, entry: RelayEntry): boolean {
-  if (!isHttpsUrl(entry.url) || readRelayList(index).some((listed) => listed.url === entry.url)) { return false; }
+  if (!isRelayUrl(entry.url) || readRelayList(index).some((listed) => listed.url === entry.url)) { return false; }
   readShareIndexDocRelays(index).push([{ url: entry.url, addedBy: entry.addedBy }]);
   return true;
 }

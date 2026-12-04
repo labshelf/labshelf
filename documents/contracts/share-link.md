@@ -15,7 +15,7 @@ A share link gives anyone who has it a read-only copy of a folder of papers. Lab
 
 ### Relay host
 
-A Worker host `ls-<12 chars a-z2-7>.<account subdomain>.workers.dev` is written `<12 chars>.<account subdomain>`; any other `https:` host (with its port, if any) is written whole. The URL must have no path, query, fragment or user. A whole host that would read as the short form is refused. The reader turns the text back into `https://<host>`, without a trailing slash. [Invites](collaboration.md#invite-link) name relays the same way.
+A Worker host `ls-<12 chars a-z2-7>.<account subdomain>.workers.dev` is written `<12 chars>.<account subdomain>`; any other `https:` host (with its port, if any) is written whole. The URL must have no path, query, fragment or user. A whole host that would read as the short form is refused. The reader turns the text back into `https://<host>`, without a trailing slash. A relay on this machine is the one exception to `https:`: `http://127.0.0.1` or `http://localhost`, with any port, is written `http:<host>` (`http:127.0.0.1:8787`) and read back to `http://<host>`; no `https:` host text can start with `http:`, so existing texts read unchanged, and an `http:` text naming any other host is refused. A relay URL is valid anywhere a client keeps one (`isRelayUrl`) under the same rule: `https:`, or `http:` to `127.0.0.1` or `localhost`. [Invites](collaboration.md#invite-link) name relays the same way.
 
 ## Encryption
 

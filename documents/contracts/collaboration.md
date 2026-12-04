@@ -17,7 +17,7 @@ Four values come from it by HKDF-SHA-256 with an empty salt and the label as `in
 
 ## Invite link
 
-`labshelf://join#v1.<share key>.<relay>~<relay>…`. The key is base64url; each relay is a [relay host](share-link.md#relay-host); with no relay the link ends after the key. The share id and the relay token are derived from the key, so the link carries neither. The secrets sit in the fragment, so no server sees them. An invite is refused when it lists no relay, because a relay is the only way in.
+`labshelf://join#v1.<share key>.<relay>~<relay>…`. The key is base64url; each relay is a [relay host](share-link.md#relay-host), so a loopback http relay reads `http:127.0.0.1:8787`; with no relay the link ends after the key. The share id and the relay token are derived from the key, so the link carries neither. The secrets sit in the fragment, so no server sees them. An invite is refused when it lists no relay, because a relay is the only way in.
 
 ## Identity
 
@@ -98,7 +98,7 @@ In a share the generator merges into `labshelf.bib` and never removes an entry, 
 
 ### Relay list
 
-The `relays` array holds `{url, addedBy}` entries, in preference order. A member removes only their own. A client uses the index's list, or its invite's while that is empty.
+The `relays` array holds `{url, addedBy}` entries, in preference order. A `url` is `https:`, or `http:` to a relay on this machine (`127.0.0.1` or `localhost`, any port, for the [local dev relay](relay.md#deploy)); a client skips any other entry and never adds one. A member removes only their own. A client uses the index's list, or its invite's while that is empty.
 
 All members must end on the same relay, or they cannot see each other. So each client publishes in awareness which relay it uses and which it holds down, and adopts every peer's marks, with a time cap so a peer cannot mute a relay for long. A relay goes down after a limit refusal from its host or repeated failures. One member keeps awareness-only sockets on the other relays, so a split group finds itself and moves together to the earlier relay. Cursors are per relay: moving to a relay catches up from cursor 0 and puts what that relay lacks. A client leaving a relay first waits, bounded, for its outstanding puts to be answered, so peers still on that relay receive them.
 

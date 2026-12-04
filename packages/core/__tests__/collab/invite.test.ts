@@ -49,6 +49,24 @@ describe("invite", () => {
   });
 
   it.each([
+    ["a loopback relay", [{ url: "http://127.0.0.1:8787" }]],
+    ["a loopback relay beside a Worker", [{ url: "http://localhost:9000" }, { url: workerA }]],
+  ])("round trips %s, also from a sentence ending in a full stop", async (_label, relays) => {
+    const text = await formatInvite({ shareKey, relays });
+    const expected = { ok: true, invite: { shareId: await deriveShareId(shareKey), shareKey, relays } };
+    expect(await parseInvite(text)).toEqual(expected);
+    expect(await parseInvite(`Join my share: ${text}.`)).toEqual(expected);
+  });
+
+  it("writes a loopback relay as http:<host>", async () => {
+    expect(await formatInvite({ shareKey, relays: [{ url: "http://127.0.0.1:8787" }] })).toBe(`labshelf://join#v1.${keyText}.http:127.0.0.1:8787`);
+  });
+
+  it.each(["http:example.com", "http:192.168.1.2"])("refuses the non-loopback http relay %s as badRelayList", async (host) => {
+    expect(await parseInvite(`labshelf://join#v1.${keyText}.${host}`)).toEqual({ ok: false, error: "badRelayList" });
+  });
+
+  it.each([
     ["plain text", "hello"],
     ["the scheme without a fragment", "labshelf://join"],
     ["an empty fragment", "labshelf://join#"],

@@ -116,9 +116,9 @@ async function pickShare(host: CollabHost, placeHolder: string): Promise<{ share
   return { share, name: formatProjectName(project) };
 }
 
-/** The relay of the connected Cloudflare account; undefined, with an offer to connect, when there is none. */
+/** The relay sharing offers (the connected Cloudflare account's, or the dev override's); undefined, with an offer to connect, when there is none. */
 async function ownRelayUrl(host: CollabHost): Promise<string | undefined> {
-  const account = await host.relay.get();
+  const account = await host.ports.relay.get();
   if (account) { return account.relayUrl; }
   const connect = "Connect Cloudflare";
   void vscode.window.showInformationMessage("Connect Cloudflare first to have a relay to offer.", connect).then((choice) => {
