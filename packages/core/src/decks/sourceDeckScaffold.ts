@@ -1,6 +1,7 @@
 // The starter source of a new LaTeX or Typst talk or poster, marked with a `labshelf: talk|poster` comment so it is recognised whatever it imports.
 import { listDeckSizePresets, type DeckKind, type DeckSize } from "./deckSizes.js";
 import type { SourceDeckFormat } from "./sourceDecks.js";
+import { escapeLatexText } from "../latex/index.js";
 
 /** The LaTeX poster sizes a new tikzposter offers: the A series, portrait or landscape. */
 export const LATEX_POSTER_PAPERS = ["a0", "a1", "a2"] as const;
@@ -11,7 +12,6 @@ export type SourceDeckShape =
   | { kind: "talk"; aspect: "16:9" | "4:3" }
   | { kind: "poster"; size: DeckSize; paper?: LatexPosterPaper; landscape?: boolean };
 
-const escapeLatex = (text: string): string => text.replace(/[\\{}$&#^_%~]/g, (ch) => (ch === "\\" ? "\\textbackslash{}" : ch === "~" ? "\\textasciitilde{}" : ch === "^" ? "\\textasciicircum{}" : `\\${ch}`));
 const escapeTypst = (text: string): string => text.replace(/[\\#*_`$<>@\[\]]/g, (ch) => `\\${ch}`);
 
 function latexTalk(title: string, aspect: "16:9" | "4:3", blank = false): string {
@@ -23,7 +23,7 @@ function latexTalk(title: string, aspect: "16:9" | "4:3", blank = false): string
 \\usepackage[T1]{fontenc}
 \\usepackage{amsmath,amssymb,graphicx}
 
-\\title{${escapeLatex(title)}}
+\\title{${escapeLatexText(title)}}
 \\author{}
 \\date{\\today}
 
@@ -69,7 +69,7 @@ function latexPoster(title: string, paper: LatexPosterPaper, landscape: boolean)
 \\usepackage{amsmath,amssymb,graphicx}
 \\usetheme{Default}
 
-\\title{${escapeLatex(title)}}
+\\title{${escapeLatexText(title)}}
 \\author{}
 \\institute{}
 
@@ -177,8 +177,8 @@ function latexLayoutPoster(title: string, paper: LatexPosterPaper, landscape: bo
   const columns = layout.columns.map((ratio, column) => [
     `  \\column{${columnFraction(ratio, sum)}}`,
     ...layout.sections.filter((section) => section.column === column).map((section) => (section.takeaway === true
-      ? `  \\block{}{\\Huge ${escapeLatex(section.text)}}`
-      : `  \\block{${escapeLatex(section.title)}}{\n    ${escapeLatex(section.text)}\n  }`)),
+      ? `  \\block{}{\\Huge ${escapeLatexText(section.text)}}`
+      : `  \\block{${escapeLatexText(section.title)}}{\n    ${escapeLatexText(section.text)}\n  }`)),
   ].join("\n"));
   return `% labshelf: poster
 \\documentclass[25pt, ${paper}paper, ${landscape ? "landscape" : "portrait"}]{tikzposter}
@@ -187,7 +187,7 @@ function latexLayoutPoster(title: string, paper: LatexPosterPaper, landscape: bo
 \\usepackage{amsmath,amssymb,graphicx}
 \\usetheme{Default}
 
-\\title{${escapeLatex(title)}}
+\\title{${escapeLatexText(title)}}
 \\author{}
 \\institute{}
 

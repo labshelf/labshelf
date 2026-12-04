@@ -1,5 +1,6 @@
 // Builds the snippets the editor inserts (images, tables), wraps selections, and places image files in a writing project.
 import type { PathOps } from "../path/index.js";
+import { escapeLatexText } from "../latex/index.js";
 
 type WritingLanguage = "latex" | "typst";
 
@@ -59,11 +60,6 @@ export interface FilledTableSpec {
   header: boolean;
 }
 
-/** LaTeX text for a cell: &, %, # and, outside $…$, _ escaped, so data from a CSV compiles; math between $ is left as typed. */
-function escapeLatexCell(text: string): string {
-  return text.split("$").map((part, i) => (i % 2 === 1 ? part : part.replace(/(?<!\\)[&%#]/g, (c) => `\\${c}`).replace(/(?<!\\)_/g, "\\_"))).join("$");
-}
-
 /** Typst content for a cell: the brackets and # that would end or script it escaped. */
 const escapeTypstCell = (text: string): string => text.replace(/[[\]#]/g, (c) => `\\${c}`);
 
@@ -74,7 +70,7 @@ export function createFilledTableSnippet(language: WritingLanguage, { cells, hea
   const cell = (text: string | undefined, bold: boolean): string => {
     const trimmed = (text ?? "").trim();
     if (trimmed === "") return `\${${++stop}}`;
-    const body = escapeSnippetText(language === "typst" ? escapeTypstCell(trimmed) : escapeLatexCell(trimmed));
+    const body = escapeSnippetText(language === "typst" ? escapeTypstCell(trimmed) : escapeLatexText(trimmed));
     if (!bold) return body;
     return language === "typst" ? `*${body}*` : `${escapeSnippetText("\\textbf{")}${body}${escapeSnippetText("}")}`;
   };

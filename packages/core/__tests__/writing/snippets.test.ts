@@ -100,7 +100,7 @@ describe("createFilledTableSnippet", () => {
     const text = expandSnippet(createFilledTableSnippet("latex", { cells: [["Name", "Cost"], ["a_b & c", ""], ["$x_1$", "50%"]], header: true }));
     expect(text).toContain("\\textbf{Name} & \\textbf{Cost} \\\\");
     expect(text).toContain("a\\_b \\& c & x \\\\");
-    expect(text).toContain("$x_1$ & 50\\% \\\\");
+    expect(text).toContain("\\$x\\_1\\$ & 50\\% \\\\");
     expect(text).toContain("\\caption{Caption}");
   });
 
@@ -108,6 +108,26 @@ describe("createFilledTableSnippet", () => {
     const text = expandSnippet(createFilledTableSnippet("typst", { cells: [["A", "B"], ["1", ""]], header: true }));
     expect(text).toContain("table.header([*A*], [*B*]),");
     expect(text).toContain("[1], [x],");
+  });
+});
+
+describe("createFilledTableSnippet LaTeX cell escaping", () => {
+  const latexTable = (cells: string[][], header = false): string => expandSnippet(createFilledTableSnippet("latex", { cells, header }));
+
+  it("escapes every LaTeX special character in a cell so it prints as typed", () => {
+    const text = latexTable([["$ & % # _ { } ~ ^ \\"]]);
+    expect(text).toContain(String.raw`\$ \& \% \# \_ \{ \} \textasciitilde{} \textasciicircum{} \textbackslash{} \\`);
+  });
+
+  it("escapes a lone $ in a header and a data cell instead of opening math (qa_tikz4 T1)", () => {
+    const text = latexTable([["Method", "Cost ($)"], ["RK4", "$5"]], true);
+    expect(text).toContain(String.raw`\textbf{Method} & \textbf{Cost (\$)} \\`);
+    expect(text).toContain(String.raw`RK4 & \$5 \\`);
+  });
+
+  it("keeps backslashes, braces, tildes and carets of pasted CSV cells (qa_tikz4 T2 part 1)", () => {
+    const text = latexTable([["x^2 ~ y", "{a} \\ b"]]);
+    expect(text).toContain(String.raw`x\textasciicircum{}2 \textasciitilde{} y & \{a\} \textbackslash{} b \\`);
   });
 });
 

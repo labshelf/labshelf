@@ -3,6 +3,7 @@
 // The text has no guard: formatChartBlock wraps it in the \pgfplotsset guard. DOM-free.
 // CONTRACT: documents/contracts/qmd-items.md#charts
 import { parseExpr, formatPgfExpr } from "../../drawing/index.js";
+import { escapeLatexText } from "../../latex/index.js";
 import { EXPORT_THEME, type ChartAxis, type ChartFn, type ChartModel, type ChartTable, type ChartTrace } from "./model.js";
 
 type Cell = number | string | null;
@@ -35,16 +36,6 @@ function num(value: number): string {
   if (!Number.isFinite(value)) { unmappable(); }
   const short = Number(value.toPrecision(6));
   return short === 0 ? "0" : String(short);
-}
-
-/** Text set in TeX text mode with its special characters escaped. */
-function tex(text: string): string {
-  return text.replace(/[\\{}$&#^_%~]/g, (c) => {
-    if (c === "\\") { return "\\textbackslash{}"; }
-    if (c === "^") { return "\\textasciicircum{}"; }
-    if (c === "~") { return "\\textasciitilde{}"; }
-    return `\\${c}`;
-  }).replace(/[\r\n]+/g, " ");
 }
 
 /** A #rgb or #rrggbb colour as an xcolor rgb,255 expression; null for any other colour text. */
@@ -241,7 +232,7 @@ function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
 function axisOptions(letter: "x" | "y" | "z", axis: ChartAxis | undefined, fallbackLabel: string | undefined, rangeAllowed: boolean): string[] {
   const out: string[] = [];
   const label = axis?.title ?? fallbackLabel;
-  if (label !== undefined && label !== "") { out.push(`${letter}label={${axis?.title !== undefined ? tex(label) : label}}`); }
+  if (label !== undefined && label !== "") { out.push(`${letter}label={${axis?.title !== undefined ? escapeLatexText(label) : label}}`); }
   if (axis?.type === "log") { out.push(`${letter}mode=log`); }
   const r = axis?.range;
   if (rangeAllowed && r !== undefined && (axis?.type !== "log" || (r[0] > 0 && r[1] > 0))) { out.push(`${letter}min=${num(r[0])}`, `${letter}max=${num(r[1])}`); }
@@ -285,7 +276,7 @@ function picture(model: ChartModel, table: ChartTable | null): string {
   const options = [
     `width=${WIDTH_CM}cm`,
     `height=${num((WIDTH_CM * heightPx) / widthPx)}cm`,
-    ...(model.title !== undefined && model.title !== "" ? [`title={${tex(model.title)}}`] : []),
+    ...(model.title !== undefined && model.title !== "" ? [`title={${escapeLatexText(model.title)}}`] : []),
     ...axisOptions("x", layout.xaxis, isFn ? "$x$" : undefined, true),
     ...axisOptions("y", layout.yaxis, isFn ? "$y$" : undefined, true),
     ...(is3d ? [...axisOptions("z", layout.zaxis, isFn ? "$z$" : undefined, true), viewOf(model)] : []),
@@ -295,7 +286,7 @@ function picture(model: ChartModel, table: ChartTable | null): string {
   const lines = ["\\begin{tikzpicture}", `\\begin{axis}${opts(options)}`];
   for (const plot of plots) {
     lines.push(plot.line);
-    if (layout.legend.show && plot.name !== undefined && plot.name !== "") { lines.push(`\\addlegendentry{${tex(plot.name)}}`); }
+    if (layout.legend.show && plot.name !== undefined && plot.name !== "") { lines.push(`\\addlegendentry{${escapeLatexText(plot.name)}}`); }
   }
   lines.push("\\end{axis}", "\\end{tikzpicture}");
   return lines.join("\n");
