@@ -19,6 +19,8 @@ interface SourcePeer { name: string; colour: string; anchor: number; head: numbe
 export type SourceEditorCommand =
   | { kind: "insertText"; text: string }
   | { kind: "insertSnippet"; snippet: string }
+  // A finished block (Insert Code's listing): the page places it as it places its own block inserts.
+  | { kind: "insertBlock"; block: string }
   | { kind: "wrap"; style: WrapKind }
   // Cite from Library, run by the host's command: the page opens its popup.
   | { kind: "citeFromLibrary" }
@@ -176,6 +178,7 @@ export function parseSourceEditorCommand(value: unknown): SourceEditorCommand | 
   if (!isRecord(value)) { return undefined; }
   if (value.kind === "insertText" && isString(value.text)) { return { kind: "insertText", text: value.text }; }
   if (value.kind === "insertSnippet" && isString(value.snippet)) { return { kind: "insertSnippet", snippet: value.snippet }; }
+  if (value.kind === "insertBlock" && isString(value.block)) { return { kind: "insertBlock", block: value.block }; }
   if (value.kind === "wrap" && isOneOf(WRAP_KINDS, value.style)) { return { kind: "wrap", style: value.style }; }
   if (value.kind === "citeFromLibrary") { return { kind: "citeFromLibrary" }; }
   if (value.kind === "linkOutput") { return { kind: "linkOutput" }; }

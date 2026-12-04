@@ -4,7 +4,7 @@
 import * as vscode from "vscode";
 
 import {
-  buildCodeInsert, deriveBlockText, deriveCodeLanguage, deriveListingStyle, describeAnchor, excerptFromLines, findEnclosingSymbol, listCodeSymbols, listProjectFiles, readCodeExcerpt,
+  buildCodeInsert, deriveCodeLanguage, deriveListingStyle, describeAnchor, excerptFromLines, findEnclosingSymbol, listCodeSymbols, listProjectFiles, readCodeExcerpt,
   type CodeExcerpt, type CodeSymbol, type ListingStyle,
 } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
@@ -120,9 +120,8 @@ class CodeInsert {
     }
     const { view } = manuscript;
     if (view?.updates) {
-      // The LabShelf editor inserts at its own cursor; its line tells whether the block needs a line of its own.
-      const lineText = document.lineAt(Math.min(document.lineCount - 1, Math.max(0, view.line() - 1))).text;
-      view.updates.insertText(deriveBlockText(block, lineText, lineText));
+      // The LabShelf editor places the block from its own cursor, out of a listing, comment, math or the preamble, as its own block inserts do.
+      view.updates.insertBlock(block);
       await revealLabShelfEditor(manuscript.uri);
       view.reveal(view.line());
     } else {

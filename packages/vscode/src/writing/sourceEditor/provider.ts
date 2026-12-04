@@ -172,6 +172,7 @@ function createSourceView(document: vscode.TextDocument, page: Page, cursor: { l
     updates: {
       insertText: (text) => page.post({ type: "command", command: { kind: "insertText", text } }),
       insertSnippet: (snippet) => page.post({ type: "command", command: { kind: "insertSnippet", snippet } }),
+      insertBlock: (block) => page.post({ type: "command", command: { kind: "insertBlock", block } }),
       wrap: (style) => page.post({ type: "command", command: { kind: "wrap", style } }),
       citeFromLibrary: () => page.post({ type: "command", command: { kind: "citeFromLibrary" } }),
       linkOutput: () => page.post({ type: "command", command: { kind: "linkOutput" } }),

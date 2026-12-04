@@ -147,6 +147,7 @@ function createCommandRunner(): { attach(editor: MountedEditor): void; run(comma
   const apply = (target: MountedEditor, command: EditorCommand): void => {
     if (command.kind === "insertText") { target.insertText(command.text); }
     else if (command.kind === "insertSnippet") { target.insertSnippet(command.snippet); }
+    else if (command.kind === "insertBlock") { target.insertBlock(command.block); }
     else if (command.kind === "citeFromLibrary") { citeFromLibrary(target); }
     else if (command.kind === "linkOutput") { void target.outputLinks?.insert(); }
     else if (command.kind === "insertFromNote") { void target.noteLinks?.insert(); }
