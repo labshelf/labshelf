@@ -4,11 +4,11 @@
  * source links, "view in source" (the inverse of the editor's View in PDF) and "comment". A right click in the pages opens the app's menu instead of the
  * system's: the same actions with Copy and a Highlight submenu on a selection, Add note here elsewhere on a page.
  */
-import { ANNOTATION_COLORS, type AnnotationColor } from "../../model/index.js";
+import { ANNOTATION_COLORS, type AnnotationColor, type AnnotationPosition } from "../../model/index.js";
 import type { ReaderContext } from "./readerSession.js";
 import { closePopover, deriveClampedNumber, openMenuPopover } from "./elements.js";
 import { deriveSelectionStartPoint } from "./navigation.js";
-import { deriveBoxInPage, derivePageFrame } from "./pageHighlights.js";
+import { deriveBoxInPage, derivePageFrame, type PageFrame } from "./pageHighlights.js";
 import { renderIcon, type IconName } from "../../ui/index.js";
 import { QMD_VOCABULARY } from "../../qmd/dom/index.js";
 import { editMenuEntries, findElement, renderElement, renderPillBar, runClipboardCommand, showMenu, type MenuEntry, type MenuTreeEntry, type PillButton } from "../../ui/dom/index.js";
@@ -145,15 +145,17 @@ export class SelectionBubble {
 
   /**
    * The highlight belongs to the page that contains the selected text, which is not necessarily the viewer's "current" page when two pages share the screen.
+   * A selection across a page break belongs to the page it starts on (or, starting between pages, the first page it covers); its text is the whole selection.
    * @returns the selected text and the page it belongs to, or null when nothing usable is selected.
    */
   currentSelection(): SelectionBubbleContent | null {
     const sel = window.getSelection();
     const text = sel?.toString().trim() ?? "";
     if (!sel || !text || sel.rangeCount === 0) { return null; }
-    const start = sel.getRangeAt(0).startContainer;
+    const range = sel.getRangeAt(0);
+    const start = range.startContainer;
     const startEl = start instanceof Element ? start : start.parentElement;
-    const pageEl = startEl?.closest<HTMLElement>("#viewer .page");
+    const pageEl = startEl?.closest<HTMLElement>("#viewer .page") ?? deriveSelectionPages(range)[0]?.page;
     if (!pageEl) { return null; }
     const pageNumber = Number(pageEl.dataset["pageNumber"]) || this.ctx.pdfViewer.currentPageNumber;
     return { text, pageNumber, page: pageEl };
@@ -286,19 +288,23 @@ export class SelectionBubble {
     this.highlight(this.color, tool === "note", tool === "underline");
   }
 
+  /** Posts one highlight per page the selection covers, each with that page's selected text and the box around its selected lines. */
   private highlight(color: AnnotationColor, asNote = false, underline = false): void {
     const info = this.currentSelection();
     const sel = window.getSelection();
     if (!info || !sel) { return; }
     if (asNote) { this.addToNote?.(); }
+    const pieces = deriveSelectionPages(sel.getRangeAt(0));
     // Measured before the selection is cleared; a page without a size yet gives a highlight that is only listed.
-    const frame = derivePageFrame(info.page);
-    const position = frame ? deriveBoxInPage(sel.getRangeAt(0).getBoundingClientRect(), frame) : null;
-    this.ctx.host.post({
-      command: "createAnnotation", type: "highlight", pageNumber: info.pageNumber, content: info.text, color,
-      ...(underline ? { style: "underline" as const } : {}),
-      ...(position ? { position: { ...position } } : {}),
-    });
+    for (const piece of pieces.length > 0 ? pieces : [{ ...info, range: null }]) {
+      const frame = derivePageFrame(piece.page);
+      const position = frame && piece.range ? deriveRangeBox(piece.range, frame) : null;
+      this.ctx.host.post({
+        command: "createAnnotation", type: "highlight", pageNumber: piece.pageNumber, content: piece.text, color,
+        ...(underline ? { style: "underline" as const } : {}),
+        ...(position ? { position: { ...position } } : {}),
+      });
+    }
     sel.removeAllRanges();
     if (asNote) { this.setTool(null); }
     this.hide();
@@ -317,4 +323,55 @@ export class SelectionBubble {
     this.el.style.top = `${deriveClampedNumber(top, 8, window.innerHeight - own.height - 8)}px`;
     this.el.style.left = `${deriveClampedNumber(rect.left + rect.width / 2 - own.width / 2, 8, window.innerWidth - own.width - 8)}px`;
   }
+}
+
+/** The part of a selection on one page: its text and a range from its first to its last selected character of the text layer. */
+interface SelectionPage extends SelectionBubbleContent { range: Range }
+
+/**
+ * Splits `range` by page, in document order. Each part starts and ends in the page's text-layer text, so measuring it
+ * never takes in pdf.js's page-wide layers (canvas wrapper, annotation layer, the text layer's endOfContent) that a
+ * selection's own range touches when it crosses a page break or ends past the last line.
+ * @returns one part per page with selected text; none when the selection holds no text-layer text.
+ */
+function deriveSelectionPages(range: Range): SelectionPage[] {
+  const parts: SelectionPage[] = [];
+  for (const page of document.querySelectorAll<HTMLElement>("#viewer .page")) {
+    const textLayer = page.querySelector(".textLayer");
+    if (!textLayer || !range.intersectsNode(textLayer)) { continue; }
+    const pieces: { node: Text; start: number; end: number }[] = [];
+    const walker = document.createTreeWalker(textLayer, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      if (!range.intersectsNode(node)) { continue; }
+      const start = node === range.startContainer ? range.startOffset : 0;
+      const end = node === range.endContainer ? range.endOffset : node.length;
+      if (node.data.slice(start, end).trim()) { pieces.push({ node, start, end }); }
+    }
+    const first = pieces[0];
+    const last = pieces.at(-1);
+    if (!first || !last) { continue; }
+    const sameAsSelection = range.startContainer === first.node && range.startOffset === first.start && range.endContainer === last.node && range.endOffset === last.end;
+    const part = sameAsSelection ? range : document.createRange();
+    if (!sameAsSelection) {
+      part.setStart(first.node, first.start);
+      part.setEnd(last.node, last.end);
+    }
+    const pageNumber = Number(page.dataset["pageNumber"]);
+    const text = part.toString().trim();
+    if (pageNumber > 0 && text) { parts.push({ text, pageNumber, page, range: part }); }
+  }
+  return parts;
+}
+
+/** The box, in page space, around the lines of `range` on the page of `frame`; null when none of it is on that page. */
+function deriveRangeBox(range: Range, frame: PageFrame): AnnotationPosition | null {
+  const rects = [...range.getClientRects()];
+  const boxes = (rects.length > 0 ? rects : [range.getBoundingClientRect()])
+    .map((rect) => deriveBoxInPage(rect, frame)).filter((box): box is AnnotationPosition => box !== null);
+  if (boxes.length === 0) { return null; }
+  const x1 = Math.min(...boxes.map((b) => b.x));
+  const y1 = Math.min(...boxes.map((b) => b.y));
+  const x2 = Math.max(...boxes.map((b) => b.x + b.width));
+  const y2 = Math.max(...boxes.map((b) => b.y + b.height));
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
 }

@@ -263,3 +263,90 @@ describe("the same quote menu on the toolbar and on a highlight", () => {
     expect(openCite).toHaveBeenCalledWith(5, "Shelves bend.");
   });
 });
+
+
+// QA 0.0.4 G09 H4: a highlight whose selection crosses a page break gives each page only its own selected lines and text.
+describe("SelectionBubble highlight across a page break", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    delete (Range.prototype as Partial<Range>).getClientRects;
+    delete (Range.prototype as Partial<Range>).getBoundingClientRect;
+  });
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+
+  const toRect = (b: Box): DOMRect => ({ ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => ({}) }) as DOMRect;
+
+  /**
+   * A fake layout of two 1000 x 1000 px pages 10 px apart, as pdf.js lays them out: a page's canvas wrapper and
+   * annotation layer cover the whole page, and so does the text layer's `endOfContent` box while a selection is made.
+   * A range's client rects are the boxes of the laid-out elements it touches, as in a browser, so a range that runs from
+   * page 1 into page 2 includes page 1's annotation layer and page 2's canvas wrapper.
+   */
+  function setupAcrossPages() {
+    document.body.innerHTML = `<div id="selection-toolbar"></div>
+      <div id="viewer">
+        <div class="page" data-page-number="1"><div class="canvasWrapper"></div><div class="textLayer"><span id="p1a">Earlier lines of the page.</span><span id="p1b">Subsequent research broadened</span><div class="endOfContent"></div></div><div class="annotationLayer"></div></div>
+        <div class="page" data-page-number="2"><div class="canvasWrapper"></div><div class="textLayer"><span id="p2a">Related configurations, such as</span><span id="p2b">later lines of the page.</span><div class="endOfContent"></div></div><div class="annotationLayer"></div></div>
+      </div>`;
+    const layout = new Map<Element, Box>();
+    const place = (selector: string, box: Box) => { layout.set(document.querySelector(selector)!, box); };
+    const pages = [...document.querySelectorAll<HTMLElement>(".page")];
+    pages.forEach((page, i) => {
+      Object.defineProperty(page, "clientWidth", { value: 1000 });
+      Object.defineProperty(page, "clientHeight", { value: 1000 });
+      const top = i * 1010;
+      layout.set(page, { left: 0, top, right: 1000, bottom: top + 1000 });
+      for (const layer of page.querySelectorAll(".canvasWrapper, .endOfContent, .annotationLayer")) { layout.set(layer, { left: 0, top, right: 1000, bottom: top + 1000 }); }
+    });
+    place("#p1a", { left: 100, top: 100, right: 600, bottom: 120 });
+    place("#p1b", { left: 100, top: 700, right: 600, bottom: 720 });
+    place("#p2a", { left: 100, top: 1110, right: 600, bottom: 1130 });
+    place("#p2b", { left: 100, top: 1200, right: 600, bottom: 1220 });
+    const leaves = [...document.querySelectorAll("#viewer span, #viewer .canvasWrapper, #viewer .endOfContent, #viewer .annotationLayer")];
+    jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return toRect(layout.get(this) ?? { left: 0, top: 0, right: 0, bottom: 0 });
+    });
+    const clientRects = (range: Range): DOMRect[] => leaves.filter((el) => range.intersectsNode(el)).map((el) => toRect(layout.get(el)!));
+    // jsdom lays nothing out and has no Range.getClientRects; afterEach removes these.
+    Range.prototype.getClientRects = function (this: Range) { return clientRects(this) as unknown as DOMRectList; };
+    Range.prototype.getBoundingClientRect = function (this: Range) {
+      const rects = clientRects(this);
+      if (rects.length === 0) { return toRect({ left: 0, top: 0, right: 0, bottom: 0 }); }
+      return toRect({
+        left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)),
+        right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)),
+      });
+    };
+    const post = jest.fn();
+    const ctx = { boot: { isMac: true, preview: false }, host: { post }, container: document.createElement("div"), pdfViewer: { currentPageNumber: 1 } } as unknown as ReaderContext;
+    new SelectionBubble(ctx);
+    // From the start of the last line of page 1 to the end of the first line of page 2.
+    const range = document.createRange();
+    range.setStart(document.getElementById("p1b")!.firstChild!, 0);
+    const end = document.getElementById("p2a")!.firstChild as Text;
+    range.setEnd(end, end.length);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return { post };
+  }
+
+
+  it("highlights a selection across a page break as one highlight per page, each with its own lines and text", () => {
+    const { post } = setupAcrossPages();
+    document.querySelector<HTMLButtonElement>('button[title="Highlight blue"]')!.click();
+    const created = post.mock.calls.map(([msg]) => msg).filter((msg) => msg.command === "createAnnotation");
+    const close = (n: number) => expect.closeTo(n, 5);
+    expect(created).toEqual([
+      expect.objectContaining({
+        pageNumber: 1, color: "blue", content: "Subsequent research broadened",
+        position: { x: close(0.1), y: close(0.7), width: close(0.5), height: close(0.02) },
+      }),
+      expect.objectContaining({
+        pageNumber: 2, color: "blue", content: "Related configurations, such as",
+        position: { x: close(0.1), y: close(0.1), width: close(0.5), height: close(0.02) },
+      }),
+    ]);
+  });
+});

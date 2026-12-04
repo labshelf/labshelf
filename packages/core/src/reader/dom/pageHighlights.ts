@@ -81,12 +81,20 @@ export class PageHighlights {
     const frame = derivePageFrame(page);
     for (const ann of annotations) {
       const box = ann.position!;
-      const boxes = (frame && textBoxes(page, frame, ann.content, box)) ?? [box];
+      // A box over (almost) the whole page was measured from page-wide layers (0.0.4 multi-page highlights); painted as is it would hide the page.
+      const boxes = (frame && textBoxes(page, frame, ann.content, box)) ?? (isPageWide(box) ? [] : [box]);
       for (const b of boxes) { layer.append(overlay(b, ann)); }
     }
     // Below the text layer, so selecting over a highlight still works.
     page.insertBefore(layer, page.querySelector(".textLayer"));
   }
+}
+
+const PAGE_WIDE = 0.9;
+
+/** Whether `box` covers nearly the whole page, which no run of selected lines does. */
+function isPageWide(box: AnnotationPosition): boolean {
+  return box.width >= PAGE_WIDE && box.height >= PAGE_WIDE;
 }
 
 /** Positioned in percent of the page, so the overlay keeps its place while pdf.js scales the page before re-rendering it. */

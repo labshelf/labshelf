@@ -1,6 +1,6 @@
 // Builds the reader sidebar and its annotations tab.
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, type SidebarState, type SidebarTab } from "../index.js";
-import { deriveClampedNumber, renderReaderIconButton } from "./elements.js";
+import { deriveClampedNumber, renderConfirmDelete, renderReaderIconButton } from "./elements.js";
 import { renderIcon, type IconName } from "../../ui/index.js";
 import { attachHoverCard, findElement, renderElement } from "../../ui/dom/index.js";
 import type { Annotation } from "../../model/index.js";
@@ -268,11 +268,12 @@ export class AnnotationsTab implements SidebarPanel {
       }
       const content = ann.content ?? "";
       const preview = content.length > PREVIEW_CHARS ? `${content.slice(0, PREVIEW_CHARS)}…` : content;
-      const del = renderReaderIconButton(renderIcon("trash"), "Delete annotation", "rd-btn-sm rd-ann-delete");
-      del.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.host.post({ command: "deleteAnnotation", id: ann.id });
+      // A deleted highlight cannot be got back, so its trash asks for a second click, as a note's does.
+      const del = renderConfirmDelete({
+        label: "Delete annotation", confirmLabel: "Click again to delete this highlight", extraClass: "rd-ann-delete",
+        hasText: () => true, remove: () => this.host.post({ command: "deleteAnnotation", id: ann.id }),
       });
+      del.addEventListener("click", (e) => e.stopPropagation());
       const cite = this.citeInProject && ann.type === "highlight" && content.trim() ? this.citeButton(ann.pageNumber, content) : null;
       const item = renderElement(
         "div",

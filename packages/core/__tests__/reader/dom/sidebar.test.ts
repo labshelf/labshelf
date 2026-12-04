@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // Checks that the reader sidebar opens notes without creating a separate paper-details panel.
-import { Sidebar } from "../../../src/reader/dom/sidebar";
+import { AnnotationsTab, Sidebar } from "../../../src/reader/dom/sidebar";
 
 it("keeps reader notes in the left sidebar and leaves Details to the host", () => {
   document.body.innerHTML = '<div id="app"><aside id="sidebar"></aside><div id="sidebar-resizer"></div><main id="pdf-shell"></main></div>';
@@ -64,4 +64,18 @@ it("lets an open note's bar stand in for the header on the Notes tab, with the p
   sidebar.lendHeader(null);
   expect(head.hidden).toBe(false);
   expect(head.contains(paper)).toBe(true);
+});
+
+// QA 0.0.4 G09 H3: a highlight's trash asks before deleting, as a note's does, since a deleted highlight cannot be got back.
+it("deletes a highlight from the Highlights tab only on a second click of its trash", () => {
+  const post = jest.fn();
+  const tab = new AnnotationsTab({ post } as never, jest.fn());
+  document.body.replaceChildren(tab.el);
+  tab.setAnnotations([{ id: "a1", type: "highlight", pageNumber: 1, color: "yellow", content: "Subsequent research broadened" } as never]);
+  const trash = tab.el.querySelector<HTMLButtonElement>('button[aria-label="Delete annotation"]')!;
+  trash.click();
+  expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ command: "deleteAnnotation" }));
+  trash.click();
+  expect(post).toHaveBeenCalledWith({ command: "deleteAnnotation", id: "a1" });
+  expect(post).toHaveBeenCalledTimes(1);
 });
