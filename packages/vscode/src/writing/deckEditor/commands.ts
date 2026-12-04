@@ -7,15 +7,14 @@ import {
 } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
 import { createTabIcon, hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from "../../ui/index.js";
-import { readActiveProject } from "../build/index.js";
 import { readBuiltPdf } from "../preview/index.js";
-import { findOwningProject, type ProjectSession, type ReadyProject, type WritingProjects } from "../projects/index.js";
+import { findOwningProject, readActiveTabUri, readCurrentProject, type ProjectSession, type ReadyProject, type WritingProjects } from "../projects/index.js";
 import type { PdfjsLocator } from "../../reader/index.js";
 import { parseWireCalibration, type CalibrationStore, type NewDeckHostMessage, type NewDeckPageMessage } from "./deckMessages.js";
 import type { DeckKitsHandler } from "../sourceEditor/index.js";
 import { openPosterPreviewPanel, openPresenterPanels, readDeckKind, type PdfPanelSource } from "./presenter.js";
 
-/** `session` is the project open in the sidebar; without one, a new deck goes to the project of the focused file. */
+/** `session` is the project open in the sidebar; a new deck goes to the project of the focused file, else that one (see `readCurrentProject`). */
 export interface DeckCommandDeps {
   extensionUri: vscode.Uri;
   projects: Pick<WritingProjects, "list" | "paths" | "fs" | "data">;
@@ -137,7 +136,7 @@ async function listKits(deps: DeckCommandDeps): Promise<DeckKit[]> {
  * project (talks/<name>/ or posters/<name>/) and opens it, so nobody has to know the folder convention.
  */
 async function newDeck(deps: DeckCommandDeps, given?: DeckKind): Promise<void> {
-  const project = deps.session?.project ?? readActiveProject(deps.projects);
+  const project = readCurrentProject({ projects: deps.projects, ...(deps.session && { session: deps.session }) });
   if (!project) {
     await vscode.window.showWarningMessage("Open a writing project first.");
     return;
@@ -170,7 +169,8 @@ function deckUriOf(argument: unknown): vscode.Uri | undefined {
   if (carried instanceof vscode.Uri) return carried;
   const input = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input as { uri?: vscode.Uri; viewType?: string } | undefined;
   if (input?.viewType === DECK_EDITOR_VIEW_TYPE) return input.uri;
-  const editor = vscode.window.activeTextEditor?.document.uri;
+  // A talk or poster source in the LabShelf editor has no active text editor.
+  const editor = readActiveTabUri() ?? vscode.window.activeTextEditor?.document.uri;
   return editor && isSourceFile(editor) ? editor : undefined;
 }
 

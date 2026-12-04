@@ -5,9 +5,9 @@ import * as vscode from "vscode";
 import type { ProjectEntry } from "@labshelf/core";
 import {
   deriveBuildRootPath, findOwningProject, registerAddExistingFolder, registerBuildRootCommands, registerBuildRootStatusBar,
-  registerProjectCommands, registerProjectItemCommands,
+  registerProjectCommands, registerProjectItemCommands, registerProjectNoteCommands, resolveCurrentProject, type ReadyProject,
 } from "../../../src/writing/projects/index";
-import { commandHandler, fakeHost, fakeProjects, readyEntry } from "../../support/writingFixtures";
+import { commandHandler, fakeHost, fakeLogger, fakeProjects, readyEntry } from "../../support/writingFixtures";
 
 describe("owning project", () => {
   describe("findOwningProject", () => {
@@ -33,6 +33,48 @@ describe("owning project", () => {
       const project = readyEntry(path.join("/code", "repo")) as Parameters<typeof deriveBuildRootPath>[1];
       expect(deriveBuildRootPath(path, project, path.join("/code", "repo", "src", "main.tex"))).toBe("src/main.tex");
       expect(deriveBuildRootPath(path, project, path.join("/code", "repo", "main.tex"))).toBe("main.tex");
+    });
+  });
+});
+
+describe("current project", () => {
+  const a = readyEntry("/code/a") as ReadyProject;
+  const b = readyEntry("/code/b") as ReadyProject;
+  const projects = { list: () => [a, b], paths: path };
+  const file = (p: string) => vscode.Uri.file(p);
+
+  describe("resolveCurrentProject", () => {
+    it("takes the owner of the active tab's file first, even when the last source editor or the sidebar names another project", () => {
+      expect(resolveCurrentProject(projects, { activeTab: file("/code/b/deck.html"), activeSource: file("/code/a/main.tex"), open: a })).toBe(b);
+    });
+
+    it("falls back to the last focused source editor, then the sidebar's project, then a workspace folder that is a project", () => {
+      expect(resolveCurrentProject(projects, { activeTab: file("/elsewhere/x.md"), activeSource: file("/code/a/main.tex"), open: b })).toBe(a);
+      expect(resolveCurrentProject(projects, { open: b, workspaceFolders: ["/code/a"] })).toBe(b);
+      expect(resolveCurrentProject(projects, { workspaceFolders: ["/elsewhere", "/code/a"] })).toBe(a);
+    });
+
+    it("finds nothing for non-file documents or without any signal", () => {
+      const untitled = Object.assign(file("/code/a/main.tex"), { scheme: "untitled" });
+      expect(resolveCurrentProject(projects, { activeTab: untitled })).toBeUndefined();
+      expect(resolveCurrentProject(projects, {})).toBeUndefined();
+    });
+  });
+
+  describe("labshelf.projects.newNote", () => {
+    const window = vscode.window as unknown as Record<string, unknown>;
+    beforeEach(() => { jest.clearAllMocks(); window["activeTextEditor"] = undefined; });
+
+    it("asks for the title in the project of the focused LabShelf editor, which has no active text editor", async () => {
+      const store = { create: jest.fn(async () => "notes/first.qmd"), list: jest.fn() };
+      (window["showInputBox"] as jest.Mock).mockResolvedValueOnce("First");
+      registerProjectNoteCommands({
+        context: { subscriptions: [] } as never, projects, store: store as never, logger: fakeLogger(),
+        activeSource: { current: () => ({ uri: file("/code/b/main.tex"), line: () => 1, reveal: jest.fn() }) },
+      });
+      await commandHandler("labshelf.projects.newNote")();
+      expect(window["showInformationMessage"]).not.toHaveBeenCalledWith("Open a writing project first");
+      expect(store.create).toHaveBeenCalledWith(b.settings.id, "First");
     });
   });
 });

@@ -19,6 +19,7 @@ const _configListeners = [];
 const workspace = {
   fs: workspaceFs,
   workspaceFolders: undefined,
+  onDidChangeWorkspaceFolders: jest.fn(() => ({ dispose: jest.fn() })),
   _config,
   _configUpdate: jest.fn(async () => {}),
   getConfiguration: jest.fn((section) => ({

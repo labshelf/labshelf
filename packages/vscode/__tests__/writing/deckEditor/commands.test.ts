@@ -238,10 +238,10 @@ describe("package.json contributions", () => {
     for (const id of DECK_COMMANDS) { expect(ids).toContain(id); }
   });
 
-  it("8.2e shows the deck commands in the palette only with a writing project open", () => {
+  it("8.2e shows the deck commands in the palette only with a writing project at hand, however it was opened", () => {
     for (const id of DECK_COMMANDS) {
       const entry = contributes.menus.commandPalette!.find((item) => item.command === id);
-      expect(entry?.when).toContain("labshelf.writing.projectOpen");
+      expect(entry?.when).toContain("labshelf.writing.hasProject");
     }
   });
 

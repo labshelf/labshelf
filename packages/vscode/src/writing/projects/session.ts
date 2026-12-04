@@ -6,7 +6,7 @@ import {
 } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
 import { BUILD_COMMAND } from "../build/index.js";
-import { findOwningProject, type ReadyProject } from "./commands.js";
+import { findOwningProject, readCurrentProject, type ReadyProject } from "./commands.js";
 import { readBuiltPdf } from "../preview/index.js";
 import type { ActiveSource } from "../activeSource.js";
 import { disposeAll } from "../../disposables/index.js";
@@ -79,6 +79,8 @@ async function openProjectMain(paths: PathOps, entry: ProjectEntry | undefined):
 const SAVED_FOLDER_KEY = "labshelf.writing.openProject";
 const PROJECT_OPEN_KEY = "labshelf.writing.projectOpen";
 const IN_PROJECT_KEY = "labshelf.writing.inProject";
+/** True when a palette command has a project to act on however it was opened: from the sidebar, a focused project file or a workspace folder that is a project. */
+const HAS_PROJECT_KEY = "labshelf.writing.hasProject";
 
 /** The inline previews the session shows when a built project opens. */
 interface SessionPreviews {
@@ -106,6 +108,8 @@ export class ProjectSession implements vscode.Disposable {
     this.subscriptions = [
       deps.projects.onDidChange(() => this.projectsChanged()),
       deps.activeSource.onDidChange(() => this.updateInProject()),
+      vscode.window.tabGroups.onDidChangeTabs(() => this.updateHasProject()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => this.updateHasProject()),
     ];
   }
 
@@ -160,9 +164,10 @@ export class ProjectSession implements vscode.Disposable {
   /** Restores the saved project after a reload (VS Code restores its tabs) and drops one that left the list. */
   private projectsChanged(): void {
     if (this.openFolder) {
-      if (!this.project) { this.markClosed(); }
+      if (!this.project) { this.markClosed(); } else { this.updateInProject(); }
       return;
     }
+    this.updateInProject();
     const saved = this.deps.workspaceState.get<string>(SAVED_FOLDER_KEY);
     if (!saved || !this.deps.projects.list().some((entry) => entry.kind === "ready" && entry.folder === saved)) { return; }
     this.markOpen(saved);
@@ -183,11 +188,18 @@ export class ProjectSession implements vscode.Disposable {
     this.changeEmitter.fire(undefined);
   }
 
+  /** The focused source is in a project: the open one when there is one, else any (a project file opened from the Explorer counts). */
   private updateInProject(): void {
     const uri = this.deps.activeSource.current()?.uri;
-    const inProject = !!this.openFolder && uri?.scheme === "file"
-      && findOwningProject(this.deps.projects, uri.fsPath)?.folder === this.openFolder;
+    const owner = uri?.scheme === "file" ? findOwningProject(this.deps.projects, uri.fsPath) : undefined;
+    const inProject = !!owner && (!this.openFolder || owner.folder === this.openFolder);
     void vscode.commands.executeCommand("setContext", IN_PROJECT_KEY, inProject);
+    this.updateHasProject();
+  }
+
+  private updateHasProject(): void {
+    const has = !!readCurrentProject({ projects: this.deps.projects, activeSource: this.deps.activeSource, session: this });
+    void vscode.commands.executeCommand("setContext", HAS_PROJECT_KEY, has);
   }
 
   private async log(action: string, folder: string): Promise<void> {

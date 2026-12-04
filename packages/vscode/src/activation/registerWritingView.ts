@@ -121,12 +121,12 @@ interface WritingParts {
 type WritingAdapters = Pick<HostAdapters, "paths" | "uriOf" | "fs" | "createProjectWriteTracking" | "createProjectData" | "deviceLayout" | "reader" | "pdfjs" | "convertDocument" | "pandoc">;
 
 function registerProjectAndFigureCommands(parts: WritingParts): void {
-  const { context, controller, host, projects, readingLists, listPapers, adapters: { convertDocument, pandoc } } = parts;
+  const { context, controller, host, projects, readingLists, listPapers, activeSource, adapters: { convertDocument, pandoc } } = parts;
   registerProjectCommands({ context, host, projects });
   registerProjectItemCommands({ context, host, projects });
   registerExportCommands({ context, host, projects, ...(convertDocument && { convertDocument }), ...(pandoc && { pandoc }) });
-  registerBuildRootCommands({ context, host, projects });
-  registerBuildRootStatusBar(context, projects);
+  registerBuildRootCommands({ context, host, projects, activeSource });
+  registerBuildRootStatusBar(context, projects, activeSource);
   registerReadingListCommands({ context, host, projects, readingLists, listPapers });
   registerInstallCommand({ context, host, projects, services: () => controller.currentServices() });
 }
