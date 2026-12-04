@@ -100,7 +100,7 @@ export interface PreviewProblem {
   line?: number;
 }
 
-export type PdfProblemKind = "undefinedCitation" | "undefinedReference" | "overfull" | "preprint";
+export type PdfProblemKind = "undefinedCitation" | "undefinedReference" | "overfull" | "missingCharacter" | "preprint";
 
 /** A problem the reader marks on the PDF; `subject` is the cite key or label it is about, `area` its place when the host found one. */
 export interface PdfProblem {

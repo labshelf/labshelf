@@ -10,7 +10,7 @@ import { isInside } from "../../path/index.js";
 import { nodePathOps } from "../../path/node/index.js";
 import type { ILogger } from "../../ports/index.js";
 import { explainBiberFailure } from "../biber/index.js";
-import { parseTexLog, type BuildProblem } from "../log.js";
+import { findMissingCharacterLine, parseTexLog, type BuildProblem } from "../log.js";
 import { formatEngineLabel, type LatexToolchain } from "../toolchain.js";
 import { withToolchainOnPath } from "./systemTex.js";
 
@@ -192,11 +192,19 @@ async function projectFile(logPath: string, places: ProblemPlaces): Promise<stri
   return isInside(nodePathOps, places.projectFolder, absolute) && await isFile(absolute) ? absolute : undefined;
 }
 
+/** Missing characters come without a line in the log, so the line is looked up in the file. */
+async function deriveProblemLine(problem: Omit<BuildProblem, "file" | "line">, file: string): Promise<number | undefined> {
+  if (problem.kind !== "missingCharacter" || !problem.subject) { return undefined; }
+  const source = await readOptionalFile(file);
+  return source === undefined ? undefined : findMissingCharacterLine(source, problem.subject);
+}
+
 /** A problem in a file outside the project (a package, a class) goes on the main file, named after that file. */
 export async function findProblems(problems: readonly BuildProblem[], places: ProblemPlaces): Promise<LocatedProblem[]> {
   return Promise.all(problems.map(async ({ file, line, ...rest }): Promise<LocatedProblem> => {
     const located = file ? await projectFile(file, places) : undefined;
-    if (located) { return line === undefined ? { ...rest, file: located } : { ...rest, file: located, line }; }
+    const at = located === undefined ? undefined : line ?? await deriveProblemLine(rest, located);
+    if (located) { return at === undefined ? { ...rest, file: located } : { ...rest, file: located, line: at }; }
     const message = file ? `${path.basename(file)}: ${rest.message}` : rest.message;
     return { ...rest, message, file: places.mainFile };
   }));

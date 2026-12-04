@@ -21,4 +21,11 @@ describe("findProblems", () => {
     const [located] = await findProblems([{ severity: "error", message: "Oops", file: folder }], { projectFolder: folder, workDir: folder, mainFile });
     expect(located?.file).toBe(mainFile);
   });
+  it("puts a missing-character warning on the first line of its file that holds one of the characters", async () => {
+    const folder = await makeTempDir();
+    await fs.writeFile(path.join(folder, "main.tex"), "\\begin{document}\nplain\n\\begin{frame}γ and α\n\\end{document}\n");
+    const problem = { severity: "warning" as const, message: "2 characters…", file: "main.tex", kind: "missingCharacter" as const, subject: "αγ" };
+    const [located] = await findProblems([problem], { projectFolder: folder, workDir: folder, mainFile: path.join(folder, "main.tex") });
+    expect(located).toMatchObject({ file: path.join(folder, "main.tex"), line: 3 });
+  });
 });
