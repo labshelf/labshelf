@@ -1,21 +1,24 @@
-// The Settings port of the browser: the catalog's settings over the extension's storage and the library page's localStorage, the AI keys, and the poster calibration; writes run one after another, so two quick changes never overwrite each other.
+// The Settings port of the browser: the catalog's settings over the extension's storage and the library page's localStorage, the AI category, and the poster calibration; writes run one after another, so two quick changes never overwrite each other.
 import {
-  createSettingsFocus, describeCalibration, type AiProvider, type ILogger, type ReaderPrefs, type SettingsTabPort, type SettingsTabState, type SettingsTabStatus,
+  createSettingsFocus, describeCalibration, type ILogger, type ReaderPrefs, type SettingsTabPort, type SettingsTabState, type SettingsTabStatus,
 } from "@labshelf/core";
-import { bx, createAiCredentialStore, readSettings, updateSettings, type ExtensionSettings } from "../platform";
+import type { ILatexHelper } from "@labshelf/core/helper";
+import { AI_SETTINGS_STORAGE_KEY, bx, readSettings, updateSettings, type ExtensionSettings } from "../platform";
+import { createBrowserAiSettings, type BrowserAiSettings } from "./aiSettingsPort";
 import { loadReaderPrefs, writeReaderPrefs } from "../libraryUi";
 import { createSettingsBindings, type SettingsSnapshot, type SettingsWrites } from "./settingsBindings";
 
-const SECRETS: Readonly<Record<string, AiProvider>> = { "ai.anthropicKey": "anthropic", "ai.openaiKey": "openai" };
 const CALIBRATION_KEY = "labshelf.decks.calibration";
 const RESET_CALIBRATION = "decks.resetCalibration";
 /** The storage.local keys whose change another page makes shows here too. */
-const WATCHED_KEYS = ["labshelf.settings", "labshelf.readerPrefs", "labshelf.aiKeys", CALIBRATION_KEY];
+const WATCHED_KEYS = ["labshelf.settings", "labshelf.readerPrefs", "labshelf.aiKeys", AI_SETTINGS_STORAGE_KEY, CALIBRATION_KEY];
 
 export interface BrowserSettingsPortOptions {
   logger: ILogger;
   /** The panels this page mounts, e.g. `account` in the library page or `accountLink` on the options page. */
   panels: string[];
+  /** The page's LabShelf Helper; the AI features need it, so without it the AI cards say so. */
+  helper?: () => ILatexHelper;
 }
 
 /** The note under the ruler's Reset, from the stored calibration. */
@@ -34,13 +37,11 @@ function createWriteQueue(): <T>(task: () => Promise<T>) => Promise<T> {
   };
 }
 
-async function readState(snapshot: SettingsSnapshot, bindings: ReturnType<typeof createSettingsBindings>, panels: string[]): Promise<SettingsTabState> {
+async function readState(snapshot: SettingsSnapshot, bindings: ReturnType<typeof createSettingsBindings>, panels: string[], ai: BrowserAiSettings): Promise<SettingsTabState> {
   const values: SettingsTabState["values"] = {};
   for (const [id, binding] of Object.entries(bindings)) values[id] = binding.read(snapshot);
-  const credentials = createAiCredentialStore();
-  for (const [id, provider] of Object.entries(SECRETS)) values[id] = { value: "", isDefault: true, isSet: (await credentials.get(provider)) !== undefined };
   const calibration = ((await bx.storage.local.get(CALIBRATION_KEY)) as Record<string, unknown>)[CALIBRATION_KEY];
-  return { values, actions: [RESET_CALIBRATION], panels, notes: { [RESET_CALIBRATION]: calibrationNote(calibration) } };
+  return { values, actions: [RESET_CALIBRATION], panels, notes: { [RESET_CALIBRATION]: calibrationNote(calibration) }, ai: await ai.snapshot() };
 }
 
 export interface BrowserSettingsPort extends SettingsTabPort {
@@ -57,10 +58,11 @@ export function createBrowserSettingsPort(options: BrowserSettingsPortOptions): 
   const enqueue = createWriteQueue();
   const snapshot = async (): Promise<SettingsSnapshot> => ({ settings: await readSettings(), reader: await loadReaderPrefs() });
   let reads = 0;
+  const ai = createBrowserAiSettings({ logger: options.logger, ...(options.helper ? { helper: options.helper } : {}), changed: () => { void notify(); } });
   const notify = async (): Promise<void> => {
     // Reads overlap; only the latest one is shown, so an older read finishing late never puts back a value just changed.
     const read = ++reads;
-    const state = await readState(await snapshot(), bindings, options.panels);
+    const state = await readState(await snapshot(), bindings, options.panels, ai);
     if (read !== reads) return;
     const current = focus.current();
     for (const listener of [...listeners]) listener(current ? { ...state, focus: current } : state);
@@ -86,12 +88,9 @@ export function createBrowserSettingsPort(options: BrowserSettingsPortOptions): 
       await binding.write(value, writes, await snapshot());
       await options.logger.log("INFO", "options", "setting saved", { id });
     }),
-    setSecret: (id, value) => run(`save ${id}`, async () => {
-      const provider = SECRETS[id];
-      if (!provider) return;
-      const credentials = createAiCredentialStore();
-      if (value === undefined) await credentials.delete(provider); else await credentials.set(provider, value);
-    }),
+    // The catalog has no secret field left: the AI keys come in with saveConnection.
+    setSecret: async () => undefined,
+    ai: (op) => run(`ai ${op.op}`, () => ai.run(op)),
     runAction: (id) => run(id, async () => { if (id === RESET_CALIBRATION) await bx.storage.local.remove(CALIBRATION_KEY); }),
     browse: async () => undefined,
     saveSettings: async (patch) => { await enqueue(() => updateSettings(patch)); void notify(); },

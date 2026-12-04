@@ -1,11 +1,12 @@
 // The LaTeX helper client of a page: ILatexHelper and its session over a native port and a socket transport the app opens.
 import { formatError } from "../errors/index.js";
 import type { ILogger } from "../ports/index.js";
+import type { AiKeyRecords } from "../ai/aiSettings.js";
 import { MAX_OCR_PNG_BYTES, MAX_PRINT_HTML_BYTES, PROTOCOL_VERSION, type TemplatePublishEvent, type TemplatePublishRequest, type ToPageMessage } from "./helperMessages.js";
 import type { CellLanguage, CellResult } from "../qmd/compute/index.js";
 import type { MathResult, VariablesResult } from "../qmd/compute/index.js";
 import {
-  helperCanLinkOutputs, helperCanOcr, helperCanPrintPdf,
+  helperCanKeepAiKeyRecords, helperCanLinkOutputs, helperCanOcr, helperCanPrintPdf,
   type HelperSourcePick, type HelperSourceRunRequest, type HelperSourceRunResult, type HelperMathRequest, type HelperCellRequest, type HelperCompileRequest, type HelperChange, type HelperOcrResult, type HelperPrintRequest, type HelperPrintResult, type HelperState, type ILatexHelper, type OnHelperProgress,
 } from "./helperPaths.js";
 import {
@@ -95,6 +96,11 @@ export class NativeHelperSession {
     }
     return this.session.socket;
   }
+}
+
+/** The records an aiKeyRecords reply carries, without its envelope. */
+function keyRecordsOf({ records, hidden }: Extract<ToPageMessage, { type: "aiKeyRecords" }>): AiKeyRecords {
+  return { records, ...(hidden ? { hidden } : {}) };
 }
 
 function compileBody({ projectId, main, mode, engine, editedFile, editedLine, haltOnError }: HelperCompileRequest): RequestBody {
@@ -315,6 +321,24 @@ class NativeLatexHelper implements ILatexHelper {
         signal.removeEventListener("abort", onAbort);
       }
     });
+  }
+
+  /** The ready socket of a helper that keeps the AI key records; throws a sentence the settings show otherwise. */
+  private async aiKeyRecordsSocket() {
+    const socket = await this.session.readySocket();
+    if (!helperCanKeepAiKeyRecords(this.session.status)) { throw new Error("Update LabShelf Helper to see the keys added in other apps."); }
+    return socket;
+  }
+
+  aiKeyRecordsRead(): Promise<AiKeyRecords> {
+    return this.logged("aiKeyRecordsRead", {}, async () => (await this.aiKeyRecordsSocket()).request<AiKeyRecords>({ type: "aiKeyRecordsRead" }, (m) =>
+      m.type === "aiKeyRecords" ? { done: keyRecordsOf(m) } : undefined));
+  }
+
+  aiKeyRecordsWrite(records: AiKeyRecords): Promise<AiKeyRecords> {
+    return this.logged("aiKeyRecordsWrite", { records: records.records.length }, async () => (await this.aiKeyRecordsSocket()).request<AiKeyRecords>(
+      { type: "aiKeyRecordsWrite", records: records.records, ...(records.hidden ? { hidden: records.hidden } : {}) },
+      (m) => (m.type === "aiKeyRecords" ? { done: keyRecordsOf(m) } : undefined)));
   }
 
   /** The ready socket of a helper that answers the source messages; throws a sentence the editor shows otherwise. */
