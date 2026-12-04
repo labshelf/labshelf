@@ -47,3 +47,14 @@ describe("figureEditButton", () => {
     expect(document.querySelector(".ls-figure-edit")).toBeNull();
   });
 });
+
+describe("the preamble of a charted table", () => {
+  it("loads pgfplots with its compat level once", () => {
+    const doc = `\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n${TABLE}\n\\end{document}\n`;
+    const view = new EditorView({ parent: document.body, state: EditorState.create({ doc }) });
+    chartTableAt(view, doc.indexOf("0 & 1"));
+    const text = view.state.doc.toString();
+    view.destroy();
+    expect(text.startsWith("\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.18}\n\\begin{document}")).toBe(true);
+  });
+});

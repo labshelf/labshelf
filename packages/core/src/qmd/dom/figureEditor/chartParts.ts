@@ -1,7 +1,7 @@
 // The parts a plot or data figure stores besides its model: the PNG Plotly draws into a detached element at a fixed size on a
 // white page (read back through Plotly.toImage, then purged), the pgfplots picture of a one-panel figure, and a large table
 // written to assets/<id>.csv before the block (plan charts, D4/D5), so a block never points at a file that was not written.
-import { EXPORT_THEME, figureKindLabel, figurePlotly, formatChartPgf, panelCharts, placeTable, type ChartFigure, type ChartTable, type FigureModel, type FigurePng } from "../../chart/index.js";
+import { chartPgf, EXPORT_THEME, figureKindLabel, figurePlotly, panelCharts, placeTable, type ChartFigure, type ChartTable, type FigureModel, type FigurePng } from "../../chart/index.js";
 import type { EditorPlotly, EditorPlotlyLoader } from "./editorPlotly.js";
 import type { FigureEditorFiles } from "./index.js";
 
@@ -44,10 +44,17 @@ async function takePng(loadPlotly: EditorPlotlyLoader, model: FigureModel, table
   }
 }
 
-/** The pgfplots picture of a figure with one chart to draw (a one-panel plot or a data figure), when pgfplots can draw it. */
-export function figurePgf(model: FigureModel, table: ChartTable | null): string | null {
+/** The pgfplots picture of a figure with one chart to draw (a one-panel plot or a data figure), or the reason pgfplots cannot draw it. */
+function figureChartPgf(model: FigureModel, table: ChartTable | null): { text: string } | { reason: string } {
   const charts = panelCharts(model);
-  return charts.length === 1 ? formatChartPgf(charts[0]!, table) : null;
+  if (charts.length > 1) return { reason: "a figure of several panels has no single pgfplots picture; overlay the functions on one panel, or make one figure per panel" };
+  return charts.length === 1 ? chartPgf(charts[0]!, table) : { reason: "the figure has nothing to draw" };
+}
+
+/** The Code view of a plot or data figure: its pgfplots picture, or a comment with the reason it has none and the model. */
+export function figureCode(model: FigureModel, table: ChartTable | null): string {
+  const pgf = figureChartPgf(model, table);
+  return "text" in pgf ? pgf.text : `% No pgfplots picture: ${pgf.reason}. The figure is stored as an image.\n${JSON.stringify(model, null, 2)}`;
 }
 
 /** The model to write with `table` placed; a large table is written to its CSV first, and stays inline without `files` or when it follows a document table. A failed write gives its message and no model. */
@@ -67,7 +74,8 @@ export async function commitChart(model: FigureModel, table: ChartTable, files: 
   return { model: stored, error: null };
 }
 
-/** The PNG and pgfplots picture of a plot or data figure drawn from `table`. */
-export async function chartFigureParts(loadPlotly: EditorPlotlyLoader, model: FigureModel, table: ChartTable | null): Promise<{ png: FigurePng | null; picture: string | null; svg: null }> {
-  return { png: await takePng(loadPlotly, model, table), picture: figurePgf(model, table), svg: null };
+/** The PNG and pgfplots picture of a plot or data figure drawn from `table`, with the reason when there is no picture. */
+export async function chartFigureParts(loadPlotly: EditorPlotlyLoader, model: FigureModel, table: ChartTable | null): Promise<{ png: FigurePng | null; picture: string | null; svg: null; issue?: string }> {
+  const pgf = figureChartPgf(model, table);
+  return { png: await takePng(loadPlotly, model, table), svg: null, ...("text" in pgf ? { picture: pgf.text } : { picture: null, issue: pgf.reason }) };
 }

@@ -2,7 +2,7 @@
 // CONTRACT: documents/contracts/library-format.md#linked-outputs
 import * as vscode from "vscode";
 
-import { formatError, isOutputSourceName, listOutputValueKeys, loadsBooktabs, type OutputCreateInput, type OutputKind } from "@labshelf/core";
+import { formatError, isOutputSourceName, LATEX_PACKAGES, listOutputValueKeys, packageEdit, type OutputCreateInput, type OutputKind } from "@labshelf/core";
 import { insertBlock, readManuscriptLanguage } from "../citations/linkMarks.js";
 import type { ActiveSource } from "../activeSource.js";
 import type { WritingProjects } from "../projects/index.js";
@@ -143,9 +143,18 @@ async function linkOutputNative(deps: NativeOutputDeps, editor: vscode.TextEdito
   const { link, insert } = await opened.links.create({ source, path, ...options, manuscriptPath: opened.manuscriptPath });
   if (insert.block) { await insertBlock(editor, insert.text); } else { await editor.edit((builder) => builder.replace(editor.selection, insert.text)); }
   await deps.logger.log("INFO", MODULE, "output linked", { project: opened.project.settings.id, kind: link.kind });
-  if (link.kind === "table" && opened.project.settings.format === "latex" && !loadsBooktabs(editor.document.getText())) {
-    void vscode.window.showInformationMessage("Add \\usepackage{booktabs} to the preamble.");
-  }
+  if (opened.project.settings.format === "latex") { await ensureNativePackages(editor, link.kind, insert.text); }
+}
+
+/** Loads booktabs for a linked table and graphicx for a linked figure in the editor's preamble, or names them when the file has none. */
+async function ensureNativePackages(editor: vscode.TextEditor, kind: OutputKind, inserted: string): Promise<void> {
+  const needed = [...(kind === "table" ? [LATEX_PACKAGES.booktabs] : []), ...(inserted.includes("\\includegraphics") ? [LATEX_PACKAGES.graphicx] : [])];
+  const edit = packageEdit(editor.document.getText(), needed);
+  if (edit === null) { return; }
+  const list = (names: readonly string[]): string => names.map((name) => `\\usepackage{${name}}`).join(", ");
+  if ("missing" in edit) { void vscode.window.showInformationMessage(`The output needs ${list(edit.missing)} in the main file's preamble.`); return; }
+  await editor.edit((builder) => builder.insert(editor.document.positionAt(edit.at), edit.insert));
+  void vscode.window.showInformationMessage(`Added ${list(edit.added)} to the preamble.`);
 }
 
 async function linkOutput(deps: OutputCommandDeps): Promise<void> {

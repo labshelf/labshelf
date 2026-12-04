@@ -15,4 +15,4 @@ export {
   createOutputLinks,
   type OutputCreateInput, type OutputLinks, type OutputLinksDeps, type OutputPreview, type OutputProjectFiles, type OutputRunResult, type OutputSourcePort, type ResolvedOutputReference,
 } from "./service.js";
-export { buildOutputInsert, loadsBooktabs, scanOutputReferences, type OutputInsert, type OutputReference } from "./outputReferences.js";
+export { buildOutputInsert, scanOutputReferences, type OutputInsert, type OutputReference } from "./outputReferences.js";

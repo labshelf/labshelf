@@ -9,12 +9,13 @@ import { svgDimension } from "../../../qmd/dom/drawingEditor/index.js";
 import { loadCoreMath, loadCorePlotly, loadFigureEditor } from "../../../qmd/dom/index.js";
 import type { FigureEditorResult } from "../../../qmd/dom/figureEditor/index.js";
 import { showToast } from "../../../ui/dom/index.js";
+import { LATEX_PACKAGES } from "../../../latex/index.js";
 import { blockButton } from "./blockButton.js";
+import { ensurePackages } from "./linkMarks.js";
 
 // A drawing keeps its own markers, which files written before plots and data figures already hold.
 const MARKERS = [{ start: "% labshelf-drawing ", end: "% end labshelf-drawing" }, { start: "% labshelf-figure ", end: "% end labshelf-figure" }] as const;
 const [DRAWING, FIGURE] = MARKERS;
-const PACKAGES = { tikz: /\\usepackage(\[[^\]]*\])?\{[^}]*\b(tikz|pgfplots)\b[^}]*\}/, pgfplots: /\\usepackage(\[[^\]]*\])?\{[^}]*\bpgfplots\b[^}]*\}/ } as const;
 
 interface FigureBlock { from: number; to: number; model: FigureModel }
 
@@ -81,19 +82,6 @@ async function formatDrawingBlock(model: DrawingModel): Promise<string> {
   return `${DRAWING.start}${JSON.stringify(model)}\n${formatTikz(model, layoutDrawing(model, measure)).trim()}\n${DRAWING.end}`;
 }
 
-/** Adds \usepackage{<name>} after the preamble's last package when the file has a preamble without it; a file with none relies on its main file. */
-export function ensurePackage(view: EditorView, name: keyof typeof PACKAGES): void {
-  const text = view.state.doc.toString();
-  const documentClass = text.indexOf("\\documentclass");
-  const begin = text.indexOf("\\begin{document}");
-  if (documentClass < 0 || begin < 0 || PACKAGES[name].test(text.slice(0, begin))) return;
-  const preamble = text.slice(0, begin);
-  const lastPackage = preamble.lastIndexOf("\\usepackage");
-  const after = view.state.doc.lineAt(lastPackage >= 0 ? lastPackage : documentClass).to;
-  view.dispatch({ changes: { from: after, insert: `\n\\usepackage{${name}}` } });
-  showToast(`Added \\usepackage{${name}} to the preamble for the figure.`, "info");
-}
-
 /** A plot's or data figure's block: the start marker with the model, the pgfplots picture, the end marker. */
 export const formatFigureLines = (model: FigureModel, picture: string): string => `${FIGURE.start}${JSON.stringify(model)}\n${picture.trim()}\n${FIGURE.end}`;
 
@@ -115,7 +103,7 @@ async function commit(view: EditorView, block: FigureBlock | null, result: Figur
     return;
   }
   if (model.kind !== "drawing" && result.picture === null) {
-    showToast("This figure has no pgfplots form (several panels, or a table over 2000 rows), so it cannot be written to LaTeX.", "error");
+    showToast(`This figure cannot be written to LaTeX: ${result.issue ?? "it has no pgfplots form"}.`, "error");
     return;
   }
   const text = model.kind === "drawing" ? await formatDrawingBlock(model.drawing!) : formatFigureLines(model, result.picture!);
@@ -126,7 +114,7 @@ async function commit(view: EditorView, block: FigureBlock | null, result: Figur
     const blank = line.text.trim() === "";
     view.dispatch({ changes: blank ? { from: line.from, to: line.to, insert: text } : { from: line.to, insert: `\n${text}` } });
   }
-  ensurePackage(view, model.kind === "drawing" ? "tikz" : "pgfplots");
+  ensurePackages(view, [model.kind === "drawing" ? LATEX_PACKAGES.tikz : LATEX_PACKAGES.pgfplots], "figure");
 }
 
 let opening = false;
@@ -145,6 +133,7 @@ export async function editDrawingAtCursor(view: EditorView, language: "latex" | 
     editor.openFigureEditor({
       model: block?.model ?? null,
       place: "Source",
+      latex: true,
       loadPlotly: loadCorePlotly,
       loadMath: loadCoreMath,
       done: (result) => {

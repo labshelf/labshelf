@@ -237,6 +237,15 @@ describe("answerManuscriptInsert with a code listing", () => {
     expect(reply.insert).toMatch(/\n```\n\/\/ labshelf:code end$/);
   });
 
+  it("loads listings, set up, in the preamble of the file it writes the listing into", async () => {
+    const fx = setup([project("a", "latex")], { a: ["main.tex"] }, {}, { "a/main.tex": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\nSee here.\n\\end{document}\n" });
+    const { version } = await read(fx, "a", "main.tex");
+    const offset = "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\nSee".length;
+    const reply = await answerManuscriptInsert(fx.io, code, { kind: "insert", projectId: "a", path: "main.tex", version, offset, quoted: false });
+    expect(reply).toMatchObject({ kind: "inserted", hint: "Added \\usepackage{listings} to the preamble for the listing." });
+    expect(fx.texts["a/main.tex"]).toMatch(/^\\documentclass\{article\}\n\\usepackage\{amsmath\}\n\\usepackage\{listings\}\n\\lstset\{[^\n]*showstringspaces=false[^\n]*\}\n\\begin\{document\}\nSee\n% labshelf:code /);
+  });
+
   it("writes the listing on lines of its own at the raw offset of a CRLF file, without touching the bibliography", async () => {
     const fx = setup([project("a", "latex")], { a: ["main.tex"] }, {}, { "a/main.tex": "\\documentclass{article}\r\nSee here.\r\n" });
     const { version, insert } = await read(fx, "a", "main.tex");

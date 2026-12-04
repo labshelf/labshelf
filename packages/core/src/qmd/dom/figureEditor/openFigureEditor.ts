@@ -1,7 +1,7 @@
 // The figure editor: the workspace shell fullscreen over the note, the mode chooser of a new figure, the mode of the figure's
 // kind (drawing, functions, data), its own Escape order (leave an open field, then ask before discarding changes, then close),
 // the Code view, and the write (Mod-S applies, Insert figure or Done writes and closes) that hands the model and its parts to the note.
-import { askDialog, createWorkspaceShell, mountOverlay, renderElement, renderIcon, type IconName, type WsShell } from "../../../ui/dom/index.js";
+import { askDialog, createWorkspaceShell, mountOverlay, renderElement, renderIcon, showToast, type IconName, type WsShell } from "../../../ui/dom/index.js";
 import { emptyFigure, newFigureId, type FigureKind, type FigureModel } from "../../chart/index.js";
 import type { FigureEditorHost } from "./index.js";
 import type { FigureMode, ModeContext, ModeFactory } from "./modeTypes.js";
@@ -83,6 +83,12 @@ async function commit(s: Session, closeAfter: boolean): Promise<void> {
     const result = await s.mode.parts(model);
     if (s.closed) return;
     if (result === null) { s.shell.setSave("Not saved", "error"); return; }
+    if (s.host.latex === true && result.model.kind !== "drawing" && result.picture === null) {
+      // Nothing is written and the editor stays open, so the work is kept while the user changes what LaTeX cannot draw.
+      showToast(`This figure cannot be written to LaTeX: ${result.issue ?? "it has no pgfplots form"}.`, "error");
+      s.shell.setSave("Not saved", "error");
+      return;
+    }
     s.host.done(result);
     setDirty(s, s.model !== model && s.dirty);
     if (closeAfter) teardown(s);

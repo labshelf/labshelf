@@ -1,6 +1,6 @@
 // The Insert Table dialog: a grid of cells to fill before the table is written, its size set with steppers, a CSV file
 // to read in and spreadsheet cells to paste; resolves with the cells, or null when cancelled.
-import { mountOverlay, renderElement } from "../../ui/dom/index.js";
+import { mountOverlay, renderElement, showToast } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
 import { parseDelimitedTable, type FilledTableSpec } from "../snippets.js";
 
@@ -16,10 +16,15 @@ function resize(grid: Grid, columns: number, rows: number): void {
   grid.cells = Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => grid.cells[r]?.[c] ?? ""));
 }
 
-/** Puts rows of cells into the grid from a cell on, growing it to fit within the limits. */
+/** Puts rows of cells into the grid from a cell on, growing it to fit within the limits, and says so when some do not fit. */
 function fill(grid: Grid, data: string[][], fromRow: number, fromColumn: number): void {
-  const columns = clamp(Math.max(grid.cells[0]?.length ?? 1, fromColumn + Math.max(...data.map((row) => row.length))), MAX_COLUMNS);
-  const rows = clamp(Math.max(grid.cells.length, fromRow + data.length), MAX_ROWS);
+  const wantColumns = fromColumn + Math.max(...data.map((row) => row.length));
+  const wantRows = fromRow + data.length;
+  const columns = clamp(Math.max(grid.cells[0]?.length ?? 1, wantColumns), MAX_COLUMNS);
+  const rows = clamp(Math.max(grid.cells.length, wantRows), MAX_ROWS);
+  if (wantRows > rows || wantColumns > columns) {
+    showToast(`The data has ${wantRows - fromRow} rows and ${wantColumns - fromColumn} columns; a table holds at most ${MAX_ROWS} rows and ${MAX_COLUMNS} columns, so only the first ${rows - fromRow} rows and ${columns - fromColumn} columns were kept. Chart longer data as a figure, or link the CSV as an output.`, "error");
+  }
   resize(grid, columns, rows);
   data.forEach((row, r) => row.forEach((text, c) => {
     if (fromRow + r < rows && fromColumn + c < columns) grid.cells[fromRow + r]![fromColumn + c] = text;

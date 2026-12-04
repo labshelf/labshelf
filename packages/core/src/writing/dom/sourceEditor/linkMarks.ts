@@ -3,6 +3,7 @@
 import { StateEffect, StateField, type Extension, type StateEffectType, type Text } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, type Tooltip } from "@codemirror/view";
 import { formatError, type ILogger, type OriginState } from "../../../index.js";
+import { packageEdit, type LatexPackage } from "../../../latex/index.js";
 import { mountOverlay, renderElement, showToast } from "../../../ui/dom/index.js";
 
 /** A mark over a link comment whose copy is not fresh. */
@@ -142,6 +143,19 @@ export function insertBlock(view: EditorView, block: string): void {
   const text = withLineBreaks(view, `${before ? "\n" : ""}${block}${after ? "\n" : ""}`);
   view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length - (after ? view.state.lineBreak.length : 0) }, scrollIntoView: true, userEvent: "input" });
   view.focus();
+}
+
+/**
+ * Loads the packages an inserted block needs in the file's preamble, with their setup lines, and says so; a file without a
+ * preamble of its own (an \input part) gets a toast naming what its main file has to load.
+ */
+export function ensurePackages(view: EditorView, packages: readonly LatexPackage[], what: string): void {
+  const edit = packageEdit(view.state.doc.toString(), packages);
+  if (edit === null) return;
+  const list = (names: readonly string[]): string => names.map((name) => `\\usepackage{${name}}`).join(", ");
+  if ("missing" in edit) { showToast(`The ${what} needs ${list(edit.missing)} in the main file's preamble.`, "info"); return; }
+  view.dispatch({ changes: { from: edit.at, insert: withLineBreaks(view, edit.insert) }, userEvent: "input" });
+  showToast(`Added ${list(edit.added)} to the preamble for the ${what}.`, "info");
 }
 
 /** Replaces a line/character range with `text` (LF), as one input edit. */

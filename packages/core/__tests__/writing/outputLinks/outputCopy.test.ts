@@ -1,6 +1,6 @@
 // Tests the values a link keeps and their \lsvalue keys, the inserted snippets, references in LaTeX and Typst, remotes and states.
 import {
-  buildOutputInsert, deriveOutputCopy, deriveOutputState, deriveOutputValueKey, describeOutputState, filterOutputValues, listOutputValueKeys, loadsBooktabs,
+  buildOutputInsert, deriveOutputCopy, deriveOutputState, deriveOutputValueKey, describeOutputState, filterOutputValues, listOutputValueKeys,
   normalizeRemote, parseGitRemote, scanOutputReferences, type OutputLink,
 } from "../../../src/writing/outputLinks/index";
 
@@ -35,10 +35,6 @@ describe("buildOutputInsert", () => {
     expect(buildOutputInsert(FIGURE, "typst", "main.typ").text).toBe('#figure(image("outputs/experiments/results/fig3.png", width: 100%), caption: [])');
     expect(buildOutputInsert({ ...TABLE, copy: "outputs/e/t.typ" }, "typst", "ch/one.typ").text).toBe('#include "/outputs/e/t.typ"');
     expect(buildOutputInsert(VALUES, "typst").text).toBe('#json("outputs/experiments/results/metrics.json").test.acc');
-  });
-  it("tells whether the preamble loads booktabs", () => {
-    expect(loadsBooktabs("\\usepackage{amsmath,booktabs}")).toBe(true);
-    expect(loadsBooktabs("% \\usepackage{booktabs}")).toBe(false);
   });
 });
 

@@ -6,11 +6,13 @@
 import { Annotation, EditorState, Transaction, type AnnotationType, type ChangeSpec, type Extension } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 import { ySyncAnnotation } from "y-codemirror.next";
-import { findLatexTables, figureOfTable, formatChartPgf, labelLine, newFigureId, newTableLabel, PGF_CHART_KINDS, readFigureModel, sameTable, TABLE_CHART_LABELS, tableChartKinds, type ChartTable, type FigureModel, type LatexTableSpan, type TableChartKind } from "../../../qmd/chart/index.js";
+import { chartPgf, findLatexTables, figureOfTable, formatChartPgf, labelLine, newFigureId, newTableLabel, PGF_CHART_KINDS, readFigureModel, sameTable, TABLE_CHART_LABELS, tableChartKinds, type ChartTable, type FigureModel, type LatexTableSpan, type TableChartKind } from "../../../qmd/chart/index.js";
 import { CHART_ICONS, mountTableChartButton, type TableChartButton, type TableChartTarget } from "../../../qmd/dom/index.js";
 import { showToast, type MenuEntry } from "../../../ui/dom/index.js";
 import { activeBlock, blockBox, remeasure } from "./blockButton.js";
-import { ensurePackage, formatFigureLines } from "./drawingBlocks.js";
+import { LATEX_PACKAGES } from "../../../latex/index.js";
+import { formatFigureLines } from "./drawingBlocks.js";
+import { ensurePackages } from "./linkMarks.js";
 import { fromDisk } from "./openEditors.js";
 
 const START = "% labshelf-figure ";
@@ -90,13 +92,14 @@ export function chartTableAt(view: EditorView, at: number, kind?: TableChartKind
   const id = newFigureId();
   const label = span.label ?? newTableLabel("latex", id);
   const model = readFigureModel(figureOfTable(span.table, label, id, kind));
-  const drawn = model && picture(model, span.table);
-  if (!model || !drawn) { showToast("pgfplots cannot draw this table (over 2000 rows, or bar names that are not plain ASCII).", "error"); return false; }
+  const pgf = model && chartPgf({ ...model, kind: "data" }, span.table);
+  if (!model || !pgf || !("text" in pgf)) { showToast(`pgfplots cannot draw this table: ${pgf && "reason" in pgf ? pgf.reason : "its model does not read"}.`, "error"); return false; }
+  const drawn = pgf.text;
   const figure = `\n\n${formatFigureLines(model, drawn)}`;
   const line = span.label === null ? labelLine(span, label) : null;
   const changes: ChangeSpec[] = [...(line ? [{ from: line.at, insert: line.text }] : []), { from: span.to, insert: figure }];
   view.dispatch({ changes, selection: { anchor: span.to + (line?.text.length ?? 0) + 2 }, scrollIntoView: true, annotations: followed.of(true) });
-  ensurePackage(view, "pgfplots");
+  ensurePackages(view, [LATEX_PACKAGES.pgfplots], "figure");
   view.focus();
   return true;
 }
