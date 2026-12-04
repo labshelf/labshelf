@@ -89,6 +89,12 @@ async function wholeDocumentReason(request: LatexBuildRequest, base: string): Pr
   return hasFullPdf ? undefined : "no full PDF yet";
 }
 
+/** The project folder before the inherited search path, so a root in a subfolder finds the project's `.bib` by name; bibtex runs in main's folder. */
+function deriveBibInputs(request: LatexBuildRequest): string {
+  // PLATFORM: an empty last entry makes kpathsea add the TeX tree's default path.
+  return [request.projectFolder, request.env?.BIBINPUTS ?? process.env.BIBINPUTS ?? ""].join(path.delimiter);
+}
+
 // A section that shares page layout needs a document preview to preserve its surroundings.
 async function build(request: LatexBuildRequest, places: ProblemPlaces, base: string): Promise<{ result: LatexBuildResult; mode: string }> {
   const reason = request.mode === "preview" ? await wholeDocumentReason(request, base) : undefined;
@@ -108,6 +114,7 @@ async function build(request: LatexBuildRequest, places: ProblemPlaces, base: st
   const { biber, ...partial } = request;
   const command = preview?.command ?? createLatexBuildCommand(request.toolchain, path.basename(request.main), request.outDir, {
     ...partial, ...(unmapped && { force: true }), capturesSectionState: true, capturesPageMarks: true, ...(biber && { biber: { command: biber, root: request.projectFolder } }),
+    bibInputs: deriveBibInputs(request),
   });
   const run = (): Promise<LatexBuildResult> => buildLatexProject(request, places, { job: base, command });
   const built = await (preview ? withIncludeOnlyFile(request.outDir, preview.includeOnlyFile, run) : run());
@@ -129,7 +136,9 @@ export async function runLatexBuild(request: LatexBuildRequest): Promise<LatexBu
     throw error;
   });
   // TRAP: latexmk records a failed step (e.g. biber blocked by macOS) and refuses every later run until a source changes.
-  if (mode !== "full" || result.status === "failed") { await dropDatabase(); }
+  // A bibliography error that still gave a PDF counts too, so a fixed `.bib` reruns bibtex or biber.
+  const failedStep = result.status === "failed" || (result.status === "succeeded" && result.problems.some((problem) => problem.kind === "bibliography"));
+  if (mode !== "full" || failedStep) { await dropDatabase(); }
   const errors = result.status === "cancelled" ? 0 : result.problems.filter((problem) => problem.severity === "error").length;
   await request.logger.log(result.status === "failed" ? "WARN" : "INFO", MODULE, `LaTeX build ${result.status}`, {
     main: mainFile, engine: request.toolchain.engine, mode, outDir: request.outDir, errors, ms: Date.now() - started,

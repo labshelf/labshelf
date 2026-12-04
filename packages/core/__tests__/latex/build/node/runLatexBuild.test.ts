@@ -41,6 +41,32 @@ posixOnly("runLatexBuild", () => {
     expect(await fs.readFile(path.join(request.outDir, "env"), "utf8")).toBe("p p\n");
   });
 
+  it("lets bibtex find .bib files in the project folder", async () => {
+    const request = await setup('echo "$BIBINPUTS" > "$OUT/env"; echo "%PDF" > "$OUT/main.pdf"');
+    await runLatexBuild(request);
+    expect((await fs.readFile(path.join(request.outDir, "env"), "utf8")).split(path.delimiter)[0]).toBe(request.projectFolder);
+  });
+
+  it("publishes the PDF when only bibtex failed, with its error as a warning, and drops latexmk's database", async () => {
+    const request = await setup([
+      'echo "%PDF new" > "$OUT/main.pdf"; echo "(main.tex)" > "$OUT/main.log"; echo db > "$OUT/main.fdb_latexmk"',
+      `cat > "$OUT/main.blg" <<'BLG'`, "I couldn't open database file ../../labshelf.bib", "---line 4 of file main.aux", " : \\bibdata{../../labshelf", "BLG",
+      `echo "  bibtex $OUT/main: Bibtex errors: See file '$OUT/main.blg'"; exit 12`,
+    ].join("\n"));
+    await fs.writeFile(path.join(request.projectFolder, "main.pdf"), "old");
+    const result = await runLatexBuild(request);
+    expect(result).toMatchObject({ status: "succeeded", problems: [{ severity: "warning", kind: "bibliography", message: "BibTeX: I couldn't open database file ../../labshelf.bib (line 4 of main.aux)." }] });
+    expect(await fs.readFile(path.join(request.projectFolder, "main.pdf"), "utf8")).toBe("%PDF new\n");
+    await expect(fs.stat(path.join(request.outDir, "main.fdb_latexmk"))).rejects.toThrow();
+  });
+
+  it("keeps the previous PDF when the engine reported an error, even though latexmk finished one", async () => {
+    const request = await setup(`echo "%PDF broken" > "$OUT/main.pdf"; ${writesLog(["(main.tex", "! Undefined control sequence.", "l.3 \\badmacro"])}`);
+    await fs.writeFile(path.join(request.projectFolder, "main.pdf"), "old");
+    expect(await runLatexBuild(request)).toMatchObject({ status: "failed" });
+    expect(await fs.readFile(path.join(request.projectFolder, "main.pdf"), "utf8")).toBe("old");
+  });
+
   it("keeps the previous PDF on failure and places the error in the \\input file the log names", async () => {
     const request = await setup(writesLog(["(main.tex (chapters/intro.tex", "! Undefined control sequence.", "l.3 Another \\badmacro"]));
     await fs.writeFile(path.join(request.projectFolder, "main.pdf"), "old");
