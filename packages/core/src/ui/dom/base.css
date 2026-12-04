@@ -1,5 +1,6 @@
 /* Styles the primitives (buttons, inputs, badges, overlays) for every LabShelf web surface. Requires tokens.css. */
 @import "./widgets/overlays.css";
+@import "./widgets/consult.css";
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
@@ -55,6 +56,9 @@ svg { display: block; }
 .ls-btn-ghost { background: none; color: var(--ls-desc); }
 .ls-btn-ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
 .ls-btn-danger { color: var(--ls-error); }
+/* A danger primary (Discard, Delete in a confirm) is a filled red button; red text on the blue primary fill does not read. */
+.ls-btn-primary.ls-btn-danger { background: var(--ls-error); color: #ffffff; }
+.ls-btn-primary.ls-btn-danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--ls-error); filter: brightness(1.1); }
 .ls-btn-lg { padding: 6px 14px; font-size: 13px; line-height: 18px; }
 .ls-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 

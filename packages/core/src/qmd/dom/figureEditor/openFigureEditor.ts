@@ -50,7 +50,8 @@ async function leave(s: Session): Promise<void> {
   if (s.asking || s.closed) return;
   s.asking = true;
   try {
-    if (await askDialog("Discard changes to this figure?", "The changes made in the editor are not written to the note.", "Discard", true)) discard(s);
+    const place = (s.host.place ?? "Note").toLowerCase();
+    if (await askDialog("Discard changes to this figure?", `The changes made in the editor are not written to the ${place}.`, "Discard", true)) discard(s);
   } finally {
     s.asking = false;
   }
@@ -128,7 +129,8 @@ function start(s: Session, kind: FigureKind): void {
   s.shell.stage.replaceChildren();
   s.shell.primary.disabled = false;
   s.shell.root.classList.remove("fe-choosing");
-  setDirty(s, true);
+  // An empty figure is no change: the badge waits for the first edit, and leaving it asks nothing.
+  setDirty(s, false);
   showMode(s, model);
 }
 

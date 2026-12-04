@@ -54,31 +54,49 @@ function screen(v: Vec): Vec {
 
 // ---- frame ----
 
-/** The canvas viewBox, in px: the drawing's own viewBox and the selection's handles, widened to whole grid units plus the margin, at least the minimum area. */
-function frame(drawing: Element | null, empty: boolean, handles: readonly Vec[]): { x: number; y: number; w: number; h: number } {
+type ViewBox = { x: number; y: number; w: number; h: number };
+
+/** What the canvas must show, in px: the drawing's own viewBox and the selection's handles; null for an empty drawing. */
+function contentBox(drawing: Element | null, empty: boolean, handles: readonly Vec[]): ViewBox | null {
   const vb = (drawing?.getAttribute("viewBox") ?? "").split(/\s+/).map(Number);
-  let left = 0;
-  let right = 0;
-  let top = 0;
-  let bottom = 0;
+  const xs: number[] = [];
+  const ys: number[] = [];
   if (!empty && vb.length === 4 && vb.every(Number.isFinite)) {
     const [x, y, w, h] = vb as [number, number, number, number];
-    left = x / PX;
-    right = (x + w) / PX;
-    top = -y / PX;
-    bottom = -(y + h) / PX;
+    xs.push(x, x + w);
+    ys.push(y, y + h);
   }
-  for (const h of handles) {
-    left = Math.min(left, h.x);
-    right = Math.max(right, h.x);
-    top = Math.max(top, h.y);
-    bottom = Math.min(bottom, h.y);
-  }
-  left = Math.floor(left) - MARGIN_UNITS;
-  right = Math.max(Math.ceil(right) + MARGIN_UNITS, left + MIN_WIDTH_UNITS);
-  top = Math.ceil(top) + MARGIN_UNITS;
-  bottom = Math.min(Math.floor(bottom) - MARGIN_UNITS, top - MIN_HEIGHT_UNITS);
+  for (const h of handles) { xs.push(h.x * PX); ys.push(-h.y * PX); }
+  if (xs.length === 0) { return null; }
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/** The view fitted to the content (the origin for none): widened to whole grid units plus the margin, at least the minimum area. */
+function fit(content: ViewBox | null): ViewBox {
+  const c = content ?? { x: 0, y: 0, w: 0, h: 0 };
+  const left = Math.floor(c.x / PX) - MARGIN_UNITS;
+  const right = Math.max(Math.ceil((c.x + c.w) / PX) + MARGIN_UNITS, left + MIN_WIDTH_UNITS);
+  const top = Math.ceil(-c.y / PX) + MARGIN_UNITS;
+  const bottom = Math.min(Math.floor(-(c.y + c.h) / PX) - MARGIN_UNITS, top - MIN_HEIGHT_UNITS);
   return { x: left * PX, y: -top * PX, w: (right - left) * PX, h: (top - bottom) * PX };
+}
+
+const contains = (outer: ViewBox, inner: ViewBox): boolean =>
+  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+
+/**
+ * The canvas viewBox, in px. The view of the session stays put while the content fits in it, so a new object does not re-fit
+ * (and re-zoom) the canvas under the pointer; content that leaves it grows the view to take both, it never shrinks.
+ */
+function frame(previous: ViewBox | null, content: ViewBox | null): ViewBox {
+  if (previous === null) { return fit(content); }
+  if (content === null || contains(previous, content)) { return previous; }
+  const next = fit(content);
+  const x = Math.min(previous.x, next.x);
+  const y = Math.min(previous.y, next.y);
+  return { x, y, w: Math.max(previous.x + previous.w, next.x + next.w) - x, h: Math.max(previous.y + previous.h, next.y + next.h) - y };
 }
 
 /** The drawing's SVG as DOM nodes without any `style` attribute (the webview CSP forbids them). */
@@ -202,8 +220,6 @@ function selectionMarks(state: EditorState, measure: (tex: string) => LabelBox):
 
 // ---- the canvas ----
 
-type ViewBox = { x: number; y: number; w: number; h: number };
-
 /** The canvas element and its layers: the grid pattern, the drawing and the overlay. */
 function createLayers(): { el: SVGSVGElement; grid: SVGElement; drawing: SVGElement; overlay: SVGElement } {
   const el = svgEl("svg", { class: "qmd-drawing-canvas", tabindex: "0", role: "application", "aria-label": "Drawing canvas" }) as SVGSVGElement;
@@ -267,8 +283,8 @@ export function createCanvas(): Canvas {
       const model = state.model;
       measureLabel = measure;
       const parsed = parseDrawing(markup);
-      // The view stays put while a drag runs, so the drawing never slides under the pointer; it fits the drawing again on release.
-      const view = state.draft && lastView ? lastView : frame(parsed, model.points.length === 0 && model.items.length === 0, selectionHandles(state).map((h) => h.at));
+      // The view stays put while a drag runs, so the drawing never slides under the pointer; on release it grows if the drawing left it.
+      const view = state.draft && lastView ? lastView : frame(lastView, contentBox(parsed, model.points.length === 0 && model.items.length === 0, selectionHandles(state).map((h) => h.at)));
       lastView = view;
       el.setAttribute("viewBox", `${n(view.x)} ${n(view.y)} ${n(view.w)} ${n(view.h)}`);
       el.setAttribute("width", n(view.w));

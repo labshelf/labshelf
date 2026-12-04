@@ -24,10 +24,12 @@ function numbers(cells: Column): Numbers {
   return cells.map((cell) => (typeof cell === "number" ? cell : null));
 }
 
-/** The fields every trace shares: its name, opacity and legend entry when the model sets them. */
-function common(trace: ChartTrace): Record<string, unknown> {
+/** The fields every trace shares: its name (else its y column's header, as the series list shows it, not Plotly's "trace 0"), opacity and legend entry when the model sets them. */
+function common(trace: ChartTrace, table: ChartTable): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (trace.name !== undefined) out.name = trace.name;
+  const header = trace.y !== undefined ? table.cols[columnIndex(trace.y)]?.name.trim() : undefined;
+  const name = trace.name?.trim() || header;
+  if (name) out.name = name;
   if (trace.opacity !== undefined) out.opacity = trace.opacity;
   if (trace.showlegend !== undefined) out.showlegend = trace.showlegend;
   return out;
@@ -141,7 +143,7 @@ function boxTrace(trace: ChartTrace, table: ChartTable, base: Out, color: string
  */
 export function traceData(trace: ChartTrace, table: ChartTable, palette: readonly string[], index: number): Record<string, unknown>[] {
   const color = trace.color ?? palette[index % palette.length] ?? "#808080";
-  const base = common(trace);
+  const base = common(trace, table);
   switch (trace.type) {
     case "scatter":
       return [scatterTrace(trace, table, base, color)];

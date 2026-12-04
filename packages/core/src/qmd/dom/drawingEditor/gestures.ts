@@ -120,10 +120,12 @@ function finishJoin(state: EditorState, draft: Draft, event: PointerEvent, scale
     if (snap.pointId !== undefined) { endId = snap.pointId; } else if (same({ x: r2(snap.x), y: r2(snap.y) }, draft.start)) { return done; }
   }
   if (endId !== undefined && endId === draft.from) { return done; }
-  const begun = startPoint(state.model, ids, draft, true);
+  // An arrow's new ends are plain points: a dot at its tail and tip would read as part of the arrow.
+  const dot = state.tool !== "arrow";
+  const begun = startPoint(state.model, ids, draft, dot);
   let model = begun.model;
   if (endId === undefined) {
-    const placed = place(model, ids, cur, event, scale, true, draft.start);
+    const placed = place(model, ids, cur, event, scale, dot, draft.start);
     model = placed.model;
     endId = placed.id;
   }
