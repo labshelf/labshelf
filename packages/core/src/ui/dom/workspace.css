@@ -12,7 +12,8 @@
   background: var(--ls-workspace-bg, var(--ls-bg));
 }
 
-.ws button, .ws input, .ws select { font: inherit; color: inherit; }
+/* No specificity, so a button's own colour (the primary's white on blue) wins over the inherited text colour. */
+:where(.ws) :where(button, input, select) { font: inherit; color: inherit; }
 /* Icons only: Plotly, MathJax and the drawing canvas draw SVGs of their own size. */
 .ws :is(.ws-btn, .ws-icon, .ws-segment, .ws-check, .ws-save, .fe-tool, .fe-choice-icon, .ws-section-chevron) > svg { width: 16px; height: 16px; flex-shrink: 0; }
 .ws-spacer { flex: 1; }
