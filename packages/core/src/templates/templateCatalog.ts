@@ -3,7 +3,7 @@
 import type { FetchLike } from "../ports/index.js";
 import type { ProjectFormat } from "../writing/project/index.js";
 import type { TemplateFile } from "./communitySource.js";
-import { formatEngineLabel } from "../latex/index.js";
+import { escapeLatexText, formatEngineLabel } from "../latex/index.js";
 import { isNewerVersion } from "./universeSource.js";
 import type { ProjectTemplate, TemplateEngine, TemplateKind, TemplateManifest } from "./templateManifest/index.js";
 
@@ -20,15 +20,6 @@ export interface TemplateEntry extends TemplateManifest {
   downloads?: number;
 }
 
-const LATEX_SPECIALS: Record<string, string> = {
-  "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", $: "\\$", "&": "\\&", "#": "\\#",
-  "^": "\\textasciicircum{}", _: "\\_", "%": "\\%", "~": "\\textasciitilde{}",
-};
-
-function escapeLatex(text: string): string {
-  return text.replace(/[\\{}$&#^_%~]/g, (char) => LATEX_SPECIALS[char]!);
-}
-
 function escapeTypstString(text: string): string {
   return text.replace(/["\\]/g, (char) => `\\${char}`);
 }
@@ -40,7 +31,7 @@ function latexArticle(title: string): string {
     "\\documentclass{article}",
     "\\usepackage{hyperref}",
     "",
-    `\\title{${escapeLatex(title)}}`,
+    `\\title{${escapeLatexText(title)}}`,
     "\\author{}",
     "\\date{\\today}",
     "",

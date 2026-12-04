@@ -2,7 +2,7 @@
 
 import type { Annotation, PaperRecord } from "../../model/index.js";
 import { deriveCiteKeySlug, STATUS_LABEL } from "../../library/index.js";
-import { scanLatexSource } from "../../latex/index.js";
+import { escapeLatexText, scanLatexSource } from "../../latex/index.js";
 import { scanTypstHeadings } from "../../typst/language/index.js";
 import { findLineOfOffset, deriveLineOffsets } from "../../text/index.js";
 import type { ProjectFormat } from "../project/index.js";
@@ -208,10 +208,6 @@ export function derivePageArgument(format: ProjectFormat, before: string, after:
 
 // --- Citation text ---
 
-const LATEX_SPECIAL = /[\\&%$#_{}~^]/g;
-const LATEX_ESCAPE: Record<string, string> = {
-  "\\": String.raw`\textbackslash{}`, "~": String.raw`\textasciitilde{}`, "^": String.raw`\textasciicircum{}`,
-};
 const TYPST_SPECIAL = /[\\#$@*_<`]/g;
 
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -225,7 +221,7 @@ export function derivePageSupplement(format: ProjectFormat, page: number): strin
 export function deriveQuotationBefore(format: ProjectFormat, text: string): string {
   const quote = oneLine(text);
   if (format === "latex") {
-    return `\`\`${quote.replace(LATEX_SPECIAL, (char) => LATEX_ESCAPE[char] ?? `\\${char}`)}''~`;
+    return `\`\`${escapeLatexText(quote)}''~`;
   }
   return `"${quote.replace(TYPST_SPECIAL, (char) => `\\${char}`)}" `;
 }

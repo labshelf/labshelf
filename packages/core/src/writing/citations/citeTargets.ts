@@ -4,6 +4,7 @@ import type { Annotation } from "../../model/index.js";
 import type { CitationCardNote } from "../../reader/index.js";
 import type { ItemFile, ItemSegment } from "../../qmd/item/itemFile.js";
 import type { ProjectFormat } from "../project/index.js";
+import { escapeLatexText } from "../../latex/index.js";
 import { derivePageSupplement, deriveQuotationBefore } from "./citeKeys.js";
 import { listQuotableHighlights } from "./quotes.js";
 
@@ -136,17 +137,13 @@ export function deriveCitedKeyContext(format: ProjectFormat, before: string, aft
 /** Where the page goes in the text a `page` target writes; the editors turn it into a snippet slot. */
 export const PAGE_SLOT = "\u0000";
 
-const LATEX_TEXT_SPECIAL = /[\\&%$#_{}~^]/g;
-const LATEX_TEXT_ESCAPE: Record<string, string> = {
-  "\\": String.raw`\textbackslash{}`, "~": String.raw`\textasciitilde{}`, "^": String.raw`\textasciicircum{}`,
-};
 const TYPST_TEXT_SPECIAL = /[\\#$@*_<`[\]]/g;
 
 /** A note is the user's own words, so its text goes before the citation as plain prose, not as a quotation. */
 function proseBefore(format: ProjectFormat, text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return format === "latex"
-    ? `${flat.replace(LATEX_TEXT_SPECIAL, (char) => LATEX_TEXT_ESCAPE[char] ?? `\\${char}`)}~`
+    ? `${escapeLatexText(flat)}~`
     : `${flat.replace(TYPST_TEXT_SPECIAL, (char) => `\\${char}`)} `;
 }
 
