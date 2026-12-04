@@ -41,6 +41,9 @@
   --ls-button-bg: #0078d4;
   --ls-button-fg: #ffffff;
   --ls-button-hover: #026ec1;
+  --ls-button-danger-bg: #c93c37;
+  --ls-button-danger-fg: #ffffff;
+  --ls-button-danger-hover: #b62324;
   --ls-button-soft-fg: #66b1f3;
   --ls-button-soft-bg: color-mix(in srgb, var(--ls-focus) 16%, transparent);
   --ls-button-soft-hover: color-mix(in srgb, var(--ls-focus) 24%, transparent);
@@ -191,6 +194,9 @@
   --ls-button-bg: #005fb8;
   --ls-button-fg: #ffffff;
   --ls-button-hover: #0258a8;
+  --ls-button-danger-bg: #a1260d;
+  --ls-button-danger-fg: #ffffff;
+  --ls-button-danger-hover: #8a200b;
   --ls-button-soft-fg: #0c589f;
   --ls-button2-bg: #e5e5e5;
   --ls-button2-fg: #3b3b3b;
