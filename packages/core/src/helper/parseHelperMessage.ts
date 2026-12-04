@@ -111,6 +111,7 @@ const TO_HELPER_READERS: ToHelperReaders = {
     language: readChoice(body, "language", CELL_LANGUAGES), noteKey: readNoteKey(body, "noteKey"),
     ...readOptionalField(body, "params", readRunParams),
     ...readOptionalField(body, "preview", readBoolean),
+    ...readOptionalField(body, "options", readCellCode),
   }),
   cancelCell: (body, envelope) => ({ ...envelope, type: "cancelCell", requestId: readText(body, "requestId") }),
   restartCell: (body, envelope) => ({ ...envelope, type: "restartCell", noteKey: readNoteKey(body, "noteKey"), language: readChoice(body, "language", CELL_LANGUAGES) }),

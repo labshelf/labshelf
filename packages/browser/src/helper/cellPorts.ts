@@ -31,7 +31,7 @@ export interface BrowserCellPorts {
 /** The browser's ICellRunner: runs a code cell through LabShelf Helper; aborting the signal makes the helper client post cancelCell. */
 export function createHelperCellRunner(helper: ILatexHelper): ICellRunner {
   return {
-    run: (request, opts) => helper.runCell({ code: request.code, cwd: opts.cwd, timeoutMs: opts.timeoutMs, language: request.language, noteKey: request.noteKey, ...(request.params !== undefined && { params: request.params }), ...(request.preview === true && { preview: true }) }, opts.signal),
+    run: (request, opts) => helper.runCell({ code: request.code, cwd: opts.cwd, timeoutMs: opts.timeoutMs, language: request.language, noteKey: request.noteKey, ...(request.params !== undefined && { params: request.params }), ...(request.preview === true && { preview: true }), ...(request.options !== undefined && { options: request.options }) }, opts.signal),
     restart: (noteKey, language) => helper.restartCell(noteKey, language),
     runMath: (request, signal) => helper.evalMath({ noteKey: request.noteKey, cwd: TEMP_SCOPE, op: request.op, tex: request.tex }, signal ?? new AbortController().signal),
     variables: (noteKey, language) => helper.listVariables(noteKey, language),

@@ -21,4 +21,9 @@ describe("webview theme", () => {
     expect(host).toBeGreaterThanOrEqual(0);
     expect(follow).toBeGreaterThan(host);
   });
+
+  // G22 A2: showToast is core UI any webview can reach; without this CSS a toast is unstyled text.
+  it.each(bundleEntries())("%s imports the toast styles", (entry) => {
+    expect(readFileSync(join(PKG, entry), "utf8")).toContain('import "@labshelf/core/styles/toast.css";');
+  });
 });

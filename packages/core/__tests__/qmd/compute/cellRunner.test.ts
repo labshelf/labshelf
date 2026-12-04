@@ -247,6 +247,44 @@ describe("1.2 cell runs post the run info", () => {
   });
 });
 
+describe("G21 F17 a run sends the cell's `#|` option lines beside its code", () => {
+  const r = toCellLanguage("r")!;
+  const sent = async (body: string, label: string, code: string): Promise<unknown[]> => {
+    const requests: unknown[] = [];
+    const host = target(body).host;
+    await createCellRuns().run(async (req) => { requests.push(req); return result(r); }, { ...request(r, label), code } as unknown as RunRequest, host);
+    return requests;
+  };
+
+  it("passes the code unchanged and the option lines as `options`, so a parse error keeps the code's line numbers", async () => {
+    const body = "```{r}\n#| label: a\n#| fig-width: 3\n#| fig-height: 2\nb <- (2 +\n```\n";
+    expect(await sent(body, "a", "b <- (2 +\n")).toEqual([expect.objectContaining({ code: "b <- (2 +\n", options: "#| label: a\n#| fig-width: 3\n#| fig-height: 2\n" })]);
+  });
+
+  it("finds the options of an unlabeled cell by its position", async () => {
+    const body = "```{r}\n1\n```\n\n```{r}\n#| fig-height: 2\nplot(1:3)\n```\n";
+    expect(await sent(body, "cell-2", "plot(1:3)\n")).toEqual([expect.objectContaining({ options: "#| fig-height: 2\n" })]);
+  });
+
+  it("sends no options for a cell without option lines", async () => {
+    const [req] = await sent("```{r}\nplot(1:3)\n```\n", "cell-1", "plot(1:3)\n");
+    expect(req).not.toHaveProperty("options");
+  });
+});
+
+describe("G22 A2 a run that fails to start shows its error as the cell's output", () => {
+  it("writes the port's error into the cell's output block and posts error", async () => {
+    const python = toCellLanguage("python")!;
+    const t = target(cell("python"));
+    const message = "labshelf.cells.pythonPath is set to /nope, which is not a file. Correct it or clear it in Settings.";
+    await createCellRuns().run(async () => { throw new Error(message); }, request(python), t.host);
+    expect(t.states.at(-1)).toBe("error");
+    const [output] = findOutputs(t.body());
+    expect(output).toMatchObject({ cell: "c" });
+    expect(t.body()).toContain(message);
+  });
+});
+
 describe("G20 cellTimeoutMs", () => {
   it("reads the timeout setting in seconds, 300 s when unset or unreadable", () => {
     expect(cellTimeoutMs(undefined)).toBe(300_000);

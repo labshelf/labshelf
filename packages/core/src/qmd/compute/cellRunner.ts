@@ -1,7 +1,8 @@
 // The runtime-neutral port that runs one code cell and reports its result, which each app implements, and the run flow core hosts share.
 import type { TexRewrite } from "../item/index.js";
+import { formatError } from "../../errors/index.js";
 import type { CellLanguage } from "./cellLanguage.js";
-import { writeCellOutput } from "./writeCellOutput.js";
+import { readCellOptions, writeCellOutput } from "./writeCellOutput.js";
 
 export type CellStatus = "ok" | "error" | "timeout" | "cancelled" | "missing";
 
@@ -17,8 +18,11 @@ export type CellOutputPart = { kind: "stream"; name: "stdout" | "stderr"; text: 
  */
 export interface CellResult { status: CellStatus; language: CellLanguage; latex?: string; text?: string; error?: string; durationMs: number; restarted?: boolean; controls?: CellControl[]; plot?: string; outputs?: readonly CellOutputPart[]; readonly warnings?: readonly string[] }
 
-/** One cell to run: its code, its language, and the key of the note whose session runs it; `params` are the cell's param values and `preview` marks a run whose result is not stored. */
-export interface CellRequest { code: string; language: CellLanguage; noteKey: string; params?: Record<string, number | string | boolean>; preview?: boolean }
+/**
+ * One cell to run: its code, its language, and the key of the note whose session runs it; `params` are the cell's param values and `preview` marks a run whose result is not stored.
+ * `options` are the cell's `#|` option lines, sent beside the code so the code keeps its line numbers (the R driver reads `fig-width` and `fig-height` from them).
+ */
+export interface CellRequest { code: string; language: CellLanguage; noteKey: string; params?: Record<string, number | string | boolean>; preview?: boolean; options?: string }
 
 /** One variable of a live session: its name, its type (cut to 40 characters) and a short summary of its value (cut to 80). */
 export interface CellVariable { name: string; type: string; summary: string }
@@ -101,15 +105,19 @@ export function createCellRuns(): CellRuns {
       const controller = new AbortController();
       active.set(requestId, controller);
       try {
-        if (await target.read() === undefined) { throw new Error("The item to run a cell of is gone."); }
+        const body = await target.read();
+        if (body === undefined) { throw new Error("The item to run a cell of is gone."); }
         if (controller.signal.aborted) { target.post("cancelled"); return; }
         target.post("running");
-        const result = await port({ code, language, noteKey, ...(params !== undefined ? { params } : {}), ...(preview ? { preview } : {}) }, controller.signal);
+        const options = readCellOptions(body, label);
+        let started = true;
+        const result = await port({ code, language, noteKey, ...(params !== undefined ? { params } : {}), ...(preview ? { preview } : {}), ...(options ? { options } : {}) }, controller.signal)
+          .catch((error: unknown) => { started = false; return failedRun(target, language, error); });
         const state = controller.signal.aborted ? "cancelled" : toCellRunState(result.status);
         if (preview) { target.preview?.(result); }
         else if (state !== "cancelled" && state !== "missing") { await storeResult(target, label, result, params); }
         const warnings = result.warnings;
-        const info: CellRunInfo | undefined = preview || state === "cancelled" || state === "missing" ? undefined
+        const info: CellRunInfo | undefined = preview || !started || state === "cancelled" || state === "missing" ? undefined
           : { durationMs: result.durationMs, ...(warnings && warnings.length > 0 ? { warnings } : {}), ...(result.restarted ? { restarted: true } : {}) };
         if (info) { target.post(state, info); } else { target.post(state); }
       } catch (error) {
@@ -121,6 +129,12 @@ export function createCellRuns(): CellRuns {
     },
     cancel(requestId) { active.get(requestId)?.abort(); },
   };
+}
+
+/** A port that rejects (the runner could not start, a bad interpreter setting) is logged and answers an error result, so the cell shows why as its output; its end state carries no run info. */
+function failedRun(target: CellRunTarget, language: CellLanguage, error: unknown): CellResult {
+  target.fail(error);
+  return { status: "error", language, error: formatError(error), durationMs: 0 };
 }
 
 /** How often the output is placed again on a body that changed while it was being placed, before the last placement is written anyway. */

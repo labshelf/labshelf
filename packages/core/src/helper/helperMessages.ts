@@ -78,7 +78,7 @@ export type ToHelperMessage =
   | Envelope<"installTex"> & { kind: TexInstallKind }
   | Envelope<"installAllPackages">
   | Envelope<"installPython">
-  | Envelope<"runCell"> & { code: string; cwd: string; timeoutMs: number; language: CellLanguage; noteKey: string; params?: Record<string, CellParamValue>; preview?: boolean }
+  | Envelope<"runCell"> & { code: string; cwd: string; timeoutMs: number; language: CellLanguage; noteKey: string; params?: Record<string, CellParamValue>; preview?: boolean; options?: string }
   | Envelope<"cancelCell"> & { requestId: string }
   | Envelope<"restartCell"> & { noteKey: string; language: CellLanguage }
   | Envelope<"evalMath"> & { noteKey: string; cwd: string; op: MathOp; tex: string }

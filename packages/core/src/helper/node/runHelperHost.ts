@@ -108,7 +108,7 @@ function createRunCell(options: CellHandlersOptions, running: Map<string, AbortC
     const controller = new AbortController();
     running.set(id, controller);
     try {
-      const result = await runner.run({ code: message.code, language: message.language, noteKey: message.noteKey, ...(message.params !== undefined && { params: message.params }), ...(message.preview === true && { preview: true }) }, { cwd, signal: controller.signal, timeoutMs: message.timeoutMs });
+      const result = await runner.run({ code: message.code, language: message.language, noteKey: message.noteKey, ...(message.params !== undefined && { params: message.params }), ...(message.preview === true && { preview: true }), ...(message.options !== undefined && { options: message.options }) }, { cwd, signal: controller.signal, timeoutMs: message.timeoutMs });
       const { status, language, restarted, latex, text, error, controls, plot, outputs, warnings, durationMs } = result;
       send({
         v: PROTOCOL_VERSION, id, type: "cellResult", status, language, ...(restarted !== undefined && { restarted }),

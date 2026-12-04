@@ -83,6 +83,12 @@ describe("3.1a runCell and restartCell guards", () => {
     expect(parseHelperMessage(JSON.parse(JSON.stringify(raw)), "toHelper")).toEqual({ ok: true, message: raw as unknown as ToHelperMessage });
   }));
 
+  it("G21 F17 keeps a runCell's `#|` option lines and rejects options that are not text", () => protocol8(() => {
+    const raw = runRaw({ language: "r", options: "#| fig-height: 2\n" });
+    expect(parseHelperMessage(JSON.parse(JSON.stringify(raw)), "toHelper")).toEqual({ ok: true, message: raw as unknown as ToHelperMessage });
+    expect(parseHelperMessage(runRaw({ options: 3 }), "toHelper").ok).toBe(false);
+  }));
+
   it("3.1a rejects a runCell with an unknown language", () => protocol8(() => {
     expect(rejection(runRaw({ language: "julia" }))).toBe("invalid-field");
   }));
