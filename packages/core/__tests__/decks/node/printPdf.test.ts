@@ -12,7 +12,6 @@ const HTML = "<!doctype html><html><head><style>@page { size: 1280px 720px; marg
 const PDF = Buffer.from("%PDF-1.7\nfake deck pdf bytes\n%%EOF\n");
 const NOT_FOUND = "No Chromium was found, so the deck opened for printing. Install Chrome or Chromium to save the PDF automatically.";
 const PRINT_FAILED_START = "Chromium could not print the deck, so the deck opened for printing.";
-const SECOND_SENTENCE = "Install Chrome or Chromium to save the PDF automatically.";
 
 interface RunCall { executable: string; args: string[]; cwd: string; options: CancellableOptions | undefined; htmlAtRun: string | undefined }
 
@@ -94,24 +93,37 @@ describe("printDeckPdf", () => {
     expect(existsSync(firstCall(calls).cwd)).toBe(false);
   });
 
-  it("4.1b rejects with the output tail on a non-zero exit and removes its temp folder", async () => {
-    const { run, calls } = fakeRun({ code: 1, output: "[ERROR] could not open display" });
+  it("4.1b rejects with the exit code and output tail when a non-zero exit wrote no PDF, and removes its temp folder", async () => {
+    const { run, calls } = fakeRun({ code: 1, output: "[ERROR] could not open display" }, null);
     await expect(printDeckPdf(HTML, { chromium: "/fake/chrome", run }))
-      .rejects.toThrow("Chromium could not print the deck: [ERROR] could not open display");
+      .rejects.toThrow("Chromium could not print the deck (exit code 1): [ERROR] could not open display");
     expect(existsSync(firstCall(calls).cwd)).toBe(false);
+  });
+
+  it("G31 keeps the PDF Chromium wrote although it exited non-zero, and logs the code", async () => {
+    const { run } = fakeRun({ code: 2, output: "[FATAL] Teardown watchdog expired" });
+    const logger = makeLogger();
+    const bytes = await printDeckPdf(HTML, { chromium: "/fake/chrome", run, logger });
+    expect(Buffer.from(bytes).equals(PDF)).toBe(true);
+    expect(logger.log).toHaveBeenCalledWith("WARN", expect.any(String), expect.stringContaining("non-zero"), expect.objectContaining({ code: 2 }));
+  });
+
+  it("G31 rejects a written file that is not a PDF", async () => {
+    const { run } = fakeRun({ code: 0, output: "" }, Buffer.from("<html>error page</html>"));
+    await expect(printDeckPdf(HTML, { chromium: "/fake/chrome", run })).rejects.toThrow("Chromium could not print the deck");
   });
 
   it("4.1b rejects when the run succeeds but writes no PDF, and removes its temp folder", async () => {
     const { run, calls } = fakeRun({ code: 0, output: "printed nothing" }, null);
     await expect(printDeckPdf(HTML, { chromium: "/fake/chrome", run }))
-      .rejects.toThrow("Chromium could not print the deck: printed nothing");
+      .rejects.toThrow("Chromium could not print the deck (exit code 0): printed nothing");
     expect(existsSync(firstCall(calls).cwd)).toBe(false);
   });
 
   it("4.1b rejects when the PDF is empty, and removes its temp folder", async () => {
     const { run, calls } = fakeRun({ code: 0, output: "empty page" }, Buffer.alloc(0));
     await expect(printDeckPdf(HTML, { chromium: "/fake/chrome", run }))
-      .rejects.toThrow("Chromium could not print the deck: empty page");
+      .rejects.toThrow("Chromium could not print the deck (exit code 0): empty page");
     expect(existsSync(firstCall(calls).cwd)).toBe(false);
   });
 
@@ -155,8 +167,8 @@ describe("exportDeckPdf", () => {
     expect(await fs.readFile(htmlPath, "utf8")).toBe(HTML);
   });
 
-  it("4.1c falls back with the print-failed message when printing rejects, and logs at warn", async () => {
-    const { run } = fakeRun({ code: 1, output: "crashed" });
+  it("4.1c falls back with the print-failed message naming the failure when printing rejects, and logs at warn", async () => {
+    const { run } = fakeRun({ code: 1, output: "crashed" }, null);
     const logger = makeLogger();
     const out = path.join(root, "talk.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => ({ path: "/fake/chrome", source: "system" }), run, logger });
@@ -165,9 +177,26 @@ describe("exportDeckPdf", () => {
     if (result.kind !== "fallback") { return; }
     expect(result.htmlPath).toBe(htmlPath);
     expect(result.message.startsWith(PRINT_FAILED_START)).toBe(true);
-    expect(result.message.endsWith(SECOND_SENTENCE)).toBe(true);
+    expect(result.message).toBe(`${PRINT_FAILED_START} Chromium exited with code 1: crashed.`);
+    expect(result.message).not.toContain("Install Chrome");
     expect(await fs.readFile(htmlPath, "utf8")).toBe(HTML);
     expect(logger.log.mock.calls.some((call) => call[0] === "WARN")).toBe(true);
+  });
+
+  it("G31 writes the PDF at out when Chromium exits with code 2 after writing it", async () => {
+    const { run } = fakeRun({ code: 2, output: "[FATAL] Teardown watchdog expired" });
+    const out = path.join(root, "talk.pdf");
+    const result = await exportDeckPdf(HTML, { out, find: async () => ({ path: "/fake/chrome", source: "system" }), run, logger: makeLogger() });
+    expect(result).toEqual({ kind: "pdf", path: out });
+    expect(existsSync(path.join(root, "talk.html"))).toBe(false);
+  });
+
+  it("G31 a fallback says the bleed and crop marks, or the handout layout, are not in the printed copy", async () => {
+    const out = path.join(root, "poster.pdf");
+    const marked = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger(), marks: { bleedMm: 3, cropMarks: true } });
+    expect(marked.kind === "fallback" && marked.message).toBe(`${NOT_FOUND} The printed copy has no bleed or crop marks.`);
+    const laid = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger(), talk: { layout: { kind: "notes" }, notes: { notes: [] } } });
+    expect(laid.kind === "fallback" && laid.message).toContain("not the handout or notes pages");
   });
 
   it("A7 gives a PDF through an injected Chromium run", async () => {

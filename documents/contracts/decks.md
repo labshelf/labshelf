@@ -533,6 +533,8 @@ A linked block is fresh when the current hash equals `data-source-hash`, stale w
 
 A deck exports to one offline HTML file: its local assets and fonts become data URIs, `theme.css` and the base layout CSS (the same `deckBaseCss` the editor frame uses) are inlined, math is pre-rendered, keyboard navigation is included, and opening it with `#print` applies the print layout (`deckPrintCss`, one slide per page at the deck size). The file makes no network request.
 
+An HTML deck's PDF is headless Chromium printing that single-file export, never the raw `deck.html` (which alone has no theme, assets, `@page` or hidden notes); the print fallback writes the same export. A file Chromium wrote that starts with `%PDF-` is kept whatever its exit code (Chrome can exit non-zero after writing it, e.g. "Teardown watchdog expired" under a non-standard HOME), and the code is logged. When no PDF is written, the fallback message names the exit code and Chromium's last line, and says when the printed copy lacks the chosen bleed and crop marks or handout layout.
+
 ### PDF choices
 
 Exporting a PDF first asks for a choice, in both hosts and for every format (HTML, LaTeX and Typst); the file written is the laid-out PDF.
