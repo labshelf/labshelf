@@ -114,13 +114,16 @@ export function createStylePreviewHandler(services: StylePreviewServices): Style
 
   return async (request) => {
     if (!KEY.test(request.key)) { return undefined; }
-    const dir = path.join(services.buildDir(request.project.settings.id), FOLDER);
-    const cached = await readCached(path.join(dir, `${request.key}.pdf`));
-    if (cached !== undefined) { return cached; }
+    // The request claims its place before any await, so "newer" follows arrival order and not which cache read ends first.
     const id = ++counter;
     latest.set(request.path, id);
-    const run = chain.then(async () => (latest.get(request.path) === id ? await compile(request) : undefined));
-    chain = run.catch(() => undefined);
-    try { return await run; } finally { if (latest.get(request.path) === id) { latest.delete(request.path); } }
+    try {
+      const dir = path.join(services.buildDir(request.project.settings.id), FOLDER);
+      const cached = await readCached(path.join(dir, `${request.key}.pdf`));
+      if (cached !== undefined) { return cached; }
+      const run = chain.then(async () => (latest.get(request.path) === id ? await compile(request) : undefined));
+      chain = run.catch(() => undefined);
+      return await run;
+    } finally { if (latest.get(request.path) === id) { latest.delete(request.path); } }
   };
 }

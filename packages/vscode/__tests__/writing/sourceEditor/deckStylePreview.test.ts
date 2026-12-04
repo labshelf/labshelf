@@ -161,6 +161,34 @@ describe("a Typst request", () => {
     expect(await third).toBe(PDF.toString("base64"));
     expect(order).toEqual(["one", "three"]);
   });
+
+  it("keeps the newest request by arrival when an older request's cache read ends last", async () => {
+    const order: string[] = [];
+    const typst = jest.fn(async (request: { outputs: readonly string[]; sources: Map<string, string> }) => {
+      order.push([...request.sources.values()][0]!);
+      await fs.mkdir(path.dirname(request.outputs[0]!), { recursive: true });
+      await fs.writeFile(request.outputs[0]!, PDF);
+      return { status: "succeeded", pdf: request.outputs[0]!, problems: [], cites: [] };
+    });
+    const handler = build({ typst, latex: neverCalled() });
+    const readFile = fs.readFile.bind(fs);
+    let releaseOld: () => void = () => {};
+    const oldRead = new Promise<void>((resolve) => { releaseOld = resolve; });
+    const spy = jest.spyOn(fs, "readFile").mockImplementation((async (file: string, ...rest: unknown[]) => {
+      if (String(file).endsWith("aaaa0004.pdf")) { await oldRead; }
+      return (readFile as (...args: unknown[]) => Promise<unknown>)(file, ...rest);
+    }) as typeof fs.readFile);
+    try {
+      const older = handler(requestOf("typst", { key: "aaaa0004", text: "older" }));
+      const newer = handler(requestOf("typst", { key: "aaaa0005", text: "newer" }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      releaseOld();
+
+      expect(await newer).toBe(PDF.toString("base64"));
+      expect(await older).toBeUndefined();
+      expect(order).toEqual(["newer"]);
+    } finally { spy.mockRestore(); }
+  });
 });
 
 describe("a LaTeX request", () => {
