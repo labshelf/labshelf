@@ -57,8 +57,8 @@ svg { display: block; }
 .ls-btn-ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
 .ls-btn-danger { color: var(--ls-error); }
 /* A danger primary (Discard, Delete in a confirm) is a filled red button; red text on the blue primary fill does not read. */
-.ls-btn-primary.ls-btn-danger { background: var(--ls-error); color: #ffffff; }
-.ls-btn-primary.ls-btn-danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--ls-error); filter: brightness(1.1); }
+.ls-btn-primary.ls-btn-danger { background: var(--ls-button-danger-bg); color: var(--ls-button-danger-fg); }
+.ls-btn-primary.ls-btn-danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--ls-button-danger-hover); }
 .ls-btn-lg { padding: 6px 14px; font-size: 13px; line-height: 18px; }
 .ls-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 

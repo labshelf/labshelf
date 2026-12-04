@@ -74,6 +74,8 @@ const PAIRS: Record<string, [string, string]> = {
   "selected menu item text": ["--ls-menu-selection-fg", "--ls-menu-selection-bg"],
   "primary button text": ["--ls-button-fg", "--ls-button-bg"],
   "primary button text on hover": ["--ls-button-fg", "--ls-button-hover"],
+  "danger primary button text": ["--ls-button-danger-fg", "--ls-button-danger-bg"],
+  "danger primary button text on hover": ["--ls-button-danger-fg", "--ls-button-danger-hover"],
   "secondary button text": ["--ls-button2-fg", "--ls-button2-bg"],
   "secondary button text on hover": ["--ls-button2-fg", "--ls-button2-hover"],
   "input text": ["--ls-input-fg", "--ls-input-bg"],

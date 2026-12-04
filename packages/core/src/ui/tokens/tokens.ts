@@ -59,6 +59,11 @@ export const COLOR_TOKENS = {
   "button-bg": createDesignToken("#0078d4", "#005fb8"),
   "button-fg": createDesignToken("#ffffff", "#ffffff"),
   "button-hover": createDesignToken("#026ec1", "#0258a8"),
+  // A danger primary (Discard, Delete in a confirm) is a red fill under white text; the error red is too light for 4.5:1 in dark themes.
+  // Not mapped to a VS Code colour: VS Code has no danger button colour, and these keep the contrast under any host theme.
+  "button-danger-bg": createDesignToken("#c93c37", "#a1260d"),
+  "button-danger-fg": createDesignToken("#ffffff", "#ffffff"),
+  "button-danger-hover": createDesignToken("#b62324", "#8a200b"),
   "button-soft-fg": createDesignToken("#66b1f3", "#0c589f"),
   // Tints over the foreground and focus colours follow any host theme without a map entry.
   "button-soft-bg": createDesignToken("color-mix(in srgb, var(--ls-focus) 16%, transparent)"),
