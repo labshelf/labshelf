@@ -34,6 +34,8 @@ class OutputPicker {
   private readonly options = renderElement("div", { class: "ls-output-options" });
   private readonly preview = renderElement("div", { class: "ls-output-preview" });
   private readonly cancel = renderTextButton("Cancel", "ls-btn");
+  /** Shown while the chosen source has no folder on this computer: the folder picker opens only from it or from picking a source. */
+  private readonly chooseFolder = renderTextButton("Choose folder…", "ls-btn");
   private readonly link = renderTextButton("Link", "ls-btn ls-btn-primary");
   private readonly filePicker = mountCombobox({ label: "Output file", suggestions: [], placeholder: "Type to filter the files", listAll: true, onPick: (picked) => void this.showFile(picked.value) });
   private readonly dialog: PickerDialog;
@@ -43,12 +45,13 @@ class OutputPicker {
   constructor(private readonly links: OutputLinks, private readonly sources: OutputSourcePort, private readonly format: OutputFormat, private readonly manuscriptPath: string) {
     this.result = new Promise((resolve) => { this.resolve = resolve; });
     this.dialog = renderPickerDialog({
-      heading: "Link output", pickers: [{ label: "Source", control: this.sourcePicker }, { label: "File", control: this.filePicker.root }], leading: [], trailing: [this.cancel, this.link], onDismiss: () => this.finish(undefined),
+      heading: "Link output", pickers: [{ label: "Source", control: this.sourcePicker }, { label: "File", control: this.filePicker.root }], leading: [this.chooseFolder], trailing: [this.cancel, this.link], onDismiss: () => this.finish(undefined),
     });
     this.dialog.body.append(renderElement("div", { class: "ls-output-pick" }, this.options, this.preview));
     this.bind();
     this.link.disabled = true;
-    // Focus starts in the popup, so typing does not go to the editor behind the scrim; a listed source moves it on to the file filter.
+    this.chooseFolder.style.display = "none";
+    // Focus starts on the Source picker, so typing does not go to the editor behind the scrim (G41 qa_cons3 C13).
     this.sourcePicker.focus();
     this.dialog.showStatus("Reading the linked sources…");
     void this.fillSources().catch((error: unknown) => { if (!this.done) this.dialog.showStatus(error instanceof Error ? error.message : String(error), true); });
@@ -64,6 +67,7 @@ class OutputPicker {
 
   private bind(): void {
     this.sourcePicker.addEventListener("change", () => void (this.sourcePicker.value === NEW_SOURCE ? this.newSource() : this.showSource(this.sourcePicker.value)).catch((error: unknown) => this.dialog.showStatus(String(error), true)));
+    this.chooseFolder.addEventListener("click", () => { if (this.source) void this.showSource(this.source).catch((error: unknown) => this.dialog.showStatus(String(error), true)); });
     for (const radio of [this.asValues, this.asTable]) radio.addEventListener("change", () => this.renderShown());
     this.decimals.addEventListener("input", () => this.renderShown());
     this.options.addEventListener("change", (event) => { if ((event.target as HTMLElement).dataset.key !== undefined) this.describe(); });
@@ -163,30 +167,48 @@ class OutputPicker {
     this.renderShown();
   }
 
-  /** Links the source to a folder on this computer when it is not; false when the source cannot be listed. */
-  private async ensureLinked(name: string): Promise<boolean> {
+  /**
+   * Links the source to a folder on this computer when it is not, through the host's folder picker unless `ask` is false (the popup just opened: the
+   * picker waits for the user's Choose folder…). False when the source cannot be listed; focus then stays in the popup.
+   */
+  private async ensureLinked(name: string, ask: boolean): Promise<boolean> {
     if (await this.sources.status(name).catch(() => undefined)) return true;
+    if (this.done) return false;
+    const unlinked = (): false => {
+      this.dialog.showStatus(`${name} is not linked to a folder on this computer: Choose folder… to link it.`, true);
+      this.chooseFolder.style.display = "";
+      return false;
+    };
+    if (!ask) return unlinked();
     this.dialog.showStatus("Linking the source to its folder on this computer…");
     const { folder, mismatch } = await this.links.linkSource(name);
     if (this.done) return false;
-    if (folder === undefined) { this.dialog.showStatus(`${name} is not linked to code on this computer.`, true); return false; }
+    if (folder === undefined) {
+      unlinked();
+      // The host's folder picker took focus out of the page; it comes back to the popup, not to the page behind the scrim.
+      this.chooseFolder.focus();
+      return false;
+    }
+    this.chooseFolder.style.display = "none";
     if (mismatch) this.dialog.showStatus(`${folder} is a clone of ${mismatch.actual}, not ${mismatch.expected}.`, true);
     return true;
   }
 
-  private async showSource(name: string): Promise<void> {
+  /** Lists the source's files; `opening` (the popup's first source) neither opens the folder picker nor moves focus off the Source picker. */
+  private async showSource(name: string, opening = false): Promise<void> {
     this.source = name;
     this.shown = undefined;
     this.options.replaceChildren();
     this.preview.replaceChildren();
     this.link.disabled = true;
-    if (!await this.ensureLinked(name)) return;
+    this.chooseFolder.style.display = "none";
+    if (!await this.ensureLinked(name, !opening)) return;
     this.dialog.showStatus(`Listing ${name}…`);
     const files = (await this.sources.list(name).catch(() => [])).filter((path) => LINKABLE_OUTPUT_EXTENSIONS.includes(extensionOf(path)));
     if (this.done) return;
     this.filePicker.setSuggestions(files.map((path) => ({ label: path, value: path })));
     this.dialog.showStatus(files.length === 0 ? `No outputs found in ${name}.` : "Pick an output file", files.length === 0);
-    this.filePicker.input.focus();
+    if (!opening) this.filePicker.input.focus();
   }
 
   private async newSource(): Promise<void> {
@@ -210,7 +232,7 @@ class OutputPicker {
       return;
     }
     this.sourcePicker.value = first;
-    await this.showSource(first);
+    await this.showSource(first, selected === undefined);
   }
 }
 
