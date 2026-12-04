@@ -65,7 +65,9 @@ export async function unpackEprint(bytes: Uint8Array, options: UnpackOptions = {
 
 /** The unpacked e-print of `arxivId`: from the cache when it holds it, else downloaded once and cached as raw bytes. A failed download throws and caches nothing. */
 export async function loadEprint(arxivId: string, env: { fetch: FetchLike; cache: EprintCache; logger: ILogger; headers?: Record<string, string>; unpack?: UnpackOptions }, signal?: AbortSignal): Promise<EprintFiles> {
-  const cached = await env.cache.read(arxivId);
+  // One entry per paper: the reader and the equation finder may name it with or without its version, and the e-print fetched first serves both.
+  const cacheKey = arxivId.replace(/v\d+$/, "");
+  const cached = await env.cache.read(cacheKey);
   if (cached !== undefined) { return unpackEprint(cached, env.unpack); }
   // Called as a bare function: a host's fetch throws when called as a method of another object.
   const { fetch } = env;
@@ -74,6 +76,6 @@ export async function loadEprint(arxivId: string, env: { fetch: FetchLike; cache
   if (!response.ok) { throw new Error(`arXiv answered ${response.status} for the e-print of ${arxivId}`); }
   const bytes = new Uint8Array(await response.arrayBuffer());
   void env.logger.log("INFO", MODULE, "Downloaded an arXiv e-print", { arxivId, bytes: bytes.length });
-  await env.cache.write(arxivId, bytes);
+  await env.cache.write(cacheKey, bytes);
   return unpackEprint(bytes, env.unpack);
 }

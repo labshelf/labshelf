@@ -148,6 +148,19 @@ describe("the picker", () => {
     expect(nodes.some((node) => node.type.name === "paragraph" && node.textContent.startsWith("Smith 2020"))).toBe(true);
   });
 
+  it("an inserted paper equation gets no step check: it was taken from the paper, not edited", async () => {
+    const runMath = jest.fn(async () => ({ state: "unread", readAs: "", rewrites: [], messages: [] }));
+    const port = fakePort({ markdown: "$$\nF = ma\n$$ {#eq-3}", assets: [], via: "arxiv" });
+    const ctx = mount(item(ID_A, "Intro\n\nOutro"), { paperObjects: { port, defaultPaperId: "p-smith" }, files: fakeFiles([]), cells: { runMath } });
+    await openPicker(ctx);
+    type("3");
+    key("Enter");
+    await settle();
+    expect(document.querySelector(".qmd-paper-pick")).toBeNull();
+    await settle(200);
+    expect(runMath).not.toHaveBeenCalled();
+  });
+
   it("passes the equation labels of every item of the note, and asImage from the row's As image", async () => {
     const port = fakePort();
     const text = `${item(ID_A, "$$\nx\n$$ {#eq-1}")}\n${item(ID_B, "See $$y$$ and\n\n$$\ny\n$$ {#eq-sweep}")}`;

@@ -9,6 +9,7 @@ import { docToBody } from "../editor/index.js";
 import { newItemId } from "../item/index.js";
 import type { NoteFilesPort } from "../noteFiles.js";
 import { insertBlocksAfterCaret, markdownBlocks } from "./insertBlock.js";
+import { notAnEdit } from "./mathCheckPlugin.js";
 
 /** What a host gives a note editor to offer From paper…: the port, and the paper the note belongs to, which the picker opens on. */
 export interface NotePaperObjects { port: PaperObjectsPort; defaultPaperId?: string }
@@ -242,7 +243,8 @@ async function insertObject(p: Picker, row: Row, asImage: boolean): Promise<void
     if (result.assets.length > 0 && !options.files) { p.dialog.showStatus("This editor cannot save images", true); return; }
     for (const asset of result.assets) await options.files!.write(asset.path, asset.bytes);
     if (p.closed || view.isDestroyed) return;
-    if (!insertBlocksAfterCaret(markdownBlocks(result.markdown))(view.state, view.dispatch.bind(view))) {
+    // An equation taken from the paper is not a derivation the user wrote: it gets step checks only once edited.
+    if (!insertBlocksAfterCaret(markdownBlocks(result.markdown))(view.state, (tr) => view.dispatch(notAnEdit(tr)))) {
       p.dialog.showStatus(`${paperObjectName(object)} cannot go here: put the caret in a paragraph and try again.`, true);
       return;
     }
