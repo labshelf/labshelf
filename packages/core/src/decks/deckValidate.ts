@@ -97,8 +97,8 @@ function walkTokens(tokens: DeckToken[]): Walk {
   return { elements, styles };
 }
 
-/** Whether { and } not preceded by a backslash balance, a } before its { counting as unbalanced. */
-function bracesBalance(tex: string): boolean {
+/** Whether { and } not preceded by a backslash balance, a } before its { counting as unbalanced (DECK019). */
+export function bracesBalance(tex: string): boolean {
   let depth = 0;
   for (let index = 0; index < tex.length; index++) {
     if (index > 0 && tex[index - 1] === "\\") continue;

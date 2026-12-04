@@ -16,17 +16,28 @@ describe("scaffoldDeckFromTemplate: HTML", () => {
   });
 
   it("5.1b makes a Blank talk equal to scaffoldDeck byte for byte", () => {
-    const expected = scaffoldDeck("talk", NAME, TALK_16_9);
+    const expected = scaffoldDeck("talk", NAME, TALK_16_9, TITLE);
     expect(htmlDeck(choice("talk", "html", "blank"))).toEqual(expected);
   });
 
   it("5.1b makes a Generic poster equal to scaffoldDeck byte for byte", () => {
-    expect(htmlDeck(choice("poster", "html", "generic"))).toEqual(scaffoldDeck("poster", NAME, A0));
+    expect(htmlDeck(choice("poster", "html", "generic"))).toEqual(scaffoldDeck("poster", NAME, A0, TITLE));
   });
 
   it("5.1b keeps the scaffoldDeck equality at another size", () => {
     const size: DeckSize = { w: 48, h: 36, unit: "in" };
-    expect(htmlDeck(choice("poster", "html", "generic", { size }))).toEqual(scaffoldDeck("poster", NAME, size));
+    expect(htmlDeck(choice("poster", "html", "generic", { size }))).toEqual(scaffoldDeck("poster", NAME, size, TITLE));
+  });
+
+  it("5.1b shows the typed title, not the folder name, as the title and h1 of every HTML template", () => {
+    const title = "Phase-controlled pendulums: stability under self-referential forcing (θ̈ + γθ̇ = F(θ)) <Ω> & 🎯";
+    const escaped = "Phase-controlled pendulums: stability under self-referential forcing (θ̈ + γθ̇ = F(θ)) &lt;Ω&gt; &amp; 🎯";
+    for (const [kind, template] of [["talk", "blank"], ["talk", "generic"], ["poster", "blank"], ["poster", "generic"], ["poster", "better-poster"], ["poster", "billboard"]] as const) {
+      const { html } = htmlDeck(choice(kind, "html", template, { title }), "phase-controlled-pendulums-stability-und");
+      expect(html).toContain(`<title>${escaped}</title>`);
+      expect(html).toContain(`<h1>${escaped}</h1>`);
+      expect(html).not.toContain("phase-controlled-pendulums-stability-und");
+    }
   });
 
   it("5.1b adds three slides to a Generic talk, each with a heading, a text block and empty notes", () => {
@@ -114,11 +125,14 @@ describe("scaffoldDeckFromTemplate: LaTeX and Typst", () => {
     expect(fileText(choice("talk", format, "generic", { size: TALK_4_3 }))).toBe(scaffoldSourceDeck(format, TITLE, { kind: "talk", aspect: "4:3" }));
   });
 
-  it("5.1c makes a LaTeX Generic poster equal to scaffoldSourceDeck, portrait and landscape", () => {
-    expect(fileText(choice("poster", "latex", "generic", { size: A0 }))).toBe(
-      scaffoldSourceDeck("latex", TITLE, { kind: "poster", size: A0, paper: "a0", landscape: false }));
-    expect(fileText(choice("poster", "latex", "generic", { size: A0_LANDSCAPE }))).toBe(
-      scaffoldSourceDeck("latex", TITLE, { kind: "poster", size: A0_LANDSCAPE, paper: "a0", landscape: true }));
+  it("5.1c gives a LaTeX Generic poster the three equal columns its card names: Introduction, Methods and Results, portrait and landscape", () => {
+    for (const size of [A0, A0_LANDSCAPE]) {
+      const text = fileText(choice("poster", "latex", "generic", { size }));
+      expect(text).toContain(`\\documentclass[25pt, a0paper, ${size === A0 ? "portrait" : "landscape"}]{tikzposter}`);
+      expect([...text.matchAll(/\\column\{([^}]+)\}/g)].map((m) => m[1])).toEqual(["0.33", "0.33", "0.33"]);
+      expect([...text.matchAll(/\\block\{([^}]*)\}/g)].map((m) => m[1])).toEqual(["Introduction", "Methods", "Results"]);
+      expect(text).toContain("\\author{Author names}\n\\institute{Institution}");
+    }
   });
 
   it.each([

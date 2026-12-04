@@ -1,6 +1,6 @@
 // Deck tab: a talk's or poster's deck.html in the deck editor, the presenter, the audience view or the poster preview, over ctx.fs with a serial saver;
 // and a LaTeX or Typst talk's or poster's built PDF in the presenter, audience view or poster preview, built through the Helper when it has none.
-import { deckTitleOf, detectSourceDeckKind, lastDeckPageMap, readSourceDeckNotes, readTalkPages, formatDeckSize, formatError, insertShareQr, newestDeckLink, parseDeck, POSTER_PDF_CHOICES, TALK_PDF_CHOICES, type ILogger, type PrintMarksOptions, type LibraryFileSystem, type TabParams, type TalkPdfLayout } from "@labshelf/core";
+import { deckTitleOf, detectSourceDeckKind, lastDeckPageMap, readSourceDeckNotes, readTalkPages, formatDeckSize, TAB_KIND_SPECS, formatError, insertShareQr, newestDeckLink, parseDeck, POSTER_PDF_CHOICES, TALK_PDF_CHOICES, type ILogger, type PrintMarksOptions, type LibraryFileSystem, type TabParams, type TalkPdfLayout } from "@labshelf/core";
 import { pickQuickEntry, renderElement, showToast, type EditorTabAction, type EditorTabBody } from "@labshelf/core/dom";
 import { getBrowserCellPorts } from "../../helper";
 import { bx, createPdfWorker, createStorageCalibrationStore, downloadBytes, extensionPdfAssets, openBlobTab } from "../../platform";
@@ -35,6 +35,33 @@ const isSourceDeckPath = (path: string): boolean => /\.(tex|typ)$/.test(path) &&
 const readView = (view: string | undefined): DeckView => VIEWS.find((known) => known === view) ?? "edit";
 
 const loadMath = () => import("@labshelf/core/math");
+
+/** The slide the next presenter view of a deck (keyed by project and path) starts at: set by Present in the editor, taken once. */
+const startSlides = new Map<string, number>();
+const deckKey = (deck: { projectId: string; path: string }): string => `${deck.projectId}:${deck.path}`;
+
+function takeStartSlide(deck: { projectId: string; path: string; view: DeckView }): { slide?: number } {
+  const slide = deck.view === "presenter" ? startSlides.get(deckKey(deck)) : undefined;
+  startSlides.delete(deckKey(deck));
+  return slide === undefined ? {} : { slide };
+}
+
+/**
+ * What leaving Present (Escape in either view) does in this tab: the audience closes its browser tab, the presenter closes its own tab;
+ * the core view tells the other view over the channel, which then runs the same here.
+ */
+function leavePresent(ctx: TabContext, deck: { projectId: string; path: string; view: DeckView }): () => void {
+  return () => {
+    if (deck.view === "audience") {
+      bx.tabs.getCurrent()
+        .then((tab) => (tab?.id === undefined ? undefined : bx.tabs.remove(tab.id)))
+        .catch((error: unknown) => void ctx.logger.error(MODULE, error, { action: "closeAudience", ...deck }));
+      return;
+    }
+    const id = TAB_KIND_SPECS.deck.id(deck);
+    void ctx.workspace.closeTabs((tabId) => tabId === id);
+  };
+}
 
 /** The deck's files: library paths for ctx.fs and project-relative names for messages. */
 interface DeckFiles { deck: string; theme: string; deckName: string; themeName: string }
@@ -215,6 +242,9 @@ function editActions(ctx: TabContext, deck: { projectId: string; path: string },
     {
       id: "present", icon: "play", label: "Present",
       run: () => {
+        // The presenter starts at the slide selected in the editor.
+        const slide = state.edit?.currentSlide();
+        if (slide !== undefined) startSlides.set(deckKey(deck), slide);
         ctx.workspace.openTab("deck", { ...deck, view: "presenter" });
         openDeckAudienceTab(deck).catch((error: unknown) => void ctx.logger.error(MODULE, error, { action: "openAudience", ...deck }));
       },
@@ -260,7 +290,7 @@ async function mountPdfView(host: HTMLElement, ctx: TabContext, deck: { projectI
   const notes = readSourceDeckNotes(format, text);
   const channel = module.createBroadcastPresenterChannel(`labshelf-deck:${deck.projectId}:${deck.path}`);
   const slideOfPage = readTalkPages(lastDeckPageMap(deck.projectId, deck.path), deck.path, text)?.slideOfPage ?? null;
-  const presenter = module.openSlidesPresenter(host, { role: deck.view, source: module.pdfSlideSource(pdf, notes, slideOfPage), channel });
+  const presenter = module.openSlidesPresenter(host, { role: deck.view, source: module.pdfSlideSource(pdf, notes, slideOfPage), channel, onExit: leavePresent(ctx, deck) });
   state.destroy.push(() => { presenter.destroy(); channel.close(); });
 }
 
@@ -364,7 +394,7 @@ async function mountView(host: HTMLElement, ctx: TabContext, deck: { projectId: 
     return;
   }
   const channel = module.createBroadcastPresenterChannel(`labshelf-deck:${deck.projectId}:${deck.path}`);
-  const presenter = module.openPresenter(host, { ...common, role: deck.view, channel });
+  const presenter = module.openPresenter(host, { ...common, role: deck.view, channel, onExit: leavePresent(ctx, deck), ...takeStartSlide(deck) });
   state.destroy.push(() => { presenter.destroy(); channel.close(); });
 }
 

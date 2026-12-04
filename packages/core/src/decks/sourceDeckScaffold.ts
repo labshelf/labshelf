@@ -195,8 +195,8 @@ ${LATEX_ENGINE_PACKAGES}
 \\usetheme{Default}
 
 \\title{${escapeLatexText(title)}}
-\\author{}
-\\institute{}
+\\author{Author names}
+\\institute{Institution}
 
 \\begin{document}
 \\maketitle

@@ -266,17 +266,31 @@ export function addPosterSection(html: string, theme: string, column: number, ti
   });
 }
 
+/** Appends `content` (trusted html) at the end of a section's content, then reflows. */
+function appendToSection(html: string, theme: string, section: string, content: () => PosterEditResult | string): PosterEditResult {
+  const canvas = posterCanvas(html);
+  if (!canvas) return fail(NOT_POSTER);
+  const block = posterBlocks(html, canvas.model).find((info) => info.role === "section" && info.block.id === section)?.block;
+  if (!block) return fail(`No section of the poster has the id "${String(section)}".`);
+  const text = content();
+  if (typeof text !== "string") return text;
+  const close = html.lastIndexOf("</", block.range.to);
+  if (close <= block.startTag.to) return fail(`The section "${section}" has no closing tag.`);
+  return reflowNow(applySplices(html, [{ from: close, to: close, text }]), theme);
+}
+
 /** Appends a figure with its img and an attached figcaption at the end of a section's content, then reflows. */
 export function addPosterFigure(html: string, theme: string, section: string, src: string, caption = "Figure caption"): PosterEditResult {
-  return guarded(() => {
-    const canvas = posterCanvas(html);
-    if (!canvas) return fail(NOT_POSTER);
-    const block = posterBlocks(html, canvas.model).find((info) => info.role === "section" && info.block.id === section)?.block;
-    if (!block) return fail(`No section of the poster has the id "${String(section)}".`);
+  return guarded(() => appendToSection(html, theme, section, () => {
     if (typeof src !== "string" || typeof caption !== "string") return fail("The figure source and caption must be strings.");
-    const close = html.lastIndexOf("</", block.range.to);
-    if (close <= block.startTag.to) return fail(`The section "${section}" has no closing tag.`);
-    const figure = `<figure><img src="${escapeAttribute(src)}" alt=""><figcaption>${escapeAttribute(caption)}</figcaption></figure>`;
-    return reflowNow(applySplices(html, [{ from: close, to: close, text: figure }]), theme);
-  });
+    return `<figure><img src="${escapeAttribute(src)}" alt=""><figcaption>${escapeAttribute(caption)}</figcaption></figure>`;
+  }));
+}
+
+/** Appends a display equation of `tex` at the end of a section's content, then reflows. */
+export function addPosterEquation(html: string, theme: string, section: string, tex: string): PosterEditResult {
+  return guarded(() => appendToSection(html, theme, section, () => {
+    if (typeof tex !== "string") return fail("The equation must be a string.");
+    return `<div data-math="display">${escapeAttribute(tex)}</div>`;
+  }));
 }

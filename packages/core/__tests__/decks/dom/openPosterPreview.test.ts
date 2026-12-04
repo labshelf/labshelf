@@ -337,6 +337,14 @@ describe("poster preview small text", () => {
     expect(host.textContent).toContain("Text below 24 pt");
   });
 
+  it("a small equation rendered as SVG is listed by name, not with an empty label (qa_poster3 R10)", async () => {
+    const html = deck("poster", "841x1189mm", '<div data-block="eq" style="left: 100px; top: 100px; width: 2978px; height: 400px;"><div data-math="display" class="tiny">a+b</div></div>');
+    const loadMath = async () => ({ renderMathSvg: () => '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>' });
+    const { host, preview } = await open({ html, loadMath });
+    expect(preview.smallText().map((flag) => flag.text)).toEqual(["Equation 1"]);
+    expect(host.querySelector("[data-small-text]")!.textContent).toContain("12 pt: Equation 1");
+  });
+
   it("7.2e text at or above the threshold is not listed", async () => {
     const { host } = await open();
     const list = host.querySelector("[data-small-text]")!.textContent ?? "";

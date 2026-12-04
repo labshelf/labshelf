@@ -152,16 +152,16 @@ const leafSummary = (frame: DeckFrame) => frame.leaves().map((leaf) => ({ block:
 describe("deckFrameCsp", () => {
   it("5.1a gives the D7 policy with an asset origin", () => {
     expect(deckFrameCsp("https://file+.vscode-resource.vscode-cdn.net")).toBe(
-      "default-src 'none'; style-src 'unsafe-inline' https://file+.vscode-resource.vscode-cdn.net; img-src https://file+.vscode-resource.vscode-cdn.net data: blob:; font-src https://file+.vscode-resource.vscode-cdn.net data:",
+      "default-src 'none'; style-src 'unsafe-inline' https://file+.vscode-resource.vscode-cdn.net; img-src https://file+.vscode-resource.vscode-cdn.net data: blob:; font-src https://file+.vscode-resource.vscode-cdn.net data: blob:; media-src data: blob:",
     );
   });
 
   it("5.1a leaves the origin out, with single spaces, when no asset origin is given", () => {
-    expect(deckFrameCsp()).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:");
+    expect(deckFrameCsp()).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:");
   });
 
   it("5.1a treats an empty asset origin as absent", () => {
-    expect(deckFrameCsp("")).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:");
+    expect(deckFrameCsp("")).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:");
   });
 });
 
@@ -261,6 +261,51 @@ describe("buildSlideSrcdoc", () => {
     expect(built.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content")).toBe(deckFrameCsp("https://assets.example"));
     expect(resolveAsset).toHaveBeenCalledWith("assets/plot.png");
     expect(built.querySelector("img")?.getAttribute("src")).toBe("blob:test/assets/plot.png");
+  });
+
+  describe("an asset the host resolves to a webview resource URL", () => {
+    const RESOURCE = "https://file+.vscode-resource.vscode-cdn.net/deck/assets/plot.png";
+    const realFetch = globalThis.fetch;
+    const realCreate = URL.createObjectURL;
+    const realRevoke = URL.revokeObjectURL;
+    let fetchMock: jest.Mock;
+    let revoke: jest.Mock;
+
+    beforeEach(() => {
+      fetchMock = jest.fn((url: string) => Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob([url], { type: "image/png" })) }));
+      revoke = jest.fn();
+      let next = 0;
+      Object.assign(globalThis, { fetch: fetchMock });
+      Object.assign(URL, { createObjectURL: jest.fn(() => `blob:frame/${next++}`), revokeObjectURL: revoke });
+    });
+
+    afterEach(() => {
+      Object.assign(globalThis, { fetch: realFetch });
+      Object.assign(URL, { createObjectURL: realCreate, revokeObjectURL: realRevoke });
+    });
+
+    // QA 0.0.4 qa_poster2 Q8: a srcdoc frame is not served by the webview's resource service worker, so the stage image stayed empty.
+    it("hands the frame a blob: copy fetched by the parent page, not the resource URL", async () => {
+      const frame = await mount({ resolveAsset: (path) => Promise.resolve(path === "assets/plot.png" ? RESOURCE : `blob:test/${path}`) });
+      const built = parse(frame.frame.getAttribute("srcdoc") ?? "");
+      expect(fetchMock).toHaveBeenCalledWith(RESOURCE);
+      expect(built.querySelector("img")?.getAttribute("src")).toMatch(/^blob:frame\//);
+      expect(frame.frame.getAttribute("srcdoc")).not.toContain(RESOURCE);
+    });
+
+    it("fetches each resource once across renders and revokes its copies on destroy", async () => {
+      const frame = await mount({ resolveAsset: () => Promise.resolve(RESOURCE) });
+      await frame.update(DECK, THEME);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      frame.destroy();
+      expect(revoke).toHaveBeenCalledWith("blob:frame/0");
+    });
+
+    it("keeps the resource URL when the parent cannot fetch it", async () => {
+      fetchMock.mockImplementation(() => Promise.reject(new Error("offline")));
+      const frame = await mount({ resolveAsset: (path) => Promise.resolve(path === "assets/plot.png" ? RESOURCE : `blob:test/${path}`) });
+      expect(parse(frame.frame.getAttribute("srcdoc") ?? "").querySelector("img")?.getAttribute("src")).toBe(RESOURCE);
+    });
   });
 });
 

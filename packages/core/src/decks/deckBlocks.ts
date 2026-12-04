@@ -33,9 +33,9 @@ export function freeDeckBlockId(model: DeckModel | undefined, prefix: string): s
 
 const openTag = (id: string, rect: DeckRect): string => `<div data-block="${id}" style="left: ${px(rect.left)}; top: ${px(rect.top)}; width: ${px(rect.width)}; height: ${px(rect.height)};">`;
 
-/** A text block holding one paragraph. */
-export function textBlockHtml(id: string, rect: DeckRect, text: string): string {
-  return `${openTag(id, rect)}<p>${escapeAttribute(text)}</p></div>`;
+/** A text block holding one paragraph, or one heading when `tag` is h1 or h2. */
+export function textBlockHtml(id: string, rect: DeckRect, text: string, tag: "p" | "h1" | "h2" = "p"): string {
+  return `${openTag(id, rect)}<${tag}>${escapeAttribute(text)}</${tag}></div>`;
 }
 
 /** An image block whose picture fits the block; `src` is relative to the deck. */

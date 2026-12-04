@@ -184,19 +184,19 @@ function talkSlides(size: DeckSize): string {
 
 function htmlFiles(choice: DeckTemplateChoice, template: DeckTemplate, name: string): { html: string; theme: string } {
   if (choice.kind === "talk") {
-    const deck = scaffoldDeck("talk", name, choice.size);
+    const deck = scaffoldDeck("talk", name, choice.size, choice.title);
     if (template.id === "blank") return deck;
     const at = deck.html.lastIndexOf("</body>");
     return { html: deck.html.slice(0, at) + talkSlides(choice.size) + deck.html.slice(at), theme: deck.theme };
   }
-  if (template.id === "generic") return scaffoldDeck("poster", name, choice.size);
+  if (template.id === "generic") return scaffoldDeck("poster", name, choice.size, choice.title);
   const layout = template.poster!;
   return scaffoldPosterDeck(name, choice.size, {
     columns: layout.columns,
     headerHeight: layout.headerHeight,
     typeScale: layout.typeScale,
     sections: layout.sections.map(({ section, ...rest }) => ({ ...sectionTemplate(section), ...rest })),
-  });
+  }, choice.title);
 }
 
 /** The shape of a source deck for an allowed size: 4:3 or 16:9 for a talk, the A paper and orientation for a LaTeX poster. */
@@ -211,7 +211,8 @@ function sourceShape(choice: DeckTemplateChoice): SourceDeckShape {
 function sourceText(format: SourceDeckFormat, choice: DeckTemplateChoice, template: DeckTemplate): string {
   const shape = sourceShape(choice);
   if (shape.kind === "talk") return template.id === "blank" ? scaffoldBlankSourceTalk(format, choice.title, shape.aspect) : scaffoldSourceDeck(format, choice.title, shape);
-  if (template.id === "generic") return scaffoldSourceDeck(format, choice.title, shape);
+  // A LaTeX Generic poster is laid out from its template like the others, so it has the three columns its card names.
+  if (template.id === "generic" && format !== "latex") return scaffoldSourceDeck(format, choice.title, shape);
   const layout = template.poster!;
   return scaffoldSourcePoster(format, choice.title, shape, {
     columns: layout.columns,

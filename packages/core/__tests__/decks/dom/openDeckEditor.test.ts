@@ -160,18 +160,18 @@ describe("openDeckEditor text editing", () => {
     expect(parseDeck(lastChange(onChange).html).model?.slides[0]?.blocks.find((b) => b.id === "title")?.leaves[0]?.text).toBe("Blurred title");
   });
 
-  it("5.3c Escape restores the text and commits nothing", async () => {
+  it("5.3c Escape keeps the typed text: it commits one Edit text change and closes the leaf (QA 0.0.4 G34 T1)", async () => {
     const onChange = await open();
     pointer("dblclick", box("title"), 200, 150);
     await settle();
     const el = leaf();
-    el.textContent = "Discarded";
+    el.textContent = "Kept — Ω édité";
     key(el, "Escape");
     await settle();
-    expect(leaf().textContent).toBe("Title");
-    blurLeaf(leaf());
-    await settle();
-    expect(onChange).not.toHaveBeenCalled();
+    expect(leaf().getAttribute("contenteditable")).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(lastChange(onChange).label).toBe("Edit text");
+    expect(parseDeck(lastChange(onChange).html).model?.slides[0]?.blocks.find((b) => b.id === "title")?.leaves[0]?.text).toBe("Kept — Ω édité");
   });
 
   it("5.3c an unchanged text commits nothing", async () => {

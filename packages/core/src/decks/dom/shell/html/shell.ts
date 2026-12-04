@@ -176,7 +176,7 @@ function statusParts(ctx: ShellContext, saved: boolean): ShellStatusParts {
   const problem = readOnly ? `This deck has errors and opens read-only: ${errors.join("; ")}` : notice;
   return {
     left: model?.kind === "poster" ? `Poster · ${size}` : `Slide ${slide + 1} of ${model?.slides.length ?? 0} · ${size}`,
-    hint: "Drag to move · Double-click to edit text",
+    hint: "Drag to move · Double-click to edit text · Shift+Enter for a new line",
     state: problem ? { tone: "problem", text: problem } : { tone: saved ? "saved" : "dirty", text: saved ? "All changes saved" : "Unsaved changes" },
   };
 }

@@ -73,8 +73,15 @@ export const px = (value: number): string => `${Math.round(value * 100) / 100}px
 
 const COLOUR = /^(#[0-9a-fA-F]{3,8}|none|transparent|[a-z]+)$/;
 
+/** The style of a new shape: a filled rect or ellipse with no outline; a line has no fill, so it gets a visible stroke instead. */
+const DEFAULT_SHAPE_STYLE: Record<DeckShapeKind, DeckShapeStyle> = {
+  rect: { fill: "#1f5673", stroke: "none", strokeWidth: 0 },
+  ellipse: { fill: "#1f5673", stroke: "none", strokeWidth: 0 },
+  line: { fill: "none", stroke: "#1f5673", strokeWidth: 4 },
+};
+
 /** The html of a new shape block `id` at `rect` (canvas px): one inline svg stretched to the block. */
-export function shapeBlockHtml(id: string, kind: DeckShapeKind, rect: { left: number; top: number; width: number; height: number }, style: DeckShapeStyle = { fill: "#1f5673", stroke: "none", strokeWidth: 0 }): string {
+export function shapeBlockHtml(id: string, kind: DeckShapeKind, rect: { left: number; top: number; width: number; height: number }, style: DeckShapeStyle = DEFAULT_SHAPE_STYLE[kind]): string {
   return `<div data-block="${id}" style="left: ${px(rect.left)}; top: ${px(rect.top)}; width: ${px(rect.width)}; height: ${px(kind === "line" ? Math.max(rect.height, 8) : rect.height)};">`
     + `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true">${SHAPE_BODY[kind](style)}</svg></div>`;
 }

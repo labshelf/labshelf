@@ -92,12 +92,12 @@ describe("mountDeckFrame image policy", () => {
 describe("deckFrameCsp outputs", () => {
   it("A2 gives the policy with an asset origin unchanged", () => {
     expect(deckFrameCsp(VSCODE_ORIGIN)).toBe(
-      "default-src 'none'; style-src 'unsafe-inline' https://file+.vscode-resource.vscode-cdn.net; img-src https://file+.vscode-resource.vscode-cdn.net data: blob:; font-src https://file+.vscode-resource.vscode-cdn.net data:",
+      "default-src 'none'; style-src 'unsafe-inline' https://file+.vscode-resource.vscode-cdn.net; img-src https://file+.vscode-resource.vscode-cdn.net data: blob:; font-src https://file+.vscode-resource.vscode-cdn.net data: blob:; media-src data: blob:",
     );
   });
 
   it("A2 gives the policy without an asset origin unchanged", () => {
-    expect(deckFrameCsp()).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:");
-    expect(deckFrameCsp("")).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:");
+    expect(deckFrameCsp()).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:");
+    expect(deckFrameCsp("")).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:");
   });
 });

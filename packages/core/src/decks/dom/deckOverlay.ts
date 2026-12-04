@@ -1,5 +1,6 @@
 // Deck editor overlay: one box per block in screen px, eight resize handles on the one selected box (or on one union box around several),
-// snap and spacing guides, the marquee and the drag transform, plus the link badges drawn over the linked boxes.
+// snap and spacing guides, the marquee and the drag transform, the Overflow mark of a block whose content does not fit, plus the link badges
+// drawn over the linked boxes.
 import { renderElement } from "../../ui/dom/index.js";
 import { deriveLinkState, readDeckLinks, type DeckLinkSources, type DeckLinkStatus } from "../deckLinks.js";
 import type { DeckModel, DeckRect } from "../deckParse.js";
@@ -15,6 +16,8 @@ export interface DeckOverlay {
   /** Shows a box per block, reusing the boxes of ids it already shows, so a captured pointer survives a render. */
   render(blocks: readonly OverlayBlock[], selected: readonly string[], editing: string | null, scale: number): void;
   box(id: string): HTMLElement | undefined;
+  /** Outlines the boxes of `ids` as overflowing, each with an Overflow badge, and clears the mark from every other box. */
+  markOverflow(ids: readonly string[]): void;
   /** The box around several selected blocks that holds their shared handles, when more than one is selected. */
   selectionBox(): HTMLElement | undefined;
   /** Shows the marquee rect (slide px), or removes it for null. */
@@ -129,6 +132,15 @@ export function createDeckOverlay(): DeckOverlay {
       if (union.parentNode !== el) el.append(union);
     },
     box: (id) => boxes.get(id),
+    markOverflow(ids) {
+      for (const [id, box] of boxes) {
+        const on = ids.includes(id);
+        box.classList.toggle("is-overflow", on);
+        const badge = box.querySelector(":scope > [data-overflow-badge]");
+        if (!on) badge?.remove();
+        else if (!badge) box.append(renderElement("span", { class: "deck-editor-overflow-badge", "data-overflow-badge": "", title: "Content overflows this block", text: "Overflow" }));
+      }
+    },
     selectionBox: () => union,
     showMarquee(rect, scale) {
       if (!rect) {

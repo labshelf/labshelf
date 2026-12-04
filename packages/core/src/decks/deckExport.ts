@@ -1,4 +1,5 @@
-// Deck export: one offline HTML file from deck.html with assets and fonts as data URIs, the theme inlined, math pre-rendered, keyboard navigation and `#print`.
+// Deck export: one offline HTML file from deck.html with assets and fonts as data URIs, the theme inlined, math pre-rendered, keyboard navigation and `#print`;
+// its root says data-deck-export, so deck detection does not take it for a deck.
 import { bytesToBase64 } from "../encoding/index.js";
 import { escapeHtml } from "../ui/index.js";
 import { cssReferences, tagReferences, type AssetReference } from "./deckAssetRefs.js";
@@ -111,6 +112,7 @@ const RUNTIME = [
   "if(l.hash==\"#print\"){w.addEventListener(\"load\",function(){w.print()});return}",
   "var c=d.createElement(\"style\");",
   "c.textContent=\"@media screen{html,body{height:100%;overflow:hidden;background:#000}[data-slide]{position:absolute;left:0;top:0;transform-origin:0 0}}",
+  ":where([data-slide]){background:var(--deck-bg,#fff)}",
   "@media print{[data-slide]{display:block!important;position:relative!important;transform:none!important}}\";",
   "d.head.appendChild(c);",
   "function show(){i=Math.max(0,Math.min(n-1,i));S.forEach(function(e,j){e.style.display=j==i?\"\":\"none\"});var e=S[i];if(!e)return;",
@@ -131,7 +133,8 @@ export async function exportDeckHtml(html: string, options: DeckExportOptions): 
   if (errors.length > 0) throw new Error(`The deck has errors: ${[...new Set(errors)].join(", ")}.`);
   const { model } = parseDeck(html);
   if (!model?.size || !model.themeLink) throw new Error("The deck has errors: DECK001.");
-  const { references, math } = scanDeck(html, tokenizeDeckHtml(html).tokens);
+  const { tokens } = tokenizeDeckHtml(html);
+  const { references, math } = scanDeck(html, tokens);
   const themeLink = model.themeLink;
   const replaced = [themeLink, ...(options.renderMath ? math.map((element) => element.content) : [])];
   const kept = references.filter((reference) => !replaced.some((range) => inside(reference.range, range)));
@@ -146,5 +149,9 @@ export async function exportDeckHtml(html: string, options: DeckExportOptions): 
   const styles = `<style data-deck-base>${deckBaseCss(model.size)}\n${deckPrintCss(model.size)}</style><style data-deck-theme>${theme}</style>`;
   splices.push({ ...themeLink, text: styles });
   splices.push({ from: model.bodyContentRange.to, to: model.bodyContentRange.to, text: `<script data-deck-runtime>${RUNTIME}</script>` });
+  // The export is a copy, not a deck: renaming the root's data-deck keeps apps from listing or opening it as a second talk or poster.
+  const root = tokens.find((token): token is Extract<DeckToken, { kind: "start" }> => token.kind === "start" && token.name === "html");
+  const marker = root?.attributes.find((attribute) => attribute.name === "data-deck");
+  if (marker) splices.push({ ...marker.range, text: `data-deck-export="${model.kind ?? ""}"` });
   return applySplices(html, splices);
 }

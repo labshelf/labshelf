@@ -3,13 +3,17 @@ import "@labshelf/core/styles/tokens.css";
 import "@labshelf/core/styles/code-themes.css";
 import "@labshelf/core/styles/vscodeHost.css";
 import "@labshelf/core/styles/base.css";
+import "@labshelf/core/styles/toast.css";
 import "../../webview/index.js";
+// The Chart button opens the figure editor, which needs its own styles in this page.
+import "@labshelf/core/styles/figure-editor.css";
 import "@labshelf/core/styles/deck-editor.css";
 import "@labshelf/core/styles/deck-shell.css";
 import "@labshelf/core/styles/deck-shell-panels.css";
 import "@labshelf/core/styles/deck-shell-stage.css";
 import "@labshelf/core/styles/deck-shell-poster.css";
 import "@labshelf/core/styles/deck-shell-style.css";
+import "@labshelf/core/styles/deck-shell-grid.css";
 import "./deckEditor.css";
 import type { DeckWorkspaceController, PresenterChannel, PresenterController, PresenterMessage, PosterPreviewController } from "@labshelf/core/deckEditor";
 import { base64ToBytes, bytesToBase64, type DeckKit, type DeckKitsPort } from "@labshelf/core";
@@ -109,8 +113,11 @@ async function startPdfPanel(init: Init, pdfInit: NonNullable<Init["pdf"]>, root
   }
   const role = init.mode === "audience" ? "audience" : "presenter";
   const source = core.pdfSlideSource(pdf, pdfInit.notes, pdfInit.slideOfPage ?? null);
-  controller = core.openSlidesPresenter(root, { role, source, channel: createHostChannel(core.parsePresenterMessage) });
+  controller = core.openSlidesPresenter(root, { role, source, channel: createHostChannel(core.parsePresenterMessage), ...startOf(init) });
 }
+
+/** The slide a Present view starts at, when the host sent one (Escape is handled by the host, which closes both panels on the exit message). */
+const startOf = (init: Init): { slide?: number } => (init.slide === undefined ? {} : { slide: init.slide });
 
 async function startPanel(init: Init, root: HTMLElement): Promise<void> {
   if (init.pdf) return startPdfPanel(init, init.pdf, root);
@@ -121,7 +128,7 @@ async function startPanel(init: Init, root: HTMLElement): Promise<void> {
     return;
   }
   const role = init.mode === "audience" ? "audience" : "presenter";
-  controller = core.openPresenter(root, { role, html: init.deck, theme: init.theme, channel: createHostChannel(core.parsePresenterMessage), resolveAsset, loadMath });
+  controller = core.openPresenter(root, { role, html: init.deck, theme: init.theme, channel: createHostChannel(core.parsePresenterMessage), resolveAsset, loadMath, ...startOf(init) });
 }
 
 async function start(init: Init): Promise<void> {
@@ -148,7 +155,8 @@ async function start(init: Init): Promise<void> {
       post({ type: "pickImage", id });
     }),
     kits: kitsPort,
-    commands: { present: command("present"), preview: command("posterPreview"), exportPdf: command("exportPdf"), exportHtml: command("exportHtml"), shareLink: command("shareLink") },
+    // Present starts at the slide selected in the editor.
+    commands: { present: () => post({ type: "command", command: "present", ...(controller && "currentSlide" in controller ? { slide: controller.currentSlide() } : {}) }), preview: command("posterPreview"), exportPdf: command("exportPdf"), exportHtml: command("exportHtml"), shareLink: command("shareLink") },
   });
   if (pending) { applyUpdate(pending); pending = undefined; }
 }

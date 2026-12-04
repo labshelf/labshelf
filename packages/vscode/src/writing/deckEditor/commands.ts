@@ -204,7 +204,13 @@ async function readPdfSource(deps: DeckCommandDeps, uri: vscode.Uri): Promise<(P
   return { pdf: vscode.Uri.file(pdf), format, text, kind: detectSourceDeckKind(format, text), ...(pages && { slideOfPage: pages.slideOfPage }) };
 }
 
-async function present(deps: DeckCommandDeps, argument: unknown): Promise<void> {
+/** The 0-based slide a Present call starts at: `{ slide }` from the deck editor's Present button, else the first. */
+function startSlideOf(options: unknown): number | undefined {
+  const slide = (options as { slide?: unknown } | undefined)?.slide;
+  return typeof slide === "number" && Number.isInteger(slide) && slide >= 0 ? slide : undefined;
+}
+
+async function present(deps: DeckCommandDeps, argument: unknown, options?: unknown): Promise<void> {
   const deckUri = deckUriOf(argument);
   if (!deckUri) {
     await vscode.window.showInformationMessage("Open a talk first.");
@@ -217,7 +223,7 @@ async function present(deps: DeckCommandDeps, argument: unknown): Promise<void> 
     await vscode.window.showWarningMessage("Present works for talks; use Poster Preview for posters.");
     return;
   }
-  await openPresenterPanels(deckUri, deps, source);
+  await openPresenterPanels(deckUri, deps, source, startSlideOf(options));
 }
 
 async function posterPreview(deps: DeckCommandDeps, store: ReturnType<typeof createGlobalCalibrationStore>, argument: unknown): Promise<void> {
@@ -234,12 +240,12 @@ async function posterPreview(deps: DeckCommandDeps, store: ReturnType<typeof cre
 /** Registers labshelf.decks.new, newTalk, newPoster, present and posterPreview; the calibration lives in globalState and is never synced. */
 export function registerDeckCommands(context: vscode.ExtensionContext, deps: DeckCommandDeps): void {
   const store = createGlobalCalibrationStore(context.globalState);
-  const safely = (id: string, action: (argument: unknown) => Promise<void>) => (argument?: unknown): Promise<void> => runSafely(deps.logger, id, () => action(argument));
+  const safely = (id: string, action: (argument: unknown, options?: unknown) => Promise<void>) => (argument?: unknown, options?: unknown): Promise<void> => runSafely(deps.logger, id, () => action(argument, options));
   context.subscriptions.push(
     vscode.commands.registerCommand(NEW_DECK, safely(NEW_DECK, () => newDeck(deps))),
     vscode.commands.registerCommand(NEW_TALK, safely(NEW_TALK, () => newDeck(deps, "talk"))),
     vscode.commands.registerCommand(NEW_POSTER, safely(NEW_POSTER, () => newDeck(deps, "poster"))),
-    vscode.commands.registerCommand(PRESENT, safely(PRESENT, (argument) => present(deps, argument))),
+    vscode.commands.registerCommand(PRESENT, safely(PRESENT, (argument, options) => present(deps, argument, options))),
     vscode.commands.registerCommand(POSTER_PREVIEW, safely(POSTER_PREVIEW, (argument) => posterPreview(deps, store, argument))),
   );
 }

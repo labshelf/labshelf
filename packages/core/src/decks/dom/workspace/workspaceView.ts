@@ -296,11 +296,24 @@ export function textChanged(ws: WorkspaceState): void {
   render(ws);
 }
 
+const cardButton = (text: string, run: () => void): HTMLElement => {
+  const button = renderElement("button", { type: "button", class: "dw-button", text });
+  button.addEventListener("click", run);
+  return button;
+};
+
+/** The stage without a PDF: compiling while a build runs, the failure with Show problems and Build again after one failed, else a Build button. */
 const emptyStage = (ws: WorkspaceState): HTMLElement => {
-  const building = ws.build.state === "building";
-  const button = renderElement("button", { type: "button", class: "dw-button", text: "Build" });
-  button.addEventListener("click", () => ws.ports.build.run());
-  return renderElement("div", { class: "dw-empty-card" }, renderElement("p", { text: building ? "Compiling the PDF…" : "No PDF yet. Build the file to see it here." }), ...(building ? [] : [button]));
+  const { state, errors } = ws.build;
+  const build = (): void => ws.ports.build.run();
+  if (state === "building") return renderElement("div", { class: "dw-empty-card" }, renderElement("p", { text: "Compiling the PDF…" }));
+  if (state === "failed") {
+    const count = errors > 0 ? ` with ${errors} ${errors === 1 ? "error" : "errors"}` : "";
+    return renderElement("div", { class: "dw-empty-card", "data-state": "failed" },
+      renderElement("p", { text: `The build failed${count}, so there is no PDF yet.` }),
+      cardButton("Show problems", () => ws.ports.showProblems()), cardButton("Build again", build));
+  }
+  return renderElement("div", { class: "dw-empty-card" }, renderElement("p", { text: "No PDF yet. Build the file to see it here." }), cardButton("Build", build));
 };
 
 /** The talk slides the loaded PDF's build marks as overflowing: LaTeX by the lines of its Overfull \\vbox warnings, Typst by spilled pages. */
@@ -314,6 +327,11 @@ async function reload(ws: WorkspaceState): Promise<void> {
   const { stage, structure } = ws.ui;
   const loaded = await stage.load().catch(() => false);
   stage.setEmpty(loaded ? null : emptyStage(ws));
+  // A file with no PDF and no build (a new talk or poster) builds once by itself.
+  if (!loaded && ws.build.state === "none" && ws.firstBuildRan !== true) {
+    ws.firstBuildRan = true;
+    ws.ports.build.run();
+  }
   // A build that brings no map (a preview, a failure) keeps the one the pages are linked by, moved with the edits since.
   if (!loaded || ws.build.pageMap) ws.linking.reset(loaded ? ws.build.pageMap : undefined, ws.tree);
   // A failed build keeps the badges of the last good one; posters get none (their print check is separate).

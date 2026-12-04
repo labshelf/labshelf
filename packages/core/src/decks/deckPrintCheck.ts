@@ -1,4 +1,4 @@
-/** Print check of a poster: a pure module (no DOM, no pdfjs) that turns the measured page, text boxes and image placements, all in mm from the page's top left, into print issues: image DPI at print size, items in the safe margin, and underfill. It never throws; non-finite or non-positive sizes are skipped. */
+/** Print check of a poster: a pure module (no DOM, no pdfjs) that turns the measured page, text boxes and image placements, all in mm from the page's top left, into print issues: images that did not load, image DPI at print size, items in the safe margin, and underfill. It never throws; non-finite or non-positive sizes are skipped. */
 
 /** Images below this many dots per inch at their print size are flagged. */
 export const PRINT_MIN_DPI = 150;
@@ -17,11 +17,14 @@ export interface PrintItem { box: PrintBox; block: string; index: number }
 
 export interface PrintImage extends PrintItem { pixelWidth: number; pixelHeight: number }
 
-export interface PrintCheckInput { page: { width: number; height: number }; texts: PrintItem[]; images: PrintImage[] }
+/** An image that finished loading without pixels: `src` is its path as written; its box may be empty. */
+export interface PrintBrokenImage extends PrintItem { src: string }
+
+export interface PrintCheckInput { page: { width: number; height: number }; texts: PrintItem[]; images: PrintImage[]; broken?: PrintBrokenImage[] }
 
 export type PrintEdge = "top" | "right" | "bottom" | "left";
 
-export type PrintIssue = { kind: "lowDpi"; block: string; index: number; dpi: number; box: PrintBox } | { kind: "margin"; edge: PrintEdge; count: number; distance: number; block: string; index: number; box: PrintBox } | { kind: "underfill"; dimension: "height" | "width"; filled: number; empty: PrintEdge; box: PrintBox }
+export type PrintIssue = { kind: "brokenImage"; block: string; index: number; src: string; box: PrintBox } | { kind: "lowDpi"; block: string; index: number; dpi: number; box: PrintBox } | { kind: "margin"; edge: PrintEdge; count: number; distance: number; block: string; index: number; box: PrintBox } | { kind: "underfill"; dimension: "height" | "width"; filled: number; empty: PrintEdge; box: PrintBox }
 
 const EDGES: PrintEdge[] = ["top", "right", "bottom", "left"];
 
@@ -100,13 +103,14 @@ function underfillIssue(items: readonly PrintItem[], page: { width: number; heig
   return { kind: "underfill", dimension: "width", filled: round(fillW, 2), empty, box };
 }
 
-/** Print issues of a poster: low-DPI images in input order, then margin issues by edge, then at most one underfill. */
+/** Print issues of a poster: images that did not load, low-DPI images in input order, then margin issues by edge, then at most one underfill. */
 export function checkPosterPrint(input: PrintCheckInput): PrintIssue[] {
   const page = input?.page;
   if (!page || !positive(page.width) || !positive(page.height)) return [];
   const texts = validItems(input.texts);
   const images = validItems(input.images);
-  const issues = lowDpiIssues(images);
+  const issues: PrintIssue[] = (input.broken ?? []).map(({ block, index, src, box }) => ({ kind: "brokenImage", block, index, src, box }));
+  issues.push(...lowDpiIssues(images));
   const items: PrintItem[] = [...texts, ...images];
   issues.push(...marginIssues(items, page));
   const underfill = underfillIssue(items, page);
@@ -116,6 +120,7 @@ export function checkPosterPrint(input: PrintCheckInput): PrintIssue[] {
 
 /** The one-line text of a print issue, as shown in the status and the panel. */
 export function describePrintIssue(issue: PrintIssue): string {
+  if (issue.kind === "brokenImage") return `Image did not load: ${issue.src}`;
   if (issue.kind === "lowDpi") return `Image at ${issue.dpi} DPI at print size (needs ${PRINT_MIN_DPI})`;
   if (issue.kind === "margin") return `${issue.count} ${issue.count === 1 ? "item" : "items"} within ${PRINT_SAFE_MARGIN_MM} mm of the ${issue.edge} edge, closest ${issue.distance} mm`;
   return `Content fills ${Math.round(issue.filled * 100)}% of the page ${issue.dimension}; the ${issue.empty} is empty`;

@@ -58,7 +58,7 @@ const mockBx = {
     },
     sync: { get: jest.fn(async () => ({})), set: jest.fn(async () => undefined) },
   },
-  tabs: { create: jest.fn(async (_props: { url?: string }) => ({ id: 1 })) },
+  tabs: { create: jest.fn(async (_props: { url?: string }) => ({ id: 1 })), getCurrent: jest.fn(async () => ({ id: 7 })), remove: jest.fn(async (_id: number) => undefined) },
   runtime: { getURL: (path: string) => `chrome-extension://labshelf/${path.replace(/^\//, "")}` },
 };
 jest.mock("webextension-polyfill", () => mockBx);
@@ -134,14 +134,14 @@ interface Opened {
   body: ReturnType<ReturnType<typeof deckTab>["mountTab"]>;
   fs: FakeFs;
   tab: { setDirty: jest.Mock; onBeforeClose: jest.Mock };
-  workspace: { openTab: jest.Mock };
+  workspace: { openTab: jest.Mock; closeTabs: jest.Mock };
   beforeClose(): Promise<boolean>;
 }
 
 function mount(params: TabParams, files: Record<string, string> = { [DECK_FILE]: HTML, [THEME_FILE]: THEME }): Opened {
   const fs = fakeFs(files);
   const tab = { setDirty: jest.fn(), onBeforeClose: jest.fn() };
-  const workspace = { openTab: jest.fn((_kind: TabKindName, _params?: TabParams, _group?: number) => undefined) };
+  const workspace = { openTab: jest.fn((_kind: TabKindName, _params?: TabParams, _group?: number) => undefined), closeTabs: jest.fn(async (_predicate: (id: string) => boolean) => true) };
   const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };
   const entry = { kind: "ready", folder: FOLDER, settings: { id: "p1", name: "P1", format: "qmd" } };
   const session = { current: () => entry };
@@ -350,6 +350,38 @@ describe("deck tab presenter, audience and poster views", () => {
     const url = String(mockBx.tabs.create.mock.calls[0]![0].url);
     expect(url.endsWith(`#/tabs/${encodeURIComponent(id)};active=${encodeURIComponent(id)}`)).toBe(true);
     t.body.dispose();
+  });
+
+  it("qa_slides2 P5 the present action starts the presenter at the slide selected in the editor", async () => {
+    const t = await mountEditor();
+    const controller = mockDeck.openDeckWorkspace.mock.results[0]!.value as FakeController;
+    controller.currentSlide.mockReturnValue(2);
+    await until(() => actions(t).some((a) => a.id === "present"));
+    actions(t).find((a) => a.id === "present")!.run();
+    t.body.dispose();
+    const presenter = mount({ projectId: "p1", path: PATH, view: "presenter" });
+    await until(() => mockDeck.openPresenter.mock.calls.length > 0);
+    expect((mockDeck.openPresenter.mock.calls[0]![1] as { slide?: number }).slide).toBe(2);
+    presenter.body.dispose();
+  });
+
+  it("qa_slides2 P1 leaving Present closes the presenter tab and the audience's browser tab", async () => {
+    const presenter = mount({ projectId: "p1", path: PATH, view: "presenter" });
+    await until(() => mockDeck.openPresenter.mock.calls.length > 0);
+    (mockDeck.openPresenter.mock.calls[0]![1] as { onExit?: () => void }).onExit?.();
+    const id = (TAB_KIND_SPECS as Record<string, { id(p: TabParams): string }>)["deck"]!.id({ projectId: "p1", path: PATH, view: "presenter" });
+    expect(presenter.workspace.closeTabs).toHaveBeenCalledTimes(1);
+    const predicate = presenter.workspace.closeTabs.mock.calls[0]![0] as (tabId: string) => boolean;
+    expect(predicate(id)).toBe(true);
+    expect(predicate(`${id}x`)).toBe(false);
+    presenter.body.dispose();
+
+    const audience = mount({ projectId: "p1", path: PATH, view: "audience" });
+    await until(() => mockDeck.openPresenter.mock.calls.length > 1);
+    (mockDeck.openPresenter.mock.calls[1]![1] as { onExit?: () => void }).onExit?.();
+    await until(() => mockBx.tabs.remove.mock.calls.length > 0);
+    expect(mockBx.tabs.remove).toHaveBeenCalledWith(7);
+    audience.body.dispose();
   });
 
   it("9.1d the posterPreview action opens the poster view of the same deck", async () => {

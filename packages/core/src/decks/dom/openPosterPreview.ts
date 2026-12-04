@@ -68,10 +68,13 @@ const roundPt = (pt: number): number => Math.round(pt * 10) / 10;
 function findSmallText(frame: DeckFrame, thresholdPt: number): Array<SmallTextFlag & { rect: CanvasRect }> {
   const view = frame.frame.contentWindow;
   if (!view) return [];
+  let equations = 0;
   return frame.leaves().flatMap(({ block, index, element }) => {
     const pt = Number.parseFloat(view.getComputedStyle(element).fontSize) * 0.75;
     if (!Number.isFinite(pt) || pt >= thresholdPt) return [];
-    const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
+    // Math drawn as SVG has no text, so it is named by its order among the flagged equations.
+    const math = element.matches("[data-math]") || element.querySelector("[data-math], svg") !== null;
+    const text = (element.textContent ?? "").replace(/\s+/g, " ").trim() || (math ? `Equation ${++equations}` : `Block ${block}`);
     return [{ block, leaf: index, pt: roundPt(pt), text, rect: element.getBoundingClientRect() }];
   });
 }
@@ -101,14 +104,14 @@ interface PosterMeasure { pxPerMm(): number; viewSize(): { width: number; height
 /** The toolbar: unit buttons, calibration status, the Calibrate button and the zoom label. */
 function buildPosterTools(unit: RulerUnit, onUnit: (unit: RulerUnit) => void): Pick<PosterView, "tools" | "status" | "zoomLabel" | "calibrateButton" | "unitButtons"> {
   const unitButton = (value: RulerUnit): HTMLButtonElement => {
-    const b = renderElement("button", { type: "button", class: "ls-poster-unit", text: value, "aria-pressed": String(value === unit), title: value === "mm" ? "Ruler in millimetres" : "Ruler in inches" });
+    const b = renderElement("button", { type: "button", class: "ls-btn ls-btn-ghost ls-poster-unit", text: value, "aria-pressed": String(value === unit), title: value === "mm" ? "Ruler in millimetres" : "Ruler in inches" });
     b.addEventListener("click", () => onUnit(value));
     return b;
   };
   const unitButtons = { mm: unitButton("mm"), in: unitButton("in") };
   const status = renderElement("span", { class: "ls-poster-calibration", role: "status" });
   const zoomLabel = renderElement("span", { class: "ls-poster-zoom", "aria-label": "Zoom" });
-  const calibrateButton = renderElement("button", { type: "button", class: "ls-poster-calibrate-open", text: "Calibrate" });
+  const calibrateButton = renderElement("button", { type: "button", class: "ls-btn ls-poster-calibrate-open", text: "Calibrate" });
   const tools = renderElement("div", { class: "ls-poster-tools", role: "toolbar", "aria-label": "Ruler" },
     renderElement("span", { class: "ls-poster-units", role: "group", "aria-label": "Ruler unit" }, unitButtons.mm, unitButtons.in), status, calibrateButton, zoomLabel);
   return { tools, status, zoomLabel, calibrateButton, unitButtons };
@@ -273,8 +276,8 @@ function bindCalibration(view: PosterView, ps: PosterState, store: CalibrationSt
   const openCalibration = (): void => {
     if (panel) return;
     const card = buildCardLine(Math.round(measure.pxPerMm() * CARD_MM));
-    const save = renderElement("button", { type: "button", class: "ls-poster-calibrate-save", text: "Save" });
-    const cancel = renderElement("button", { type: "button", class: "ls-poster-calibrate-cancel", text: "Cancel" });
+    const save = renderElement("button", { type: "button", class: "ls-btn ls-btn-primary ls-poster-calibrate-save", text: "Save" });
+    const cancel = renderElement("button", { type: "button", class: "ls-btn ls-poster-calibrate-cancel", text: "Cancel" });
     save.addEventListener("click", () => saveCalibration(card.length(), save));
     cancel.addEventListener("click", closeCalibration);
     panel = renderElement("div", { class: "ls-poster-calibrate", role: "group", "aria-label": "Calibration" },
@@ -379,7 +382,7 @@ export async function openContentPosterPreview(host: HTMLElement, options: Conte
   if (poster.printInput) {
     const input = poster.printInput();
     ps.issues = checkPosterPrint(input);
-    showPrintCheck(view.aside, view.canvasBox, ps.issues, canvas.width / input.page.width, measure.centreOn);
+    showPrintCheck(view.aside, view.canvasBox, ps.issues, canvas.width / input.page.width, measure.centreOn, ps.flags.length);
   }
   return controller;
 }

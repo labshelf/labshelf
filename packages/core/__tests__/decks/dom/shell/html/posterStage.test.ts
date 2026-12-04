@@ -7,7 +7,7 @@
 import { parseDeck } from "../../../../../src/decks/deckParse";
 import { readPosterLayout, type PosterGap, type PosterLayout } from "../../../../../src/decks/posterSections";
 import { movePosterSection, reflowPoster, resizePosterGap } from "../../../../../src/decks/posterSectionEdits";
-import { DECK, host, lastChange, openWs, POSTER, settle, workspace } from "./shellHarness";
+import { DECK, buttonIn, host, lastChange, openWs, POSTER, settle, toolbarOf, workspace } from "./shellHarness";
 
 const THEME = ":root { --deck-bg: #ffffff; --deck-fg: #1a1a1a; --poster-columns: 1 1 1; }\n";
 const section = (id: string, column: number, title: string): string =>
@@ -507,5 +507,76 @@ describe("text editing on the poster stage (qa_poster2 Q1-Q3, Q7)", () => {
     fire("dblclick", boxOf("s3"), at.x, at.y);
     await settle();
     expect(editable()?.textContent).toBe("Text of Three.");
+  });
+});
+
+describe("overflow marks on the HTML poster stage (qa_poster2 Q4)", () => {
+  /** Gives the frame's block elements a scroll height: `tall` blocks hold 553 px of content in a 360 px box, the others fit. */
+  function layOut(tall: readonly string[]): void {
+    const view = host.querySelector("iframe")!.contentWindow as unknown as typeof globalThis;
+    const height = (el: HTMLElement, content: boolean): number => (tall.includes(el.getAttribute("data-block") ?? "") && content ? 553 : 360);
+    Object.defineProperty(view.HTMLElement.prototype, "scrollHeight", { configurable: true, get(this: HTMLElement) { return height(this, true); } });
+    Object.defineProperty(view.HTMLElement.prototype, "clientHeight", { configurable: true, get(this: HTMLElement) { return height(this, false); } });
+  }
+  const marked = (): string[] => Array.from(host.querySelectorAll<HTMLElement>("[data-block-box].is-overflow")).map((el) => el.getAttribute("data-block-box")!);
+
+  it("a header whose title pushes its content past the box gets an outline and an Overflow badge; the others none", async () => {
+    await openPoster();
+    layOut(["head"]);
+    fire("pointerdown", boxOf("s1"), 1, 1);
+    fire("pointerup", boxOf("s1"), 1, 1);
+    expect(marked()).toEqual(["head"]);
+    const badge = boxOf("head").querySelector<HTMLElement>("[data-overflow-badge]")!;
+    expect([badge.textContent, badge.title]).toEqual(["Overflow", "Content overflows this block"]);
+    expect(boxOf("s1").querySelector("[data-overflow-badge]")).toBeNull();
+  });
+
+  it("the mark goes once the content fits again", async () => {
+    await openPoster();
+    layOut(["head"]);
+    fire("pointerdown", boxOf("s1"), 1, 1);
+    fire("pointerup", boxOf("s1"), 1, 1);
+    layOut([]);
+    fire("pointerdown", boxOf("s2"), 1, 1);
+    fire("pointerup", boxOf("s2"), 1, 1);
+    expect(marked()).toEqual([]);
+    expect(host.querySelector("[data-overflow-badge]")).toBeNull();
+  });
+});
+
+describe("inserting on a sectioned poster (qa_poster2 Q9, qa_poster3 R7)", () => {
+  const blocksOf = (html: string) => parseDeck(html).model!.slides[0]!.blocks;
+  const sectionHtml = (html: string, id: string): string => { const block = blocksOf(html).find((b) => b.id === id)!; return html.slice(block.range.from, block.range.to); };
+  const insert = async (label: string): Promise<void> => {
+    buttonIn(toolbarOf("Insert"), label)!.click();
+    await settle();
+  };
+
+  it("an equation goes into the selected section's flow, not over the page as a free block", async () => {
+    const onChange = await openPoster();
+    workspace!.selectBlocks(["s3"]);
+    await insert("Equation");
+    const html = lastChange(onChange).html;
+    expect(blocksOf(html).map((b) => b.id)).toEqual(blocksOf(START.html).map((b) => b.id));
+    expect(sectionHtml(html, "s3")).toContain('<div data-math="display">E = mc^2</div>');
+  });
+
+  it("an image with nothing selected goes into the last section as a figure", async () => {
+    const changes = await openWs(START.html, { theme: START.theme, pickImage: async () => "assets/plot.png" });
+    await insert("Image");
+    const html = lastChange(changes).html;
+    expect(blocksOf(html).map((b) => b.id)).toEqual(blocksOf(START.html).map((b) => b.id));
+    expect(sectionHtml(html, "s4")).toContain('<img src="assets/plot.png"');
+  });
+
+  it("a rectangle is a free block put behind the sections", async () => {
+    const onChange = await openPoster();
+    buttonIn(toolbarOf("Insert"), "Shapes")!.click();
+    await settle();
+    Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']")).find((item) => item.textContent!.trim() === "Rectangle")!.click();
+    await settle();
+    const ids = blocksOf(lastChange(onChange).html).map((b) => b.id);
+    expect(ids[0]).toMatch(/^shape/);
+    expect(ids.slice(1)).toEqual(blocksOf(START.html).map((b) => b.id));
   });
 });

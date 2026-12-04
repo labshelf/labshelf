@@ -33,11 +33,20 @@ export async function readDeckKind(uri: vscode.Uri): Promise<"talk" | "poster" |
   return uri.path.includes("/posters/") ? "poster" : uri.path.includes("/talks/") ? "talk" : null;
 }
 
-const isPresenterWire = (value: unknown): boolean => typeof value === "object" && value !== null && (value as { type?: unknown }).type === "presenter";
+const isPresenterWire = (value: unknown): value is { type: "presenter"; message?: unknown } => typeof value === "object" && value !== null && (value as { type?: unknown }).type === "presenter";
 
-/** Forwards every message of type "presenter" from one webview to the other unchanged, both ways, and drops everything else. */
-export function relayPresenter(a: vscode.Webview, b: vscode.Webview): vscode.Disposable {
-  const forward = (to: vscode.Webview) => (raw: unknown): void => { if (isPresenterWire(raw)) void to.postMessage(raw); };
+const isExitWire = (value: { message?: unknown }): boolean => typeof value.message === "object" && value.message !== null && (value.message as { type?: unknown }).type === "exit";
+
+/**
+ * Forwards every message of type "presenter" from one webview to the other unchanged, both ways, and drops everything else; an exit
+ * (Escape in either view) is forwarded and then reported to `onExit`, since the pages cannot close their own panels.
+ */
+export function relayPresenter(a: vscode.Webview, b: vscode.Webview, onExit?: () => void): vscode.Disposable {
+  const forward = (to: vscode.Webview) => (raw: unknown): void => {
+    if (!isPresenterWire(raw)) return;
+    void to.postMessage(raw);
+    if (isExitWire(raw)) onExit?.();
+  };
   const subscriptions = [a.onDidReceiveMessage(forward(b)), b.onDidReceiveMessage(forward(a))];
   return new vscode.Disposable(() => { while (subscriptions.length) subscriptions.pop()?.dispose(); });
 }
@@ -48,20 +57,23 @@ export function relayPresenter(a: vscode.Webview, b: vscode.Webview): vscode.Dis
  */
 export interface PdfPanelSource { pdf: vscode.Uri; format: SourceDeckFormat; text: string; slideOfPage?: number[] }
 
-interface PanelRequest { deckUri: vscode.Uri; mode: PanelMode; title: string; deps: DeckCommandDeps; pdf?: PdfPanelSource }
+/** `slide` is the 0-based slide the Present views start at. */
+interface PanelRequest { deckUri: vscode.Uri; mode: PanelMode; title: string; deps: DeckCommandDeps; pdf?: PdfPanelSource; slide?: number }
 
 /** A webview panel on the deck bundle that answers the page's ready message with an init for its mode, and every other page message through `handle`. */
 async function openDeckPanel(request: PanelRequest, handle: (message: PanelPageMessage, post: (message: DeckHostMessage) => void) => Promise<void>): Promise<vscode.WebviewPanel> {
-  const { deckUri, mode, title, deps, pdf } = request;
+  const { deckUri, mode, title, deps, pdf, slide } = request;
   const folder = vscode.Uri.joinPath(deckUri, "..");
   const themeUri = vscode.Uri.joinPath(folder, "theme.css");
   const pdfjs = pdf ? deps.locatePdfjs?.() ?? null : null;
-  const panel = vscode.window.createWebviewPanel("labshelf.deckPanel", title, vscode.ViewColumn.Beside, {
+  // In the active group: a panel beside the deck editor would squeeze both (the audience then moves to its own window).
+  const panel = vscode.window.createWebviewPanel("labshelf.deckPanel", title, vscode.ViewColumn.Active, {
     enableScripts: true,
     retainContextWhenHidden: true,
     localResourceRoots: [bundleDirectory(deps.extensionUri), webviewChunksDir(deps.extensionUri), folder, ...(pdf ? [vscode.Uri.joinPath(pdf.pdf, "..")] : []), ...(pdfjs ? [pdfjs.root, vscode.Uri.joinPath(pdfjs.pdfjs, "..")] : [])],
   });
   const post = (message: DeckHostMessage): void => { void panel.webview.postMessage(message); };
+  const start = slide === undefined ? {} : { slide };
   const sendInit = async (): Promise<void> => {
     if (pdf) {
       const urls = resolvePdfjsUris(panel.webview, pdfjs);
@@ -69,12 +81,12 @@ async function openDeckPanel(request: PanelRequest, handle: (message: PanelPageM
       const assets = { pdfjsUrl: urls.pdfjsWebviewUri.toString(), workerUrl: urls.workerWebviewUri.toString(), cMapUrl: urls.cMapWebviewUrl, stdFontUrl: urls.standardFontWebviewUrl, wasmUrl: urls.wasmWebviewUrl, iccUrl: urls.iccWebviewUrl };
       // The version in the query makes a rebuilt PDF bypass the webview cache.
       const pdfUrl = `${panel.webview.asWebviewUri(pdf.pdf).toString()}?v=${Date.now()}`;
-      post({ type: "init", mode, deck: "", theme: "", version: 0, assetBase: "", kind: mode === "poster" ? "poster" : "talk", pdf: { url: pdfUrl, assets, notes: readSourceDeckNotes(pdf.format, pdf.text), ...(pdf.slideOfPage && { slideOfPage: pdf.slideOfPage }) } });
+      post({ type: "init", mode, ...start, deck: "", theme: "", version: 0, assetBase: "", kind: mode === "poster" ? "poster" : "talk", pdf: { url: pdfUrl, assets, notes: readSourceDeckNotes(pdf.format, pdf.text), ...(pdf.slideOfPage && { slideOfPage: pdf.slideOfPage }) } });
       return;
     }
     const deck = (await readDeckText(deckUri)) ?? "";
     const theme = await readThemeText(themeUri);
-    post({ type: "init", mode, deck, theme, version: 0, assetBase: `${panel.webview.asWebviewUri(folder).toString()}/`, kind: parseDeck(deck).model?.kind ?? null });
+    post({ type: "init", mode, ...start, deck, theme, version: 0, assetBase: `${panel.webview.asWebviewUri(folder).toString()}/`, kind: parseDeck(deck).model?.kind ?? null });
   };
   const subscription = panel.webview.onDidReceiveMessage((raw: unknown) => {
     const message = parsePanelPageMessage(raw);
@@ -96,13 +108,17 @@ const deckLabel = (deckUri: vscode.Uri): string => {
   return /^(talks|posters)$/.test(parts.at(-3) ?? "") ? parts.at(-2) ?? "deck" : parts.at(-1) ?? "deck";
 };
 
-/** Opens the presenter panel and the audience panel of a talk, relays presenter messages between them through the host, then moves the audience panel to a new window; closing either closes both. */
-export async function openPresenterPanels(deckUri: vscode.Uri, deps: DeckCommandDeps, pdf?: PdfPanelSource): Promise<{ audience: vscode.WebviewPanel; presenter: vscode.WebviewPanel }> {
+/**
+ * Opens the presenter panel and the audience panel of a talk at `slide` (0-based; the first when absent), relays presenter messages between
+ * them through the host, then moves the audience panel to a new window; closing either, or Escape in either, closes both.
+ */
+export async function openPresenterPanels(deckUri: vscode.Uri, deps: DeckCommandDeps, pdf?: PdfPanelSource, slide?: number): Promise<{ audience: vscode.WebviewPanel; presenter: vscode.WebviewPanel }> {
   const label = deckLabel(deckUri);
   const ignore = async (): Promise<void> => {};
-  const presenter = await openDeckPanel({ deckUri, mode: "presenter", title: `Presenter: ${label}`, deps, ...(pdf ? { pdf } : {}) }, ignore);
-  const audience = await openDeckPanel({ deckUri, mode: "audience", title: `Audience: ${label}`, deps, ...(pdf ? { pdf } : {}) }, ignore);
-  const relay = relayPresenter(audience.webview, presenter.webview);
+  const shared = { deckUri, deps, ...(pdf ? { pdf } : {}), ...(slide === undefined ? {} : { slide }) };
+  const presenter = await openDeckPanel({ ...shared, mode: "presenter", title: `Presenter: ${label}` }, ignore);
+  const audience = await openDeckPanel({ ...shared, mode: "audience", title: `Audience: ${label}` }, ignore);
+  const relay = relayPresenter(audience.webview, presenter.webview, () => closeBoth());
   let closing = false;
   const closeBoth = (): void => {
     if (closing) return;

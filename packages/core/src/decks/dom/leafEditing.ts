@@ -1,5 +1,5 @@
 // Deck editor text editing: one frame leaf made contenteditable, read back as allowed inline HTML (or as text for a leaf with math), committed on Enter,
-// blur or an outside press, restored on Escape; Mod+B/I/U format the selection, Mod+K asks for the link input and paste inserts plain text.
+// Escape, blur or an outside press (cancel restores it, for Undo while editing); Mod+B/I/U format the selection, Mod+K asks for the link input and paste inserts plain text.
 import { leafInlineHtml, toggleLeafMark, type LeafMark } from "./leafFormat.js";
 
 export interface LeafEditingCallbacks {
@@ -9,7 +9,7 @@ export interface LeafEditingCallbacks {
   commitInline(block: string, leaf: number, html: string): void;
   /** Mod+K in an open leaf without math: the host shows its link input. */
   requestLink(): void;
-  /** The leaf closed without a change (unchanged text or Escape). */
+  /** The leaf closed without a change (unchanged text, or cancelled). */
   closed(): void;
   /** A double-click in the frame document outside an open leaf. */
   doubleClick(target: Element): void;
@@ -66,7 +66,7 @@ function insertPlainText(element: HTMLElement, text: string): void {
   element.normalize();
 }
 
-/** The frame document listeners: double-click outside the leaf, Enter and Escape inside it, blur and outside presses commit. */
+/** The frame document listeners: double-click outside the leaf; Enter or Escape inside it, blur and outside presses commit. */
 function frameListeners(editing: LeafEditing, openElement: () => HTMLElement | null, held: () => boolean, callbacks: LeafEditingCallbacks): FrameListeners {
   return {
     dblclick(event) {
@@ -87,12 +87,10 @@ function frameListeners(editing: LeafEditing, openElement: () => HTMLElement | n
       } else if (formattable && mod && !key.shiftKey && key.key.toLowerCase() === "k") {
         key.preventDefault();
         callbacks.requestLink();
-      } else if (key.key === "Enter" && !key.shiftKey) {
+      } else if ((key.key === "Enter" && !key.shiftKey) || key.key === "Escape") {
+        // Escape keeps the typed text, as in Keynote and PowerPoint; Undo takes it back.
         key.preventDefault();
         editing.commit();
-      } else if (key.key === "Escape") {
-        key.preventDefault();
-        editing.cancel();
       }
     },
     focusout(event) {

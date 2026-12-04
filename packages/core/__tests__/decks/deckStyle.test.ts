@@ -29,6 +29,14 @@ describe("setBlockStyle", () => {
 });
 
 describe("shape blocks", () => {
+  it("draws a new line with a visible stroke and a new rect or ellipse with a fill (QA G30 R4)", () => {
+    const rect = { left: 10, top: 20, width: 300, height: 8 };
+    const line = /<line\b[^>]*\bstroke="([^"]*)" stroke-width="([^"]*)"/.exec(shapeBlockHtml("l", "line", rect))!;
+    expect(line[1]).not.toBe("none");
+    expect(Number(line[2])).toBeGreaterThanOrEqual(2);
+    expect(shapeBlockHtml("r", "rect", rect)).toMatch(/fill="#[0-9a-f]{6}" stroke="none"/);
+  });
+
   it.each(["rect", "ellipse", "line"] as const)("inserts a %s that validates and restyles it", (kind) => {
     const added = applyDeckEdit(SAMPLE_TALK, { kind: "addBlock", slide: 0, html: shapeBlockHtml("shape-1", kind, { left: 10, top: 20, width: 300, height: 200 }) });
     expect(added.ok).toBe(true);

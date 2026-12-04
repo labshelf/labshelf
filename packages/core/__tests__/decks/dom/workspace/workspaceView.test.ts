@@ -5,7 +5,7 @@
 // These tests run Typst decks, which are off in the product.
 jest.mock("../../../../src/decks/typstDecks", () => ({ TYPST_DECKS_ENABLED: true }));
 import { readSourceDeckBlocks } from "../../../../src/decks/index.js";
-import { BEAMER, flush, mount, talk, type Rig } from "./workspaceHarness";
+import { BEAMER, flush, mount, poster, talk, type Rig } from "./workspaceHarness";
 
 const openPdfDeck = jest.fn();
 jest.mock("../../../../src/decks/dom/pdfDeck", () => ({ ...jest.requireActual("../../../../src/decks/dom/pdfDeck"), openPdfDeck: (...args: unknown[]) => openPdfDeck(...args) }));
@@ -84,5 +84,37 @@ describe("overflow badges", () => {
     await built(rig);
     expect(gridBadges(rig)).toEqual([1]);
     expect(panelBadges(rig)).toEqual([1]);
+  });
+});
+
+describe("the stage without a PDF", () => {
+  const card = (rig: Rig): HTMLElement | null => rig.root.querySelector<HTMLElement>(".dw-empty-card");
+  const cardButton = (rig: Rig, label: string): HTMLButtonElement | undefined =>
+    [...card(rig)!.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === label);
+
+  it("builds a new talk once when it opens with no PDF and no build, and says it is compiling", async () => {
+    const rig = talk();
+    await flush();
+    expect(rig.calls.buildRun).toBe(1);
+    rig.emitBuild({ state: "building", errors: 0 });
+    expect(card(rig)!.textContent).toContain("Compiling the PDF");
+    rig.emitBuild({ state: "failed", errors: 1 });
+    await flush();
+    expect(rig.calls.buildRun).toBe(1);
+  });
+
+  it("shows a failed build in the pane with Show problems and Build again", async () => {
+    const rig = poster();
+    await flush();
+    rig.emitBuild({ state: "building", errors: 0 });
+    rig.emitBuild({ state: "failed", errors: 2 });
+    await flush();
+    expect(card(rig)!.textContent).toContain("The build failed with 2 errors");
+    expect(card(rig)!.textContent).not.toContain("No PDF yet");
+    cardButton(rig, "Show problems")!.click();
+    expect(rig.calls.showProblems).toBe(1);
+    const before = rig.calls.buildRun;
+    cardButton(rig, "Build again")!.click();
+    expect(rig.calls.buildRun).toBe(before + 1);
   });
 });

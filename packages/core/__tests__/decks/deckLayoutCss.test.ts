@@ -18,6 +18,8 @@ const base = (width: string, height: string): string =>
     "[data-poster] p,[data-poster] li{font-size:var(--poster-font-body,42px)}",
     "[data-poster] figcaption{font-size:var(--poster-font-caption,32px)}",
     '[data-poster="header"] p{font-size:var(--poster-font-authors,56px)}',
+    // A takeaway sentence stays large over the section paragraph rule (QA G30 P2).
+    "[data-poster] .poster-takeaway{font-size:var(--poster-font-title,112px)}",
     // The block text styles of the properties panel reach the block's children.
     '[data-block][style*="font-family:"] *{font-family:inherit}',
     '[data-block][style*="font-size:"] *{font-size:inherit}',

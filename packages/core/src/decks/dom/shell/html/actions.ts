@@ -1,4 +1,4 @@
-// The deck workspace's edits: inserting text, image, equation, chart and shape blocks, editing a chart through the figure editor, duplicating, deleting, ordering and aligning the
+// The deck workspace's edits: inserting text, image, equation, chart and shape blocks (into a section on a sectioned poster), editing a chart through the figure editor, duplicating, deleting, ordering and aligning the
 // selection (duplicate and align through arrange.ts), and new slides from a layout; each one undo step through the bare editor.
 import { applyDeckEdit } from "../../../deckEdit.js";
 import { equationBlockHtml, freeDeckBlockId, imageBlockHtml, reorderDeckBlock, textBlockHtml } from "../../../deckBlocks.js";
@@ -7,10 +7,13 @@ import type { DeckBlock, DeckRect } from "../../../deckParse.js";
 import { deckCanvasPx } from "../../../deckSizes.js";
 import { findDeckBlock, shapeBlockHtml } from "../../../deckStyle.js";
 import { chartBlockHtml, deckChartLabel, readDeckChart, setDeckChart, type DeckChart } from "../../../deckCharts.js";
+import { readPosterLayout } from "../../../posterSections.js";
+import { addPosterEquation, addPosterFigure } from "../../../posterSectionEdits.js";
 import { readFigureModel, type FigureModel } from "../../../../qmd/chart/index.js";
 import type { FigureEditorResult } from "../../../../qmd/dom/figureEditor/index.js";
 import { showToast } from "../../../../ui/dom/index.js";
 import { alignBlocks, duplicateBlocks } from "./arrange.js";
+import { commitPosterEdit } from "./posterStage.js";
 import type { BlockInsertKind, ShellContext } from "./types.js";
 
 export const canvasOf = (ctx: ShellContext): { width: number; height: number } => (ctx.view.model?.size ? deckCanvasPx(ctx.view.model.size) : { width: 1920, height: 1080 });
@@ -107,12 +110,41 @@ async function blockHtml(ctx: ShellContext, kind: Exclude<BlockInsertKind, "char
 
 const ID_PREFIX: Record<BlockInsertKind, string> = { text: "text", image: "image", equation: "equation", chart: "chart", rect: "shape", ellipse: "shape", line: "shape" };
 
-/** Adds a block of `kind` in the middle of the current slide and selects it. */
+/** The section of a sectioned poster an image or equation goes into: the selected one, else the last in reading order; undefined for other decks. */
+function targetSection(ctx: ShellContext): string | undefined {
+  const layout = ctx.view.model?.kind === "poster" ? readPosterLayout(ctx.view.html, ctx.view.theme) : null;
+  const sections = layout?.columns.flat().map((box) => box.id) ?? [];
+  const selected = ctx.view.blocks.length === 1 ? ctx.view.blocks[0]! : undefined;
+  return selected && sections.includes(selected) ? selected : sections[sections.length - 1];
+}
+
+/** On a sectioned poster an image or equation joins a section's flow, so reflow and Balance place it; true when it went there. */
+async function insertIntoSection(ctx: ShellContext, kind: BlockInsertKind): Promise<boolean> {
+  if (kind !== "image" && kind !== "equation") return false;
+  const section = targetSection(ctx);
+  if (!section) return false;
+  if (kind === "equation") {
+    commitPosterEdit(ctx, addPosterEquation(ctx.view.html, ctx.view.theme, section, "E = mc^2"), "Insert equation");
+  } else {
+    const src = await ctx.options.pickImage?.();
+    if (src) commitPosterEdit(ctx, addPosterFigure(ctx.view.html, ctx.view.theme, section, src), "Add figure");
+  }
+  ctx.editor.selectBlocks([section]);
+  return true;
+}
+
+/** Adds a block of `kind` in the middle of the current slide and selects it; on a sectioned poster an image or equation goes into a section, and a filled shape behind the text. */
 export async function insertBlock(ctx: ShellContext, kind: BlockInsertKind): Promise<void> {
   if (kind === "chart") return insertChart(ctx);
+  if (await insertIntoSection(ctx, kind)) return;
   const id = freeDeckBlockId(ctx.view.model, ID_PREFIX[kind]);
   const html = await blockHtml(ctx, kind, id);
-  if (html) ctx.edit([(current) => applyDeckEdit(current, { kind: "addBlock", slide: ctx.view.slide, html })], "Insert block", [id]);
+  if (!html) return;
+  const behind = ctx.view.model?.kind === "poster" && (kind === "rect" || kind === "ellipse");
+  ctx.edit([
+    (current) => applyDeckEdit(current, { kind: "addBlock", slide: ctx.view.slide, html }),
+    ...(behind ? [(current: string) => reorderDeckBlock(current, id, "back")] : []),
+  ], "Insert block", [id]);
 }
 
 /** Duplicates the selected blocks 24 px off as one step (arrange.ts). */

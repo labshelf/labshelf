@@ -132,14 +132,16 @@ describe("the shell on a mounted workspace: header", () => {
   it("A4 the build button follows the build state and a click on it builds", async () => {
     const rig = talk();
     await flush();
+    // The file has no PDF, so it built once by itself when it opened.
+    expect(rig.calls.buildRun).toBe(1);
     const build = rig.root.querySelector<HTMLButtonElement>(".dw-code-bar .dw-build")!;
     expect(build.dataset["state"]).toBe("none");
     build.click();
-    expect(rig.calls.buildRun).toBe(1);
+    expect(rig.calls.buildRun).toBe(2);
     rig.emitBuild({ state: "building", errors: 0 });
     expect(build.dataset["state"]).toBe("building");
     build.click();
-    expect(rig.calls.buildRun).toBe(1);
+    expect(rig.calls.buildRun).toBe(2);
     rig.emitBuild({ state: "succeeded", errors: 0 });
     expect(build.dataset["state"]).toBe("succeeded");
   });
@@ -153,7 +155,8 @@ describe("the shell on a mounted workspace: header", () => {
     expect(build.textContent).toContain("2");
     build.click();
     expect(rig.calls.showProblems).toBe(1);
-    expect(rig.calls.buildRun).toBe(0);
+    // Only the build the file ran by itself when it opened with no PDF.
+    expect(rig.calls.buildRun).toBe(1);
   });
 
   it("A4 the code bar holds the code view, the insert groups, Build and Preview; the preview bar holds Grid or the shape, the panels and the shows", async () => {
