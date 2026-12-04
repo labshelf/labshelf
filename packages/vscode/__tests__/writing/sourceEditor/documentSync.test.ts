@@ -1,5 +1,6 @@
 // Tests the document sync: client pushes become WorkspaceEdits, their echo is swallowed, outside edits reach the clients, save and dirty follow the document.
 import * as vscode from "vscode";
+import { createSourceAuthority } from "@labshelf/core";
 
 import { createDocumentSync } from "../../../src/writing/sourceEditor/documentSync";
 
@@ -236,6 +237,26 @@ describe("documentSync push", () => {
     const resyncs = [first, second].map(({ client }) => client.posts.filter((p) => p.type === "resync").pop());
     expect(resyncs[0]).toEqual({ type: "resync", text: "?hello", version: authority.version });
     expect(resyncs[1]).toEqual(resyncs[0]);
+  });
+
+  it("3.1b a push typed before a divergence resync lands where it was typed, not at the start of the file", async () => {
+    const doc = fakeTextDocument("/p/main.tex", "\\documentclass{article}\nSee \\cite{key\nEnd.");
+    const authority = createSourceAuthority({ text: doc.document.getText(), lineBreak: "\n" });
+    let garble = true;
+    const edits = applyingEdits(doc);
+    const garbling = jest.fn(async (edit: vscode.WorkspaceEdit) => {
+      if (!garble) return edits(edit);
+      garble = false;
+      doc.change([{ from: 15, to: 22, insert: "report" }]);
+      return true;
+    });
+    const { sync } = panel(doc, authority as unknown as ReturnType<typeof fakeAuthority>, "a", garbling);
+    const typedOn = authority.version;
+    await sync.receive({ type: "push", version: typedOn, updates: [insert("a", 0, "%")] } as never);
+    const at = "\\documentclass{article}\nSee \\cite{key".length;
+    await sync.receive({ type: "push", version: typedOn, updates: [insert("a", at, "}.")] } as never);
+    expect(doc.document.getText()).toBe("\\documentclass{report}\nSee \\cite{key}.\nEnd.");
+    expect(authority.text()).toBe(doc.document.getText());
   });
 
   it("3.1b when applyEdit returns false the client gets a resync from the document", async () => {
