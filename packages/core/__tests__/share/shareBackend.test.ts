@@ -44,6 +44,13 @@ describe("Worker share client", () => {
     await expect(failure).rejects.toMatchObject({ code: "unauthorized", status: 401 });
   });
 
+  it("R14 reports a 404 on an owner write as a relay without sharing, not as a malformed answer", async () => {
+    const { doFetch } = fakeFetch(() => new Response("Not found", { status: 404 }));
+    const failure = createWorkerShareBackend({ relayUrl, ownerSecret: "s", fetch: doFetch }).putBlob(id, hash, new Uint8Array([1]));
+    await expect(failure).rejects.toMatchObject({ code: "notFound", status: 404 });
+    await expect(failure).rejects.toThrow(/does not support sharing/);
+  });
+
   it("reads publicly and answers undefined for a missing share", async () => {
     const found = fakeFetch(() => new Response(new Uint8Array([7, 8]), { status: 200 }));
     const reader = createWorkerShareReader({ relayUrl, fetch: found.doFetch });

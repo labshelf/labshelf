@@ -1,4 +1,4 @@
-// Runs LabShelf's relay Worker code on a Node http server bound to 127.0.0.1, so two clients can collaborate live
+// Runs LabShelf's relay and share Worker code on a Node http server bound to 127.0.0.1, so two clients can collaborate live, and share links work,
 // without Cloudflare. Dev only: `LABSHELF_DEV_RELAY_SECRET=<secret> node scripts/dev/localRelay.mjs --port 8787 [--data <dir>]`.
 // The Durable Objects (Room, Inbox, Mirror) run on node:sqlite, in memory or in files under --data; sockets go through `ws`.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -26,12 +26,13 @@ const noSpellChecker = {
 };
 
 const ENTRY = `
-export { answerRelayRequest } from "./relay/worker/answerRelayRequest.js";
+export { answerRelayRequest, answerShareRequest } from "./relay/worker/answerRelayRequest.js";
 export { Room } from "./relay/worker/room.js";
 export { Inbox } from "./relay/worker/inbox.js";
 export { Mirror } from "./relay/worker/mirror.js";
 export { decodeServerMessage, encodeRelayMessage, MAX_RELAY_MESSAGE_BYTES, RELAY_PATH } from "./relay/index.js";
 export { addRelayShare, fetchTicket } from "./collab/relays/relayTransport.js";
+export { SHARE_PATH } from "./relay/relayPaths.js";
 `;
 
 let relayCode;
@@ -173,9 +174,11 @@ export async function startLocalRelay({ port, ownerSecret, dataDir, log = (line)
   const wss = new WebSocketServer({ noServer: true, maxPayload: code.MAX_RELAY_MESSAGE_BYTES });
   let origin = `http://${HOST}:${port}`;
 
+  // The deployed relay and share Workers are two; here one server answers both, so Share Deck as Link works against it too.
+  const answer = (request) => (new URL(request.url).pathname.startsWith(code.SHARE_PATH.prefix) ? code.answerShareRequest(request, env) : code.answerRelayRequest(request, env));
   const server = createServer(async (req, res) => {
     try {
-      const response = await code.answerRelayRequest(await toRequest(req, origin), env);
+      const response = await answer(await toRequest(req, origin));
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) {
