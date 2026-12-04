@@ -96,4 +96,16 @@ describe("cellSummary", () => {
     cellSummary(code, [out], NOW);
     expect([JSON.stringify(code.toJSON()), JSON.stringify(out.toJSON())]).toEqual(before);
   });
+
+  it("hints the cell by its label, else by its first code line when the label is a cell-<n> position", () => {
+    expect(cellSummary(cell("python", "fit"), [], NOW).hint).toBe("fit");
+    const unlabeled = s.node("code_cell", { lang: "python", options: "#| label: cell-4\n", code: "\n  import numpy as np\nx = 1\n", info: "{python}" });
+    expect(cellSummary(unlabeled, [], NOW).hint).toBe("import numpy as np");
+  });
+
+  it("says a cell in a language no host runs is not supported, with state unsupported", () => {
+    const summary = cellSummary(cell("julia"), [], NOW);
+    expect(summary.text).toBe("julia · not supported: cells run Python, R or Mathematica");
+    expect(summary.state).toBe("unsupported");
+  });
 });

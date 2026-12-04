@@ -20,7 +20,7 @@ describe("createCellRunStatus", () => {
     expect(status.el.hidden).toBe(false);
     expect(status.el.getAttribute("role")).toBe("status");
     expect(status.el.textContent).toContain("Running bound…");
-    expect(buttons(status.el)).toEqual(["Cancel"]);
+    expect(buttons(status.el)).toEqual(["Stop"]);
     status.el.querySelector("button")!.click();
     expect(cancelled).toEqual(["r1"]);
     expect(status.owns("r1")).toBe(true);
@@ -36,7 +36,7 @@ describe("createCellRunStatus", () => {
     status.show("r1", "running");
     expect(status.el.textContent).toContain("Running cell…");
     expect(status.show("r9", "done")).toBe(false);
-    expect(buttons(status.el)).toEqual(["Cancel"]);
+    expect(buttons(status.el)).toEqual(["Stop"]);
   });
 
   it("hides on done and shows the error and cancelled texts without a button", () => {
@@ -115,6 +115,29 @@ function setup() {
   editor.addEventListener("qmd-cell-ran", (e) => parentSeen.push(e));
   return { group, show: showOn(group), run, ids, cell, other, events, parentSeen };
 }
+
+describe("G22 the row says when a session ended", () => {
+  it("says a cancel during a run stopped the session, and a cancel before it started only cancelled", () => {
+    const status = createCellRunStatus({ onCancel: () => {} });
+    status.start("r1", "a", "python");
+    status.show("r1", "running");
+    status.show("r1", "cancelled");
+    expect(status.el.textContent).toBe("Run cancelled. Python was stopped, so earlier definitions are gone.");
+    status.start("r2", "a", "r");
+    status.show("r2", "cancelled");
+    expect(status.el.textContent).toBe("Run cancelled.");
+  });
+
+  it("says the language restarted when a run had to start a fresh session", () => {
+    const t = setup();
+    t.run("scale", "x\n", "python");
+    t.show(t.ids[0]!, "running");
+    t.show(t.ids[0]!, "done", { durationMs: 5, restarted: true });
+    const row = t.cell.parentElement!.nextElementSibling as HTMLElement;
+    expect(row.hidden).toBe(false);
+    expect(row.textContent).toBe("Python restarted, earlier definitions are gone.");
+  });
+});
 
 describe("createCellRunGroup.show qmd-cell-ran", () => {
   it("1.2d names the event qmd-cell-ran", () => {

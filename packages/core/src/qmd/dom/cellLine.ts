@@ -7,10 +7,10 @@ import { renderElement } from "../../ui/dom/index.js";
 import { showMenu } from "../../ui/dom/widgets/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
 import { cellMenuEntries } from "./cellMenu.js";
-import type { CellSummaryState } from "./cellSummary.js";
+import { cellLanguageName, type CellSummary, type CellSummaryState } from "./cellSummary.js";
 import { isNoteCell, renderLanguagePicker, renderRestartButton, type CellControls } from "./inlineViews.js";
 import type { NoteActions } from "./noteBar.js";
-import { outputContent, readCellLabel } from "./outputView.js";
+import { formatRunTime, outputContent, readCellLabel } from "./outputView.js";
 import { shortcutLabel } from "./qmdCommands.js";
 
 /** What the cell line shows: `queue` is the queue mark (or null), `menu()` makes the ⋯ button, which shows only while the note is editable. */
@@ -23,16 +23,19 @@ export function renderCellMenuButton(view: EditorView, getPos: () => number | un
   return button;
 }
 
-/** The children of the quiet line under the code: the language picker (or the fence language as text), Run with the last run's time, the queue mark, Restart and, in an editable note, the ⋯ cell menu. */
+/** The children of the quiet line under the code: the language picker (or the fence language as text), Run (Stop while the cell runs) with the last run's time, the queue mark, Restart and, in an editable note, the ⋯ cell menu. */
 export function renderCellLine(parts: CellLineParts): Node[] {
   const sep = (): HTMLElement => renderElement("span", { class: "qmd-action-sep", "aria-hidden": "true" }, "·");
   const children: Node[] = [renderLanguagePicker(parts.controls, "qmd-cell-lang", parts.editable)];
   if (parts.canRun) {
-    const run = renderElement("button", { class: "qmd-cell-run", type: "button", title: `Run (${shortcutLabel("Mod-Enter")}) · run and continue below (${shortcutLabel("Shift-Enter")})`, "aria-label": "Run cell" },
-      "Run",
+    // While the cell runs, Run is its Stop.
+    const running = parts.controls.isRunning();
+    const title = running ? "Stop the run" : `Run (${shortcutLabel("Mod-Enter")}) · run and continue below (${shortcutLabel("Shift-Enter")})`;
+    const run = renderElement("button", { class: "qmd-cell-run", type: "button", title, "aria-label": running ? "Stop the run" : "Run cell" },
+      running ? "Stop" : "Run",
       renderElement("span", { class: "qmd-cell-run-icon", html: renderIcon("play"), "aria-hidden": "true" }),
       renderElement("span", { class: "qmd-cell-run-spinner", html: renderIcon("loader"), "aria-hidden": "true" }));
-    run.addEventListener("click", () => parts.run());
+    run.addEventListener("click", () => (running ? parts.controls.cancel() : parts.run()));
     children.push(sep(), run);
     if (parts.runTime) children.push(renderElement("span", { class: "qmd-cell-time", title: "How long the last run took" }, parts.runTime));
   }
@@ -48,18 +51,45 @@ function createCellSummary(onExpand: () => void): HTMLElement {
   const summary = renderElement("div", { class: "qmd-cell-summary", role: "button", tabindex: "0", contenteditable: "false", title: "Expand cell" });
   summary.addEventListener("click", onExpand);
   summary.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
+    if (event.target !== summary || (event.key !== "Enter" && event.key !== " ")) return;
     event.preventDefault();
     onExpand();
   });
   return summary;
 }
 
-/** The summary of a collapsed cell: its state (an out-of-date output turns it stale), a key that changes with what it shows, and its children: a glyph and text for an error or an out-of-date result (never colour alone), then '<Language> · <kind> · ran <when>'. */
-function describeSummary(collapsed: { text: string; state: CellSummaryState }, outputs: readonly HTMLElement[]): { state: CellSummaryState; key: string; children(): Node[] } {
+/** What a cell's run shows on its summary line: running since `since` (ms), or waiting its turn. */
+type SummaryRun = { readonly kind: "running"; readonly since: number } | { readonly kind: "queued" };
+
+/** Whole seconds under a minute, else the cell line's run time. */
+const formatElapsed = (ms: number): string => (ms < 60_000 ? `${Math.floor(ms / 1000)} s` : formatRunTime(ms));
+
+/** The Stop button of a running summary; its click cancels the run and never expands the cell. */
+function summaryStop(cancel: () => void): HTMLButtonElement {
+  const stop = renderElement("button", { class: "qmd-cell-summary-stop", type: "button", title: "Stop the run", "aria-label": "Stop the run" }, "Stop");
+  stop.addEventListener("click", (event) => { event.stopPropagation(); cancel(); });
+  return stop;
+}
+
+/** The summary children of a running or queued cell: a spinner and '<Language> · running… 12 s' with Stop, or a clock glyph and '<Language> · queued'. */
+function describeRun(language: string, run: SummaryRun, cancel: () => void, now: number): { state: string; key: string; children(): Node[] } {
+  const chevron = (): HTMLElement => renderElement("span", { class: "qmd-cell-summary-chevron", html: renderIcon("chevron-right"), "aria-hidden": "true" });
+  if (run.kind === "queued") {
+    return { state: "queued", key: `queued\u0000${language}`, children: () => [chevron(),
+      renderElement("span", { class: "qmd-cell-summary-glyph", html: renderIcon("history"), "aria-hidden": "true" }),
+      renderElement("span", { class: "qmd-cell-summary-text" }, `${language} · queued`)] };
+  }
+  const text = `${language} · running… ${formatElapsed(now - run.since)}`;
+  return { state: "running", key: `running\u0000${text}`, children: () => [chevron(),
+    renderElement("span", { class: "qmd-cell-summary-spinner", html: renderIcon("loader"), "aria-hidden": "true" }),
+    renderElement("span", { class: "qmd-cell-summary-text" }, text), summaryStop(cancel)] };
+}
+
+/** The summary of a collapsed cell: its state (an out-of-date output turns it stale), a key that changes with what it shows, and its children: a glyph and text for an error or an out-of-date result (never colour alone), then '<Language> · <kind> · ran <when>' and the cell's hint. */
+function describeSummary(collapsed: CellSummary, outputs: readonly HTMLElement[]): { state: CellSummaryState; key: string; children(): Node[] } {
   const stale = outputs.some((dom) => dom.classList.contains("is-out-of-date")) ? "Out of date"
     : outputs.some((dom) => dom.classList.contains("is-maybe-stale")) ? "May be out of date" : null;
-  const { text } = collapsed;
+  const { text, hint } = collapsed;
   const state: CellSummaryState = collapsed.state === "error" || stale === null ? collapsed.state : stale === "Out of date" ? "out-of-date" : "maybe-out-of-date";
   const children = (): Node[] => {
     const parts: Node[] = [renderElement("span", { class: "qmd-cell-summary-chevron", html: renderIcon("chevron-right"), "aria-hidden": "true" })];
@@ -69,9 +99,10 @@ function describeSummary(collapsed: { text: string; state: CellSummaryState }, o
       parts.push(renderElement("span", { class: "qmd-cell-summary-stale" },
         renderElement("span", { class: "qmd-cell-summary-glyph is-stale", html: renderIcon("warning"), "aria-hidden": "true" }), ` ${stale}`));
     }
+    if (hint) parts.push(renderElement("span", { class: "qmd-cell-summary-hint" }, hint));
     return parts;
   };
-  return { state, key: `${text}\u0000${state}\u0000${stale ?? ""}`, children };
+  return { state, key: `${text}\u0000${state}\u0000${stale ?? ""}\u0000${hint ?? ""}`, children };
 }
 
 /** The DOM of the output blocks after the cell `node` at `pos`. */
@@ -99,19 +130,37 @@ export function cellHasOutput(view: EditorView, node: ProseNode, pos: number | u
   return hasOutput;
 }
 
-/** What the summary line needs of its cell: the cell's DOM and node, its position in the note, and how to expand it. */
-export interface SummaryHost { readonly dom: HTMLElement; readonly view: EditorView; node(): ProseNode; pos(): number | undefined; expand(): void }
+/** What the summary line needs of its cell: the cell's DOM and node, its position in the note, how to expand it and how to cancel its run. */
+export interface SummaryHost { readonly dom: HTMLElement; readonly view: EditorView; node(): ProseNode; pos(): number | undefined; expand(): void; cancel(): void }
+
+/** The run the cell's classes show (the run status and the note's runs set them): `is-running`, else `is-queued` or a requested run not yet started. */
+function runOf(dom: HTMLElement, since: number | null): SummaryRun | null {
+  if (dom.classList.contains("is-running")) return { kind: "running", since: since ?? Date.now() };
+  return dom.classList.contains("is-queued") || dom.classList.contains("is-run-requested") ? { kind: "queued" } : null;
+}
 
 /**
  * The summary line of a cell: shown first in the cell while `watch` was last given a summary, and redrawn when an output's out-of-date class changes.
+ * While the cell runs or waits its turn (its classes say so) the line shows that instead, with the time running and Stop.
  * The outputs are watched once they are drawn (after the cell's view in the same update).
  */
-export function createSummaryLine(host: SummaryHost): { watch(collapsed: { text: string; state: CellSummaryState } | null): void; destroy(): void } {
-  let collapsed: { text: string; state: CellSummaryState } | null = null;
+export function createSummaryLine(host: SummaryHost): { watch(collapsed: CellSummary | null): void; destroy(): void } {
+  let collapsed: CellSummary | null = null;
   let summary: HTMLElement | null = null;
   let summaryKey = "";
+  let since: number | null = null;
+  let ticker: ReturnType<typeof setInterval> | null = null;
   const outputs = (): HTMLElement[] => cellOutputDoms(host.view, host.node(), host.pos());
+  const tick = (on: boolean): void => {
+    if (on && ticker === null) ticker = setInterval(() => render(), 1000);
+    if (!on && ticker !== null) { clearInterval(ticker); ticker = null; }
+  };
   const render = (): void => {
+    const run = runOf(host.dom, since);
+    since = run?.kind === "running" ? run.since : null;
+    tick(collapsed !== null && run?.kind === "running");
+    // The cell keeps its top margin while its summary shows, so the insert gap above never covers the line (qmd-editor.css).
+    host.dom.classList.toggle("qmd-cell-has-summary", collapsed !== null);
     if (!collapsed) {
       summary?.remove();
       summary = null;
@@ -123,13 +172,17 @@ export function createSummaryLine(host: SummaryHost): { watch(collapsed: { text:
       host.dom.prepend(summary);
       summaryKey = "";
     }
-    const { state, key, children } = describeSummary(collapsed, outputs());
+    const { state, key, children } = run
+      ? describeRun(cellLanguageName(host.node().attrs.lang as string | null), run, () => host.cancel(), Date.now())
+      : describeSummary(collapsed, outputs());
     if (key === summaryKey) return;
     summaryKey = key;
     summary.dataset.state = state;
     summary.replaceChildren(...children());
   };
   const observer = new MutationObserver(() => render());
+  const runObserver = new MutationObserver(() => render());
+  runObserver.observe(host.dom, { attributes: true, attributeFilter: ["class"] });
   return {
     watch(next) {
       collapsed = next;
@@ -143,7 +196,7 @@ export function createSummaryLine(host: SummaryHost): { watch(collapsed: { text:
         render();
       });
     },
-    destroy: () => observer.disconnect(),
+    destroy: () => { observer.disconnect(); runObserver.disconnect(); tick(false); },
   };
 }
 

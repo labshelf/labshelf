@@ -1,4 +1,4 @@
-// The status row a view mounts under an editor that runs cells: running with Cancel, the end states, what a missing language needs
+// The status row a view mounts under an editor that runs cells: running with Stop, the end states, what a missing language needs
 // (with the Install Python prompt for Python), and the note that a language was restarted.
 import { cellLanguageLabel, type CellLanguage, type CellResult, type CellRunInfo, type CellRunState } from "../compute/index.js";
 import { renderElement, renderIcon } from "../../ui/dom/index.js";
@@ -17,14 +17,14 @@ export interface CellRunStatus {
   el: HTMLElement;
   /** Registers a new request for a cell of `language`, replacing any earlier one; shows nothing until the host's `running`. */
   start(requestId: string, label: string, language: CellLanguage): void;
-  /** @returns false, changing nothing, for a request this status did not `start`. */
-  show(requestId: string, state: CellRunState): boolean;
+  /** @returns false, changing nothing, for a request this status did not `start`. `info.restarted` adds that the run started a fresh session. */
+  show(requestId: string, state: CellRunState, info?: CellRunInfo): boolean;
   owns(requestId: string): boolean;
   /** Shows that the session of `language` was restarted, so names defined by earlier runs are gone. */
   restarted(language: CellLanguage): void;
   /** Shows a run of several cells, 'Running k of n' with one Stop calling `onStop`, over the single-cell display; null brings that back. */
   showProgress(progress: RunProgress | null, onStop?: () => void): void;
-  /** Cancels the request in flight, if any, as its Cancel does. */
+  /** Cancels the request in flight, if any, as its Stop does. */
   cancel(): void;
 }
 
@@ -62,10 +62,12 @@ export function createCellRunStatus(options: CellRunStatusOptions): CellRunStatu
     el.replaceChildren(...children);
     el.hidden = children.length === 0;
   };
-  const views: Record<Exclude<CellRunState, "running">, () => void> = {
-    done: () => render(""),
-    error: () => render("error", textSpan("The cell failed; its output shows the error.")),
-    cancelled: () => render("muted", textSpan("Run cancelled.")),
+  const restartedText = (): string => `${cellLanguageLabel(currentLanguage)} restarted, earlier definitions are gone.`;
+  // A cancel after the host said running stopped the session's process (a soft interrupt does not exist), so its names are gone too.
+  const views: Record<Exclude<CellRunState, "running">, (restarted: boolean, wasRunning: boolean) => void> = {
+    done: (restarted) => render(restarted ? "muted" : "", ...(restarted ? [textSpan(restartedText())] : [])),
+    error: (restarted) => render("error", textSpan(`${restarted ? `${restartedText()} ` : ""}The cell failed; its output shows the error.`)),
+    cancelled: (_restarted, wasRunning) => render("muted", textSpan(wasRunning ? `Run cancelled. ${cellLanguageLabel(currentLanguage)} was stopped, so earlier definitions are gone.` : "Run cancelled.")),
     missing: () => {
       const install = currentLanguage === "python" ? options.onInstallPython : undefined;
       render("missing", textSpan(MISSING_TEXT[currentLanguage]),
@@ -74,16 +76,17 @@ export function createCellRunStatus(options: CellRunStatusOptions): CellRunStatu
   };
   const running = (requestId: string, label: string): void => {
     render("running", spinnerEl(), textSpan(label ? `Running ${label}…` : "Running cell…"),
-      button("ls-btn ls-btn-ghost", "Cancel", () => options.onCancel(requestId)));
+      button("ls-btn ls-btn-ghost", "Stop", () => options.onCancel(requestId)));
   };
   return {
     el,
     start(requestId, label, language) { current = requestId; currentLabel = label; currentLanguage = language; isRunning = false; display(() => render("")); },
-    show(requestId, state) {
+    show(requestId, state, info) {
       if (current === null || requestId !== current) return false;
+      const wasRunning = isRunning;
       isRunning = state === "running";
       if (state === "running") display(() => running(requestId, currentLabel));
-      else display(views[state]);
+      else display(() => views[state](info?.restarted === true, wasRunning));
       return true;
     },
     owns: (requestId) => requestId === current,
@@ -230,7 +233,7 @@ export function createCellRunGroup(options: CellRunStatusOptions): CellRunGroup 
         if (run.previews.has(requestId)) { if (state !== "running") endPreview(rows, requestId, undefined); return true; }
       }
       for (const run of rows.values()) {
-        if (run.status.show(requestId, state)) { run.running = state === "running"; markRunningCell(run, state, info); return true; }
+        if (run.status.show(requestId, state, info)) { run.running = state === "running"; markRunningCell(run, state, info); return true; }
       }
       return false;
     },

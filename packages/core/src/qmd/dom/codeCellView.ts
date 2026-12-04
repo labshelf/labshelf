@@ -12,7 +12,7 @@ import { createCellParams, type CellParams } from "./codeCellParams.js";
 import { createCodeCellEditor, setCodeCellEditable, setCodeCellLanguage, syncCodeCellEditor } from "./codeCellEditor.js";
 import { exitNode, fenceCellLanguage, isNoteCell, registerCellControls, registerNodeEditor, setViewNodeAttribute, type CellControls, type EditSide } from "./inlineViews.js";
 import { CELL_RAN_EVENT } from "./cellRunStatus.js";
-import { cellLanguageName, cellSummary, type CellSummaryState } from "./cellSummary.js";
+import { cellLanguageName, cellSummary, type CellSummary } from "./cellSummary.js";
 import { advancedOf, collapsedSummary, setFold } from "./foldPlugin.js";
 import { createCellRuns, type CellRuns } from "./notebookCells.js";
 import { cellHasOutput, createSummaryLine, noteCode, positionLabel, removeCellAt, renderCellLine, renderCellMenuButton } from "./cellLine.js";
@@ -56,13 +56,13 @@ class CodeCellView implements NodeView {
   private readonly listeners = new Set<() => void>();
   private readonly classObserver: MutationObserver;
   /** The one line a collapsed cell shows in place of its code and outputs (D8); a click or Enter expands the cell. */
-  private readonly summaryLine: { watch(collapsed: { text: string; state: CellSummaryState } | null): void; destroy(): void };
+  private readonly summaryLine: { watch(collapsed: CellSummary | null): void; destroy(): void };
   private hasOutput = false;
   private open = false;
   /** The Advanced switch, from the decorations: on, the code always shows. */
   private advanced = false;
   /** The collapse summary (D8) when the cell is collapsed. */
-  private collapsed: { text: string; state: CellSummaryState } | null = null;
+  private collapsed: CellSummary | null = null;
   private running = false;
   private readonly cellParams: CellParams;
   private readonly runs: CellRuns;
@@ -92,8 +92,8 @@ class CodeCellView implements NodeView {
       dom: this.dom, before: this.panel, sourceDom: this.editor.dom, view,
       lang: () => this.node.attrs.lang as string | null, code: () => this.node.attrs.code as string, edit: () => this.focusCode("start"), setCode: (code) => setViewNodeAttribute(this.view, this.getPos, "code", code),
     });
-    this.summaryLine = createSummaryLine({ dom: this.dom, view, node: () => this.node, pos: () => this.getPos(), expand: () => this.expand() });
     this.runs = createCellRuns(this.dom, () => this.view.dom, () => this.renderActions());
+    this.summaryLine = createSummaryLine({ dom: this.dom, view, node: () => this.node, pos: () => this.getPos(), expand: () => this.expand(), cancel: () => this.runs.cancel() });
     registerNodeEditor(this.dom, (side) => this.focusCode(side));
     this.controls = this.makeControls();
     registerCellControls(this.dom, this.controls, view, getPos());
@@ -145,6 +145,7 @@ class CodeCellView implements NodeView {
       if (running === this.running) return;
       this.running = running;
       this.cellParams.runChanged(running);
+      this.renderActions();
       this.notify();
     });
     observer.observe(this.dom, { attributes: true, attributeFilter: ["class"] });
@@ -249,9 +250,9 @@ class CodeCellView implements NodeView {
     return this.onRunCell !== undefined && this.language() !== undefined;
   }
 
-  /** The quiet line under the code: the language picker (or the fence language as text), Run with the last run's time, Restart and, in an editable note, the ⋯ cell menu; redrawn only when one of them changes. */
+  /** The quiet line under the code: the language picker (or the fence language as text), Run (Stop while running) with the last run's time, Restart and, in an editable note, the ⋯ cell menu; redrawn only when one of them changes. */
   private renderActions(): void {
-    const key = `${this.node.attrs.lang as string | null}\u0000${this.view.editable}\u0000${this.runTime}\u0000${this.runs.queue()}`;
+    const key = `${this.node.attrs.lang as string | null}\u0000${this.view.editable}\u0000${this.runTime}\u0000${this.runs.queue()}\u0000${this.running}`;
     if (key === this.actionsKey) return;
     this.actionsKey = key;
     this.actions.replaceChildren(...renderCellLine({

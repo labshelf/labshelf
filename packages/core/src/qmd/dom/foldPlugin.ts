@@ -7,7 +7,7 @@ import { createDebouncer } from "../../async/index.js";
 import { renderElement } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
 import { normaliseNoteViewState, type NoteToolsState, type NoteViewState, type QmdViewStatePort } from "../noteViewState.js";
-import { cellSummary, type CellSummaryState } from "./cellSummary.js";
+import { cellSummary, type CellSummary, type CellSummaryState } from "./cellSummary.js";
 import { scanDoc } from "./notebookCells.js";
 
 export interface FoldState { readonly cells: ReadonlySet<string>; readonly sections: ReadonlySet<string>; readonly advanced: boolean }
@@ -87,7 +87,7 @@ function sectionsHiding(sections: readonly SectionSpot[], collapsed: ReadonlySet
 }
 
 /** What a collapsed cell's decoration carries to its view: the summary line without the out-of-date states, which the view reads from its outputs. */
-interface CollapsedSpec { readonly qmdCollapsed: true; readonly summaryText: string; readonly summaryState: CellSummaryState }
+interface CollapsedSpec { readonly qmdCollapsed: true; readonly summaryText: string; readonly summaryState: CellSummaryState; readonly summaryHint?: string }
 
 /** What every cell's decoration carries while the Advanced switch is on, so its view redraws when the switch changes. */
 interface AdvancedSpec { readonly qmdAdvanced: true }
@@ -98,9 +98,10 @@ export function advancedOf(decorations: readonly Decoration[]): boolean {
 }
 
 /** The summary a collapsed cell's view shows, from its decorations; null when the cell is not collapsed. */
-export function collapsedSummary(decorations: readonly Decoration[]): { text: string; state: CellSummaryState } | null {
+export function collapsedSummary(decorations: readonly Decoration[]): CellSummary | null {
   const spec = decorations.map((decoration) => decoration.spec as Partial<CollapsedSpec>).find((candidate) => candidate.qmdCollapsed === true);
-  return spec ? { text: spec.summaryText!, state: spec.summaryState! } : null;
+  if (!spec) return null;
+  return spec.summaryHint ? { text: spec.summaryText!, state: spec.summaryState!, hint: spec.summaryHint } : { text: spec.summaryText!, state: spec.summaryState! };
 }
 
 /** The chevron button after a heading's text (and '(N blocks)' when collapsed); a click collapses or expands that heading's section. */
@@ -141,7 +142,7 @@ function buildDecorations(doc: ProseNode, fold: FoldState, options: FoldPluginOp
     if (fold.advanced) decorations.push(Decoration.node(cell.pos, cell.pos + cell.node.nodeSize, {}, advanced));
     if (!fold.cells.has(cell.key)) continue;
     const summary = cellSummary(cell.node, cell.outputs.map((output) => output.node), now);
-    const spec: CollapsedSpec = { qmdCollapsed: true, summaryText: summary.text, summaryState: summary.state };
+    const spec: CollapsedSpec = { qmdCollapsed: true, summaryText: summary.text, summaryState: summary.state, ...(summary.hint ? { summaryHint: summary.hint } : {}) };
     decorations.push(Decoration.node(cell.pos, cell.pos + cell.node.nodeSize, { class: "qmd-collapsed" }, spec));
     for (const output of cell.outputs) decorations.push(Decoration.node(output.pos, output.pos + output.node.nodeSize, { class: "qmd-collapsed-output" }));
   }
