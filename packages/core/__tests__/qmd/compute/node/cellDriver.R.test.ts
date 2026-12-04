@@ -49,9 +49,9 @@ function makeRunner(rscript: string): ICellRunner {
   return runner;
 }
 
-async function runR(runner: ICellRunner, code: string, params?: Params, noteKey = "note-1") {
+async function runR(runner: ICellRunner, code: string, params?: Params, noteKey = "note-1", options?: string) {
   return runner.run(
-    { code, language: "r", noteKey, ...(params ? { params } : {}) } as unknown as RunRequest,
+    { code, language: "r", noteKey, ...(params ? { params } : {}), ...(options ? { options } : {}) } as unknown as RunRequest,
     { cwd: await makeTempDir("r-cwd-"), signal: new AbortController().signal, timeoutMs: 30_000 },
   );
 }
@@ -469,7 +469,16 @@ describe("G21 the R driver keeps every figure of a cell and draws it at the cell
   it("F17 #| fig-width and #| fig-height set the PNG size", async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
-    const result = await runR(makeRunner(rscript), "#| fig-width: 9\n#| fig-height: 3\nplot(1:3)");
+    const result = await runR(makeRunner(rscript), "plot(1:3)", undefined, "note-1", "#| label: p\n#| fig-width: 9\n#| fig-height: 3\n");
     expect(pngSize(result.text)).toEqual([1440, 480]);
+  });
+
+  it("F17 the request's options size the figure without joining the code, so an unclosed expression's error names no option line", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const result = await runR(makeRunner(rscript), "b <- (2 +\n", undefined, "note-1", "#| fig-width: 3\n#| fig-height: 2\n");
+    expect(result.status).toBe("error");
+    expect(result.error).toMatch(/unexpected end of input/);
+    expect(result.error).not.toMatch(/fig-/);
   });
 });

@@ -86,6 +86,16 @@ function fenced(text: string, opener = "```"): string {
 }
 
 /** The cell labelled `label`, or the unlabeled n-th cell when `label` is `cell-<n>`; raw-format fences and fences inside divs are not cells. */
+/** @returns the leading `#|` option lines of the cell labelled `cellLabel` (an unlabeled cell is `cell-<n>`), each ending in a newline; empty when it has none or no cell has the label. */
+export function readCellOptions(body: string, cellLabel: string): string {
+  const lines = splitLines(body);
+  const cell = findCell(lines, cellLabel);
+  if (!cell) { return ""; }
+  let options = "";
+  for (let line = cell.open + 1; line < cell.close && /^#\|/.test(lines[line]!); line++) { options += `${extractLineContent(lines[line]!)}\n`; }
+  return options;
+}
+
 function findCell(lines: readonly string[], label: string): CellLocation | undefined {
   const cells = findCellFences(lines);
   const own = cells.find((cell) => cell.label === label);

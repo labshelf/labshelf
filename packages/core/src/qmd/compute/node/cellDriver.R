@@ -282,12 +282,12 @@ error_message <- function(e) {
   if (is.null(pkg)) text else paste0(text, "\nInstall it with: install.packages(\"", pkg, "\")")
 }
 
-# The figure size in inches from the cell's `#| fig-width:` and `#| fig-height:` lines (Quarto's options), else 6.4 by 4.8.
+# The figure size in inches from the request's option lines `#| fig-width:` and `#| fig-height:` (Quarto's options), else 6.4 by 4.8.
 # A size outside 1 to 40 inches is ignored.
-fig_size <- function(code) {
+fig_size <- function(options) {
   size <- c(width = 6.4, height = 4.8)
   for (key in names(size)) {
-    found <- regmatches(code, regexec(paste0("(?m)^#\\|\\s*fig-", key, ":\\s*([0-9]*\\.?[0-9]+)\\s*$"), code, perl = TRUE))[[1]]
+    found <- regmatches(options, regexec(paste0("(?m)^#\\|\\s*fig-", key, ":\\s*([0-9]*\\.?[0-9]+)\\s*$"), options, perl = TRUE))[[1]]
     value <- if (length(found) == 2L) suppressWarnings(as.numeric(found[2L])) else NA
     if (!is.na(value) && value >= 1 && value <= 40) size[[key]] <- value
   }
@@ -295,10 +295,10 @@ fig_size <- function(code) {
 }
 
 # Evaluates the code in the global environment; the value of the last expression is printed when it is visible.
-# A png device of the cell's figure size is open during the evaluation; when the cell drew on it, the last page's PNG replaces the
+# A png device of the figure size its option lines give (fig_size) is open during the evaluation; when the cell drew on it, the last page's PNG replaces the
 # value text and each earlier page is an image part of outputs, in order.
 # Warnings ("Warning: <message>", one per entry) go beside the payload on every path, never into the text.
-run_cell <- function(code, preview = FALSE) {
+run_cell <- function(code, preview = FALSE, options = "") {
   warnings_seen <- character(0)
   value_text <- NULL
   failure <- NULL
@@ -314,7 +314,7 @@ run_cell <- function(code, preview = FALSE) {
     )
   }
   prefix <- tempfile("labshelf-plot-")
-  size <- fig_size(code)
+  size <- fig_size(options)
   # 160 dpi, lowered for a large figure so its longer side stays at most 2000 pixels.
   res <- min(160, floor(2000 / max(size)))
   grDevices::png(paste0(prefix, "%03d.png"), width = size[["width"]], height = size[["height"]], units = "in", res = res, bg = "transparent")
@@ -408,7 +408,8 @@ main <- function() {
     }
     # Values come from the parsed JSON and are assigned as data, never evaluated.
     for (name in names(params)) assign(name, params[[name]], envir = .GlobalEnv)
-    outcome <- run_cell(request$code, preview)
+    options <- if (is.character(request$options) && length(request$options) == 1L) request$options else ""
+    outcome <- run_cell(request$code, preview, options)
     emit(id_token, outcome$payload, outcome$printed)
   }
 }

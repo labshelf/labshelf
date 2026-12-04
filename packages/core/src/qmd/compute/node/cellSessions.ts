@@ -63,7 +63,7 @@ async function acquire(registry: Registry, key: string, language: CellLanguage, 
 }
 
 /** `durationMs` is the driver round trip: the clock restarts when the request is sent, so the queue wait and the launch are not counted. */
-async function runCell(registry: Registry, { code, language, noteKey, params, preview }: RunRequest, opts: RunOptions): Promise<CellResult> {
+async function runCell(registry: Registry, { code, language, noteKey, params, preview, options }: RunRequest, opts: RunOptions): Promise<CellResult> {
   let started = registry.now();
   const elapsed = (): number => registry.now() - started;
   const key = keyOf(noteKey, language);
@@ -73,7 +73,7 @@ async function runCell(registry: Registry, { code, language, noteKey, params, pr
   const { session, restarted } = acquired;
   const hooks = hooksFor(registry, key);
   const withParams = params !== undefined && Object.keys(params).length > 0;
-  const line = { code, ...(withParams ? { params } : {}), ...(preview === true ? { preview: true } : {}) };
+  const line = { code, ...(withParams ? { params } : {}), ...(preview === true ? { preview: true } : {}), ...(options ? { options } : {}) };
   started = registry.now();
   const outcome = await sendRequest(session, registry.nextId++, line, opts, hooks);
   if (outcome.kind === "ended" && (outcome.status === "cancelled" || outcome.status === "timeout")) { registry.restartedKeys.add(key); }
