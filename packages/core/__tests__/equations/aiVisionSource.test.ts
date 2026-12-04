@@ -1,6 +1,7 @@
-/** Contract of the AI vision equation source: per-provider requests, reply cleaning, key precedence, failures, and the key staying out of logs. */
+/** Contract of the AI vision equation source: per-provider requests, reply cleaning, the settings' connection and model, failures, and the key staying out of logs. */
 import { AI_VISION_MODELS, cleanLatexReply, createAiVisionSource, type PostFetch } from "../../src/equations/aiVisionSource.js";
 import type { AiCredentialStore, AiProvider } from "../../src/ai/credentials.js";
+import { DEFAULT_AI_SETTINGS, withLegacyConnections, type AiSettings } from "../../src/ai/aiSettings.js";
 import type { EquationRequest } from "../../src/reader/hostPorts.js";
 import type { ILogger } from "../../src/ports/index.js";
 
@@ -61,18 +62,22 @@ const anthropicReply = (...texts: string[]): Response =>
 const openaiReply = (content: string): Response =>
   new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }));
 
+// The settings an app has after its legacy keys became connections: Anthropic first, then OpenAI.
+const legacySettings = (keys: Partial<Record<AiProvider, string>>) => async (): Promise<AiSettings> =>
+  withLegacyConnections(DEFAULT_AI_SETTINGS, { anthropic: keys.anthropic !== undefined, openai: keys.openai !== undefined });
+
 function setup(keys: Partial<Record<AiProvider, string>>, respond: (call: Call) => Response | Promise<Response>, timeoutMs?: number) {
   const credentials = memoryStore(keys);
   const fetch = fakeFetch(respond);
   const logger = recordingLogger();
-  const source = createAiVisionSource({ credentials, fetch, logger, ...(timeoutMs !== undefined ? { timeoutMs } : {}) });
+  const source = createAiVisionSource({ settings: legacySettings(keys), credentials, fetch, logger, ...(timeoutMs !== undefined ? { timeoutMs } : {}) });
   return { credentials, fetch, logger, source };
 }
 
 const noop = (): void => undefined;
 const headerOf = (headers: Record<string, string>, name: string): string | undefined =>
   Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1];
-const bodyOf = (call: Call): any => JSON.parse(call.init.body);
+const bodyOf = (call: Call): any => JSON.parse(call.init.body!);
 const logged = (logger: RecordingLogger): string => JSON.stringify(logger.entries);
 
 describe("AI vision equation source", () => {
@@ -105,8 +110,8 @@ describe("AI vision equation source", () => {
     it("6.1a defines a distinct vision model id per provider", () => {
       expect(typeof AI_VISION_MODELS.anthropic).toBe("string");
       expect(typeof AI_VISION_MODELS.openai).toBe("string");
-      expect(AI_VISION_MODELS.anthropic.length).toBeGreaterThan(0);
-      expect(AI_VISION_MODELS.openai.length).toBeGreaterThan(0);
+      expect(AI_VISION_MODELS.anthropic!.length).toBeGreaterThan(0);
+      expect(AI_VISION_MODELS.openai!.length).toBeGreaterThan(0);
       expect(AI_VISION_MODELS.anthropic).not.toBe(AI_VISION_MODELS.openai);
     });
   });
@@ -149,9 +154,9 @@ describe("AI vision equation source", () => {
       expect(init.body).not.toContain(ANTHROPIC_KEY);
     });
 
-    it("6.1a returns the text of the reply with provider 'anthropic'", async () => {
+    it("6.1a returns the text of the reply with the connection's name as provider", async () => {
       const { source } = setup({ anthropic: ANTHROPIC_KEY }, () => anthropicReply("\\frac{a}{b}"));
-      expect(await source.read(request(), noop)).toEqual({ latex: "\\frac{a}{b}", provider: "anthropic" });
+      expect(await source.read(request(), noop)).toEqual({ latex: "\\frac{a}{b}", provider: "Anthropic" });
     });
 
     it("6.1a joins several text blocks of the reply", async () => {
@@ -201,9 +206,9 @@ describe("AI vision equation source", () => {
       expect(init.body).not.toContain(OPENAI_KEY);
     });
 
-    it("6.1a returns choices[0].message.content with provider 'openai'", async () => {
+    it("6.1a returns choices[0].message.content with the connection's name as provider", async () => {
       const { source } = setup({ openai: OPENAI_KEY }, () => openaiReply("\\sum_{i=1}^{n} i"));
-      expect(await source.read(request(), noop)).toEqual({ latex: "\\sum_{i=1}^{n} i", provider: "openai" });
+      expect(await source.read(request(), noop)).toEqual({ latex: "\\sum_{i=1}^{n} i", provider: "OpenAI" });
     });
 
     it("6.1a cleans delimiters and whitespace from the reply", async () => {
@@ -217,7 +222,7 @@ describe("AI vision equation source", () => {
       const { source, fetch } = setup({ anthropic: ANTHROPIC_KEY, openai: OPENAI_KEY }, () => anthropicReply("x"));
       const result = await source.read(request(), noop);
       expect(fetch.calls.map((call) => call.url)).toEqual(["https://api.anthropic.com/v1/messages"]);
-      expect(result?.provider).toBe("anthropic");
+      expect(result?.provider).toBe("Anthropic");
       for (const call of fetch.calls) { expect(call.init.body).not.toContain(OPENAI_KEY); }
       for (const call of fetch.calls) { expect(JSON.stringify(call.init.headers)).not.toContain(OPENAI_KEY); }
     });
@@ -332,6 +337,7 @@ describe("AI vision equation source", () => {
     it("A10 throws when the network call itself rejects", async () => {
       const credentials = memoryStore({ openai: OPENAI_KEY });
       const source = createAiVisionSource({
+        settings: legacySettings({ openai: OPENAI_KEY }),
         credentials,
         fetch: async () => { throw new Error("socket hang up"); },
         logger: recordingLogger(),
@@ -398,6 +404,46 @@ describe("AI vision equation source", () => {
         }), 20);
       await source.read(request(), noop).catch(() => undefined);
       expect(logged(logger)).not.toContain(OPENAI_KEY);
+    });
+  });
+
+  describe("the Read images settings", () => {
+    const custom = { id: "ollama", provider: "custom" as const, name: "Ollama here", baseUrl: "http://localhost:11434/v1" };
+    const make = (settings: AiSettings, keys: Record<string, string>, respond: () => Response = () => openaiReply("x^2")) => {
+      const fetch = fakeFetch(respond);
+      const credentials: AiCredentialStore = { get: async (id) => keys[id], set: async () => {}, delete: async () => {} };
+      return { fetch, source: createAiVisionSource({ settings: async () => settings, credentials, fetch, logger: recordingLogger() }) };
+    };
+    const withCustom: AiSettings = { ...DEFAULT_AI_SETTINGS, connections: [custom], readImages: { ...DEFAULT_AI_SETTINGS.readImages, model: "llava" } };
+
+    it("is unavailable while the AI method is off, even with a key", async () => {
+      const settings = withLegacyConnections({ ...DEFAULT_AI_SETTINGS, readImages: { ...DEFAULT_AI_SETTINGS.readImages, ai: false } }, { anthropic: true });
+      const { source, fetch } = make(settings, { anthropic: ANTHROPIC_KEY });
+      expect(await source.available(request())).toBe(false);
+      expect(await source.read(request(), noop)).toBeUndefined();
+      expect(fetch.calls).toHaveLength(0);
+    });
+
+    it("asks a local custom connection without a key, in the OpenAI format, with the picked model and its name in the progress", async () => {
+      const { source, fetch } = make(withCustom, {});
+      const progress: string[] = [];
+      expect(await source.read(request(), (m) => progress.push(m))).toEqual({ latex: "x^2", provider: "Ollama here" });
+      expect(fetch.calls[0]!.url).toBe("http://localhost:11434/v1/chat/completions");
+      expect(headerOf(fetch.calls[0]!.init.headers, "authorization")).toBeUndefined();
+      expect(bodyOf(fetch.calls[0]!).model).toBe("llava");
+      expect(progress).toEqual(["Asking Ollama here (llava)"]);
+    });
+
+    it("never falls back to another connection when the picked one has no key", async () => {
+      const settings = withLegacyConnections({ ...DEFAULT_AI_SETTINGS, readImages: { ...DEFAULT_AI_SETTINGS.readImages, connectionId: "anthropic" } }, { anthropic: true, openai: true });
+      const { source } = make(settings, { openai: OPENAI_KEY });
+      expect(await source.available(request())).toBe(false);
+    });
+
+    it("skips a cloud connection under local only", async () => {
+      const settings = withLegacyConnections({ ...DEFAULT_AI_SETTINGS, localOnly: true, readImages: { ...DEFAULT_AI_SETTINGS.readImages, connectionId: "openai" } }, { openai: true });
+      const { source } = make(settings, { openai: OPENAI_KEY });
+      expect(await source.available(request())).toBe(false);
     });
   });
 });

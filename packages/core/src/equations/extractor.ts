@@ -6,6 +6,11 @@ const MODULE = "equations/extractor";
 
 export interface EquationSource { id: 'arxiv' | 'pix2tex' | 'ai'; available(request: EquationRequest): Promise<boolean>; read(request: EquationRequest, onProgress: (m: string, f?: number) => void, signal?: AbortSignal): Promise<{ latex: string; provider?: string; number?: string; label?: string } | undefined> }
 
+/** The source with its method switch: unavailable while `isOn` reads false, so the extractor skips it. */
+export function gateEquationSource(source: EquationSource, isOn: () => Promise<boolean>): EquationSource {
+  return { ...source, available: async (request) => (await isOn()) && source.available(request) };
+}
+
 export interface EquationOffers { pix2tex(): Promise<'install' | 'installHelper' | 'none'>; aiKey(): boolean }
 
 // The sentence a display sits in ends on it: a "," "." ";" or ":" (maybe behind spacing such as \, or ~) is the prose's, not

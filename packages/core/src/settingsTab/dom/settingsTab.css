@@ -157,6 +157,25 @@
 .st-status[data-tone="error"] { color: var(--ls-error); }
 .setting-text > .st-status { margin-top: var(--ls-space-3); }
 
+/* ── AI cards: connections, their form, and each feature's connection and model ── */
+.st-ai-cards > .settings-section + .settings-section { margin-top: var(--ls-space-7); }
+.st-ai-notices:empty, .st-ai-list:empty { display: none; }
+.st-ai-notice { flex-wrap: wrap; justify-content: space-between; }
+.st-ai-notice > span { flex: 1 1 280px; }
+.st-tag[data-tag="local"] { background: color-mix(in srgb, var(--ls-green) 22%, transparent); }
+.st-ai-confirm { color: var(--ls-fg); font-size: var(--ls-text-md); }
+.st-ai-form {
+  display: flex; flex-direction: column; gap: var(--ls-space-4); padding: var(--ls-space-5); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius);
+}
+.st-ai-form-title { margin: 0; font-size: var(--ls-text-lg); font-weight: 600; }
+.st-ai-pick { display: flex; flex-direction: column; gap: var(--ls-space-3); margin-top: var(--ls-space-4); }
+.st-ai-field { display: flex; flex-direction: column; gap: var(--ls-space-2); min-width: 0; }
+.st-ai-field > .ls-input { max-width: 360px; }
+.st-ai-field-label { color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.st-ai-warning { display: flex; align-items: flex-start; gap: var(--ls-space-2); margin: 0; color: var(--ls-fg); font-size: var(--ls-text-md); }
+.st-ai-warning svg { flex: none; width: 13px; height: 13px; margin-top: 2px; color: var(--ls-warning); }
+.setting-text > .st-ai-pick .st-status { margin-top: 0; }
+
 /* ── Narrow: the categories become a scrolling row over the page ──── */
 @media (max-width: 720px) {
   .settings-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

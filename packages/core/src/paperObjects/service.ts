@@ -1,6 +1,7 @@
 // Answers a note editor's questions about a paper's equations, figures and tables, and builds the Markdown to insert for one.
 // CONTRACT: documents/contracts/qmd-items.md#paper-objects
 import { formatPaperLink } from "../library/record.js";
+import type { ReadImagesSettings } from "../ai/aiSettings.js";
 import type { ILogger } from "../ports/index.js";
 import type { EquationPort } from "../reader/hostPorts.js";
 import { analysePdfPage, boxToRegion, deriveRegionLines, listPaperObjects, type PdfPageText } from "./list.js";
@@ -105,6 +106,8 @@ export interface PaperObjectServiceDeps {
   tableVision?: (png: Uint8Array) => Promise<string | null>;
   /** The paper's flattened main TeX file from its arXiv source. */
   eprintTex?: (paperId: string) => Promise<string | null>;
+  /** The Read images method switches; the arXiv `tabular` step is skipped while the paper-source method is off. Absent means on. */
+  readImages?: () => Promise<Pick<ReadImagesSettings, "arxiv">>;
   logger: ILogger;
 }
 
@@ -156,7 +159,8 @@ async function readTable(deps: PaperObjectServiceDeps, pageOf: PageOf, paperId: 
   const asTable = (rows: string[][] | null, via: PaperObjectVia): Read | null =>
     rows ? { content: { kind: "table", markdown: formatPipeTable(rows) }, via } : null;
   const tex = deps.eprintTex;
-  const fromSource = tex
+  const sourceOn = deps.readImages ? (await step("settings", async () => (await deps.readImages!()).arxiv)) ?? true : true;
+  const fromSource = tex && sourceOn
     ? await step("arxiv", async () => {
       const source = await tex(paperId);
       return source === null ? null : asTable(tableFromTabular(source, object.label), "arxiv");

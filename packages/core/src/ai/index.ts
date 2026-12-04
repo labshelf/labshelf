@@ -10,3 +10,5 @@ export type { AiServiceDependencies, AiServiceDeps, RetrieveOptions } from "./ai
 export type { AiCredentialStore, AiProvider } from "./credentials.js";
 export * from "./aiSettings.js";
 export * from "./aiSamples.js";
+export * from "./aiClient.js";
+export * from "./aiTests.js";
