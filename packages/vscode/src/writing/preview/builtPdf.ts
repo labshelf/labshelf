@@ -1,5 +1,5 @@
 // Finds the PDF a build root shows and tells talk and poster files from articles; both the build preview and the focus follower read them.
-import { buildTypstPreviewPdf, deriveBuiltPdfPath, isDeckFileCandidate, readDeckFileKind } from "@labshelf/core";
+import { buildTypstPreviewPdf, deriveBuiltPdfPath, deriveRootFormat, isDeckFileCandidate, readDeckFileKind } from "@labshelf/core";
 import type { ReadyProject, WritingProjects } from "../projects/index.js";
 
 /** Finds the PDF the preview shows for a root: for LaTeX the one its last successful build left next to the root file, for Typst the last live compile; `undefined` when there is no root or it has not been built. */
@@ -13,7 +13,7 @@ export async function readBuiltPdf(projects: Pick<WritingProjects, "data" | "pat
 
 /** The PDF a root builds to, whether or not it exists yet. */
 export function expectedPdf(projects: Pick<WritingProjects, "data" | "paths">, project: ReadyProject, root: string): string | undefined {
-  return project.settings.format === "typst"
+  return deriveRootFormat(project.settings.format, root) === "typst"
     ? buildTypstPreviewPdf(project, root, projects.data, projects.paths)
     : deriveBuiltPdfPath(projects.paths, project, root);
 }

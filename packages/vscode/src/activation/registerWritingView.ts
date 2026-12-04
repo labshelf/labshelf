@@ -2,7 +2,7 @@
 import * as vscode from "vscode";
 
 import {
-  buildRootOf, CheckCounts, formatError, createProjectNotesStore, createPublishedVersionFinder, type ILogger, type ProjectNotesStore, type PaperRecord, type ReadingStatus, type PathOps, type ProjectLibraryPort, type ProjectDeviceDirs, type PublishedVersionFinder,
+  buildRootOf, CheckCounts, deriveRootFormat, formatError, createProjectNotesStore, createPublishedVersionFinder, type ILogger, type ProjectNotesStore, type PaperRecord, type ReadingStatus, type PathOps, type ProjectLibraryPort, type ProjectDeviceDirs, type PublishedVersionFinder,
 } from "@labshelf/core";
 import {
   WritingProjects, registerBuildRootCommands, registerBuildRootStatusBar, registerProjectCommands,
@@ -137,7 +137,7 @@ async function recompileRoot(
 ): Promise<unknown> {
   const entry = projects.list().find((project) => project.kind === "ready" && project.folder === folder);
   if (entry?.kind !== "ready") { return undefined; }
-  const format = entry.settings.format;
+  const format = deriveRootFormat(entry.settings.format, root);
   await vscode.workspace.saveAll(false);
   return await builders()?.[format].request(folder, root, trigger, await includeOnlyTarget(entry, root));
 }
@@ -179,7 +179,7 @@ function registerBuildAndPreviewCommands(
       if (!autoCompile.allows("save")) { return; }
       const entry = projects.list().find((candidate) => candidate.folder === folder);
       if (entry?.kind !== "ready") { return; }
-      void platform?.builders[entry.settings.format].request(folder, root, trigger).catch((error: unknown) => host.current()?.logger.error("writing/preview", error, { folder, root, action: "first build" }));
+      void platform?.builders[deriveRootFormat(entry.settings.format, root)].request(folder, root, trigger).catch((error: unknown) => host.current()?.logger.error("writing/preview", error, { folder, root, action: "first build" }));
     },
     projects, checkCounts: counts, includeOnly, activeSource, state: context.globalState,
     setEngine: async (project, engine) => { await setEngine({ host, projects }, project, engine); },

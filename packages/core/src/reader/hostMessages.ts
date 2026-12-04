@@ -50,7 +50,7 @@ export const annotationHandlers: Pick<
 
   updateAnnotation: async (ctx, msg) => {
     const { store, paper } = ctx.ports;
-    const result = await writeAnnotation(ctx, "update", msg.command, () => store.updateAnnotation(paper.id, msg.id, msg.content));
+    const result = await writeAnnotation(ctx, "update", msg.command, () => store.updateAnnotation(paper.id, msg.id, { content: msg.content, color: msg.color }));
     if (!result.ok) { return; }
     await pushStoredAnnotations(ctx);
     ctx.ports.sidecarChanged?.({ kind: "annotationUpdated", annotation: result.value });

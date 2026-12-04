@@ -35,6 +35,15 @@ describe("built PDF", () => {
       expect(await readBuiltPdf(projects, typst(), "doc/main.typ")).toBe(preview);
     });
 
+    it("returns a .typ root's Typst preview PDF in a LaTeX project, never the LaTeX main.pdf beside it", async () => {
+      const latex = readyEntry(dir, { main: "main.tex", settings: { id: "paper", format: "latex", engine: "xelatex" } }) as Project;
+      existing(path.join(dir, "main.pdf"));
+      expect(await readBuiltPdf(projects, latex, "main.typ")).toBeUndefined();
+      const preview = path.join(cache, "paper", deriveBuildRootFolder("main.typ"), "main.pdf");
+      existing(preview, path.join(dir, "main.pdf"));
+      expect(await readBuiltPdf(projects, latex, "main.typ")).toBe(preview);
+    });
+
     it("returns undefined for a Typst project whose preview was not compiled, even with a saved PDF next to main", async () => {
       existing(path.join(dir, "doc", "main.pdf"));
       expect(await readBuiltPdf(projects, typst(), "doc/main.typ")).toBeUndefined();

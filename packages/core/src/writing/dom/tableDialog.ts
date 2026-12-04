@@ -16,6 +16,17 @@ function resize(grid: Grid, columns: number, rows: number): void {
   grid.cells = Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => grid.cells[r]?.[c] ?? ""));
 }
 
+const NUMBER = /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][-+]?\d+)?%?$/;
+
+/** Whether the first row reads as a header: some text in it that is not a number, and every filled cell below a number. */
+function looksLikeHeader(data: readonly (readonly string[])[]): boolean {
+  const [first, ...rest] = data;
+  const filled = (row: readonly string[]): string[] => row.map((c) => c.trim()).filter((c) => c !== "");
+  if (first === undefined || rest.length === 0 || !filled(first).some((c) => !NUMBER.test(c))) return false;
+  const below = rest.flatMap(filled);
+  return below.length > 0 && below.every((c) => NUMBER.test(c));
+}
+
 /** Puts rows of cells into the grid from a cell on, growing it to fit within the limits, and says so when some do not fit. */
 function fill(grid: Grid, data: string[][], fromRow: number, fromColumn: number): void {
   const wantColumns = fromColumn + Math.max(...data.map((row) => row.length));
@@ -26,6 +37,8 @@ function fill(grid: Grid, data: string[][], fromRow: number, fromColumn: number)
     showToast(`The data has ${wantRows - fromRow} rows and ${wantColumns - fromColumn} columns; a table holds at most ${MAX_ROWS} rows and ${MAX_COLUMNS} columns, so only the first ${rows - fromRow} rows and ${columns - fromColumn} columns were kept. Chart longer data as a figure, or link the CSV as an output.`, "error");
   }
   resize(grid, columns, rows);
+  // Data that fills the grid from its first cell decides the header: a text row over numbers is one.
+  if (fromRow === 0 && fromColumn === 0) grid.header = looksLikeHeader(data);
   data.forEach((row, r) => row.forEach((text, c) => {
     if (fromRow + r < rows && fromColumn + c < columns) grid.cells[fromRow + r]![fromColumn + c] = text;
   }));
@@ -89,6 +102,8 @@ function gridView(grid: Grid): { bar: HTMLElement; scroller: HTMLElement; draw: 
     table.replaceChildren(...grid.cells.map((row, r) => renderElement("tr", {}, ...row.map((text, c) => cellElement(grid, r, c, text, draw)))));
     columns.refresh();
     rows.refresh();
+    headerBox.checked = grid.header;
+    table.classList.toggle("has-header", grid.header);
   };
   const bar = renderElement("div", { class: "ls-table-dialog-bar" }, columns.root, rows.root,
     renderElement("label", { class: "ls-table-dialog-header" }, headerBox, renderElement("span", { text: "First row is a header" })),

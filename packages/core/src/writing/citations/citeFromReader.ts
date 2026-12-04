@@ -3,6 +3,7 @@
 import type { PaperRecord } from "../../model/index.js";
 import type { ListedPaper, ProjectFormat, ProjectSettings } from "../project/index.js";
 import { createCitationSnippet } from "./citeKeys.js";
+import type { CitationSpec } from "./citationWriter.js";
 import { listFolderCiteKeys } from "./papersSync.js";
 
 /** What the reader sends: the page and the selected or highlighted text, both absent for the whole paper. */
@@ -19,12 +20,15 @@ export function isInProjectBibliography(settings: BibliographySettings, paper: P
     || listFolderCiteKeys([paper], settings.libraryFolders).length > 0;
 }
 
-/** The citation the reader writes, with the page and, when `quoted`, the quotation before it. */
-export function createReaderCitation(format: ProjectFormat, key: string, citation: ReaderCitation, quoted: boolean): string {
-  return createCitationSnippet(format, key, {
-    ...(citation.page === undefined ? {} : { page: citation.page }),
-    ...(quoted && citation.quote ? { quotation: citation.quote } : {}),
-  });
+/** What the reader's citation cites: the page and, when `quoted`, the quotation before it. */
+export function deriveReaderCitationSpec(key: string, citation: ReaderCitation, quoted: boolean): CitationSpec {
+  return { key, ...(citation.page === undefined ? {} : { page: citation.page }), ...(quoted && citation.quote ? { quotation: citation.quote } : {}) };
+}
+
+/** The citation the reader writes, with the page and, when `quoted`, the quotation before it; `command` is the project's LaTeX cite command. */
+export function createReaderCitation(format: ProjectFormat, key: string, citation: ReaderCitation, quoted: boolean, command?: string): string {
+  const { page, quotation } = deriveReaderCitationSpec(key, citation, quoted);
+  return createCitationSnippet(format, key, { ...(page === undefined ? {} : { page }), ...(quotation === undefined ? {} : { quotation }), ...(command === undefined ? {} : { command }) });
 }
 
 /**

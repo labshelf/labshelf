@@ -2,6 +2,7 @@
 import * as vscode from "vscode";
 
 import {
+  deriveRootFormat,
   describeSourceDeck,
   lastDeckPageMap,
   readTalkPages,
@@ -37,7 +38,7 @@ export interface RawLogDeps {
 
 /** The `.log` path of the root, or `undefined` for Typst (it has no log) and when the file does not exist. */
 export async function readRawLogFile(deps: RawLogDeps, project: ReadyProject, root: string): Promise<string | undefined> {
-  if (project.settings.format !== "latex") { return undefined; }
+  if (deriveRootFormat(project.settings.format, root) !== "latex") { return undefined; }
   const { paths } = deps;
   const base = paths.basename(root).replace(/\.[^/.]*$/, "");
   const file = paths.join(deps.data.projectBuildDir(project.settings.id), deriveBuildRootFolder(root), `${base}.log`);
@@ -116,7 +117,7 @@ async function readRootDeck(input: PreviewBuildRootsInput, root: string): Promis
   const uri = vscode.Uri.file(input.paths.join(input.project.folder, ...root.split("/")));
   const open = vscode.workspace.textDocuments.find((document) => document.uri.toString() === uri.toString());
   const text = open ? open.getText() : await vscode.workspace.fs.readFile(uri).then((bytes) => new TextDecoder().decode(bytes), () => undefined);
-  const deck = text === undefined ? undefined : describeSourceDeck(input.project.settings.format === "typst" ? "typst" : "latex", root, text);
+  const deck = text === undefined ? undefined : describeSourceDeck(deriveRootFormat(input.project.settings.format, root), root, text);
   const pages = deck?.kind === "talk" ? readTalkPages(lastDeckPageMap(input.project.folder, root), root, text!) : undefined;
   return deck && (pages ? { ...deck, slideOfPage: pages.slideOfPage } : deck);
 }
@@ -130,7 +131,7 @@ async function previewRoot(input: PreviewBuildRootsInput, root: string): Promise
     path: root,
     failed: input.failed(root),
     rawLog: (await readRawLogFile(input, project, root)) !== undefined,
-    sourceLinks: project.settings.format === "latex",
+    sourceLinks: deriveRootFormat(project.settings.format, root) === "latex",
     problems: derivePreviewProblems(input.problemsOf(root), (file) => deriveProjectPath(paths, project.folder, file)),
   };
 }

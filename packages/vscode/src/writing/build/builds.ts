@@ -1,7 +1,7 @@
 // Holds what a build leaves and takes: the listener types, last outcome per project, Problems entries, build options, the builder types and the Build Project command.
 import * as vscode from "vscode";
 
-import type { BuildSchedule, BuildOptions, FinishedBuild, LatexEngine, LocatedProblem, ProjectFormat } from "@labshelf/core";
+import { deriveRootFormat, type BuildSchedule, type BuildOptions, type FinishedBuild, type LatexEngine, type LocatedProblem, type ProjectFormat } from "@labshelf/core";
 import type { ActiveSource } from "../activeSource.js";
 import { findOwningProject, type ReadyProject } from "../projects/index.js";
 import type { BuildRootOf, WritingProjects } from "../projects/index.js";
@@ -120,10 +120,10 @@ export function shouldHaltOnError(): boolean {
   return vscode.workspace.getConfiguration("labshelf.writing").get<unknown>("haltOnError", false) === true;
 }
 
-/** The engine is absent for Typst and null for a LaTeX project that has not chosen one (its first build asks). */
-export function buildOptions(project: ReadyProject): Omit<BuildOptions, "includeOnly"> {
+/** The engine is absent for a Typst root (a `.typ` file, whatever the project's format) and null for a LaTeX project that has not chosen one (its first build asks). */
+export function buildOptions(project: ReadyProject, root = project.main ?? ""): Omit<BuildOptions, "includeOnly"> {
   const { settings } = project;
-  return { autoCompile: readAutoCompileMode(), ...(settings.format === "latex" ? { engine: settings.engine ?? null, haltOnError: shouldHaltOnError() } : {}) };
+  return { autoCompile: readAutoCompileMode(), ...(deriveRootFormat(settings.format, root) === "latex" ? { engine: settings.engine ?? null, haltOnError: shouldHaltOnError() } : {}) };
 }
 
 export function setAutoCompile(mode: BuildSchedule): Thenable<void> {

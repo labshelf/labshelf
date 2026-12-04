@@ -118,8 +118,9 @@
 
 /* ── Selection bubble ───────────────────────────────────────── */
 /* The shared pill (ui/dom/widgets/pill.css) on the reader's tokens; the id only places and shows it. */
+/* Above the hover preview (z-index 95): a preview that opens anyway must not take the bubble's clicks. */
 #selection-toolbar {
-  position: fixed; z-index: 90; display: none;
+  position: fixed; z-index: 96; display: none;
   --ls-pill-bg: var(--ls-reader-surface); --ls-pill-border: var(--ls-reader-border); --ls-pill-hover: var(--ls-reader-hover);
   --ls-pill-active: var(--ls-reader-active); --ls-pill-fg: var(--ls-reader-fg); --ls-pill-shadow: var(--ls-reader-shadow);
 }

@@ -5,7 +5,8 @@ import type { EditorView } from "@codemirror/view";
 import { randomHex } from "../../../encoding/bytes.js";
 import { formatError, type Annotation, type ILogger, type ItemFile, type PaperRecord, type ProjectFormat } from "../../../index.js";
 import { showToast } from "../../../ui/dom/index.js";
-import { createScopedCitation, recordCitationScope, type CitationScope, type CitationScopeLookups, type CitationScopeRecord } from "../../citations/citationScopes.js";
+import { createScopedCitation, deriveScopedCitationSpec, recordCitationScope, type CitationScope, type CitationScopeLookups, type CitationScopeRecord } from "../../citations/citationScopes.js";
+import { deriveCiteCommand, placeCitation } from "../../citations/citationWriter.js";
 import type { CitePick, CitePickMemory } from "./citePickDialog.js";
 import type { SourceEditorDeps } from "./editor.js";
 import { deriveSourceLanguage } from "./formatting.js";
@@ -27,23 +28,25 @@ export interface LibraryCitationDeps {
   refreshBibliography(): Promise<void>;
 }
 
+/** The LaTeX cite command the document already uses (`\\citep` under natbib), so a new citation matches it. */
+const deriveEditorCiteCommand = (view: EditorView, format: ProjectFormat): string => deriveCiteCommand(format, [view.state.doc.toString()]);
+
 /**
- * Writes the pick over the main selection, the cursor after it.
+ * Writes the pick over the main selection with the core citation writer (the document's cite command, a `~` or space
+ * after the previous word, a merge into an adjacent citation of the same key), the cursor after it.
  * @returns the scope record, anchored to the citation command alone (not the quotation before it)
  */
 export function insertScopedCitation(
   view: EditorView, format: ProjectFormat, pick: CitePick, fields: Pick<CitationScopeRecord, "id" | "file" | "createdAt">,
 ): CitationScopeRecord {
   const { from, to } = view.state.selection.main;
-  const { text, paper, scope } = pick;
+  const { spec, paper, scope } = pick;
+  const placed = placeCitation(format, view.state.doc.toString(), { from, to }, spec, { command: deriveEditorCiteCommand(view, format) });
   view.dispatch(view.state.update({
-    changes: { from, to, insert: text }, selection: EditorSelection.cursor(from + text.length),
+    changes: { from: placed.from, to: placed.to, insert: placed.insert }, selection: EditorSelection.cursor(placed.from + placed.insert.length),
     scrollIntoView: true, userEvent: "input", annotations: reviewEdit.of(true),
   }));
-  // INVARIANT: the popup keeps a highlight's or note's page in its scope, so the command alone needs no lookups; it ends the inserted text.
-  const command = createScopedCitation(format, paper.citeKey, scope, false, { annotations: [], notes: undefined });
-  const end = from + text.length;
-  return recordCitationScope(view.state.doc.toString(), { start: end - command.length, end }, { ...fields, key: paper.citeKey, scope });
+  return recordCitationScope(view.state.doc.toString(), placed.command, { ...fields, key: paper.citeKey, scope });
 }
 
 /** Writes the pick at the cursor, saves its scope and brings the paper into the bibliography; a scope that cannot be saved leaves the citation in place. */
@@ -67,7 +70,7 @@ export function createLibraryCitation(deps: LibraryCitationDeps, { file, logger 
   return async (view) => {
     try {
       const { pickLibraryCitation } = await import("./citePickDialog.js");
-      const pick = await pickLibraryCitation(deps, memory);
+      const pick = await pickLibraryCitation({ ...deps, command: deriveEditorCiteCommand(view, deps.format) }, memory);
       if (!pick) return;
       await writeCitation(view, deps, pick, { file, logger });
     } catch (error) {
@@ -79,7 +82,7 @@ export function createLibraryCitation(deps: LibraryCitationDeps, { file, logger 
 
 /** Citing a paper by id with a scope chosen elsewhere (a consult window): the exact text first, then the citation written as Cite from Library writes it. */
 export interface ScopedCiting {
-  text(paperId: string, scope: CitationScope, quoted: boolean): Promise<string>;
+  text(view: EditorView, paperId: string, scope: CitationScope, quoted: boolean): Promise<string>;
   cite(view: EditorView, paperId: string, scope: CitationScope, quoted: boolean): Promise<void>;
 }
 
@@ -92,16 +95,16 @@ async function readCitable(deps: LibraryCitationDeps, paperId: string): Promise<
 }
 
 function createScopedCiting(deps: LibraryCitationDeps, { file, logger }: { file: string; logger: ILogger }): ScopedCiting {
-  const text = async (paperId: string, scope: CitationScope, quoted: boolean): Promise<string> => {
+  const text = async (view: EditorView, paperId: string, scope: CitationScope, quoted: boolean): Promise<string> => {
     const { paper, lookups } = await readCitable(deps, paperId);
-    return createScopedCitation(deps.format, paper.citeKey, scope, quoted, lookups);
+    return createScopedCitation(deps.format, paper.citeKey, scope, quoted, lookups, deriveEditorCiteCommand(view, deps.format));
   };
   return {
     text,
     async cite(view, paperId, scope, quoted) {
       try {
         const { paper, lookups } = await readCitable(deps, paperId);
-        const pick: CitePick = { paper, scope, quoted, text: createScopedCitation(deps.format, paper.citeKey, scope, quoted, lookups) };
+        const pick: CitePick = { paper, scope, quoted, spec: deriveScopedCitationSpec(paper.citeKey, scope, quoted, lookups), text: createScopedCitation(deps.format, paper.citeKey, scope, quoted, lookups) };
         await writeCitation(view, deps, pick, { file, logger });
       } catch (error) {
         void logger.error(MODULE, error, { action: "citeFromConsult" });

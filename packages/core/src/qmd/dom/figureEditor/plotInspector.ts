@@ -57,7 +57,11 @@ function domainRow(label: string, range: [number, number], set: (range: [number,
 function domainSection(fn: ChartFn, index: number, s: PlotInspectorState, a: PlotInspectorActions): HTMLElement {
   const section = wsSection("Domain");
   const vars = FN_VARS[fn.kind];
-  const first = fn.domain ?? [-6, 6];
+  // Without its own domain a function is drawn over its panel's view (-10 to 10) or a full turn, and that is what shows.
+  const layout = s.model.panels?.[fn.panel ?? 0]?.layout;
+  const view = fn.kind === "x" ? layout?.yaxis.range : fn.kind === "y" ? layout?.xaxis.range : undefined;
+  const angular = fn.kind === "param" || fn.kind === "polar" || fn.kind === "param3d" || fn.kind === "curve3d";
+  const first: [number, number] = fn.domain ?? (angular ? [0, 2 * Math.PI] : view ?? [-10, 10]);
   section.body.append(domainRow(vars[0] ?? "x", first, (domain) => setFn(s, a, index, { ...fn, domain })));
   if (fn.kind === "surface" || fn.kind === "param3d") section.body.append(domainRow(vars[1] ?? "y", fn.domain2 ?? first, (domain2) => setFn(s, a, index, { ...fn, domain2 })));
   return section.element;

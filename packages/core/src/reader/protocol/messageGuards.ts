@@ -123,7 +123,8 @@ export function isWebviewMessage(raw: unknown): raw is WebviewToHost {
     case "deleteAnnotation":
       return isString(m["id"]) && m["id"].length > 0;
     case "updateAnnotation":
-      return isString(m["id"]) && m["id"].length > 0 && isString(m["content"]) && m["content"].length > 0;
+      return isNonEmptyString(m["id"]) && (m["content"] !== undefined || m["color"] !== undefined)
+        && (m["content"] === undefined || isNonEmptyString(m["content"])) && (m["color"] === undefined || isAnnotationColor(m["color"]));
     case "saveReadingState":
       return isRecord(m["state"]);
     case "copyWithCitation":

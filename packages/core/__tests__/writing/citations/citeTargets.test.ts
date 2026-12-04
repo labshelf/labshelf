@@ -1,7 +1,7 @@
 /** Verifies the targets a citation of one paper can point at, the single-key citation at the cursor and how it is rewritten. */
 import type { Annotation } from "../../../src/model/index";
 import { parseItemFile } from "../../../src/qmd/index";
-import { deriveCitedKeyContext, listCardNotes, listCiteTargets, PAGE_SLOT, rewriteCitation } from "../../../src/writing/citations/index";
+import { deriveCitedKeyContext, formatCiteTarget, listCardNotes, listCiteTargets, PAGE_SLOT, rewriteCitation } from "../../../src/writing/citations/index";
 
 const highlight = (id: string, page: number, content: string): Annotation => ({
   id, paperId: "p", type: "highlight", pageNumber: page, content, createdAt: "2026-01-01", updatedAt: "2026-01-01",
@@ -20,7 +20,19 @@ describe("listCiteTargets", () => {
       ["highlight", 3], ["highlight", 3], ["note", 3], ["note", 3],
       ["note", 7], ["note", 7], ["note", undefined], ["note", undefined],
     ]);
-    expect(targets[2]).toEqual({ kind: "highlight", page: 3, text: "Attention is all", quote: false });
+    expect(targets[2]).toEqual({ kind: "highlight", annotationId: "h1", page: 3, text: "Attention is all", quote: false });
+  });
+
+  it("lists a note by its plain-text heading and writes its first paragraph, Markdown stripped, as its text", () => {
+    const notes = parseItemFile([
+      "::: {#n1 .labshelf-item anchor=\"p6 point 0.5 0.5\"}", "## Small-angle response", "", "The **torque** is linear in $\\theta$ for small_angles.", "", "$$", "J\\ddot{\\theta} = 0", "$$ {#eq-k-5}", ":::", "",
+    ].join("\n"));
+    const [note, withText] = listCiteTargets([], notes).filter((target) => target.kind === "note");
+    expect(note).toMatchObject({ kind: "note", noteId: "n1", text: "Small-angle response", page: 6 });
+    expect(formatCiteTarget(note!).label).toBe("Note p. 6 — Small-angle response");
+    const latex = { key: "k", commandStart: 0, commandEnd: 7, command: "\\cite" };
+    expect(rewriteCitation("latex", latex, withText!)).toBe("The \\textbf{torque} is linear in $\\theta$ for small\\_angles.~\\cite[p.~6]{k}");
+    expect(rewriteCitation("typst", { key: "k", commandStart: 0, commandEnd: 2, command: "@" }, withText!)).toBe("The torque is linear in θ for small\\_angles. @k[p. 6]");
   });
 });
 
@@ -49,10 +61,10 @@ describe("rewriteCitation", () => {
   it("writes the page, quotation and note text in each format", () => {
     expect(rewriteCitation("latex", latex, { kind: "paper" })).toBeUndefined();
     expect(rewriteCitation("latex", latex, { kind: "page" })).toBe(`\\citep[p.~${PAGE_SLOT}]{k}`);
-    expect(rewriteCitation("latex", latex, { kind: "highlight", page: 4, text: "50% gain", quote: true })).toBe("``50\\% gain''~\\citep[p.~4]{k}");
-    expect(rewriteCitation("latex", latex, { kind: "note", text: "my_idea", withText: true })).toBe("my\\_idea~\\citep{k}");
-    expect(rewriteCitation("typst", typst, { kind: "note", text: "idea", page: 2, withText: false })).toBe("@k[p. 2]");
-    expect(rewriteCitation("typst", { ...typst, command: "#cite" }, { kind: "highlight", page: 4, text: "x", quote: false })).toBe("#cite(<k>, supplement: [p. 4])");
+    expect(rewriteCitation("latex", latex, { kind: "highlight", annotationId: "h", page: 4, text: "50% gain", quote: true })).toBe("``50\\% gain''~\\citep[p.~4]{k}");
+    expect(rewriteCitation("latex", latex, { kind: "note", noteId: "n", text: "my_idea", prose: "my_idea", withText: true })).toBe("my\\_idea~\\citep{k}");
+    expect(rewriteCitation("typst", typst, { kind: "note", noteId: "n", text: "idea", prose: "idea", page: 2, withText: false })).toBe("@k[p. 2]");
+    expect(rewriteCitation("typst", { ...typst, command: "#cite" }, { kind: "highlight", annotationId: "h", page: 4, text: "x", quote: false })).toBe("#cite(<k>, supplement: [p. 4])");
   });
 });
 
@@ -70,6 +82,11 @@ describe("listCardNotes", () => {
 
   it("puts the cited page's notes first", () => {
     expect(listCardNotes(notes, [], 2, 9)).toEqual([{ text: "Late", page: 9 }, { text: "Early", page: 2 }]);
+  });
+
+  it("shows a note's heading without its Markdown marks", () => {
+    const headed = parseItemFile(["::: {#h .labshelf-item anchor=\"p6 point 0.5 0.5\"}", "## Small-angle response", "", "Body", ":::", ""].join("\n"));
+    expect(listCardNotes(headed, [], 3)).toEqual([{ text: "Small-angle response", page: 6 }]);
   });
 
   it("is empty without a notes file", () => {

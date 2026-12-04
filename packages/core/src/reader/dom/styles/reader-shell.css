@@ -197,7 +197,9 @@ button { font: inherit; color: inherit; }
 .rd-ann-group { padding: 8px 10px 3px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--ls-reader-desc); }
 .rd-ann-item { display: flex; align-items: flex-start; gap: 7px; padding: 6px 6px 6px 10px; cursor: pointer; }
 .rd-ann-item:hover { background: var(--ls-reader-hover); }
-.rd-ann-dot { width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; flex-shrink: 0; }
+/* A button: it opens the highlight's menu (colour, copy, cite, delete). */
+.rd-ann-dot { width: 10px; height: 10px; margin-top: 3px; padding: 0; border: 1px solid transparent; border-radius: 50%; flex-shrink: 0; cursor: pointer; }
+.rd-ann-dot:hover, .rd-ann-dot:focus-visible { border-color: var(--ls-reader-fg); }
 .rd-ann-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .rd-ann-delete { visibility: hidden; flex-shrink: 0; }
 .rd-ann-item:hover .rd-ann-delete, .rd-ann-item:focus-within .rd-ann-delete { visibility: visible; }

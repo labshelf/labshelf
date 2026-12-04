@@ -14,7 +14,7 @@ import { NoteQuote } from "./noteQuote.js";
 import type { HostBridge, ReaderContext } from "./readerSession.js";
 import type { SidebarPanel } from "./sidebar.js";
 import { readerNoteEditorFiles } from "./notesTabFiles.js";
-import { formatTexPlain } from "../../latex/texPlain.js";
+import { deriveNotePreview } from "../../qmd/item/notePreview.js";
 
 const SAVE_DELAY_MS = 400;
 const ITEM = QMD_VOCABULARY.item;
@@ -317,7 +317,7 @@ export class NotesTab implements SidebarPanel {
   }
 
   private preview(note: ReaderNote, placement: Placement): HTMLElement {
-    const { title, body } = derivePreview(this.drafts.get(note.id) ?? note.body);
+    const { title, body } = deriveNotePreview(this.drafts.get(note.id) ?? note.body);
     const kind = KIND_ICON[placement.kind];
     const accent = placement.annotation ? `rd-color-${placement.annotation.color ?? "note"}` : "";
     const button = renderElement("button", { class: "rd-note-preview", type: "button", "data-note-id": note.id },
@@ -360,54 +360,4 @@ export class NotesTab implements SidebarPanel {
     this.source.title = placement.page === null ? placement.label : `Go to page ${placement.page}`;
     this.quote.render(placement.quote, placement.annotation ? placement.annotation.color ?? "note" : undefined);
   }
-}
-
-/** Reads inline Markdown as plain text: math loses its delimiters, links keep their text and emphasis marks go. */
-function formatInlinePlain(line: string): string {
-  return line
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\$([^$]+)\$/g, (_, tex: string) => formatTexPlain(tex))
-    .replace(/(\*\*|__|\*|`)/g, "")
-    .replace(/\s+/g, " ").trim();
-}
-
-/** Derives a list preview from a note body: the first readable line is the title, the rest the body. Code and equations count as text. */
-function derivePreview(body: string): { title: string; body: string } {
-  const lines: string[] = [];
-  let first: "text" | "code" | "math" | null = null;
-  let fence: string | null = null;
-  let math = false;
-  let skipDiv = false;
-  for (const raw of body.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (skipDiv) { if (/^:::\s*$/.test(line) && fence === null) { skipDiv = false; } else if (/^(`{3,}|~{3,})/.test(line)) { fence = fence ? null : line; } continue; }
-    if (fence !== null) {
-      if (line.startsWith(fence.slice(0, 3)) && /^(`{3,}|~{3,})\s*$/.test(line)) { fence = null; continue; }
-      if (line && !line.startsWith("#|")) { lines.push(line.replace(/\s+/g, " ")); }
-      continue;
-    }
-    if (/^(`{3,}|~{3,})/.test(line)) { fence = line; first ??= "code"; continue; }
-    if (/^:::.*labshelf-output/.test(line)) { skipDiv = true; continue; }
-    if (/^:::/.test(line)) { continue; }
-    if (line.startsWith("$$")) {
-      first ??= "math";
-      const single = /^\$\$(.+)\$\$$/.exec(line);
-      if (single) { lines.push(formatTexPlain(single[1]!)); continue; }
-      math = !math;
-      const rest = line.replace(/\$\$/g, "").trim();
-      if (rest) { lines.push(formatTexPlain(rest)); }
-      continue;
-    }
-    if (math) {
-      const end = line.endsWith("$$");
-      const tex = formatTexPlain(line.replace(/\$\$$/, ""));
-      if (tex) { lines.push(tex); }
-      if (end) { math = false; }
-      continue;
-    }
-    const text = formatInlinePlain(line.replace(/^(#{1,6}\s+|>\s*|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/, ""));
-    if (text) { first ??= "text"; lines.push(text); }
-  }
-  const fallback = first === "code" ? "Code note" : first === "math" ? "Equation note" : "";
-  return { title: lines[0] ?? fallback, body: lines.slice(1).join(" ") };
 }

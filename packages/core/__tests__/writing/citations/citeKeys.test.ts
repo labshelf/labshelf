@@ -186,6 +186,10 @@ describe("derivePageSupplement", () => {
 });
 
 describe("deriveQuotationBefore", () => {
+  it("joins the PDF's line-end hyphenation in the quotation", () => {
+    expect(deriveQuotationBefore("latex", "be-\ntween the consid-\neration")).toBe("``between the consideration''~");
+  });
+
   it("quotes with LaTeX quotation marks and a tie to the citation", () => {
     expect(deriveQuotationBefore("latex", "Attention is\n  all you need")).toBe("``Attention is all you need''~");
   });

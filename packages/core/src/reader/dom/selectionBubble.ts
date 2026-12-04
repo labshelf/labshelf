@@ -2,10 +2,11 @@
  * Shows a floating bubble over a text selection: five highlight colours, "add to note" when the host keeps notes, one
  * quote button that opens the cite popup (or, without one, copies with citation) and, in a build preview whose shown PDF has
  * source links, "view in source" (the inverse of the editor's View in PDF) and "comment". A right click in the pages opens the app's menu instead of the
- * system's: the same actions with Copy and a Highlight submenu on a selection, Add note here elsewhere on a page.
+ * system's: the same actions with Copy and a Highlight submenu on a selection, Add note here elsewhere on a page. A click or right click
+ * on a highlight opens the highlight's own menu (highlightMenuEntries), the one its row in the Highlights tab opens too.
  */
-import { ANNOTATION_COLORS, type AnnotationColor, type AnnotationPosition } from "../../model/index.js";
-import type { ReaderContext } from "./readerSession.js";
+import { ANNOTATION_COLORS, type Annotation, type AnnotationColor, type AnnotationPosition } from "../../model/index.js";
+import type { HostBridge, ReaderContext } from "./readerSession.js";
 import { closePopover, deriveClampedNumber, openMenuPopover } from "./elements.js";
 import { deriveSelectionStartPoint } from "./navigation.js";
 import { deriveBoxInPage, derivePageFrame, type PageFrame } from "./pageHighlights.js";
@@ -15,6 +16,10 @@ import { editMenuEntries, findElement, renderElement, renderPillBar, runClipboar
 import { isReaderKeyEvent } from "./scope.js";
 
 const HIDE_GRACE_MS = 150;
+/** How far, in px, the pointer may move between press and release for the release to count as a click on a highlight. */
+const CLICK_SLOP_PX = 4;
+/** The gap, in px, between the selected lines and the bubble. */
+const BUBBLE_GAP_PX = 8;
 
 /** One item of the quote menu. */
 export interface QuoteMenuChoice { label: string; icon: IconName; run(): void }
@@ -45,6 +50,25 @@ export function openQuoteMenu(anchor: HTMLElement, copy: QuoteMenuChoice, cite: 
   openMenuPopover(anchor, menu, placement);
 }
 
+/**
+ * The rows of a highlight's menu: its colour (the current one checked), copy and cite its text, delete it.
+ * @param openCite cites in a project; absent in a build preview and for a paper without a cite key
+ */
+export function highlightMenuEntries(ann: Annotation, host: Pick<HostBridge, "post">, openCite?: (page: number, quote: string) => void): MenuTreeEntry[] {
+  const { id, pageNumber, content: text } = ann;
+  const colors = ANNOTATION_COLORS.map((color): MenuEntry => ({
+    label: `${color[0]!.toUpperCase()}${color.slice(1)}`, lead: `<span class="rd-menu-swatch rd-color-${color}"></span>`, checked: ann.color === color, radio: true,
+    onSelect: () => { if (ann.color !== color) { host.post({ command: "updateAnnotation", id, color }); } },
+  }));
+  const copy: MenuEntry[] = text.trim() ? [
+    { label: "Copy", icon: "copy", onSelect: () => host.post({ command: "copyText", text }) },
+    { label: "Copy with citation", icon: "quote", onSelect: () => host.post({ command: "copyWithCitation", text, pageNumber }) },
+    ...(openCite ? [{ label: "Cite in a project…", icon: "book-plus" as const, onSelect: () => openCite(pageNumber, text) }] : []),
+  ] : [];
+  const del: MenuEntry = { label: "Delete highlight", icon: "trash", danger: true, onSelect: () => host.post({ command: "deleteAnnotation", id }) };
+  return [...colors, "separator", ...copy, ...(copy.length > 0 ? ["separator" as const] : []), del];
+}
+
 interface SelectionBubbleContent {
   text: string;
   pageNumber: number;
@@ -60,6 +84,10 @@ export class SelectionBubble {
   onToolChange: ((tool: "highlight" | "underline" | "note" | null) => void) | null = null;
   onColorChange: ((color: AnnotationColor) => void) | null = null;
   onPlaceNote: ((page: number, x: number, y: number) => void) | null = null;
+  /** Finds the highlight drawn under a viewport point, for its menu on a click or right click. */
+  highlightAt: ((x: number, y: number) => Annotation | null) | null = null;
+  /** Where the last left press in the document was, to tell a click from a drag. */
+  private pressedAt: { x: number; y: number } | null = null;
   private color: AnnotationColor = "yellow";
   private tool: "highlight" | "underline" | "note" | null = null;
   /** The preview buttons and their separator, shown only while the shown PDF maps to its source. */
@@ -132,10 +160,11 @@ export class SelectionBubble {
       // A right click keeps the selection for its menu instead of showing the bubble under it.
       if (e.button !== 0 || inBubble(e.target)) { return; }
       // The selection is final only after the browser has processed the mouseup.
-      setTimeout(() => this.showForSelection(), 0);
+      setTimeout(() => { if (!this.showForSelection()) { this.openHighlightMenu(e); } }, 0);
     });
     document.addEventListener("mousedown", (e) => {
       if (inBubble(e.target)) { return; }
+      this.pressedAt = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
       this.hideTimer = setTimeout(() => this.hide(), HIDE_GRACE_MS);
     });
     document.addEventListener("keydown", (event) => {
@@ -203,7 +232,10 @@ export class SelectionBubble {
   private openContextMenu(event: MouseEvent): void {
     const info = this.currentSelection();
     const range = info ? window.getSelection()?.getRangeAt(0).cloneRange() : undefined;
-    const entries = info && range ? this.selectionEntries(info, range) : this.pageEntries(event);
+    const highlight = info ? null : this.highlightUnder(event);
+    const page = info && range ? [] : this.pageEntries(event);
+    const entries = info && range ? this.selectionEntries(info, range)
+      : highlight ? [...this.highlightEntries(highlight), ...(page.length > 0 ? ["separator" as const, ...page] : [])] : page;
     if (entries.length === 0) { return; }
     event.preventDefault();
     this.hide();
@@ -239,6 +271,27 @@ export class SelectionBubble {
     ] : [];
     const sections: MenuTreeEntry[][] = [copy, mark, source];
     return sections.filter((section) => section.length > 0).flatMap((section, index) => (index === 0 ? section : ["separator" as const, ...section]));
+  }
+
+  /** The highlight under a pointer event on a page, off links, note pins and boxes; null when there is none. */
+  private highlightUnder(event: MouseEvent): Annotation | null {
+    const target = event.target;
+    if (!this.highlightAt || !(target instanceof Element) || !target.closest("#viewer .page")) { return null; }
+    if (target.closest(".annotationLayer a, .rd-note-pin, .rd-note-box")) { return null; }
+    return this.highlightAt(event.clientX, event.clientY);
+  }
+
+  private highlightEntries(ann: Annotation): MenuTreeEntry[] {
+    return highlightMenuEntries(ann, this.ctx.host, this.openCite && ((page, quote) => this.openCite!({ page, quote })));
+  }
+
+  /** On a click (not a drag) on a highlight, with no tool armed, opens the highlight's menu at the pointer. */
+  private openHighlightMenu(event: MouseEvent): void {
+    const pressed = this.pressedAt;
+    const moved = pressed ? Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) : 0;
+    if (this.tool || moved > CLICK_SLOP_PX) { return; }
+    const ann = this.highlightUnder(event);
+    if (ann) { showMenu({ x: event.clientX, y: event.clientY }, this.highlightEntries(ann)); }
   }
 
   /** Off a selection: Add note here, on a page the viewer has laid out, when the host keeps notes. */
@@ -310,18 +363,23 @@ export class SelectionBubble {
     this.hide();
   }
 
-  private showForSelection(): void {
+  /**
+   * Shows the bubble below the selected lines, so it never covers the text just read, or above them when there is no room below.
+   * @returns whether there was a selection to act on.
+   */
+  private showForSelection(): boolean {
     const info = this.currentSelection();
     const sel = window.getSelection();
-    if (!info || !sel || sel.rangeCount === 0) { this.hide(); return; }
-    if (this.tool) { this.applyTool(); return; }
-    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (!info || !sel || sel.rangeCount === 0) { this.hide(); return false; }
+    if (this.tool) { this.applyTool(); return true; }
+    const rect = deriveSelectionBounds(sel.getRangeAt(0));
     this.el.classList.add("rd-visible");
     const own = this.el.getBoundingClientRect();
-    const above = rect.top - own.height - 8;
-    const top = above >= 8 ? above : rect.bottom + 8;
-    this.el.style.top = `${deriveClampedNumber(top, 8, window.innerHeight - own.height - 8)}px`;
-    this.el.style.left = `${deriveClampedNumber(rect.left + rect.width / 2 - own.width / 2, 8, window.innerWidth - own.width - 8)}px`;
+    const below = rect.bottom + BUBBLE_GAP_PX;
+    const top = below + own.height <= window.innerHeight - BUBBLE_GAP_PX ? below : rect.top - own.height - BUBBLE_GAP_PX;
+    this.el.style.top = `${deriveClampedNumber(top, BUBBLE_GAP_PX, window.innerHeight - own.height - BUBBLE_GAP_PX)}px`;
+    this.el.style.left = `${deriveClampedNumber(rect.left + rect.width / 2 - own.width / 2, BUBBLE_GAP_PX, window.innerWidth - own.width - BUBBLE_GAP_PX)}px`;
+    return true;
   }
 }
 
@@ -361,6 +419,18 @@ function deriveSelectionPages(range: Range): SelectionPage[] {
     if (pageNumber > 0 && text) { parts.push({ text, pageNumber, page, range: part }); }
   }
   return parts;
+}
+
+/**
+ * The selected lines' extent on screen, measured per page from the text-layer text so pdf.js's page-wide layers, which a
+ * selection's own range touches past its last line or across a page break, do not stretch it; the range's own box otherwise.
+ */
+function deriveSelectionBounds(range: Range): Pick<DOMRect, "left" | "top" | "bottom" | "width"> {
+  const rects = deriveSelectionPages(range).flatMap((part) => [...part.range.getClientRects()]).filter((r) => r.width > 0 || r.height > 0);
+  if (rects.length === 0) { return range.getBoundingClientRect(); }
+  const left = Math.min(...rects.map((r) => r.left));
+  const right = Math.max(...rects.map((r) => r.right));
+  return { left, width: right - left, top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) };
 }
 
 /** The box, in page space, around the lines of `range` on the page of `frame`; null when none of it is on that page. */

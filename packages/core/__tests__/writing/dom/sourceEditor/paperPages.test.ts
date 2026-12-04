@@ -33,6 +33,10 @@ describe("derivePaperSelection", () => {
     expect(derivePaperSelection(3, "  The  model\nfits ", [{ x: 0.1, y: 0.5, width: 0.3, height: 0.02 }], HIGHLIGHTS)).toEqual({ page: 3, text: "The model fits" });
   });
 
+  it("joins words the page broke with a line-end hyphen", () => {
+    expect(derivePaperSelection(5, "clearance be-\ntween the pendulum", [], HIGHLIGHTS)).toEqual({ page: 5, text: "clearance between the pendulum" });
+  });
+
   it("names the highlight the selection lies inside", () => {
     expect(derivePaperSelection(1, "fits", [{ x: 0.2, y: 0.26, width: 0.1, height: 0.02 }], HIGHLIGHTS)).toEqual({ page: 1, text: "fits", highlightId: "line" });
   });

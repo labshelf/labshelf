@@ -3,20 +3,21 @@
 // paper), read the exact citation in the footer, Insert. Loaded on first use (libraryCitation.ts imports it lazily).
 // It writes nothing itself (plan editor-cite-popup D3).
 import type { Annotation, ItemFile, PaperRecord } from "../../../index.js";
+import type { CitationSpec } from "../../citations/citationWriter.js";
 import { mountCombobox, renderElement, renderPickerDialog, renderTextButton, showToast } from "../../../ui/dom/index.js";
-import { createScopedCitation, findScopeNote, type CitationScope, type CitationScopeLookups } from "../../citations/citationScopes.js";
+import { createScopedCitation, deriveScopedCitationSpec, findScopeNote, type CitationScope, type CitationScopeLookups } from "../../citations/citationScopes.js";
 import { deriveNotePage } from "../../citations/citeTargets.js";
 import type { LibraryCitationDeps } from "./libraryCitation.js";
 import { deriveNotePins, mountPaperPages, type PaperSelection } from "./paperPages.js";
 
-/** What the popup reads: the papers, a paper's PDF, highlights and notes, and the project's format. */
-export type CitePickSource = Pick<LibraryCitationDeps, "format" | "papers" | "pdfOf" | "annotationsOf" | "notesOf">;
+/** What the popup reads: the papers, a paper's PDF, highlights and notes, the project's format and the LaTeX cite command its preview writes. */
+export type CitePickSource = Pick<LibraryCitationDeps, "format" | "papers" | "pdfOf" | "annotationsOf" | "notesOf"> & { command?: string };
 
 /** The paper last picked, kept by the caller for its editor's life. */
 export interface CitePickMemory { paperId?: string }
 
-/** What Insert hands back: `text` is the exact citation, `quoted` whether the quotation goes before it. */
-export interface CitePick { paper: PaperRecord; scope: CitationScope; quoted: boolean; text: string }
+/** What Insert hands back: `text` is the citation as previewed, `spec` what the editor's citation writer places, `quoted` whether the quotation goes before it. */
+export interface CitePick { paper: PaperRecord; scope: CitationScope; quoted: boolean; spec: CitationSpec; text: string }
 
 const HINT = "Select text, click a highlight or a note pin, or cite the page in view or the whole paper.";
 
@@ -98,7 +99,7 @@ class CitePickPopup {
     if (!this.shown) return undefined;
     const { paper, scope, lookups } = this.shown;
     const quoted = quotable(scope) && this.quoteBox.checked;
-    return { paper, scope, quoted, text: createScopedCitation(this.source.format, paper.citeKey, scope, quoted, lookups) };
+    return { paper, scope, quoted, spec: deriveScopedCitationSpec(paper.citeKey, scope, quoted, lookups), text: createScopedCitation(this.source.format, paper.citeKey, scope, quoted, lookups, this.source.command) };
   }
 
   private refresh(): void {

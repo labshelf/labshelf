@@ -97,7 +97,8 @@ export function removeComments(text: string): string {
 }
 
 const MATH_ENVIRONMENTS = "equation|align|alignat|flalign|gather|multline|eqnarray|math|displaymath";
-const CODE_ENVIRONMENTS = "verbatim|lstlisting|comment";
+// A tikzpicture is drawing code: its coordinates and plot options are not prose.
+const CODE_ENVIRONMENTS = "verbatim|lstlisting|comment|tikzpicture";
 const IGNORED_ARGUMENT_COMMANDS =
   "label|ref|eqref|pageref|autoref|nameref|cref|Cref|vref|Vref|cpageref|Cpageref|[A-Za-z]*cite[A-Za-z]*" +
   "|usepackage|RequirePackage|documentclass|includegraphics|input|include|subfile|bibliography|bibliographystyle";

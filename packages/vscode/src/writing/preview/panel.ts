@@ -2,7 +2,7 @@
 import * as vscode from "vscode";
 
 import type { Annotation, CheckCounts, FinishedBuild, ItemFile, LatexEngine, PagePoint, PaperRecord, PathOps, ProjectContentPort } from "@labshelf/core";
-import { BuildRootBuilds, ProjectSynctex, StaleSources } from "@labshelf/core";
+import { BuildRootBuilds, deriveRootFormat, ProjectSynctex, StaleSources } from "@labshelf/core";
 import type { ReaderEndpoint, ReaderPanelDeps, ReaderSource } from "../../reader/index.js";
 import type { UriOfPath } from "../../library/index.js";
 import type { ActiveSource } from "../activeSource.js";
@@ -308,7 +308,7 @@ export class BuildPreviews implements BuildListener {
     // INVARIANT: an open preview holds the SyncTeX data of the build it shows, read before a later failed build can overwrite the file.
     this.synctex.invalidate(project.folder);
     if (readers.length > 0) {
-      if (project.settings.format === "latex") { void this.synctex.load(project, root); }
+      if (deriveRootFormat(project.settings.format, root) === "latex") { void this.synctex.load(project, root); }
       for (const reader of readers) {
         reader.reloadDocument();
         reader.setBuildStatus("succeeded", 0, status);

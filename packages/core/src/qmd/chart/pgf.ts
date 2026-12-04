@@ -8,13 +8,21 @@ import { EXPORT_THEME, type ChartAxis, type ChartFn, type ChartModel, type Chart
 
 type Cell = number | string | null;
 
-/** The width of the picture, the same as the stored PNG's. */
-const WIDTH_CM = 16;
 /** The PNG export's size in pixels, the aspect when the layout sets none. */
 const DEFAULT_PX = { width: 640, height: 400 };
 /** The most table rows written as coordinates, so pdflatex's main memory holds the figure; a longer table is sampled evenly. */
 const MAX_ROWS = 2000;
 const DEFAULT_SAMPLES_2D = 100;
+/** The samples of y = f(x) and x = f(y) without their own: enough that a curve leaving the view at a pole ends near its edge. */
+const DEFAULT_SAMPLES_GRAPH = 400;
+/** The most date ticks on a date axis. */
+const DATE_TICKS = 6;
+const DAY_MS = 86400000;
+/** An ISO date, optionally with a time: 2026-02-01, 2026-02-01 12:30, 2026-02-01T12:30:00. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?$/;
+/** Parameter names pgfmath can take as a declared function: letters only, and none of its own names or a plot variable. */
+const DECLARABLE = /^[A-Za-z]+$/;
+const PGF_RESERVED = new Set(["e", "pi", "x", "y", "z", "t", "u", "v", "deg", "rad", "rnd", "rand", "true", "false", "ln", "log", "exp", "abs", "min", "max", "mod", "int", "frac", "real", "sqrt", "sin", "cos", "tan", "sec", "cosec", "cot", "floor", "ceil", "round", "sign", "veclen", "pow", "and", "or", "not", "ifthenelse", "dim", "width", "height", "depth", "scalar", "array", "factorial", "div", "gcd", "isprime", "iseven", "isodd", "Mod", "neg", "sinh", "cosh", "tanh", "asin", "acos", "atan", "atan2"]);
 const DEFAULT_SAMPLES_3D = 30;
 const MAX_SAMPLES = 400;
 const DEFAULT_VIEW: [number, number] = [-10, 10];
@@ -65,8 +73,9 @@ function range(name: string, r: readonly [number, number]): string {
 /** The parts of a function printed in pgfmath syntax, with the chart's variables inlined; unmappable when one does not parse. */
 function exprs(fn: ChartFn, count: number, own: readonly string[], model: ChartModel): string[] {
   const params = model.vars.map((v) => v.name).filter((name) => !own.includes(name));
+  // A declared parameter stays by name (declare function in the axis options); any other is inlined as its value.
   const env: Record<string, number> = {};
-  for (const v of model.vars) { env[v.name] = v.value; }
+  for (const v of model.vars) { if (!isDeclarable(v.name)) { env[v.name] = v.value; } }
   const out: string[] = [];
   for (let part = 0; part < count; part += 1) {
     const text = fn.expr[part];
@@ -80,22 +89,37 @@ function exprs(fn: ChartFn, count: number, own: readonly string[], model: ChartM
 
 interface Plot { line: string; name: string | undefined }
 
+const isDeclarable = (name: string): boolean => DECLARABLE.test(name) && !PGF_RESERVED.has(name);
+
+/** The axis option declaring the parameters a picture keeps by name, as zero-argument pgfmath functions; none without such parameters. */
+function declaredParams(model: ChartModel): string[] {
+  const declared = model.vars.filter((v) => isDeclarable(v.name));
+  return declared.length === 0 ? [] : [`declare function={${declared.map((v) => `${v.name}=${num(v.value)};`).join("")}}`];
+}
+
+/** The x and y views of a 2D function chart, the editor's: the axes' ranges, -10 to 10 by default. */
+function viewsOf(model: ChartModel): { x: readonly [number, number]; y: readonly [number, number] } {
+  return { x: model.layout.xaxis.range ?? DEFAULT_VIEW, y: model.layout.yaxis.range ?? DEFAULT_VIEW };
+}
+
 function fn2dPlot(fn: ChartFn, index: number, model: ChartModel): Plot {
   if ((fn.rel ?? "=") !== "=") { unmappable("an inequality has no pgfplots form"); }
   const colour = `color=${colourOf(fn.color, index)}`;
   const steps = Array.isArray(fn.steps) ? fn.steps[0] : fn.steps;
   const samples = `samples=${samplesOf(steps, DEFAULT_SAMPLES_2D)}`;
-  const layout = model.layout;
+  const graphSamples = `samples=${samplesOf(steps, DEFAULT_SAMPLES_GRAPH)}`;
+  const view = viewsOf(model);
   switch (fn.kind) {
     case "y": {
+      // Values outside the y view are dropped and the line jumps there, so a pole draws no connector across the axis.
       const [f] = exprs(fn, 1, ["x"], model);
-      const domain = range("domain", fn.domain ?? layout.xaxis.range ?? DEFAULT_VIEW);
-      return { line: `\\addplot${opts([domain, samples, colour, "no markers"])}{${f}};`, name: fn.name };
+      const domain = range("domain", fn.domain ?? view.x);
+      return { line: `\\addplot${opts([domain, graphSamples, range("restrict y to domain", view.y), colour, "no markers"])}{${f}};`, name: fn.name };
     }
     case "x": {
       const [f] = exprs(fn, 1, ["y"], model);
-      const domain = range("domain", fn.domain ?? layout.yaxis.range ?? DEFAULT_VIEW);
-      return { line: `\\addplot${opts(["variable=y", domain, samples, colour, "no markers"])}({${f}},{y});`, name: fn.name };
+      const domain = range("domain", fn.domain ?? view.y);
+      return { line: `\\addplot${opts(["variable=y", domain, graphSamples, range("restrict x to domain", view.x), colour, "no markers"])}({${f}},{y});`, name: fn.name };
     }
     case "param": {
       const [x, y] = exprs(fn, 2, ["t"], model);
@@ -162,23 +186,50 @@ function categoryOf(cell: Cell | undefined): string | null {
   return typeof cell === "string" && cell.trim() !== "" ? cell.trim() : null;
 }
 
-/** The coordinate of one cell: a number, or on a category axis the category's index in `categories`; null for a gap. */
-function coordinate(cell: Cell | undefined, categories: readonly string[] | null): string | null {
-  if (categories !== null) {
+/** How the cells of a column become coordinates: a number axis, a category axis (the category's index) or a date axis (days after `start`). */
+type Scale = { kind: "number" } | { kind: "category"; categories: readonly string[] } | { kind: "date"; start: number };
+const NUMBERS: Scale = { kind: "number" };
+
+/** The time of an ISO date cell in milliseconds (UTC); null for any other cell. */
+function dateOf(cell: Cell | undefined): number | null {
+  if (typeof cell !== "string" || !ISO_DATE.test(cell.trim())) { return null; }
+  const text = cell.trim();
+  const time = Date.parse(text.length === 10 ? `${text}T00:00:00Z` : /Z$/.test(text) ? text.replace(" ", "T") : `${text.replace(" ", "T")}Z`);
+  return Number.isFinite(time) ? time : null;
+}
+
+/** The coordinate of one cell on its scale; null for a gap. */
+function coordinate(cell: Cell | undefined, scale: Scale): string | null {
+  if (scale.kind === "category") {
     const category = categoryOf(cell);
-    return category === null ? null : String(categories.indexOf(category));
+    return category === null ? null : String(scale.categories.indexOf(category));
+  }
+  if (scale.kind === "date") {
+    const time = dateOf(cell);
+    return time === null ? null : num((time - scale.start) / DAY_MS);
   }
   return typeof cell === "number" && Number.isFinite(cell) ? num(cell) : null;
 }
 
-function coordinates(columns: readonly (readonly Cell[])[], categories: readonly (readonly string[] | null)[]): string {
+/** The points of the columns on their scales; a row with a gap is skipped, or with `gaps` written as nan so a line breaks there. */
+function coordinates(columns: readonly (readonly Cell[])[], scales: readonly Scale[], gaps = false): string {
   const rows = Math.max(0, ...columns.map((c) => c.length));
   const points: string[] = [];
   for (let i = 0; i < rows; i += 1) {
-    const parts = columns.map((c, j) => coordinate(c[i], categories[j] ?? null));
+    const parts = columns.map((c, j) => coordinate(c[i], scales[j] ?? NUMBERS));
     if (parts.every((p): p is string => p !== null)) { points.push(`(${parts.join(",")})`); }
+    else if (gaps && parts.some((p) => p !== null)) { points.push(`(${parts.map((p) => p ?? "nan").join(",")})`); }
   }
   return `coordinates {${points.join(" ")}}`;
+}
+
+/** At most DATE_TICKS ticks over `days` days from `start`, on whole days, each labelled with its ISO date. */
+function dateTicks(start: number, days: number): string[] {
+  const step = Math.max(1, Math.ceil(days / (DATE_TICKS - 1)));
+  const ticks: number[] = [];
+  for (let d = 0; d <= days; d += step) { ticks.push(d); }
+  const label = (d: number): string => new Date(start + d * DAY_MS).toISOString().slice(0, 10);
+  return [`xtick={${ticks.join(",")}}`, `xticklabels={${ticks.map((d) => `{${label(d)}}`).join(",")}}`];
 }
 
 function markOptions(mode: string | undefined, fallback: string): string[] {
@@ -186,7 +237,15 @@ function markOptions(mode: string | undefined, fallback: string): string[] {
   return m === "markers" ? ["only marks"] : m === "lines+markers" ? ["mark=*"] : ["no markers"];
 }
 
-interface DataAxis { options: string[]; plots: Plot[]; is3d: boolean }
+interface DataAxis { options: string[]; plots: Plot[]; is3d: boolean; labels: { x: string | undefined; y: string | undefined } }
+
+/** The name of the column every trace takes for `axis`, escaped, as that axis's label; undefined when the traces differ or it has none. */
+function sharedColumnLabel(table: ChartTable, letters: readonly (string | undefined)[]): string | undefined {
+  const first = letters[0];
+  if (first === undefined || letters.some((l) => l !== first)) { return undefined; }
+  const name = table.cols[columnIndex(first)]?.name?.trim();
+  return name ? escapeLatexText(name) : undefined;
+}
 
 function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
   const traces = model.traces;
@@ -199,7 +258,12 @@ function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
   if (traces.some((t) => t.type === "bar" && (t.orientation === "h") !== horizontal)) { unmappable("bars of one figure have to be all vertical or all horizontal"); }
   // The category axis is x for vertical bars and lines, y for horizontal bars; it holds categories when any trace has text on it,
   // drawn at their indices and labelled with their escaped names, so any name prints as typed.
-  const symbolic = !is3d && traces.some((t) => isText(columnOf(table, t.x)));
+  const textual = !is3d && traces.some((t) => isText(columnOf(table, t.x)));
+  // A text axis of ISO dates is a date axis: days after the first date, spaced by value, with a few date ticks.
+  const xCells = traces.flatMap((t) => columnOf(table, t.x)).filter((c) => c !== null && !(typeof c === "string" && c.trim() === ""));
+  const dateTimes = textual && !horizontal ? xCells.map(dateOf) : [];
+  const dated = dateTimes.length > 0 && dateTimes.every((t): t is number => t !== null);
+  const symbolic = textual && !dated;
   const categories: string[] = [];
   if (symbolic) {
     for (const trace of traces) {
@@ -209,7 +273,9 @@ function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
       }
     }
   }
-  const cats = symbolic ? categories : null;
+  const start = dated ? Math.min(...(dateTimes as number[])) : 0;
+  const xScale: Scale = symbolic ? { kind: "category", categories } : dated ? { kind: "date", start } : NUMBERS;
+  let gapped = false;
   const plots = traces.map((trace: ChartTrace, index: number): Plot => {
     const colour = colourOf(trace.color, index);
     const xs = columnOf(table, trace.x);
@@ -220,10 +286,13 @@ function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
     }
     if (trace.type === "bar") {
       const own = allBars ? [] : ["ybar"];
-      const points = horizontal ? coordinates([ys, xs], [null, cats]) : coordinates([xs, ys], [cats]);
+      const points = horizontal ? coordinates([ys, xs], [NUMBERS, xScale]) : coordinates([xs, ys], [xScale]);
       return { line: `\\addplot${opts([...own, `fill=${colour}`, `draw=${colour}`])} ${points};`, name: trace.name };
     }
-    const points = coordinates([xs, ys], [cats]);
+    // A line breaks at a missing value, as in the editor; markers alone just leave the row out.
+    const lines = (trace.mode ?? "lines") !== "markers";
+    const points = coordinates([xs, ys], [xScale], lines);
+    gapped ||= lines && points.includes("nan");
     if (trace.fill !== undefined && trace.fill !== "none") {
       return { line: `\\addplot${opts([`color=${colour}`, `fill=${colour}`, `fill opacity=${FILL_OPACITY}`, "no markers"])} ${points} \\closedcycle;`, name: trace.name };
     }
@@ -231,11 +300,18 @@ function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
   });
   const options: string[] = [];
   if (allBars) { options.push(`${horizontal ? "xbar" : "ybar"}${model.layout.barmode === "stack" ? " stacked" : ""}`); }
+  if (gapped) { options.push("unbounded coords=jump"); }
+  if (dated) {
+    const days = Math.max(...(dateTimes as number[]).map((t) => (t - start) / DAY_MS));
+    options.push(...dateTicks(start, Math.ceil(days)));
+  }
   if (symbolic) {
     const axis = horizontal ? "y" : "x";
     options.push(`${axis}tick={${categories.map((_, i) => i).join(",")}}`, `${axis}ticklabels={${categories.map((c) => `{${escapeLatexText(c)}}`).join(",")}}`);
   }
-  return { options, plots, is3d };
+  const xName = sharedColumnLabel(table, traces.map((t) => t.x));
+  const yName = sharedColumnLabel(table, traces.map((t) => t.y));
+  return { options, plots, is3d, labels: horizontal ? { x: yName, y: xName } : { x: xName, y: yName } };
 }
 
 function axisOptions(letter: "x" | "y" | "z", axis: ChartAxis | undefined, fallbackLabel: string | undefined, rangeAllowed: boolean): string[] {
@@ -277,6 +353,7 @@ function picture(model: ChartModel, table: ChartTable | null): string {
   let extra: string[] = [];
   let note: string | null = null;
   let is3d = model.kind === "fn3d";
+  let labels: { x: string | undefined; y: string | undefined } = { x: undefined, y: undefined };
   if (model.kind === "data") {
     if (table === null) { unmappable("the figure has no table"); }
     const rows = sampled(table);
@@ -285,20 +362,29 @@ function picture(model: ChartModel, table: ChartTable | null): string {
     plots = data.plots;
     extra = data.options;
     is3d = data.is3d;
+    labels = data.labels;
   } else {
     const visible = model.fns.map((fn, index) => ({ fn, index })).filter(({ fn }) => fn.hidden !== true);
     if (visible.length === 0) { unmappable("the figure has no visible function"); }
     plots = visible.map(({ fn, index }) => (is3d ? fn3dPlot(fn, index, model) : fn2dPlot(fn, index, model)));
+    extra = declaredParams(model);
+    if (!is3d) {
+      // The editor's view: the axes span it, and a curve leaving it jumps rather than joining across a pole.
+      const view = viewsOf(model);
+      extra.push("unbounded coords=jump");
+      if (layout.xaxis.range === undefined) { extra.push(`xmin=${num(view.x[0])}`, `xmax=${num(view.x[1])}`); }
+      if (layout.yaxis.range === undefined) { extra.push(`ymin=${num(view.y[0])}`, `ymax=${num(view.y[1])}`); }
+    }
   }
   const isFn = model.kind !== "data";
   const widthPx = layout.width ?? DEFAULT_PX.width;
   const heightPx = layout.height ?? DEFAULT_PX.height;
   const options = [
-    `width=${WIDTH_CM}cm`,
-    `height=${num((WIDTH_CM * heightPx) / widthPx)}cm`,
+    "width=\\linewidth",
+    `height=${num(heightPx / widthPx)}\\linewidth`,
     ...(model.title !== undefined && model.title !== "" ? [`title={${escapeLatexText(model.title)}}`] : []),
-    ...axisOptions("x", layout.xaxis, isFn ? "$x$" : undefined, true),
-    ...axisOptions("y", layout.yaxis, isFn ? "$y$" : undefined, true),
+    ...axisOptions("x", layout.xaxis, isFn ? "$x$" : labels.x, true),
+    ...axisOptions("y", layout.yaxis, isFn ? "$y$" : labels.y, true),
     ...(is3d ? [...axisOptions("z", layout.zaxis, isFn ? "$z$" : undefined, true), viewOf(model)] : []),
     ...extra,
     "trig format plots=rad",

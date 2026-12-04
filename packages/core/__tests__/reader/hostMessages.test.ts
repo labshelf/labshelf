@@ -50,6 +50,16 @@ describe("reader annotation messages", () => {
       expect(changes).toEqual([{ kind: "annotationUpdated", annotation: expect.objectContaining({ id: ann.id, content: "edited" }) }]);
     });
 
+    // QA 0.0.4 G54 H2: changing a highlight's colour keeps its text.
+    it("recolours a highlight, pushes the list and reports the change", async () => {
+      const { host, posted, files, changes, ports } = setupHost();
+      const ann = await ports.store.addHighlight("p1", 1, "Shelves bend.", "yellow");
+      await host.handle({ command: "updateAnnotation", id: ann.id, color: "green" });
+      expect(stored(files)[0]).toMatchObject({ color: "green", content: "Shelves bend." });
+      expect(posted.at(-1)).toMatchObject({ type: "updateAnnotations" });
+      expect(changes).toEqual([{ kind: "annotationUpdated", annotation: expect.objectContaining({ id: ann.id, color: "green" }) }]);
+    });
+
     it("reports an unknown id as a failed update", async () => {
       const { host, ports, posted, changes } = setupHost();
       await host.handle({ command: "updateAnnotation", id: "missing", content: "x" });

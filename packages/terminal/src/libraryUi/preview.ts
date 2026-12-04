@@ -1,7 +1,7 @@
 // Builds the preview pane content as styled lines: a paper's tabs or a summary of the hovered folder.
 // Pure functions of the snapshot and the sidecar, so tests render them without a terminal.
 import {
-  type Annotation, type FolderNode, type LibrarySnapshot, type PaperEntry, type PaperRecord, normalizeQuote, formatAuthors, formatBytes, listPapersUnderFolder, describeTextLayer, formatVenueLine, type PaperSidecar, type ItemFile, type ItemSegment,
+  type Annotation, type FolderNode, type LibrarySnapshot, type PaperEntry, type PaperRecord, normalizePdfText, formatAuthors, formatBytes, listPapersUnderFolder, describeTextLayer, formatVenueLine, type PaperSidecar, type ItemFile, type ItemSegment,
 } from "@labshelf/core";
 
 import type { Style } from "../screen/index.js";
@@ -128,7 +128,7 @@ function annotationLines(annotations: Annotation[], width: number): Line[] {
     }
     const bar = theme.annotation[annotation.color ?? "yellow"] ?? theme.annotation["yellow"]!;
     // Text-layer selections carry the PDF's line breaks; the reader's own cleanup makes them read as prose.
-    const text = (annotation.type === "highlight" ? normalizeQuote(annotation.content) : annotation.content.trim()) || "(empty)";
+    const text = (annotation.type === "highlight" ? normalizePdfText(annotation.content) : annotation.content.trim()) || "(empty)";
     for (const row of splitWrapped(text, Math.max(4, width - 2))) {
       lines.push([{ text: "▌ ", style: bar }, { text: row, ...(annotation.type === "highlight" ? {} : { style: theme.bold }) }]);
     }

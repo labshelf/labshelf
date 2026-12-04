@@ -200,7 +200,13 @@ class OutputPicker {
     const names = Object.keys((await this.links.read()).file.sources).sort();
     this.sourcePicker.replaceChildren(...names.map((name) => renderElement("option", { value: name, text: name })), renderElement("option", { value: NEW_SOURCE, text: "New source…" }));
     const first = selected ?? names[0];
-    if (first === undefined) { this.sourcePicker.value = NEW_SOURCE; this.dialog.showStatus("Add the code repository the outputs come from."); return; }
+    if (first === undefined) {
+      // With "New source…" the only, already chosen option, picking it fires no change: a placeholder is chosen instead.
+      this.sourcePicker.prepend(renderElement("option", { value: "", text: "No source yet", disabled: "" }));
+      this.sourcePicker.value = "";
+      this.dialog.showStatus("Choose New source… to add the code repository the outputs come from.");
+      return;
+    }
     this.sourcePicker.value = first;
     await this.showSource(first);
   }

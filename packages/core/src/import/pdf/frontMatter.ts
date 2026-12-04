@@ -125,7 +125,7 @@ function splitKeywords(run: string): string[] {
 
 /**
  * Finds the publication year in the front matter of a paper (copyright line,
- * "Published/Received/Accepted" dates), which beats the PDF's file timestamp.
+ * "Published/Received/Accepted" dates, a venue line with its year), which beats the PDF's file timestamp.
  * @returns A four-digit year, or undefined when none is stated.
  */
 export function extractYearFromText(text: string): number | undefined {
@@ -133,6 +133,9 @@ export function extractYearFromText(text: string): number | undefined {
     /(?:©|\(c\)|copyright)\s*(?:the author[s]?[,\s]*)?((?:19|20)\d{2})/i,
     /\b(?:published|accepted|received|issued|revised)\b[^\n]{0,40}?\b((?:19|20)\d{2})\b/i,
     /\b(?:19|20)\d{2}\b(?=[^\n]{0,20}\b(?:vol|volume|issue|no\.)\b)/i,
+    // A venue line: "Journal of Sound and Vibration 412 (2019)", "Revista Brasileira de Ensino de Física, 2024".
+    /\b\d{1,4}\s*\(((?:19|20)\d{2})\)/,
+    /\b(?:journal|revista|proceedings|anais|transactions|annals|letters|review)\b[^\n]{0,80}?,\s*((?:19|20)\d{2})\b/i,
   ];
 
   const currentYear = new Date().getFullYear();

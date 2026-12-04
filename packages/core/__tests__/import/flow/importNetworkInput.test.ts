@@ -115,7 +115,7 @@ describe("importNetworkInput with an identifier", () => {
 });
 
 describe("importNetworkInput with a link", () => {
-  it("stores an article page's title tidied, its DOI, and no PDF when none downloads", async () => {
+  it("stores an article page's title tidied (a written hyphen kept), its DOI, and no PDF when none downloads", async () => {
     const { h, net, env } = setup();
     const page = `<html><head><meta name="citation_title" content="Self-attention_at   scale"><meta name="citation_author" content="Lee, Ann">
       <meta name="citation_publication_date" content="2020"><meta name="citation_doi" content="10.1000/page"></head></html>`;
@@ -124,9 +124,9 @@ describe("importNetworkInput with a link", () => {
 
     added(await importNetworkInput(env, "https://example.org/article/2", PAPERS));
 
-    const meta = await h.readMeta(`${PAPERS}/lee2020self`);
-    expect(meta).toMatchObject({ title: "Self attention at scale", doi: "10.1000/page" });
-    expect(await h.fs.exists(`${PAPERS}/lee2020self/paper.pdf`)).toBe(false);
+    const meta = await h.readMeta(`${PAPERS}/lee2020selfattention`);
+    expect(meta).toMatchObject({ title: "Self-attention at scale", doi: "10.1000/page" });
+    expect(await h.fs.exists(`${PAPERS}/lee2020selfattention/paper.pdf`)).toBe(false);
   });
 
   it("reports an article page already in the library as a duplicate, writing nothing", async () => {

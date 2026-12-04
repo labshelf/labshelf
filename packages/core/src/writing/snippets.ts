@@ -9,24 +9,31 @@ function escapeSnippetText(text: string): string {
   return text.replace(/[\\$}]/g, (char) => `\\${char}`);
 }
 
+/** A label key from free text: accents dropped, lower case, runs of anything but letters and digits as one hyphen ("énergie_ü" is "energie-u"); empty when nothing is left. */
+export function slugLabel(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+}
+
 /** @param imagePath The image path as the compiler resolves it, with "/" separators. */
 export function createImageSnippet(language: WritingLanguage, imagePath: string): string {
+  // The label defaults to the file's name, so two images never share one.
+  const label = slugLabel(imagePath.split("/").pop()!.replace(/\.[^.]*$/, "")) || "label";
   if (language === "typst") {
     const quoted = JSON.stringify(imagePath);
     return [
       "#figure(",
       `\timage(${escapeSnippetText(quoted)}, width: 80%),`,
       "\tcaption: [${1:Caption}],",
-      ") <fig:${2:label}>",
+      `) <fig:\${2:${label}}>`,
       "$0",
     ].join("\n");
   }
   return [
-    escapeSnippetText("\\begin{figure}[h]"),
+    escapeSnippetText("\\begin{figure}[htbp]"),
     `\t${escapeSnippetText("\\centering")}`,
     `\t${escapeSnippetText(`\\includegraphics[width=0.8\\linewidth]{${imagePath}}`)}`,
     `\t${escapeSnippetText("\\caption{")}\${1:Caption}${escapeSnippetText("}")}`,
-    `\t${escapeSnippetText("\\label{fig:")}\${2:label}${escapeSnippetText("}")}`,
+    `\t${escapeSnippetText("\\label{fig:")}\${2:${label}}${escapeSnippetText("}")}`,
     escapeSnippetText("\\end{figure}"),
     "$0",
   ].join("\n");

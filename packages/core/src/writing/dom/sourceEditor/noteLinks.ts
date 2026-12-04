@@ -135,7 +135,7 @@ async function pickBlock(rt: LinkRuntime): Promise<string | undefined> {
 const insertFromNotes = (rt: LinkRuntime, view: EditorView): Promise<void> => rt.guarded("insert from the notes", async () => {
   const block = await pickBlock(rt);
   if (block === undefined) return;
-  insertBlock(view, block);
+  insertBlock(view, block, rt.deps.language);
   await rt.refresh(view);
 });
 

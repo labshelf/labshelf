@@ -238,7 +238,8 @@ export type WebviewToHost =
   | { command: "installPix2tex"; requestId: string }
   /** Has the user add an AI key, then re-runs the stored request of `requestId`. */
   | { command: "addAiKey"; requestId: string }
-  | { command: "updateAnnotation"; id: string; content: string }
+  /** Changes a highlight's text, its colour, or both; at least one is given. */
+  | { command: "updateAnnotation"; id: string; content?: string; color?: AnnotationColor }
   | { command: "saveReadingState"; state: ReadingState }
   | { command: "copyWithCitation"; text: string; pageNumber: number }
   /** Copies the paper's citation alone, at the page when given, in the user's citation style. */

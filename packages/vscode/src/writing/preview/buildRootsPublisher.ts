@@ -130,6 +130,6 @@ export class BuildRootsPublisher implements vscode.Disposable {
     const source = readActiveProjectSource(paths, project.folder, this.deps.activeSource);
     const focusedFile = source && paths.relative(project.folder, source.uri.fsPath).split(paths.sep).join("/");
     const chapter = focusedFile === undefined ? undefined : await includeOnly?.option(project, shown, focusedFile);
-    return { ...buildOptions(project), ...(chapter && { includeOnly: chapter }) };
+    return { ...buildOptions(project, shown), ...(chapter && { includeOnly: chapter }) };
   }
 }

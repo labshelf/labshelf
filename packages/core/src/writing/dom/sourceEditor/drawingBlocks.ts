@@ -4,12 +4,13 @@
 import type { Extension } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { formatTikz, isEmptyDrawingModel, layoutDrawing, parseDrawingModel, type DrawingModel } from "../../../drawing/index.js";
-import { figureOfDrawing, readFigureModel, type FigureModel } from "../../../qmd/chart/index.js";
+import { figureKindLabel, figureOfDrawing, readFigureModel, type FigureModel } from "../../../qmd/chart/index.js";
 import { svgDimension } from "../../../qmd/dom/drawingEditor/index.js";
 import { loadCoreMath, loadCorePlotly, loadFigureEditor } from "../../../qmd/dom/index.js";
 import type { FigureEditorResult } from "../../../qmd/dom/figureEditor/index.js";
 import { showToast } from "../../../ui/dom/index.js";
-import { LATEX_PACKAGES } from "../../../latex/index.js";
+import { escapeLatexText, LATEX_PACKAGES } from "../../../latex/index.js";
+import { slugLabel } from "../../snippets.js";
 import { blockButton } from "./blockButton.js";
 import { ensurePackages } from "./linkMarks.js";
 
@@ -85,6 +86,22 @@ async function formatDrawingBlock(model: DrawingModel): Promise<string> {
 /** A plot's or data figure's block: the start marker with the model, the pgfplots picture, the end marker. */
 export const formatFigureLines = (model: FigureModel, picture: string): string => `${FIGURE.start}${JSON.stringify(model)}\n${picture.trim()}\n${FIGURE.end}`;
 
+/**
+ * A new figure's block in a figure environment, so it floats and can be referenced: centred, then its caption (the title, or
+ * the kind) and a label from the title or the id that `doc` does not hold yet. The block as it is when `at` is already inside
+ * a figure environment. The markers stay inside, so editing the figure again keeps the caption and label the user wrote.
+ */
+export function wrapNewFigure(block: string, model: FigureModel, doc: string, at: number): string {
+  const before = doc.slice(0, at);
+  const open = (before.match(/\\begin\{figure\*?\}/g) ?? []).length - (before.match(/\\end\{figure\*?\}/g) ?? []).length;
+  if (open > 0) return block;
+  const title = model.title?.trim() ?? "";
+  const key = slugLabel(title) || model.id;
+  const label = doc.includes(`\\label{fig:${key}}`) ? `fig:${key}-${model.id}` : `fig:${key}`;
+  const caption = title === "" ? figureKindLabel(model.kind) : escapeLatexText(title);
+  return ["\\begin{figure}[htbp]", "  \\centering", block, `  \\caption{${caption}}`, `  \\label{${label}}`, "\\end{figure}"].join("\n");
+}
+
 /** A figure with nothing to draw: an empty drawing, a plot without functions, a data figure without series. */
 function isEmptyFigure(model: FigureModel): boolean {
   if (model.kind === "drawing") return model.drawing === undefined || isEmptyDrawingModel(model.drawing);
@@ -112,7 +129,8 @@ async function commit(view: EditorView, block: FigureBlock | null, result: Figur
   } else {
     const line = view.state.doc.lineAt(view.state.selection.main.head);
     const blank = line.text.trim() === "";
-    view.dispatch({ changes: blank ? { from: line.from, to: line.to, insert: text } : { from: line.to, insert: `\n${text}` } });
+    const wrapped = wrapNewFigure(text, model, view.state.doc.toString(), line.from);
+    view.dispatch({ changes: blank ? { from: line.from, to: line.to, insert: wrapped } : { from: line.to, insert: `\n${wrapped}` } });
   }
   ensurePackages(view, [model.kind === "drawing" ? LATEX_PACKAGES.tikz : LATEX_PACKAGES.pgfplots], "figure");
 }

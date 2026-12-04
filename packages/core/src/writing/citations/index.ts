@@ -4,6 +4,7 @@ export type { CiteKeyOccurrence, CitationSite } from "./citeKeys.js";
 export { findPartialCiteKeyStart, derivePageArgument } from "./citeKeys.js";
 export type { PageArgumentContext } from "./citeKeys.js";
 export { createCitationSnippet, derivePageSupplement, deriveQuotationBefore } from "./citeKeys.js";
+export { deriveCiteCommand, placeCitation, type CitationSpec, type PlacedCitation } from "./citationWriter.js";
 export { CITE_WITHOUT_PAGE, deriveChoiceCitationSpec, formatHighlightLabel, formatHighlightPage, derivePaperPickText } from "./citeKeys.js";
 export type { HighlightChoice, PickText } from "./citeKeys.js";
 export { deriveSuggestedCiteKey, derivePapersByCiteKey, findSourceHeadings } from "./citeKeys.js";
@@ -40,7 +41,7 @@ export type { ReaderCitation } from "./citeFromReader.js";
 export { answerManuscriptInsert, answerReaderCite } from "./readerCite.js";
 export type { CiteProject, CiteReply, CiteRequest, ManuscriptInsert, ReaderCiteIo } from "./readerCite.js";
 export {
-  CITATION_SCOPES_FILE, createScopedCitation, formatCitationScopes, parseCitationScopes, pruneCitationScopes, reanchorCitationScopes, recordCitationScope, resolveCitationScope,
+  CITATION_SCOPES_FILE, createScopedCitation, deriveScopedCitationSpec, formatCitationScopes, parseCitationScopes, pruneCitationScopes, reanchorCitationScopes, recordCitationScope, resolveCitationScope,
 } from "./citationScopes.js";
 export type { CitationScope, CitationScopeLookups, CitationScopeRecord } from "./citationScopes.js";
 export { deriveScopedCitationContent } from "./scopedContent.js";

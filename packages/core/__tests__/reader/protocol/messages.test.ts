@@ -119,6 +119,13 @@ describe('isWebviewMessage', () => {
       expect(isWebviewMessage({ command: 'updateAnnotation', id: 'ann-1', content: '' })).toBe(false);
     });
 
+    // QA 0.0.4 G54 H2: a highlight is recoloured with the same message, which must change something valid.
+    it('accepts "updateAnnotation" with only a colour, and rejects a bad colour or no change', () => {
+      expect(isWebviewMessage({ command: 'updateAnnotation', id: 'ann-1', color: 'blue' })).toBe(true);
+      expect(isWebviewMessage({ command: 'updateAnnotation', id: 'ann-1', color: 'purple' })).toBe(false);
+      expect(isWebviewMessage({ command: 'updateAnnotation', id: 'ann-1' })).toBe(false);
+    });
+
     it('rejects "saveReadingState" without a state object', () => {
       expect(isWebviewMessage({ command: 'saveReadingState' })).toBe(false);
     });

@@ -8,6 +8,31 @@ export interface EquationSource { id: 'arxiv' | 'pix2tex' | 'ai'; available(requ
 
 export interface EquationOffers { pix2tex(): Promise<'install' | 'installHelper' | 'none'>; aiKey(): boolean }
 
+// The sentence a display sits in ends on it: a "," "." ";" or ":" (maybe behind spacing such as \, or ~) is the prose's, not
+// the equation's. An escaped \; or \, and the "." of \right. are LaTeX, and stay.
+const TRAILING_PUNCTUATION = /(?:\s|\\[,;:!> ]|\\q?quad\b|~)*(?<!\\)(?<!\\right)[.,;:](?:\s|~)*$/;
+const CLOSING_ENVIRONMENT = /(\s*\\end\s*\{[^}]*\}\s*)$/;
+
+/**
+ * The LaTeX of a display as a note holds it alone: the indentation all its lines share removed, leading tabs as two
+ * spaces each, and the sentence punctuation after it dropped, also from inside closing environments (`aligned`, `split`).
+ * @returns the tidied LaTeX, trimmed
+ */
+export function tidyEquationLatex(latex: string): string {
+  const lines = latex.replace(/\r\n?/g, "\n").split("\n");
+  const indents = lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)![0]);
+  let shared = indents[0] ?? "";
+  for (const indent of indents) { while (!indent.startsWith(shared)) { shared = shared.slice(0, -1); } }
+  const dedented = lines.map((line) => line.slice(Math.min(shared.length, line.length - line.trimStart().length)).replace(/^\t+/, (tabs) => "  ".repeat(tabs.length)));
+  return dropTrailingPunctuation(dedented.join("\n").trim());
+}
+
+function dropTrailingPunctuation(latex: string): string {
+  const closing = CLOSING_ENVIRONMENT.exec(latex);
+  if (closing && closing.index > 0) { return `${dropTrailingPunctuation(latex.slice(0, closing.index))}${closing[1]!.trimEnd()}`; }
+  return latex.replace(TRAILING_PUNCTUATION, "");
+}
+
 export function createEquationExtractor(deps: { sources: EquationSource[]; offers: EquationOffers; logger: ILogger; installPix2tex?: EquationPort['installPix2tex']; addAiKey?: EquationPort['addAiKey'] }): EquationPort {
   const { sources, offers, logger } = deps;
   const port: EquationPort = {
@@ -21,7 +46,7 @@ export function createEquationExtractor(deps: { sources: EquationSource[]; offer
           if (found !== undefined) {
             return {
               kind: "latex",
-              latex: found.latex,
+              latex: tidyEquationLatex(found.latex),
               source: source.id,
               ...(found.provider !== undefined ? { provider: found.provider } : {}),
               ...(found.number !== undefined ? { number: found.number } : {}),

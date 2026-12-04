@@ -4,6 +4,7 @@ import { indentUnit } from "@codemirror/language";
 import { EditorSelection, type ChangeSpec, type Extension } from "@codemirror/state";
 import { keymap, type EditorView } from "@codemirror/view";
 import { deriveLatexIndents, deriveSelectionWrap, type WrapKind } from "../../../index.js";
+import { placeBlock } from "./linkMarks.js";
 import { reviewEdit } from "./review.js";
 
 /** `$1` and `${1:Caption}` become CodeMirror fields, `$0` the final cursor, and `\\`, `\$`, `\}` their literal characters. */
@@ -33,7 +34,7 @@ export function deriveSourceLanguage(path: string): SourceLanguage {
 export interface SourceUpdates {
   /** Replaces every selection with the text and puts a cursor after each. */
   insertText(text: string): void;
-  /** Inserts a core snippet at the main selection and starts its tab stops. */
+  /** Inserts a core block snippet (an image, a table) at the main selection, or just after the listing, math or preamble that holds it, and starts its tab stops. */
   insertSnippet(textMateSnippet: string): void;
   /** Wraps each selection in the style's markup, or removes the markup when it is already there; an empty selection gets an empty pair. */
   wrap(style: WrapKind): void;
@@ -80,8 +81,11 @@ export function createSourceUpdates(view: EditorView, language: SourceLanguage):
   return {
     insertText: (text) => { insertText(view, text); view.focus(); },
     insertSnippet: (textMateSnippet) => {
-      const { from, to } = view.state.selection.main;
-      insertTemplate(view, textMateSnippet, from, to);
+      // Insert Image and Insert Table are blocks: never inside a listing, the preamble or the cells of a table snippet still active.
+      const { from, to, moved } = placeBlock(view, language, "insert");
+      // A moved block starts on a line of its own.
+      const own = moved && view.state.doc.lineAt(from).text.slice(0, from - view.state.doc.lineAt(from).from).trim() !== "";
+      insertTemplate(view, own ? `\n${textMateSnippet}` : textMateSnippet, from, to);
       view.focus();
     },
     wrap: (style) => { wrapSelections(view, language, style); view.focus(); },

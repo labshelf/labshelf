@@ -3,7 +3,7 @@
 import * as vscode from "vscode";
 
 import {
-  buildDocumentMap, COMMENTS_PATH, deriveCommentThreads, deriveSuggestions, findPagePoint, parseCommentsQmd,
+  buildDocumentMap, COMMENTS_PATH, deriveCommentThreads, deriveRootFormat, deriveSuggestions, findPagePoint, parseCommentsQmd,
   type DocumentMap, type ProjectSynctex,
 } from "@labshelf/core";
 import { createProjectSourceReader } from "../../latex/index.js";
@@ -96,11 +96,12 @@ export class DocumentMapPublisher implements vscode.Disposable {
     const { paths } = this.deps;
     const { fs } = this.deps.projects;
     const reader = createProjectSourceReader(vscode.Uri.file(project.folder), () => this.deps.host.current()?.logger);
-    const lookup = project.settings.format === "latex" ? await this.state.synctex.load(project, root) : undefined;
+    const format = deriveRootFormat(project.settings.format, root);
+    const lookup = format === "latex" ? await this.state.synctex.load(project, root) : undefined;
     const index = lookup?.status === "found" ? lookup.index : undefined;
     const comments = await fs.readText(paths.join(project.folder, COMMENTS_PATH)).then(parseCommentsQmd, () => undefined);
     return buildDocumentMap({
-      format: project.settings.format, root, read: (path) => reader.read(path),
+      format, root, read: (path) => reader.read(path),
       ...(comments ? { threads: deriveCommentThreads(comments), suggestions: deriveSuggestions(comments) } : {}),
       ...(index ? { locate: (file: string, line: number) => findPagePoint(index, paths.join(project.folder, file), line) } : {}),
     });

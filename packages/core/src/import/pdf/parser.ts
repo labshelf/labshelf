@@ -232,11 +232,22 @@ export interface PaperRecordInput {
   usedOcr: boolean;
 }
 
+/** A four-digit year standing alone in a file name ("… (2024) final v3"); undefined when none or past next year. */
+function extractYearFromFileStem(fileStem: string): number | undefined {
+  const year = Number(/(?<!\d)((?:19|20)\d{2})(?!\d)/.exec(fileStem)?.[1]);
+  return year >= 1900 && year <= new Date().getFullYear() + 1 ? year : undefined;
+}
+
 export function createParsedPaperRecord(input: PaperRecordInput): ParsedPdfImport {
   const merged = mergeMetadata(input.sources);
   const metadata = merged.metadata;
   const title = normalizeTitle(metadata.title ?? input.fileStem);
-  const year = metadata.year ?? (input.textIsReadable ? extractYearFromText(input.frontMatter) : undefined);
+  // The Info timestamps say when the file was made, so a year printed on page 1 or in the file name comes first.
+  const timestampYear = merged.fieldSources["year"] === "info" ? metadata.year : undefined;
+  const year = (timestampYear === undefined ? metadata.year : undefined)
+    ?? (input.textIsReadable ? extractYearFromText(input.frontMatter) : undefined)
+    ?? extractYearFromFileStem(input.fileStem)
+    ?? timestampYear;
   const authors = normalizeAuthors(metadata.authors);
   // CONTRACT: documents/contracts/library-format.md#paper-identity (the key names the folder for good, so a guessed surname stays wrong)
   const keyAuthors = authorTrust(input.sources, merged.fieldSources["authors"]) >= SOURCE_TRUST.xmp ? authors : [];

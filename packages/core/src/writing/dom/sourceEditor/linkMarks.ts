@@ -2,7 +2,8 @@
 // CONTRACT: documents/contracts/qmd-items.md#manuscript-links
 import { StateEffect, StateField, type Extension, type StateEffectType, type Text } from "@codemirror/state";
 import { Decoration, EditorView, hoverTooltip, type Tooltip } from "@codemirror/view";
-import { formatError, type ILogger, type OriginState } from "../../../index.js";
+import { clearSnippet } from "@codemirror/autocomplete";
+import { deriveBlockOffset, formatError, type ILogger, type OriginState, type TypingLanguage } from "../../../index.js";
 import { packageEdit, type LatexPackage } from "../../../latex/index.js";
 import { mountOverlay, renderElement, showToast } from "../../../ui/dom/index.js";
 
@@ -134,10 +135,23 @@ export function createLinkRefresh<M>(
 /** Line breaks as the document writes them, since CodeMirror splits an inserted string only on its own line separator. */
 const withLineBreaks = (view: EditorView, text: string): string => text.replace(/\n/g, view.state.lineBreak);
 
-/** Puts `block` at the selection, on lines of its own. */
-export function insertBlock(view: EditorView, block: string): void {
-  const { doc, selection } = view.state;
-  const { from, to } = selection.main;
+/**
+ * Where a block goes for the selection: the selection itself in running text, else (a cursor in a listing, a comment, math, the preamble or a Typst
+ * call's arguments) just after what holds it, said in a toast. An active snippet is left first, so its placeholders do not take the block.
+ */
+export function placeBlock(view: EditorView, language: TypingLanguage, what = "block"): { from: number; to: number; moved: boolean } {
+  clearSnippet(view);
+  const { from, to } = view.state.selection.main;
+  const place = deriveBlockOffset(language, view.state.doc.toString(), from);
+  if (place.moved === undefined) return { from, to, moved: false };
+  showToast(`The cursor was in ${place.moved}, so the ${what} went just after it.`, "info");
+  return { from: place.offset, to: place.offset, moved: true };
+}
+
+/** Puts `block` at the selection (or just after the listing, comment, math or preamble that holds it), on lines of its own. */
+export function insertBlock(view: EditorView, block: string, language: TypingLanguage): void {
+  const { doc } = view.state;
+  const { from, to } = placeBlock(view, language);
   const before = doc.sliceString(doc.lineAt(from).from, from).trim() !== "";
   const after = doc.sliceString(to, doc.lineAt(to).to).trim() !== "";
   const text = withLineBreaks(view, `${before ? "\n" : ""}${block}${after ? "\n" : ""}`);

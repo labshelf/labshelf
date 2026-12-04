@@ -4,6 +4,7 @@ import { drawPdfPage, openPdfDeck, type PdfDeck, type PdfDeckSource } from "../.
 import type { Annotation, AnnotationPosition } from "../../../model/index.js";
 import type { ItemFile } from "../../../qmd/item/index.js";
 import { deriveBoxInPage, derivePageFrame } from "../../../reader/dom/pageHighlights.js";
+import { normalizePdfText } from "../../../text/index.js";
 import { renderElement, renderIcon } from "../../../ui/dom/index.js";
 import { deriveNotePage } from "../../citations/citeTargets.js";
 
@@ -111,9 +112,9 @@ export function findHighlightAt(boxes: readonly AnnotationPosition[], highlights
   return highlights.filter((highlight) => boxes.every((box) => holds(highlight, box))).sort((a, b) => area(a) - area(b))[0]?.id;
 }
 
-/** What a selection reports: its page, its text with whitespace collapsed and capped, and the highlight its boxes lie inside; undefined without text. */
+/** What a selection reports: its page, its text as prose (`normalizePdfText`) and capped, and the highlight its boxes lie inside; undefined without text. */
 export function derivePaperSelection(page: number, text: string, boxes: readonly AnnotationPosition[], highlights: readonly PaperHighlightBox[]): PaperSelection | undefined {
-  const flat = text.replace(/\s+/g, " ").trim().slice(0, MAX_SELECTION);
+  const flat = normalizePdfText(text).slice(0, MAX_SELECTION);
   if (!flat) return undefined;
   const highlightId = findHighlightAt(boxes, highlights);
   return { page, text: flat, ...(highlightId ? { highlightId } : {}) };

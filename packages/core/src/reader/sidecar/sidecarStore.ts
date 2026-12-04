@@ -3,6 +3,7 @@ import { KeyedQueue } from "../../async/index.js";
 import { isReaderThemeRef, normalizeReaderView, type ReaderThemeRef, type ReaderView, type Annotation, ANNOTATION_COLORS, type AnnotationColor, type AnnotationPosition } from "../../model/index.js";
 import { normalizeReadingPosition, type ReadingState } from "./readingState.js";
 import type { ILogger, SidecarPort } from "../../ports/index.js";
+import { normalizePdfText } from "../../text/index.js";
 
 // Defines the per-paper sidecar (data.json: annotations, theme, reading position, view mode) every app reads and writes.
 // INVARIANT: every app reads and writes the same data.json, so the format must not drift.
@@ -216,7 +217,7 @@ export class PaperSidecarStore {
   }
 
   /**
-   * Validates: known color, positive integer page, non-empty text, normalized position.
+   * Validates: known color, positive integer page, non-empty text, normalized position. The text is stored as prose (`normalizePdfText`).
    * @returns the stored highlight.
    */
   async addHighlight(
@@ -252,7 +253,7 @@ export class PaperSidecarStore {
     const position = entry.position === undefined ? undefined : checkAnnotationPosition(entry.position);
     // Key order is the on-disk contract (library-format.md), so every app writes the same bytes.
     return {
-      id: this.newId(), paperId, type: "highlight", pageNumber: entry.pageNumber, content: entry.content, color,
+      id: this.newId(), paperId, type: "highlight", pageNumber: entry.pageNumber, content: normalizePdfText(entry.content), color,
       ...(position ? { position } : {}),
       ...(entry.style ? { style: entry.style } : {}),
       createdAt: entry.createdAt, updatedAt: entry.updatedAt,
@@ -260,14 +261,17 @@ export class PaperSidecarStore {
   }
 
   /**
-   * @returns the updated annotation; throws when the content is empty or the id is unknown.
+   * Changes an annotation's text, its colour, or both; its box, style and dates of creation stay.
+   * @returns the updated annotation; throws when the content is empty, the colour unknown or the id unknown.
    */
-  async updateAnnotation(paperId: string, id: string, content: string): Promise<Annotation> {
-    if (!content.trim()) { throw new Error("Annotation content cannot be empty"); }
+  async updateAnnotation(paperId: string, id: string, changes: { content?: string | undefined; color?: AnnotationColor | undefined }): Promise<Annotation> {
+    const { content } = changes;
+    if (content !== undefined && !content.trim()) { throw new Error("Annotation content cannot be empty"); }
+    const color = changes.color === undefined ? undefined : validateAnnotationColor(changes.color);
     const updated = await this.mutate(paperId, (data) => {
       const index = data.annotations.findIndex((a) => a.id === id);
       if (index === -1) { return null; }
-      const next: Annotation = { ...data.annotations[index]!, content, updatedAt: this.now() };
+      const next: Annotation = { ...data.annotations[index]!, ...(content !== undefined ? { content } : {}), ...(color ? { color } : {}), updatedAt: this.now() };
       data.annotations[index] = next;
       return next;
     });

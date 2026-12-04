@@ -122,7 +122,7 @@ async function insertExcerptBlock(deps: CodeLinkDeps, view: EditorView, excerpt:
     showToast(formatError(error), "info");
     return false;
   }
-  insertBlock(view, block);
+  insertBlock(view, block, deps.language);
   if (deps.language === "latex" && needsPackage) ensurePackages(view, [style === "minted" ? LATEX_PACKAGES.minted : LATEX_PACKAGES.listings], "listing");
   return true;
 }

@@ -30,7 +30,8 @@ export function normalizeAuthors(rawValue: string | string[] | undefined): strin
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean);
-    if (commaSeparated.length > 2 && commaSeparated.every(looksLikeFullName)) {
+    // Two pieces that are both full names ("João Ávila, Inês Conceição") are two people; "Lee, Ann" stays one.
+    if (commaSeparated.length >= 2 && commaSeparated.every(looksLikeFullName)) {
       return commaSeparated;
     }
   }
@@ -227,12 +228,14 @@ function namesJoinedByAnd(line: string): boolean {
 // Tells real titles from filenames, print-job names and placeholders in PDF metadata.
 
 /**
- * Normalizes a raw title string by collapsing underscores, hyphens, and whitespace.
+ * Normalizes a raw title: underscores become spaces, and so do the hyphens of a slug (a file name without spaces such as
+ * "nonlinear-damping"); a written title keeps its hyphens ("não-linear"). Whitespace collapses.
  * @returns The cleaned title string.
  */
 export function normalizeTitle(rawValue: string): string {
-  return rawValue
-    .replace(/[_-]+/g, " ")
+  const slug = !/\s/.test(rawValue.trim());
+  return (slug ? rawValue.replace(/-+/g, " ") : rawValue)
+    .replace(/_+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
