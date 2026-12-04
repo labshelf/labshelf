@@ -43,6 +43,18 @@ describe('electron shims', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it("lets pdf.js assign over a getter-only navigator, as the VS Code extension host defines it", () => {
+    const get = jest.fn(() => ({}));
+    Object.defineProperty(globalThis, 'navigator', { get, configurable: true });
+
+    installElectronGlobals();
+    const replacement = { language: 'en-US' };
+    (globalThis as Record<string, unknown>)['navigator'] = replacement;
+
+    expect(get).not.toHaveBeenCalled();
+    expect((globalThis as Record<string, unknown>)['navigator']).toBe(replacement);
+  });
+
   it('caches FeatureTest.platform when reading it throws', () => {
     const featureTest = {};
     Object.defineProperty(featureTest, 'platform', {

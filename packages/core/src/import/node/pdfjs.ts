@@ -104,8 +104,19 @@ function ensureNavigator(globals: Record<string, unknown>): void {
   const platform = PLATFORM_BY_OS[process.platform] ?? "Linux x86_64";
   const userAgent = `Node.js ${process.version}`;
   const descriptor = Object.getOwnPropertyDescriptor(globals, "navigator");
-  // Node's own navigator is a getter whose first read prints a migration warning; it already has both fields.
-  if (descriptor?.get) return;
+  // Node's own navigator is a getter whose first read prints a migration warning, so it is never read here.
+  // The VS Code extension host's getter has no setter and no language, and pdf.js assigns its own navigator when language is missing,
+  // which throws on a getter-only property: a setter lets that assignment replace it.
+  if (descriptor?.get) {
+    if (!descriptor.set && descriptor.configurable) {
+      Object.defineProperty(globals, "navigator", {
+        get: descriptor.get,
+        set(value: unknown) { Object.defineProperty(globals, "navigator", { value, writable: true, configurable: true }); },
+        configurable: true,
+      });
+    }
+    return;
+  }
   const current = descriptor?.value as { platform?: unknown; userAgent?: unknown } | undefined;
   try {
     if (current && typeof current === "object") {
