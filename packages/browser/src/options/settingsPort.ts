@@ -89,7 +89,6 @@ export function createBrowserSettingsPort(options: BrowserSettingsPortOptions): 
       await options.logger.log("INFO", "options", "setting saved", { id });
     }),
     // The catalog has no secret field left: the AI keys come in with saveConnection.
-    setSecret: async () => undefined,
     ai: (op) => run(`ai ${op.op}`, () => ai.run(op)),
     runAction: (id) => run(id, async () => { if (id === RESET_CALIBRATION) await bx.storage.local.remove(CALIBRATION_KEY); }),
     browse: async () => undefined,

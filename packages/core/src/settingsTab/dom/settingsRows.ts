@@ -88,7 +88,6 @@ function previewPort(item: SettingsFieldItem, context: RowContext): SettingsTabP
   return {
     watch: () => () => undefined,
     set: async (_id, value) => { put(value); },
-    setSecret: async () => undefined,
     runAction: async () => undefined,
     browse: async () => { put(`~/Documents/${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`); },
   };
@@ -109,7 +108,7 @@ function renderFieldRow(context: RowContext, item: SettingsFieldItem): RowView {
     label: item.label, labelId, ...(groupLike ? {} : { labelFor: id }), description: describe(item.description), stacked: control.stacked,
     head: [badge, reset], after: [control.aside ?? null, offHint],
   }, control.element), item);
-  const resettable = item.kind !== "secret" && !item.readOnly;
+  const resettable = !item.readOnly;
   return {
     element, item, searchText: searchTextOf(item),
     show(state) {

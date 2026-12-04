@@ -176,8 +176,6 @@ function createSettingsSource(context: vscode.ExtensionContext, controller: Libr
       return () => { listeners.delete(listener); };
     },
     set: (id, value) => writeEntry(context, id, value, notify),
-    // No catalog setting is a secret any more: AI keys are stored by connection, through `ai`.
-    setSecret: async () => {},
     ai: (op) => ai.run(op),
     runAction: (id) => runAction(context, cache, id, notify),
     browse: async (id) => {

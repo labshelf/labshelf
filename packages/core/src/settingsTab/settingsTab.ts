@@ -15,11 +15,9 @@ export interface SettingsTabStatus {
 
 /** What a host reports for one setting of the catalog it provides. */
 export interface SettingsTabEntry {
-  /** A secret's value is never sent: it reads "" and `isSet` tells whether one is stored. */
   value: SettingsTabValue;
   /** False when the user changed it; the row then offers Reset. */
   isDefault: boolean;
-  isSet?: boolean;
   status?: SettingsTabStatus;
 }
 
@@ -44,8 +42,6 @@ export interface SettingsTabPort {
   watch(listener: (state: SettingsTabState) => void): () => void;
   /** Undefined goes back to the default. */
   set(id: string, value: SettingsTabValue | undefined): Promise<void>;
-  /** Stores a secret; undefined removes it. The value goes one way only: the state never carries it back. */
-  setSecret(id: string, value: string | undefined): Promise<void>;
   runAction(id: string): Promise<void>;
   /** Asks the host to pick a path for a path setting, e.g. with the system's file dialog; the host stores what is picked. */
   browse(id: string): Promise<void>;
@@ -64,7 +60,6 @@ export function describeCalibration(measuredAt: string | undefined): SettingsTab
 export type SettingsTabToHost =
   | { type: "settingsTab.ready" }
   | { type: "settingsTab.set"; id: string; value?: SettingsTabValue }
-  | { type: "settingsTab.secret"; id: string; value?: string }
   | { type: "settingsTab.action"; id: string }
   | { type: "settingsTab.browse"; id: string }
   | { type: "settingsTab.ai"; op: AiSettingsOp };
@@ -81,7 +76,6 @@ export function serveSettingsTab(end: MessageEnd<HostToSettingsTab, SettingsTabT
         stopWatch = port.watch((state) => end.post({ type: "settingsTab.state", state }));
         return;
       case "settingsTab.set": void port.set(message.id, message.value); return;
-      case "settingsTab.secret": void port.setSecret(message.id, message.value); return;
       case "settingsTab.action": void port.runAction(message.id); return;
       case "settingsTab.browse": void port.browse(message.id); return;
       case "settingsTab.ai": void port.ai?.(message.op); return;
@@ -99,7 +93,6 @@ export function createSettingsTabClient(end: MessageEnd<SettingsTabToHost, HostT
       return stop;
     },
     set: async (id, value) => { end.post(value === undefined ? { type: "settingsTab.set", id } : { type: "settingsTab.set", id, value }); },
-    setSecret: async (id, value) => { end.post(value === undefined ? { type: "settingsTab.secret", id } : { type: "settingsTab.secret", id, value }); },
     runAction: async (id) => { end.post({ type: "settingsTab.action", id }); },
     browse: async (id) => { end.post({ type: "settingsTab.browse", id }); },
     ai: async (op) => { end.post({ type: "settingsTab.ai", op }); },

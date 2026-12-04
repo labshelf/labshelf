@@ -20,7 +20,7 @@ function mount(state: SettingsTabState) {
   const ops: AiSettingsOp[] = [];
   const port: SettingsTabPort = {
     watch: (next) => { listener = next; next(state); return () => undefined; },
-    set: async () => undefined, setSecret: async () => undefined, runAction: async () => undefined, browse: async () => undefined,
+    set: async () => undefined, runAction: async () => undefined, browse: async () => undefined,
     ai: async (op) => { ops.push(op); },
   };
   const root = document.createElement("div");
