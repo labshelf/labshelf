@@ -1,12 +1,12 @@
 // Wires the LaTeX helper client of an extension page to the browser's native messaging and to a WebSocket transport
 // to LabShelf Helper's session port: binary frames in the connection message format.
 import {
-  createNativeLatexHelper, decodeConnectionMessage, encodeConnectionMessage, HELPER_HOST_NAME, type HelperTransport, type ILatexHelper,
+  createNativeLatexHelper, decodeConnectionMessage, encodeConnectionMessage, HELPER_HOST_NAME, type HelperTransport, type IHelperTools, type ILatexHelper,
 } from "@labshelf/core/helper";
 import { formatError, type ILogger } from "@labshelf/core";
 import { bx, connectBrowserNative } from "../platform";
 
-export function createBrowserLatexHelper(logger: ILogger): ILatexHelper {
+export function createBrowserLatexHelper(logger: ILogger): ILatexHelper & IHelperTools {
   return createNativeLatexHelper({
     logger,
     extensionVersion: bx.runtime.getManifest().version,

@@ -22,6 +22,7 @@ function toolchainMissingText(missing: ToolchainMissing): string {
     case "declined":
       return "No LaTeX found. Install TeX Live or run labshelf build in a terminal to install TinyTeX.\nIn CI, install TeX Live and set `engine:` in labshelf.yaml.";
     case "install-failed": return `Installing LaTeX failed: ${missing.message}`;
+    case "choice-unmet": return missing.message;
   }
 }
 

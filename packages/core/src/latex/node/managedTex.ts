@@ -8,7 +8,9 @@ import { errorCode } from "../../errors/index.js";
 import type { ILogger, FetchLike } from "../../ports/index.js";
 import type { TexToolchain } from "../../helper/index.js";
 import type { LatexEngine } from "../../writing/project/index.js";
-import type { TexInstallKind, TexProvider } from "../toolchain.js";
+import type { LatexToolchain, TexInstallKind, TexProvider } from "../toolchain.js";
+import { pickToolSource, type ToolPreference } from "../../tools/toolsModel.js";
+import { readToolPreference } from "./toolPreferences.js";
 import { removeQuarantine, type RunFile, type TexInstallRun, TEX_MODULE, createTlmgr, isRollover, TlmgrError, type Tlmgr, installTexLive, installTinyTex, resolveManagedTexDir } from "./texInstallers.js";
 import { createSystemTexProvider } from "./systemTex.js";
 
@@ -103,6 +105,13 @@ async function releaseOwn(file: string, own: string, logger: ILogger): Promise<v
   }
 }
 
+/** Whether a live process holds `<folder>/.lock` now; a stale or garbled lock does not count. Takes no lock. */
+export async function isToolLocked(folder: string, isAlive: (pid: number) => boolean = processAlive): Promise<boolean> {
+  const text = await readLock(join(folder, ".lock")).catch(() => null);
+  const holder = text === null ? null : parseHolder(text);
+  return holder !== null && isAlive(holder.pid);
+}
+
 /** Runs `run` while holding `<folder>/.lock`; waits for another holder and takes over a stale lock. */
 export async function withToolLock<T>(folder: string, operation: string, logger: ILogger, run: () => Promise<T>, options: ToolsDirLockOptions = {}): Promise<T> {
   const { pollMs = 500, timeoutMs = 15 * 60_000, isAlive = processAlive } = options;
@@ -178,7 +187,6 @@ export async function findManagedTex(texRoot: string): Promise<ManagedTex | null
   return null;
 }
 
-// CONTRACT: documents/contracts/managed-tools.md#tex-resolution
 export type TexInstaller = (run: TexInstallRun) => Promise<void>;
 export type TexProgress = (fraction: number | null) => void;
 
@@ -201,12 +209,16 @@ export interface ManagedTexProviderOptions {
   /** Used when no managed install exists; never changed. */
   system: TexProvider;
   installers: Record<TexInstallKind, TexInstaller>;
+  /** The user's choice of copy; Automatic when unset. */
+  preference?: () => Promise<ToolPreference>;
 }
 
 export interface ManagedTexProvider extends TexProvider {
   status(): Promise<TexToolchain>;
   install(kind: TexInstallKind, onProgress: TexProgress): Promise<TexToolchain>;
   installAllPackages(onProgress: TexProgress): Promise<TexToolchain>;
+  /** The user's choice of copy, so a build that finds no TeX under System says so instead of offering a LabShelf TeX it would not use. */
+  preference?(): Promise<ToolPreference>;
 }
 
 const latexmkIn = (binDir: string): string => join(binDir, process.platform === "win32" ? "latexmk.exe" : "latexmk");
@@ -224,10 +236,24 @@ async function isComplete(ctx: ManagedTexProviderOptions, tex: ManagedTex): Prom
   }
 }
 
+/** The TeX a build uses under the user's choice: the managed tree, the system toolchain, or neither. The system TeX is not probed under LabShelf. */
+async function chooseTex(ctx: ManagedTexProviderOptions, engine: LatexEngine): Promise<{ managed: ManagedTex } | { system: LatexToolchain } | null> {
+  const preference = (await ctx.preference?.()) ?? "automatic";
+  const managed = preference === "system" ? null : await findManagedTex(ctx.texRoot);
+  const system = preference === "labshelf" ? "missing" : await ctx.system.resolve(engine);
+  const source = pickToolSource(preference, system !== "missing", managed !== null);
+  if (source === "labshelf" && managed) { return { managed }; }
+  return source === "system" && system !== "missing" ? { system } : null;
+}
+
+// CONTRACT: documents/contracts/managed-tools.md#tex-resolution
 async function texStatus(ctx: ManagedTexProviderOptions): Promise<TexToolchain> {
-  const tex = await findManagedTex(ctx.texRoot);
-  if (tex) { return { source: tex.kind, ...(tex.year === null ? {} : { year: tex.year }), complete: await isComplete(ctx, tex) }; }
-  return (await ctx.system.resolve("pdflatex")) === "missing" ? { source: "none", complete: false } : { source: "system", complete: true };
+  const chosen = await chooseTex(ctx, "pdflatex");
+  if (chosen && "managed" in chosen) {
+    const tex = chosen.managed;
+    return { source: tex.kind, ...(tex.year === null ? {} : { year: tex.year }), complete: await isComplete(ctx, tex) };
+  }
+  return chosen ? { source: "system", complete: true } : { source: "none", complete: false };
 }
 
 // TRAP: once CTAN moves to the next release, tlmgr refuses every repository action until the install is replaced.
@@ -266,8 +292,9 @@ const locked = <T>(ctx: ManagedTexProviderOptions, operation: string, run: () =>
   withToolLock(ctx.texRoot, operation, ctx.logger, run);
 
 async function installMissingFile(ctx: ManagedTexProviderOptions, fileName: string): Promise<boolean> {
-  if (!(await findManagedTex(ctx.texRoot))) {
-    await info(ctx, "No managed TeX; a missing package is left to the system TeX", { fileName });
+  const chosen = await chooseTex(ctx, "pdflatex");
+  if (!chosen || !("managed" in chosen)) {
+    await info(ctx, "The managed TeX is not in use; a missing package is left to the system TeX", { fileName });
     return false;
   }
   try {
@@ -327,12 +354,15 @@ export function createManagedTexProvider(ctx: ManagedTexProviderOptions): Manage
   };
   return {
     async resolve(engine: LatexEngine) {
-      const tex = await findManagedTex(ctx.texRoot);
-      if (tex) { await heal(tex); }
-      return tex ? { engine, executable: latexmkIn(tex.binDir), binDir: tex.binDir } : ctx.system.resolve(engine);
+      const chosen = await chooseTex(ctx, engine);
+      if (!chosen) { return "missing"; }
+      if ("system" in chosen) { return chosen.system; }
+      await heal(chosen.managed);
+      return { engine, executable: latexmkIn(chosen.managed.binDir), binDir: chosen.managed.binDir };
     },
     installMissing: (fileName) => installMissingFile(ctx, fileName),
     status: () => texStatus(ctx),
+    preference: async () => (await ctx.preference?.()) ?? "automatic",
     async install(kind, onProgress) {
       await installKind(ctx, kind, onProgress);
       return texStatus(ctx);
@@ -354,8 +384,10 @@ export interface SharedTexProviderOptions {
 
 export function createSharedTexProvider({ env, platform, homeDir, logger, fetchImpl }: SharedTexProviderOptions): ManagedTexProvider {
   const deps = { fetchImpl, logger, platform };
+  const toolsDir = resolveSharedToolsDir(env, platform, homeDir);
   return createManagedTexProvider({
-    texRoot: join(resolveSharedToolsDir(env, platform, homeDir), "tex"),
+    texRoot: join(toolsDir, "tex"),
+    preference: () => readToolPreference(toolsDir, "tex"),
     logger,
     platform,
     system: createSystemTexProvider(),

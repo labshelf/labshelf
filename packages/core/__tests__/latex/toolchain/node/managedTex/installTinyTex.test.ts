@@ -94,7 +94,7 @@ describe("installTinyTex", () => {
     mockPin.sha256 = await fixture.serveTinyTex(2026, TLMGR);
     const exec = jest.fn(async () => ({}));
     await install([], "darwin", exec);
-    expect(exec).toHaveBeenCalledWith("/usr/bin/xattr", ["-dr", "com.apple.quarantine", join(fixture.texRoot, "tinytex")]);
+    expect(exec).toHaveBeenCalledWith("/usr/bin/xattr", ["-drs", "com.apple.quarantine", join(fixture.texRoot, "tinytex")]);
   });
 
   it("does not run xattr elsewhere", async () => {

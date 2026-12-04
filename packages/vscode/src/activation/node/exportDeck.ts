@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import {
   Logger, POSTER_PDF_CHOICES, TALK_PDF_CHOICES, exportDeckHtml, formatError, parseDeck, type ILogger, type PrintMarksOptions, type TalkPdfLayout,
 } from "@labshelf/core";
-import { createSharedChromiumProvider, exportDeckPdf, type ChromiumCandidate, type ManagedChromiumProvider } from "@labshelf/core/decks/node";
+import { createSharedChromiumProvider, exportDeckPdf, findSystemChromium, type ChromiumCandidate, type ManagedChromiumProvider } from "@labshelf/core/decks/node";
 
 export interface DeckExportDeps { exportPdf: typeof exportDeckPdf; exportHtml: typeof exportDeckHtml; logger: ILogger; chromium?: ManagedChromiumProvider }
 
@@ -97,12 +97,12 @@ function reportFallback(htmlPath: string, message: string, deps: DeckExportDeps)
   });
 }
 
-/** Finds the managed Chromium when it is installed; undefined leaves exportDeckPdf to its default search. */
+/** Finds a Chromium under the stored choice with the managed one as LabShelf's copy, when it is installed; undefined leaves exportDeckPdf to its default search. */
 async function managedFinder(chromium: ManagedChromiumProvider | undefined): Promise<(() => Promise<ChromiumCandidate | undefined>) | undefined> {
   const status = await chromium?.status();
   if (!status?.installed || !status.executable) { return undefined; }
-  const candidate: ChromiumCandidate = { path: status.executable, source: "managed" };
-  return async () => candidate;
+  const executable = status.executable;
+  return () => findSystemChromium(async () => executable);
 }
 
 /** For a poster, asks PDF, PDF with bleed or PDF with bleed and crop marks: the picked marks, null for plain PDF, undefined on Escape. */

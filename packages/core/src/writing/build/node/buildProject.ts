@@ -10,6 +10,7 @@ import { removeFlatBuildFiles, updateProjectValues } from "../../project/node/in
 import type { TypstBuildResult, TypstSession } from "../../../typst/index.js";
 import { runTypstBuild, type TypstPackageStore } from "../../../typst/node/index.js";
 import { formatError } from "../../../errors/index.js";
+import { unmetChoiceText } from "../../../tools/toolsModel.js";
 import { buildInstallingPackages } from "../texPackageInstall.js";
 import { buildTypstPreviewPdf, type ProjectBuildResult, type TexSetupAsk, type ToolchainMissing } from "../projectBuild.js";
 
@@ -54,6 +55,8 @@ export async function ensureToolchain(
   const context = { folder: project.folder, engine };
   const found = await deps.tex.resolve(engine);
   if (found !== "missing") { return found; }
+  const unmet = await systemChoiceUnmet(deps, context);
+  if (unmet) { return unmet; }
   await deps.logger.log("WARN", MODULE, "No TeX installation found; asking which to install", context);
   const failed = await offerTexInstall(deps, context);
   if (failed) { return failed; }
@@ -63,8 +66,17 @@ export async function ensureToolchain(
   return { status: "toolchain-missing", reason: "install-failed", message: "The install finished but no TeX was found" };
 }
 
-/** Asks which TeX to install and installs it; undefined once installed, else why not. */
+/** Under the System choice a LabShelf TeX would not be used, so no install is offered: the build says the choice cannot be met. */
+async function systemChoiceUnmet(deps: ToolchainDeps, context: Record<string, unknown>): Promise<ToolchainMissing | undefined> {
+  if ((await deps.tex.preference?.()) !== "system") { return undefined; }
+  await deps.logger.log("WARN", MODULE, "The system TeX is chosen but none was found", context);
+  return { status: "toolchain-missing", reason: "choice-unmet", message: unmetChoiceText("TeX", "system") };
+}
+
+/** Asks which TeX to install and installs it; undefined once installed, else why not. Under the System choice it asks nothing. */
 export async function offerTexInstall(deps: ToolchainDeps, context: Record<string, unknown>): Promise<ToolchainMissing | undefined> {
+  const unmet = await systemChoiceUnmet(deps, context);
+  if (unmet) { return unmet; }
   const kind = await deps.prompt.chooseInstall();
   if (!kind) {
     await deps.logger.log("INFO", MODULE, "The user declined the TeX install", context);

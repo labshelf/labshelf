@@ -15,7 +15,7 @@ import { fakeLogger, FakeHelper } from "./fakeHelperClient";
 
 // The host builds its runner and locates tools through these two modules; the tests swap them for fakes.
 jest.mock("../../src/qmd/compute/node/nodeCellRunner", () => ({ ...jest.requireActual("../../src/qmd/compute/node/nodeCellRunner"), createNodeCellRunner: jest.fn() }));
-jest.mock("../../src/qmd/compute/node/locateTool", () => ({ ...jest.requireActual("../../src/qmd/compute/node/locateTool"), locateTool: jest.fn() }));
+jest.mock("../../src/qmd/compute/node/locateTool", () => ({ ...jest.requireActual("../../src/qmd/compute/node/locateTool"), locateTool: jest.fn(), locatePreferredTool: jest.fn() }));
 
 /** Runs `check` and reports any failure as "not implemented", because protocol 8 has no stub to throw it before the code exists. */
 async function protocol8(check: () => unknown): Promise<void> {
@@ -244,7 +244,7 @@ describe("3.1b restartCell is answered while a cell runs", () => {
 describe("3.1c helper shutdown", () => {
   let dataDir: string;
   const mockedCreate = jest.mocked(nodeCellRunner.createNodeCellRunner);
-  const mockedLocate = jest.mocked(locateToolModule.locateTool);
+  const mockedLocate = jest.mocked(locateToolModule.locatePreferredTool);
 
   beforeEach(async () => {
     dataDir = await mkdtemp(join(tmpdir(), "labshelf-cells-host-"));
@@ -276,7 +276,7 @@ describe("3.1c helper shutdown", () => {
     expect(disposedAtExit).toBe(true);
   }));
 
-  it("3.1c locates wolframscript for Mathematica and Rscript for R with locateTool and no override", async () => protocol8(async () => {
+  it("3.1c locates wolframscript for Mathematica and Rscript for R under the user's choice (locatePreferredTool) and no override", async () => protocol8(async () => {
     await runHost(fakeRunner().runner);
     const locate = mockedCreate.mock.calls[0]![0].locate;
     expect(typeof locate).toBe("function");

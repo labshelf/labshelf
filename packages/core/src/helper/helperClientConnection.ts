@@ -49,6 +49,8 @@ export class HelperVersionError extends Error {
 export interface ConnectionHooks {
   /** An `error` that answers no pending request, such as `stale` for an `edit`. */
   onUnmatchedError?: (message: ErrorMessage) => void;
+  /** Any other message no request waits for, such as the `toolsReply` the helper pushes after each tools change. */
+  onUnmatched?: (message: Exclude<ToPageMessage, ErrorMessage>) => void;
   onClose?: (reason: string | undefined) => void;
 }
 
@@ -121,7 +123,7 @@ export class HelperConnection {
     const message = parsed.message;
     const pending = message.id === undefined ? undefined : this.pending.get(message.id);
     if (!pending || message.id === undefined) {
-      if (message.type === "error") { this.hooks.onUnmatchedError?.(message); }
+      if (message.type === "error") { this.hooks.onUnmatchedError?.(message); } else { this.hooks.onUnmatched?.(message); }
       return;
     }
     if (message.type === "error") {

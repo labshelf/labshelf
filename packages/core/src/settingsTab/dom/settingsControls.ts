@@ -137,7 +137,7 @@ function renderPick({ port, item, id }: ControlContext): ControlView {
 }
 
 /** Arrow keys move between the buttons of a row of choices, as in a radio group. */
-function moveWithArrows(group: HTMLElement, event: KeyboardEvent): void {
+export function moveWithArrows(group: HTMLElement, event: KeyboardEvent): void {
   const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
   if (step === 0) return;
   const buttons = [...group.querySelectorAll<HTMLButtonElement>("button")];

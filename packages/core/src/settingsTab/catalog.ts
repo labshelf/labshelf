@@ -94,17 +94,7 @@ export interface SettingsPanelItem extends ItemBase {
   type: "panel";
 }
 
-/** The sample cards the view draws itself for previews that need more than one row. */
-export type SettingsMockCard = "managedTools" | "helperManager" | "caches";
-
-/** A preview card with illustrative sample data, drawn by the view; `requiresPanel` shows it only where the host mounts that panel. */
-export interface SettingsMockPanelItem extends ItemBase {
-  type: "mockPanel";
-  card: SettingsMockCard;
-  requiresPanel?: string;
-}
-
-export type SettingsItem = SettingsFieldItem | SettingsActionItem | SettingsPanelItem | SettingsMockPanelItem;
+export type SettingsItem = SettingsFieldItem | SettingsActionItem | SettingsPanelItem;
 
 const options = (pairs: ReadonlyArray<readonly [string, string, string?]>): SettingsOption[] =>
   pairs.map(([value, label, description]) => (description ? { value, label, description } : { value, label }));
@@ -204,7 +194,6 @@ const writing: SettingsItem[] = [
     options: options([["repeated", "Repeated words"], ["doubleSpace", "Double spaces"], ["spaceBefore", "Space before punctuation"]]),
   },
   { type: "field", kind: "list", id: "writing.dictionary", category: "writing", group: "Editor", label: "Personal dictionary", mock: true, dependsOn: "writing.spelling", default: ["LabShelf", "pdfLaTeX", "Typst"], placeholder: "word, word", keywords: "spelling words", description: "Words the spelling check accepts, separated by commas." },
-  { type: "field", kind: "path", id: "writing.texPath", category: "writing", group: "Building", label: "TeX distribution", mock: true, default: "", placeholder: "Automatic", keywords: "latexmk texlive mactex", description: "The folder with `latexmk` and the engines. Empty: PATH, then the TeX LabShelf manages." },
   { type: "field", kind: "path", id: "writing.pandocCsl", category: "writing", group: "Export with pandoc", label: "Citation style", mock: true, default: "", placeholder: "Chicago author-date", keywords: "csl citeproc word docx", description: "A CSL file that formats the citations of a Word, Markdown or HTML export." },
   { type: "field", kind: "path", id: "writing.pandocReferenceDocx", category: "writing", group: "Export with pandoc", label: "Word template", mock: true, default: "", placeholder: "pandoc's own", keywords: "reference.docx styles", description: "A `reference.docx` whose styles the Word export uses." },
   { type: "field", kind: "switch", id: "writing.pandocToc", category: "writing", group: "Export with pandoc", label: "Table of contents", mock: true, default: false, keywords: "toc", description: "Start exported documents with a table of contents." },
@@ -217,8 +206,8 @@ const tools: SettingsItem[] = [
   { type: "field", kind: "path", id: "cells.wolframscriptPath", category: "tools", group: "Programs", label: "Mathematica", placeholder: "Automatic", keywords: "wolframscript wolfram", description: "The `wolframscript` that runs Mathematica cells. Empty: PATH and the usual install places." },
   { type: "field", kind: "path", id: "equations.pix2texPython", category: "tools", group: "Programs", label: "pix2tex Python", placeholder: "Automatic", keywords: "equation ocr", description: "A Python with `pix2tex` installed, to read equations from images. Empty: LabShelf's own install, then a Python on PATH that has it." },
   { type: "field", kind: "number", id: "cells.timeoutSeconds", category: "tools", group: "Programs", label: "Stop a code cell after", min: 5, max: 86400, unit: "s", keywords: "timeout run cells", description: "A cell that runs longer is stopped and its session restarts, so a stuck program does not hold the note. Applies to the next run." },
-  { type: "mockPanel", card: "managedTools", id: "tools.managed", category: "tools", group: "Managed tools", label: "Managed tools", mock: true, keywords: "install remove reinstall tex python pandoc chrome disk", description: "The programs LabShelf installs for you, where each one comes from and the space it takes." },
-  { type: "mockPanel", card: "helperManager", requiresPanel: "helperSetup", id: "tools.helperManager", category: "tools", group: "LabShelf Helper", label: "LabShelf Helper", mock: true, keywords: "native update uninstall repair", description: "The helper's connection, updates and data folder." },
+  { type: "panel", id: "tools.managed", category: "tools", group: "Programs LabShelf runs", label: "Programs LabShelf runs", keywords: "install remove reinstall test tex latex texlive tinytex python r wolfram mathematica pandoc chrome chromium pix2tex disk system", description: "Which copy of each program is in use, where it is and the space LabShelf's copies take." },
+  { type: "panel", id: "tools.helperManager", category: "tools", group: "LabShelf Helper", label: "LabShelf Helper", keywords: "native connection version", description: "Whether the browser reaches LabShelf Helper, and its version." },
   { type: "panel", id: "helperSetup", category: "tools", group: "LabShelf Helper", label: "LabShelf Helper", keywords: "latex python install native", description: "The helper program the browser uses for LaTeX, Python and your library folder." },
   { type: "action", id: "browser.connect", category: "tools", group: "Browser", label: "Connect the browser extension", button: "Connect…", icon: "globe", keywords: "chrome firefox native host", description: "Let the LabShelf browser extension reach this library." },
   { type: "action", id: "browser.buildLatex", category: "tools", group: "Browser", label: "LaTeX for the browser", button: "Set up…", icon: "download", keywords: "tex compile", description: "Let the browser extension build LaTeX projects with this computer's TeX." },
@@ -306,7 +295,7 @@ const advanced: SettingsItem[] = [
   },
   { type: "action", id: "editor.openSettings", category: "advanced", group: "Diagnostics", label: "VS Code settings", button: "Open", icon: "external", keywords: "json", description: "See these settings in VS Code's own settings page, e.g. to set them per workspace." },
   { type: "panel", id: "log", category: "advanced", group: "Recent log", label: "Recent log", keywords: "debug errors diagnostics", description: "The last messages LabShelf logged, to attach to a bug report." },
-  { type: "mockPanel", card: "caches", id: "advanced.caches", category: "advanced", group: "Caches and disk use", label: "Caches and disk use", mock: true, keywords: "clear space index openalex build ocr typst", description: "What LabShelf keeps to work faster, and the space each part takes." },
+  { type: "panel", id: "advanced.caches", category: "advanced", group: "Caches and disk use", label: "Caches and disk use", keywords: "clear space ocr typst fonts packages dictionaries arxiv templates", description: "What LabShelf keeps to work faster, and the space each part takes." },
   { type: "action", id: "library.resolveMissingMetadata", category: "advanced", group: "Library maintenance", label: "Resolve missing details", button: "Resolve…", icon: "search", keywords: "metadata doi authors", description: "Look up the authors, venue and year of papers that lack them." },
   { type: "action", id: "library.resolveConflicts", category: "advanced", group: "Library maintenance", label: "Resolve conflicting copies", button: "Resolve…", icon: "git-compare", keywords: "sync conflict", description: "Choose between two copies of a file that changed on two devices." },
   { type: "action", id: "library.export", category: "advanced", group: "Library maintenance", label: "Export the library", button: "Export…", icon: "download", keywords: "backup bibtex", description: "Write the papers, their notes and highlights to a folder." },

@@ -36,6 +36,8 @@ export interface PinnedToolOptions { toolsDir: string; platform: NodeJS.Platform
 
 export interface PinnedToolProvider {
   status(): Promise<PinnedToolStatus>;
+  /** Whether the pin has a build for this computer. */
+  installable(): boolean;
   /** Downloads, verifies and unpacks the pinned build; resolves with its executable. */
   install(onProgress?: (message: string) => void, signal?: AbortSignal): Promise<string>;
 }
@@ -126,6 +128,7 @@ export function createPinnedToolProvider(tool: PinnedTool, options: PinnedToolOp
   const install: Install = { tool, options, toolDir, versionDir, status };
   return {
     status,
+    installable: () => tool.entry !== undefined,
     async install(onProgress = () => undefined, signal) {
       const { entry } = tool;
       if (!entry) { throw new Error(`${tool.name} has no build for ${tool.key}.`); }

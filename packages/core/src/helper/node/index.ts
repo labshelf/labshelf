@@ -8,6 +8,8 @@ export { BIBER_ASSET_FILES, BIBER_FLAG, parseBiberReleaseManifest, type BiberWas
 export { createPrintHandlers, createPythonHandlers, runHelperHost, runInstallPython } from "./runHelperHost.js";
 export type { HelperHostOptions, PrintHandlerDeps, PythonHandlersOptions } from "./runHelperHost.js";
 export { createSourceHandlers } from "./sourceHandlers.js";
+export { createHelperToolsPort, createToolsHandlers, helperCacheLocations } from "./toolsHandlers.js";
+export type { HelperToolsOptions } from "./toolsHandlers.js";
 export type { SourceHandlerDeps } from "./sourceHandlers.js";
 export { runHelperScriptHost } from "./runHelperScriptHost.js";
 export { startHelperServer } from "./helperConnection.js";

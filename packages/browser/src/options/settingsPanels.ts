@@ -1,4 +1,4 @@
-// The browser's own cards in Settings: where the library is read from, the proxy and resolver lists, LabShelf Helper, the recent log, and the Sharing card the options page shows in place of Account.
+// The browser's own cards in Settings: where the library is read from, the proxy and resolver lists, LabShelf Helper with the Tools and Caches cards it serves, the recent log, and the Sharing card the options page shows in place of Account.
 import { createDebouncer, formatError, type ILogger } from "@labshelf/core";
 import {
   createToneLine, renderActionButton, renderElement, renderInlineCode, renderSettingRow, renderSettingsSection, type SettingsPanelMount,
@@ -9,6 +9,7 @@ import { createProxySection, createResolverSection, type EditableListSection } f
 import { canPickFolder, describeSourceReason, pickLibraryFolder, refreshLibraryLocation, renderFolderPathForm } from "../storage/library";
 import { readLibraryLocation, type LibraryLocation } from "../storage";
 import { createShareSection } from "./shareSection";
+import { createToolsPanels, helperCardPanel } from "./toolsPanels";
 
 const SAVE_DEBOUNCE_MS = 400;
 
@@ -111,12 +112,17 @@ function logPanel(ring: StorageRingLogSink): SettingsPanelMount {
 /** The cards every browser Settings page has; the page adds `account` or `accountLink`. */
 export function createOptionsPanels(deps: OptionsPanelDeps): Record<string, SettingsPanelMount> {
   const { logger } = deps;
+  // One Helper client for the page, made on first use, so the setup, Helper, Tools and Caches cards share one connection.
+  let client: ReturnType<typeof createBrowserLatexHelper> | undefined;
+  const helper = (): ReturnType<typeof createBrowserLatexHelper> => (client ??= createBrowserLatexHelper(logger));
   return {
     libraryLocation: (container) => { container.append(createLibraryLocationSection(logger)); },
     proxies: listPanel(deps, "proxies", createProxySection),
     resolvers: listPanel(deps, "customResolvers", createResolverSection),
+    ...createToolsPanels(helper, logger),
+    "tools.helperManager": helperCardPanel(helper, logger),
     helperSetup: (container) => {
-      container.append(createHelperSetupSection(createBrowserLatexHelper(logger), {
+      container.append(createHelperSetupSection(helper(), {
         logger, getPlatformInfo: () => bx.runtime.getPlatformInfo(), openUrl: (url) => void bx.tabs.create({ url }),
       }));
     },
@@ -126,4 +132,4 @@ export function createOptionsPanels(deps: OptionsPanelDeps): Record<string, Sett
 }
 
 /** The panels of `createOptionsPanels`, for the port's state. */
-export const OPTIONS_PANEL_IDS = ["libraryLocation", "proxies", "resolvers", "helperSetup", "log"] as const;
+export const OPTIONS_PANEL_IDS = ["libraryLocation", "proxies", "resolvers", "tools.managed", "advanced.caches", "tools.helperManager", "helperSetup", "log"] as const;

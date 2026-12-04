@@ -1,9 +1,10 @@
-// Tests the managed pandoc: its pin, the install offer per platform, and resolve preferring the managed pandoc over the one on PATH.
+// Tests the managed pandoc: its pin, the install offer per platform, and resolve under the stored choice of copy.
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { ILogger } from "../../../../src/ports/index.js";
+import { writeToolPreference } from "../../../../src/latex/node/toolPreferences.js";
 import { createManagedPandocProvider, pandocPin } from "../../../../src/writing/project/node/managedPandoc.js";
 
 const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) } as unknown as ILogger;
@@ -55,7 +56,7 @@ describe("createManagedPandocProvider", () => {
     expect(await provider("linux", "x64").resolve()).toBe(join(pathDir, "pandoc"));
   });
 
-  it("resolves the managed pandoc before the one on PATH", async () => {
+  it("resolves pandoc under the stored choice: PATH first under Automatic, the managed one under LabShelf", async () => {
     if (process.platform === "win32") { return; }
     await executable(join(pathDir, "pandoc"));
     const pin = pandocPin();
@@ -63,6 +64,11 @@ describe("createManagedPandocProvider", () => {
     await mkdir(join(managed, ".."), { recursive: true });
     await executable(managed);
     await writeFile(join(toolsDir, "pandoc", "pandoc-pin.json"), JSON.stringify({ version: pin.version, sha256: pin.platforms["linux-x64"]!.sha256 }));
+    expect(await provider("linux", "x64").resolve()).toBe(join(pathDir, "pandoc"));
+    await writeToolPreference(toolsDir, "pandoc", "labshelf");
     expect(await provider("linux", "x64").resolve()).toBe(managed);
+    await rm(join(pathDir, "pandoc"));
+    await writeToolPreference(toolsDir, "pandoc", "system");
+    expect(await provider("linux", "x64").resolve()).toBeUndefined();
   });
 });

@@ -11,6 +11,7 @@ import { sharingWebviews } from "../../share/index.js";
 import { createVscodeShareHost, serveShareOn } from "../../share/node/index.js";
 import { createSessionLogger, createVscodeTex, registerCheckCommand, registerLatexBuild } from "../../writing/build/node/index.js";
 import { registerDeckExport } from "./exportDeck.js";
+import { createVscodeToolsPort } from "./toolsHost.js";
 import { registerRegenerateFigure } from "../../writing/projects/node/index.js";
 import { createOutputSourceHost } from "../../writing/outputs/node/index.js";
 import { registerAddExistingFolder, registerTypstLanguage, type RegisterPlatformWriting } from "../../writing/projects/index.js";
@@ -48,6 +49,7 @@ import {
   noteWorkingDir,
   createSharedPythonProvider,
   locateTool,
+  locatePreferredTool, isToolChoiceUnmet, type ToolChoiceUnmet,
   resolveSharedToolsDir,
   runCancellable,
   downloadVerified,
@@ -171,7 +173,14 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
     registerPlatformCommands: (extensionContext, controller, projects, spaces) => {
       extensionContext.subscriptions.push(vscode.commands.registerCommand("labshelf.moveLibrary", () => runMoveLibraryCommand(controller)));
       extensionContext.subscriptions.push(vscode.commands.registerCommand("labshelf.setAiApiKey", () => ai.addKey()));
-      provideSettingsDesktop({ status: describeTool });
+      // One Tools port for the extension; it reads nothing until the Settings tab watches it, and its logger follows the open library's.
+      const toolsLogger: ILogger = {
+        log: async (...args) => { await controller.currentServices()?.logger.log(...args); },
+        error: async (...args) => { await controller.currentServices()?.logger.error(...args); },
+      };
+      const tools = createVscodeToolsPort(extensionContext, toolsLogger, () => controller.currentRoot()?.fsPath);
+      extensionContext.subscriptions.push(tools);
+      provideSettingsDesktop({ status: describeTool, tools });
       registerNativeHostCommands(extensionContext, adapters);
       // Importing a library reads Zotero's database and the person's folders and zips from disk, so only the desktop host has it.
       registerLibraryImportCommands(extensionContext, () => controller.require());
@@ -194,6 +203,7 @@ const PREVIEW_TIMEOUT_MS = 20_000;
 /** The shared Python and the cell runner built once, as the ports the note hosts run cells and install Python through. */
 function createCellHosts(context: vscode.ExtensionContext, logger: ILogger): CellHosts {
   const python = createSharedPythonProvider({ env: process.env, platform: process.platform, homeDir: os.homedir(), logger, fetchImpl: fetch });
+  cellPython = python;
   // The bundle copies the driver beside extension.js.
   const out = path.join(context.extensionPath, "out");
   const drivers = { python: path.join(out, "cellDriver.py"), mathematica: path.join(out, "cellDriver.wl"), r: path.join(out, "cellDriver.R") };
@@ -208,12 +218,15 @@ function createCellHosts(context: vscode.ExtensionContext, logger: ILogger): Cel
   };
 }
 
-/** Finds python, wolframscript or Rscript; the path setting is read at each launch, so a change applies to the next process, and an empty one searches. */
-function locateCellTool(language: "python" | "mathematica" | "r"): Promise<string | undefined> {
+/** The managed Python of the cell hosts, LabShelf's copy when the stored choice asks for it. */
+let cellPython: PythonProvider | undefined;
+
+/** Finds python, wolframscript or Rscript under the stored choice of copy; the path setting is read at each launch, so a change applies to the next process, and an empty one searches. */
+function locateCellTool(language: "python" | "mathematica" | "r"): Promise<string | ToolChoiceUnmet | undefined> {
   const [tool, setting] = language === "python" ? ["python", "pythonPath"] as const
     : language === "mathematica" ? ["wolframscript", "wolframscriptPath"] as const : ["Rscript", "rscriptPath"] as const;
   const override = vscode.workspace.getConfiguration("labshelf.cells").get<string>(setting)?.trim();
-  return locateTool(tool, override ? { override } : {});
+  return locatePreferredTool(tool, { ...(override ? { override } : {}), ...(cellPython ? { python: cellPython } : {}) });
 }
 
 const CELL_TOOLS: Readonly<Record<string, "python" | "mathematica" | "r">> = { "cells.pythonPath": "python", "cells.rscriptPath": "r", "cells.wolframscriptPath": "mathematica" };
@@ -222,7 +235,9 @@ const CELL_TOOLS: Readonly<Record<string, "python" | "mathematica" | "r">> = { "
 async function describeTool(id: string): Promise<SettingsTabStatus | undefined> {
   const override = vscode.workspace.getConfiguration().get<string>(`labshelf.${id}`)?.trim() ?? "";
   const language = CELL_TOOLS[id];
-  const found = language ? await locateCellTool(language) : override ? await locateTool("python", { override, env: {} }) : undefined;
+  const located = language ? await locateCellTool(language) : override ? await locateTool("python", { override, env: {} }) : undefined;
+  if (isToolChoiceUnmet(located)) return { text: located.message, tone: "error" };
+  const found = located;
   if (override !== "" && found !== override) return { text: `Nothing found at ${override}${found ? `; ${found} is used instead` : ""}`, tone: "error" };
   if (found) return { text: override ? `Found ${found}` : `Found ${found} automatically`, tone: "ok" };
   if (!language) return { text: "Uses LabShelf's own pix2tex, installed when first needed, or a Python on PATH that has it", tone: "idle" };
