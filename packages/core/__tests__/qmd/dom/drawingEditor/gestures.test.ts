@@ -156,6 +156,14 @@ describe("A5 Line and Arrow tools", () => {
     expect(loose(s).items[0]).toMatchObject({ k: "seg", a: "p1", b: end.id, arrow: "end" });
   });
 
+  it("A5 an arrow drawn on empty canvas makes its ends without dots; a segment keeps them", () => {
+    const arrow = run(start(mk(), "arrow"), ptr("down", 2, 2), ptr("move", 6, 2), ptr("up", 8, 2));
+    expect(loose(arrow).points).toHaveLength(2);
+    expect(loose(arrow).points.every((p) => p.dot === false)).toBe(true);
+    const line = run(start(mk(), "line"), ptr("down", 2, 2), ptr("move", 6, 2), ptr("up", 8, 2));
+    expect(loose(line).points.every((p) => p.dot === true)).toBe(true);
+  });
+
   it("A5 holds the drag in the draft and leaves the model alone until release", () => {
     const s0 = start(twoPoints(), "arrow");
     const down = run(s0, ptr("down", 2, 2, { target: hitPoint("p1") }), ptr("move", 5, 2));

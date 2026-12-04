@@ -27,6 +27,13 @@ function one(trace: ChartTrace, index = 0, table: ChartTable = TABLE): Record<st
 
 const json = (value: unknown): string => JSON.stringify(value);
 
+describe("traceData legend name", () => {
+  it("a series without a name is named after its y column in the legend, as in the series list", () => {
+    expect(one({ type: "scatter", x: "A", y: "C" }).name).toBe("z1");
+    expect(one({ type: "scatter", x: "A", y: "C", name: "Mine" }).name).toBe("Mine");
+  });
+});
+
 describe("traceData line, scatter and area", () => {
   it("4.2a maps a line trace to a scatter trace with mode lines and the x and y columns", () => {
     const t = one({ type: "scatter", x: "A", y: "B", mode: "lines" });
@@ -254,9 +261,9 @@ describe("traceData common fields", () => {
     expect(t.showlegend).toBe(false);
   });
 
-  it.each(ALL.map((t) => [t.type, t] as const))("4.2a leaves name, opacity and showlegend out of a %s trace when the model has none", (_type, trace) => {
+  it.each(ALL.map((t) => [t.type, t] as const))("4.2a leaves opacity and showlegend out of a %s trace when the model has none, and names it after its y column", (_type, trace) => {
     const t = one(trace);
-    expect(t.name).toBeUndefined();
+    expect(t.name).toBe(trace.y !== undefined ? TABLE.cols[trace.y.charCodeAt(0) - 65]?.name : undefined);
     expect(t.opacity).toBeUndefined();
     expect(t.showlegend).toBeUndefined();
   });
