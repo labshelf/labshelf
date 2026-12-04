@@ -62,6 +62,12 @@ describe("PageHighlights", () => {
     expect(drawn.map((m) => [m.style.left, m.style.top, m.style.width])).toEqual([["10%", "20%", "40%"]]);
   });
 
+  it("does not draw a stored box over the whole page when the text is not found", () => {
+    const { page, painter } = setup();
+    painter.show([highlight("text from the next page", { position: { x: 0, y: 0, width: 1, height: 1 } })]);
+    expect(marks(page)).toHaveLength(0);
+  });
+
   it("leaves highlights without a position undrawn and clears removed ones", () => {
     const { page, painter } = setup();
     painter.show([highlight("elsewhere")]);
