@@ -154,7 +154,9 @@ async function insertImage(target: InsertTarget, projects: ProjectFinder, logger
     }
   }
   const relative = paths.relative(deriveImageBaseFolder(language, project.folder, project.main, documentPath, paths), image).split(paths.sep).join("/");
-  await target.insertSnippet(createImageSnippet(language, relative));
+  // The open file's text, so the figure's label is not one it already has.
+  const text = vscode.workspace.textDocuments.find((doc) => doc.uri.fsPath === documentPath)?.getText() ?? "";
+  await target.insertSnippet(createImageSnippet(language, relative, text));
 }
 
 interface InsertActionDeps {

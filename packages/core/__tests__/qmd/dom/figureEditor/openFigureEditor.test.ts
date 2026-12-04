@@ -45,4 +45,36 @@ describe("openFigureEditor", () => {
     expect(document.body.textContent).not.toContain("not written to the note");
     close();
   });
+
+  it("each Add function button in the Functions sidebar adds a function", async () => {
+    open("Source", "plot");
+    const adds = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>("button")].filter((b) => /^Add function$|^Expression$/.test(b.getAttribute("aria-label") ?? ""));
+    const count = adds().length;
+    expect(count).toBe(3);
+    const rows = (): number => document.querySelectorAll("[aria-label='Functions'] > *").length;
+    const first = rows();
+    for (let i = 0; i < count; i += 1) adds()[i]!.click();
+    expect(rows()).toBe(first + count);
+  });
+
+  it("Add function pressed right after typing an expression still adds a function", async () => {
+    open("Source", "plot");
+    const rows = (): number => document.querySelectorAll("[aria-label='Functions'] > *").length;
+    button(/^Expression$/).click();
+    const first = rows();
+    const field = document.querySelector<HTMLInputElement>("input[aria-label='Expression 1']")!;
+    field.focus();
+    field.value = "tan(x)";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    const add = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === "Add function")!;
+    // The press on the button blurs the field, which commits before the click arrives.
+    add.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    add.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    expect(add.isConnected).toBe(true);
+    add.click();
+    await flush();
+    expect(rows()).toBe(first + 1);
+    expect(document.querySelector("[aria-label='Functions']")!.textContent).toContain("tan");
+  });
 });

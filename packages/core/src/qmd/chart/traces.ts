@@ -24,11 +24,16 @@ function numbers(cells: Column): Numbers {
   return cells.map((cell) => (typeof cell === "number" ? cell : null));
 }
 
-/** The fields every trace shares: its name (else its y column's header, as the series list shows it, not Plotly's "trace 0"), opacity and legend entry when the model sets them. */
+/** A series' legend name: its own name, else its y column's header, as the series list shows it (not Plotly's "trace 0"). */
+export function traceName(trace: ChartTrace, table: ChartTable): string | undefined {
+  const header = trace.y !== undefined ? table.cols[columnIndex(trace.y)]?.name.trim() : undefined;
+  return trace.name?.trim() || header || undefined;
+}
+
+/** The fields every trace shares: its legend name, opacity and legend entry when the model sets them. */
 function common(trace: ChartTrace, table: ChartTable): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  const header = trace.y !== undefined ? table.cols[columnIndex(trace.y)]?.name.trim() : undefined;
-  const name = trace.name?.trim() || header;
+  const name = traceName(trace, table);
   if (name) out.name = name;
   if (trace.opacity !== undefined) out.opacity = trace.opacity;
   if (trace.showlegend !== undefined) out.showlegend = trace.showlegend;

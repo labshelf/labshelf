@@ -4,6 +4,7 @@
 // CONTRACT: documents/contracts/qmd-items.md#charts
 import { parseExpr, formatPgfExpr } from "../../drawing/index.js";
 import { escapeLatexText } from "../../latex/index.js";
+import { traceName } from "./traces.js";
 import { EXPORT_THEME, type ChartAxis, type ChartFn, type ChartModel, type ChartTable, type ChartTrace } from "./model.js";
 
 type Cell = number | string | null;
@@ -278,25 +279,26 @@ function dataPlots(model: ChartModel, table: ChartTable): DataAxis {
   let gapped = false;
   const plots = traces.map((trace: ChartTrace, index: number): Plot => {
     const colour = colourOf(trace.color, index);
+    const name = trace.showlegend === false ? undefined : traceName(trace, table); // as the preview's legend names it
     const xs = columnOf(table, trace.x);
     const ys = columnOf(table, trace.y);
     if (trace.type === "scatter3d") {
       const zs = columnOf(table, trace.z?.[0]);
-      return { line: `\\addplot3${opts([`color=${colour}`, ...markOptions(trace.mode, "markers")])} ${coordinates([xs, ys, zs], [])};`, name: trace.name };
+      return { line: `\\addplot3${opts([`color=${colour}`, ...markOptions(trace.mode, "markers")])} ${coordinates([xs, ys, zs], [])};`, name };
     }
     if (trace.type === "bar") {
       const own = allBars ? [] : ["ybar"];
       const points = horizontal ? coordinates([ys, xs], [NUMBERS, xScale]) : coordinates([xs, ys], [xScale]);
-      return { line: `\\addplot${opts([...own, `fill=${colour}`, `draw=${colour}`])} ${points};`, name: trace.name };
+      return { line: `\\addplot${opts([...own, `fill=${colour}`, `draw=${colour}`])} ${points};`, name };
     }
     // A line breaks at a missing value, as in the editor; markers alone just leave the row out.
     const lines = (trace.mode ?? "lines") !== "markers";
     const points = coordinates([xs, ys], [xScale], lines);
     gapped ||= lines && points.includes("nan");
     if (trace.fill !== undefined && trace.fill !== "none") {
-      return { line: `\\addplot${opts([`color=${colour}`, `fill=${colour}`, `fill opacity=${FILL_OPACITY}`, "no markers"])} ${points} \\closedcycle;`, name: trace.name };
+      return { line: `\\addplot${opts([`color=${colour}`, `fill=${colour}`, `fill opacity=${FILL_OPACITY}`, "no markers"])} ${points} \\closedcycle;`, name };
     }
-    return { line: `\\addplot${opts([`color=${colour}`, ...markOptions(trace.mode, "lines")])} ${points};`, name: trace.name };
+    return { line: `\\addplot${opts([`color=${colour}`, ...markOptions(trace.mode, "lines")])} ${points};`, name };
   });
   const options: string[] = [];
   if (allBars) { options.push(`${horizontal ? "xbar" : "ybar"}${model.layout.barmode === "stack" ? " stacked" : ""}`); }

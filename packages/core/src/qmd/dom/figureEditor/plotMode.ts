@@ -163,6 +163,28 @@ function showPlotStatus(shell: ModeContext["shell"], model: FigureModel): void {
   shell.status.right.replaceChildren(wsCheck("Live update"));
 }
 
+/**
+ * A field commits on blur, which comes from the press on the next control; rebuilding the panels then would replace the button
+ * under the pointer and lose its click (Add function right after typing an expression). `defer` says whether a press is under
+ * way and, if so, has `redraw` run once the press and its click are over.
+ */
+function afterPress(root: HTMLElement, redraw: () => void): { defer(): boolean; stop(): void } {
+  let pressed = false;
+  let deferred = false;
+  let stopped = false;
+  const press = (): void => { pressed = true; };
+  const release = (): void => {
+    pressed = false;
+    if (deferred) { deferred = false; setTimeout(() => { if (!stopped) redraw(); }, 0); }
+  };
+  root.addEventListener("pointerdown", press, true);
+  window.addEventListener("pointerup", release, true);
+  return {
+    defer: () => { if (pressed) deferred = true; return pressed; },
+    stop: () => { stopped = true; root.removeEventListener("pointerdown", press, true); window.removeEventListener("pointerup", release, true); },
+  };
+}
+
 export function createPlotMode(ctx: ModeContext): FigureMode {
   const { shell, host } = ctx;
   const st: PlotState = { selected: ctx.model().fns.length > 0 ? 0 : null, tab: "function", view: { filter: "both", focus: null, axes: true, drag: "zoom", projection: "perspective" }, playing: null };
@@ -177,6 +199,8 @@ export function createPlotMode(ctx: ModeContext): FigureMode {
       if (light) { ctx.change(next); stage.render(next, st.view); } else change(next);
     },
   };
+  const field = afterPress(shell.root, () => refresh());
+  const commitField = (next: FigureModel): void => { if (!field.defer()) { change(next); return; } ctx.change(next); stage.render(next, st.view); };
   const sweep = parameterSweep(ctx, st, edit);
   const actions = plotActions(ctx, st, edit, sweep);
   const stage = mountPlotStage(shell.stage, host.loadPlotly, stageActions(ctx, st, edit));
@@ -186,7 +210,7 @@ export function createPlotMode(ctx: ModeContext): FigureMode {
     const model = ctx.model();
     if (st.selected !== null && st.selected >= model.fns.length) st.selected = null;
     renderPlotPanels(shell.left, model, st.selected, host.loadMath, actions);
-    renderPlotInspector(shell.inspector, { model, selected: st.selected, tab: st.tab, loadMath: host.loadMath }, { change, preview: (next) => { ctx.change(next); stage.render(next, st.view); }, tab: (t) => { st.tab = t; refresh(); }, deselect: () => { st.selected = null; refresh(); },
+    renderPlotInspector(shell.inspector, { model, selected: st.selected, tab: st.tab, loadMath: host.loadMath }, { change: commitField, preview: (next) => { ctx.change(next); stage.render(next, st.view); }, tab: (t) => { st.tab = t; refresh(); }, deselect: () => { st.selected = null; refresh(); },
       newPanelFor: (i) => { const panels = panelsOf(ctx.model()); const fn = ctx.model().fns[i]!; const dims = isFn3d(fn) ? 3 : 2; change({ ...ctx.model(), panels: [...panels, { dims, layout: emptyLayout(dims) }], fns: ctx.model().fns.map((f, j) => (j === i ? onPanel(f, panels.length) : f)) }); } });
     stage.render(model, st.view);
     showPlotStatus(shell, model);
@@ -196,6 +220,6 @@ export function createPlotMode(ctx: ModeContext): FigureMode {
   return {
     async parts(model) { return { model, ...(await chartFigureParts(host.loadPlotly, model, null)) }; },
     code: async (model) => figureCode(model, null),
-    destroy() { sweep.stop(); stage.destroy(); shell.setCenter(null); },
+    destroy() { field.stop(); sweep.stop(); stage.destroy(); shell.setCenter(null); },
   };
 }

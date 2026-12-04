@@ -148,6 +148,13 @@ describe("createImageSnippet labels", () => {
     expect(expandSnippet(createImageSnippet("typst", "images/sine.svg"))).toContain("<fig:sine>");
   });
 
+  it("never repeats a figure label the file already has", () => {
+    expect(expandSnippet(createImageSnippet("typst", "images/plot.png", "#figure(image(\"images/plot.png\")) <fig:plot>"))).toContain("<fig:plot-2>");
+    expect(expandSnippet(createImageSnippet("typst", "images/plot.png", "<fig:plot> <fig:plot-2>"))).toContain("<fig:plot-3>");
+    expect(expandSnippet(createImageSnippet("latex", "images/plot.png", "\\label{fig:plot}"))).toContain("\\label{fig:plot-2}");
+    expect(expandSnippet(createImageSnippet("latex", "images/plot.png", "\\label{fig:plotting}"))).toContain("\\label{fig:plot}");
+  });
+
   it("slugs free text into a label key", () => {
     expect(slugLabel("  Phase plot (v2) ")).toBe("phase-plot-v2");
     expect(slugLabel("___")).toBe("");

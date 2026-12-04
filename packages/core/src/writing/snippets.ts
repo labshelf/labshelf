@@ -14,10 +14,20 @@ export function slugLabel(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
 }
 
-/** @param imagePath The image path as the compiler resolves it, with "/" separators. */
-export function createImageSnippet(language: WritingLanguage, imagePath: string): string {
-  // The label defaults to the file's name, so two images never share one.
-  const label = slugLabel(imagePath.split("/").pop()!.replace(/\.[^.]*$/, "")) || "label";
+/** Whether the LaTeX or Typst text already defines the label `fig:key`. */
+function hasFigureLabel(language: WritingLanguage, text: string, key: string): boolean {
+  return language === "typst" ? text.includes(`<fig:${key}>`) || text.includes(`label("fig:${key}")`) : text.includes(`\\label{fig:${key}}`);
+}
+
+/**
+ * @param imagePath The image path as the compiler resolves it, with "/" separators.
+ * @param documentText The file the figure goes into: its label is one this text does not define yet.
+ */
+export function createImageSnippet(language: WritingLanguage, imagePath: string, documentText = ""): string {
+  // The label defaults to the file's name, so two images never share one; the same image again gets -2, -3, ...
+  const key = slugLabel(imagePath.split("/").pop()!.replace(/\.[^.]*$/, "")) || "label";
+  let label = key;
+  for (let n = 2; hasFigureLabel(language, documentText, label); n += 1) label = `${key}-${n}`;
   if (language === "typst") {
     const quoted = JSON.stringify(imagePath);
     return [
