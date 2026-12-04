@@ -4,7 +4,7 @@
 // label's TeX; a point's label, anchor, dot and node shape; the axes' ranges, labels, ticks and scale) and a Style tab
 // (stroke colour, width and dash, fill colour and opacity); a node shows its style under its properties.
 import { renderElement, wsButton, wsCheck, wsColour, wsField, wsInput, wsNumber, wsRow, wsSection, wsSegmented, wsSelect, wsToggle, type WsInspector } from "../../../ui/dom/index.js";
-import { exprTex, isCentred, NODE_SHAPES, parseExpr, type CentredItem, type DrawingModel, type DrawingStyle, type ShapeTransform } from "../../../drawing/index.js";
+import { exprTex, isCentred, labelMathJax, NODE_SHAPES, parseExpr, type CentredItem, type DrawingModel, type DrawingStyle, type ShapeTransform } from "../../../drawing/index.js";
 import { setTransform, type MathLoader } from "../drawingEditor/index.js";
 import { typeset } from "./fnTex.js";
 
@@ -32,7 +32,7 @@ function withKey<T extends object>(obj: T, key: keyof T, value: unknown): T {
 /** A TeX field with its typeset preview. */
 function texField(label: string, tex: string, loadMath: MathLoader, commit: (tex: string) => void): HTMLElement {
   const math = renderElement("div", { class: "ws-math" });
-  const show = (value: string): void => { if (value.trim() === "") { math.replaceChildren(); return; } void typeset(value, loadMath).then((node) => math.replaceChildren(node)); };
+  const show = (value: string): void => { if (value.trim() === "") { math.replaceChildren(); return; } void typeset(labelMathJax(value), loadMath).then((node) => math.replaceChildren(node)); };
   show(tex);
   return wsField(label, renderElement("div", { class: "fe-expr" }, wsInput(tex, commit, { mono: true, label, onInput: show }), math));
 }

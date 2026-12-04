@@ -130,6 +130,19 @@ describe("A2 formatTikz: items", () => {
     expect(circle).toMatch(/fill=blue/);
   });
 
+  it("writes a hex colour as a \\definecolor in the picture and uses its name, never a raw # key", () => {
+    const text = tikz(model([{ id: "c", x: 2, y: 2 }], [{ k: "circle", c: "c", r: 1.5, style: { color: "#c81e1e", fill: "#c81e1e", opacity: 0.25 } }, seg("c", "c", { style: { color: "#1F77B4" } })]));
+    expect(text).not.toContain("#");
+    expect(text).toContain("\\definecolor{lsc1}{HTML}{C81E1E}");
+    expect(text).toContain("\\definecolor{lsc2}{HTML}{1F77B4}");
+    expect(linesOf(text)[1]).toMatch(/^\\definecolor/);
+    expect(find(text, /circle/)[0]).toContain("[lsc1,fill=lsc1,fill opacity=0.25]");
+  });
+
+  it("drops a colour that is neither an xcolor name nor a hex colour", () => {
+    expect(tikz(model(twoPoints, [seg("a", "b", { style: { color: "rgb(1,2,3)" } })]))).not.toContain("rgb");
+  });
+
   it("A2 draws a circle with its radius in grid units", () => {
     const lines = find(tikz(model([{ id: "c", x: 3, y: 2 }], [{ k: "circle", c: "c", r: 2 }])), /circle/).filter((l) => /\\draw/.test(l));
     expect(lines.length).toBe(1);
@@ -157,6 +170,23 @@ describe("A2 formatTikz: items", () => {
     const lines = find(tikz(model([], [{ k: "text", x: 3, y: 4, tex: "a+b" }])), /\$a\+b\$/);
     expect(lines.length).toBe(1);
     expect(lines[0]).toMatch(/\(3,4\)/);
+  });
+});
+
+describe("formatTikz: label text and math", () => {
+  const textNode = (tex: string) => linesOf(tikz(model([], [{ k: "text", x: 3, y: 0, tex }]))).find((l) => l.startsWith("\\node"));
+
+  it("keeps the math of a label that mixes text and $...$ and escapes its text", () => {
+    expect(textNode("Energy $E=\\frac{1}{2}m\\omega^2 x^2$ é")).toBe("\\node at (3,0) {Energy $E=\\frac{1}{2}m\\omega^2 x^2$ é};");
+    expect(textNode("50% of $x$ & #1")).toBe("\\node at (3,0) {50\\% of $x$ \\& \\#1};");
+  });
+
+  it("writes a label that reads as words as text, not math", () => {
+    expect(textNode("Pendulum bob")).toBe("\\node at (3,0) {Pendulum bob};");
+  });
+
+  it("keeps a label written as TeX math in math", () => {
+    expect(textNode("\\alpha+\\beta")).toBe("\\node at (3,0) {$\\alpha+\\beta$};");
   });
 });
 
@@ -256,6 +286,14 @@ const hasPdflatex = (() => {
   }
 })();
 
+const hasXelatex = (() => {
+  try {
+    return spawnSync("xelatex", ["--version"], { encoding: "utf8" }).status === 0;
+  } catch {
+    return false;
+  }
+})();
+
 describe("A2 pdflatex compile of the guarded block", () => {
   const m = model(
     [
@@ -276,6 +314,9 @@ describe("A2 pdflatex compile of the guarded block", () => {
       { k: "axes", id: "ax", o: "o", x: [-3, 3], y: [-3, 3], sx: 1, sy: 1, ticks: true, xlabel: "t", ylabel: "v" },
       { k: "fn", axes: "ax", expr: "sin(x)", style: { color: "red" } },
       { k: "fn", axes: "ax", expr: "1/x" },
+      { k: "circle", c: "q", r: 1.5, style: { color: "#c81e1e", fill: "#c81e1e", opacity: 0.25 } },
+      { k: "text", x: 2, y: -4, tex: "Energy $E=\\frac{1}{2}m\\omega^2 x^2$, 50% & #1" },
+      { k: "text", x: 2, y: -6, tex: "Pendulum bob" },
     ],
   );
 
@@ -283,12 +324,12 @@ describe("A2 pdflatex compile of the guarded block", () => {
   const guarded = (): string =>
     ["\\makeatletter\\@ifundefined{tikzpicture}{\\iftrue}{" + tikz(m) + "\\iffalse}\\makeatother", "\\typeout{PNG-FALLBACK-SHOWN}\\fbox{PNG}", "\\fi"].join("\n");
 
-  const compile = (preamble: string, block: string) => {
+  const compile = (preamble: string, block: string, engine = "pdflatex") => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "labshelf-tikz-"));
     try {
       const source = `\\documentclass{article}\n${preamble}\n\\begin{document}\nBefore.\n\n${block}\n\nAfter.\n\\end{document}\n`;
       fs.writeFileSync(path.join(dir, "t.tex"), source);
-      const run = spawnSync("pdflatex", ["-interaction=nonstopmode", "-halt-on-error", "t.tex"], { cwd: dir, encoding: "utf8", timeout: 120000 });
+      const run = spawnSync(engine, ["-interaction=nonstopmode", "-halt-on-error", "t.tex"], { cwd: dir, encoding: "utf8", timeout: 120000 });
       const log = fs.existsSync(path.join(dir, "t.log")) ? fs.readFileSync(path.join(dir, "t.log"), "utf8") : "";
       return { status: run.status, log, pdf: fs.existsSync(path.join(dir, "t.pdf")) };
     } finally {
@@ -302,6 +343,14 @@ describe("A2 pdflatex compile of the guarded block", () => {
     const r = compile("\\usepackage{tikz}", block);
     expect({ status: r.status, pdf: r.pdf }).toEqual({ status: 0, pdf: true });
     expect(r.log).not.toContain("PNG-FALLBACK-SHOWN");
+    expect(r.log).not.toMatch(/^!/m);
+  });
+
+  it("compiles with xelatex too: hex colours, text labels and their inline math build", () => {
+    const block = guarded();
+    if (!hasXelatex) return;
+    const r = compile("\\usepackage{tikz}", block, "xelatex");
+    expect({ status: r.status, pdf: r.pdf }).toEqual({ status: 0, pdf: true });
     expect(r.log).not.toMatch(/^!/m);
   });
 

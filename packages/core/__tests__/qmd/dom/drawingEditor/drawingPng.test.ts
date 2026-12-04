@@ -89,6 +89,15 @@ describe("A8 paintDrawingPng: elements", () => {
     expect(isWhite(px.at(60, 30))).toBe(true); // interior stays white
   });
 
+  it("paints a text element (a letter MathJax sets in a font, such as é) instead of rejecting the drawing", async () => {
+    const url = paintDrawingPng(svgOf('<g fill="currentColor"><text x="2" y="18" font-size="18px" font-family="serif">ééé</text></g>'), factory());
+    expect(url).not.toBeNull();
+    const px = await decode(url);
+    let dark = 0;
+    for (let x = 0; x < px.width; x += 1) for (let y = 0; y < px.height; y += 1) if (isDark(px.at(x, y))) dark += 1;
+    expect(dark).toBeGreaterThan(0);
+  });
+
   it("A8 paints a fill colour", async () => {
     const px = await paint(svgOf('<rect x="10" y="5" width="20" height="10" fill="#ff0000"/>'));
     const [r, g, b] = px.at(60, 30);
