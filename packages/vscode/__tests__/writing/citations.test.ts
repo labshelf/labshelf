@@ -14,7 +14,7 @@ import { fakeHost, fakeProjects, readyEntry } from "../support/writingFixtures";
 const window = vscode.window as unknown as { activeTextEditor: unknown } & Record<string, jest.Mock>;
 
 function updatesDouble() {
-  return { insertText: jest.fn(), insertSnippet: jest.fn(), wrap: jest.fn(), citeFromLibrary: jest.fn() };
+  return { insertText: jest.fn(), insertSnippet: jest.fn(), insertBlock: jest.fn(), wrap: jest.fn(), citeFromLibrary: jest.fn() };
 }
 
 /** A LabShelf view on the file, with updates when `withUpdates` is true. */

@@ -17,7 +17,7 @@ describe("LabShelf: Consult…", () => {
 
   it("opens the chooser of the active LabShelf editor", async () => {
     const consult = jest.fn();
-    await runConsult({ current: () => ({ uri: vscode.Uri.file("/p/main.tex"), line: () => 1, reveal: () => undefined, updates: { insertText: jest.fn(), insertSnippet: jest.fn(), wrap: jest.fn(), citeFromLibrary: jest.fn(), consult } }) });
+    await runConsult({ current: () => ({ uri: vscode.Uri.file("/p/main.tex"), line: () => 1, reveal: () => undefined, updates: { insertText: jest.fn(), insertSnippet: jest.fn(), insertBlock: jest.fn(), wrap: jest.fn(), citeFromLibrary: jest.fn(), consult } }) });
     expect(consult).toHaveBeenCalledTimes(1);
   });
 
