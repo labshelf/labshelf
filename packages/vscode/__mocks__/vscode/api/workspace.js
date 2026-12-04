@@ -76,13 +76,14 @@ workspace.saveAll = jest.fn(async () => true);
 workspace.registerTextDocumentContentProvider = jest.fn(() => ({ dispose: () => {} }));
 workspace.openTextDocument = jest.fn(async () => { throw new Error('openTextDocument is not stubbed'); });
 
-// Handlers per document event; tests call workspace._fireDocumentEvent("save" | "open" | "close", document).
-const _documentListeners = { save: [], open: [], close: [] };
+// Handlers per document event; tests call workspace._fireDocumentEvent("willSave" | "save" | "open" | "close", document),
+// where "willSave" takes a TextDocumentWillSaveEvent ({ document, reason, waitUntil }) instead of a document.
+const _documentListeners = { willSave: [], save: [], open: [], close: [] };
 const onDocumentEvent = (kind) => jest.fn((handler) => {
   _documentListeners[kind].push(handler);
   return { dispose: () => { _documentListeners[kind].splice(_documentListeners[kind].indexOf(handler), 1); } };
 });
-workspace.onWillSaveTextDocument = jest.fn(() => ({ dispose: () => {} }));
+workspace.onWillSaveTextDocument = onDocumentEvent('willSave');
 workspace.onDidSaveTextDocument = onDocumentEvent('save');
 workspace.onDidOpenTextDocument = onDocumentEvent('open');
 workspace.onDidCloseTextDocument = onDocumentEvent('close');
