@@ -1,6 +1,6 @@
 // Rewrites the LaTeX forms that the TeX reader misreads or rejects (plan math-in-prose, decision D2) into forms it parses correctly. Pure string code.
 
-export type TexRewrite = "euler-e" | "differential" | "leibniz" | "newton-dot" | "derivative-operator" | "implicit-product";
+export type TexRewrite = "euler-e" | "differential" | "leibniz" | "newton-dot" | "derivative-operator" | "derivative-argument" | "implicit-product" | "indexed-name";
 
 export interface NormalisedTex { tex: string; rewrites: TexRewrite[] }
 
@@ -75,19 +75,44 @@ function rewriteDifferential(s: string): { tex: string; hit: boolean } {
   return { tex, hit };
 }
 
-// Rewrites whole-symbol occurrences of the dependent variables to name(independent).
+// Rewrites whole-symbol occurrences of the dependent variables (a letter or a command such as \theta) to name(independent).
 function rewriteBareSymbols(s: string, deps: Map<string, string>): string {
   if (deps.size === 0) return s;
-  return s.replace(/[A-Za-z]/g, (ch, offset: number) => {
-    const indep = deps.get(ch);
-    if (indep === undefined) return ch;
+  return s.replace(/\\[A-Za-z]+|[A-Za-z]/g, (name, offset: number) => {
+    const indep = deps.get(name);
+    if (indep === undefined) return name;
     const before = s.slice(0, offset);
-    const after = s.slice(offset + 1);
-    if (/\\[A-Za-z]*$/.test(before)) return ch;
-    if (/(^|[^A-Za-z])d$/.test(before)) return ch;
-    if (/^[A-Za-z(_']/.test(after)) return ch;
-    return `${ch}(${indep})`;
+    const after = s.slice(offset + name.length);
+    if (name.length === 1 && /\\[A-Za-z]*$/.test(before)) return name;
+    if (/(^|[^A-Za-z])d$/.test(before)) return name;
+    if (/^[A-Za-z(_']/.test(after) || /^\s*\(/.test(after)) return name;
+    return `${name}(${indep})`;
   });
+}
+
+const FUNCTION_NAME = String.raw`(?:\\[A-Za-z]+|(?<![A-Za-z\\])[A-Za-z])`;
+
+// A primed function written without its argument (\theta'') gets the variable it is called with elsewhere in the TeX (\theta(t)).
+function rewriteDerivativeArgument(s: string): { tex: string; hit: boolean } {
+  let hit = false;
+  const tex = s.replace(new RegExp(`(${FUNCTION_NAME})('+)(?![A-Za-z']|\\s*(?:\\(|\\\\left\\())`, "g"), (whole, name: string, primes: string) => {
+    const escaped = name.replace(/\\/g, "\\\\");
+    const call = new RegExp(`${name.startsWith("\\") ? "" : "(?<![A-Za-z\\\\])"}${escaped}(?![A-Za-z])\\s*'*\\(\\s*([A-Za-z])\\s*\\)`).exec(s);
+    if (!call) return whole;
+    hit = true;
+    return `${name}${primes}(${call[1]})`;
+  });
+  return { tex, hit };
+}
+
+// A single letter glued to digits (w0, x12) is one name with an index, written w_{0} so the reader takes it as the name and not as w times 0.
+function rewriteIndexedName(s: string): { tex: string; hit: boolean } {
+  let hit = false;
+  const tex = s.replace(/(?<![A-Za-z\\_^])([A-Za-z])(\d+)(?!\d)/g, (_w, letter: string, index: string) => {
+    hit = true;
+    return `${letter}_{${index}}`;
+  });
+  return { tex, hit };
 }
 
 // Index just after the parenthesis group that opens at `start` with `(` or `\left(`, or -1 when it does not close.
@@ -147,15 +172,18 @@ export function normaliseTex(tex: string): NormalisedTex {
       return stash(`\\frac{d}{d${v}}`);
     },
   );
+  const leibniz = (order: string | undefined, dep: string, indep: string): string => {
+    found.add("leibniz");
+    if (!deps.has(dep)) deps.set(dep, indep);
+    return stash(`${dep}${"'".repeat(order ? Number(order) : 1)}(${indep})`);
+  };
   s = s.replace(
-    /\\frac\{d(?:\^\{?(\d+)\}?)?([A-Za-z])\}\{d([A-Za-z])(?:\^\{?\d+\}?)?\}/g,
-    (_w, order: string | undefined, dep: string, indep: string) => {
-      found.add("leibniz");
-      if (!deps.has(dep)) deps.set(dep, indep);
-      return stash(`${dep}${"'".repeat(order ? Number(order) : 1)}(${indep})`);
-    },
+    /\\frac\{\s*d(?:\^\{?(\d+)\}?)?\s*(\\[A-Za-z]+|[A-Za-z])\s*\}\{\s*d\s*([A-Za-z])(?:\^\{?\d+\}?)?\s*\}/g,
+    (_w, order: string | undefined, dep: string, indep: string) => leibniz(order, dep, indep),
   );
-  s = s.replace(/\\(d?d)ot\{([A-Za-z])\}/g, (_w, d: string, dep: string) => {
+  s = s.replace(/(?<![A-Za-z\\])d([A-Za-z])\s*\/\s*d([A-Za-z])(?![A-Za-z])/g, (_w, dep: string, indep: string) => leibniz(undefined, dep, indep));
+  s = s.replace(/\\(d?d)ot(?:\{([A-Za-z])\}|\s+([A-Za-z])(?![A-Za-z]))/g, (_w, d: string, braced: string | undefined, bare: string | undefined) => {
+    const dep = (braced ?? bare)!;
     found.add("newton-dot");
     if (!deps.has(dep)) deps.set(dep, "t");
     return stash(`${dep}${"'".repeat(d.length)}(t)`);
@@ -172,10 +200,18 @@ export function normaliseTex(tex: string): NormalisedTex {
   s = rewriteBareSymbols(s, deps);
   s = s.replace(PLACEHOLDER, (_w, n: string) => slots[Number(n)] ?? "");
 
+  const argument = rewriteDerivativeArgument(s);
+  s = argument.tex;
+  if (argument.hit) found.add("derivative-argument");
+
+  const indexed = rewriteIndexedName(s);
+  s = indexed.tex;
+  if (indexed.hit) found.add("indexed-name");
+
   const product = rewriteImplicitProduct(s);
   s = product.tex;
   if (product.hit) found.add("implicit-product");
 
-  const order: TexRewrite[] = ["euler-e", "differential", "leibniz", "newton-dot", "derivative-operator", "implicit-product"];
+  const order: TexRewrite[] = ["euler-e", "differential", "leibniz", "newton-dot", "derivative-operator", "derivative-argument", "implicit-product", "indexed-name"];
   return { tex: s, rewrites: order.filter((r) => found.has(r)) };
 }

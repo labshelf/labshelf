@@ -71,7 +71,13 @@ export function attachMathHoverCard(anchor: HTMLElement, label: string, build: (
     cancelHide();
     timer = setTimeout(hide, HIDE_DELAY_MS);
   };
-  const unbind = bindCardEvents(anchor, card, { show, hide, onLeave });
+  // Pointer and focus only reveal a card already shown: rebuilding it on the focusin a mouse press gives a button would detach the
+  // button between mousedown and mouseup, and the click would never fire.
+  const reveal = (): void => {
+    if (card.hidden || card.parentNode !== anchor) show();
+    else cancelHide();
+  };
+  const unbind = bindCardEvents(anchor, card, { show: reveal, hide, onLeave });
   return {
     show,
     hide,

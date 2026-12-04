@@ -104,6 +104,8 @@
 .qmd-math-display.qmd-math-numbered:has(> .qmd-math-steps-gutter) > .qmd-math-number { right: calc(var(--ls-space-4) + 2.5em); }
 .qmd-math-display:not(.qmd-math-editing):hover { background: var(--ls-code-bg); }
 .qmd-math-rendered svg { vertical-align: var(--qmd-math-valign); max-width: none; }
+/* A result sits in the sentence: base.css makes every svg a block. */
+.qmd-math-result-rendered svg { display: inline; max-width: none; }
 .qmd-math-source { padding: 0 var(--ls-space-1); border-radius: var(--ls-radius-sm); background: var(--ls-code-bg); color: var(--ls-desc); font: var(--ls-text-sm) var(--ls-mono); white-space: pre; }
 .qmd-math-error { padding: 0 var(--ls-space-1); border-radius: var(--ls-radius-sm); background: var(--ls-code-bg); color: var(--ls-error); font: var(--ls-text-sm) var(--ls-mono); white-space: pre-wrap; }
 .qmd-math-error-block { display: inline-flex; flex-direction: column; align-items: center; gap: var(--ls-space-1); max-width: 100%; }
@@ -147,11 +149,12 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 .qmd-math-result.is-out-of-date::after { content: "\26A0\FE0E"; margin-left: var(--ls-space-1); color: var(--ls-warning); font-size: 0.8em; }
 .qmd-math-result.is-computing .qmd-math-result-rendered { opacity: 0.5; animation: qmd-math-result-pulse 1.2s ease-in-out infinite; }
 .qmd-math-result.is-invalid .qmd-math-result-rendered { color: var(--ls-error); }
+.qmd-math-inline.qmd-math-unanswered::after { content: "?"; margin-left: var(--ls-space-1); color: var(--ls-warning); font-size: 0.8em; font-weight: 600; }
 @keyframes qmd-math-result-pulse { 50% { opacity: 0.25; } }
 /* The hover card of a result or an equation: under it, small and worded, with its actions as quiet text buttons. */
-.qmd-math-card { position: absolute; top: 100%; left: 0; z-index: 2; display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-1); min-width: max-content; margin-top: var(--ls-space-1); padding: var(--ls-space-2) var(--ls-space-3); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius); background: var(--ls-bg); color: var(--ls-fg); font: var(--ls-text-xs) / 1.4 var(--ls-font); user-select: none; -webkit-user-select: none; }
+.qmd-math-card { position: absolute; top: 100%; left: 0; z-index: 2; display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-1); width: max-content; max-width: min(28rem, 80vw); margin-top: var(--ls-space-1); padding: var(--ls-space-2) var(--ls-space-3); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius); background: var(--ls-bg); color: var(--ls-fg); font: var(--ls-text-xs) / 1.4 var(--ls-font); user-select: none; -webkit-user-select: none; }
 .qmd-math-card[hidden] { display: none; }
-.qmd-math-card-text { color: var(--ls-desc); }
+.qmd-math-card-text { color: var(--ls-desc); white-space: normal; overflow-wrap: anywhere; }
 .qmd-math-card-warning { color: var(--ls-fg); }
 .qmd-math-card-action { display: inline-flex; align-items: center; padding: 0 var(--ls-space-1); border: 0; border-radius: var(--ls-radius-sm); background: transparent; color: var(--ls-focus); cursor: pointer; font: inherit; }
 .qmd-math-card-action:hover { background: var(--ls-toolbar-hover); }
@@ -303,6 +306,10 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 /* A text result is a soft block as wide as its text; a math result is typeset like the note's own display math, with nothing around it. */
 .qmd-output-body:has(> .qmd-output-text) { width: fit-content; max-width: 100%; box-sizing: border-box; padding: var(--ls-space-4) var(--ls-space-6); border-radius: var(--ls-radius-lg); background: var(--ls-code-bg); }
 .qmd-output-text { margin: 0; color: var(--ls-fg); font: var(--ls-text-md) / 1.55 var(--ls-mono); white-space: pre; }
+/* What a cell printed to stderr, in the error colour so it stands apart from stdout; parts of one output stack with a small gap. */
+.qmd-output-stderr, .qmd-output-stderr .qmd-output-text { color: var(--ls-error); }
+.qmd-output-part + .qmd-output-part { margin-top: var(--ls-space-4); }
+.qmd-output-part:has(> .qmd-output-text, > .qmd-output-text-block) { width: fit-content; max-width: 100%; box-sizing: border-box; overflow-x: auto; padding: var(--ls-space-4) var(--ls-space-6); border-radius: var(--ls-radius-lg); background: var(--ls-code-bg); }
 .qmd-output .qmd-math-display { padding: 0; }
 /* Plots are stored with dark ink on a transparent background; dark themes invert the ink and keep its hues. */
 .qmd-output-image { margin: 0 auto; border-radius: var(--ls-radius-sm); filter: var(--ls-plot-filter); }

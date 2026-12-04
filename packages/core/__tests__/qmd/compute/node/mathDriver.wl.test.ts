@@ -220,6 +220,36 @@ describe("1.3 The Mathematica driver answers a math request: Hold parse, symbol 
     expect(result.readAs).toContain("y");
   }));
 
+  it("G24 a subscripted or glued name reads as the cell's variable, not as a product", behaviour(async () => {
+    const active = await mathRunner();
+    if (!active) { return; }
+    const note = "math-indexed";
+    await cell(active, note, "g = 981/100; L = 2; w0 = Sqrt[g/L]; ω0 = 3; Tc = 5");
+    for (const tex of ["w0", "w_0", "w_{0}"]) {
+      const result = await math(active, note, "numeric", tex);
+      expect(result.state).toBe("value");
+      expect(Number.parseFloat(squash(result.latex))).toBeCloseTo(2.2147, 3);
+    }
+    const ratio = await math(active, note, "numeric", String.raw`2\pi/w0`);
+    expect(Number.parseFloat(squash(ratio.latex))).toBeCloseTo(2.8372, 3);
+    expect(squash((await math(active, note, "eval", String.raw`\omega_0`)).latex)).toBe("3");
+    expect(squash((await math(active, note, "eval", "T_c")).latex)).toBe("5");
+  }));
+
+  it.each([
+    [String.raw`\frac{d^2\theta}{dt^2} + 4\theta(t) = 0`, /\\cos\(2t\)/],
+    [String.raw`\theta''+4\theta(t)=0`, /\\cos\(2t\)/],
+    ["dy/dx = -k y", /e\^\{-kx\}/],
+    [String.raw`\ddot x + \gamma \dot x + x = 0`, /x\(t\)/],
+  ])("G24 solve of the textbook ODE %s uses DSolve", behaviour(async (tex: string, expected: RegExp) => {
+    const active = await mathRunner();
+    if (!active) { return; }
+    const result = await math(active, PURE, "solve", tex);
+    expect(result.messages).toEqual([]);
+    expect(result.state).toBe("value");
+    expect(squash(result.latex)).toMatch(expected);
+  }));
+
   it("A2 check of a parse that is not an equation is unread", behaviour(async () => {
     const active = await mathRunner();
     if (!active) { return; }

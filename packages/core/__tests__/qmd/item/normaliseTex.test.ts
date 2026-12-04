@@ -266,3 +266,41 @@ describe("1.5a euler-e for a lone \\mathrm{e}", () => {
     expect(normaliseTex("e + 1")).toEqual({ tex: "e + 1", rewrites: [] });
   });
 });
+
+describe("G24 names with an index and textbook ODE notation", () => {
+  it.each([
+    ["w0", "w_{0}"],
+    ["2\\pi/w0", "2\\pi/w_{0}"],
+    ["x12 + y", "x_{12} + y"],
+  ])("reads the glued index of %s as a subscripted name and reports indexed-name", (input, expected) => {
+    expect(normaliseTex(input)).toEqual({ tex: expected, rewrites: ["indexed-name"] });
+  });
+
+  it("leaves digits after a command, a subscript or a power alone", () => {
+    expect(normaliseTex("\\log10 + x_a1 + x^21")).toEqual({ tex: "\\log10 + x_a1 + x^21", rewrites: [] });
+  });
+
+  it("reads a Leibniz derivative of a Greek function in its variable", () => {
+    const out = normaliseTex("\\frac{d^2\\theta}{dt^2} + 4\\theta(t) = 0");
+    expect(squash(out.tex)).toBe("\\theta''(t)+4\\theta(t)=0");
+    expect(out.rewrites).toEqual(["leibniz"]);
+  });
+
+  it("reads dy/dx = -k y as y'(x) = -k y(x)", () => {
+    const out = normaliseTex("dy/dx = -k y");
+    expect(squash(out.tex)).toBe("y'(x)=-ky(x)");
+    expect(out.rewrites).toEqual(["leibniz"]);
+  });
+
+  it("reads Newton dots without braces", () => {
+    const out = normaliseTex("\\ddot x + \\gamma \\dot x + x = 0");
+    expect(out.tex).toMatch(/^x''\(t\) \+ \\gamma\s+x'\(t\) \+ x\(t\) = 0$/);
+    expect(out.rewrites).toContain("newton-dot");
+  });
+
+  it("gives a bare primed function the variable it is called with elsewhere", () => {
+    const out = normaliseTex("\\theta''+4\\theta(t)=0");
+    expect(squash(out.tex)).toBe("\\theta''(t)+4\\theta(t)=0");
+    expect(out.rewrites).toEqual(["derivative-argument"]);
+  });
+});
