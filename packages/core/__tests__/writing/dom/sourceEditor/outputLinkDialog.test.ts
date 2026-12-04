@@ -30,3 +30,36 @@ describe("pickOutputLink with no source (qa_link L1)", () => {
     expect(document.body.textContent).toContain("Choose New source…");
   });
 });
+
+describe("pickOutputLink with a source (G41 qa_cons3 C13)", () => {
+  const links = (linkSource: jest.Mock = jest.fn(async () => ({ folder: undefined }))): never =>
+    ({ read: async () => ({ file: { sources: { experiments: {} } } }), linkSource }) as never;
+  const sourcePicker = (): HTMLSelectElement => document.querySelector<HTMLSelectElement>('select[aria-label="Source"]')!;
+  const chooseFolder = (): HTMLButtonElement => [...document.querySelectorAll("button")].find((button) => button.textContent === "Choose folder…")!;
+
+  it("keeps focus on the Source picker when the source is linked and its files are listed", async () => {
+    const sources = { status: async () => ({ folder: "/code" }), list: async () => ["out/fig.png"] } as never;
+    void pickOutputLink(links(), sources, "latex", "main.tex");
+    await flush();
+    await flush();
+    expect(document.body.textContent).toContain("Pick an output file");
+    expect(document.activeElement).toBe(sourcePicker());
+  });
+
+  it("does not open the folder picker by itself for a source not linked here: Choose folder… does, and a cancel gives focus back to the popup", async () => {
+    const linkSource = jest.fn(async () => ({ folder: undefined }));
+    const sources = { status: async () => undefined, list: async () => [] } as never;
+    void pickOutputLink(links(linkSource), sources, "latex", "main.tex");
+    await flush();
+    await flush();
+    expect(linkSource).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(sourcePicker());
+    expect(document.body.textContent).toContain("not linked to a folder on this computer");
+    expect(chooseFolder().style.display).toBe("");
+    chooseFolder().click();
+    await flush();
+    await flush();
+    expect(linkSource).toHaveBeenCalledWith("experiments");
+    expect(document.activeElement).toBe(chooseFolder());
+  });
+});
