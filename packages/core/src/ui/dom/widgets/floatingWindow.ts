@@ -100,9 +100,28 @@ export interface FloatingWindowsOptions {
   topInset?: () => number;
 }
 
+const WINDOW_SELECTOR = ".ls-floating-window";
+const RECENT_FOCUS_KEPT = 8;
+/** The elements outside every floating window that took focus last, newest last; kept from the first manager on, so a window opened while focus sat on a chooser that is now gone can still go back to the page. */
+const recentFocus: HTMLElement[] = [];
+let watchingFocus = false;
+function watchFocus(): void {
+  if (watchingFocus) return;
+  watchingFocus = true;
+  document.addEventListener("focusin", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || target === document.body || target.closest(WINDOW_SELECTOR)) return;
+    const at = recentFocus.indexOf(target);
+    if (at >= 0) recentFocus.splice(at, 1);
+    recentFocus.push(target);
+    if (recentFocus.length > RECENT_FOCUS_KEPT) recentFocus.shift();
+  }, true);
+}
+
 /** Creates a manager of floating windows; each is mounted in `root` (the page body by default), at most `max` (4) open at once. */
 export function createFloatingWindows(options?: FloatingWindowsOptions): FloatingWindows {
   const max = Math.max(1, options?.max ?? DEFAULT_MAX_OPEN);
+  watchFocus();
   const inset = (): number => Math.max(0, Math.min(options?.topInset?.() ?? 0, window.innerHeight - MIN_HEIGHT));
 
   const limits = (): { maxWidth: number; maxHeight: number } => ({
@@ -269,7 +288,7 @@ export function createFloatingWindows(options?: FloatingWindowsOptions): Floatin
           if (entries.length === 0) listen(false);
           // Focus goes back to what had it before the window opened, else to the page, else to the front window, so typing is not lost.
           if (hadFocus) {
-            const back = [returnTo, home].find((candidate) => candidate?.isConnected && !owning(candidate));
+            const back = [returnTo, home, ...[...recentFocus].reverse()].find((candidate) => candidate?.isConnected && !owning(candidate));
             const front = stack.at(-1);
             if (back) back.focus({ preventScroll: true });
             else if (front) focusEntry(front);
