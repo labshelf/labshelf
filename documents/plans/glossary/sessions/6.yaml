@@ -1,0 +1,121 @@
+schema: session/v1
+id: "6"
+goal: "Apps for papers: the reader glossary port in VS Code and the browser, extraction after the VS Code import's text layer, and the AI offer on user add paths only (VS Code importPapers / addPaperByIdentifier, browser capture popup): Use AI / Not now / Don't ask again, a connection pick when more than one keyed connection, automatic mode, one prompt per batch."
+depends_on: ["5"]
+owns:
+  - documents/plans/glossary/
+  - packages/core/src/glossary/ai/
+  - packages/core/__tests__/glossary/ai/
+  - packages/vscode/src/glossary/
+  - packages/vscode/__tests__/glossary/
+  - packages/vscode/src/reader/endpoint.ts
+  - packages/vscode/src/command/importProgress.ts
+  - packages/vscode/src/command/importCommands.ts
+  - packages/vscode/__tests__/reader/
+  - packages/vscode/__tests__/command/
+  - packages/browser/src/glossary/
+  - packages/browser/__tests__/glossary/
+  - packages/browser/src/libraryUi/reader/readerPage.ts
+  - packages/browser/src/popup/captureFlow.ts
+  - packages/browser/src/background/
+  - packages/browser/__tests__/popup/
+status: pending
+packages:
+  - id: "6.1"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "VS Code: a paper glossary host (store over the library, generator from the PDF text and arXiv source facts, refiner and summarizer from the AI store) wired as the reader's glossary port, and generation run for added papers after the import's text-layer job settles."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: packages/vscode/src/reader/endpoint.ts, lines: "50-65", why: "spread the glossary port into ReaderHostPorts like notes/sourceFacts"}
+      - {path: packages/vscode/src/command/importProgress.ts, lines: "61-103", why: "after addTextLayersOfAdded settles, generate each added paper's glossary (background, never blocks the import)"}
+    create:
+      - packages/vscode/src/glossary/paperGlossaryHost.ts
+    read:
+      - {path: packages/vscode/src/activation/registerPanelCommands.ts, lines: "137-158", why: "how PaperSourceFactsPort is built per services"}
+      - {path: packages/core/src/ai/ingestion.ts, lines: "130-215", why: "PdfTextExtractor and content hash, to give the generator pdfText"}
+      - {path: packages/vscode/src/equations/equationPort.ts, lines: "71-95", why: "createVsCodeSourceFacts and postFetch"}
+      - {path: packages/core/src/reader/glossaryMessages.ts, lines: "1-60", why: "ReaderGlossaryPort (session 5)"}
+    decided:
+      - "One paper glossary host per active services: createPaperGlossaryStore over the library fs with pathOf from the paper notes locator pattern (layout PaperFiles), createGlossaryGenerator with pdfText = PdfTextExtractor pages plus the sha256 of the PDF bytes, sourceFacts = the facts' glossary when the paper has an arXiv id; refine/summarize use the VS Code AI store (settings, secrets credentials, postFetch, AiService.searchByText for summaries)."
+      - "aiAvailable is true when listKeyedConnections is non-empty and glossary.mode is not off. Refine failure shows a VS Code error message with the reason; never another connection."
+      - "The import hook generates sequentially after the text layer, logs failures, and is not tied to events.paperAdded."
+      - "The implementer adds a failing test packages/vscode/__tests__/glossary/paperGlossaryHost.test.ts first."
+    acceptance:
+      - {id: "6.1a", check: "the VS Code reader receives a glossary port; opening a paper without a glossary generates it"}
+      - {id: "6.1b", check: "importing two papers generates both glossaries after their text layers settle; a paper synced from another device (paperAdded only) does not trigger generation from the import hook"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test vscode --spec 6.1 --plan glossary -- packages/vscode/__tests__/glossary packages/vscode/__tests__/reader/panel.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck vscode
+  - id: "6.2"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "A core decision for the AI offer after a user add (none / ask / auto with the connections to offer), and the VS Code offer: one non-modal message per import batch with Use AI / Not now / Don't ask again, a quick pick of keyed connections by name when there are several, Automatic running without asking, a first-use notice of what is sent."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["6.1"]
+    edit:
+      - {path: packages/vscode/src/command/importProgress.ts, lines: "28-103", why: "importPapers: offer after reportImport/offerMetadataFetch for the batch"}
+      - {path: packages/vscode/src/command/importCommands.ts, lines: "14-32", why: "addPaperByIdentifier: same offer for its one paper"}
+      - {path: packages/core/src/glossary/ai/index.ts, lines: "1-5", why: "export the offer decision"}
+    create:
+      - packages/core/src/glossary/ai/offer.ts
+      - packages/vscode/src/glossary/glossaryOffer.ts
+    read:
+      - {path: packages/vscode/src/command/importLibrary.ts, lines: "158-196", why: "showInformationMessage offers and withProgress batch pattern"}
+      - {path: packages/vscode/src/ai/aiSettingsStore.ts, lines: "15-70", why: "view().keys, cached(), save settings"}
+    seams:
+      - {path: packages/core/src/glossary/ai/offer.ts, signature: "export function decideGlossaryOffer(settings: import(\"../../ai/aiSettings.js\").AiSettings, keyed: readonly import(\"../../ai/aiSettings.js\").AiConnection[], paperIds: readonly string[]): { readonly kind: \"none\" } | { readonly kind: \"ask\"; readonly connections: readonly import(\"../../ai/aiSettings.js\").AiConnection[] } | { readonly kind: \"auto\"; readonly connection: import(\"../../ai/aiSettings.js\").AiConnection }"}
+    decided:
+      - "decideGlossaryOffer: no papers, mode off or no keyed connection -> none. mode auto -> auto with glossary.connectionId's connection when keyed, else the first keyed one. mode demand -> ask with the keyed connections (the picked one first when set)."
+      - "VS Code ask: showInformationMessage('Generate the glossary of N papers with AI?' / of '<title>' for one, 'Use AI', 'Not now', \"Don't ask again\"); Use AI with more than one connection opens showQuickPick of connection names; Don't ask again saves glossary.mode 'off'. Before the first request ever (a flag in globalState) a modal shows what is sent: candidate sentences and symbols, not the PDF, and to which connection. Refinement runs in a cancellable withProgress over the batch, after generation; failures are listed in one error message."
+      - "Hooks only in importPapers and addPaperByIdentifier, never events.paperAdded; one prompt per call."
+      - "The implementer writes failing tests packages/core/__tests__/glossary/ai/offer.test.ts and packages/vscode/__tests__/glossary/glossaryOffer.test.ts first."
+    acceptance:
+      - {id: "6.2a", check: "decideGlossaryOffer gives none for mode off or no keys, ask with all keyed connections for demand, auto with the picked connection for auto"}
+      - {id: "6.2b", check: "importing three papers in On demand mode shows one message; Use AI with two keyed connections shows a pick of their names; Don't ask again sets mode off"}
+      - {id: "6.2c", check: "in Automatic mode no message is shown and refinement runs with the picked connection"}
+      - {id: A8, check: "after a user add, On demand asks once per batch (Use AI / Not now / Don't ask again, connection pick when several keys), Automatic runs without asking, synced papers never ask"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test vscode --spec 6.2 --plan glossary -- packages/vscode/__tests__/glossary
+    commands:
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/glossary/ai/offer.test.ts
+      - node scripts/agents/run.mjs typecheck vscode
+  - id: "6.3"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "Browser: the reader glossary port in readerPage, and the AI offer in the capture popup's saved view (Use AI / Not now / Don't ask again, connection pick) with the refinement run in the extension background; Automatic runs without asking."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["6.2"]
+    edit:
+      - {path: packages/browser/src/libraryUi/reader/readerPage.ts, lines: "120-142", why: "spread the glossary port (not in preview)"}
+      - {path: packages/browser/src/popup/captureFlow.ts, lines: "122-141", why: "writeCapture saved view: the offer"}
+    create:
+      - packages/browser/src/glossary/paperGlossaryHost.ts
+      - packages/browser/src/glossary/glossaryOffer.ts
+    read:
+      - {path: packages/browser/src/platform/aiSettings.ts, lines: "13-75", why: "readAiSettings / readAiKeys / createAiCredentialStore"}
+      - {path: packages/browser/src/equations/equationPort.ts, lines: "40-150", why: "createBrowserSourceFacts; bare fetch INVARIANT; helper gating"}
+      - {path: packages/browser/src/capture/pdfFinding.ts, lines: "125-156", why: "saveDraft in the service worker"}
+      - {path: packages/core/src/glossary/ai/offer.ts, lines: "1-60", why: "decideGlossaryOffer (6.2)"}
+    decided:
+      - "Read `node scripts/docs/doc.mjs ui` first. The popup's saved view shows, when decideGlossaryOffer gives ask, a line 'Generate this paper's glossary with AI?' with Use AI / Not now / Don't ask again and, with several connections, a select of connection names; Use AI sends a runtime message {type:'glossary.refine', paperId, connectionId} to the background, which generates locally first then refines; mode auto sends it without asking. Don't ask again saves glossary.mode 'off' through the AI settings."
+      - "The AI call runs in extension context (background), never a content script; fetch called as a bare function. No helper gating: a text request needs no LabShelf Helper."
+      - "The first request shows in the popup what is sent (sentences and symbols, to which connection) once, remembered in storage.local."
+      - "Reader port: the browser paper glossary host builds the store over the browser library fs and the generator with pdf.js page text; lazy generation on first ready (session 5) covers papers added in the browser."
+      - "The implementer writes failing tests under packages/browser/__tests__/glossary/ first."
+    acceptance:
+      - {id: "6.3a", check: "the browser reader receives a glossary port; opening a paper without a glossary generates it"}
+      - {id: "6.3b", check: "saving a capture in On demand mode with one keyed connection shows the offer; Use AI sends glossary.refine with that connection; Don't ask again sets mode off"}
+      - {id: "6.3c", check: "with two keyed connections the offer lists both by name; in Automatic mode the message is sent without an offer"}
+      - {id: A8, check: "after a user add, On demand asks once per batch (Use AI / Not now / Don't ask again, connection pick when several keys), Automatic runs without asking, synced papers never ask"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 6.3 --plan glossary -- packages/browser/__tests__/glossary
+    commands:
+      - node scripts/agents/run.mjs typecheck browser

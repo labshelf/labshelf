@@ -1,0 +1,120 @@
+schema: session/v1
+id: "5"
+goal: "Reader: host messages, guards and handlers for the paper glossary with lazy extraction on the first ready, the 'glossary' sidebar tab id, a position-sensitive term lookup with the hover branch, the Glossary sidebar tab and Add to glossary in the selection bubble."
+depends_on: ["3", "4"]
+owns:
+  - documents/plans/glossary/
+  - packages/core/src/reader/
+  - packages/core/__tests__/reader/
+  - documents/contracts/library-format.md
+status: pending
+packages:
+  - id: "5.1"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "Reader protocol and host: a 'glossary' host-to-webview message, add/edit/hide/regenerate/refine/summarize commands with guards, handlers over an optional glossary port, the glossary posted after every ready and generated lazily when the paper has no glossary file; SIDEBAR_TABS gains 'glossary' with an old-app fallback."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/core/src/reader/protocol/messages.ts, lines: "85-254", why: "HostToWebview {type:'glossary'} beside sourceFacts (163); WebviewToHost glossary commands"}
+      - {path: packages/core/src/reader/protocol/messageGuards.ts, lines: "52-110", why: "a checkGlossaryMessage like checkNoteMessage; strings and lengths validated"}
+      - {path: packages/core/src/reader/hostMessages.ts, lines: "183-196", why: "postSourceFacts pattern: post the glossary after ready; lazy generate when none"}
+      - {path: packages/core/src/reader/hostController.ts, lines: "1-40", why: "HANDLERS spreads glossaryHandlers"}
+      - {path: packages/core/src/reader/hostPorts.ts, lines: "70-140", why: "ReaderHostPorts.glossary? port"}
+      - {path: packages/core/src/reader/sidecar/readingState.ts, lines: "1-40", why: "SidebarTab adds 'glossary'"}
+      - {path: documents/contracts/library-format.md, lines: "1-400", why: "sidecar data.json reading.sidebar.tab may be 'glossary'; older apps fall back"}
+    create:
+      - packages/core/src/reader/glossaryMessages.ts
+    read:
+      - {path: packages/core/src/reader/noteMessages.ts, lines: "1-80", why: "handler table pattern"}
+      - {path: packages/core/src/glossary/extract/generate.ts, lines: "1-80", why: "createGlossaryGenerator (session 3)"}
+      - {path: packages/core/src/glossary/ai/refine.ts, lines: "1-80", why: "refineGlossary, summarizeTerm (session 4)"}
+    seams:
+      - {path: packages/core/src/reader/glossaryMessages.ts, signature: "export interface ReaderGlossaryPort { read(paperId: string): Promise<import(\"../glossary/entry.js\").GlossaryReadResult>; update(paperId: string, change: (glossary: import(\"../glossary/entry.js\").Glossary) => import(\"../glossary/entry.js\").Glossary): Promise<import(\"../glossary/entry.js\").Glossary>; generate(paperId: string, force: boolean): Promise<string>; refine?(paperId: string): Promise<{ readonly ok: boolean; readonly reason?: string }>; summarize?(term: string): Promise<{ readonly definition: string; readonly by: string }> }"}
+    decided:
+      - "HostToWebview {type:'glossary', terms: GlossaryTerm[] (hidden entries excluded), readOnlyReason?: string, aiAvailable: boolean, busy?: 'generating' | 'refining'}. WebviewToHost: glossaryAdd {term, definition, symbol?, kind?, page?, quote?}, glossaryEdit {termId, term, definition, symbol?}, glossaryHide {termId}, glossaryRegenerate, glossaryRefine, glossarySummarize {term} (answered by a 'glossarySummary' {term, definition, by} message). Strings capped: term 200, definition 2000, quote 500."
+      - "Edit of an auto or ai entry sets edited true; hide of an auto/ai entry sets hidden true (kept as a stub), of a user entry removes it. Add creates origin user with createEntryId and anchor {page, quote} when given."
+      - "After every 'ready' the host posts the glossary; on the first ready of a reader, when the paper has no glossary file (read gives no terms and no generated), it calls port.generate(paperId, false) and posts again when it returns 'written'. Without a glossary port nothing is posted (terminal, previews)."
+      - "SIDEBAR_TABS includes 'glossary'; an unknown tab read from data.json still falls back to the default (existing rule), which is what older apps do with 'glossary'."
+      - "No PROTOCOL_VERSION bump needed unless the boot check requires it for new message types; state which in the report."
+    acceptance:
+      - {id: "5.1a", check: "after ready the host posts glossary with non-hidden terms; a paper with no glossary file triggers one generate and a second post"}
+      - {id: "5.1b", check: "glossaryEdit on an auto entry writes edited true; glossaryHide on an auto entry writes a hidden stub and on a user entry removes it; glossaryAdd writes a user entry with anchor"}
+      - {id: "5.1c", check: "guards reject glossary commands with missing or over-long strings"}
+      - {id: "5.1d", check: "'glossary' is a valid sidebar tab and round-trips in the sidecar"}
+      - {id: A7, check: "the reader hovers defined terms with the definition valid at the current page, lists the glossary in its tab, adds terms from a selection, and builds the glossary on first open"}
+    tests:
+      hidden:
+        - documents/plans/glossary/tests/5.1/packages/core/__tests__/reader/glossaryMessages.test.ts
+      command: node scripts/agents/run.mjs test core --spec 5.1 --plan glossary -- packages/core/__tests__/reader/glossaryMessages.test.ts packages/core/__tests__/reader/sidecar/sidecarStore.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "5.2"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "A pure lookup that finds glossary terms and symbols in a joined text line and picks the position-sensitive definition, a reader-side glossary store fed by the host message, and the hover branch with dotted underline scent and a tooltip (MathJax symbol, page link, Defined here, Edit)."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["5.1"]
+    edit:
+      - {path: packages/core/src/reader/dom/hoverPreview.ts, lines: "180-330", why: "probeText: glossary branch after references (citation hover wins on overlap), gated by prefs.hoverPreviews and hasPageSelection"}
+      - {path: packages/core/src/reader/dom/readerUi.ts, lines: "86-103", why: "construct the glossary store and pass it to HoverPreview"}
+    create:
+      - packages/core/src/reader/glossaryLookup.ts
+      - packages/core/src/reader/dom/glossaryStore.ts
+    read:
+      - {path: packages/core/src/reader/inTextReferences.ts, lines: "1-60", why: "start/end shape of matches in a joined line"}
+      - {path: packages/core/src/reader/dom/sourceFacts.ts, lines: "1-40", why: "store pattern host.on -> set -> subscribers"}
+      - {path: packages/core/src/latex/hover/renderMathSvg.ts, lines: "1-20", why: "MathJax symbol rendering"}
+      - {path: packages/core/src/reader/dom/hoverTarget.ts, lines: "25-80", why: "TextAnchors.targetAt"}
+    seams:
+      - {path: packages/core/src/reader/glossaryLookup.ts, signature: "export function findGlossaryMatches(text: string, terms: readonly import(\"../glossary/entry.js\").GlossaryTerm[]): readonly { readonly start: number; readonly end: number; readonly key: string; readonly underline: boolean }[]"}
+      - {path: packages/core/src/reader/glossaryLookup.ts, signature: "export function definitionAt(terms: readonly import(\"../glossary/entry.js\").GlossaryTerm[], key: string, page: number): import(\"../glossary/entry.js\").GlossaryTerm | undefined"}
+    decided:
+      - "Read `node scripts/docs/doc.mjs ui` first. Matching: whole words, case-insensitive for terms of 4+ letters, case-sensitive for abbreviations and shorter terms, aliases included, longest match wins; symbols match standalone tokens: Greek letters (as Unicode, mapped from their LaTeX command) and single Latin letters only when the glossary has that symbol; single Latin letters are hoverable but underline false. Entries with an empty definition never match."
+      - "definitionAt: among non-hidden entries with that key, the one with the greatest anchor.page <= page, else the first in file order."
+      - "Tooltip: title = term (symbol rendered with renderMathSvg beside it), body = definition, a 'p. N' link that jumps to the anchor page (shown as 'Defined here' when the hovered line is on the anchor page and contains the quote's first words), an Edit button that opens the Glossary tab on that entry. Citation and reference hover win on overlap. Off when prefs.hoverPreviews is off."
+      - "Underline: a dotted underline drawn as overlay boxes on matched text-layer spans of the visible pages, recomputed when the glossary or page changes; never on single Latin letters."
+      - "The implementer writes failing tests for findGlossaryMatches/definitionAt (packages/core/__tests__/reader/glossaryLookup.test.ts) and hover cases in hoverPreview.test.ts first."
+    acceptance:
+      - {id: "5.2a", check: "'MoE' and 'mixture of experts' match one entry; 'η' matches the \\eta entry; 'x' matches with underline false only when the glossary has x; 'Moe' does not match the abbreviation"}
+      - {id: "5.2b", check: "definitionAt picks the entry defined on page 3 when reading page 5 and the page 7 one when reading page 8"}
+      - {id: "5.2c", check: "hovering a defined term shows its definition and page link; with hoverPreviews off or a selection active nothing shows; a citation in the same span wins"}
+      - {id: A7, check: "the reader hovers defined terms with the definition valid at the current page, lists the glossary in its tab, adds terms from a selection, and builds the glossary on first open"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core --spec 5.2 --plan glossary -- packages/core/__tests__/reader/glossaryLookup.test.ts packages/core/__tests__/reader/dom/hoverPreview.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "5.3"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "The Glossary sidebar tab (list in order of first appearance, edit, add, hide, Regenerate, Refine with AI) and 'Add to glossary' in the selection bubble with a prefilled definition."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["5.2"]
+    edit:
+      - {path: packages/core/src/reader/dom/sidebar.ts, lines: "28-80", why: "TAB_META and panels: glossary entry"}
+      - {path: packages/core/src/reader/dom/readerUi.ts, lines: "86-103", why: "construct GlossaryTab; pass the store to SelectionBubble"}
+      - {path: packages/core/src/reader/dom/selectionBubble.ts, lines: "28-150", why: "'Add to glossary' PillButton after add/cite, hidden in build previews"}
+    create:
+      - packages/core/src/reader/dom/glossaryTab.ts
+      - packages/core/src/reader/dom/glossaryTab.css
+    read:
+      - {path: packages/core/src/reader/dom/notesTab.ts, lines: "1-120", why: "a SidebarPanel implementation"}
+      - {path: packages/core/src/reader/dom/equationPopover.ts, lines: "1-40", why: "editable popover pattern"}
+    decided:
+      - "Read `node scripts/docs/doc.mjs ui` first. Tab label 'Glossary'. Rows ordered by anchor page then file order; each row: term, symbol (MathJax), definition, page link, origin badge in words (Auto, AI, Yours), an Edit and a Hide action. Header actions: Add term, Regenerate, Refine with AI (shown only when aiAvailable; disabled with a busy label while refining). A read-only glossary shows its reason and no edit actions. Empty state: 'No terms yet' with Regenerate."
+      - "Add to glossary: opens the add form in the Glossary tab with term = the selection (trimmed, at most 200 chars), definition = the selection's sentence when the selection is short (<= 5 words), else empty and the selection becomes the definition with an empty term; page and quote from the selection; a 'Suggest definition' button posts glossarySummarize."
+      - "Strings English, no colour-only state; CSS only from --ls-* tokens; no style= attributes."
+      - "The implementer adds failing cases to sidebar.test.ts, selectionBubble.test.ts and a new glossaryTab.test.ts first."
+    acceptance:
+      - {id: "5.3a", check: "the sidebar shows a Glossary tab listing terms by page with origin badges; Edit, Hide and Add post glossaryEdit, glossaryHide and glossaryAdd"}
+      - {id: "5.3b", check: "Regenerate posts glossaryRegenerate; Refine with AI is absent without aiAvailable and posts glossaryRefine with it"}
+      - {id: "5.3c", check: "selecting 'learning rate' and choosing Add to glossary opens the form prefilled with the term, page and quote"}
+      - {id: A7, check: "the reader hovers defined terms with the definition valid at the current page, lists the glossary in its tab, adds terms from a selection, and builds the glossary on first open"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core --spec 5.3 --plan glossary -- packages/core/__tests__/reader/dom/sidebar.test.ts packages/core/__tests__/reader/dom/selectionBubble.test.ts packages/core/__tests__/reader/dom/glossaryTab.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core

@@ -1,0 +1,187 @@
+schema: session/v1
+id: "1"
+goal: "Core glossary model: a new packages/core/src/glossary/ module with the shared entry type (new fields), the tolerant parser and byte-stable serializer the Space file re-uses, deterministic auto ids and concept keys; the paper file (paper folder, PAPER_GLOSSARY_FILE) and project file (.labshelf/glossary.json, shared) stores; contracts spaces.md, library-format.md, collaboration.md, remote-library.md."
+depends_on: []
+owns:
+  - documents/plans/glossary/
+  - packages/core/src/glossary/
+  - packages/core/__tests__/glossary/
+  - packages/core/src/index.ts
+  - packages/core/src/spaces/space.ts
+  - packages/core/src/library/layout.ts
+  - packages/core/src/collab/sharedFiles.ts
+  - packages/core/src/library/conflicts/node/conflictScan.ts
+  - packages/core/src/library/conflicts/conflictCopy.ts
+  - packages/core/__tests__/library/
+  - packages/core/__tests__/collab/
+  - packages/core/__tests__/spaces/model/
+  - documents/contracts/spaces.md
+  - documents/contracts/library-format.md
+  - documents/contracts/collaboration.md
+  - documents/contracts/remote-library.md
+status: carried
+packages:
+  - id: "1.1"
+    plan: glossary
+    sha: 6625e04b2
+    goal: Move the glossary types, parser and serializer out of spaces/space.ts into packages/core/src/glossary/, extend the entry additively (kind, aliases, origin, confidence, anchor, source.termId, overridden, hidden, edited) and the file (generated), add deterministic auto ids and concept keys; Space keeps its exported names and its bytes.
+    level: contract
+    runner:
+      agent: implementer
+      model: opus
+    edit:
+      - path: packages/core/src/spaces/space.ts
+        lines: 202-365
+        why: GlossaryTerm/GlossarySource/Glossary, createEntryId (255), parseTerm/parseSource/parseGlossaryFile (315-353), serializeGlossaryFile/termJson (355-365) move to glossary/; space.ts re-exports the same names so every Space caller compiles unchanged
+      - path: packages/core/src/index.ts
+        lines: 1-80
+        why: export the glossary module from the core barrel
+      - path: documents/contracts/spaces.md
+        lines: 1-200
+        why: "glossary.json term fields: the new optional keys, their defaults (origin missing = user), version stays 1, unknown keys kept"
+    create:
+      - packages/core/src/glossary/index.ts
+      - packages/core/src/glossary/entry.ts
+      - packages/core/src/glossary/glossaryFile.ts
+      - packages/core/src/glossary/autoId.ts
+      - packages/core/src/glossary/inherit/index.ts
+      - packages/core/src/glossary/extract/index.ts
+      - packages/core/src/glossary/ai/index.ts
+    read:
+      - path: packages/core/src/spaces/spaceMutations.ts
+        lines: 238-272
+        why: TermInput/termFrom keep extra; must keep compiling against the moved types
+      - path: packages/core/src/spaces/parseSpaceFile.ts
+        lines: 255-290
+        why: top-level type table for glossary.json
+      - path: packages/core/src/collab/mirror/spaceProfile.ts
+        lines: 20-24
+        why: "GLOSSARY_JSON_SPEC merges by entry id, whole entry last-writer-wins: the new fields ride inside the entry"
+    seams:
+      - path: packages/core/src/glossary/entry.ts
+        signature: "export function normalizeTerm(text: string): string"
+      - path: packages/core/src/glossary/entry.ts
+        signature: "export function conceptKey(entry: { readonly term: string; readonly symbol?: string }): string"
+      - path: packages/core/src/glossary/glossaryFile.ts
+        signature: 'export function parseGlossaryFile(text: string | undefined): import("./entry.js").GlossaryReadResult'
+      - path: packages/core/src/glossary/glossaryFile.ts
+        signature: 'export function serializeGlossaryFile(glossary: import("./entry.js").Glossary): string'
+      - path: packages/core/src/glossary/autoId.ts
+        signature: 'export function autoEntryId(paperId: string, kind: import("./entry.js").GlossaryKind, key: string, page: number | undefined): string'
+    decided:
+      - "Red check: the A1 test that the Space module re-exports share the new parser fails on a real assertion against existing code, as expected for a move."
+      - "Entry fields exactly as research/design.md 'Entries': id, term (always a string), definition (always a string, may be empty), symbol? (LaTeX), kind? term|symbol|abbreviation (missing = term), aliases? string[], origin? auto|ai|user (missing = user), confidence? 0..1, anchor? {page?, quote?}, source? {paperId, page?, termId?, extra}, overridden? array of term|symbol|definition, hidden? true, edited? true. Types: GlossaryKind, GlossaryOrigin, GlossaryAnchor, GlossaryTerm, GlossarySource, Glossary, GlossaryReadResult live in entry.ts."
+      - "Glossary gains generated?: {heuristics: number, contentHash?: string, ai?: {provider: string, model: string, at: string}}; serialized after terms, before extra. Top-level known keys: version, terms, generated."
+      - "Parsing stays tolerant: a known field with a wrong type invalidates the term only for id/term/definition/symbol/source (as today); a wrong-typed new optional field (kind, origin, confidence, anchor, aliases, overridden, hidden, edited) is dropped into extra unchanged, so the term still reads and the bytes round-trip. version stays 1 (SPACE_FORMAT_VERSION); newer version = read-only as today."
+      - "Serialization: known keys in the order id, term, symbol, kind, definition, aliases, origin, confidence, anchor, source, overridden, hidden, edited, then extra; optional keys absent when unset; a Space glossary written by an older app reads and writes back byte for byte."
+      - "normalizeTerm: NFKC, lower case, collapse whitespace, strip surrounding punctuation and a trailing plural 's' only for words longer than 3 letters. conceptKey: normalizeTerm(term) when term has a letter, else 'sym:' + symbol with whitespace removed."
+      - "autoEntryId: 'auto-' + 12 lower hex chars of a synchronous 64-bit FNV-1a hash of paperId, kind, normalizeTerm(key), page ('' when undefined) joined by U+0000; identical on every device. User entries keep createEntryId (random)."
+      - spaces/space.ts keeps exporting GlossaryTerm, GlossarySource, Glossary, GlossaryReadResult, parseGlossaryFile, serializeGlossaryFile, createEntryId (re-exports); no Space caller changes.
+      - glossary/inherit/, glossary/extract/ and glossary/ai/ are created now as empty modules (an index.ts with a header comment and `export {};`) re-exported from glossary/index.ts, so sessions 2, 3 and 4 add files there in parallel without touching glossary/index.ts.
+    acceptance:
+      - id: 1.1a
+        check: parse then serialize of an existing Space glossary.json (no new fields, with unknown keys and an invalid term) gives the same bytes
+      - id: 1.1b
+        check: every new field round-trips; origin missing reads as user; a wrong-typed new field keeps the term and goes back out unchanged
+      - id: 1.1c
+        check: generated round-trips; a file with version 2 reads read-only
+      - id: 1.1d
+        check: autoEntryId is stable for the same inputs, differs per page and kind, ignores case and whitespace of the key, and matches /^auto-[0-9a-f]{12}$/
+      - id: 1.1e
+        check: conceptKey('Learning rates') equals conceptKey('learning rate'); a symbol-only entry keys by its symbol
+      - id: A1
+        check: paper, project and Space glossary files share one tolerant shape; older Space files are unchanged; auto ids are deterministic
+    tests:
+      hidden:
+        - documents/plans/glossary/tests/1.1/packages/core/__tests__/glossary/glossaryFile.test.ts
+        - documents/plans/glossary/tests/1.1/packages/core/__tests__/glossary/autoId.test.ts
+      command: node scripts/agents/run.mjs test core --spec 1.1 --plan glossary -- packages/core/__tests__/glossary/glossaryFile.test.ts packages/core/__tests__/glossary/autoId.test.ts packages/core/__tests__/spaces/model/glossaryFile.test.ts packages/core/__tests__/spaces/model/spaceFileKeeping.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "1.2"
+    plan: glossary
+    sha: 6625e04b2
+    goal: Stores for the paper glossary (glossary.json in the paper's folder, constant PAPER_GLOSSARY_FILE) and the project glossary (.labshelf/glossary.json, added to SHARED_TOOL_FILES), serial read-modify-write, unreadable = empty read-only; paper-folder conflict copies keep mine / keep the other; contracts documented.
+    level: contract
+    runner:
+      agent: implementer
+      model: opus
+    depends_on:
+      - "1.1"
+    edit:
+      - path: packages/core/src/library/conflicts/conflictCopy.ts
+        lines: 1-200
+        why: "deriveConflictResolutions: a paper folder glossary.json copy offers keep mine / keep the other only (tester finding)"
+      - path: packages/core/src/library/layout.ts
+        lines: 11-103
+        why: PAPER_GLOSSARY_FILE = 'glossary.json' beside PAPER_NOTES_FILE, a PaperFiles entry and a locator like createPaperNotesLocator; GLOSSARY_FILE stays the Space file
+      - path: packages/core/src/collab/sharedFiles.ts
+        lines: 14-47
+        why: add .labshelf/glossary.json to SHARED_TOOL_FILES; update the INVARIANT comment and docstring
+      - path: packages/core/src/library/conflicts/node/conflictScan.ts
+        lines: 175-260
+        why: a conflict copy of a paper folder's glossary.json is offered keep mine / keep the other (not keep both), as the Space file
+      - path: documents/contracts/library-format.md
+        lines: 1-400
+        why: "Layout: paper glossary.json; Project folder .labshelf: glossary.json (shared); Conflict copies: paper glossary keep mine / keep other"
+      - path: documents/contracts/collaboration.md
+        lines: 1-300
+        why: "shared files list and a glossary table: entries merge per id, whole entry last-writer-wins, hidden shared per entry"
+      - path: documents/contracts/remote-library.md
+        lines: 1-300
+        why: paper and project glossaries are not mirrored
+    create:
+      - packages/core/src/glossary/paperGlossaryStore.ts
+      - packages/core/src/glossary/projectGlossaryStore.ts
+    read:
+      - path: packages/core/src/spaces/spaceStore.ts
+        lines: 60-268
+        why: readGlossaryFile read-warn-readOnly pattern and changeGlossary
+      - path: packages/core/src/spaces/spaceMutations.ts
+        lines: 304-318
+        why: "updateGlossary: serial read-modify-write refused while read-only"
+      - path: packages/core/src/writing/outputLinks/outputsFile.ts
+        lines: 1-25
+        why: model for a .labshelf JSON file
+      - path: packages/core/src/reader/sidecar/sidecarStore.ts
+        lines: 1-100
+        why: KeyedQueue per paper id
+    seams:
+      - path: packages/core/src/glossary/paperGlossaryStore.ts
+        signature: "export interface GlossaryFileDeps { readText(path: string): Promise<string | undefined>; writeText(path: string, text: string): Promise<void> }"
+      - path: packages/core/src/glossary/paperGlossaryStore.ts
+        signature: 'export interface GlossaryStore<K> { read(key: K): Promise<import("./entry.js").GlossaryReadResult>; update(key: K, change: (glossary: import("./entry.js").Glossary) => import("./entry.js").Glossary): Promise<import("./entry.js").Glossary> }'
+      - path: packages/core/src/glossary/paperGlossaryStore.ts
+        signature: "export function createPaperGlossaryStore(deps: GlossaryFileDeps & { pathOf(paperId: string): Promise<string | undefined> }): GlossaryStore<string>"
+      - path: packages/core/src/glossary/projectGlossaryStore.ts
+        signature: 'export function createProjectGlossaryStore(deps: import("./paperGlossaryStore.js").GlossaryFileDeps): import("./paperGlossaryStore.js").GlossaryStore<string>'
+    decided:
+      - "Red check: 1.2a (file name constant), 1.2e (SHARED_TOOL_FILES, share paths, conflict choices) fail on real assertions against existing code, as expected for changes to existing modules."
+      - "Paper store key = paper id; pathOf resolves the paper folder's glossary.json (undefined when the paper has no folder: read gives an empty glossary, update rejects). Project store key = project root; path = <root>/.labshelf/glossary.json."
+      - Missing file = empty glossary, writable. Unreadable (bad JSON, not an object, newer version) = empty read-only with readOnlyReason; update rejects and never writes. Updates per key run serially (a queue keyed by path); the change sees the latest file.
+      - update writes nothing when the serialized bytes are unchanged.
+      - "Conflict copies of a paper folder glossary.json: keep mine / keep the other, like SPACE_FILES; no merge."
+      - remote-library.md says paper and project glossaries are not mirrored (out of scope).
+    acceptance:
+      - id: 1.2a
+        check: "paper store: missing file reads empty and writable; update writes {version:1, terms} at the path pathOf gives; a paper without a folder rejects update"
+      - id: 1.2b
+        check: an unreadable or newer-version file reads read-only and update rejects without writing
+      - id: 1.2c
+        check: two concurrent updates on one key both apply, in order; an update that changes nothing writes nothing
+      - id: 1.2d
+        check: project store reads and writes <root>/.labshelf/glossary.json
+      - id: 1.2e
+        check: SHARED_TOOL_FILES contains .labshelf/glossary.json; a paper folder glossary.json conflict copy is offered keep mine / keep the other
+      - id: A2
+        check: the project glossary is shared with coauthors; paper glossary conflict copies resolve keep mine / keep other; the four contracts document the files
+    tests:
+      hidden:
+        - documents/plans/glossary/tests/1.2/packages/core/__tests__/glossary/paperGlossaryStore.test.ts
+        - documents/plans/glossary/tests/1.2/packages/core/__tests__/glossary/projectGlossaryStore.test.ts
+      command: node scripts/agents/run.mjs test core --spec 1.2 --plan glossary -- packages/core/__tests__/glossary/paperGlossaryStore.test.ts packages/core/__tests__/glossary/projectGlossaryStore.test.ts packages/core/__tests__/library/layout.test.ts packages/core/__tests__/library/conflicts/node/conflictScan.test.ts packages/core/__tests__/collab
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+carried:
+  - "1.1: no report"
+  - "1.2: no report"

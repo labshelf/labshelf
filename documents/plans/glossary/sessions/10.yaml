@@ -1,0 +1,26 @@
+schema: session/v1
+id: "10"
+goal: "Docs: product.md glossary paragraphs for Library, Projects and Spaces, and ui.md for the reader tab, hover, panel and AI offer."
+depends_on: ["9"]
+owns:
+  - documents/plans/glossary/
+  - documents/product.md
+  - documents/ui.md
+status: pending
+packages:
+  - id: "10.1"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "product.md and ui.md describe the paper, project and Space glossaries, the reader hover and tab, the project panel and symbol table, and the AI setting and offer, in the docs' present-tense style."
+    level: task
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: documents/product.md, lines: "1-400", why: "Library, Projects and Spaces sections: one glossary paragraph each"}
+      - {path: documents/ui.md, lines: "1-400", why: "reader Glossary tab and hover scent, project Glossary panel, Space suggestions, AI offer wording"}
+    decided:
+      - "Read each doc with `node scripts/docs/doc.mjs product` / `ui` and add to the existing sections; no history words; terminal not mentioned (non-goal)."
+      - "Verify by hand in VS Code and the browser (A11) after the docs; record the result in the session report."
+    acceptance:
+      - {id: "10.1a", check: "product.md has a glossary paragraph in Library, Projects and Spaces; ui.md describes the reader tab, hover, project panel, Space suggestions and AI offer"}
+      - {id: A11, check: "by hand in VS Code and the browser: add an arXiv paper, see its glossary in the reader tab and hovers, refine with AI with a key, adopt a suggestion in a project and a Space, insert a symbol table in a LaTeX project"}
+    tests: {none: "documentation only"}

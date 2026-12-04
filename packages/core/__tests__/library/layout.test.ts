@@ -74,6 +74,7 @@ describe("paperFiles", () => {
       metadata: "/lib/papers/p1/metadata.yaml",
       bib: "/lib/papers/p1/bib.bib",
       notes: "/lib/papers/p1/notes.qmd",
+      glossary: "/lib/papers/p1/glossary.json",
     });
   });
 

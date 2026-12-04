@@ -1,0 +1,122 @@
+schema: session/v1
+id: "3"
+goal: "Core extraction with local heuristics: per-page PDF text (Schwartz-Hearst abbreviations, definition patterns, Notation sections), glossary facts from the arXiv source (paperSource, SOURCE_FACTS_VERSION bumped), and a generator that merges while keeping edited/user/ai/hidden entries and skips unchanged content."
+depends_on: ["1"]
+owns:
+  - documents/plans/glossary/
+  - packages/core/src/glossary/extract/
+  - packages/core/__tests__/glossary/extract/
+  - packages/core/src/paperSource/
+  - packages/core/__tests__/paperSource/
+status: pending
+packages:
+  - id: "3.1"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "extractFromPages finds glossary candidates in per-page flat PDF text: abbreviations (Schwartz-Hearst), definition patterns (English, Portuguese where cheap) and Notation / Nomenclature / List of symbols sections, each with page, quote and confidence."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/core/src/glossary/extract/index.ts, lines: "1-5", why: "export the candidate type and extractFromPages"}
+    create:
+      - packages/core/src/glossary/extract/candidate.ts
+      - packages/core/src/glossary/extract/pdfHeuristics.ts
+    read:
+      - {path: packages/core/src/import/pdf/textExtraction.ts, lines: "47-80", why: "PageText {page, text}: items joined by spaces, whitespace collapsed, no positions"}
+      - {path: packages/core/src/ai/chunk.ts, lines: "4-40", why: "detectSections: heading detection to reuse for Notation sections"}
+    seams:
+      - {path: packages/core/src/glossary/extract/candidate.ts, signature: "export interface GlossaryCandidate { readonly kind: import(\"../entry.js\").GlossaryKind; readonly term: string; readonly symbol?: string; readonly definition: string; readonly aliases?: readonly string[]; readonly page?: number; readonly quote: string; readonly confidence: number }"}
+      - {path: packages/core/src/glossary/extract/pdfHeuristics.ts, signature: "export function extractFromPages(pages: readonly { readonly page: number; readonly text: string }[]): import(\"./candidate.js\").GlossaryCandidate[]"}
+    decided:
+      - "Real page text from extractPageTexts is flat (no newlines). Besides newline-separated lines, the Notation rule also splits a flat section into entries at each '<symbol> <separator>' start (dash, colon, or a symbol token followed by a capitalised description), so real PDFs yield candidates too (orchestrator note after the tester report)."
+      - "Abbreviations: Schwartz-Hearst on 'long form (SF)' and 'SF (long form)': short form 2-10 chars, starts alphanumeric, has a letter; the long form is the shortest suffix of the preceding min(|SF|+5, 2|SF|) words whose letters match SF right to left with the first SF letter starting a word. kind abbreviation, term = SF, definition = long form, aliases = [long form], confidence 0.9."
+      - "Definition patterns, English: 'X is defined as Y', 'we call/denote/refer to Y as X', 'let X be/denote Y', 'where X is/denotes Y', 'X, i.e. Y'; Portuguese: 'X é definido como Y', 'seja X Y', 'onde X é/denota Y'. X is a single token symbol (Greek letter, Latin letter, short token like x_i) -> kind symbol with symbol = X (Greek letters written as their LaTeX command, e.g. '\\eta'), term = Y's head noun phrase; else X up to 5 words -> kind term. definition = the clause up to the sentence end, trimmed, at most 300 chars. confidence 0.6-0.8 by pattern."
+      - "Notation sections: a heading line matching Notation, Nomenclature, List of symbols, List of abbreviations, Notação, Lista de símbolos; lines 'symbol — description', 'symbol: description' or 'symbol description' until the next heading or 60 lines; confidence 0.85."
+      - "quote = the matched sentence (at most 300 chars); page = the page it was found on. Candidates are returned in order of first appearance; duplicates (same kind, normalized term, page) keep the highest confidence."
+      - "Pure, no I/O, deterministic; under 50 ms for a 30-page paper."
+    acceptance:
+      - {id: "3.1a", check: "'... a Mixture of Experts (MoE) layer ...' yields an abbreviation MoE with definition 'Mixture of Experts', alias, page and quote; '(see Fig. 3)' and '(2019)' yield nothing"}
+      - {id: "3.1b", check: "'Let η denote the learning rate.' yields a symbol candidate with symbol '\\eta' and term 'learning rate'; 'where d is the hidden dimension' yields symbol d"}
+      - {id: "3.1c", check: "a 'Notation' section with three 'symbol — description' lines yields three candidates on that page; the lines after the next heading are ignored"}
+      - {id: "3.1d", check: "'Seja x o vetor de entrada' yields a symbol x; output order is order of first appearance; same input gives the same output"}
+      - {id: A4, check: "local heuristics extract abbreviations, definitions, notation-section symbols and source facts from fixtures with page and quote"}
+    tests:
+      hidden:
+        - documents/plans/glossary/tests/3.1/packages/core/__tests__/glossary/extract/pdfHeuristics.test.ts
+      command: node scripts/agents/run.mjs test core --spec 3.1 --plan glossary -- packages/core/__tests__/glossary/extract/pdfHeuristics.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "3.2"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "paperSource parsing gains glossary facts (macros, \\nomenclature, \\newacronym, \\newglossaryentry, \\DeclareMathOperator, 'where $x$ is' and 'let $x$ be' sentences, defining formulae), SOURCE_FACTS_VERSION goes to 2, and sourceCandidates turns them into glossary candidates."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    depends_on: ["3.1"]
+    edit:
+      - {path: packages/core/src/paperSource/load.ts, lines: "12-110", why: "SOURCE_FACTS_VERSION 1 -> 2 (re-parses cached e-prints, no download)"}
+      - {path: packages/core/src/paperSource/types.ts, lines: "50-75", why: "PaperSourceFacts gains glossary?: SourceGlossaryFacts"}
+      - {path: packages/core/src/paperSource/parse.ts, lines: "1-200", why: "parsePaperSource fills glossary facts from the flat source"}
+      - {path: packages/core/src/glossary/extract/index.ts, lines: "1-5", why: "export sourceCandidates"}
+    create:
+      - packages/core/src/paperSource/glossaryFacts.ts
+      - packages/core/src/glossary/extract/sourceHeuristics.ts
+    read:
+      - {path: packages/core/src/latex/source.ts, lines: "42-95", why: "scanLatexSource(text).macros: MacroFact {command, name, argCount, defaultArg, body, range}; removeComments"}
+      - {path: packages/core/src/paperSource/plainText.ts, lines: "40-60", why: "latexToPlain/plainWords to turn definitions to plain text"}
+    seams:
+      - {path: packages/core/src/paperSource/glossaryFacts.ts, signature: "export interface SourceGlossaryFacts { readonly macros: readonly { readonly name: string; readonly body: string; readonly operator: boolean }[]; readonly entries: readonly { readonly kind: \"nomenclature\" | \"acronym\" | \"glossaryentry\" | \"where\" | \"let\" | \"formula\"; readonly symbol?: string; readonly term?: string; readonly definition: string; readonly section?: string }[] }"}
+      - {path: packages/core/src/paperSource/glossaryFacts.ts, signature: "export function collectGlossaryFacts(flatSource: string): SourceGlossaryFacts"}
+      - {path: packages/core/src/glossary/extract/sourceHeuristics.ts, signature: "export function sourceCandidates(facts: import(\"../../paperSource/glossaryFacts.js\").SourceGlossaryFacts, pages: readonly { readonly page: number; readonly text: string }[]): import(\"./candidate.js\").GlossaryCandidate[]"}
+    decided:
+      - "collectGlossaryFacts works on the flattened source with comments removed: \\nomenclature{sym}{desc}; \\newacronym{key}{short}{long}; \\newglossaryentry{key}{name=..., description=..., symbol=...}; \\DeclareMathOperator (operator true) and \\newcommand macros through scanLatexSource; '$x$ is/denotes ...' after 'where' and 'let $x$ be/denote ...' sentences; defining formulae: a display or inline math whose left side of '=' or ':=' is a single symbol (possibly with sub/superscript) followed in the same sentence by prose. Definitions are plain text through latexToPlain, at most 300 chars."
+      - "sourceCandidates maps facts to candidates (nomenclature 0.95, acronym/glossaryentry 0.95, where/let 0.8, formula 0.5) and sets page by finding the definition's first five plain words in the page texts (undefined when not found); macros alone produce no candidate unless an entry uses them (the macro body becomes the symbol's expansion, kept in aliases)."
+      - "A facts cache written with version 1 is re-parsed (existing load.ts behaviour on version mismatch); document the version in the paperSource code comment, no contract file names this number (check `node scripts/docs/doc.mjs contracts/library-format#layout`; if it does, update it)."
+    acceptance:
+      - {id: "3.2a", check: "\\nomenclature{$\\eta$}{learning rate} and \\newacronym{moe}{MoE}{Mixture of Experts} become facts and then candidates with confidence 0.95"}
+      - {id: "3.2b", check: "'where $d$ is the hidden size' and 'let $x$ be the input' become where/let facts with symbol and plain definition; commented-out lines are ignored"}
+      - {id: "3.2c", check: "SOURCE_FACTS_VERSION is 2 and parsePaperSource output carries glossary facts; existing parse tests pass"}
+      - {id: "3.2d", check: "sourceCandidates sets page from the page texts when the definition's words appear, else leaves it undefined"}
+      - {id: A4, check: "local heuristics extract abbreviations, definitions, notation-section symbols and source facts from fixtures with page and quote"}
+    tests:
+      hidden:
+        - documents/plans/glossary/tests/3.2/packages/core/__tests__/paperSource/glossaryFacts.test.ts
+        - documents/plans/glossary/tests/3.2/packages/core/__tests__/glossary/extract/sourceHeuristics.test.ts
+      command: node scripts/agents/run.mjs test core --spec 3.2 --plan glossary -- packages/core/__tests__/paperSource packages/core/__tests__/glossary/extract/sourceHeuristics.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "3.3"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "mergeGenerated turns candidates into auto entries and merges them into a paper glossary keeping edited, user and ai entries and hidden stubs; createGlossaryGenerator reads PDF text and source facts, skips when the content hash is unchanged, and writes through the paper store."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["3.1", "3.2"]
+    edit:
+      - {path: packages/core/src/glossary/extract/index.ts, lines: "1-5", why: "export the generator"}
+    create:
+      - packages/core/src/glossary/extract/generate.ts
+    read:
+      - {path: packages/core/src/ai/ingestion.ts, lines: "44-215", why: "serial job queue that never rejects; sha256 content hash skip"}
+      - {path: packages/core/src/glossary/paperGlossaryStore.ts, lines: "1-120", why: "GlossaryStore.update (session 1)"}
+    seams:
+      - {path: packages/core/src/glossary/extract/generate.ts, signature: "export const GLOSSARY_HEURISTICS_VERSION: number"}
+      - {path: packages/core/src/glossary/extract/generate.ts, signature: "export function mergeGenerated(glossary: import(\"../entry.js\").Glossary, paperId: string, candidates: readonly import(\"./candidate.js\").GlossaryCandidate[], contentHash: string): import(\"../entry.js\").Glossary"}
+      - {path: packages/core/src/glossary/extract/generate.ts, signature: "export function createGlossaryGenerator(deps: { readonly store: import(\"../paperGlossaryStore.js\").GlossaryStore<string>; pdfText(paperId: string): Promise<{ readonly hash: string; readonly pages: readonly { readonly page: number; readonly text: string }[] } | null>; sourceFacts?(paperId: string): Promise<import(\"../../paperSource/glossaryFacts.js\").SourceGlossaryFacts | null> }): { generate(paperId: string, options?: { readonly force?: boolean }): Promise<\"written\" | \"unchanged\" | \"skipped\" | \"failed\"> }"}
+    decided:
+      - "Auto entry from a candidate: id = autoEntryId(paperId, kind, symbol ?? term, page), origin 'auto', confidence, anchor {page, quote}, kind, term, symbol?, definition, aliases?."
+      - "mergeGenerated: removes every entry with origin auto that is not edited and not hidden, then adds the new auto entries in order of first appearance, except those whose id equals an existing kept entry's id (edited auto or hidden stub). user and ai entries and invalidTerms are kept as they are, in place. generated = {heuristics: GLOSSARY_HEURISTICS_VERSION, contentHash, ai kept from before}."
+      - "Candidates from source and PDF with the same (kind, normalized term or symbol) merge into one: source wins for symbol and definition, PDF anchor page wins when the source one is undefined."
+      - "contentHash = pdfText hash + ':' + SOURCE_FACTS_VERSION + ':' + GLOSSARY_HEURISTICS_VERSION. generate: pdfText null -> 'skipped' (no file written); stored generated.contentHash equal and not force -> 'unchanged'; read-only file -> 'skipped'; errors are caught and logged -> 'failed' (never rejects). Jobs run one at a time."
+    acceptance:
+      - {id: "3.3a", check: "regeneration with new candidates replaces plain auto entries and keeps edited auto, user, ai entries and hidden stubs; a hidden auto entry does not come back"}
+      - {id: "3.3b", check: "running twice on the same content writes once and the second call returns unchanged; force regenerates"}
+      - {id: "3.3c", check: "two generators on the same input produce byte-identical files (deterministic ids and order)"}
+      - {id: "3.3d", check: "no PDF text gives skipped and no file; a throwing dependency gives failed and the promise resolves"}
+      - {id: A5, check: "regeneration keeps edited, user and ai entries and hidden stubs, and unchanged papers are skipped by content hash"}
+    tests:
+      hidden:
+        - documents/plans/glossary/tests/3.3/packages/core/__tests__/glossary/extract/generate.test.ts
+      command: node scripts/agents/run.mjs test core --spec 3.3 --plan glossary -- packages/core/__tests__/glossary/extract/generate.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core

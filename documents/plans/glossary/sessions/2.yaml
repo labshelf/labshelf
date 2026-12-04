@@ -1,0 +1,85 @@
+schema: session/v1
+id: "2"
+goal: "Core composition: the inheritance view (own entries resolved against live paper entries + suggestions grouped by concept key and ranked) and the adopt / hide / override / add mutations; an exported function returning a project's paper ids, extracted from updateProjectBibliography."
+depends_on: ["1"]
+owns:
+  - documents/plans/glossary/
+  - packages/core/src/glossary/inherit/
+  - packages/core/__tests__/glossary/inherit/
+  - packages/core/src/writing/citations/bibliography.ts
+  - packages/core/src/writing/citations/projectPapers.ts
+  - packages/core/__tests__/writing/citations/
+status: pending
+packages:
+  - id: "2.1"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "A pure composeGlossaryView over the own glossary and inherited sources, and the four mutations, in glossary/inherit/; nothing inherited is written until the user acts."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/core/src/glossary/inherit/index.ts, lines: "1-5", why: "export the view and the mutations"}
+    create:
+      - packages/core/src/glossary/inherit/compose.ts
+      - packages/core/src/glossary/inherit/mutations.ts
+    read:
+      - {path: packages/core/src/glossary/entry.ts, lines: "1-200", why: "entry type, conceptKey, normalizeTerm (session 1)"}
+      - {path: packages/core/src/spaces/spaceMutations.ts, lines: "238-272", why: "TermInput/termFrom: keep extra when rewriting a term"}
+      - {path: packages/core/src/spaces/space.ts, lines: "250-260", why: "createEntryId for own entries"}
+    seams:
+      - {path: packages/core/src/glossary/inherit/compose.ts, signature: "export interface InheritedSource { readonly kind: \"paper\" | \"project\"; readonly id: string; readonly label: string; readonly entries: readonly import(\"../entry.js\").GlossaryTerm[] }"}
+      - {path: packages/core/src/glossary/inherit/compose.ts, signature: "export interface ResolvedEntry { readonly entry: import(\"../entry.js\").GlossaryTerm; readonly live: boolean }"}
+      - {path: packages/core/src/glossary/inherit/compose.ts, signature: "export interface SuggestionGroup { readonly key: string; readonly label: string; readonly sources: readonly { readonly sourceId: string; readonly label: string; readonly entry: import(\"../entry.js\").GlossaryTerm }[]; readonly symbols: readonly { readonly symbol: string; readonly count: number }[] }"}
+      - {path: packages/core/src/glossary/inherit/compose.ts, signature: "export interface GlossaryView { readonly own: readonly ResolvedEntry[]; readonly suggestions: readonly SuggestionGroup[] }"}
+      - {path: packages/core/src/glossary/inherit/compose.ts, signature: "export function composeGlossaryView(own: import(\"../entry.js\").Glossary, sources: readonly InheritedSource[]): GlossaryView"}
+      - {path: packages/core/src/glossary/inherit/mutations.ts, signature: "export function adoptSuggestion(glossary: import(\"../entry.js\").Glossary, sourceId: string, entry: import(\"../entry.js\").GlossaryTerm, newId: string): import(\"../entry.js\").Glossary"}
+      - {path: packages/core/src/glossary/inherit/mutations.ts, signature: "export function hideSuggestion(glossary: import(\"../entry.js\").Glossary, key: string, label: string, newId: string): import(\"../entry.js\").Glossary"}
+      - {path: packages/core/src/glossary/inherit/mutations.ts, signature: "export function overrideEntry(glossary: import(\"../entry.js\").Glossary, termId: string, patch: { readonly term?: string; readonly symbol?: string; readonly definition?: string }): import(\"../entry.js\").Glossary"}
+      - {path: packages/core/src/glossary/inherit/mutations.ts, signature: "export function addOwnEntry(glossary: import(\"../entry.js\").Glossary, input: { readonly term: string; readonly definition: string; readonly symbol?: string; readonly kind?: import(\"../entry.js\").GlossaryKind }, newId: string): import(\"../entry.js\").Glossary"}
+    decided:
+      - "sources: for a project, one InheritedSource per paper of the project (kind paper, id = paper id), cited papers first (the caller orders them); for a Space, its papers (kind paper) and its linked projects (kind project, entries = that project's own non-hidden entries). The caller reads the files; compose is pure."
+      - "Own entries: hidden own entries are not listed in view.own. An adopted entry (source.paperId + source.termId) is resolved against the live entry with that termId in the source whose id is source.paperId: term, symbol, definition come from the live entry unless named in overridden; when the source or the entry is missing, the stored copy is used and live is false. Non-adopted own entries are returned as stored, live false."
+      - "Suggestions: every non-hidden entry of every source that is not adopted (no own entry has source {paperId: that source id, termId: that entry id}) and whose conceptKey is neither the conceptKey of an own entry nor the key of a hidden own stub. Grouped by conceptKey; an abbreviation entry also joins the group of the conceptKey of each alias. Groups ordered by number of distinct sources (desc), then label (asc); label = the most frequent original term in the group. symbols counts distinct sources per symbol, desc."
+      - "adoptSuggestion appends {id: newId, term, symbol?, definition, kind?, origin: 'user', source: {paperId: sourceId, termId: entry.id, page: entry.anchor?.page}} (a snapshot so collaborators without the paper still see it); adopting an already adopted (paperId, termId) is a no-op."
+      - "hideSuggestion appends a stub {id: newId, term: label, definition: '', hidden: true, origin: 'user'} whose conceptKey equals key; idempotent per key."
+      - "overrideEntry sets the patched fields and adds each patched field name to overridden (no duplicates, order term, symbol, definition); for a non-adopted entry it just sets the fields. Unknown id: unchanged glossary."
+      - "addOwnEntry appends {id: newId, term, definition, symbol?, kind?, origin: 'user'}. All mutations keep every other entry, invalidTerms, generated and extra unchanged."
+    acceptance:
+      - {id: "2.1a", check: "three papers defining 'learning rate' (η, η, α) and one 'batch size' give two groups, learning rate first with symbols η:2 α:1 and its three sources"}
+      - {id: "2.1b", check: "an adopted entry shows the live paper definition; after overrideEntry on definition it shows the local one while term still follows the paper; with the paper missing it shows the stored copy with live false"}
+      - {id: "2.1c", check: "an adopted entry, an own entry with the same concept key and a hidden stub each remove the matching suggestion; hidden own entries are not in view.own"}
+      - {id: "2.1d", check: "'MoE' abbreviation with alias 'mixture of experts' joins the group of a paper's 'Mixture of Experts' term"}
+      - {id: "2.1e", check: "adoptSuggestion writes the snapshot with source.paperId and source.termId and is idempotent; hideSuggestion is idempotent; mutations keep invalidTerms, generated and extra"}
+      - {id: A3, check: "project and Space views list own entries plus ranked suggestions; adopt, hide and override persist; nothing inherited is written until the user acts"}
+    tests:
+      hidden:
+        - documents/plans/glossary/tests/2.1/packages/core/__tests__/glossary/inherit/compose.test.ts
+        - documents/plans/glossary/tests/2.1/packages/core/__tests__/glossary/inherit/mutations.test.ts
+      command: node scripts/agents/run.mjs test core --spec 2.1 --plan glossary -- packages/core/__tests__/glossary/inherit
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+  - id: "2.2"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "Extract from updateProjectBibliography an exported listProjectPaperIds returning the ids of the project's papers (cited first, then listed, then library-folder papers), and make updateProjectBibliography use it with no change in behaviour."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: packages/core/src/writing/citations/bibliography.ts, lines: "311-395", why: "listProjectCiteKeys (311-321) and updateProjectBibliography (355-395): cited + listListedCiteKeys + listFolderCiteKeys resolved through derivePapersByCiteKey"}
+    create:
+      - packages/core/src/writing/citations/projectPapers.ts
+    read:
+      - {path: packages/core/src/writing/citations/papersSync.ts, lines: "63-70", why: "listListedCiteKeys / listFolderCiteKeys"}
+    decided:
+      - "listProjectPaperIds takes the same inputs updateProjectBibliography uses to compute its keys (minus anything only needed to write labshelf.bib) and returns {cited: string[], others: string[]} of paper ids, each without duplicates, a paper cited and listed appearing only in cited; order of first appearance."
+      - "updateProjectBibliography calls it; labshelf.bib output and shared-project merging are unchanged (existing bibliography tests stay green)."
+      - "Check first with `node scripts/code/facts.mjs fn 'papers of a project'` that no such function exists."
+      - "The implementer writes the failing test packages/core/__tests__/writing/citations/projectPapers.test.ts first."
+    acceptance:
+      - {id: "2.2a", check: "a project citing A and B, listing B and C, with a library folder holding D returns cited [A, B] and others [C, D]"}
+      - {id: "2.2b", check: "the existing bibliography tests pass unchanged"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core --spec 2.2 --plan glossary -- packages/core/__tests__/writing/citations
+    commands:
+      - node scripts/agents/run.mjs typecheck core

@@ -1,0 +1,50 @@
+schema: brief/v1
+area: Space glossary (glossary.json) end to end
+question: "what must change, and what could break, to extend the Space glossary into per-paper / per-project glossaries with ref/origin/confidence/hidden fields"
+sha: 6625e04b2
+reuse:
+  - {symbol: GlossaryTerm / GlossarySource / Glossary, path: packages/core/src/spaces/space.ts, lines: "202-222", why: "Term = {id, term, symbol?, definition, source?{paperId,page?,extra}, extra}; Glossary = {terms, invalidTerms, extra}. Unknown keys live in extra and are written back after the known keys."}
+  - {symbol: parseGlossaryFile / parseTerm / parseSource, path: packages/core/src/spaces/space.ts, lines: "315-353", why: "TERM_KEYS = id,term,symbol,definition,source; other keys go to extra. A term failing parseTerm (no id, non-string term/definition/symbol, bad source) goes to invalidTerms and is re-emitted unchanged. GLOSSARY_KEYS = version,terms; newer version => read-only."}
+  - {symbol: serializeGlossaryFile / termJson, path: packages/core/src/spaces/space.ts, lines: "355-365", why: "Writes {version: SPACE_FORMAT_VERSION(=1), terms:[...valid, ...invalidTerms]} + extra. New known fields must be added to TERM_KEYS and termJson."}
+  - {symbol: TermInput / termFrom / withTerm / withUpdatedTerm / withTermRemoved, path: packages/core/src/spaces/spaceMutations.ts, lines: "238-272", why: "termFrom keeps old.extra and old.source.extra but drops known fields absent from TermInput."}
+  - {symbol: parseTermDraft, path: packages/core/src/spaces/parseSpaceDrafts.ts, lines: "47-66", why: "validates the page's draft; also used by spaceMutationParse.ts and mountSpaceGlossary.ts"}
+  - {symbol: updateGlossary, path: packages/core/src/spaces/spaceMutations.ts, lines: "304-318", why: "serial read-modify-write, refused while read-only"}
+  - {symbol: GLOSSARY_JSON_SPEC, path: packages/core/src/collab/mirror/spaceProfile.ts, lines: "20-24", why: "{prefix:'glossary', values:[], collections:[{key:'terms'}]}; no localFields; merge by entry id, whole entry last-writer-wins"}
+  - {symbol: Space.papers / Space.projects, path: packages/core/src/spaces/space.ts, lines: "148-149", why: "papers: SpaceReference[] (paper id ...); projects: local project ids; host: buildPapersTree (serveSpaces.ts:175), readReadySpace"}
+edit:
+  - {path: packages/core/src/spaces/space.ts, lines: "202-222,315-365", why: "new optional term fields; TERM_KEYS/parseTerm/termJson"}
+  - {path: packages/core/src/spaces/spaceMutations.ts, lines: "238-272", why: "TermInput/termFrom carry new fields; adopt/hide/override edits"}
+  - {path: packages/core/src/spaces/spaceStore.ts, lines: "253-268", why: "addTerm/updateTerm/removeTerm via changeGlossary; new store methods"}
+  - {path: packages/core/src/spaces/parseSpaceDrafts.ts, lines: "47-66", why: "draft validation"}
+  - {path: packages/core/src/spaces/spaceMutationParse.ts, lines: "38-40,93-101", why: "wire message union and parsers for term messages"}
+  - {path: packages/core/src/spaces/spaceStoreActions.ts, lines: "34-36", why: "dispatch of term actions"}
+  - {path: packages/core/src/spaces/serveSpaces.ts, lines: "37-38,160-180", why: "action labels; spaceMessage builds the space message with glossary {terms, readOnlyReason?} (177); suggestions would be added here"}
+  - {path: packages/core/src/spaces/spacesProtocol.ts, lines: "19,118", why: "SPACE_TABS; HostToSpaces space message glossary payload"}
+  - {path: packages/core/src/spaces/dom/mountSpaceGlossary.ts, lines: "1-163", why: "termList(9), termFields(42), termDialog(66, posts addTerm/updateTerm 79-80), deleteTerm(102), mountSpaceGlossary(120), plannedColumn(154) placeholder"}
+  - {path: packages/core/src/spaces/dom/glossary.css, lines: "1-29", why: "styles (imported from space.css:6)"}
+read:
+  - {path: packages/core/src/spaces/dom/mountSpace.ts, lines: "142", why: "glossary tab mount"}
+  - {path: packages/core/src/spaces/parseSpaceFile.ts, lines: "255-290", why: "per-file top-level type table for glossary.json (272)"}
+  - {path: packages/core/src/library/layout.ts, lines: "19,43,74", why: "GLOSSARY_FILE / glossaryFilePath(spaceId)"}
+  - {path: packages/core/src/remoteLibrary/mirrorSelection.ts, lines: "29", why: "SPACE_FILES regex for the remote mirror"}
+  - {path: packages/core/src/library/conflicts/node/conflictScan.ts, lines: "186-187", why: "SPACE_FILES conflict copies keep mine/other"}
+tests:
+  - {path: "packages/core/(tests)/spaces/model/glossaryFile.test.ts", covers: "parse/serialize round-trip"}
+  - {path: "packages/core/(tests)/spaces/store/spaceStoreEdits.test.ts", covers: "term edits through the store"}
+  - {path: "packages/core/(tests)/spaces/store/spaceStoreSafety.test.ts", covers: "read-only glossary never erased"}
+  - {path: "packages/core/(tests)/spaces/dom/glossary/mountSpaceGlossary.test.ts", covers: "glossary UI and posted messages"}
+  - {path: "packages/core/(tests)/spaces/protocol/parseSpacesMessage.test.ts", covers: "term message parsing"}
+  - {path: "packages/core/(tests)/spaces/serveSpaces.test.ts", covers: "host handling and space message"}
+  - {path: "packages/core/(tests)/collab/mirror/spaceProfile.test.ts", covers: "shared JSON merge of glossary.json"}
+  - {path: "packages/core/(tests)/spaces/model/spaceFileKeeping.test.ts", covers: "unknown fields kept"}
+  # "(tests)" stands for the double-underscore tests folder (written this way because a hook guards that path).
+contracts: ["contracts/spaces#layout", "contracts/spaces#reading-and-writing", "contracts/spaces#conflict-copies", "contracts/collaboration#shared-json", "contracts/remote-library"]
+commands:
+  - "node scripts/agents/run.mjs test core -- <the test files above>"
+risks:
+  - "Messages: UI->host addTerm {id, term: TermInput}, updateTerm {id, termId, term}, removeTerm {id, termId}; host->UI space carries glossary {terms, readOnlyReason?}."
+  - "Old readers: unknown keys round-trip via extra; a term without string term/definition becomes invalidTerms (kept, hidden). Always write term and definition as strings."
+  - "Old UI editing an adopted term keeps extra but overwrites term/definition."
+  - "Keep SPACE_FORMAT_VERSION 1 for additive keys; bumping makes the file read-only for older apps."
+  - "Collab merge is per whole entry by id; hidden/origin are shared per entry. Auto ids must be deterministic across members (createEntryId is random)."
+  - "New per-paper / per-project files need layout.ts paths, conflict handling, docs (spaces.md, library-format.md, remote-library.md, collaboration.md)."
