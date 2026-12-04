@@ -309,6 +309,7 @@ function createHost(context: vscode.ExtensionContext, controller: Controller, pr
   context.subscriptions.push(editors, presence, shares);
   context.subscriptions.push(provideChatBackend(shares, logger, userName), provideShareFacts(shares, userName));
   // `relay` is what the Cloudflare lifecycle reads; under the dev override only sharing sees the local relay's stand-in account.
+  // Every sharing consumer (collaboration, share links, deck links and QR codes) reads it through `ports.relay`.
   const { collab: sharingRelay, lifecycle: relay } = withDevRelayAccount(openRelayAccounts(context.secrets, logger), process.env);
   // Built once over the ports; the resumed connections, the sharing host and the rotation all use it.
   const ports: ShareFlowPorts = createCollabPorts({

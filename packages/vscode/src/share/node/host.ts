@@ -5,7 +5,6 @@ import {
   createShareHost,
   type ILogger,
   type RelayAccount,
-  type RelayAccountStore,
   type Invitations,
   type ShareFlowPorts,
   type ShareHost,
@@ -24,9 +23,12 @@ import type { LibraryRootController } from "../../activation/index.js";
 import type { ActiveServices } from "../../command/index.js";
 import { CONNECT_RELAY_COMMAND, createNodeDeckFileIo } from "../../relay/node/index.js";
 
+/** The relay share links run over: the sharing view, which the dev relay override replaces with the local relay. */
+type SharingRelay = ShareFlowPorts["relay"];
+
 interface ShareLinkHost {
   libraryRoot: () => string | undefined;
-  relay: RelayAccountStore;
+  relay: SharingRelay;
 }
 
 /** The share list of the open library; undefined when no library is open. */
@@ -58,7 +60,7 @@ function openServices(controller: SharingController): ActiveServices {
 }
 
 // INVARIANT: every member reads the open library at call time, so the host follows a library switch.
-function vscodeFolderLinks(controller: SharingController, relay: RelayAccountStore): FolderShareLinkDeps {
+function vscodeFolderLinks(controller: SharingController, relay: SharingRelay): FolderShareLinkDeps {
   const services = () => openServices(controller);
   const host: ShareLinkHost = { libraryRoot: () => controller.currentRoot()?.fsPath, relay };
   return {
@@ -129,7 +131,6 @@ export interface ShareCollab {
   ports: ShareFlowPorts;
   /** This window's invitations by email, built once over `ports`; the card publishing and the rotation use the same object. */
   invitations: Invitations;
-  relay: RelayAccountStore;
 }
 
 export function createVscodeShareHost(controller: SharingController, collab: ShareCollab, logger: ILogger): ShareHost {
@@ -142,7 +143,8 @@ export function createVscodeShareHost(controller: SharingController, collab: Sha
       open: async (entry) => { await vscode.commands.executeCommand(OPEN_PROJECT_COMMAND, entry); },
     },
     invitations: collab.invitations,
-    links: vscodeFolderLinks(controller, collab.relay),
+    // INVARIANT: links read the relay of the ports, the one collaboration reads, so one override (withDevRelayAccount) covers both.
+    links: vscodeFolderLinks(controller, collab.ports.relay),
     clipboard: { write: (text) => Promise.resolve(vscode.env.clipboard.writeText(text)) },
     openLink: async (url) => { await vscode.env.openExternal(vscode.Uri.parse(url)); },
   });

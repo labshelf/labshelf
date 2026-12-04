@@ -24,4 +24,14 @@ describe("showToast", () => {
     jest.advanceTimersByTime(15000);
     expect(toasts()).toHaveLength(0);
   });
+
+  it("an action button runs its action and dismisses the toast", () => {
+    const run = jest.fn();
+    showToast("Share this deck first.", "info", { label: "Share now", run });
+    const button = [...document.querySelectorAll<HTMLButtonElement>(".ls-toast button")].find((b) => b.textContent === "Share now");
+    expect(button).toBeDefined();
+    button!.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(toasts()).toHaveLength(0);
+  });
 });

@@ -1,9 +1,13 @@
 /** The VS Code sharing host speaks library paths to the dialogs and disk paths to the core folder-link operations. */
 import * as path from 'node:path';
-import type { ILogger, ShareHost } from '@labshelf/core';
+import type { ILogger, RelayAccountStore, ShareHost } from '@labshelf/core';
 import * as vscode from 'vscode';
-import { serveShareOn, withLibraryPaths } from '../../../src/share/node/host';
+import { createVscodeShareHost, serveShareOn, withLibraryPaths, type ShareCollab } from '../../../src/share/node/host';
+import { DEV_RELAY_SECRET_ENV, DEV_RELAY_URL_ENV, withDevRelayAccount } from '../../../src/relay/node/devRelay';
 import { createLibraryPaths } from '../../../src/libraryUi/paths';
+
+const exportDeckSpy = jest.fn();
+jest.mock('@labshelf/core', () => ({ ...jest.requireActual('@labshelf/core'), exportDeckFromFiles: (...args: unknown[]) => exportDeckSpy(...args) }));
 
 const root = '/lib/papers';
 
@@ -97,5 +101,21 @@ describe('invitations over the VS Code sharing host', () => {
     expect(webview.postMessage).toHaveBeenCalledWith({ channel: 'sharing', type: 'result', id: 2, ok: true, value: true });
     change!([invitation]);
     expect(webview.postMessage).toHaveBeenCalledWith({ channel: 'sharing', type: 'invitations', invitations: [invitation] });
+  });
+});
+
+describe('share links under the dev relay override', () => {
+  it('share a deck over the local relay the collaboration uses, not the Cloudflare lifecycle view', async () => {
+    const none = { get: async () => undefined, status: async () => undefined } as unknown as RelayAccountStore;
+    // Wired as registerCollab wires them: the ports carry the sharing view, the host's `relay` the lifecycle view.
+    const views = withDevRelayAccount(none, { [DEV_RELAY_URL_ENV]: 'http://127.0.0.1:8787', [DEV_RELAY_SECRET_ENV]: 'dev-secret' });
+    const collab = { ports: { relay: views.collab }, invitations: {}, relay: views.lifecycle } as unknown as ShareCollab;
+    const controller = { currentRoot: () => vscode.Uri.file('/lib'), currentServices: () => undefined, require: jest.fn() };
+    const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) } as unknown as ILogger;
+    exportDeckSpy.mockRejectedValue(new Error('read the deck'));
+    const sharing = createVscodeShareHost(controller as never, collab, logger);
+    // Past the relay check, the host reads the deck; without the override it stops at "Connect Cloudflare first".
+    await expect(sharing.shareDeck('/lib/projects/p/talk/deck.html', jest.fn())).rejects.toThrow('read the deck');
+    expect(exportDeckSpy).toHaveBeenCalled();
   });
 });
