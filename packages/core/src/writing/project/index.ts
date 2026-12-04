@@ -1,5 +1,5 @@
 /** Exports the runtime-neutral project model: labshelf.yaml, reading a project folder, main and root detection, root build folders, project ids, the registry, the project values and the version snapshots. */
-export { buildRootOf, detectFormat, detectEntryFile, findBuildRoots, findEntryCandidates, deriveBuildRootFolder } from "./buildRoot.js";
+export { buildRootOf, detectFormat, detectEntryFile, findBuildRoots, findEntryCandidates, deriveBuildRootFolder, deriveRootFormat } from "./buildRoot.js";
 export {
   DEFAULT_BIBLIOGRAPHY, LATEX_ENGINES, PROJECT_FILE, PROJECT_FORMATS,
   parseProjectFile, withProjectId, serializeProjectFile, updateProjectFile, deriveProjectIdSlug,

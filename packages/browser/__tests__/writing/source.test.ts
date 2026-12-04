@@ -131,6 +131,26 @@ describe("insertSnippet", () => {
   });
 });
 
+describe("insertSnippet of a block where a block cannot go", () => {
+  it("puts Insert Image after a Typst table still in its snippet, not in its empty cell (qa_cons2 G7)", async () => {
+    const { editor, doc } = await mount("Intro.\n", "main.typ");
+    editor.insertSnippet(createTableSnippet("typst", { columns: 2, rows: 1 }));
+    const table = doc().slice(0, doc().indexOf("<tab:label>") + "<tab:label>".length);
+    editor.insertSnippet(createImageSnippet("typst", "images/a.png"));
+    expect(doc().startsWith(`${table}\n#figure(\n  image("images/a.png"`)).toBe(true);
+    await editor.dispose();
+  });
+
+  it("puts a LaTeX table after the code listing that holds the cursor (qa_ins I10)", async () => {
+    const text = "\\begin{document}\n\\begin{lstlisting}\nx = 1\n\\end{lstlisting}\n\\end{document}";
+    const { editor, select, doc } = await mount(text);
+    select([text.indexOf("x = 1") + 5, text.indexOf("x = 1") + 5]);
+    editor.insertSnippet(createTableSnippet("latex", { columns: 1, rows: 1 }));
+    expect(doc().startsWith("\\begin{document}\n\\begin{lstlisting}\nx = 1\n\\end{lstlisting}")).toBe(true);
+    await editor.dispose();
+  });
+});
+
 describe("deriveCodeMirrorTemplate", () => {
   it("unescapes a backslash and a dollar sign", () => {
     expect(deriveCodeMirrorTemplate("a\\\\b")).toBe("a\\b");
@@ -153,7 +173,7 @@ describe("deriveCodeMirrorTemplate", () => {
 
   it("converts a LaTeX image figure", () => {
     const converted = deriveCodeMirrorTemplate(createImageSnippet("latex", "images/a.png"));
-    expect(converted).toContain("\\begin{figure}[h]");
+    expect(converted).toContain("\\begin{figure}[htbp]");
     expect(converted).toContain("\\includegraphics[width=0.8\\linewidth]{images/a.png}");
     expect(converted).toContain("\\caption{${1:Caption}}");
     expect(converted.endsWith("${0}")).toBe(true);

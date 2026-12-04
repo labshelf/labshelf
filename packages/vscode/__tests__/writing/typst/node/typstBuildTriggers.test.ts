@@ -123,6 +123,15 @@ describe("registerTypstBuild saves", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("builds a saved .typ root of a LaTeX project with Typst, and leaves a .typ file whose root is the LaTeX main to the LaTeX build", async () => {
+    rootOf.mockImplementation(async (_reads: unknown, _folder: string, main: string, file: string) => (file.endsWith("draft.typ") ? "draft.typ" : main));
+    setup(false);
+    save("/p/tex/draft.typ");
+    save("/p/tex/part.typ");
+    await jest.advanceTimersByTimeAsync(300);
+    expect(run.mock.calls.map(([request]) => request.main)).toEqual(["draft.typ"]);
+  });
+
   it("drops a pending build when the extension is disposed", async () => {
     setup(false);
     save("/p/typ/main.typ");

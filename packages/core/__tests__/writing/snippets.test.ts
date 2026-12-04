@@ -1,6 +1,6 @@
 /** Verifies selection wrapping, table sizes and table snippets, and image placement in LaTeX and Typst sources. */
 import { posixPathOps } from "../../src/path/index";
-import { deriveSelectionWrap, parseTableSize, createTableSnippet, createFilledTableSnippet, parseDelimitedTable, findFreeImageName, deriveImageBaseFolder } from "../../src/writing/snippets";
+import { deriveSelectionWrap, parseTableSize, createTableSnippet, createFilledTableSnippet, parseDelimitedTable, findFreeImageName, deriveImageBaseFolder, createImageSnippet, slugLabel } from "../../src/writing/snippets";
 import { expandSnippet } from "./snippetExpansion";
 
 describe("deriveSelectionWrap", () => {
@@ -136,5 +136,20 @@ describe("parseDelimitedTable", () => {
     expect(parseDelimitedTable('a,"b, c"\n"say ""hi""",2\n\n')).toEqual([["a", "b, c"], ['say "hi"', "2"]]);
     expect(parseDelimitedTable("x;y\r\n1;2")).toEqual([["x", "y"], ["1", "2"]]);
     expect(parseDelimitedTable("x\ty\n1\t2")).toEqual([["x", "y"], ["1", "2"]]);
+  });
+});
+
+describe("createImageSnippet labels", () => {
+  it("labels each image from its file name and lets LaTeX place it anywhere", () => {
+    const phase = expandSnippet(createImageSnippet("latex", "images/phase plot.png"));
+    expect(phase).toContain("\\begin{figure}[htbp]");
+    expect(phase).toContain("\\label{fig:phase-plot}");
+    expect(expandSnippet(createImageSnippet("latex", "figs/\u00e9nergie_\u00fc.pdf"))).toContain("\\label{fig:energie-u}");
+    expect(expandSnippet(createImageSnippet("typst", "images/sine.svg"))).toContain("<fig:sine>");
+  });
+
+  it("slugs free text into a label key", () => {
+    expect(slugLabel("  Phase plot (v2) ")).toBe("phase-plot-v2");
+    expect(slugLabel("___")).toBe("");
   });
 });

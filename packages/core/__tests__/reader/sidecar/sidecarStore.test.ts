@@ -76,8 +76,13 @@ describe('PaperSidecarStore', () => {
     const first = store(port);
     const mark = await first.addHighlight('p', 1, 'Selected text', 'yellow', { x: 0.1, y: 0.2, width: 0.4, height: 0.03 }, 'underline');
     const reopened = store(port);
-    await reopened.updateAnnotation('p', mark.id, 'Edited text');
+    await reopened.updateAnnotation('p', mark.id, { content: 'Edited text' });
     expect(await reopened.getAnnotations('p')).toEqual([expect.objectContaining({ style: 'underline', content: 'Edited text' })]);
+  });
+
+  it("stores a highlight's text as prose, with the PDF's line-end hyphenation joined", async () => {
+    const mark = await store(memoryPort()).addHighlight('p', 1, 'phase-controlled mag-\nnetic excitation', 'green');
+    expect(mark.content).toBe('phase-controlled magnetic excitation');
   });
 
   it('returns empty data when the sidecar is absent or corrupt', async () => {
@@ -113,12 +118,25 @@ describe('PaperSidecarStore', () => {
     expect(port.writes).toBe(0);
   });
 
+  // QA 0.0.4 G54 H2: a highlight's colour changes in place, keeping its text, box and style.
+  it('recolours a highlight in place and refuses an invalid colour or empty text without a write', async () => {
+    const port = memoryPort();
+    const s = store(port);
+    const box = { x: 0.1, y: 0.2, width: 0.4, height: 0.03 };
+    const a = await s.addHighlight('p', 1, 'Shelves bend.', 'yellow', box, 'underline');
+    expect(await s.updateAnnotation('p', a.id, { color: 'blue' })).toEqual(expect.objectContaining({ color: 'blue', content: 'Shelves bend.', position: box, style: 'underline' }));
+    const before = port.writes;
+    await expect(s.updateAnnotation('p', a.id, { color: 'purple' as never })).rejects.toThrow('Invalid annotation color');
+    await expect(s.updateAnnotation('p', a.id, { content: '  ' })).rejects.toThrow('cannot be empty');
+    expect(port.writes).toBe(before);
+  });
+
   it('updates and deletes annotations; unknown ids fail or no-op without a write', async () => {
     const port = memoryPort();
     const s = store(port);
     const a = await s.addHighlight('p', 1, 'old', 'yellow');
-    expect((await s.updateAnnotation('p', a.id, 'new')).content).toBe('new');
-    await expect(s.updateAnnotation('p', 'missing', 'x')).rejects.toThrow('not found');
+    expect((await s.updateAnnotation('p', a.id, { content: 'new' })).content).toBe('new');
+    await expect(s.updateAnnotation('p', 'missing', { content: 'x' })).rejects.toThrow('not found');
     const before = port.writes;
     expect(await s.deleteAnnotation('p', 'missing')).toBe(false);
     expect(port.writes).toBe(before);
@@ -346,7 +364,7 @@ describe("createPreviewStore", () => {
 
   it.each([
     ["addHighlight", (s: ReturnType<typeof createPreviewStore>) => s.addHighlight("preview:p", 1, "text", "yellow")],
-    ["updateAnnotation", (s: ReturnType<typeof createPreviewStore>) => s.updateAnnotation("preview:p", "a", "text")],
+    ["updateAnnotation", (s: ReturnType<typeof createPreviewStore>) => s.updateAnnotation("preview:p", "a", { content: "text" })],
     ["deleteAnnotation", (s: ReturnType<typeof createPreviewStore>) => s.deleteAnnotation("preview:p", "a")],
   ])("rejects %s and stores nothing", async (_name, write) => {
     const store = createPreviewStore();

@@ -9,7 +9,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { Annotation, ItemFile, PaperRecord } from "../../../src/index.js";
 import { findCiteKeyOccurrences } from "../../../src/writing/citations/citeKeys.js";
-import { createScopedCitation, resolveCitationScope, type CitationScopeRecord } from "../../../src/writing/citations/citationScopes.js";
+import { createScopedCitation, deriveScopedCitationSpec, resolveCitationScope, type CitationScopeRecord } from "../../../src/writing/citations/citationScopes.js";
 import { pickLibraryCitation, type CitePick, type CitePickMemory } from "../../../src/writing/dom/sourceEditor/citePickDialog.js";
 import { createLibraryCitation, insertScopedCitation, type LibraryCitationDeps } from "../../../src/writing/dom/sourceEditor/libraryCitation.js";
 import { mountPaperPages } from "../../../src/writing/dom/sourceEditor/paperPages.js";
@@ -124,7 +124,7 @@ describe("pickLibraryCitation", () => {
     pages!.onNoteClick("n2");
     button("Insert").click();
     await expect(result).resolves.toEqual({
-      paper, scope: { kind: "note", noteId: "n2", page: 4 }, quoted: false, text: "\\cite[p.~4]{vaswani2017}",
+      paper, scope: { kind: "note", noteId: "n2", page: 4 }, quoted: false, spec: { key: "vaswani2017", page: 4 }, text: "\\cite[p.~4]{vaswani2017}",
     } satisfies CitePick);
     expect(memory.paperId).toBe("p1");
   });
@@ -159,7 +159,7 @@ describe("insertScopedCitation", () => {
     const view = editor("As shown in OLD the model works.", 12, 15);
     const scope = { kind: "highlight", annotationId: "h1", page: 4 } as const;
     const text = createScopedCitation("latex", "vaswani2017", scope, true, lookups);
-    const record = insertScopedCitation(view, "latex", { paper, scope, quoted: true, text }, FIELDS);
+    const record = insertScopedCitation(view, "latex", { paper, scope, quoted: true, spec: deriveScopedCitationSpec("vaswani2017", scope, true, lookups), text }, FIELDS);
     const doc = view.state.doc.toString();
     expect(doc).toBe(`As shown in ${text} the model works.`);
     expect(view.state.selection.main.head).toBe(12 + text.length);
@@ -169,11 +169,31 @@ describe("insertScopedCitation", () => {
     expect(resolveCitationScope([record], FIELDS.file, doc, occurrence)?.id).toBe("r1");
   });
 
+  it("separates a quotation from the citation the cursor stands right after", () => {
+    const view = editor("as in \\cite{a}", 14);
+    const scope = { kind: "highlight", annotationId: "h1", page: 4 } as const;
+    const text = createScopedCitation("latex", "vaswani2017", scope, true, lookups);
+    const record = insertScopedCitation(view, "latex", { paper, scope, quoted: true, spec: deriveScopedCitationSpec("vaswani2017", scope, true, lookups), text }, FIELDS);
+    expect(view.state.doc.toString()).toBe(`as in \\cite{a} ${text}`);
+    expect(record.anchor.quote).toBe("\\cite[p.~4]{vaswani2017}");
+  });
+
+  it("writes the document's cite command after a ~ and merges a page into the adjacent citation of the same key", () => {
+    const glued = editor("light sails.~\\citep{other}. More", 27);
+    const page = { kind: "page", page: 1 } as const;
+    insertScopedCitation(glued, "latex", { paper, scope: page, quoted: false, spec: deriveScopedCitationSpec("vaswani2017", page, false, lookups), text: "" }, FIELDS);
+    expect(glued.state.doc.toString()).toBe("light sails.~\\citep{other}.~\\citep[p.~1]{vaswani2017} More");
+    const view = editor("as shown~\\citep[p.~6]{vaswani2017}", 34);
+    const record = insertScopedCitation(view, "latex", { paper, scope: page, quoted: false, spec: deriveScopedCitationSpec("vaswani2017", page, false, lookups), text: "" }, FIELDS);
+    expect(view.state.doc.toString()).toBe("as shown~\\citep[pp.~1, 6]{vaswani2017}");
+    expect(record.anchor.quote).toBe("\\citep[pp.~1, 6]{vaswani2017}");
+  });
+
   it("anchors a Typst citation with a page at the cursor", () => {
     const view = editor("See  here, and @vaswani2017 later.", 4);
     const scope = { kind: "page", page: 7 } as const;
     const text = createScopedCitation("typst", "vaswani2017", scope, false, lookups);
-    const record = insertScopedCitation(view, "typst", { paper, scope, quoted: false, text }, FIELDS);
+    const record = insertScopedCitation(view, "typst", { paper, scope, quoted: false, spec: deriveScopedCitationSpec("vaswani2017", scope, false, lookups), text }, FIELDS);
     const doc = view.state.doc.toString();
     expect(record.anchor.quote).toBe("@vaswani2017[p. 7]");
     const [inserted, later] = findCiteKeyOccurrences("typst", doc).filter((cited) => cited.key === "vaswani2017");

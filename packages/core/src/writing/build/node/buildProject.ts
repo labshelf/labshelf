@@ -4,7 +4,7 @@ import * as path from "node:path";
 import type { ILogger, LibraryFileSystem } from "../../../ports/index.js";
 import { deriveTexProblemClass, type DeckPageMap, type LatexBuildResult, type LatexToolchain, type TexInstallKind } from "../../../latex/index.js";
 import { readDeckPageMap, runLatexBuild, type ManagedTexProvider } from "../../../latex/node/index.js";
-import { deriveBuildRootFolder, type LatexEngine, type ProjectEntry } from "../../project/index.js";
+import { deriveBuildRootFolder, deriveRootFormat, type LatexEngine, type ProjectEntry } from "../../project/index.js";
 import type { ProjectContentPort } from "../../projectService.js";
 import { removeFlatBuildFiles, updateProjectValues } from "../../project/node/index.js";
 import type { TypstBuildResult, TypstSession } from "../../../typst/index.js";
@@ -167,7 +167,7 @@ export async function buildProject(project: ReadyProject, deps: ProjectBuildDeps
   const root = options.root ?? project.main;
   if (!root) { return { status: "no-main" }; }
   const started = Date.now();
-  const result = project.settings.format === "typst"
+  const result = deriveRootFormat(project.settings.format, root) === "typst"
     ? await buildTypst(project, root, deps, options)
     : await buildLatex(project, root, deps, options);
   const level = result.status === "failed" || result.status === "toolchain-missing" ? "WARN" : "INFO";

@@ -6,3 +6,4 @@ export * from "./cellOutput.js";
 export * from "./plotSpec.js";
 export { normaliseTex, type NormalisedTex, type TexRewrite } from "./normaliseTex.js";
 export { deriveResultSource } from "./deriveResultSource.js";
+export { deriveNotePreview, formatMarkdownPlain, formatMarkdownLatex, type NotePreview } from "./notePreview.js";

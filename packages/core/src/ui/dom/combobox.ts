@@ -42,6 +42,8 @@ interface ComboboxState {
   open: boolean;
   active: number;
   picking: boolean;
+  /** A picker: every suggestion is listed, and Enter picks the first row the typed text leaves when none is highlighted. */
+  listAll: boolean;
   onPick: ((suggestion: ComboboxSuggestion) => void) | undefined;
 }
 
@@ -110,6 +112,8 @@ function handleKeydown(st: ComboboxState, e: KeyboardEvent): void {
     st.active = e.key === "ArrowDown" ? Math.min(st.visible.length - 1, st.active + 1) : Math.max(0, st.active - 1);
     syncList(st);
   } else if (e.key === "Enter") {
+    const typedPick = st.listAll && st.open && st.active < 0 && st.input.value.trim() !== "" && st.visible.length > 0;
+    if (typedPick) st.active = 0;
     if (!st.open || st.active < 0 || !st.visible[st.active]) return;
     // Picking is the whole action: neither the form nor an outer Enter handler (a dialog's submit) sees it.
     e.preventDefault();
@@ -139,7 +143,7 @@ export function mountCombobox(opts: ComboboxOptions): Combobox {
   const list = renderElement("div", { class: "ls-combobox-list", id: `${id}-list`, role: "listbox", "aria-label": opts.label });
   list.hidden = true;
   const root = renderElement("div", { class: "ls-combobox" }, input, list);
-  const st: ComboboxState = { id, input, list, suggestions: opts.suggestions, visible: [], open: false, active: -1, picking: false, onPick: opts.onPick };
+  const st: ComboboxState = { id, input, list, suggestions: opts.suggestions, visible: [], open: false, active: -1, picking: false, listAll: opts.listAll === true, onPick: opts.onPick };
 
   const onInput = (): void => {
     if (st.picking) return;
@@ -147,11 +151,12 @@ export function mountCombobox(opts: ComboboxOptions): Combobox {
     st.active = -1;
     renderList(st);
   };
-  // A picker lists every suggestion on focus, whatever the input holds.
+  // A picker lists every suggestion on focus when the input holds a picked value (or nothing); a typed filter is kept.
   const onFocus = (): void => {
     st.open = true;
     st.active = -1;
-    st.visible = [...st.suggestions];
+    const typed = input.value.trim() !== "" && !st.suggestions.some((s) => s.value === input.value);
+    st.visible = typed ? matchSuggestions(st.suggestions, input.value) : [...st.suggestions];
     st.list.replaceChildren(...st.visible.map((s, i) => renderOption(st, s, i)));
     syncList(st);
   };

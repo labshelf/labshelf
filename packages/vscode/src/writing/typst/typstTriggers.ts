@@ -1,5 +1,5 @@
 // Starts Typst compiles from the editor: live into an open preview while the user types, and a build after every save of a project's files; records the Typst version a build used.
-import { buildRootOf } from "@labshelf/core";
+import { buildRootOf, deriveRootFormat, extensionOf } from "@labshelf/core";
 import { TYPST_VERSION } from "@labshelf/core/typst";
 import * as vscode from "vscode";
 
@@ -25,10 +25,11 @@ export interface TypstTriggerDeps {
   request(projectFolder: string, root: string, trigger: "live" | "save"): unknown;
 }
 
+/** The project a change of the file compiles with Typst: any file of a Typst project, and a `.typ` file of a project of either format. */
 function typstProjectOf(projects: WritingProjects, file: vscode.Uri): ReadyProject | undefined {
   if (file.scheme !== "file") { return undefined; }
   const project = findOwningProject(projects, file.fsPath);
-  return project?.settings.format === "typst" ? project : undefined;
+  return project && (project.settings.format === "typst" || extensionOf(file.fsPath) === ".typ") ? project : undefined;
 }
 
 export function registerTypstTriggers(deps: TypstTriggerDeps): void {
@@ -40,6 +41,8 @@ export function registerTypstTriggers(deps: TypstTriggerDeps): void {
     const folder = project.folder;
     const root = await buildRootOf(deps.projects, folder, project.main ?? "", file.fsPath);
     if (disposed) { return; } // the root resolves asynchronously, possibly after dispose
+    // A .typ file of a LaTeX project that no Typst root includes falls back to the LaTeX main, which the LaTeX save build covers.
+    if (deriveRootFormat(project.settings.format, root) !== "typst") { return; }
     const key = `${folder}\0${root}`;
     clearTimeout(timers.get(key));
     timers.set(key, setTimeout(() => {

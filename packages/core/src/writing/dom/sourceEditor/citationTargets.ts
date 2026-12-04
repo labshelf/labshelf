@@ -22,6 +22,8 @@ import {
   type PaperRecord,
   type ProjectFormat,
 } from "../../../index.js";
+import { randomHex } from "../../../encoding/bytes.js";
+import { recordCitationScope, type CitationScope, type CitationScopeRecord } from "../../citations/citationScopes.js";
 
 export interface CiteTargetDeps {
   format: ProjectFormat;
@@ -30,6 +32,10 @@ export interface CiteTargetDeps {
   highlightsOf?: ((paperId: string) => Promise<Annotation[]>) | undefined;
   /** The paper's notes; without them a citation offers no note. */
   notes?: Pick<PaperNotesStore, "read"> | undefined;
+  /** Appends a picked target's scope to the project's .labshelf/citations.json; without it the citation keeps no scope. */
+  saveScope?: ((record: CitationScopeRecord) => Promise<void>) | undefined;
+  /** The project-relative path of the source, which the scope record names. */
+  file?: string | undefined;
 }
 
 /** What a paper has to point at; each side that cannot be read is empty. */
@@ -85,8 +91,28 @@ function targetOption(deps: CiteTargetDeps, context: CitedKeyContext, lineFrom: 
         selection: EditorSelection.cursor(from + (slot === -1 ? insert.length : slot)),
         annotations: pickedCompletion.of(completion), userEvent: "input.complete", scrollIntoView: true,
       });
+      saveTargetScope(deps, view, context, target, from + insert.length);
     },
   };
+}
+
+/** A highlight or note the citation now points at, as a scope; a typed page or the whole paper needs none. */
+function targetScope(target: CiteTarget): CitationScope | undefined {
+  if (target.kind === "highlight") return { kind: "highlight", annotationId: target.annotationId, page: target.page };
+  if (target.kind === "note") return target.page === undefined ? { kind: "note", noteId: target.noteId } : { kind: "note", noteId: target.noteId, page: target.page };
+  return undefined;
+}
+
+/** Records what the rewritten citation (ending at `end`) cites, so its hover shows the note or passage first; a failed save leaves a citation without a scope. */
+function saveTargetScope(deps: CiteTargetDeps, view: EditorView, context: CitedKeyContext, target: CiteTarget, end: number): void {
+  const scope = targetScope(target);
+  if (!scope || !deps.saveScope || deps.file === undefined) return;
+  // The command alone ends the inserted text; the quotation or note text goes before it.
+  const command = rewriteCitation(deps.format, context, target.kind === "note" ? { ...target, withText: false } : { ...target, quote: false } as CiteTarget) ?? "";
+  const record = recordCitationScope(view.state.doc.toString(), { start: end - command.length, end }, {
+    id: randomHex(8), file: deps.file, key: context.key, scope, createdAt: new Date().toISOString(),
+  });
+  void deps.saveScope(record).catch(() => undefined);
 }
 
 /** Items for the citation whose single key ends at the cursor, when the key is a library paper; shown on explicit completion. */
@@ -155,7 +181,7 @@ function pageArgumentText(format: ProjectFormat, target: CiteTarget): { suppleme
     case "highlight": return { supplement: derivePageSupplement(format, target.page), before: target.quote ? deriveQuotationBefore(format, target.text) : "" };
     case "note": {
       const supplement = deriveNotePageSupplement(format, target);
-      return supplement === undefined ? undefined : { supplement, before: target.withText ? deriveNoteProseBefore(format, target.text) : "" };
+      return supplement === undefined ? undefined : { supplement, before: target.withText ? deriveNoteProseBefore(format, target.prose) : "" };
     }
     default: return undefined;
   }

@@ -13,6 +13,12 @@ const EXTENSION: Record<ProjectFormat, string> = { latex: ".tex", typst: ".typ" 
 export function sourceExtensionOf(format: ProjectFormat): string {
   return EXTENSION[format];
 }
+/** The compiler a root needs: a `.typ` file is Typst and a `.tex` file LaTeX whatever the project's format; any other file follows the project. */
+export function deriveRootFormat(projectFormat: ProjectFormat, root: string): ProjectFormat {
+  const extension = extensionOf(root);
+  return extension === EXTENSION.typst ? "typst" : extension === EXTENSION.latex ? "latex" : projectFormat;
+}
+
 const CONVENTIONAL_MAIN: Record<ProjectFormat, string> = { latex: "main.tex", typst: "main.typ" };
 
 // A commented-out `% \documentclass` does not count: the line must start with the command.

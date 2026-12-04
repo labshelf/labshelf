@@ -51,3 +51,27 @@ describe('buildParsedRecord cite key', () => {
     expect(record.citeKey).toBe('mustonen2009fitness');
   });
 });
+
+describe('buildParsedRecord fallback from page 1', () => {
+  function fallback(frontMatter: string, fileStem: string, ...sources: Array<{ name: string; trust: number; metadata: ResolvedMetadata }>) {
+    return createParsedPaperRecord({
+      sources, fileStem, frontMatter, textIsReadable: true, identifiers: [], identifierConfirmed: false, resolvedOnline: false, origin: undefined, usedOcr: false,
+    });
+  }
+
+  it('takes the year printed on page 1 over the PDF timestamp, and keeps the hyphen of the title', () => {
+    const record = fallback('Análise não-linear de pêndulos acoplados\nJoão Ávila, Inês Conceição\nRevista Brasileira de Ensino de Física, 2024', 'Análise não-linear (2024) final v3',
+      { name: 'info', trust: SOURCE_TRUST.info, metadata: { year: 2026 } },
+      { name: 'layout', trust: SOURCE_TRUST.layout, metadata: { title: 'Análise não-linear de pêndulos acoplados' } });
+    expect(record.year).toBe(2024);
+    expect(record.title).toBe('Análise não-linear de pêndulos acoplados');
+  });
+
+  it('takes a year from the file name before the PDF timestamp', () => {
+    expect(fallback('', 'Some paper (2019)', { name: 'info', trust: SOURCE_TRUST.info, metadata: { year: 2026 } }).year).toBe(2019);
+  });
+
+  it('reads the year of a journal line such as "412 (2019)"', () => {
+    expect(fallback('Journal of Sound and Vibration 412 (2019) 1-20', 'scan').year).toBe(2019);
+  });
+});

@@ -1,4 +1,5 @@
 // The private parts of the source editor's mount: the selection popup, citations, language, spelling, document and host extensions, the saver and the registry.
+import type { CiteTargetDeps } from "./citationTargets.js";
 import { autocompletion } from "@codemirror/autocomplete";
 import { editDrawingAtCursor } from "./drawingBlocks.js";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
@@ -74,8 +75,9 @@ function listPopupButtonGroups(kind: SourceLanguage): PopupButtonGroup[] {
 }
 
 /** What completes a citation's target and fills its hover; each is absent when the host has no backing for it. */
-function citationSupport({ highlightsOf, notes, openPaper, openNotes, scopesOf, pdfOf }: SourceEditorDeps): Pick<SourceEditorDeps, "highlightsOf" | "notes" | "openPaper" | "openNotes" | "scopesOf" | "pdfOf"> {
-  return { ...(highlightsOf && { highlightsOf }), ...(notes && { notes }), ...(openPaper && { openPaper }), ...(openNotes && { openNotes }), ...(scopesOf && { scopesOf }), ...(pdfOf && { pdfOf }) };
+function citationSupport({ highlightsOf, notes, openPaper, openNotes, scopesOf, pdfOf, libraryCitation }: SourceEditorDeps): Pick<SourceEditorDeps, "highlightsOf" | "notes" | "openPaper" | "openNotes" | "scopesOf" | "pdfOf"> & { saveScope?: CiteTargetDeps["saveScope"] } {
+  const saveScope = libraryCitation?.saveScope;
+  return { ...(highlightsOf && { highlightsOf }), ...(notes && { notes }), ...(openPaper && { openPaper }), ...(openNotes && { openNotes }), ...(scopesOf && { scopesOf }), ...(pdfOf && { pdfOf }), ...(saveScope && { saveScope }) };
 }
 
 /** LaTeX, or Typst with the language service; proofing joins it through `proofing`, which the toolbar turns on and off. */

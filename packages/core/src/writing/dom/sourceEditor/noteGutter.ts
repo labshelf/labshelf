@@ -3,6 +3,7 @@ import { StateEffect, StateField, type Extension, type Text } from "@codemirror/
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { citeSiteNotes, derivePapersByCiteKey, findCitationSites, type CiteSiteNotes, type ILogger, type ItemFile, type ItemSegment, type PaperRecord } from "../../../index.js";
 import { QMD_VOCABULARY } from "../../../qmd/dom/index.js";
+import { deriveNotePreview } from "../../../qmd/item/notePreview.js";
 import { toggleLinePopover } from "../../../ui/dom/index.js";
 import type { SourceLanguage } from "./formatting.js";
 
@@ -158,9 +159,9 @@ const REFRESH_MODULE = "editor.mount";
 const NOTE_PREVIEW_ITEMS = 3;
 const NOTE_PREVIEW_CHARS = 120;
 
-/** The first non-empty line of a note, cut to one short line. */
+/** The note's title as plain text, cut to one short line. */
 function firstNoteLine(body: string): string {
-  const line = body.split(/\r\n|\n|\r/).map((part) => part.trim()).find((part) => part !== "") ?? "";
+  const line = deriveNotePreview(body).title;
   return line.length <= NOTE_PREVIEW_CHARS ? line : `${line.slice(0, NOTE_PREVIEW_CHARS).trimEnd()}…`;
 }
 

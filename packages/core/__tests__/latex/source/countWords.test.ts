@@ -46,6 +46,11 @@ describe("countWords", () => {
     expect(countWords(doc("before \\begin{verbatim}lots of code here\\end{verbatim} after"))).toBe(2);
   });
 
+  it("does not count the coordinates and options of a tikzpicture", () => {
+    const plot = "\\begin{tikzpicture}\\begin{axis}[xlabel={t}]\n\\addplot[color=red] coordinates {(1,2) (3,4) (5,6)};\n\\end{axis}\\end{tikzpicture}";
+    expect(countWords(doc(`before ${plot} after`))).toBe(2);
+  });
+
   it("returns zero for an empty body", () => {
     expect(countWords(doc("  % only a comment"))).toBe(0);
   });

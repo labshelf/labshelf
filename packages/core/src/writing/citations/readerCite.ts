@@ -10,7 +10,9 @@ import { DEFAULT_BIBLIOGRAPHY, type ProjectFormat, type ReadyProject } from "../
 import { sourceExtensionOf } from "../project/buildRoot.js";
 import { buildCodeInsert, deriveListingStyle, type CodeExcerpt } from "../codeLinks/index.js";
 import { placeBlockAt } from "../noteLinks/index.js";
-import { createReaderCitation, isInProjectBibliography } from "./citeFromReader.js";
+import { deriveBlockOffset } from "../selectionPopup/index.js";
+import { deriveReaderCitationSpec, isInProjectBibliography } from "./citeFromReader.js";
+import { deriveCiteCommand, placeCitation } from "./citationWriter.js";
 
 /** What the popup asks the host; projects are named by their settings id and files by their project-relative '/' path. */
 export type CiteRequest =
@@ -152,31 +154,38 @@ async function insertText(io: ReaderCiteIo, subject: ManuscriptInsert, request: 
     const what = subject.kind === "citation" ? "the citation" : "the code";
     return { kind: "error", message: `${request.path} changed; click again where ${what} goes`, stale: true };
   }
-  const at = toRawOffset(raw, request.offset);
+  let at = toRawOffset(raw, request.offset);
   if (subject.kind === "code") {
     const text = raw.replace(/\r\n/g, "\n");
+    // A click in a listing, a comment, math or the preamble puts the listing just after what holds it, and says so.
+    const place = deriveBlockOffset(project.settings.format === "typst" ? "typst" : "latex", text, request.offset);
+    const offset = place.offset;
+    at = toRawOffset(raw, offset);
+    const moved = place.moved === undefined ? undefined : `The click was in ${place.moved}, so the listing went just after it.`;
     const { listing, needs } = await buildListingFor(io, project, request.path, text, subject);
-    const block = placeBlockAt(text, Math.min(request.offset, text.length), listing);
+    const block = placeBlockAt(text, Math.min(offset, text.length), listing);
     const crlf = (value: string): string => (raw.includes("\r\n") ? value.replace(/\n/g, "\r\n") : value);
     await io.insert(project, request.path, at, crlf(block));
     // The listing goes in first, after the preamble, so the preamble's offset still holds.
     const edit = needs && packageEdit(text, [needs]);
     let hint: string | undefined = needs && LISTINGS_HINT;
-    if (edit && "at" in edit && edit.at <= request.offset) {
+    if (edit && "at" in edit && edit.at <= offset) {
       await io.insert(project, request.path, toRawOffset(raw, edit.at), crlf(edit.insert));
       hint = `Added \\usepackage{${needs!.name}} to the preamble for the listing.`;
     }
-    return { kind: "inserted", path: request.path, citation: listing, ...(hint === undefined ? {} : { hint }) };
+    const said = [moved, hint].filter((part) => part !== undefined).join(" ");
+    return { kind: "inserted", path: request.path, citation: listing, ...(said === "" ? {} : { hint: said }) };
   }
   const { paper } = subject;
-  const citation = createReaderCitation(
-    project.settings.format, paper.citeKey,
-    { page: request.page, quote: request.quote },
-    request.quoted && request.quote !== undefined && request.quote !== "",
-  );
-  await io.insert(project, request.path, at, citation);
+  const { format } = project.settings;
+  const spec = deriveReaderCitationSpec(paper.citeKey, { page: request.page, quote: request.quote }, request.quoted && request.quote !== undefined && request.quote !== "");
+  // The project's command is read from the file and its main file, where natbib or biblatex is loaded.
+  const main = project.main !== undefined && project.main !== request.path && (await io.listFiles(project)).includes(project.main) ? await io.read(project, project.main) : "";
+  // The host only inserts, so the citation is never merged into the one before it.
+  const placed = placeCitation(format, raw, { from: at, to: at }, spec, { command: deriveCiteCommand(format, [raw, main]), merge: false });
+  await io.insert(project, request.path, at, placed.insert);
   await io.refreshBibliography(project, request.path);
-  return { kind: "inserted", path: request.path, citation };
+  return { kind: "inserted", path: request.path, citation: placed.insert };
 }
 
 async function answer(io: ReaderCiteIo, subject: ManuscriptInsert, request: CiteRequest): Promise<CiteReply> {

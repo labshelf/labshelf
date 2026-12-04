@@ -1,6 +1,6 @@
 /** Contract of the equation extractor: ordered sources with fall-through, offers when none answers, and the arXiv source. */
 import { createArxivEquationSource } from "../../src/equations/arxivEquationSource.js";
-import { createEquationExtractor, type EquationOffers, type EquationSource } from "../../src/equations/extractor.js";
+import { createEquationExtractor, tidyEquationLatex, type EquationOffers, type EquationSource } from "../../src/equations/extractor.js";
 import type { EprintCache } from "../../src/equations/arxivSource.js";
 import type { EquationRequest } from "../../src/reader/hostPorts.js";
 import type { FetchLike, ILogger } from "../../src/ports/index.js";
@@ -52,6 +52,12 @@ const offers = (pix2tex: Awaited<ReturnType<EquationOffers["pix2tex"]>> = "none"
 const noProgress = (): void => undefined;
 
 describe("createEquationExtractor", () => {
+  it("drops the sentence punctuation and the source's indentation from the LaTeX it returns", async () => {
+    const arxiv = fakeSource("arxiv", { read: { latex: "\tJ\\ddot\\theta = T_{mag}(\\theta,i(t)),\n\t\\left[ a \\right]." } });
+    const port = createEquationExtractor({ sources: [arxiv], offers: offers(), logger: makeLogger() });
+    expect(await port.extract(request(), noProgress)).toMatchObject({ latex: "J\\ddot\\theta = T_{mag}(\\theta,i(t)),\n\\left[ a \\right]" });
+  });
+
   it("3.1a returns the LaTeX of the first source that has some, tagged with that source", async () => {
     const arxiv = fakeSource("arxiv", { read: { latex: "E = mc^2", number: "1", label: "eq:e" } });
     const pix = fakeSource("pix2tex", { read: { latex: "wrong" } });
@@ -288,5 +294,22 @@ describe("createArxivEquationSource", () => {
     const port = createEquationExtractor({ sources: [source], offers: offers("install", false), logger: makeLogger() });
     expect(await port.extract(request({ text: "E = mc2 (1)" }), noProgress)).toMatchObject({ kind: "latex", source: "arxiv", number: "1", label: "eq:energy" });
     expect(await port.extract(request({ text: "completely unrelated prose words (9)" }), noProgress)).toEqual({ kind: "unavailable", offers: { pix2tex: "install", aiKey: false } });
+  });
+});
+
+describe("tidyEquationLatex", () => {
+  it("drops a trailing comma, full stop or semicolon, also behind spacing or inside a closing environment", () => {
+    expect(tidyEquationLatex("a = b,")).toBe("a = b");
+    expect(tidyEquationLatex("a = b \\, .")).toBe("a = b");
+    expect(tidyEquationLatex("\\begin{aligned} a &= b,\\\\ c &= d. \\end{aligned}")).toBe("\\begin{aligned} a &= b,\\\\ c &= d \\end{aligned}");
+  });
+
+  it("keeps an escaped spacing command and the dot of \\right.", () => {
+    expect(tidyEquationLatex("a \\;")).toBe("a \\;");
+    expect(tidyEquationLatex("\\left\\{ x \\right.")).toBe("\\left\\{ x \\right.");
+  });
+
+  it("removes the indentation every line shares and turns leading tabs into two spaces", () => {
+    expect(tidyEquationLatex("\t\ta\n\t\t\tb")).toBe("a\n  b");
   });
 });

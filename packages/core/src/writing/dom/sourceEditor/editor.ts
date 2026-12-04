@@ -189,7 +189,7 @@ function createEditorHandle(m: MountedEditor): SourceEditor {
     refreshOutputLinks: () => { if (outputLinks) void outputLinks.refresh(view); },
     refreshNoteLinks: () => { if (noteLinks) void noteLinks.refresh(view); },
     citeFromLibrary: citeFromLibrary && (() => citeFromLibrary(view)),
-    scopedCiting: scopedCiting && { text: scopedCiting.text, cite: (paperId, scope, quoted) => scopedCiting.cite(view, paperId, scope, quoted) },
+    scopedCiting: scopedCiting && { text: (paperId, scope, quoted) => scopedCiting.text(view, paperId, scope, quoted), cite: (paperId, scope, quoted) => scopedCiting.cite(view, paperId, scope, quoted) },
     insertCodeExcerpt: codeLinks && ((excerpt) => codeLinks.insertExcerpt(view, excerpt)),
     flush: save.flush,
     dispose: () => closeEditor(view, deps, save.flush, closers),
@@ -263,7 +263,8 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   const stopComments = commentsSupport?.attach(view);
   const stopReview = review?.attach(view);
   const unregister = registerEditor(view, deps, save.flush, saved, refreshAll);
-  const stopReturn = refreshOnReturn(refreshAll);
+  // A text changed while the page was hidden (an insert from another editor) is measured again, so the line numbers line up with their lines.
+  const stopReturn = refreshOnReturn(() => { view?.requestMeasure(); refreshAll(); });
   const stops = [stopProblems, stopComments, stopReview, stopReturn];
   return createEditorHandle({ deps, view, kind, labels, save, noteRefresh, noteLinks, codeLinks, outputLinks, citeFromLibrary, scopedCiting, review, spelling, typing, popup, showPopupSettings, unregister, stops });
 }

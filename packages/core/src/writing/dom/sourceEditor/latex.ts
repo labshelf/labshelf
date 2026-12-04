@@ -13,7 +13,7 @@ import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { type Extension, EditorSelection, type StateCommand } from "@codemirror/state";
 import { createMathPreview, type MathPreviewSetting } from "./mathPreview.js";
 import { createWordCompletion, createWordGhost } from "./wordCompletion.js";
-import { createCiteTargetCompletion, createPageArgumentCompletion, hasTargetSources, offerCiteTargets } from "./citationTargets.js";
+import { createCiteTargetCompletion, createPageArgumentCompletion, hasTargetSources, type CiteTargetDeps, offerCiteTargets } from "./citationTargets.js";
 import { createCitationHover, type CitationHoverDeps } from "./citationHover.js";
 import {
   type Annotation,
@@ -155,12 +155,14 @@ export interface LatexSupportDeps {
   /** The citation scope records of a file, and a paper's PDF for the page thumbnail; without them the hover shows no scope. */
   scopesOf?: CitationHoverDeps["scopesOf"];
   pdfOf?: CitationHoverDeps["pdfOf"];
+  /** Saves the scope of a citation target picked from the completion; without it the citation keeps none. */
+  saveScope?: CiteTargetDeps["saveScope"];
   /** Whether the math preview shows and turning it off for good; without it the preview shows and can only be hidden for now. */
   mathPreview?: MathPreviewSetting | undefined;
 }
 
 export function createLatexSupport(deps: LatexSupportDeps): Extension {
-  const targets = { format: "latex" as const, papers: deps.papers, highlightsOf: deps.highlightsOf, notes: deps.notes };
+  const targets = { format: "latex" as const, papers: deps.papers, highlightsOf: deps.highlightsOf, notes: deps.notes, saveScope: deps.saveScope, file: deps.path };
   return [
     // TRAP: the stex mode is typed with the @codemirror/streamparser parser type, which exactOptionalPropertyTypes rejects as a @codemirror/language StreamParser.
     StreamLanguage.define(stex as unknown as StreamParser<unknown>),

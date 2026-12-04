@@ -60,6 +60,14 @@ posixOnly("buildProject", () => {
     expect(await fs.readFile(path.join(fixture.folder, "main.pdf"), "utf8")).toBe("%PDF-typst");
   });
 
+  it("compiles a .typ root of a LaTeX project with Typst, never with the project's LaTeX engine", async () => {
+    const fixture = await buildFixture();
+    const project = fixture.project({ engine: "xelatex" });
+    const result = await buildProject(project, fixture.deps, { root: "main.typ" });
+    expect(result).toMatchObject({ status: "succeeded", pdf: buildTypstPreviewPdf(project, "main.typ", fixture.deps.projects, path) });
+    expect(await runCount(fixture.runs)).toBe(0);
+  });
+
   it("writes only the preview PDF for a live Typst compile of unsaved text", async () => {
     const fixture = await buildFixture();
     const project = fixture.project({ format: "typst" }, "main.typ");

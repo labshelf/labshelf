@@ -350,3 +350,58 @@ describe("SelectionBubble highlight across a page break", () => {
     ]);
   });
 });
+
+
+// QA 0.0.4 G54 H2: a click or right-click on a highlight opens its menu: recolour, copy, cite, delete.
+describe("SelectionBubble on a highlight", () => {
+  const ann = { id: "a1", paperId: "p", type: "highlight", pageNumber: 3, content: "Shelves bend.", color: "yellow", createdAt: "", updatedAt: "" } as const;
+  const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>(".ls-menu-item")].find((b) => b.textContent?.trim() === label);
+
+  function onHighlight(openCite?: (citation: { page: number; quote: string }) => void) {
+    const env = setup(undefined, openCite);
+    window.getSelection()!.removeAllRanges();
+    env.ctx.container.append(document.getElementById("viewer")!);
+    document.body.append(env.ctx.container);
+    env.bubble.highlightAt = (x, y) => (x === 300 && y === 210 ? { ...ann } : null);
+    return env;
+  }
+
+  afterEach(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+
+  it("opens the highlight's menu on a click, and a colour recolours it in place", async () => {
+    const { post } = onHighlight(jest.fn());
+    document.getElementById("s")!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 300, clientY: 210 }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(menuItem("Yellow")?.getAttribute("aria-checked")).toBe("true");
+    expect(menuItem("Copy")).toBeDefined();
+    expect(menuItem("Cite in a project…")).toBeDefined();
+    menuItem("Blue")!.click();
+    expect(post).toHaveBeenCalledWith({ command: "updateAnnotation", id: "a1", color: "blue" });
+    expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ command: "createAnnotation" }));
+  });
+
+  it("opens nothing on a click beside a highlight", async () => {
+    onHighlight();
+    document.getElementById("s")!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 300, clientY: 400 }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(menuItem("Blue")).toBeUndefined();
+  });
+
+  it("offers the highlight's rows on a right click, and deletes it from there", () => {
+    const { post } = onHighlight();
+    document.getElementById("s")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 210 }));
+    menuItem("Delete highlight")!.click();
+    expect(post).toHaveBeenCalledWith({ command: "deleteAnnotation", id: "a1" });
+  });
+});
+
+
+// QA 0.0.4 G54 L11: the bubble sits below the selected lines, not over the line above them.
+it("places the selection bubble below the selection with a gap", async () => {
+  setup();
+  document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const bubble = document.getElementById("selection-toolbar")!;
+  expect(bubble.classList.contains("rd-visible")).toBe(true);
+  expect(parseFloat(bubble.style.top)).toBeGreaterThanOrEqual(230 + 6);
+});

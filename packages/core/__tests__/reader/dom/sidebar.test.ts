@@ -79,3 +79,15 @@ it("deletes a highlight from the Highlights tab only on a second click of its tr
   expect(post).toHaveBeenCalledWith({ command: "deleteAnnotation", id: "a1" });
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+
+// QA 0.0.4 G54 H2: a highlight's row opens the same menu as the highlight on the page, to recolour it.
+it("recolours a highlight from its row's colour dot", () => {
+  const post = jest.fn();
+  const tab = new AnnotationsTab({ post } as never, jest.fn());
+  document.body.replaceChildren(tab.el);
+  tab.setAnnotations([{ id: "a1", type: "highlight", pageNumber: 5, color: "yellow", content: "Shelves bend." } as never]);
+  tab.el.querySelector<HTMLButtonElement>('button[aria-label="Highlight colour and actions"]')!.click();
+  [...document.querySelectorAll<HTMLButtonElement>(".ls-menu-item")].find((b) => b.textContent?.trim() === "Pink")!.click();
+  expect(post).toHaveBeenCalledWith({ command: "updateAnnotation", id: "a1", color: "pink" });
+});

@@ -12,7 +12,7 @@ import {
   type TypstLanguageService,
   type TypstSources,
 } from "../../../typst/language/index.js";
-import { createCiteTargetCompletion, createPageArgumentCompletion, hasTargetSources } from "./citationTargets.js";
+import { createCiteTargetCompletion, createPageArgumentCompletion, hasTargetSources, type CiteTargetDeps } from "./citationTargets.js";
 import { citationHoverTheme, createCitationHoverSource, type CitationHoverDeps } from "./citationHover.js";
 import { listLibraryCitations } from "./latex.js";
 import { showInOpenEditor } from "./openEditors.js";
@@ -173,12 +173,14 @@ export interface TypstSupportDeps extends DefinitionDeps {
   openNotes?: CitationHoverDeps["openNotes"];
   scopesOf?: CitationHoverDeps["scopesOf"];
   pdfOf?: CitationHoverDeps["pdfOf"];
+  /** Saves the scope of a citation target picked from the completion; without it the citation keeps none. */
+  saveScope?: CiteTargetDeps["saveScope"];
 }
 
 /** The service reads the editor's text on every call, so unsaved edits count. */
 export function createTypstSupport(deps: TypstSupportDeps): Extension {
   const service = createTypstLanguageService({ sources: deps.files, logger: deps.logger });
-  const targets = { format: "typst" as const, papers: deps.papers, highlightsOf: deps.highlightsOf, notes: deps.notes };
+  const targets = { format: "typst" as const, papers: deps.papers, highlightsOf: deps.highlightsOf, notes: deps.notes, saveScope: deps.saveScope, file: deps.path };
   const citation = createCitationHoverSource({ ...targets, openPaper: deps.openPaper, openNotes: deps.openNotes, file: deps.path, scopesOf: deps.scopesOf, pdfOf: deps.pdfOf });
   return [
     typstLanguage,

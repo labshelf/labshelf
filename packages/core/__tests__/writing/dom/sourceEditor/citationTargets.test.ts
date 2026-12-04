@@ -71,6 +71,20 @@ describe("targets of the cited key", () => {
     expect(view.state.doc.toString()).toBe("See ``second quote''~\\citep[p.~9]{smith}.");
   });
 
+  it("records the scope of a picked note or highlight, anchored to the command after the note's text", async () => {
+    const saved: unknown[] = [];
+    const scoped = { ...deps("latex"), file: "main.tex", saveScope: async (record: unknown) => { saved.push(record); } };
+    const withIds = { segments: [{ kind: "item", id: "n1", body: "## Heading\n\nThe note's point.", anchor: { kind: "point", page: 5 } }] } as unknown as ItemFile;
+    const { view, pos } = open("See \\citep{smith}.", "smith");
+    const result = await createCiteTargetCompletion({ ...scoped, notes: { read: async () => withIds } })(new CompletionContext(view.state, pos, true));
+    pick(result, view, "Note text p. 5");
+    expect(view.state.doc.toString()).toBe("See The note's point.~\\citep[p.~5]{smith}.");
+    expect(saved).toEqual([expect.objectContaining({ file: "main.tex", key: "smith", scope: { kind: "note", noteId: "n1", page: 5 }, anchor: expect.objectContaining({ quote: "\\citep[p.~5]{smith}" }) })]);
+    const again = open("See \\citep{smith}.", "smith");
+    pick(await createCiteTargetCompletion(scoped)(new CompletionContext(again.view.state, again.pos, true)), again.view, "Page p. 4");
+    expect(saved[1]).toMatchObject({ scope: { kind: "highlight", annotationId: "a", page: 4 } });
+  });
+
   it("completes a Typst reference", async () => {
     const { view, pos } = open("See @smith here", "smith");
     const result = await createCiteTargetCompletion(deps("typst"))(new CompletionContext(view.state, pos, true));

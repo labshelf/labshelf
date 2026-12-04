@@ -4,7 +4,7 @@ import type { Annotation } from "../../model/index.js";
 import type { CitationCardNote } from "../../reader/index.js";
 import type { ItemFile, ItemSegment } from "../../qmd/item/itemFile.js";
 import type { ProjectFormat } from "../project/index.js";
-import { escapeLatexText } from "../../latex/index.js";
+import { deriveNotePreview, formatMarkdownLatex, formatMarkdownPlain } from "../../qmd/item/notePreview.js";
 import { derivePageSupplement, deriveQuotationBefore } from "./citeKeys.js";
 import { listQuotableHighlights } from "./quotes.js";
 
@@ -14,13 +14,17 @@ export type CiteTarget =
   | { kind: "paper" }
   /** A page the user types; the completion inserts the page slot. */
   | { kind: "page" }
-  | { kind: "highlight"; page: number; text: string; quote: boolean }
-  /** A note of the paper; `page` comes from its anchor and is absent for a note anchored nowhere. */
-  | { kind: "note"; text: string; page?: number; withText: boolean };
+  | { kind: "highlight"; annotationId: string; page: number; text: string; quote: boolean }
+  /**
+   * A note of the paper; `page` comes from its anchor and is absent for a note anchored nowhere. `text` is its plain-text
+   * title, as lists show it; `prose` its first paragraph as written (Markdown), which "Note text" puts before the citation.
+   */
+  | { kind: "note"; noteId: string; text: string; prose: string; page?: number; withText: boolean };
 
-/** The first non-empty line of a note body, as the lists show it. */
-function noteText(item: ItemSegment): string {
-  return item.body.split(/\r\n|\n|\r/).map((line) => line.trim()).find((line) => line !== "") ?? "";
+/** The note's title as plain text and its first paragraph (the title when it has none), as lists and citations use them. */
+function noteText(item: ItemSegment): { text: string; prose: string } {
+  const { title, paragraph } = deriveNotePreview(item.body);
+  return { text: title, prose: paragraph === "" ? title : paragraph };
 }
 
 /** The page a note's anchor names: a point or box on a page, or the page of the highlight it hangs on. */
@@ -39,13 +43,13 @@ export function deriveNotePage(item: Pick<ItemSegment, "anchor">, annotations: r
 export function listCiteTargets(annotations: readonly Annotation[], notes: ItemFile | undefined): CiteTarget[] {
   const highlights: CiteTarget[] = listQuotableHighlights(annotations)
     .sort((a, b) => a.pageNumber - b.pageNumber || a.createdAt.localeCompare(b.createdAt))
-    .flatMap((highlight) => [false, true].map((quote) => ({ kind: "highlight" as const, page: highlight.pageNumber, text: highlight.content.trim(), quote })));
+    .flatMap((highlight) => [false, true].map((quote) => ({ kind: "highlight" as const, annotationId: highlight.id, page: highlight.pageNumber, text: highlight.content.trim(), quote })));
   const items = (notes?.segments ?? []).filter((segment): segment is ItemSegment => segment.kind === "item");
   const noted: CiteTarget[] = items
-    .map((item) => ({ text: noteText(item), page: deriveNotePage(item, annotations) }))
+    .map((item) => ({ noteId: item.id, ...noteText(item), page: deriveNotePage(item, annotations) }))
     .filter((note) => note.text !== "")
     .sort((a, b) => (a.page ?? Infinity) - (b.page ?? Infinity))
-    .flatMap((note) => [false, true].map((withText) => ({ kind: "note" as const, text: note.text, ...(note.page === undefined ? {} : { page: note.page }), withText })));
+    .flatMap(({ page, ...note }) => [false, true].map((withText) => ({ kind: "note" as const, ...note, ...(page === undefined ? {} : { page }), withText })));
   const byPage = [...highlights, ...noted].sort((a, b) => targetPage(a) - targetPage(b));
   return [{ kind: "paper" }, { kind: "page" }, ...byPage];
 }
@@ -57,7 +61,7 @@ export function listCardNotes(notes: ItemFile | undefined, annotations: readonly
   return items
     .map((item): CitationCardNote => {
       const page = deriveNotePage(item, annotations);
-      return { text: noteText(item), ...(page === undefined ? {} : { page }) };
+      return { text: noteText(item).text, ...(page === undefined ? {} : { page }) };
     })
     .filter((note) => note.text !== "")
     .map((note, index) => ({ note, index }))
@@ -139,12 +143,14 @@ export const PAGE_SLOT = "\u0000";
 
 const TYPST_TEXT_SPECIAL = /[\\#$@*_<`[\]]/g;
 
-/** A note is the user's own words, so its text goes before the citation as plain prose, not as a quotation. */
-function proseBefore(format: ProjectFormat, text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+/**
+ * A note is the user's own words, so its Markdown goes before the citation as prose, not as a quotation: LaTeX keeps its
+ * inline math and emphasis, Typst gets plain text.
+ */
+function proseBefore(format: ProjectFormat, markdown: string): string {
   return format === "latex"
-    ? `${escapeLatexText(flat)}~`
-    : `${flat.replace(TYPST_TEXT_SPECIAL, (char) => `\\${char}`)} `;
+    ? `${formatMarkdownLatex(markdown)}~`
+    : `${formatMarkdownPlain(markdown).replace(TYPST_TEXT_SPECIAL, (char) => `\\${char}`)} `;
 }
 
 function withPage(format: ProjectFormat, context: CitedKeyContext, supplement: string): string {
@@ -172,7 +178,7 @@ export function rewriteCitation(format: ProjectFormat, context: CitedKeyContext,
       const citation = target.page === undefined
         ? (format === "latex" ? `${context.command}{${context.key}}` : context.command === "#cite" ? `#cite(<${context.key}>)` : `@${context.key}`)
         : withPage(format, context, derivePageSupplement(format, target.page));
-      return target.withText ? `${proseBefore(format, target.text)}${citation}` : citation;
+      return target.withText ? `${proseBefore(format, target.prose)}${citation}` : citation;
     }
   }
 }
@@ -182,7 +188,7 @@ export function deriveNotePageSupplement(format: ProjectFormat, target: Extract<
   return target.page === undefined ? undefined : derivePageSupplement(format, target.page);
 }
 
-/** The note's text as prose before a citation, for a page-argument completion that writes it ahead of the command. */
-export function deriveNoteProseBefore(format: ProjectFormat, text: string): string {
-  return proseBefore(format, text);
+/** The note's text as prose before a citation, for a page-argument completion that writes it ahead of the command; `markdown` is a note target's `prose`. */
+export function deriveNoteProseBefore(format: ProjectFormat, markdown: string): string {
+  return proseBefore(format, markdown);
 }

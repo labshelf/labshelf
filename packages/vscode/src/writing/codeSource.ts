@@ -110,12 +110,19 @@ export async function openCodeFileAt(target: vscode.Uri, line: number | undefine
 /** A file whose saves and changes can move a listing's state or that can be inserted as code: a known code language, a LaTeX file excluded. */
 export const isCodeFile = (path: string): boolean => !/\.tex$/i.test(path) && deriveCodeLanguage(path.replace(/\\/g, "/")) !== undefined;
 
+/** The folder whose code a project lists: the workspace folder that holds the project, else the project folder alone, never another project's open folder. */
+function codeSearchBase(projectFolder: vscode.Uri): vscode.Uri {
+  return (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri)
+    .find((uri) => uri.scheme === projectFolder.scheme && uri.authority === projectFolder.authority && isInside(posixPathOps, uri.path, projectFolder.path, { allowEqual: true }))
+    ?? projectFolder;
+}
+
 /**
- * The workspace's code files as POSIX paths relative to the project folder (`../analysis/fit.py`): code usually sits
- * beside the manuscript's folder, not in it. Files inside the project come first, then by path.
+ * The project's code files as POSIX paths relative to the project folder (`../analysis/fit.py`): code usually sits beside the manuscript's
+ * folder, so the whole workspace folder holding the project is searched. Files inside the project come first, then by path.
  */
 export async function listWorkspaceCodeFiles(projectFolder: vscode.Uri): Promise<string[]> {
-  const found = await vscode.workspace.findFiles(CODE_FILE_GLOB, CODE_SEARCH_EXCLUDE, MAX_CODE_FILES);
+  const found = await vscode.workspace.findFiles(new vscode.RelativePattern(codeSearchBase(projectFolder), CODE_FILE_GLOB), CODE_SEARCH_EXCLUDE, MAX_CODE_FILES);
   const paths = found.filter((uri) => uri.scheme === projectFolder.scheme && uri.authority === projectFolder.authority && isCodeFile(uri.path))
     .map((uri) => posixPathOps.relative(projectFolder.path, uri.path));
   const outside = (path: string): number => (path.startsWith("../") ? 1 : 0);

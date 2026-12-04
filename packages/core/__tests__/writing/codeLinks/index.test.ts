@@ -1,5 +1,5 @@
 import {
-  buildCodeInsert, buildCodeUpdate, deriveCodeLinkHash, deriveListingStyle, describeCodeLinkState, excerptFromLines, findCodeLinkLines, findEnclosingSymbol,
+  CODE_FILE_EXTENSIONS, buildCodeInsert, buildCodeUpdate, deriveCodeLanguage, deriveCodeLinkHash, deriveListingStyle, describeCodeLinkState, excerptFromLines, findCodeLinkLines, findEnclosingSymbol,
   listCodeSymbols, normalizeCode, readCodeExcerpt, resolveCodeLinks, scanCodeLinks, type CodeLinkSource,
 } from "../../../src/writing/codeLinks/index";
 import { formatCodeLinkBegin, parseCodeLinkBegin } from "../../../src/writing/codeLinks/codeSyntax";
@@ -52,6 +52,15 @@ const JL = [
 ].join("\n");
 
 const sourceOf = (files: Record<string, string>): CodeLinkSource => ({ read: async (path) => files[path] });
+
+describe("code languages", () => {
+  it("lists Wolfram Language files as code and leaves data and settings files out of the list", () => {
+    expect(CODE_FILE_EXTENSIONS).toEqual(expect.arrayContaining(["wl", "wls", "py", "R"]));
+    for (const data of ["json", "yaml", "yml", "toml", "tex"]) { expect(CODE_FILE_EXTENSIONS).not.toContain(data); }
+    expect(deriveCodeLanguage("code/calc.wl")).toEqual({ lexer: "mathematica", listings: "Mathematica" });
+    expect(deriveCodeLanguage("data/summary.json")?.lexer).toBe("json");
+  });
+});
 
 describe("link comments", () => {
   it("reads the path, the anchor and the hash, and formats them back", () => {

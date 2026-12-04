@@ -5,6 +5,7 @@ import { formatInTextCitation } from "../../library/index.js";
 import type { PaperRecord, Annotation } from "../../model/index.js";
 import { compareAnnotations } from "../sidecar/index.js";
 import { keepsPageHue } from "../pageRecolor.js";
+import { normalizePdfText } from "../../text/index.js";
 
 // Validates reader preferences coming from user-editable storage (VS Code settings, browser storage) into the ReaderPrefs shape.
 
@@ -104,17 +105,6 @@ export const READER_SHELL_BODY = `<div id="app">
 export type CitablePaper = Pick<PaperRecord, "citeKey" | "title" | "authors" | "year">;
 
 /**
- * Text-layer selections carry hard line breaks and hyphenation from the PDF layout; a quote should read as running prose.
- * @returns the quote with hyphenation joined and whitespace collapsed.
- */
-export function normalizeQuote(text: string): string {
-  return text
-    .replace(/(\p{L})-\s*\n\s*(\p{Ll})/gu, "$1$2")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
  * Builds the citation alone, for "copy citation" without a passage; the citekey style never carries a page.
  * @returns the citation of the paper, at the page when given, in the requested style.
  */
@@ -142,7 +132,7 @@ export function formatQuoteWithCitation(
   pageNumber: number,
   style: CitationStyle,
 ): string {
-  const quote = normalizeQuote(text);
+  const quote = normalizePdfText(text);
   const citation = formatPaperCitation(paper, pageNumber, style);
   switch (style) {
     case "pandoc":
@@ -175,7 +165,7 @@ export function formatAnnotationsMarkdown(paper: CitablePaper, annotations: read
       page = ann.pageNumber;
       lines.push(`## Page ${page}`, "");
     }
-    const body = normalizeQuote(ann.content);
+    const body = normalizePdfText(ann.content);
     if (ann.type === "highlight") {
       lines.push(`> ${body}`, "", `<!-- highlight: ${ann.color ?? "yellow"} --> [@${paper.citeKey}, p. ${page}]`, "");
     } else {

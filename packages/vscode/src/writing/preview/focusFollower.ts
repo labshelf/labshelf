@@ -1,7 +1,7 @@
 // Keeps the open project's inline build preview on the focused file's build root.
 import type * as vscode from "vscode";
 
-import type { ProjectFormat } from "@labshelf/core";
+import { deriveRootFormat, type ProjectFormat } from "@labshelf/core";
 import type { ActiveSource } from "../activeSource.js";
 import { findOwningProject, type BuildRootOf, type ReadyProject, type WritingHost, type WritingProjects } from "../projects/index.js";
 import { isDeckFile, readBuiltPdf } from "./builtPdf.js";
@@ -46,7 +46,7 @@ export class FocusFollower implements vscode.Disposable {
       const mainPdf = await readBuiltPdf(projects, project, project.main);
       if (mainPdf) { previews.showRoot(project, project.main, mainPdf); }
       void this.deps.host.current()?.logger.log("INFO", PREVIEW_LOG_MODULE, "Building the focused root", { projectFolder: project.folder, root });
-      await this.deps.builders[project.settings.format].request(project.folder, root, "focus");
+      await this.deps.builders[deriveRootFormat(project.settings.format, root)].request(project.folder, root, "focus");
     } catch (error) {
       void this.deps.host.current()?.logger.error(PREVIEW_LOG_MODULE, error, { projectFolder: project.folder, file });
     }

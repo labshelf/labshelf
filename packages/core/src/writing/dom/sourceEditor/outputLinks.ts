@@ -185,7 +185,7 @@ export function createEditorOutputLinks(support: OutputLinkSupport, options: { l
         const picked = await pickOutputLink(links, support.sources, options.language, options.path);
         if (!picked) return;
         const { insert } = await links.create(picked);
-        if (insert.block) { insertBlock(view, insert.text); } else { view.dispatch(view.state.replaceSelection(insert.text)); view.focus(); }
+        if (insert.block) { insertBlock(view, insert.text, options.language); } else { view.dispatch(view.state.replaceSelection(insert.text)); view.focus(); }
         if (options.language === "latex") {
           if (picked.kind === "table") ensurePackages(view, [LATEX_PACKAGES.booktabs], "table");
           if (insert.text.includes("\\includegraphics")) ensurePackages(view, [LATEX_PACKAGES.graphicx], "figure");

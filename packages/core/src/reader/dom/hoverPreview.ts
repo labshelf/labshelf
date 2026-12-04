@@ -229,7 +229,8 @@ export class HoverPreview {
       if (!isCurrent()) { return; }
       this.openTimer = null;
       this.pending = null;
-      if (ready) { this.show(target, ready); }
+      // A drag that began before the delay ran out may have selected text by now.
+      if (ready && !hasPageSelection()) { this.show(target, ready); }
     });
   }
 
@@ -254,7 +255,8 @@ export class HoverPreview {
   }
 
   private onOver(e: MouseEvent): void {
-    if (!this.enabled) { return; }
+    // A pressed button or a selection in the pages means the reader is selecting text: its bubble must stay uncovered.
+    if (!this.enabled || e.buttons !== 0 || hasPageSelection()) { return; }
     const link = findDestAnchor(e);
     if (!link) { return; }
     const target = createDestHoverAnchor(link);
@@ -265,7 +267,7 @@ export class HoverPreview {
 
   private onTextMove(e: MouseEvent): void {
     // A pressed button means the reader is selecting text, not pointing at it.
-    if (!this.enabled || e.buttons !== 0) { return; }
+    if (!this.enabled || e.buttons !== 0 || hasPageSelection()) { return; }
     const run = runUnderPointer(e);
     if (!run) { return; }
     this.lastMove = { run, x: e.clientX, y: e.clientY };
@@ -365,6 +367,14 @@ export interface PopupContent {
   jumpLabel?: string;
   /** The card brings its own actions, so the popup shows no title bar. */
   bare?: boolean;
+}
+
+/** Whether text in the pages is selected, which the selection bubble then acts on. */
+function hasPageSelection(): boolean {
+  const selection = window.getSelection();
+  const viewer = document.getElementById("viewer");
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0 || !viewer) { return false; }
+  return selection.getRangeAt(0).intersectsNode(viewer) && selection.toString().trim() !== "";
 }
 
 function isSameHoverAnchor(a: HoverAnchor | null, b: HoverAnchor | null): boolean {

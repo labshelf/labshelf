@@ -4,7 +4,7 @@ import type { Annotation, PaperRecord } from "../../model/index.js";
 import { deriveCiteKeySlug, STATUS_LABEL } from "../../library/index.js";
 import { escapeLatexText, scanLatexSource } from "../../latex/index.js";
 import { scanTypstHeadings } from "../../typst/language/index.js";
-import { findLineOfOffset, deriveLineOffsets } from "../../text/index.js";
+import { findLineOfOffset, deriveLineOffsets, normalizePdfText } from "../../text/index.js";
 import type { ProjectFormat } from "../project/index.js";
 
 // --- Citation scanning ---
@@ -210,29 +210,30 @@ export function derivePageArgument(format: ProjectFormat, before: string, after:
 
 const TYPST_SPECIAL = /[\\#$@*_<`]/g;
 
-const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
-
 /** The page as the page argument reads: `p.~4` in LaTeX (no line break after `p.`), `p. 4` in Typst. */
 export function derivePageSupplement(format: ProjectFormat, page: number): string {
   return format === "latex" ? `p.~${page}` : `p. ${page}`;
 }
 
-/** The highlighted text as a quotation placed before the citation, with markup characters escaped. */
+/** The highlighted text as a quotation placed before the citation: PDF text as prose (`normalizePdfText`), markup characters escaped. */
 export function deriveQuotationBefore(format: ProjectFormat, text: string): string {
-  const quote = oneLine(text);
+  const quote = normalizePdfText(text);
   if (format === "latex") {
     return `\`\`${escapeLatexText(quote)}''~`;
   }
   return `"${quote.replace(TYPST_SPECIAL, (char) => `\\${char}`)}" `;
 }
 
-/** The citation of a key as the format writes it, with the page argument and the quotation of a highlight when given. */
+/**
+ * The citation of a key as the format writes it, with the page argument and the quotation of a highlight when given.
+ * `command` is the LaTeX cite command (`\\citep`), `\\cite` by default; Typst always writes `@key`.
+ */
 export function createCitationSnippet(
-  format: ProjectFormat, key: string, options: { page?: number; quotation?: string } = {},
+  format: ProjectFormat, key: string, options: { page?: number; quotation?: string; command?: string } = {},
 ): string {
   const supplement = options.page === undefined ? undefined : derivePageSupplement(format, options.page);
   const citation = format === "latex"
-    ? `\\cite${supplement === undefined ? "" : `[${supplement}]`}{${key}}`
+    ? `${options.command ?? "\\cite"}${supplement === undefined ? "" : `[${supplement}]`}{${key}}`
     : `@${key}${supplement === undefined ? "" : `[${supplement}]`}`;
   return `${options.quotation === undefined ? "" : deriveQuotationBefore(format, options.quotation)}${citation}`;
 }

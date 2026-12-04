@@ -150,7 +150,7 @@ describe('PdfImportParser.parse', () => {
       'my_scan-2020',
     );
 
-    expect(result).toMatchObject({ title: 'my scan 2020', citeKey: 'my', confidence: 'low', authors: [] });
+    expect(result).toMatchObject({ title: 'my scan 2020', year: 2020, citeKey: '2020my', confidence: 'low', authors: [] });
   });
 
   it('reads the front matter optically when the text layer is sparse and confirms the DOI found there', async () => {

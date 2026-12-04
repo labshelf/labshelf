@@ -38,6 +38,8 @@ const LANGUAGES: Readonly<Record<string, CodeLanguage>> = {
   rb: { lexer: "ruby", listings: "Ruby" },
   pl: { lexer: "perl", listings: "Perl" },
   lua: { lexer: "lua", listings: "Lua" },
+  wl: { lexer: "mathematica", listings: "Mathematica" },
+  wls: { lexer: "mathematica", listings: "Mathematica" },
   tex: { lexer: "latex", listings: "TeX" },
   yaml: { lexer: "yaml" },
   yml: { lexer: "yaml" },
@@ -45,8 +47,11 @@ const LANGUAGES: Readonly<Record<string, CodeLanguage>> = {
   toml: { lexer: "toml" },
 };
 
+// Markup and data files keep a language for a listing inserted through Browse, but are not offered as code.
+const NOT_LISTED = new Set(["tex", "yaml", "yml", "json", "toml"]);
+
 /** The extensions of every code file LabShelf lists, without the dot; `R` is listed beside `r` for case-sensitive matches. */
-export const CODE_FILE_EXTENSIONS: readonly string[] = [...Object.keys(LANGUAGES).filter((extension) => extension !== "tex"), "R"];
+export const CODE_FILE_EXTENSIONS: readonly string[] = [...Object.keys(LANGUAGES).filter((extension) => !NOT_LISTED.has(extension)), "R"];
 
 /** A glob of every code file LabShelf knows, for file searches and watchers. */
 export const CODE_FILE_GLOB = `**/*.{${CODE_FILE_EXTENSIONS.join(",")}}`;

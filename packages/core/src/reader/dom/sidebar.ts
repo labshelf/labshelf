@@ -2,12 +2,12 @@
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, type SidebarState, type SidebarTab } from "../index.js";
 import { deriveClampedNumber, renderConfirmDelete, renderReaderIconButton } from "./elements.js";
 import { renderIcon, type IconName } from "../../ui/index.js";
-import { attachHoverCard, findElement, renderElement } from "../../ui/dom/index.js";
+import { attachHoverCard, findElement, renderElement, showMenu } from "../../ui/dom/index.js";
 import type { Annotation } from "../../model/index.js";
 import { QMD_VOCABULARY } from "../../qmd/dom/index.js";
 import { compareAnnotations } from "../sidecar/index.js";
 import type { HostBridge } from "./readerSession.js";
-import { openQuoteMenu } from "./selectionBubble.js";
+import { highlightMenuEntries, openQuoteMenu } from "./selectionBubble.js";
 import { readerRoot } from "./scope.js";
 
 /**
@@ -202,7 +202,8 @@ export class Sidebar {
 }
 
 /**
- * Renders the Highlights tab: the paper's highlights grouped by page, with jump, cite and delete; its header actions copy or export them as Markdown.
+ * Renders the Highlights tab: the paper's highlights grouped by page, with jump, cite and delete; a row's colour dot (or a right click on the row)
+ * opens the highlight's menu, as a click on it in the page does. Its header actions copy or export them as Markdown.
  */
 
 const PREVIEW_CHARS = 140;
@@ -275,16 +276,20 @@ export class AnnotationsTab implements SidebarPanel {
       });
       del.addEventListener("click", (e) => e.stopPropagation());
       const cite = this.citeInProject && ann.type === "highlight" && content.trim() ? this.citeButton(ann.pageNumber, content) : null;
+      const menu = (): ReturnType<typeof highlightMenuEntries> => highlightMenuEntries(ann, this.host, this.citeInProject);
+      const dot = renderElement("button", { class: `rd-ann-dot rd-color-${ann.color ?? "note"}`, type: "button", "aria-label": "Highlight colour and actions", title: "Colour, copy, cite or delete" });
+      dot.addEventListener("click", (e) => { e.stopPropagation(); showMenu(dot, menu()); });
       const item = renderElement(
         "div",
         { class: "rd-ann-item", role: "button", tabindex: 0, title: `Go to page ${ann.pageNumber}` },
-        renderElement("span", { class: `rd-ann-dot rd-color-${ann.color ?? "note"}` }),
+        dot,
         renderElement("span", { class: "rd-ann-text" }, preview),
         cite,
         del,
       );
       const jump = (): void => this.goToPage(ann.pageNumber);
       item.addEventListener("click", jump);
+      item.addEventListener("contextmenu", (e) => { e.preventDefault(); showMenu({ x: e.clientX, y: e.clientY }, menu()); });
       item.addEventListener("keydown", (e) => { if (e.key === "Enter") { jump(); } });
       frag.append(item);
     }

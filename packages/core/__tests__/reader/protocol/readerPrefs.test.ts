@@ -6,7 +6,6 @@ import {
   findPagePreset,
   derivePageColors,
   READER_SHELL_BODY,
-  normalizeQuote,
   formatQuoteWithCitation,
   formatPaperCitation,
   type CitablePaper,
@@ -77,20 +76,6 @@ describe('READER_SHELL_BODY', () => {
 function paper(overrides: Partial<CitablePaper> = {}): CitablePaper {
   return { citeKey: 'nasser2024', title: 'A Great Paper', authors: ['Luca Nasser'], year: 2024, ...overrides };
 }
-
-describe('normalizeQuote', () => {
-  it('collapses newlines and repeated whitespace into single spaces', () => {
-    expect(normalizeQuote('The   quick\n\tbrown\nfox')).toBe('The quick brown fox');
-  });
-
-  it('joins a hyphenated line break, e.g. "inter-\\nnational" -> "international"', () => {
-    expect(normalizeQuote('inter-\nnational')).toBe('international');
-  });
-
-  it('keeps a real hyphen when the continuation starts with an uppercase letter', () => {
-    expect(normalizeQuote('non-\nEuropean countries')).toBe('non- European countries');
-  });
-});
 
 describe('formatPaperCitation', () => {
   const p = paper();

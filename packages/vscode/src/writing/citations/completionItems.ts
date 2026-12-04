@@ -82,7 +82,7 @@ function noteItems({ format, context, position, paper, notes }: { format: Projec
     const supplement = deriveNotePageSupplement(format, note);
     if (supplement === undefined || note.page === undefined) { return []; }
     const { range, text } = insertion(format, context, line, character, paper, note.page);
-    const prose = vscode.TextEdit.insert(new vscode.Position(line, context.commandStart), deriveNoteProseBefore(format, note.text));
+    const prose = vscode.TextEdit.insert(new vscode.Position(line, context.commandStart), deriveNoteProseBefore(format, note.prose));
     const order = `${paper.citeKey}${String(index).padStart(5, "0")}n`;
     const item = (suffix: string, rank: string, edits: vscode.TextEdit[]): vscode.CompletionItem => {
       const entry = new vscode.CompletionItem(`p. ${note.page} — ${preview(note.text)}${suffix}`, vscode.CompletionItemKind.Value);

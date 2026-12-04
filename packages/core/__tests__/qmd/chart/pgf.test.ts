@@ -101,11 +101,11 @@ describe("6.3a other mappable charts", () => {
     expect(pgf).toMatch(/trig format plots=rad/);
   });
 
-  it("6.3a inlines a variable with its stored value", () => {
+  it("6.3a keeps a parameter by name, declared once with its stored value", () => {
     const m: ChartModel = { ...SINE, fns: [{ kind: "y", expr: ["sin(a*x)"], domain: [-5, 5] }], vars: [{ name: "a", value: 2 }] };
     const pgf = formatChartPgf(m, null) ?? "";
-    expect(pgf).toMatch(/\\addplot\[/);
-    expect(pgf).not.toMatch(/\{[^}]*\ba\b[^}]*\}\s*;/);
+    expect(pgf).toContain("declare function={a=2;}");
+    expect(pgf).toMatch(/\{sin\(a\*x\)\};/);
   });
 
   it("6.3a writes a line trace of a table as addplot coordinates", () => {
@@ -275,5 +275,48 @@ describe("6.3c pdflatex compile of generated charts", () => {
     const r = compile("\\usepackage{pgfplots}", body);
     expect({ status: r.status, pdf: r.pdf }).toEqual({ status: 0, pdf: true });
     expect(r.log).not.toMatch(/^!/m);
+  });
+});
+
+describe("readable pgfplots pictures (QA 0.0.4 G48, G49)", () => {
+  const LAYOUT_ONLY = LAYOUT;
+
+  it("sizes the picture to the line width and labels the axes from the column names", () => {
+    const table: ChartTable = { cols: [{ name: "t", values: [0, 1, 2] }, { name: "theta", values: [1, 0.5, 0.2] }] };
+    const pgf = formatChartPgf(dataChart(table, [{ type: "scatter", x: "A", y: "B", mode: "lines" }]), table) ?? "";
+    expect(pgf).toContain("width=\\linewidth");
+    expect(pgf).toMatch(/height=0\.625\\linewidth/);
+    expect(pgf).not.toMatch(/\d+cm/);
+    expect(pgf).toContain("xlabel={t}");
+    expect(pgf).toContain("ylabel={theta}");
+  });
+
+  it("breaks a line at a missing value instead of joining across it", () => {
+    const table: ChartTable = { cols: [{ name: "x", values: [1, 2, 3, 4] }, { name: "y", values: [1, null, null, 4] }] };
+    const pgf = formatChartPgf(dataChart(table, [{ type: "scatter", x: "A", y: "B", mode: "lines" }]), table) ?? "";
+    expect(pgf).toContain("unbounded coords=jump");
+    expect(pgf).toContain("coordinates {(1,1) (2,nan) (3,nan) (4,4)}");
+  });
+
+  it("spaces ISO dates by their value with a few date ticks, not one symbolic tick per row", () => {
+    const dates = ["2026-02-01", "2026-02-02", "2026-02-10", "2026-03-01"];
+    const table: ChartTable = { cols: [{ name: "day", values: dates }, { name: "n", values: [1, 2, 3, 4] }] };
+    const pgf = formatChartPgf(dataChart(table, [{ type: "scatter", x: "A", y: "B", mode: "lines" }]), table) ?? "";
+    expect(pgf).not.toContain("symbolic");
+    expect(pgf).toContain("coordinates {(0,1) (1,2) (9,3) (28,4)}");
+    const ticks = /xtick=\{([^}]*)\}/.exec(pgf)?.[1]?.split(",") ?? [];
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(ticks.length).toBeLessThanOrEqual(6);
+    expect(pgf).toContain("{2026-02-01}");
+  });
+
+  it("clips a function with poles to the view and breaks it there, as the editor draws it", () => {
+    const m = fnChart("fn2d", [{ kind: "y", expr: ["tan(x)"] }]);
+    const pgf = formatChartPgf({ ...m, layout: LAYOUT_ONLY }, null) ?? "";
+    expect(pgf).toContain("ymin=-10");
+    expect(pgf).toContain("ymax=10");
+    expect(pgf).toContain("unbounded coords=jump");
+    expect(pgf).toContain("restrict y to domain=-10:10");
+    expect(pgf).toContain("domain=-10:10");
   });
 });

@@ -70,6 +70,20 @@ export class PageHighlights {
     for (const page of pages) { this.paintPage(page); }
   }
 
+  /**
+   * The highlight drawn under a viewport point; its layer lies under the text layer and takes no pointer events, so it is found by its boxes.
+   * @returns the topmost highlight there, or null.
+   */
+  annotationAt(x: number, y: number): Annotation | null {
+    const marks = [...document.querySelectorAll<HTMLElement>(`#viewer .${LAYER_CLASS} .rd-hl`)].reverse();
+    const hit = marks.find((mark) => {
+      const r = mark.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+    const id = hit?.dataset["annotationId"];
+    return id ? [...this.byPage.values()].flat().find((ann) => ann.id === id) ?? null : null;
+  }
+
   private paintPage(pageNumber: number): void {
     const page = document.querySelector<HTMLElement>(`#viewer .page[data-page-number="${pageNumber}"]`);
     if (!page) { return; }

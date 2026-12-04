@@ -1,7 +1,7 @@
 // What the note links and the code links of a manuscript share in the native editor: the manuscript's format, the hover's command links, the block insert at the cursor and the side-by-side comparison.
 import * as vscode from "vscode";
 
-import { deriveBlockText } from "@labshelf/core";
+import { deriveBlockOffset, deriveBlockText } from "@labshelf/core";
 
 export type ManuscriptLanguage = "latex" | "typst";
 
@@ -28,7 +28,18 @@ export function createMarkHover(sentence: string, actions: readonly string[], co
 
 /** Replaces the editor's selection with the block on lines of its own. */
 export function insertBlock(editor: vscode.TextEditor, text: string): Thenable<boolean> {
-  const { document, selection } = editor;
+  const { document } = editor;
+  let selection: vscode.Range = editor.selection;
+  // A cursor in a listing, a comment, math, the preamble or a Typst call's arguments puts the block just after what holds it.
+  const lf = document.getText().replace(/\r\n/g, "\n");
+  const cursor = lf.split("\n").slice(0, selection.start.line).reduce((sum, line) => sum + line.length + 1, 0) + selection.start.character;
+  const place = deriveBlockOffset(document.languageId === "typst" ? "typst" : "latex", lf, cursor);
+  if (place.moved !== undefined) {
+    const lines = lf.slice(0, place.offset).split("\n");
+    const at = new vscode.Position(lines.length - 1, lines.at(-1)!.length);
+    selection = new vscode.Range(at, at);
+    void vscode.window.showInformationMessage(`The cursor was in ${place.moved}, so the block went just after it.`);
+  }
   const before = document.lineAt(selection.start.line).text.slice(0, selection.start.character);
   const after = document.lineAt(selection.end.line).text.slice(selection.end.character);
   return editor.edit((builder) => builder.replace(selection, deriveBlockText(text, before, after)));

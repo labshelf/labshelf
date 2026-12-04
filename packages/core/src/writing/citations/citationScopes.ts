@@ -12,6 +12,7 @@ import type { ItemFile, ItemSegment } from "../../qmd/item/itemFile.js";
 import type { ProjectFormat } from "../project/index.js";
 import { createCitationSnippet, findCiteKeyOccurrences, type CiteKeyOccurrence } from "./citeKeys.js";
 import { deriveNotePage } from "./citeTargets.js";
+import type { CitationSpec } from "./citationWriter.js";
 
 export const CITATION_SCOPES_FILE = ".labshelf/citations.json";
 
@@ -182,9 +183,15 @@ function scopeSpec(scope: CitationScope, { annotations, notes }: CitationScopeLo
   }
 }
 
-/** The citation text of a scope: the page in the supplement for every kind but the paper, and the quotation before it when `quoted` and the scope has text. */
-export function createScopedCitation(format: ProjectFormat, key: string, scope: CitationScope, quoted: boolean, lookups: CitationScopeLookups): string {
+/** What a scope's citation cites: the page for every kind but the paper, and the quotation when `quoted` and the scope has text. */
+export function deriveScopedCitationSpec(key: string, scope: CitationScope, quoted: boolean, lookups: CitationScopeLookups): CitationSpec {
   const { page, text } = scopeSpec(scope, lookups);
   const quotation = quoted && text !== undefined && text.trim() !== "" ? text : undefined;
-  return createCitationSnippet(format, key, { ...(page === undefined ? {} : { page }), ...(quotation === undefined ? {} : { quotation }) });
+  return { key, ...(page === undefined ? {} : { page }), ...(quotation === undefined ? {} : { quotation }) };
+}
+
+/** The citation text of a scope, as `deriveScopedCitationSpec` reads it; `command` is the project's LaTeX cite command. */
+export function createScopedCitation(format: ProjectFormat, key: string, scope: CitationScope, quoted: boolean, lookups: CitationScopeLookups, command?: string): string {
+  const { page, quotation } = deriveScopedCitationSpec(key, scope, quoted, lookups);
+  return createCitationSnippet(format, key, { ...(page === undefined ? {} : { page }), ...(quotation === undefined ? {} : { quotation }), ...(command === undefined ? {} : { command }) });
 }

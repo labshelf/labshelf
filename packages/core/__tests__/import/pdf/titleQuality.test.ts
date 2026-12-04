@@ -1,6 +1,6 @@
 /** Unit tests for telling real titles from filenames and placeholders in PDF metadata. */
 
-import { deriveUsableTitle } from '@labshelf/core';
+import { deriveUsableTitle, normalizeAuthors, normalizeTitle } from '@labshelf/core';
 
 describe('usableTitle', () => {
   it('rejects a filename left in Info.Title by the producer', () => {
@@ -27,5 +27,19 @@ describe('usableTitle', () => {
   it('keeps a genuine paper title', () => {
     const title = 'Attention Is All You Need';
     expect(deriveUsableTitle(title)).toBe(title);
+  });
+});
+
+describe('normalizeTitle', () => {
+  it('turns a file slug into words but keeps the hyphens of a written title', () => {
+    expect(normalizeTitle('nonlinear-damping_pendula')).toBe('nonlinear damping pendula');
+    expect(normalizeTitle('Análise não-linear de  pêndulos')).toBe('Análise não-linear de pêndulos');
+  });
+});
+
+describe('normalizeAuthors', () => {
+  it('splits two full names joined by a comma, but not a surname-first name', () => {
+    expect(normalizeAuthors('João Ávila, Inês Conceição')).toEqual(['João Ávila', 'Inês Conceição']);
+    expect(normalizeAuthors('Lee, Ann')).toEqual(['Lee, Ann']);
   });
 });

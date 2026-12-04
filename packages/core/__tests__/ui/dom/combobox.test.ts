@@ -216,3 +216,33 @@ describe("combobox pointer, blur and dispose", () => {
     expect(box.input.getAttribute("aria-expanded")).toBe("false");
   });
 });
+
+describe("a picker (listAll) by keyboard (qa_out O11)", () => {
+  const files: ComboboxSuggestion[] = ["results/decay.json", "figures/response.png", "results/sweep.csv"].map((path) => ({ label: path, value: path }));
+  function picker(onPick: (s: ComboboxSuggestion) => void): Combobox {
+    const box = mountCombobox({ label: "Output file", suggestions: files, listAll: true, onPick });
+    document.body.append(box.root);
+    return box;
+  }
+
+  it("picks the first filtered row on Enter when none is highlighted", () => {
+    const picked: string[] = [];
+    const box = picker((s) => picked.push(s.value));
+    box.input.dispatchEvent(new Event("focus"));
+    type(box, "response");
+    expect(key(box, "Enter").defaultPrevented).toBe(true);
+    expect(picked).toEqual(["figures/response.png"]);
+  });
+
+  it("keeps the typed filter when the field takes the focus again", () => {
+    const picked: string[] = [];
+    const box = picker((s) => picked.push(s.value));
+    type(box, "response");
+    box.input.dispatchEvent(new Event("blur"));
+    box.input.dispatchEvent(new Event("focus"));
+    expect(labels(box)).toEqual(["figures/response.png"]);
+    key(box, "ArrowDown");
+    key(box, "Enter");
+    expect(picked).toEqual(["figures/response.png"]);
+  });
+});

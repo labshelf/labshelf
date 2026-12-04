@@ -51,6 +51,7 @@ describe("numbered equations of a paper's PDF", () => {
     const inserted = await port.insert("paper", object, { assetName: "a1", takenLabels: [] });
     expect(inserted.via).toBe("arxiv");
     expect(inserted.markdown).toContain(`{#eq-polczynski2026magnetic-${label}}`);
-    expect(latexOf(inserted.markdown)).toBe(LATEX[label]);
+    // The note holds the display alone, without the "," or "." of the paper's sentence.
+    expect(latexOf(inserted.markdown)).toBe(LATEX[label]!.replace(/[,.]$/, ""));
   });
 });

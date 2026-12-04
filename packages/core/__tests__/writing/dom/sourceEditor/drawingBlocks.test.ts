@@ -6,7 +6,8 @@
 // while the cursor is in one.
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { figureEditButton, findFigureSpans } from "../../../../src/writing/dom/sourceEditor/drawingBlocks";
+import { figureEditButton, findFigureSpans, wrapNewFigure } from "../../../../src/writing/dom/sourceEditor/drawingBlocks";
+import { emptyFigure } from "../../../../src/qmd/chart/figureModel";
 import { chartTableAt } from "../../../../src/writing/dom/sourceEditor/tableCharts";
 
 const TABLE = String.raw`\begin{table}
@@ -56,5 +57,26 @@ describe("the preamble of a charted table", () => {
     const text = view.state.doc.toString();
     view.destroy();
     expect(text.startsWith("\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.18}\n\\begin{document}")).toBe(true);
+  });
+});
+
+describe("wrapNewFigure", () => {
+  const BLOCK = "% labshelf-figure {}\n\\begin{tikzpicture}\\end{tikzpicture}\n% end labshelf-figure";
+
+  it("puts a new figure in a figure environment with a caption and a label of its own", () => {
+    const model = { ...emptyFigure("plot", "0a1b2c3d"), title: "Phase plot" };
+    const text = wrapNewFigure(BLOCK, model, "", 0);
+    expect(text).toBe(`\\begin{figure}[htbp]\n  \\centering\n${BLOCK}\n  \\caption{Phase plot}\n  \\label{fig:phase-plot}\n\\end{figure}`);
+  });
+
+  it("labels an untitled figure by its id and never repeats a label the document has", () => {
+    expect(wrapNewFigure(BLOCK, emptyFigure("data", "0a1b2c3d"), "", 0)).toContain("\\label{fig:0a1b2c3d}");
+    const model = { ...emptyFigure("plot", "0a1b2c3d"), title: "Phase plot" };
+    expect(wrapNewFigure(BLOCK, model, "\\label{fig:phase-plot}", 0)).toContain("\\label{fig:phase-plot-0a1b2c3d}");
+  });
+
+  it("leaves a figure inserted inside a figure environment as it is", () => {
+    const doc = "\\begin{figure}\n\n\\end{figure}";
+    expect(wrapNewFigure(BLOCK, emptyFigure("plot", "0a1b2c3d"), doc, doc.indexOf("\n\n") + 1)).toBe(BLOCK);
   });
 });

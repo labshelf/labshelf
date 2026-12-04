@@ -84,3 +84,16 @@ describe("PageHighlights", () => {
     expect(marks(page)).toHaveLength(1);
   });
 });
+
+
+// QA 0.0.4 G54 H2: a click on a drawn highlight finds it, though its layer lies under the text layer.
+describe("PageHighlights.annotationAt", () => {
+  it("returns the highlight whose drawn box holds the point, and null beside it", () => {
+    const { page, painter } = setup();
+    painter.show([highlight("elsewhere", { id: "a7" })]);
+    const mark = marks(page)[0]!;
+    mark.getBoundingClientRect = () => rect(100, 200, 400, 40);
+    expect(painter.annotationAt(300, 220)?.id).toBe("a7");
+    expect(painter.annotationAt(300, 260)).toBeNull();
+  });
+});

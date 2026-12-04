@@ -157,6 +157,16 @@ describe("answerReaderCite insert", () => {
       .toEqual({ kind: "inserted", path: "main.tex", citation: "\\cite{smith2020}" });
   });
 
+  it("writes the project's natbib command, after a ~ when the cursor follows a word", async () => {
+    const fx = setup([project("a", "latex", {}, "main.tex")], { a: ["main.tex", "sec.tex"] }, {}, {
+      "a/main.tex": "\\usepackage{natbib}\n\\input{sec}", "a/sec.tex": "light sails.",
+    });
+    const version = await versionOf(fx, "sec.tex");
+    const reply = await answerReaderCite(fx.io, paper, { kind: "insert", projectId: "a", path: "sec.tex", version, offset: 12, quoted: false });
+    expect(reply).toEqual({ kind: "inserted", path: "sec.tex", citation: "~\\citep{smith2020}" });
+    expect(fx.texts["a/sec.tex"]).toBe("light sails.~\\citep{smith2020}");
+  });
+
   it("clamps an offset past the end", async () => {
     const fx = setup([project("a", "latex")], { a: ["main.tex"] }, {}, { "a/main.tex": "a\r\nb" });
     const version = await versionOf(fx);
@@ -244,6 +254,14 @@ describe("answerManuscriptInsert with a code listing", () => {
     const reply = await answerManuscriptInsert(fx.io, code, { kind: "insert", projectId: "a", path: "main.tex", version, offset, quoted: false });
     expect(reply).toMatchObject({ kind: "inserted", hint: "Added \\usepackage{listings} to the preamble for the listing." });
     expect(fx.texts["a/main.tex"]).toMatch(/^\\documentclass\{article\}\n\\usepackage\{amsmath\}\n\\usepackage\{listings\}\n\\lstset\{[^\n]*showstringspaces=false[^\n]*\}\n\\begin\{document\}\nSee\n% labshelf:code /);
+  });
+
+  it("moves a listing clicked into the preamble to just after \\begin{document}, and says so (qa_ins I8)", async () => {
+    const fx = setup([project("a", "latex")], { a: ["main.tex"] }, {}, { "a/main.tex": "\\documentclass{article}\n\\usepackage{listings}\n\\begin{document}\nSee here.\n\\end{document}\n" });
+    const { version, insert } = await read(fx, "a", "main.tex");
+    const reply = await answerManuscriptInsert(fx.io, code, { kind: "insert", projectId: "a", path: "main.tex", version, offset: "\\documentclass".length, quoted: false });
+    expect(reply).toMatchObject({ kind: "inserted", hint: expect.stringContaining("the preamble") });
+    expect(fx.texts["a/main.tex"]).toBe(`\\documentclass{article}\n\\usepackage{listings}\n\\begin{document}\n${insert}\nSee here.\n\\end{document}\n`);
   });
 
   it("writes the listing on lines of its own at the raw offset of a CRLF file, without touching the bibliography", async () => {
