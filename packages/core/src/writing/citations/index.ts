@@ -9,8 +9,10 @@ export type { HighlightChoice, PickText } from "./citeKeys.js";
 export { deriveSuggestedCiteKey, derivePapersByCiteKey, findSourceHeadings } from "./citeKeys.js";
 export type { SuggestableCiteKey, SourceHeading } from "./citeKeys.js";
 
-export { parseBibEntries, extractPlainField, readBibField, BIBLIOGRAPHY_HEADER, createBibliography, withBibliographyLine, listProjectCiteKeys, updateProjectBibliography } from "./bibliography.js";
-export type { BibEntry, DuplicateCiteKey, GeneratedBibliography, BibliographyLineResult } from "./bibliography.js";
+export { parseBibEntries, extractPlainField, readBibField, BIBLIOGRAPHY_HEADER, createBibliography, listProjectCiteKeys, updateProjectBibliography } from "./bibliography.js";
+export type { BibEntry, DuplicateCiteKey, GeneratedBibliography } from "./bibliography.js";
+export { withBibliographyLine } from "./bibliographyLine.js";
+export type { BibliographyLineResult } from "./bibliographyLine.js";
 
 export { checkBibliography, deriveMissingDoiFix, createPublishedVersionFinder } from "./bibliographyChecks.js";
 export type { BibliographyProblem, BibliographyFix, BibliographyCheckRule, PublishedVersion, PublishedVersionFinder } from "./bibliographyChecks.js";

@@ -162,9 +162,10 @@ async function addToBibliography(
   const context = createNodeProjectReadCompositionRoot(logger);
   await updateProjectBibliography(context, project, papers);
   const keys = [...await listProjectCiteKeys(context, project.folder, project.settings.format), picked.citeKey];
-  const generated = createBibliography(keys, papers);
   const file = path.join(project.folder, project.settings.bibliography ?? DEFAULT_BIBLIOGRAPHY);
-  if (await readOptionalFile(file) === generated.text) { return; }
+  const current = await readOptionalFile(file);
+  const generated = createBibliography(keys, papers, current);
+  if (current === generated.text) { return; }
   await writeFileAtomic(file, generated.text);
   await logger.log("INFO", "terminal.cite", "Paper added to the project bibliography", {
     file, key: picked.citeKey, entries: generated.resolved.length,

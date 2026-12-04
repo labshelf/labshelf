@@ -24,6 +24,8 @@ export interface BibliographyUpdate {
   /** True when the papers list of labshelf.yaml was rewritten. */
   papersWritten: boolean;
   missing: string[];
+  /** Cited keys no library paper has whose last entry labshelf.bib keeps (absent when none); the host warns about them. */
+  kept?: string[];
   /** "conflict": the Typst main file already loads another bibliography, so labshelf.bib must be added by hand. */
   mainLine: "present" | "added" | "conflict" | "no-main" | "not-needed";
 }

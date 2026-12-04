@@ -16,7 +16,13 @@
 :is(.ls-library, .ls-details) .muted-note { color: var(--ls-desc); font-style: italic; font-size: var(--ls-text-sm); line-height: 1.5; }
 
 /* ── Import preview (mounted on the body, on the cite-dialog shell) ── */
-.ls-import-preview .ls-import-body { display: flex; flex-direction: column; gap: var(--ls-space-3); padding: var(--ls-space-3); border: none; }
+/* Capped at the viewport so the heading and Cancel/Import stay on screen; only the list of papers scrolls. Restates the
+   shell's column layout so the cap holds even where cite-dialog.css is not loaded. */
+.ls-dialog.rd-cite-dialog.ls-import-preview {
+  display: flex; flex-direction: column; gap: var(--ls-space-4); box-sizing: border-box;
+  width: min(860px, 94vw); height: auto; max-height: min(680px, 88vh); padding: var(--ls-space-6);
+}
+.ls-import-preview .ls-import-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--ls-space-3); padding: var(--ls-space-3); border: none; }
 .ls-import-preview .ls-import-body p, .ls-import-preview .ls-import-counts { margin: 0; }
 .ls-import-preview .ls-import-counts { padding-left: var(--ls-space-6); }
 .ls-import-preview .ls-import-note { color: var(--ls-desc); font-size: var(--ls-text-sm); }
