@@ -1,6 +1,6 @@
 // Wires the library page host: what its handlers share (the channel to the UI, snapshots, mutations, logger, current folder), the dispatch of UI messages to them and adding papers to a Space.
 import {
-  PAPERS_DIR, PaperNotesStore, addPaperNote, cancelPaperCell, evalPaperMath, installPaperPython, restartPaperCell, runPaperCell, editPaperNote, formatError, movePaperFolders, placeOfSpace, listFolderPaths, removePaperNote, removePapers, sendCiteKeyUses, sendPaperDetails, setPapersInTrash, setPaperFields, setPaperTags, answerNoteFileRequest, answerPaperNoteFile,
+  PAPERS_DIR, PaperNotesStore, formatPaperTabTitle, addPaperNote, cancelPaperCell, evalPaperMath, installPaperPython, restartPaperCell, runPaperCell, editPaperNote, formatError, movePaperFolders, placeOfSpace, listFolderPaths, removePaperNote, removePapers, sendCiteKeyUses, sendPaperDetails, setPapersInTrash, setPaperFields, setPaperTags, answerNoteFileRequest, answerPaperNoteFile,
   type HostEndpoint, type LibraryUiHost, type ILogger, type PaperRecord, type ProjectShareDeps, type ShareHost, type SpaceStore, type SpacesHostPort, type UiToHost,
 } from "@labshelf/core";
 import { askInputBox, pickQuickEntry } from "@labshelf/core/dom";
@@ -229,7 +229,7 @@ export function attachLibraryHost(
     papers: async () => { await loaded(); return ctx.snapshots.current().papers; },
     sharing,
     addProjectSharing: addProjects,
-    paperTabName: (id) => { const paper = ctx.papers([id])[0]; return paper ? paper.citeKey || paper.title : undefined; },
+    paperTabName: (id) => { const paper = ctx.papers([id])[0]; return paper ? formatPaperTabTitle(paper) : undefined; },
     paperIdAtPath: async (path) => {
       await loaded();
       return ctx.snapshots.current().papers.find((p) => p.path === path)?.id ?? null;

@@ -1,5 +1,5 @@
 /** createPaperRecord reads the type, isbn and editors keys of metadata.yaml. */
-import { createPaperRecord } from "@labshelf/core";
+import { createPaperRecord, formatPaperTabTitle } from "@labshelf/core";
 
 const location = { id: "imai1986", path: "/lib/papers/imai1986", hasPdf: true };
 const KNOWN_TYPES = [
@@ -51,5 +51,20 @@ describe("createPaperRecord type, isbn and editors", () => {
   it("1.1a leaves editors absent when the key is missing or empty", () => {
     expect(createPaperRecord({ title: "T" }, location).editors).toBeUndefined();
     expect(createPaperRecord({ title: "T", editors: [] }, location).editors).toBeUndefined();
+  });
+});
+
+describe("formatPaperTabTitle", () => {
+  it("names a reader tab by the paper's title, not its cite key (qa_lib L10)", () => {
+    expect(formatPaperTabTitle({ title: "Attention Is All You Need", citeKey: "2017vaswani" })).toBe("Attention Is All You Need");
+  });
+
+  it("shortens a long title at a word, with an ellipsis", () => {
+    const tab = formatPaperTabTitle({ title: "A very long paper title about the scaling behaviour of transformer language models", citeKey: "k" });
+    expect(tab).toBe("A very long paper title about the…");
+  });
+
+  it("falls back to the cite key when the paper has no title", () => {
+    expect(formatPaperTabTitle({ title: "  ", citeKey: "2026huge" })).toBe("2026huge");
   });
 });

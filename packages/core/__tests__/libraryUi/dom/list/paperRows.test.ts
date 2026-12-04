@@ -249,3 +249,11 @@ describe("list keys", () => {
     expect(t.sent).toContainEqual({ type: "paper.open", id: "b" });
   });
 });
+
+describe("the reading-status buttons of the rows", () => {
+  it("are named by their action and the paper's title, so a list's buttons are told apart (qa_rob2 K2)", () => {
+    const t = mounted();
+    const names = t.rows().map((r) => r.querySelector(".status-mark")?.getAttribute("aria-label"));
+    expect(names.slice(0, 2)).toEqual(["Mark as Reading: A own", "Mark as Reading: B own"]);
+  });
+});

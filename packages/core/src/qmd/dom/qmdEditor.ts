@@ -281,7 +281,7 @@ function bindEmptySpace(session: Session, root: HTMLElement): () => void {
   const onEmptyDoubleClick = (event: MouseEvent): void => {
     if (event.button !== 0 || session.mode !== "visual" || session.readOnly || session.options.blocks === "text" || !placeCaretForInsert(view, event)) return;
     event.preventDefault();
-    showInsertMenu(view, { x: event.clientX, y: event.clientY }, () => toggleMode(session), paperOpener(session));
+    showInsertMenu(view, { x: event.clientX, y: event.clientY }, () => toggleMode(session), paperOpener(session), "panel");
   };
   root.addEventListener("mousedown", onEmptyClick);
   root.addEventListener("dblclick", onEmptyDoubleClick);
