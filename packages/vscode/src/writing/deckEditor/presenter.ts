@@ -139,8 +139,8 @@ export async function openPresenterPanels(deckUri: vscode.Uri, deps: DeckCommand
 }
 
 /** Opens the Poster Preview panel of a poster; the page loads and saves its calibration through the store, answered by request id. */
-export function openPosterPreviewPanel(deckUri: vscode.Uri, deps: DeckCommandDeps, store: CalibrationStore, pdf?: PdfPanelSource): Promise<vscode.WebviewPanel> {
-  return openDeckPanel({ deckUri, mode: "poster", title: `Poster Preview: ${deckLabel(deckUri)}`, deps, ...(pdf ? { pdf } : {}) }, async (message, post) => {
+export async function openPosterPreviewPanel(deckUri: vscode.Uri, deps: DeckCommandDeps, store: CalibrationStore, pdf?: PdfPanelSource): Promise<vscode.WebviewPanel> {
+  const panel = await openDeckPanel({ deckUri, mode: "poster", title: `Poster Preview: ${deckLabel(deckUri)}`, deps, ...(pdf ? { pdf } : {}) }, async (message, post) => {
     if (message.type !== "calibration") return;
     if (message.action === "load") {
       const calibration = await store.load();
@@ -150,4 +150,28 @@ export function openPosterPreviewPanel(deckUri: vscode.Uri, deps: DeckCommandDep
     await store.save(message.calibration);
     post({ type: "calibration", id: message.id, calibration: message.calibration });
   });
+  if (!pdf) followDeckEdits(panel, deckUri);
+  return panel;
+}
+
+const FOLLOW_DELAY_MS = 300;
+
+/** Sends the panel the deck and its theme again after each edit of either (debounced), so the preview shows the poster as edited. */
+function followDeckEdits(panel: vscode.WebviewPanel, deckUri: vscode.Uri): void {
+  const themeUri = vscode.Uri.joinPath(deckUri, "..", "theme.css");
+  const watched = new Set([deckUri.toString(), themeUri.toString()]);
+  let version = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const send = async (): Promise<void> => {
+    const deck = await readDeckText(deckUri);
+    if (deck === undefined) return;
+    const theme = await readThemeText(themeUri);
+    void panel.webview.postMessage({ type: "update", deck, theme, version: ++version } satisfies DeckHostMessage);
+  };
+  const subscription = vscode.workspace.onDidChangeTextDocument((event) => {
+    if (!watched.has(event.document.uri.toString()) || event.contentChanges.length === 0) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { void send(); }, FOLLOW_DELAY_MS);
+  });
+  panel.onDidDispose(() => { clearTimeout(timer); subscription.dispose(); });
 }

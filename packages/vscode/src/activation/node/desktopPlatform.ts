@@ -197,7 +197,7 @@ function createCellHosts(context: vscode.ExtensionContext, logger: ILogger): Cel
   // The bundle copies the driver beside extension.js.
   const out = path.join(context.extensionPath, "out");
   const drivers = { python: path.join(out, "cellDriver.py"), mathematica: path.join(out, "cellDriver.wl"), r: path.join(out, "cellDriver.R") };
-  const runner = createNodeCellRunner({ python, drivers, logger, locate: locateCellTool });
+  const runner = createNodeCellRunner({ python, drivers, logger, locate: launchCellTool });
   // Deactivation stops every cell process the runner started.
   context.subscriptions.push({ dispose: () => runner.dispose() });
   return {
@@ -208,12 +208,28 @@ function createCellHosts(context: vscode.ExtensionContext, logger: ILogger): Cel
   };
 }
 
-/** Finds python, wolframscript or Rscript; the path setting is read at each launch, so a change applies to the next process, and an empty one searches. */
-function locateCellTool(language: "python" | "mathematica" | "r"): Promise<string | undefined> {
+/** The tool and path setting of a cell language. */
+function cellToolSetting(language: "python" | "mathematica" | "r"): { tool: "python" | "wolframscript" | "Rscript"; setting: string; override: string | undefined } {
   const [tool, setting] = language === "python" ? ["python", "pythonPath"] as const
     : language === "mathematica" ? ["wolframscript", "wolframscriptPath"] as const : ["Rscript", "rscriptPath"] as const;
-  const override = vscode.workspace.getConfiguration("labshelf.cells").get<string>(setting)?.trim();
+  return { tool, setting, override: vscode.workspace.getConfiguration("labshelf.cells").get<string>(setting)?.trim() || undefined };
+}
+
+/** Finds python, wolframscript or Rscript; the path setting is read at each call, and an empty one searches. */
+function locateCellTool(language: "python" | "mathematica" | "r"): Promise<string | undefined> {
+  const { tool, override } = cellToolSetting(language);
   return locateTool(tool, override ? { override } : {});
+}
+
+/**
+ * The tool a new cell process launches, read at each launch so a changed setting applies to the next process (after Restart).
+ * A set path that is not a file is an error the run shows, never a silent switch to another interpreter.
+ */
+async function launchCellTool(language: "python" | "mathematica" | "r"): Promise<string | undefined> {
+  const { setting, override } = cellToolSetting(language);
+  const found = await locateCellTool(language);
+  if (override && found !== override) throw new Error(`labshelf.cells.${setting} is set to ${override}, which is not a file. Correct it or clear it in Settings.`);
+  return found;
 }
 
 const CELL_TOOLS: Readonly<Record<string, "python" | "mathematica" | "r">> = { "cells.pythonPath": "python", "cells.rscriptPath": "r", "cells.wolframscriptPath": "mathematica" };
@@ -223,7 +239,8 @@ async function describeTool(id: string): Promise<SettingsTabStatus | undefined> 
   const override = vscode.workspace.getConfiguration().get<string>(`labshelf.${id}`)?.trim() ?? "";
   const language = CELL_TOOLS[id];
   const found = language ? await locateCellTool(language) : override ? await locateTool("python", { override, env: {} }) : undefined;
-  if (override !== "" && found !== override) return { text: `Nothing found at ${override}${found ? `; ${found} is used instead` : ""}`, tone: "error" };
+  // A cell language's run stops at a wrong path (launchCellTool); pix2tex's Python still falls back.
+  if (override !== "" && found !== override) return { text: `Nothing found at ${override}${found && !language ? `; ${found} is used instead` : ""}`, tone: "error" };
   if (found) return { text: override ? `Found ${found}` : `Found ${found} automatically`, tone: "ok" };
   if (!language) return { text: "Uses LabShelf's own pix2tex, installed when first needed, or a Python on PATH that has it", tone: "idle" };
   return { text: language === "python" ? "No Python found; LabShelf offers to install its own when a cell first runs" : "Not found on this computer", tone: "idle" };

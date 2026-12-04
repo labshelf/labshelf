@@ -41,6 +41,8 @@ export function deckBaseCss(size: DeckSize): string {
     "[data-notes]{display:none}",
     // An image alone in its block is a block box: inline, the baseline gap under it makes the block's content taller than the block.
     "[data-block]>img:only-child{display:block}",
+    // So is a shape's svg: inline, the line box around it is taller than a thin line shape's 8px block.
+    "[data-block]>svg:only-child{display:block}",
     ...POSTER_RULES,
     // A text style the properties panel wrote on a block reaches its headings and paragraphs, over the theme's own.
     ...TEXT_INHERIT,

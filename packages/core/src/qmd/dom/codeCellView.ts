@@ -5,7 +5,7 @@ import type { Decoration, EditorView, NodeView, NodeViewConstructor } from "pros
 import { renderElement } from "../../ui/dom/index.js";
 import { completionStatus } from "@codemirror/autocomplete";
 import type { EditorView as CodeEditorView, KeyBinding } from "@codemirror/view";
-import type { CellLanguage, CellResult, CellRunInfo } from "../compute/index.js";
+import { cellRunCode, type CellLanguage, type CellResult, type CellRunInfo } from "../compute/index.js";
 import { paramValues, type CellParamValue } from "../item/index.js";
 import type { CellParamValues } from "./cellParamStrip.js";
 import { createCellParams, type CellParams } from "./codeCellParams.js";
@@ -70,10 +70,13 @@ class CodeCellView implements NodeView {
   private runTime = "";
   /** A raw LaTeX table shows rendered until its source is opened. */
   private readonly latexTable: LatexTablePreview;
+  /** The host's runner, sent the code with the cell's `#|` option lines after it (cellRunCode). */
+  private readonly onRunCell: RunCell | undefined;
 
   constructor(private node: ProseNode, private readonly view: EditorView, private readonly getPos: () => number | undefined,
-    decorations: readonly Decoration[], private readonly onRunCell?: RunCell, private readonly onRestartCell?: RestartCell, private readonly loadPlotly: PlotlyLoader = loadCorePlotly,
+    decorations: readonly Decoration[], runCell?: RunCell, private readonly onRestartCell?: RestartCell, private readonly loadPlotly: PlotlyLoader = loadCorePlotly,
     private readonly noteActions?: NoteActions) {
+    this.onRunCell = runCell && ((label, code, language, params, preview) => runCell(label, cellRunCode(code, this.node.attrs.options as string, language), language, params, preview));
     // The line is the cell's handle: dragging it moves the cell with its outputs (blockDragPlugin).
     this.actions = renderElement("div", { class: "qmd-cell-actions", contenteditable: "false", draggable: "true" });
     this.editor = createCodeCellEditor({

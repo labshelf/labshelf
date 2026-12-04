@@ -88,10 +88,11 @@ async function installChromium(chromium: ManagedChromiumProvider, logger: ILogge
   }
 }
 
-function reportFallback(htmlPath: string, message: string, deps: DeckExportDeps): void {
+/** Install Chromium is offered only when none was found: a found Chromium that failed to print is not fixed by installing one. */
+function reportFallback(htmlPath: string, message: string, chromiumFound: boolean, deps: DeckExportDeps): void {
   void Promise.resolve(vscode.env.openExternal(vscode.Uri.file(htmlPath).with({ fragment: "print" })));
   const { chromium } = deps;
-  const buttons = chromium ? [INSTALL_CHROMIUM] : [];
+  const buttons = chromium && !chromiumFound ? [INSTALL_CHROMIUM] : [];
   void Promise.resolve(vscode.window.showInformationMessage(message, ...buttons)).then(async (choice) => {
     if (choice === INSTALL_CHROMIUM && chromium) { await installChromium(chromium, deps.logger); }
   });
@@ -141,7 +142,7 @@ async function exportPdfFile(deckUri: vscode.Uri, folder: string, html: string, 
   );
   if (result.kind === "fallback") {
     await deps.logger.log("INFO", MODULE, "deck PDF fell back to printing", { deck: deckUri.fsPath, message: result.message });
-    reportFallback(result.htmlPath, result.message, deps);
+    reportFallback(result.htmlPath, result.message, result.chromiumFound, deps);
     return undefined;
   }
   await deps.logger.log("INFO", MODULE, "deck exported as PDF", { deck: deckUri.fsPath, out: result.path });

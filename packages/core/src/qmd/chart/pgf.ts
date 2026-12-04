@@ -11,7 +11,7 @@ type Cell = number | string | null;
 
 /** The PNG export's size in pixels, the aspect when the layout sets none. */
 const DEFAULT_PX = { width: 640, height: 400 };
-/** The most table rows written as coordinates, so pdflatex's main memory holds the figure; a longer table is sampled evenly. */
+/** The most table rows written as coordinates, so LaTeX's main memory holds the figure; a longer table is sampled evenly. */
 const MAX_ROWS = 2000;
 const DEFAULT_SAMPLES_2D = 100;
 /** The samples of y = f(x) and x = f(y) without their own: enough that a curve leaving the view at a pole ends near its edge. */
@@ -346,7 +346,7 @@ function sampled(table: ChartTable): { table: ChartTable; note: string | null } 
   if (rows <= MAX_ROWS) { return { table, note: null }; }
   const step = Math.ceil(rows / MAX_ROWS);
   const cols = table.cols.map((c) => ({ ...c, values: c.values.filter((_, i) => i % step === 0) }));
-  return { table: { ...table, cols }, note: `% Every ${step}th of the table's ${rows} rows is plotted, so pdflatex can hold the figure; the figure keeps all of them.` };
+  return { table: { ...table, cols }, note: `% One row in every ${step} of the table's ${rows} rows is plotted, so LaTeX can hold the figure; the chart keeps all of them.` };
 }
 
 function picture(model: ChartModel, table: ChartTable | null): string {

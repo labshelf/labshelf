@@ -11,6 +11,8 @@ const base = (width: string, height: string): string =>
     "[data-notes]{display:none}",
     // An image alone in its block is a block box, so the line's baseline gap below it does not overflow the block (QA G35).
     "[data-block]>img:only-child{display:block}",
+    // A shape's svg alone in its block is a block box too, so an 8px line shape does not overflow its block (QA 0.0.4 UI validation).
+    "[data-block]>svg:only-child{display:block}",
     // The header band and sections of a sectioned poster (spec 10.1).
     "[data-poster]{box-sizing:border-box;padding:var(--poster-content-margin,24px);overflow:hidden;display:flex;flex-direction:column;gap:var(--poster-content-margin,24px)}",
     "[data-poster] figure{margin:0;display:flex;flex-direction:column;min-height:0;flex:1 1 auto}",

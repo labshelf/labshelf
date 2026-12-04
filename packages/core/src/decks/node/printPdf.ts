@@ -71,7 +71,8 @@ async function readOptional(file: string): Promise<Uint8Array | undefined> {
   }
 }
 
-export type DeckPdfResult = { kind: "pdf"; path: string } | { kind: "fallback"; htmlPath: string; message: string }
+/** `chromiumFound` says whether a fallback came from a Chromium that failed to print (true) or from none being found. */
+export type DeckPdfResult = { kind: "pdf"; path: string } | { kind: "fallback"; htmlPath: string; message: string; chromiumFound: boolean }
 
 export interface ExportDeckPdfOptions {
   out: string;
@@ -137,5 +138,5 @@ export async function exportDeckPdf(html: string, options: ExportDeckPdfOptions)
   const htmlPath = fallbackHtmlPath(out);
   await fs.writeFile(htmlPath, html, "utf8");
   const lost = [options.marks ? MARKS_LOST : "", options.talk ? LAYOUT_LOST : ""].filter(Boolean);
-  return { kind: "fallback", htmlPath, message: [message, ...lost].join(" ") };
+  return { kind: "fallback", htmlPath, message: [message, ...lost].join(" "), chromiumFound: chromium !== undefined };
 }
