@@ -16,6 +16,10 @@ export interface IIndexedHashes {
   get(paperId: string): string | null;
   set(paperId: string, hash: string): void;
   delete(paperId: string): void;
+  /** How many papers are indexed. */
+  count(): number;
+  /** Forgets every paper, so the next rebuild indexes them all again. */
+  clear(): void;
 }
 
 export interface AiStores {
@@ -23,7 +27,7 @@ export interface AiStores {
   hashes: IIndexedHashes;
 }
 
-/** An opened AI database; the vector rows are keyed by the model that embedded them, which is known later. */
+/** An opened AI database; the vector rows are keyed by the model that embedded them, which is known later. `createStores` clears rows of another model. */
 export interface AiStorage {
   createStores(embeddingModelId: string): AiStores;
 }
@@ -157,10 +161,13 @@ export class AiIndexer {
   }
 
   /**
-   * Re-runs ingestion for every known paper. Used by the rebuild command.
-   * Resolves once every queued job, including earlier ones, has finished.
+   * Re-runs ingestion for every known paper. Used by the rebuild command; `force` forgets the content hashes first (in the queue, after
+   * earlier jobs), so unchanged papers are embedded again too. Resolves once every queued job, including earlier ones, has finished.
    */
-  async rebuildAll(): Promise<void> {
+  async rebuildAll(options: { force?: boolean } = {}): Promise<void> {
+    if (options.force) this.schedule(async () => {
+      try { this.deps.hashes.clear(); } catch (error) { await this.deps.logger.error("ai/indexer", error); }
+    });
     const papers = await this.deps.listPapers();
     for (const paper of papers) this.schedule(() => this.runIndex(paper.id));
     await this.tail;

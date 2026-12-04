@@ -340,3 +340,54 @@ describeIfSqlite("dropForeignKeyEmbeddings through openAiStorage", () => {
     expect(logger.log).not.toHaveBeenCalled();
   });
 });
+
+placeholderEnvTest("embedding model change");
+
+describeIfSqlite("embedding model change through openAiStorage", () => {
+  if (!sqliteAvailable()) return;
+  const { openAiStorage } = require("../../../src/ai/node/sqliteStore");
+  const ensureDir = async (target: string) => { fs.mkdirSync(target, { recursive: true }); };
+  const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };
+  const chunk = (paperId: string, embedding: Float32Array) => ({ record: { id: 0, paperId, kind: "section", text: "t" }, embedding });
+
+  it("keeps the index for the same model, clears it for another, counts and clears papers", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "labshelf-ai-model-"));
+    try {
+      const file = path.join(dir, "index.sqlite");
+      const first = (await openAiStorage(file, { ensureDir }, logger)).createStores("model-a");
+      await first.vectorStore.upsert([chunk("p1", new Float32Array([1, 0]))]);
+      first.hashes.set("p1", "h1");
+      expect(first.hashes.count()).toBe(1);
+
+      const same = (await openAiStorage(file, { ensureDir }, logger)).createStores("model-a");
+      expect(same.hashes.get("p1")).toBe("h1");
+      expect(await same.vectorStore.search(new Float32Array([1, 0]), 5)).toHaveLength(1);
+
+      const other = (await openAiStorage(file, { ensureDir }, logger)).createStores("model-b");
+      expect(other.hashes.get("p1")).toBeNull();
+      expect(other.hashes.count()).toBe(0);
+      expect(await other.vectorStore.search(new Float32Array([1, 0]), 5)).toEqual([]);
+
+      other.hashes.set("p2", "h2");
+      other.hashes.clear();
+      expect(other.hashes.count()).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("drops vectors of another size when a paper is upserted, and search skips mismatched rows", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "labshelf-ai-dim-"));
+    try {
+      const stores = (await openAiStorage(path.join(dir, "index.sqlite"), { ensureDir }, logger)).createStores("m");
+      await stores.vectorStore.upsert([chunk("p1", new Float32Array([1, 0]))]);
+      stores.hashes.set("p1", "h1");
+      await stores.vectorStore.upsert([chunk("p2", new Float32Array([1, 0, 0]))]);
+      expect(stores.hashes.get("p1")).toBeNull();
+      expect((await stores.vectorStore.search(new Float32Array([1, 0, 0]), 5)).map((m: { paperId: string }) => m.paperId)).toEqual(["p2"]);
+      expect(await stores.vectorStore.search(new Float32Array([1, 0]), 5)).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

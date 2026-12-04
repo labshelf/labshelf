@@ -126,6 +126,15 @@ describe("createPaperObjectService", () => {
     expect(result.markdown.split("\n\n")[0]).toBe("| A   | B   |\n| --- | --- |\n| 1   | 2   |");
   });
 
+  it("skips the arXiv tabular step while the paper-source method is off", async () => {
+    const tex = String.raw`\begin{table}\caption{R}\begin{tabular}{ll} A & B \\ 1 & 2 \end{tabular}\end{table}`;
+    const asked: string[] = [];
+    const off = await service({ eprintTex: async () => { asked.push("tex"); return tex; }, readImages: async () => ({ arxiv: false }) }).port.insert("p", byKind("table"), OPTIONS);
+    expect(off.via).toBe("pdf-text");
+    expect(asked).toEqual([]);
+    expect((await service({ eprintTex: async () => tex, readImages: async () => ({ arxiv: true }) }).port.insert("p", byKind("table"), OPTIONS)).via).toBe("arxiv");
+  });
+
   it("falls back from a failing source to the PDF text", async () => {
     const { port, log } = service({ eprintTex: async () => { throw new Error("offline"); } });
     const result = await port.insert("p", byKind("table"), OPTIONS);
