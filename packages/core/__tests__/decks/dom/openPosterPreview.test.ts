@@ -345,6 +345,15 @@ describe("poster preview small text", () => {
     expect(host.querySelector("[data-small-text]")!.textContent).toContain("12 pt: Equation 1");
   });
 
+  it("re-measures the poster after a deck edit, without reopening (QA 0.0.4 UI validation)", async () => {
+    const { preview, host } = await open();
+    expect(preview.smallText()).toHaveLength(2);
+    await preview.setDocument(LARGE_POSTER, THEME);
+    await settle();
+    expect(preview.smallText()).toEqual([]);
+    expect(host.textContent).toContain("No text below 24 pt");
+  });
+
   it("7.2e text at or above the threshold is not listed", async () => {
     const { host } = await open();
     const list = host.querySelector("[data-small-text]")!.textContent ?? "";

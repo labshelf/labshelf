@@ -28,3 +28,17 @@ export function isCellLanguage(value: unknown): value is CellLanguage {
 export function cellLanguageLabel(language: CellLanguage): string {
   return LABELS[language];
 }
+
+/** The languages whose `#` starts a comment, so a cell's `#|` option lines are valid code there. */
+const HASH_COMMENT: ReadonlySet<CellLanguage> = new Set<CellLanguage>(["python", "r"]);
+
+/**
+ * @returns the code a driver runs for a cell: `code` followed by the cell's figure option lines (`#| fig-…:` of `options`), so the R driver
+ * reads `fig-width` and `fig-height` from them while the code keeps its line numbers. Mathematica, where `#|` is not a comment, gets `code` alone.
+ */
+export function cellRunCode(code: string, options: string, language: CellLanguage): string {
+  const lines = options.split(/\r\n|\n|\r/).filter((line) => /^#\|\s*fig-/.test(line));
+  if (lines.length === 0 || !HASH_COMMENT.has(language)) { return code; }
+  const head = code === "" || code.endsWith("\n") ? code : `${code}\n`;
+  return `${head}${lines.join("\n")}\n`;
+}

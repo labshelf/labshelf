@@ -265,11 +265,11 @@ describe("Export PDF", () => {
     expect(vscode.env.openExternal).toHaveBeenCalledWith(expect.objectContaining({ fsPath: path.join(fx.deckDir, "intro.pdf") }));
   });
 
-  function fallbackDeps(fx: Fixture, overrides: Partial<DeckExportDeps> = {}) {
+  function fallbackDeps(fx: Fixture, overrides: Partial<DeckExportDeps> = {}, chromiumFound = false) {
     const htmlPath = path.join(fx.deckDir, "intro.html");
     const exportPdf = jest.fn(async () => {
       fs.writeFileSync(htmlPath, "<p>print me</p>");
-      return { kind: "fallback" as const, htmlPath, message: "No Chromium was found, so the deck opened for printing." };
+      return { kind: "fallback" as const, htmlPath, message: "No Chromium was found, so the deck opened for printing.", chromiumFound };
     });
     return { htmlPath, ...deps({ exportPdf: exportPdf as never, ...overrides }) };
   }
@@ -291,6 +291,14 @@ describe("Export PDF", () => {
     const call = infoCall("No Chromium was found, so the deck opened for printing.");
     expect(call).toBeDefined();
     expect(call).toEqual(expect.arrayContaining(["Install Chromium"]));
+  });
+
+  it("offers no Install Chromium when Chromium was found and failed to print (QA 0.0.4 UI validation)", async () => {
+    const fx = makeDeck();
+    const { deps: d } = fallbackDeps(fx, { chromium: chromiumFake({ installed: false }) as never }, true);
+    await runDeckExport(fx.deckUri, "pdf", d);
+    await flush();
+    expect(infoCall("No Chromium was found")).not.toContain("Install Chromium");
   });
 
   it("8.3b on fallback offers no Install Chromium without a provider", async () => {

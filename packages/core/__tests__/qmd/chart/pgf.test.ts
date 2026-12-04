@@ -178,7 +178,7 @@ describe("6.3b image-only charts", () => {
     };
     const m = dataChart(big, [{ type: "scatter", x: "A", y: "B", mode: "lines" }], "6a7b8c9d");
     const pgf = formatChartPgf(m, big) ?? "";
-    expect(pgf).toContain("% Every 6th of the table's 12000 rows is plotted");
+    expect(pgf).toContain("% One row in every 6 of the table's 12000 rows is plotted, so LaTeX can hold the figure");
     expect(pgf.match(/\(\d+,\d+\)/g)).toHaveLength(2000);
     expect(pgf).toContain("(11994,23988)");
   });

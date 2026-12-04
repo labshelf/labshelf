@@ -154,7 +154,7 @@ describe("exportDeckPdf", () => {
     const out = path.join(root, "talk.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => undefined, run, logger: makeLogger() });
     const htmlPath = path.join(root, "talk.html");
-    expect(result).toEqual({ kind: "fallback", htmlPath, message: NOT_FOUND });
+    expect(result).toEqual({ kind: "fallback", htmlPath, message: NOT_FOUND, chromiumFound: false });
     expect(await fs.readFile(htmlPath, "utf8")).toBe(HTML);
     expect(calls).toHaveLength(0);
   });
@@ -163,7 +163,7 @@ describe("exportDeckPdf", () => {
     const out = path.join(root, "slides");
     const result = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger() });
     const htmlPath = path.join(root, "slides.html");
-    expect(result).toEqual({ kind: "fallback", htmlPath, message: NOT_FOUND });
+    expect(result).toEqual({ kind: "fallback", htmlPath, message: NOT_FOUND, chromiumFound: false });
     expect(await fs.readFile(htmlPath, "utf8")).toBe(HTML);
   });
 
@@ -176,6 +176,8 @@ describe("exportDeckPdf", () => {
     expect(result.kind).toBe("fallback");
     if (result.kind !== "fallback") { return; }
     expect(result.htmlPath).toBe(htmlPath);
+    // Chromium was found, so the host must not offer to install it (QA 0.0.4 UI validation).
+    expect(result.chromiumFound).toBe(true);
     expect(result.message.startsWith(PRINT_FAILED_START)).toBe(true);
     expect(result.message).toBe(`${PRINT_FAILED_START} Chromium exited with code 1: crashed.`);
     expect(result.message).not.toContain("Install Chrome");
@@ -210,7 +212,7 @@ describe("exportDeckPdf", () => {
   it("A7 with no Chromium gives the print fallback with the Chromium message", async () => {
     const out = path.join(root, "poster.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger() });
-    expect(result).toEqual({ kind: "fallback", htmlPath: path.join(root, "poster.html"), message: NOT_FOUND });
+    expect(result).toEqual({ kind: "fallback", htmlPath: path.join(root, "poster.html"), message: NOT_FOUND, chromiumFound: false });
     expect(existsSync(path.join(root, "poster.html"))).toBe(true);
   });
 });

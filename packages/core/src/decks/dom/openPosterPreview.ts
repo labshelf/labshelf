@@ -12,13 +12,14 @@ export interface PosterPreviewOptions { html: string; theme: string; store: Cali
 
 export interface SmallTextFlag { block: string; leaf: number; pt: number; text: string }
 
-export interface PosterPreviewController { zoom(): number; setZoom(zoom: number): void; setUnit(unit: RulerUnit): void; smallText(): SmallTextFlag[]; printIssues(): PrintIssue[]; calibrated(): boolean; destroy(): void }
+/** `setDocument` shows an edited deck and measures it again (a no-op for content that cannot change, a PDF page). */
+export interface PosterPreviewController { setDocument(html: string, theme: string): Promise<void>; zoom(): number; setZoom(zoom: number): void; setUnit(unit: RulerUnit): void; smallText(): SmallTextFlag[]; printIssues(): PrintIssue[]; calibrated(): boolean; destroy(): void }
 
 /** A rect in canvas px. */
 export interface CanvasRect { left: number; top: number; width: number; height: number }
 
 /** The poster drawn in the canvas box: ready once drawn, then the text below a print size with its rects in canvas px, and optionally its measures for the print check. */
-export interface MountedPoster { ready: Promise<void>; smallText(thresholdPt: number): Array<SmallTextFlag & { rect: CanvasRect }>; printInput?(): PrintCheckInput; destroy(): void }
+export interface MountedPoster { ready: Promise<void>; smallText(thresholdPt: number): Array<SmallTextFlag & { rect: CanvasRect }>; printInput?(): PrintCheckInput; update?(html: string, theme: string): Promise<void>; destroy(): void }
 
 /** What a poster preview shows: the canvas in px (96 px per inch of print), the small-text threshold for its size, and how it is drawn. */
 export interface PosterContent { canvas: { width: number; height: number }; thresholdPt: number; mount(canvasBox: HTMLElement): MountedPoster }
@@ -328,7 +329,7 @@ function deckPosterContent(options: PosterPreviewOptions, size: DeckSize): Poste
       frame.frame.width = String(canvas.width);
       frame.frame.height = String(canvas.height);
       const page = { width: sideMm(size.w, size.unit), height: sideMm(size.h, size.unit) };
-      return { ready: frame.ready.then(() => undefined), smallText: (threshold) => findSmallText(frame, threshold), printInput: () => framePrintInput(frame, page), destroy: () => frame.destroy() };
+      return { ready: frame.ready.then(() => undefined), update: (html, theme) => frame.update(html, theme), smallText: (threshold) => findSmallText(frame, threshold), printInput: () => framePrintInput(frame, page), destroy: () => frame.destroy() };
     },
   };
 }
@@ -353,7 +354,21 @@ export async function openContentPosterPreview(host: HTMLElement, options: Conte
   const win = host.ownerDocument.defaultView;
   win?.addEventListener("resize", measure.render);
 
+  // The small text and the print check of what the frame shows now.
+  const check = (): void => {
+    showSmallText(view, ps, thresholdPt, options.onSelectLeaf, poster.smallText(thresholdPt));
+    if (!poster.printInput) return;
+    const input = poster.printInput();
+    ps.issues = checkPosterPrint(input);
+    showPrintCheck(view.aside, view.canvasBox, ps.issues, canvas.width / input.page.width, measure.centreOn, ps.flags.length);
+  };
+
   const controller: PosterPreviewController = {
+    setDocument: async (html, theme) => {
+      if (ps.destroyed || !poster.update) return;
+      await poster.update(html, theme);
+      if (!ps.destroyed) check();
+    },
     zoom: () => ps.zoom,
     setZoom: (next) => {
       const size = measure.viewSize();
@@ -377,12 +392,6 @@ export async function openContentPosterPreview(host: HTMLElement, options: Conte
 
   measure.fit();
   await poster.ready;
-  if (ps.destroyed) return controller;
-  showSmallText(view, ps, thresholdPt, options.onSelectLeaf, poster.smallText(thresholdPt));
-  if (poster.printInput) {
-    const input = poster.printInput();
-    ps.issues = checkPosterPrint(input);
-    showPrintCheck(view.aside, view.canvasBox, ps.issues, canvas.width / input.page.width, measure.centreOn, ps.flags.length);
-  }
+  if (!ps.destroyed) check();
   return controller;
 }

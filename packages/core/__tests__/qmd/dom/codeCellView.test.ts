@@ -201,6 +201,20 @@ describe("a loaded note's {py} or bare fence is a Python cell", () => {
     });
   }
 
+  it("G21 F17: Run on an R cell sends its `#|` option lines after the code, so the driver reads fig-width and fig-height and the code keeps its line numbers", () => {
+    const runs: Array<[string, string, string]> = [];
+    const view = load("```{r}\n#| fig-width: 3\n#| fig-height: 2\nplot(1:3)\n```\n", runs);
+    view.dom.querySelector<HTMLButtonElement>(".qmd-cell-run:not(.qmd-cell-restart)")!.click();
+    expect(runs).toEqual([["cell-1", "plot(1:3)\n#| fig-width: 3\n#| fig-height: 2\n", "r"]]);
+  });
+
+  it("G21 F17: a Mathematica cell's code is sent without its `#|` lines, which are not comments there", () => {
+    const runs: Array<[string, string, string]> = [];
+    const view = load("```{mathematica}\n#| label: m\n1+1\n```\n", runs);
+    view.dom.querySelector<HTMLButtonElement>(".qmd-cell-run:not(.qmd-cell-restart)")!.click();
+    expect(runs).toEqual([["m", "1+1\n", "mathematica"]]);
+  });
+
   it("4.3b picking R on the bare cell serialises ```{r}", () => {
     const view = load(BODIES.bare, []);
     view.dom.querySelector<HTMLButtonElement>(".qmd-cell-lang-picker")!.click();
