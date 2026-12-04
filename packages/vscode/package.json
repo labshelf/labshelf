@@ -718,6 +718,12 @@
         "icon": "$(file-media)"
       },
       {
+        "command": "labshelf.writing.consult",
+        "title": "Consult…",
+        "category": "LabShelf",
+        "icon": "$(book)"
+      },
+      {
         "command": "labshelf.writing.citeFromLibrary",
         "title": "Cite from Library",
         "category": "LabShelf",
@@ -1150,6 +1156,10 @@
         {
           "command": "labshelf.writing.italic",
           "when": "labshelf.writing.inProject"
+        },
+        {
+          "command": "labshelf.writing.consult",
+          "when": "activeCustomEditorId == 'labshelf.sourceEditor'"
         },
         {
           "command": "labshelf.writing.citeFromLibrary",
@@ -1720,6 +1730,12 @@
       }
     },
     "keybindings": [
+      {
+        "command": "labshelf.writing.consult",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k",
+        "when": "activeCustomEditorId == 'labshelf.sourceEditor'"
+      },
       {
         "command": "labshelf.reader.zoomIn",
         "key": "ctrl+=",

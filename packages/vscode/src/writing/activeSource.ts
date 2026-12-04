@@ -13,6 +13,8 @@ export interface SourceViewUpdates {
   linkOutput?(): void;
   /** Opens the page's Insert from Note picker, which inserts the chosen block with its origin comment itself. */
   insertFromNote?(): void;
+  /** Opens the page's consult chooser. */
+  consult?(): void;
 }
 
 /** One open source editor. Lines are 1-based. */

@@ -95,12 +95,13 @@
 .qmd-math-inline:hover { background: var(--ls-toolbar-hover); }
 .qmd-math-display { position: relative; display: block; max-width: 100%; border-radius: var(--ls-radius-lg); text-align: center; transition: background var(--ls-fast); }
 .qmd-math-display > .qmd-math-rendered { display: block; max-width: 100%; overflow-x: auto; padding: var(--ls-space-4) var(--ls-space-4); box-sizing: border-box; }
-/* The equation number sits at the right edge, outside the centred math, which keeps equal room on both sides. */
-.qmd-math-display.qmd-math-numbered > .qmd-math-rendered { padding-inline: 4em; }
+/* The equation number sits at the right edge, outside the centred math, which keeps equal room on both sides. A margin, not a padding: math
+   wider than a narrow pane (a consult window) scrolls inside the box and stops before the number instead of running under it. */
+.qmd-math-display.qmd-math-numbered > .qmd-math-rendered { margin-inline: 4em; }
 .qmd-math-number { position: absolute; top: 50%; right: var(--ls-space-4); transform: translateY(-50%); color: var(--ls-desc); user-select: none; }
 .qmd-math-editing > .qmd-math-number { display: none; }
 /* With step marks the gutter takes the right edge, so the number moves left of it and the math keeps equal room on both sides. */
-.qmd-math-display.qmd-math-numbered:has(> .qmd-math-steps-gutter) > .qmd-math-rendered { padding-inline: 6.5em; }
+.qmd-math-display.qmd-math-numbered:has(> .qmd-math-steps-gutter) > .qmd-math-rendered { margin-inline: 6.5em; }
 .qmd-math-display.qmd-math-numbered:has(> .qmd-math-steps-gutter) > .qmd-math-number { right: calc(var(--ls-space-4) + 2.5em); }
 .qmd-math-display:not(.qmd-math-editing):hover { background: var(--ls-code-bg); }
 .qmd-math-rendered svg { vertical-align: var(--qmd-math-valign); max-width: none; }

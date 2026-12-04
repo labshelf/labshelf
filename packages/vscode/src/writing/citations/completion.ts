@@ -33,6 +33,7 @@ import {
   KEY_ACCEPTED_COMMAND, UPDATE_BIBLIOGRAPHY_COMMAND, citationItem, findPageArgumentCompletion, targetItems, targetsOfPaper, updateBibliography,
 } from "./completionItems.js";
 import { CitationHoverProvider } from "./hover.js";
+import { registerConsultCommand } from "../../consult/consultCommand.js";
 
 export class CitationCompletionProvider implements vscode.CompletionItemProvider {
   constructor(private readonly workspace: CitationWorkspace) {}
@@ -248,5 +249,6 @@ export function registerCitationProviders(
     vscode.workspace.onDidSaveTextDocument((document) => void sync.update(document.uri.fsPath)),
   );
   registerCitationFromLibrary(context, workspace, activeSource);
+  registerConsultCommand(context, activeSource);
   return sync;
 }
