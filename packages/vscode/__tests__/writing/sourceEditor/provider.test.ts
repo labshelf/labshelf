@@ -98,6 +98,16 @@ describe("the view's updates", () => {
     expect(commands()).toEqual([{ type: "command", command: { kind: "insertText", text: "\\alpha" } }]);
   });
 
+  it("insertFromNote posts one command message so the LabShelf editor opens its Insert from note", async () => {
+    const { fromPage, updates, commands } = await open();
+    fromPage({ type: "ready" });
+    await settle();
+
+    (updates as unknown as { insertFromNote(): void }).insertFromNote();
+
+    expect(commands()).toEqual([{ type: "command", command: { kind: "insertFromNote" } }]);
+  });
+
   it("4.2c insertSnippet posts one command message with the snippet", async () => {
     const { fromPage, updates, commands } = await open();
     fromPage({ type: "ready" });

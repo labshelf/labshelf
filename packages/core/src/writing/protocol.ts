@@ -16,14 +16,16 @@ interface SourceComment { author: string; body: string; createdAt: string }
 interface SourceCommentRange { id: string; from: number; to: number; comments: SourceComment[] }
 interface SourcePeer { name: string; colour: string; anchor: number; head: number }
 
-type SourceEditorCommand =
+export type SourceEditorCommand =
   | { kind: "insertText"; text: string }
   | { kind: "insertSnippet"; snippet: string }
   | { kind: "wrap"; style: WrapKind }
   // Cite from Library, run by the host's command: the page opens its popup.
   | { kind: "citeFromLibrary" }
   // Link Output…, run by the host's command: the page opens its own dialog.
-  | { kind: "linkOutput" };
+  | { kind: "linkOutput" }
+  // Insert from Note…, run by the host's command: the page opens its note picker.
+  | { kind: "insertFromNote" };
 
 export type SourceEditorInbound =
   | { type: "init"; path: string; projectId: string; language: "latex" | "typst"; text: string; lineBreak: "\n" | "\r\n"; version: number; readOnly: boolean; dirty: boolean; review?: { mode: ReviewMode; author: string }; mathPreview?: boolean; spelling?: boolean; typing?: TypingHelpers; selectionPopup?: SelectionPopupPrefs }
@@ -165,13 +167,15 @@ function parseReview(value: unknown): { mode: ReviewMode; author: string } | und
   return isRecord(value) && isOneOf(REVIEW_MODES, value.mode) && isString(value.author) ? { mode: value.mode, author: value.author } : undefined;
 }
 
-function parseCommand(value: unknown): SourceEditorCommand | undefined {
+/** The command of a `{type: "command"}` message; anything else is undefined. */
+export function parseSourceEditorCommand(value: unknown): SourceEditorCommand | undefined {
   if (!isRecord(value)) { return undefined; }
   if (value.kind === "insertText" && isString(value.text)) { return { kind: "insertText", text: value.text }; }
   if (value.kind === "insertSnippet" && isString(value.snippet)) { return { kind: "insertSnippet", snippet: value.snippet }; }
   if (value.kind === "wrap" && isOneOf(WRAP_KINDS, value.style)) { return { kind: "wrap", style: value.style }; }
   if (value.kind === "citeFromLibrary") { return { kind: "citeFromLibrary" }; }
   if (value.kind === "linkOutput") { return { kind: "linkOutput" }; }
+  if (value.kind === "insertFromNote") { return { kind: "insertFromNote" }; }
   return undefined;
 }
 
@@ -219,7 +223,7 @@ function parseInboundBody(value: Record<string, unknown>): SourceEditorInbound |
       return problems && { type: "problems", problems };
     }
     case "command": {
-      const command = parseCommand(value.command);
+      const command = parseSourceEditorCommand(value.command);
       return command && { type: "command", command };
     }
     case "response":

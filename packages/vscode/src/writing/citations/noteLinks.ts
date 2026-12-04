@@ -11,6 +11,7 @@ import { runSafely } from "../../command/index.js";
 import { findCitingProject } from "./backlinks.js";
 import { insertBlock, readManuscriptLanguage as readLanguage, type ManuscriptLanguage as Language } from "./linkMarks.js";
 import { ManuscriptMarks, registerManuscriptMarks, type MarkedView, type MarkKind } from "./manuscriptMarks.js";
+import type { ActiveSource } from "../activeSource.js";
 import type { ReadyProject, WritingProjects } from "../projects/index.js";
 
 const MODULE = "writing/noteLinks";
@@ -30,6 +31,7 @@ export interface NoteLinkDeps {
   notes: Pick<ProjectNotesStore, "list" | "read">;
   logger: ILogger;
   library: () => NoteLinkLibrary | undefined;
+  activeSource: Pick<ActiveSource, "current">;
 }
 
 /** One origin comment of a document with its computed state. */
@@ -131,7 +133,10 @@ function createNoteMarkKind(deps: NoteLinkDeps): MarkKind<OriginView> {
   };
 }
 
+/** A LabShelf editor opens its page's own picker, which inserts the block itself; a native editor keeps the QuickPick. */
 async function insertFromNote(deps: NoteLinkDeps, marks: ManuscriptMarks<OriginView>): Promise<void> {
+  const view = deps.activeSource.current();
+  if (view?.updates?.insertFromNote) { view.updates.insertFromNote(); return; }
   const editor = vscode.window.activeTextEditor;
   const language = editor && readLanguage(editor.document);
   if (!editor || !language) { return; }

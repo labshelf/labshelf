@@ -62,10 +62,14 @@ export function createConsult(options: ConsultOptions): Consult {
   const onError = (error: unknown): void => { options.onError?.(error); };
 
   const linkOutput = (): void => { options.actions?.()?.linkOutput?.(); };
+  const insertFromNote = (): void => { options.actions?.()?.insertFromNote?.(); };
   const choose = (kind?: ConsultKind): void => {
     if (kind) memory.kind = kind;
-    const canLinkOutput = options.actions?.()?.linkOutput !== undefined;
-    openConsultChooser({ client, memory, onPick: (entry) => { void open(entry); }, onError, ...(canLinkOutput ? { onLinkOutput: linkOutput } : {}) });
+    const actions = options.actions?.();
+    openConsultChooser({
+      client, memory, onPick: (entry) => { void open(entry); }, onError,
+      ...(actions?.linkOutput ? { onLinkOutput: linkOutput } : {}), ...(actions?.insertFromNote ? { onInsertFromNote: insertFromNote } : {}),
+    });
   };
 
   /** The manuscript windows with their views, stamped with when each was last used. */

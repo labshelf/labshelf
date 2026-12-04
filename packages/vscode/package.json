@@ -1140,7 +1140,7 @@
         },
         {
           "command": "labshelf.writing.insertFromNote",
-          "when": "labshelf.writing.inProject && editorLangId == latex"
+          "when": "labshelf.writing.inProject && (editorLangId == latex || activeCustomEditorId == 'labshelf.sourceEditor')"
         },
         {
           "command": "labshelf.writing.updateFromNote",

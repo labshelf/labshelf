@@ -18,6 +18,8 @@ export interface ConsultChooserOptions {
   onError?(error: unknown): void;
   /** Adds a Link output… row, for a surface that links outputs; it closes the chooser first. */
   onLinkOutput?(): void;
+  /** Adds an Insert from note… row on the Notes list, for a surface that inserts from notes; it closes the chooser first. */
+  onInsertFromNote?(): void;
 }
 
 const KINDS: ReadonlyArray<{ kind: ConsultKind; label: string; placeholder: string }> = [
@@ -179,7 +181,7 @@ class ConsultChooser {
     void this.load();
   }
 
-  /** The action rows: Browse… for code when the host can browse, then Link output… when the surface links outputs. */
+  /** The action rows: Browse… for code when the host can browse, then Link output… when the surface links outputs, and Insert from note… on the Notes list. */
   private actions(): Row[] {
     const actions: Row[] = [];
     if (this.canBrowse && this.kind === "code") {
@@ -189,6 +191,10 @@ class ConsultChooser {
     if (onLinkOutput) {
       // Outputs are linked from their own popup, so the chooser closes first.
       actions.push({ type: "action", label: "Link output…", detail: "A figure, table or value from a code repository", icon: "vs-link", run: () => { this.close(); onLinkOutput(); } });
+    }
+    const { onInsertFromNote } = this.options;
+    if (onInsertFromNote && this.kind === "notes") {
+      actions.push({ type: "action", label: "Insert from note…", detail: "An equation or output from a note", icon: "note", run: () => { this.close(); onInsertFromNote(); } });
     }
     return actions;
   }

@@ -11,6 +11,8 @@ export interface SourceViewUpdates {
   citeFromLibrary(): void;
   /** Opens the page's Link Output… dialog, which links the output and inserts its reference itself. */
   linkOutput?(): void;
+  /** Opens the page's Insert from Note picker, which inserts the chosen block with its origin comment itself. */
+  insertFromNote?(): void;
 }
 
 /** One open source editor. Lines are 1-based. */
