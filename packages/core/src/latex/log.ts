@@ -3,9 +3,9 @@
 
 import type { LatexEngine } from "../writing/project/index.js";
 
-// Reading the transcript: errors, warnings and bad boxes, each placed in the file and line it came from.
+// Reading the transcript: errors, warnings, bad boxes and missing characters, each placed in the file and line it came from.
 
-type TexLogMessageKind = "error" | "warning" | "badbox";
+type TexLogMessageKind = "error" | "warning" | "badbox" | "missingCharacter";
 
 export interface TexLogMessage {
   kind: TexLogMessageKind;
@@ -18,6 +18,10 @@ export interface TexLogMessage {
   line?: number;
   /** For errors: the source text up to the point where TeX stopped (the `l.<n>` line). */
   context?: string;
+  /** For a missing character: the font that lacks it, as `describeFontName` words it. */
+  font?: string;
+  /** For missing characters grouped by `parseTexLog`: every one the font lacks in the file, "" for one the log does not name. */
+  characters?: string[];
 }
 
 // PLATFORM: TeX Live breaks transcript lines at max_print_line, 79 characters by default.
@@ -30,13 +34,20 @@ const BAD_BOX = /^(?:Over|Under)full \\[hv]box \(.*?\)(?:.*? at lines? (\d+))?/;
 const CONTEXT_LINE = /^l\.(\d+) ?(.*)$/;
 const INPUT_LINE = /on input line (\d+)/;
 const CONTINUATION = /^\([A-Za-z@-]+\)(?:\s+(?=\S)|\s*$)/;
+// \tracinglostchars 1 or 2 logs this line (XeTeX and LuaTeX add the code point); 3 makes it an error ending in "." instead of "!".
+const MISSING_CHARACTER = /^Missing character: There is no (.+?)(?: \(U\+([0-9A-F]{4,6})\))? in font (.+?)[!.]$/;
+
+/** XeTeX and LuaTeX count a line's width in characters, so one outside the BMP is one, not two UTF-16 units. */
+function isWrapped(line: string): boolean {
+  return line.length >= WRAP_WIDTH && Array.from(line).length === WRAP_WIDTH;
+}
 
 function unwrap(log: string): string[] {
   const lines: string[] = [];
   let pending = "";
   for (const line of log.split(/\r?\n/)) {
     pending += line;
-    if (line.length === WRAP_WIDTH) { continue; }
+    if (isWrapped(line)) { continue; }
     lines.push(pending);
     pending = "";
   }
@@ -125,6 +136,27 @@ function skipToBlank(lines: string[], start: number): number {
   return end;
 }
 
+/** "[lmroman10-regular]:mapping=tex-text;" (a font file) and "\"Noto Serif/OT:script=latn;\"" (a system font) name the font before their features. */
+function describeFontName(raw: string): string {
+  const file = /^\[([^\]]+)\]/.exec(raw);
+  if (file) { return file[1]!.split(/[\\/]/).pop()!; }
+  return raw.replace(/^"/, "").split(/[:/"]/)[0]!.trim();
+}
+
+/** The character itself, or "" when the log names it only as a byte pdfTeX wrote raw. */
+function describeCharacter(written: string, codePoint: string | undefined): string {
+  if (codePoint) { return String.fromCodePoint(Number.parseInt(codePoint, 16)); }
+  return Array.from(written).length === 1 && written !== "\uFFFD" ? written : "";
+}
+
+function readMissingCharacter(line: string, file: string | undefined): TexLogMessage | undefined {
+  const match = MISSING_CHARACTER.exec(line);
+  if (!match) { return undefined; }
+  const message: TexLogMessage = { kind: "missingCharacter", text: describeCharacter(match[1]!, match[2]), font: describeFontName(match[3]!) };
+  if (file) { message.file = file; }
+  return message;
+}
+
 function readTexLog(log: string): TexLogMessage[] {
   const lines = unwrap(log);
   const files = new FileStack();
@@ -147,6 +179,11 @@ function readTexLog(log: string): TexLogMessage[] {
       i = end;
       continue;
     }
+    const missing = readMissingCharacter(line, file);
+    if (missing) {
+      messages.push(missing);
+      continue;
+    }
     const badBox = BAD_BOX.exec(line);
     if (badBox) {
       messages.push({ kind: "badbox", text: line.trim(), ...(file ? { file } : {}), ...(badBox[1] ? { line: Number(badBox[1]) } : {}) });
@@ -164,7 +201,8 @@ export type BuildProblemSeverity = "error" | "warning" | "info";
 
 /** The problems a preview marks on the PDF. */
 /** `overfull` is a line wider than the margin (\\hbox); `overfullPage` is content taller than the page (\\vbox). */
-export type BuildProblemKind = "undefinedCitation" | "undefinedReference" | "overfull" | "overfullPage";
+/** `missingCharacter` is characters the font lacks, which the engine leaves out of the PDF; its `subject` holds them. */
+export type BuildProblemKind = "undefinedCitation" | "undefinedReference" | "overfull" | "overfullPage" | "missingCharacter";
 
 export interface BuildProblem {
   severity: BuildProblemSeverity;
@@ -173,7 +211,7 @@ export interface BuildProblem {
   file?: string;
   line?: number;
   kind?: BuildProblemKind;
-  /** The cite key or label the problem is about. */
+  /** The cite key or label the problem is about; for a missing character, the characters. */
   subject?: string;
 }
 
@@ -210,7 +248,18 @@ function missingFile(name: string): Explanation {
   };
 }
 
+function missingCharacterHint(engine: LatexEngine): string {
+  if (engine === "pdflatex") {
+    return "Write math symbols in math mode, such as $\\alpha$ or $\\geq$, or switch the compiler to XeLaTeX and load a font that has them with \\usepackage{fontspec} and \\setmainfont.";
+  }
+  return "Load a font that has them: \\usepackage{fontspec} with \\setmainfont{Noto Serif} (\\setmonofont for code listings, a CJK font such as Noto Serif CJK SC for Chinese or Japanese), or write math symbols in math mode, such as $\\alpha$ or $\\geq$.";
+}
+
 const ERROR_RULES: Rule[] = [
+  [MISSING_CHARACTER, (match, _, engine) => {
+    const code = match[2] ? ` (U+${match[2]})` : "";
+    return { message: `Character ${match[1]}${code} is not in font ${describeFontName(match[3]!)}.`, hint: missingCharacterHint(engine) };
+  }],
   [/^Undefined control sequence/, (_, m, engine) => {
     const command = lastCommand(m.context);
     return { message: command ? `Unknown command ${command}.` : "Unknown command.", hint: unknownCommandHint(command, engine) };
@@ -278,9 +327,27 @@ function withoutInputLine(text: string): string {
   return text.replace(/ on input line \d+\.?$/, ".");
 }
 
+// A long document misses the same characters many times; listing a few dozen says which font to change.
+const LISTED_CHARACTERS = 40;
+
+/** One warning for every missing character a font lacks in one file; `characters` is in the order TeX met them, "" for an unnamed one. */
+function explainMissingCharacters(font: string, characters: readonly string[], engine: LatexEngine): Explanation {
+  const named = [...new Set(characters.filter((c) => c !== ""))];
+  const count = named.length + characters.filter((c) => c === "").length;
+  const verb = count === 1 ? "is" : "are";
+  const listed = named.length > LISTED_CHARACTERS ? `${named.slice(0, LISTED_CHARACTERS).join(" ")} …` : named.join(" ");
+  return {
+    message: `${count} character${count === 1 ? "" : "s"} ${verb} not in font ${font} and ${verb} missing from the PDF${listed ? `: ${listed}` : "."}`,
+    hint: missingCharacterHint(engine),
+    kind: "missingCharacter",
+    subject: named.join(""),
+  };
+}
+
 function explanation(message: TexLogMessage, engine: LatexEngine): [BuildProblemSeverity, Explanation] {
   const raw = { message: withoutInputLine(message.source ? `${message.source}: ${message.text}` : message.text) };
   if (message.kind === "badbox") { return ["info", explainBadBox(message.text)]; }
+  if (message.kind === "missingCharacter") { return ["warning", explainMissingCharacters(message.font ?? "", message.characters ?? [message.text], engine)]; }
   const rules = message.kind === "error" ? ERROR_RULES : WARNING_RULES;
   const explained = applyRules(rules, message, engine);
   const severity = message.kind === "error" ? "error" : message.source === "LaTeX Font" ? "info" : "warning";
@@ -300,6 +367,15 @@ export function describeTexMessage(message: TexLogMessage, engine: LatexEngine):
   return problem;
 }
 
+/** TeX names no line for a missing character; the first source line (1-based) outside a comment that holds one of them stands in. */
+export function findMissingCharacterLine(source: string, characters: string): number | undefined {
+  const wanted = new Set(Array.from(characters));
+  if (wanted.size === 0) { return undefined; }
+  const lines = source.split(/\r?\n/);
+  const index = lines.findIndex((line) => Array.from(line.replace(/(^|[^\\])%.*$/, "$1")).some((c) => wanted.has(c)));
+  return index === -1 ? undefined : index + 1;
+}
+
 // Listing the problems of a build, in the order TeX met them.
 
 // TeX follows a fatal error with these; they say only that the run stopped.
@@ -309,13 +385,29 @@ function key(problem: BuildProblem): string {
   return `${problem.file ?? ""}:${problem.line ?? ""}:${problem.severity}:${problem.message}`;
 }
 
+/** Folds every missing character of one font in one file into one message, where the first of them was. */
+function groupMissingCharacters(messages: readonly TexLogMessage[]): TexLogMessage[] {
+  const groups = new Map<string, string[]>();
+  const out: TexLogMessage[] = [];
+  for (const message of messages) {
+    if (message.kind !== "missingCharacter") { out.push(message); continue; }
+    const id = `${message.file ?? ""}\0${message.font ?? ""}`;
+    const known = groups.get(id);
+    if (known) { known.push(message.text); continue; }
+    const characters = [message.text];
+    groups.set(id, characters);
+    out.push({ ...message, characters });
+  }
+  return out;
+}
+
 export function parseTexLog(log: string, engine: LatexEngine): BuildProblem[] {
   const messages = readTexLog(log);
   const hasCause = messages.some((message) => message.kind === "error" && !AFTERMATH.test(message.text));
   const kept = (message: TexLogMessage): boolean => !(hasCause && message.kind === "error" && AFTERMATH.test(message.text));
   const seen = new Set<string>();
   const problems: BuildProblem[] = [];
-  for (const message of messages.filter(kept)) {
+  for (const message of groupMissingCharacters(messages.filter(kept))) {
     const problem = describeTexMessage(message, engine);
     if (!problem || seen.has(key(problem))) { continue; }
     seen.add(key(problem));

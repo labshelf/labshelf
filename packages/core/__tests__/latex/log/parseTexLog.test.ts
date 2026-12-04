@@ -53,4 +53,22 @@ describe("parseTexLog on TeX Live logs", () => {
       { severity: "info", message: "A line sticks 109.6pt into the margin.", file: "main.tex", line: 3, kind: "overfull" },
     ]);
   });
+  it("groups XeLaTeX's missing characters into one warning per font, with the characters", () => {
+    const [problem, ...rest] = parseTexLog(fixture("missingchar-xelatex"), "xelatex");
+    expect(rest).toEqual([]);
+    expect(problem).toMatchObject({
+      severity: "warning",
+      message: "12 characters are not in font lmroman10-regular and are missing from the PDF: α ≥ 中 文 ω ≈ β ∑ γ 日 本 語",
+      file: "main.tex",
+      kind: "missingCharacter",
+      subject: "α≥中文ω≈β∑γ日本語",
+    });
+    expect(problem?.hint).toContain("\\setmainfont");
+  });
+
+  it("reads LuaLaTeX's missing characters the same way", () => {
+    expect(parseTexLog(fixture("missingchar-lualatex"), "lualatex")).toMatchObject([
+      { severity: "warning", file: "main.tex", kind: "missingCharacter", subject: "α≥中文ω≈β∑γ日本語" },
+    ]);
+  });
 });

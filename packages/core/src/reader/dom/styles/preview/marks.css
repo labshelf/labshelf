@@ -3,6 +3,7 @@
 .rd-problem-mark { position: absolute; box-sizing: border-box; border-radius: var(--ls-radius-sm); }
 .rd-problem-mark--undefinedCitation,
 .rd-problem-mark--undefinedReference,
+.rd-problem-mark--missingCharacter,
 .rd-problem-mark--preprint {
   --rd-mark-color: var(--ls-error);
   background-image:
@@ -12,7 +13,8 @@
   background-position: 0 100%, var(--ls-space-3) 100%;
   background-repeat: repeat-x;
 }
-.rd-problem-mark--preprint { --rd-mark-color: var(--ls-warning); }
+.rd-problem-mark--preprint,
+.rd-problem-mark--missingCharacter { --rd-mark-color: var(--ls-warning); }
 .rd-problem-mark--overfull {
   margin-left: var(--ls-space-4); width: var(--ls-space-2);
   background: var(--ls-warning); opacity: 0.85;
