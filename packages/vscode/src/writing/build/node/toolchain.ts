@@ -19,7 +19,11 @@ export interface ToolchainDeps {
 
 /** Explains a toolchain that could not be prepared; a declined prompt needs no message because the user chose it. */
 export async function reportToolchainMissing(missing: ToolchainMissing): Promise<void> {
-  if (missing.reason !== "install-failed") { return; }
+  if (missing.reason === "declined") { return; }
+  if (missing.reason === "choice-unmet") {
+    void vscode.window.showErrorMessage(missing.message);
+    return;
+  }
   const choice = await vscode.window.showErrorMessage(`LaTeX could not be installed: ${missing.message}`, OPEN_GUIDE);
   if (choice === OPEN_GUIDE) { await vscode.env.openExternal(vscode.Uri.parse(deriveTexLiveGuideUrl(process.platform))); }
 }

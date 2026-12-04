@@ -41,7 +41,9 @@ export type ProjectBuildResult =
   | TypstBuildResult
   | { status: "no-main" }
   | { status: "toolchain-missing"; reason: "declined" }
-  | { status: "toolchain-missing"; reason: "install-failed"; message: string };
+  | { status: "toolchain-missing"; reason: "install-failed"; message: string }
+  /** The user chose the system TeX in Settings > Tools and none is found; nothing is installed, since a LabShelf TeX would not be used. */
+  | { status: "toolchain-missing"; reason: "choice-unmet"; message: string };
 
 export type ToolchainMissing = Extract<ProjectBuildResult, { status: "toolchain-missing" }>;
 

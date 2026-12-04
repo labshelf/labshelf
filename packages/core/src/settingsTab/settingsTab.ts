@@ -4,7 +4,7 @@ import { resolveSettingsCategory, type SettingsCategoryId } from "./catalog.js";
 
 export type SettingsTabValue = boolean | number | string | string[];
 
-export type SettingsTabTone = "ok" | "error" | "idle";
+export type SettingsTabTone = "ok" | "warning" | "error" | "idle";
 
 /** A line under a setting, e.g. where a program was found; the tone also shows as a dot, and the words carry the state on their own. */
 export interface SettingsTabStatus {

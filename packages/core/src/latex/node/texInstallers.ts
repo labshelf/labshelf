@@ -98,11 +98,11 @@ export type RunFile = (file: string, args: string[]) => Promise<unknown>;
 
 /**
  * PLATFORM: a helper launched by a browser writes files that inherit com.apple.quarantine; macOS then
- * SIGKILLs the quarantined binaries at exec (exit 137). A failure is logged, not thrown: the tools may still run.
+ * SIGKILLs the quarantined binaries at exec (exit 137). -s keeps xattr off symlink targets, so a dangling link in a conda environment is no error. A failure is logged, not thrown: the tools may still run.
  */
 export async function removeQuarantine(dir: string, logger: ILogger, exec: RunFile = execFileAsync): Promise<void> {
   try {
-    await exec("/usr/bin/xattr", ["-dr", "com.apple.quarantine", dir]);
+    await exec("/usr/bin/xattr", ["-drs", "com.apple.quarantine", dir]);
     await logger.log("INFO", MODULE, "Removed the quarantine attribute", { dir });
   } catch (error) {
     // TRAP: xattr exits non-zero with "No such xattr" when nothing is quarantined, the normal case.

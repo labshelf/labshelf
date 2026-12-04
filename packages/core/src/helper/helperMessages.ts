@@ -6,6 +6,7 @@ import type { CellLanguage, CellResult, CellStatus } from "../qmd/compute/index.
 import type { MathOp, MathResult, VariablesResult } from "../qmd/compute/index.js";
 import type { CellParamValue } from "../qmd/item/index.js";
 import type { HostToGallery, PublishDraft, PublishFromHost } from "../templates/index.js";
+import type { HostToTools, ToolsToHost } from "../tools/toolsModel.js";
 import type { LatexEngine } from "../writing/project/index.js";
 
 export const HELPER_HOST_NAME = "dev.labshelf.helper";
@@ -93,7 +94,8 @@ export type ToHelperMessage =
   | Envelope<"sourceList"> & { folder: string }
   | Envelope<"sourceRead"> & { folder: string; path: string }
   | Envelope<"sourceRun"> & { folder: string; command: string; timeoutMs: number }
-  | Envelope<"cancelSourceRun"> & { requestId: string };
+  | Envelope<"cancelSourceRun"> & { requestId: string }
+  | Envelope<"toolsRequest"> & { message: ToolsToHost };
 
 export type ToPageMessage =
   | TemplatePublishReply
@@ -118,6 +120,7 @@ export type ToPageMessage =
   | Envelope<"sourceFiles"> & { files: string[] }
   | Envelope<"sourceBytes"> & { bytes: number; missing?: boolean }
   | Envelope<"sourceRan"> & { status: HelperSourceRunStatus; code?: number | null; output?: string }
+  | Envelope<"toolsReply"> & { message: HostToTools }
   | (Omit<Envelope<"error">, "id"> & { id?: string | undefined; code: string; message: string });
 
 export const PRINT_FAILURES = ["noChromium", "limit", "failed"] as const;
@@ -142,6 +145,11 @@ export const MAX_SOURCE_COMMAND_BYTES = 8 * 1024;
 export const MAX_SOURCE_RUN_TIMEOUT_MS = 3_600_000;
 /** sourceRan keeps only the tail of the command's output. */
 export const MAX_SOURCE_OUTPUT_CHARS = 64 * 1024;
+
+/** The capability a ready announces when the helper answers toolsRequest, i.e. runs the Settings page's Tools and Caches cards. */
+export const TOOLS_CAPABILITY = "tools";
+/** The largest tools.* message a toolsRequest or toolsReply may wrap, in UTF-8 JSON. */
+export const MAX_TOOLS_MESSAGE_BYTES = 1024 * 1024;
 
 export type HelperDirection = "toHelper" | "toPage";
 

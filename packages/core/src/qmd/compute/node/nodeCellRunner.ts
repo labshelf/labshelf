@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import type { ILogger } from "../../../ports/index.js";
 import type { ICellRunner } from "../cellRunner.js";
 import { createCellSessions, type DriverLaunch } from "./cellSessions.js";
-import { kernelBeside } from "./locateTool.js";
+import { isToolChoiceUnmet, kernelBeside, type ToolChoiceUnmet } from "./locateTool.js";
+import { launchRscript } from "./managedR.js";
 import type { PythonProvider } from "./managedPython.js";
 
 type LocatedLanguage = "mathematica" | "r";
@@ -14,8 +15,11 @@ export interface NodeCellRunnerOptions {
   python: PythonProvider;
   /** The driver script of each language; hosts resolve them next to the bundle. */
   drivers: { python: string; mathematica: string; r: string };
-  /** Finds the interpreter or tool of a language; Python falls back to the managed Python, the others are reported as missing. */
-  locate?: (language: "python" | LocatedLanguage) => Promise<string | undefined>;
+  /**
+   * Finds the interpreter or tool of a language under the user's choice, or says the chosen copy is missing. Without it Python falls back to the
+   * managed Python; with it nothing falls back, since the choice already names the copy.
+   */
+  locate?: (language: "python" | LocatedLanguage) => Promise<string | ToolChoiceUnmet | undefined>;
   logger?: ILogger;
 }
 
@@ -32,21 +36,23 @@ export function noteWorkingDir(noteKey: string): string | undefined {
 }
 
 export function createNodeCellRunner({ python, drivers, locate, logger }: NodeCellRunnerOptions): ICellRunner {
-  async function launch(language: "python" | LocatedLanguage): Promise<DriverLaunch | undefined> {
+  async function launch(language: "python" | LocatedLanguage): Promise<DriverLaunch | { unavailable: string } | undefined> {
     if (language === "python") {
       const located = await locate?.("python");
+      if (isToolChoiceUnmet(located)) { return { unavailable: located.message }; }
       if (located) { return { command: located, args: ["-u", drivers.python] }; }
       const status = await python.status();
       const interpreter = status.state === "installed" ? python.pythonPath?.() : undefined;
       return interpreter ? { command: interpreter, args: ["-u", drivers.python] } : undefined;
     }
     const tool = await locate?.(language);
+    if (isToolChoiceUnmet(tool)) { return { unavailable: tool.message }; }
     if (!tool) { return undefined; }
     if (language === "mathematica") {
       const kernel = await kernelBeside(tool);
       return kernel ? { command: kernel, args: ["-noprompt", "-script", drivers.mathematica], ready: true } : undefined;
     }
-    return { command: tool, args: ["--vanilla", drivers.r] };
+    return launchRscript(tool, ["--vanilla", drivers.r]);
   }
   return createCellSessions({ launch, ...(logger ? { logger } : {}) });
 }
