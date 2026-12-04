@@ -26,7 +26,6 @@ function fakePort(initial: SettingsTabState = STATE) {
     emit: (state: SettingsTabState) => listener?.(state),
     watch: (next: (state: SettingsTabState) => void) => { listener = next; next(initial); return () => { listener = undefined; }; },
     set: async (id: string, value: SettingsTabValue | undefined) => { port.calls.push(["set", id, value]); },
-    setSecret: async (id: string, value: string | undefined) => { port.calls.push(["secret", id, value]); },
     runAction: async (id: string) => { port.calls.push(["action", id]); },
     browse: async (id: string) => { port.calls.push(["browse", id]); },
   } satisfies SettingsTabPort & Record<string, unknown>;

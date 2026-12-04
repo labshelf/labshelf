@@ -51,7 +51,7 @@ function hidden(value: unknown): NonNullable<AiKeyRecords["hidden"]> {
 }
 
 /** The records file a message carries; any field beyond provider, app and addedOn (and hidden's provider lists) is refused. */
-export function readAiKeyRecordsBody(body: Body): AiKeyRecords {
+function readAiKeyRecordsBody(body: Body): AiKeyRecords {
   onlyFields(body, MESSAGE_FIELDS, "message");
   const list = body["records"];
   if (!Array.isArray(list)) { throw invalid("records is not an array"); }

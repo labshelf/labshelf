@@ -31,10 +31,10 @@ const LEGACY_CATEGORIES: Readonly<Record<string, SettingsCategoryId>> = { cells:
 
 /**
  * How a setting is edited: a switch, a number, a line of text, a menu, a row of 2 to 4 buttons, a set of toggles,
- * a list of words, a path to a program or folder (with a Browse button and the host's found or not found status), a secret that is
- * written but never read back, or a row of colour swatches (each option's value is the colour).
+ * a list of words, a path to a program or folder (with a Browse button and the host's found or not found status),
+ * or a row of colour swatches (each option's value is the colour).
  */
-export type SettingsFieldKind = "switch" | "number" | "text" | "pick" | "segmented" | "multi" | "list" | "path" | "secret" | "swatch";
+export type SettingsFieldKind = "switch" | "number" | "text" | "pick" | "segmented" | "multi" | "list" | "path" | "swatch";
 
 export interface SettingsOption {
   value: string;

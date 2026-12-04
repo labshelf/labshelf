@@ -23,10 +23,6 @@ export interface ControlContext {
   labelId: string;
 }
 
-function renderButton(label: string, className = "ls-btn"): HTMLButtonElement {
-  return renderElement("button", { class: className, type: "button", text: label });
-}
-
 function renderSwitchControl({ port, item, id }: ControlContext): ControlView {
   const control = renderSwitch(id, (checked) => { void port.set(item.id, checked); });
   return {
@@ -237,35 +233,6 @@ function renderPath(context: ControlContext): ControlView {
   };
 }
 
-function renderSecret({ port, item, id }: ControlContext): ControlView {
-  const input = renderElement("input", { id, class: "ls-input st-input", type: "password", autocomplete: "off", spellcheck: "false", placeholder: "Paste a key" });
-  const save = renderButton("Save", "ls-btn ls-btn-primary");
-  const remove = renderButton("Remove");
-  const status = renderStatusLine();
-  const sync = (): void => { save.disabled = input.value.trim() === ""; };
-  const submit = (): void => {
-    const value = input.value.trim();
-    if (value === "") return;
-    input.value = "";
-    sync();
-    void port.setSecret(item.id, value);
-  };
-  save.addEventListener("click", submit);
-  remove.addEventListener("click", () => { void port.setSecret(item.id, undefined); });
-  input.addEventListener("input", sync);
-  input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(); });
-  sync();
-  return {
-    element: renderElement("div", { class: "st-path" }, renderElement("div", { class: "st-input-line" }, input, save, remove), status.element), stacked: true,
-    show: (entry) => {
-      remove.hidden = !entry.isSet;
-      input.placeholder = entry.isSet ? "Paste a new key to replace it" : "Paste a key";
-      status.show(entry.status ?? (entry.isSet ? { text: "A key is saved on this device", tone: "ok" } : { text: "No key saved", tone: "idle" }));
-    },
-    setEnabled: (enabled) => { input.disabled = !enabled; save.disabled = !enabled || input.value.trim() === ""; remove.disabled = !enabled; },
-  };
-}
-
 /** Colour swatches as a radio group: each names its colour to a screen reader and in its tooltip, the chosen one carries a check, and its name shows under the description. */
 function renderSwatches(context: ControlContext): ControlView {
   const options = context.item.options ?? [];
@@ -289,7 +256,6 @@ export function renderControl(context: ControlContext): ControlView {
     case "segmented": return renderSegmented(context);
     case "multi": return renderMulti(context);
     case "path": return renderPath(context);
-    case "secret": return renderSecret(context);
     case "swatch": return renderSwatches(context);
     case "number": case "text": case "list": return renderInputControl(context);
   }
