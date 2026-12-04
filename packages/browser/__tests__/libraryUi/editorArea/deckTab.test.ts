@@ -138,14 +138,14 @@ interface Opened {
   beforeClose(): Promise<boolean>;
 }
 
-function mount(params: TabParams, files: Record<string, string> = { [DECK_FILE]: HTML, [THEME_FILE]: THEME }): Opened {
+function mount(params: TabParams, files: Record<string, string> = { [DECK_FILE]: HTML, [THEME_FILE]: THEME }, extra: Record<string, unknown> = {}): Opened {
   const fs = fakeFs(files);
   const tab = { setDirty: jest.fn(), onBeforeClose: jest.fn() };
   const workspace = { openTab: jest.fn((_kind: TabKindName, _params?: TabParams, _group?: number) => undefined), closeTabs: jest.fn(async (_predicate: (id: string) => boolean) => true) };
   const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };
   const entry = { kind: "ready", folder: FOLDER, settings: { id: "p1", name: "P1", format: "qmd" } };
   const session = { current: () => entry };
-  const ctx = { fs: fs.api, tab, workspace, logger, project: () => ({ session }) } as unknown as TabContext;
+  const ctx = { fs: fs.api, tab, workspace, logger, project: () => ({ session }), ...extra } as unknown as TabContext;
   document.body.replaceChildren();
   const host = document.createElement("div");
   document.body.append(host);
@@ -337,6 +337,21 @@ describe("deck tab edit view", () => {
 
 describe("deck tab presenter, audience and poster views", () => {
   const actions = (t: Opened) => (t.body.actions ?? []) as ReadonlyArray<{ id: string; run(): void }>;
+
+  it("qa_poster3 R14 Insert QR code on a deck with no link offers Share now, which shares the deck", async () => {
+    const sharing = { sharedLinks: jest.fn(async () => []), shareDeck: jest.fn(async () => ({ kind: "noRelay" as const })), copyText: jest.fn() };
+    const t = mount({ projectId: "p1", path: PATH }, undefined, { sharing });
+    await until(() => mockDeck.openDeckWorkspace.mock.calls.length > 0 && actions(t).some((a) => a.id === "insertQr"));
+    actions(t).find((a) => a.id === "insertQr")!.run();
+    await until(() => mockDeck.showToast.mock.calls.length > 0);
+    const [message, , action] = mockDeck.showToast.mock.calls[0] as unknown as [string, string, { label: string; run(): void } | undefined];
+    expect(message).toBe("Share this deck first.");
+    expect(action?.label).toBe("Share now");
+    action!.run();
+    await until(() => sharing.shareDeck.mock.calls.length > 0);
+    expect(sharing.shareDeck.mock.calls[0]![0]).toBe(DECK_FILE);
+    t.body.dispose();
+  });
 
   it("9.1d the present action opens the presenter view and a browser tab of the audience view", async () => {
     const t = await mountEditor();

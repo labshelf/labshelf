@@ -15,6 +15,11 @@
 .ls-toast.ok svg { color: var(--ls-green); }
 .ls-toast.error svg { color: var(--ls-error); }
 .ls-toast .msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ls-toast-action {
+  flex-shrink: 0; margin: -2px 0; padding: 2px 8px; border: 1px solid var(--ls-border); border-radius: var(--ls-radius);
+  background: none; color: var(--ls-link); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ls-toast-action:hover { background: var(--ls-toolbar-hover); }
 .ls-toast .ls-icon-btn {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px;
   margin: -2px -4px 0 0; padding: 0; border: none; border-radius: var(--ls-radius); background: none; color: var(--ls-fg);

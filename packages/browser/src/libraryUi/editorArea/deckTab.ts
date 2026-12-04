@@ -208,13 +208,13 @@ async function shareDeckLink(ctx: TabContext, state: DeckTabState): Promise<void
   showToast(copied ? "Link copied." : `Share link: ${result.link}`, copied ? "ok" : "info");
 }
 
-/** Writes assets/share-qr.svg and puts its image block on the current slide, as one save; asks to share first when the deck has no link. */
-async function insertDeckQr(ctx: TabContext, state: DeckTabState): Promise<void> {
+/** Writes assets/share-qr.svg and puts its image block on the current slide, as one save; offers `share` when the deck has no link yet. */
+async function insertDeckQr(ctx: TabContext, state: DeckTabState, share: () => void): Promise<void> {
   const { edit, current } = state;
   if (!edit || !current) return;
   const title = deckTitleOf(current.html, edit.files.deck.split("/").slice(-2, -1)[0] ?? "deck");
   const found = newestDeckLink(await ctx.sharing.sharedLinks(), title);
-  if (!found) { showToast(SHARE_FIRST, "info"); return; }
+  if (!found) { showToast(SHARE_FIRST, "info", { label: "Share now", run: share }); return; }
   const result = insertShareQr(current.html, found.link, edit.currentSlide());
   if (!result.ok) { showToast(`Could not insert the QR code: ${result.error}`, "error"); return; }
   const folder = edit.files.deck.slice(0, edit.files.deck.lastIndexOf("/"));
@@ -238,6 +238,7 @@ function editActions(ctx: TabContext, deck: { projectId: string; path: string },
       showToast(`Could not ${action === "share" ? "share the deck" : "insert the QR code"}: ${formatError(error)}`, "error");
     });
   };
+  const share = (): void => failed("share", shareDeckLink(ctx, state));
   return [
     {
       id: "present", icon: "play", label: "Present",
@@ -252,8 +253,8 @@ function editActions(ctx: TabContext, deck: { projectId: string; path: string },
     { id: "posterPreview", icon: "eye", label: "Poster preview", run: () => ctx.workspace.openTab("deck", { ...deck, view: "poster" }) },
     { id: "exportPdf", icon: "download", label: "Export PDF", run: run("pdf") },
     { id: "exportHtml", icon: "download", label: "Export HTML", run: run("html") },
-    { id: "shareLink", icon: "link", label: "Share as link", run: () => failed("share", shareDeckLink(ctx, state)) },
-    { id: "insertQr", icon: "file-media", label: "Insert QR code", run: () => failed("insertQr", insertDeckQr(ctx, state)) },
+    { id: "shareLink", icon: "link", label: "Share as link", run: share },
+    { id: "insertQr", icon: "file-media", label: "Insert QR code", run: () => failed("insertQr", insertDeckQr(ctx, state, share)) },
   ];
 }
 
