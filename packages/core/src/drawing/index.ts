@@ -7,6 +7,7 @@ export * from "./exprPgf.js";
 export * from "./drawingPath.js";
 export * from "./drawingShapes.js";
 export * from "./drawingLayout.js";
+export * from "./drawingLabel.js";
 export * from "./drawingTikz.js";
 export * from "./drawingSvg.js";
 export * from "./blockParts.js";

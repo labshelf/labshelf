@@ -1,6 +1,6 @@
 // Turns a drawing model into what its figure block stores (TikZ, SVG and PNG) and into an SVG element, with MathJax setting
 // the labels; shared by the note's figure view and the figure editor's drawing mode.
-import { formatDrawingSvg, formatTikz, layoutDrawing, type DrawingModel, type LabelBox } from "../../../drawing/index.js";
+import { formatDrawingSvg, formatTikz, labelMathJax, layoutDrawing, type DrawingModel, type LabelBox } from "../../../drawing/index.js";
 import { paintDrawingPng, type CanvasFactory } from "./drawingPng.js";
 import { svgDimension, type MathLoader } from "./mathSvg.js";
 
@@ -23,7 +23,7 @@ export function parseSvg(markup: string): Element | null {
 
 /** The label renderer and measurer MathJax gives: a label's size in CSS pixels comes from its SVG's width and height. */
 function labelTools(math: Awaited<ReturnType<MathLoader>>): { renderLabel(tex: string): string; measure(tex: string): LabelBox } {
-  const renderLabel = (tex: string): string => math.renderMathSvg(tex, false);
+  const renderLabel = (label: string): string => math.renderMathSvg(labelMathJax(label), false);
   return { renderLabel, measure: (tex) => { const markup = renderLabel(tex); return { width: svgDimension(markup, "width"), height: svgDimension(markup, "height") }; } };
 }
 

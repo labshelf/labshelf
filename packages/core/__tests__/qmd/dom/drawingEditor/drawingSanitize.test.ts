@@ -20,6 +20,11 @@ describe("A4 sanitizeDrawingSvg: allowed markup", () => {
     expect(out).toContain('href="#h"');
   });
 
+  it("keeps a text element MathJax writes for a letter its fonts lack (é), so an accented label can be painted", () => {
+    const out = sanitizeDrawingSvg(wrap('<g fill="currentColor"><text data-variant="normal" transform="translate(250,0) scale(1,-1)" font-size="884px" font-family="serif">é</text></g>'));
+    expect(out).toContain(">é</text>");
+  });
+
   it("A4 keeps a local xlink:href on use", () => {
     const out = sanitizeDrawingSvg(wrap('<defs><path id="h" d="M0 0L1 1"/></defs><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#h"/>'));
     expect(out).not.toBeNull();

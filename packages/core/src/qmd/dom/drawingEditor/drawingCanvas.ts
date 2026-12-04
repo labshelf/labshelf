@@ -4,7 +4,7 @@
 import * as coreMath from "../../../latex/hover/index.js";
 import { renderElement } from "../../../ui/dom/index.js";
 import { parseMathSvg, svgDimension } from "./mathSvg.js";
-import { parseExpr, layoutDrawing, type LabelBox, type DrawingStyle, formatDrawingSvg } from "../../../drawing/index.js";
+import { parseExpr, labelMathJax, layoutDrawing, type LabelBox, type DrawingStyle, formatDrawingSvg } from "../../../drawing/index.js";
 import { brokenLabelMarkup, createCanvas, type Canvas } from "./canvas.js";
 import { applyEvent, shownModel, type EditorEvent } from "./gestures.js";
 import { createLabelField, type LabelField } from "./labelField.js";
@@ -100,7 +100,7 @@ function createLabels(): Labels {
     if (cached) { return cached; }
     let out: Typeset;
     try {
-      const svg = parseMathSvg(math.renderMathSvg(tex, false));
+      const svg = parseMathSvg(math.renderMathSvg(labelMathJax(tex), false));
       svg.removeAttribute("style");
       out = { markup: svg.outerHTML, error: null };
     } catch (error) {

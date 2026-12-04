@@ -4,14 +4,14 @@
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
 
-const TAGS: ReadonlySet<string> = new Set(["svg", "g", "defs", "path", "line", "circle", "rect", "polygon", "polyline", "use", "title"]);
+const TAGS: ReadonlySet<string> = new Set(["svg", "g", "defs", "path", "line", "circle", "rect", "polygon", "polyline", "use", "title", "text"]);
 
 /** Geometry and presentation attributes; no `style`, no `on*`, no reference attributes other than a local `href`. */
 const ATTRIBUTES: ReadonlySet<string> = new Set([
   "id", "class", "role", "focusable", "transform", "d", "points", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
   "width", "height", "viewBox", "preserveAspectRatio", "color", "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width",
   "stroke-opacity", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "opacity",
-  "vector-effect",
+  "vector-effect", "font-size", "font-family", "font-style", "font-weight",
 ]);
 
 const NAMESPACE_DECLARATIONS: Readonly<Record<string, string>> = { xmlns: SVG_NS, "xmlns:xlink": XLINK_NS };
@@ -46,8 +46,9 @@ function allowedTree(el: Element): boolean {
     if (child.nodeType === 1) {
       if (!allowedTree(child as Element)) { return false; }
     } else if (child.nodeType === 3) {
-      // Text only as whitespace between elements, or as the content of a title.
-      if (el.localName !== "title" && (child.nodeValue ?? "").trim() !== "") { return false; }
+      // Text only as whitespace between elements, or as the content of a title or of a text (MathJax sets a letter its
+      // fonts lack, such as é, as a text element).
+      if (el.localName !== "title" && el.localName !== "text" && (child.nodeValue ?? "").trim() !== "") { return false; }
     } else {
       return false;
     }

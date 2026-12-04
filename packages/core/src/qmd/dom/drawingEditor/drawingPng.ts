@@ -1,6 +1,6 @@
 // PNG painter (decision D11): paints the restricted SVG of a drawing on a canvas, black on white, and returns a data URL. It never
 // loads an image: paths and glyphs go through Path2D, so no img-src or blob: is needed under any host CSP. The subset painted is the
-// one sanitize.ts allows, and anything the sanitizer rejects is rejected here too.
+// one sanitize.ts allows (text elements in the canvas font), and anything the sanitizer rejects is rejected here too.
 import { sanitizeDrawingSvg } from "./drawingSanitize.js";
 
 /** The canvas the host provides: `document.createElement("canvas")` in the DOM, @napi-rs/canvas in Node. */
@@ -159,6 +159,22 @@ function pointPath(ctx: CanvasRenderingContext2D, el: Element, close: boolean): 
   return true;
 }
 
+/** A text element (a letter MathJax's fonts lack, such as é) in the canvas's own font, filled like a glyph. */
+function paintText(run: Run, el: Element, st: Style): void {
+  const content = el.textContent ?? "";
+  if (content === "" || st.fill === null) { return; }
+  const { ctx } = run;
+  const size = length(el.getAttribute("font-size")) ?? 16;
+  const style = el.getAttribute("font-style") === "italic" ? "italic " : "";
+  const weight = el.getAttribute("font-weight") === "bold" ? "bold " : "";
+  const family = /^[\w ,-]+$/.test(el.getAttribute("font-family") ?? "") ? el.getAttribute("font-family")! : "serif";
+  ctx.font = `${style}${weight}${size}px ${family}`;
+  ctx.fillStyle = st.fill;
+  ctx.globalAlpha = st.opacity * st.fillOpacity;
+  ctx.fillText(content, num(el.getAttribute("x"), 0), num(el.getAttribute("y"), 0));
+  ctx.globalAlpha = 1;
+}
+
 function paintShape(run: Run, el: Element, st: Style): void {
   const { ctx } = run;
   const attr = (name: string) => num(el.getAttribute(name), 0);
@@ -197,6 +213,9 @@ function paintShape(run: Run, el: Element, st: Style): void {
       return;
     case "polyline":
       if (pointPath(ctx, el, false)) { fillAndStroke(run, st); }
+      return;
+    case "text":
+      paintText(run, el, st);
       return;
     default:
       return;

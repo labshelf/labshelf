@@ -4,6 +4,7 @@ import type { DrawingModel, Vec } from "./drawingModel.js";
 import type { DrawingLayout } from "./drawingLayout.js";
 import type { Path } from "./drawingPath.js";
 import { nodePath, type ShapeLayout } from "./drawingShapes.js";
+import { labelLatex } from "./drawingLabel.js";
 
 type DrawingItem = DrawingModel["items"][number];
 type DrawingStyle = NonNullable<Extract<DrawingItem, { k: "seg" }>["style"]>;
@@ -39,19 +40,47 @@ function options(list: Array<string | undefined>): string {
   return present.length > 0 ? `[${present.join(",")}]` : "";
 }
 
-function strokeOptions(style: DrawingStyle | undefined, withFill: boolean): string[] {
+/**
+ * The xcolor names of the drawing's colours. A colour name xcolor knows (`red`, `blue!30`) is written as is; a hex colour
+ * (`#c81e1e`, what the colour picker gives) gets a `\definecolor{lsc<n>}{HTML}{...}` line, since `#` is TeX's parameter
+ * character and breaks the build as a key; anything else is dropped, so the default black is drawn.
+ */
+class Colours {
+  private readonly hex = new Map<string, string>();
+
+  name(colour: string | undefined): string | undefined {
+    if (colour === undefined) { return undefined; }
+    if (/^[A-Za-z]+(?:!\d{1,3}(?:![A-Za-z]+)?)?$/.test(colour)) { return colour; }
+    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
+    if (!m) { return undefined; }
+    const digits = m[1]!.length === 3 ? [...m[1]!].map((d) => d + d).join("") : m[1]!;
+    const key = digits.toUpperCase();
+    let name = this.hex.get(key);
+    if (name === undefined) { name = `lsc${this.hex.size + 1}`; this.hex.set(key, name); }
+    return name;
+  }
+
+  definitions(): string[] {
+    return [...this.hex].map(([digits, name]) => `\\definecolor{${name}}{HTML}{${digits}}`);
+  }
+}
+
+function strokeOptions(style: DrawingStyle | undefined, withFill: boolean, colours: Colours): string[] {
   if (!style) { return []; }
   const out: string[] = [];
-  if (style.color) { out.push(style.color); }
+  const color = colours.name(style.color);
+  if (color) { out.push(color); }
   if (style.dash) { out.push(style.dash); }
   if (style.thick) { out.push("thick"); }
-  if (withFill && style.fill) { out.push(`fill=${style.fill}`); }
-  if (withFill && style.fill && style.opacity !== undefined) { out.push(`fill opacity=${num(style.opacity)}`); }
+  const fill = withFill && style.fill ? colours.name(style.fill) : undefined;
+  if (fill) { out.push(`fill=${fill}`); }
+  if (fill && style.opacity !== undefined) { out.push(`fill opacity=${num(style.opacity)}`); }
   return out;
 }
 
+/** A label as a TikZ node's text: text-mode LaTeX with its math in $...$. */
 function tex(label: string): string {
-  return `{$${label}$}`;
+  return `{${labelLatex(label)}}`;
 }
 
 /** A path as TikZ path operations: `--` for straight pieces, `.. controls .. ..` for cubic ones, `cycle` closing it. */
@@ -65,42 +94,42 @@ function pathOps(path: Path): string {
 }
 
 /** One \draw per path of a shape item (arrow tips on the first), then its labels. */
-function shapeLines(shape: ShapeLayout | undefined, style: DrawingStyle | undefined): string[] {
+function shapeLines(shape: ShapeLayout | undefined, style: DrawingStyle | undefined, colours: Colours): string[] {
   if (!shape) { return []; }
   const arrow = shape.arrow === "end" ? "->" : shape.arrow === "both" ? "<->" : undefined;
   return [
-    ...shape.paths.map((path, i) => `\\draw${options([i === 0 ? arrow : undefined, ...strokeOptions(style, shape.fill)])} ${pathOps(path)};`),
+    ...shape.paths.map((path, i) => `\\draw${options([i === 0 ? arrow : undefined, ...strokeOptions(style, shape.fill, colours)])} ${pathOps(path)};`),
     ...shape.labels.map((l) => `\\node at ${pt(l.at)} ${tex(l.tex)};`),
   ];
 }
 
-function itemLines(item: DrawingItem, index: number, layout: DrawingLayout): string[] {
+function itemLines(item: DrawingItem, index: number, layout: DrawingLayout, colours: Colours): string[] {
   switch (item.k) {
     case "seg": {
       const s = layout.segments.get(index);
       if (!s) { return []; }
       const arrow = item.arrow === "end" ? "->" : item.arrow === "both" ? "<->" : undefined;
-      const opts = options([arrow, ...strokeOptions(item.style, false)]);
+      const opts = options([arrow, ...strokeOptions(item.style, false, colours)]);
       const node = item.label !== undefined ? ` node[auto=${s.side}] ${tex(item.label)}` : "";
       const path = s.bend > 0 ? `to[bend left=${num(s.bend)}]` : s.bend < 0 ? `to[bend right=${num(-s.bend)}]` : "--";
-      return [`\\draw${opts} ${ref(item.a, s.from, layout)} ${path}${node} ${ref(item.b, s.to, layout)};`, ...shapeLines(layout.shapes.get(index), item.style)];
+      return [`\\draw${opts} ${ref(item.a, s.from, layout)} ${path}${node} ${ref(item.b, s.to, layout)};`, ...shapeLines(layout.shapes.get(index), item.style, colours)];
     }
     case "curve": case "ngon": case "ellipse": case "arc": case "angle":
-      return shapeLines(layout.shapes.get(index), item.style);
+      return shapeLines(layout.shapes.get(index), item.style, colours);
     case "circle":
-      if (layout.shapes.has(index)) { return shapeLines(layout.shapes.get(index), item.style); }
-      return [`\\draw${options(strokeOptions(item.style, true))} ${name(item.c)} circle (${num(item.r)});`];
+      if (layout.shapes.has(index)) { return shapeLines(layout.shapes.get(index), item.style, colours); }
+      return [`\\draw${options(strokeOptions(item.style, true, colours))} ${name(item.c)} circle (${num(item.r)});`];
     case "rect":
-      return [`\\draw${options(strokeOptions(item.style, true))} ${name(item.a)} rectangle ${name(item.b)};`];
+      return [`\\draw${options(strokeOptions(item.style, true, colours))} ${name(item.a)} rectangle ${name(item.b)};`];
     case "poly":
-      return [`\\draw${options(strokeOptions(item.style, true))} ${item.pts.map(name).join(" -- ")}${item.closed ? " -- cycle" : ""};`];
+      return [`\\draw${options(strokeOptions(item.style, true, colours))} ${item.pts.map(name).join(" -- ")}${item.closed ? " -- cycle" : ""};`];
     case "text":
       return [`\\node at ${pt(item)} ${tex(item.tex)};`];
     case "axes":
       return axesLines(item, layout);
     case "fn": {
       const runs = layout.curves.get(index) ?? [];
-      const opts = options(strokeOptions(item.style, false));
+      const opts = options(strokeOptions(item.style, false, colours));
       return runs.filter((run) => run.length > 1).map((run, i, all) => {
         const label = item.label !== undefined && i === all.length - 1 ? ` node[right] ${tex(item.label)}` : "";
         return `\\draw${opts} plot coordinates {${run.map(pt).join(" ")}}${label};`;
@@ -126,21 +155,22 @@ function axesLines(item: Extract<DrawingItem, { k: "axes" }>, layout: DrawingLay
 }
 
 export function formatTikz(model: import("./drawingModel.js").DrawingModel, layout: import("./drawingLayout.js").DrawingLayout): string {
-  const lines: string[] = [HEADER];
+  const colours = new Colours();
+  const lines: string[] = [];
   for (const p of model.points) { lines.push(`\\coordinate ${name(p.id)} at ${pt(p)};`); }
-  model.items.forEach((item, index) => { lines.push(...itemLines(item, index, layout)); });
+  model.items.forEach((item, index) => { lines.push(...itemLines(item, index, layout, colours)); });
   for (const p of model.points) {
     if (p.dot && p.shape === undefined) { lines.push(`\\fill ${name(p.id)} circle (${DOT_RADIUS});`); }
   }
   for (const p of model.points) {
     const node = layout.nodes.get(p.id);
-    if (node) { lines.push(...shapeLines({ paths: [nodePath(p, node)], fill: true, labels: [] }, p.style)); }
+    if (node) { lines.push(...shapeLines({ paths: [nodePath(p, node)], fill: true, labels: [] }, p.style, colours)); }
     if (p.label === undefined || p.label === "") { continue; }
     // A dot-less labelled point and a node are shown by the label centred on it (segments stop short of the box or the
     // outline); a dotted one gets its label beside the dot at the layout's anchor.
     const anchor = p.dot && !node ? layout.points.get(p.id)?.anchor : undefined;
     lines.push(`\\node${options([anchor])} at ${name(p.id)} ${tex(p.label)};`);
   }
-  lines.push(FOOTER);
-  return lines.join("\n");
+  // The colour definitions go first inside the picture, so they stay local to it.
+  return [HEADER, ...colours.definitions(), ...lines, FOOTER].join("\n");
 }
