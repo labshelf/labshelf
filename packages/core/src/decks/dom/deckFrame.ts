@@ -115,7 +115,7 @@ function elementAt(root: Element, path: number[] | undefined): Element | null {
 }
 
 /** Replaces each data-math element's TeX by the loader's SVG; a throwing render keeps the TeX and adds deck-math-error. */
-async function renderMath(doc: Document, loadMath: DeckMathLoader | undefined): Promise<void> {
+export async function renderMath(doc: Document, loadMath: DeckMathLoader | undefined): Promise<void> {
   const elements = Array.from(doc.querySelectorAll<HTMLElement>("[data-math]")).filter((element) => !element.parentElement?.closest("[data-math]"));
   if (!loadMath || elements.length === 0) return;
   const { renderMathSvg } = await loadMath();

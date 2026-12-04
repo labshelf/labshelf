@@ -98,7 +98,7 @@ function htmlStylePort(ctx: ShellContext): DeckStylePort {
       const theme = themeWith(ctx, style);
       if (theme === null) return unavailable;
       const { html, slide } = ctx.view;
-      const thumbnails = createDeckThumbnails({ deck: () => ({ html, theme, canvas: canvasOf(ctx) }), resolveAsset: ctx.options.resolveAsset, ...(ctx.options.assetOrigin ? { assetOrigin: ctx.options.assetOrigin } : {}) });
+      const thumbnails = createDeckThumbnails({ deck: () => ({ html, theme, canvas: canvasOf(ctx) }), resolveAsset: ctx.options.resolveAsset, ...(ctx.options.assetOrigin ? { assetOrigin: ctx.options.assetOrigin } : {}), ...(ctx.options.loadMath ? { loadMath: ctx.options.loadMath } : {}) });
       const src = await thumbnails.thumbnail(slide);
       return src ? { kind: "image", src } : unavailable;
     },

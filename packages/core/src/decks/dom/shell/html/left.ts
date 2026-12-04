@@ -91,7 +91,7 @@ function draw(ls: LeftState, root: HTMLElement): void {
 
 export function createLeftPanel(ctx: ShellContext): { element: HTMLElement; render(): void; destroy(): void } {
   const element = renderElement("aside", { class: "dw-structure dsh-left", "aria-label": "Structure" });
-  const thumbnails = createDeckThumbnails({ deck: () => ({ html: ctx.view.html, theme: ctx.view.theme, canvas: canvasOf(ctx) }), resolveAsset: ctx.options.resolveAsset, ...(ctx.options.assetOrigin ? { assetOrigin: ctx.options.assetOrigin } : {}) });
+  const thumbnails = createDeckThumbnails({ deck: () => ({ html: ctx.view.html, theme: ctx.view.theme, canvas: canvasOf(ctx) }), resolveAsset: ctx.options.resolveAsset, ...(ctx.options.assetOrigin ? { assetOrigin: ctx.options.assetOrigin } : {}), ...(ctx.options.loadMath ? { loadMath: ctx.options.loadMath } : {}) });
   const ls: LeftState = { ctx, tab: "slides", strip: null, thumbnails, overview: renderElement("img", { class: "dsh-overview-image", alt: "Poster overview" }), overviewKey: "", body: renderElement("div", { class: "dsh-left-body" }), stripHost: renderElement("div", { class: "dsh-strip" }) };
   let shown = "";
   return {

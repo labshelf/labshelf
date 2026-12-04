@@ -47,7 +47,7 @@ export function buildPresenterDom(act: (action: PresenterAction) => void, curren
   const end = renderElement("p", { class: "ls-deck-presenter-end", hidden: true, text: "End of presentation" });
   const notes = renderElement("div", { class: "ls-deck-presenter-notes", "data-presenter-notes": true, role: "region", "aria-label": "Notes" });
   const button = (text: string, action: () => PresenterAction): HTMLButtonElement => {
-    const b = renderElement("button", { type: "button", class: "ls-deck-presenter-button", text });
+    const b = renderElement("button", { type: "button", class: "ls-btn ls-deck-presenter-button", text });
     b.addEventListener("click", () => act(action()));
     return b;
   };

@@ -144,6 +144,11 @@ describe("applyDeckEdit setText", () => {
     expect(applyDeckEdit(TALK, { kind: "setText", block: "body", leaf: 1, text: "\\sqrt{x} < 1" })).toEqual({ ok: true, html: expected });
   });
 
+  it("1.4b keeps a newline in TeX as a newline, as a <br> inside data-math is not TeX (QA G34)", () => {
+    const expected = swap(TALK, '<div data-math="display">\\frac{a}{b}</div>', '<div data-math="display">a \\\\\nb</div>');
+    expect(applyDeckEdit(TALK, { kind: "setText", block: "body", leaf: 1, text: "a \\\\\nb" })).toEqual({ ok: true, html: expected });
+  });
+
   it("1.4b replaces inline markup inside the leaf and keeps the leaf's own tags", () => {
     const html = deckHtml([slide('<div data-block="lead" style="left: 0px; top: 0px; width: 10px; height: 10px;"><p class="lead">Hello <b>bold</b> world</p></div>')]);
     const expected = swap(html, '<p class="lead">Hello <b>bold</b> world</p>', '<p class="lead">Plain</p>');
