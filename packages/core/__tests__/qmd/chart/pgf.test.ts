@@ -279,6 +279,15 @@ describe("6.3c pdflatex compile of generated charts", () => {
 });
 
 describe("readable pgfplots pictures (QA 0.0.4 G48, G49)", () => {
+  it("writes a legend entry per series named by its y column when the legend is on, as the preview shows it", () => {
+    const pgf = formatChartPgf(LINE, NUMBERS) ?? "";
+    expect(pgf).toContain("\\addlegendentry{y}");
+    const named = formatChartPgf(dataChart(NUMBERS, [{ type: "scatter", x: "A", y: "B", mode: "lines", name: "Speed" }]), NUMBERS) ?? "";
+    expect(named).toContain("\\addlegendentry{Speed}");
+    const off = formatChartPgf({ ...LINE, layout: { ...LINE.layout, legend: { show: false } } }, NUMBERS) ?? "";
+    expect(off).not.toContain("addlegendentry");
+  });
+
   const LAYOUT_ONLY = LAYOUT;
 
   it("sizes the picture to the line width and labels the axes from the column names", () => {

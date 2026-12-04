@@ -10,6 +10,7 @@ import { loadCoreMath, loadCorePlotly, loadFigureEditor } from "../../../qmd/dom
 import type { FigureEditorResult } from "../../../qmd/dom/figureEditor/index.js";
 import { showToast } from "../../../ui/dom/index.js";
 import { escapeLatexText, LATEX_PACKAGES } from "../../../latex/index.js";
+import { deriveBlockOffset } from "../../selectionPopup/index.js";
 import { slugLabel } from "../../snippets.js";
 import { blockButton } from "./blockButton.js";
 import { ensurePackages } from "./linkMarks.js";
@@ -127,10 +128,10 @@ async function commit(view: EditorView, block: FigureBlock | null, result: Figur
   if (block) {
     view.dispatch({ changes: { from: block.from, to: block.to, insert: text } });
   } else {
-    const line = view.state.doc.lineAt(view.state.selection.main.head);
-    const blank = line.text.trim() === "";
-    const wrapped = wrapNewFigure(text, model, view.state.doc.toString(), line.from);
-    view.dispatch({ changes: blank ? { from: line.from, to: line.to, insert: wrapped } : { from: line.to, insert: `\n${wrapped}` } });
+    const doc = view.state.doc.toString();
+    const { moved, ...change } = newFigureChange(doc, view.state.selection.main.head, (at) => wrapNewFigure(text, model, doc, at));
+    view.dispatch({ changes: change });
+    if (moved !== undefined) showToast(`The cursor was in ${moved}, so the figure went just after it.`, "info");
   }
   ensurePackages(view, [model.kind === "drawing" ? LATEX_PACKAGES.tikz : LATEX_PACKAGES.pgfplots], "figure");
 }
@@ -173,3 +174,29 @@ export const figureEditButton: Extension = blockButton({
   className: "ls-figure-edit", label: "Edit figure", title: "Open in the figure editor", icon: "edit",
   spans: findFigureSpans, run: (view, span) => void editDrawingAtCursor(view, "latex", span.from),
 });
+
+/** The start and end of the line holding `at`. */
+function lineAround(doc: string, at: number): { from: number; to: number } {
+  const eol = doc.indexOf("\n", at);
+  return { from: doc.lastIndexOf("\n", at - 1) + 1, to: eol < 0 ? doc.length : eol };
+}
+
+/**
+ * The edit that writes a new figure for the cursor at `head`: in place of a blank line, else on a line after the cursor's.
+ * A place the block guard rejects (the preamble, a listing, math, after \end{document}) moves it where the guard says, on
+ * lines of its own, and `moved` names what held it. `wrap` builds the text for the offset it will sit at.
+ */
+export function newFigureChange(doc: string, head: number, wrap: (at: number) => string): { from: number; to: number; insert: string; moved?: string } {
+  const line = lineAround(doc, head);
+  const blank = doc.slice(line.from, line.to).trim() === "";
+  const want = blank ? line.from : line.to;
+  const place = deriveBlockOffset("latex", doc, want);
+  if (place.moved === undefined || place.offset === want) {
+    return blank ? { from: line.from, to: line.to, insert: wrap(line.from) } : { from: line.to, to: line.to, insert: `\n${wrap(line.to)}` };
+  }
+  const at = place.offset;
+  const around = lineAround(doc, at);
+  const before = doc.slice(around.from, at).trim() !== "" ? "\n" : "";
+  const after = doc.slice(at, around.to).trim() !== "" ? "\n" : "";
+  return { from: at, to: at, insert: `${before}${wrap(at)}${after}`, moved: place.moved };
+}
