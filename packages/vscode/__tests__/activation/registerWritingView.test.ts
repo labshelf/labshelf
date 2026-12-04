@@ -50,7 +50,7 @@ function setup(root: string | undefined, register: RegisterPlatformWriting = fak
   };
   const writing = registerWritingView(context as unknown as vscode.ExtensionContext, controller, adapters, register);
   // The extension registers the note-link commands next to the writing view.
-  registerNoteLinks(context as unknown as vscode.ExtensionContext, { projects: writing.projects, notes: writing.notes, logger: writing.logger, library: () => undefined });
+  registerNoteLinks(context as unknown as vscode.ExtensionContext, { projects: writing.projects, notes: writing.notes, logger: writing.logger, library: () => undefined, activeSource: writing.activeSource });
   // So are the code-link commands and, where the platform reads source folders, the linked-output commands.
   registerCodeLinks(context as unknown as vscode.ExtensionContext, { projects: writing.projects, logger: writing.logger, activeSource: writing.activeSource });
   const sources = { portFor: jest.fn(), onDidChange: new vscode.EventEmitter<void>().event };

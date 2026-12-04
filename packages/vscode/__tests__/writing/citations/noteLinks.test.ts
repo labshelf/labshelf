@@ -28,7 +28,7 @@ describe("note links", () => {
       read: jest.fn(async () => NOTE(noteLatex)),
     };
     const context = { subscriptions: [] as unknown[] } as unknown as vscode.ExtensionContext;
-    registerNoteLinks(context, { projects: projects as never, notes: notes as never, logger, library: () => undefined });
+    registerNoteLinks(context, { projects: projects as never, notes: notes as never, logger, library: () => undefined, activeSource: { current: () => undefined } });
     const inserted = await buildInsert({ notePath: NOTE_PATH, label: "eq-energy", latex: insertedFrom, source: "equation", title: "Notes" }, "latex");
     const text = manuscript(inserted);
     const document = Object.assign(fakeDocument(FILE, text), { languageId: "latex" });

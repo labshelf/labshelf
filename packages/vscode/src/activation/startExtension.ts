@@ -217,7 +217,7 @@ function libraryEditorDeps(
 
 function registerLibraryNoteLinks(context: vscode.ExtensionContext, controller: ReturnType<typeof createLibraryController>, writing: ReturnType<typeof registerWritingView>) {
   return registerNoteLinks(context, {
-    projects: writing.projects, notes: writing.notes, logger: writing.logger,
+    projects: writing.projects, notes: writing.notes, logger: writing.logger, activeSource: writing.activeSource,
     library: () => {
       const services = controller.currentServices();
       return services ? {

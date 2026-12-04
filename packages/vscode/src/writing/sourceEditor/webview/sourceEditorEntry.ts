@@ -3,6 +3,7 @@ import "@labshelf/core/styles/tokens.css";
 import "@labshelf/core/styles/code-themes.css";
 import "@labshelf/core/styles/vscodeHost.css";
 import "@labshelf/core/styles/base.css";
+import "@labshelf/core/styles/toast.css";
 import "../../webview/index.js";
 import "@labshelf/core/styles/source-editor-toolbar.css";
 import "@labshelf/core/styles/source-notes.css";
@@ -27,6 +28,7 @@ import { createConsult, createEditorConsultActions, type Consult } from "@labshe
 import { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
 import { createDeckToolbarGroups, createSelectionListener, readDeckKindOf, mountSourceEditor, mountSourceNotesPanel, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, runTableDialog, showInOpenEditor, type ReviewMode, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
 import { createFilledTableSnippet, isConsultInbound, isNotedSource, parseSourceEditorInbound, type HostToSearch, type ILogger, type SearchTransport, type SourceEditorAction, type SourceEditorInbound, type WrapKind, type SourceEditorOutbound } from "@labshelf/core";
+import { parseCommand, type EditorCommand } from "./editorCommands.js";
 import { createWebviewShareClient, createWebviewTransport } from "../../../webview/index.js";
 import { createCitationPorts, requestPdfAssets } from "./citationPorts.js";
 import { createWebviewConsult } from "./consultPorts.js";
@@ -132,26 +134,6 @@ function createPageConsult(): { consult: Consult; receive: ReturnType<typeof cre
 
 type MountedEditor = Awaited<ReturnType<typeof mountSourceEditor>>;
 
-type EditorCommand =
-  | { kind: "insertText"; text: string }
-  | { kind: "insertSnippet"; snippet: string }
-  | { kind: "wrap"; style: WrapKind }
-  | { kind: "citeFromLibrary" }
-  | { kind: "linkOutput" };
-
-/** A `{type: "command"}` message from the host (the editor title actions); anything else is undefined. */
-function parseCommand(raw: unknown): EditorCommand | undefined {
-  if (typeof raw !== "object" || raw === null || (raw as { type?: unknown }).type !== "command") { return undefined; }
-  const command = (raw as { command?: unknown }).command;
-  if (typeof command !== "object" || command === null) { return undefined; }
-  const { kind, text, snippet, style } = command as Record<string, unknown>;
-  if (kind === "insertText" && typeof text === "string") { return { kind, text }; }
-  if (kind === "insertSnippet" && typeof snippet === "string") { return { kind, snippet }; }
-  if (kind === "wrap" && (style === "bold" || style === "italic")) { return { kind, style }; }
-  if (kind === "citeFromLibrary" || kind === "linkOutput") { return { kind }; }
-  return undefined;
-}
-
 /** Cite from Library opens Consult on its papers, whose windows cite; the popup stands in only when there is no consult. */
 function citeFromLibrary(target: MountedEditor): void {
   if (consult) { consult.choose("paper"); } else { void target.citeFromLibrary?.(); }
@@ -166,6 +148,7 @@ function createCommandRunner(): { attach(editor: MountedEditor): void; run(comma
     else if (command.kind === "insertSnippet") { target.insertSnippet(command.snippet); }
     else if (command.kind === "citeFromLibrary") { citeFromLibrary(target); }
     else if (command.kind === "linkOutput") { void target.outputLinks?.insert(); }
+    else if (command.kind === "insertFromNote") { void target.noteLinks?.insert(); }
     else { target.wrap(command.style); }
   };
   return {
@@ -233,6 +216,7 @@ const moreEntries = (): MenuEntry[] => [
   { label: "Cite from Library", icon: "quote", onSelect: () => commands.run({ kind: "citeFromLibrary" }) },
   { label: "Insert Code", icon: "code", onSelect: () => { if (consult) { consult.choose("code"); } else { void mountedEditor?.codeLinks?.insert(); } } },
   { label: "Link Output…", icon: "link", onSelect: () => commands.run({ kind: "linkOutput" }) },
+  ...(mountedEditor?.noteLinks && !editorPath.endsWith(".typ") ? [{ label: "Insert from Note…", icon: "note" as const, onSelect: () => commands.run({ kind: "insertFromNote" }) }] : []),
   "separator",
   ...renderSourceMoreEntries(
     mountedEditor,

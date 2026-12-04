@@ -19,6 +19,8 @@ export interface ConsultActions {
   canList?(ref: ConsultRef): boolean;
   /** Opens Link output; absent when the editor has no project to link outputs to. */
   linkOutput?(): void;
+  /** Opens Insert from note; absent when the editor has no note links (no project, or a Typst file). */
+  insertFromNote?(): void;
 }
 
 /** A scope with text: Cite with quote puts its words before the citation. */
