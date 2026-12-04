@@ -1,4 +1,5 @@
 // Pins the browser equation port's helper-backed pix2tex source, the pix2tex offer that follows the helper's state, and installPix2tex.
+import { DEFAULT_AI_SETTINGS, type AiSettings } from "@labshelf/core";
 import { OCR_CAPABILITY, type HelperProgress, type HelperState, type ILatexHelper } from "@labshelf/core/helper";
 import type { ILogger, PaperRecord } from "@labshelf/core";
 import { createBrowserEquationPort } from "../../src/equations/equationPort";
@@ -251,5 +252,29 @@ describe("createBrowserEquationPort installPix2tex", () => {
     await port.extract(request(), noProgress);
     await expect(port.installPix2tex!(noProgress)).rejects.toThrow("pip failed");
     expect(offersOf(await port.extract(request(), noProgress)).pix2tex).toBe("install");
+  });
+});
+
+describe("createBrowserEquationPort with the AI settings", () => {
+  const noKeys = { get: async () => undefined, set: async () => undefined, delete: async () => undefined };
+  const portWith = (settings: AiSettings, withHelper = true) => {
+    const fake = fakeHelper({ state: READY_WITH_OCR, ocr: [{ ok: true, latex: "E = mc^2" }] });
+    return createBrowserEquationPort({
+    fs: new MemoryFolderFs(), paper, logger: { log: jest.fn().mockResolvedValue(undefined), error: jest.fn().mockResolvedValue(undefined) } as unknown as ILogger,
+    ...(withHelper ? { helper: () => fake.helper } : {}),
+    credentials: noKeys, aiSettings: async () => settings,
+    });
+  };
+
+  it("skips pix2tex while its Read images switch is off", async () => {
+    const port = portWith({ ...DEFAULT_AI_SETTINGS, readImages: { ...DEFAULT_AI_SETTINGS.readImages, pix2tex: false } });
+    expect((await port.extract(request(), noProgress)).kind).toBe("unavailable");
+  });
+
+  it("offers the inline key form only with a ready helper and the AI method on", async () => {
+    const off = { ...DEFAULT_AI_SETTINGS, readImages: { ...DEFAULT_AI_SETTINGS.readImages, pix2tex: false } };
+    expect(offersOf(await portWith(off).extract(request(), noProgress)).aiKey).toBe(true);
+    expect(offersOf(await portWith({ ...off, readImages: { ...off.readImages, ai: false } }).extract(request(), noProgress)).aiKey).toBe(false);
+    expect(offersOf(await portWith(off, false).extract(request(), noProgress)).aiKey).toBe(false);
   });
 });

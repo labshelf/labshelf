@@ -4,6 +4,7 @@ import { findMainFile, flattenSource } from "../equations/flatten.js";
 import { loadEprint, type EprintCache } from "../equations/arxivSource.js";
 import { arxivIdOfRecord } from "../import/identifiers/arxiv.js";
 import { isEmptyQuery, matchPaper, parseQuery, searchDoc } from "../library/search.js";
+import type { ReadImagesSettings } from "../ai/aiSettings.js";
 import type { PaperRecord } from "../model/index.js";
 import type { FetchLike, ILogger } from "../ports/index.js";
 import type { EquationPort } from "../reader/hostPorts.js";
@@ -36,6 +37,8 @@ export interface LibraryPaperObjectsDeps<D extends PdfTextSource> {
   /** Where arXiv sources are fetched and cached; tables are not read from TeX without it. */
   eprint?: { fetch: FetchLike; cache: EprintCache };
   tableVision?: (png: Uint8Array) => Promise<string | null>;
+  /** The Read images switches; the arXiv tabular step is skipped while its method is off. */
+  readImages?: () => Promise<Pick<ReadImagesSettings, "arxiv">>;
   logger: ILogger;
 }
 
@@ -173,6 +176,7 @@ export function createLibraryPaperObjects<D extends PdfTextSource>(deps: Library
     ...(equation ? { equation } : {}),
     ...(eprintTex ? { eprintTex } : {}),
     ...(deps.tableVision ? { tableVision: deps.tableVision } : {}),
+    ...(deps.readImages ? { readImages: deps.readImages } : {}),
     logger,
   });
 }

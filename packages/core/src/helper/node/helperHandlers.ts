@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { ILogger } from "../../ports/index.js";
 import { formatError } from "../../errors/index.js";
 import type { PythonStatus } from "../../qmd/compute/node/index.js";
-import { LINKED_OUTPUTS_CAPABILITY, OCR_CAPABILITY, PRINT_PDF_CAPABILITY, PROTOCOL_VERSION, TOOLS_CAPABILITY, type HelperHost, type HelperParseResult, type TexToolchain, type ToHelperMessage, type ToPageMessage } from "../helperMessages.js";
+import { AI_KEY_RECORDS_CAPABILITY, LINKED_OUTPUTS_CAPABILITY, OCR_CAPABILITY, PRINT_PDF_CAPABILITY, PROTOCOL_VERSION, TOOLS_CAPABILITY, type HelperHost, type HelperParseResult, type TexToolchain, type ToHelperMessage, type ToPageMessage } from "../helperMessages.js";
 import { parseHelperMessage } from "../parseHelperMessage.js";
 import { HelperProjectError } from "./helperProjects.js";
 import type { HelperLogger } from "./helperPrivacy.js";
@@ -26,7 +26,7 @@ const createErrorReply = (send: HelperSend): ErrorReply => (id, code, message) =
 const SESSION_LOG_MODULE = "helper-session";
 
 /** What every `ready` this helper sends announces (helper.md#version: features are capabilities, not protocol bumps). */
-export const HELPER_CAPABILITIES: readonly string[] = [PRINT_PDF_CAPABILITY, OCR_CAPABILITY, LINKED_OUTPUTS_CAPABILITY, TOOLS_CAPABILITY];
+export const HELPER_CAPABILITIES: readonly string[] = [PRINT_PDF_CAPABILITY, OCR_CAPABILITY, LINKED_OUTPUTS_CAPABILITY, TOOLS_CAPABILITY, AI_KEY_RECORDS_CAPABILITY];
 
 export type HelloMessage = Extract<ToHelperMessage, { type: "hello" }>;
 

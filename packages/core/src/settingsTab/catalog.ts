@@ -20,7 +20,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: "papers", title: "Finding papers", icon: "search", description: "How LabShelf looks for PDFs and asks authors for them." },
   { id: "reader", title: "Reader", icon: "book-open", description: "How papers open, move and preview in the PDF reader." },
   { id: "writing", title: "Writing", icon: "edit", description: "Building LaTeX and Typst projects, the source editor, export and posters." },
-  { id: "ai", title: "AI", icon: "sparkles", description: "Similar papers, reading images and the API keys AI features use." },
+  { id: "ai", title: "AI", icon: "sparkles", description: "AI connections, and the features that use them: reading equations and tables from images and similar papers." },
   { id: "tools", title: "Tools", icon: "package", description: "The programs LabShelf runs: Python, R, Mathematica, pix2tex, and the browser's helper." },
   { id: "advanced", title: "Advanced", icon: "wrench", description: "Diagnostics, disk use and library maintenance." },
 ];
@@ -31,10 +31,10 @@ const LEGACY_CATEGORIES: Readonly<Record<string, SettingsCategoryId>> = { cells:
 
 /**
  * How a setting is edited: a switch, a number, a line of text, a menu, a row of 2 to 4 buttons, a set of toggles,
- * a list of words, a path to a program or folder (with a Browse button and the host's found or not found status), a secret that is
- * written but never read back, or a row of colour swatches (each option's value is the colour).
+ * a list of words, a path to a program or folder (with a Browse button and the host's found or not found status),
+ * or a row of colour swatches (each option's value is the colour).
  */
-export type SettingsFieldKind = "switch" | "number" | "text" | "pick" | "segmented" | "multi" | "list" | "path" | "secret" | "swatch";
+export type SettingsFieldKind = "switch" | "number" | "text" | "pick" | "segmented" | "multi" | "list" | "path" | "swatch";
 
 export interface SettingsOption {
   value: string;
@@ -94,7 +94,16 @@ export interface SettingsPanelItem extends ItemBase {
   type: "panel";
 }
 
-export type SettingsItem = SettingsFieldItem | SettingsActionItem | SettingsPanelItem;
+/** The cards of the AI category, drawn by the view from the host's `state.ai`: the connections, then one card per feature that uses them. */
+export type SettingsAiCard = "connections" | "readImages" | "similar";
+
+/** An AI card; shown only when the host reports `state.ai` (and, for a feature card, offers that feature). */
+export interface SettingsAiCardItem extends ItemBase {
+  type: "aiCard";
+  card: SettingsAiCard;
+}
+
+export type SettingsItem = SettingsFieldItem | SettingsActionItem | SettingsPanelItem | SettingsAiCardItem;
 
 const options = (pairs: ReadonlyArray<readonly [string, string, string?]>): SettingsOption[] =>
   pairs.map(([value, label, description]) => (description ? { value, label, description } : { value, label }));
@@ -272,19 +281,21 @@ const account: SettingsItem[] = [
 ];
 
 const ai: SettingsItem[] = [
-  { type: "field", kind: "switch", id: "ai.enabled", category: "ai", group: "Similar papers", label: "Index paper text", keywords: "related embeddings", description: "Index the text of your papers so the Related tab can list similar ones." },
-  { type: "action", id: "ai.rebuildIndex", category: "ai", group: "Similar papers", label: "Rebuild the index", button: "Rebuild", icon: "refresh", dependsOn: "ai.enabled", description: "Index every paper again, e.g. after importing many at once." },
-  { type: "field", kind: "number", id: "ai.similarCount", category: "ai", group: "Similar papers", label: "Similar papers to list", mock: true, default: 10, min: 1, max: 50, dependsOn: "ai.enabled", keywords: "related", description: "How many papers the Related tab lists." },
   {
-    type: "field", kind: "segmented", id: "ai.visionProvider", category: "ai", group: "Reading images", label: "Read images with", mock: true, default: "auto", keywords: "equation ocr vision",
-    description: "The service that reads equations and tables from images.",
-    options: options([["auto", "Automatic", "The first service with a saved key; pix2tex on this device when there is none."], ["anthropic", "Anthropic"], ["openai", "OpenAI"]]),
+    type: "aiCard", card: "connections", id: "ai.connections", category: "ai", group: "Connections", label: "Connections",
+    keywords: "api key anthropic openai gemini openrouter ollama lm studio custom provider local only privacy offline cloud helper",
+    description: "The AI services LabShelf can reach, with their keys, and the Local only switch.",
   },
-  { type: "field", kind: "pick", id: "ai.anthropicModel", category: "ai", group: "Reading images", label: "Anthropic model", mock: true, default: "claude-sonnet", options: options([["claude-sonnet", "Claude Sonnet"], ["claude-haiku", "Claude Haiku"], ["claude-opus", "Claude Opus"]]), description: "Faster models cost less; larger ones read hard images better." },
-  { type: "field", kind: "pick", id: "ai.openaiModel", category: "ai", group: "Reading images", label: "OpenAI model", mock: true, default: "gpt-mini", options: options([["gpt-mini", "GPT mini"], ["gpt", "GPT"]]), description: "Faster models cost less; larger ones read hard images better." },
-  { type: "field", kind: "switch", id: "ai.localOnly", category: "ai", group: "Reading images", label: "Never send images to the cloud", mock: true, default: false, keywords: "privacy offline local", description: "Read images only on this device, with pix2tex." },
-  { type: "field", kind: "secret", id: "ai.anthropicKey", category: "ai", group: "API keys", label: "Anthropic", keywords: "claude api key", description: "Used to read equations from images. Stored on this device only." },
-  { type: "field", kind: "secret", id: "ai.openaiKey", category: "ai", group: "API keys", label: "OpenAI", keywords: "gpt api key", description: "Used to read equations from images. Stored on this device only." },
+  {
+    type: "aiCard", card: "readImages", id: "ai.readImages", category: "ai", group: "Read equations and tables from images", label: "Read equations and tables from images",
+    keywords: "equation table pix2tex vision arxiv source ocr latex model",
+    description: "How LabShelf reads an equation or a table from an image: the paper's source, pix2tex on this machine, then your AI.",
+  },
+  {
+    type: "aiCard", card: "similar", id: "ai.similar", category: "ai", group: "Similar papers", label: "Similar papers",
+    keywords: "similar related embeddings embedding index rebuild model",
+    description: "How the Related tab finds papers similar to the open one.",
+  },
 ];
 
 const advanced: SettingsItem[] = [

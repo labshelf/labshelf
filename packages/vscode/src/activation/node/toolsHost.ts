@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 
 import { createToolsPortHost, EPRINT_CACHE_DIR, type ILogger, type SettingsTabStatus, type ToolId, type ToolsPort } from "@labshelf/core";
 import {
-  createManagedPix2texProvider, createSharedPythonProvider, createSharedToolDrivers, createToolsService, downloadVerified, resolveSharedToolsDir, runCancellable, isToolChoiceUnmet, locatePreferredTool, locateTool, type PythonProvider, type ToolCacheLocation, type ToolChoiceUnmet,
+  createSharedPythonProvider, createSharedToolDrivers, createToolsService, resolveSharedToolsDir, isToolChoiceUnmet, locatePreferredTool, locateTool, type Pix2texProvider, type PythonProvider, type ToolCacheLocation, type ToolChoiceUnmet,
 } from "@labshelf/core/node";
 
 /** The OS cache folder Typst keeps downloaded packages in. PLATFORM: each OS has its own cache root. */
@@ -39,19 +39,16 @@ function cacheLocations(context: vscode.ExtensionContext, libraryRoot: () => str
 
 const PATH_SETTINGS: ReadonlyArray<[ToolId, string]> = [["python", "cells.pythonPath"], ["r", "cells.rscriptPath"], ["wolfram", "cells.wolframscriptPath"]];
 
-/** The ToolsPort the Settings tab's Tools and Caches cards read, built once per extension. */
-export function createVscodeToolsPort(context: vscode.ExtensionContext, logger: ILogger, libraryRoot: () => string | undefined): ToolsPort & { dispose(): void } {
+/** The ToolsPort the Settings tab's Tools and Caches cards read, built once per extension; `pix2tex` is the managed install the reader shares. */
+export function createVscodeToolsPort(
+  context: vscode.ExtensionContext, logger: ILogger, libraryRoot: () => string | undefined, shared: { pix2tex: Pix2texProvider },
+): ToolsPort & { dispose(): void } {
   const env = process.env;
   const platform = process.platform;
   const homeDir = os.homedir();
-  const shared = { env, platform, homeDir, logger, fetchImpl: fetch };
   const toolsDir = resolveSharedToolsDir(env, platform, homeDir);
-  const python = createSharedPythonProvider(shared);
-  const pix2tex = createManagedPix2texProvider({
-    root: path.join(toolsDir, "pix2tex"), platform, arch: process.arch, python, run: runCancellable, logger,
-    download: (url, sha256, signal) => downloadVerified(url, sha256, fetch, signal),
-  });
-  const drivers = createSharedToolDrivers({ toolsDir, env, platform, homeDir, logger, python, pix2tex });
+  const python = createSharedPythonProvider({ env, platform, homeDir, logger, fetchImpl: fetch });
+  const drivers = createSharedToolDrivers({ toolsDir, env, platform, homeDir, logger, python, pix2tex: shared.pix2tex });
   const service = createToolsService({
     toolsDir, drivers, logger,
     overrides: () => Object.fromEntries(PATH_SETTINGS.map(([id, key]) => [id, vscode.workspace.getConfiguration().get<string>(`labshelf.${key}`)?.trim() ?? ""])),

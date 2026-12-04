@@ -2,9 +2,12 @@
 // and the previews of settings that do not work yet, which keep their values in the view's memory and never reach the port.
 import { renderElement, renderIcon, renderSettingRow } from "../../ui/dom/index.js";
 import {
-  findSettingsItem, SETTINGS_CATEGORIES, type SettingsActionItem, type SettingsFieldItem, type SettingsItem, type SettingsPanelItem,
+  findSettingsItem, SETTINGS_CATEGORIES, type SettingsActionItem, type SettingsAiCardItem, type SettingsFieldItem, type SettingsItem, type SettingsPanelItem,
 } from "../catalog.js";
 import type { SettingsTabEntry, SettingsTabPort, SettingsTabState, SettingsTabValue } from "../settingsTab.js";
+import { aiSender } from "./aiCardParts.js";
+import { renderAiConnectionsCard, type AiCardView } from "./aiConnectionsCard.js";
+import { renderReadImagesCard, renderSimilarCard } from "./aiFunctionCards.js";
 import { renderControl } from "./settingsControls.js";
 import { describe, PREVIEW_DONE, renderPreviewBadge, renderStatusLine } from "./settingsText.js";
 
@@ -84,7 +87,6 @@ function previewPort(item: SettingsFieldItem, context: RowContext): SettingsTabP
   return {
     watch: () => () => undefined,
     set: async (_id, value) => { put(value); },
-    setSecret: async () => undefined,
     runAction: async () => undefined,
     browse: async () => { put(`~/Documents/${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`); },
   };
@@ -105,7 +107,7 @@ function renderFieldRow(context: RowContext, item: SettingsFieldItem): RowView {
     label: item.label, labelId, ...(groupLike ? {} : { labelFor: id }), description: describe(item.description), stacked: control.stacked,
     head: [badge, reset], after: [control.aside ?? null, offHint],
   }, control.element), item);
-  const resettable = item.kind !== "secret" && !item.readOnly;
+  const resettable = !item.readOnly;
   return {
     element, item, searchText: searchTextOf(item),
     show(state) {
@@ -161,7 +163,15 @@ function renderPanelRow(item: SettingsPanelItem, mount: SettingsPanelMount): Row
   return { element, item, searchText: searchTextOf(item), show() {}, dispose: () => { mounted?.dispose(); } };
 }
 
+/** An AI card, drawn from the host's `state.ai` each time a state arrives. */
+function renderAiCardRow(context: RowContext, item: SettingsAiCardItem): RowView {
+  const send = aiSender(context.port);
+  const card: AiCardView = item.card === "connections" ? renderAiConnectionsCard(send) : item.card === "readImages" ? renderReadImagesCard(send) : renderSimilarCard(send);
+  const element = renderElement("div", { class: "setting-panel", "data-setting": item.id }, card.element);
+  return { element, item, searchText: searchTextOf(item), show(state) { if (state.ai) card.show(state.ai); }, dispose() {} };
+}
 export function renderRow(context: RowContext, item: SettingsItem): RowView | undefined {
+  if (item.type === "aiCard") return renderAiCardRow(context, item);
   if (item.type === "field") return renderFieldRow(context, item);
   if (item.type === "action") return renderActionRow(context, item);
   const mount = context.panels[item.id];
@@ -173,8 +183,19 @@ export function renderRow(context: RowContext, item: SettingsItem): RowView | un
  * shown only while `upcoming` is on (Show upcoming settings).
  */
 export function isProvided(item: SettingsItem, state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>, upcoming: boolean): boolean {
+  if (item.type === "aiCard") return isAiCardProvided(item, state);
   if (item.mock) return upcoming;
   if (item.type === "field") return state.values[item.id] !== undefined;
   if (item.type === "action") return state.actions.includes(item.id);
   return state.panels.includes(item.id) && panels[item.id] !== undefined;
+}
+
+/** The Connections card whenever the host reports AI (it says so when AI is unavailable), a feature card only where the host offers it. */
+function isAiCardProvided(item: SettingsAiCardItem, state: SettingsTabState): boolean {
+  const ai = state.ai;
+  if (!ai) return false;
+  if (item.card === "connections") return true;
+  if (!ai.available) return false;
+  if (item.card === "readImages") return ai.functions.readImages;
+  return ai.functions.similar && ai.index !== undefined;
 }

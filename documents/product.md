@@ -163,6 +163,15 @@ A `.qmd` note holds charts: function plots and data charts made in a fullscreen 
 - **Image and PDF.** Ok and Apply store a PNG of the chart beside its definition, so HTML, Word and viewers without Plotly show the chart; if the image cannot be made the note says "No image for export yet". In PDF output through LaTeX, the charts pgfplots can draw (function plots except implicit curves and inequalities, line, scatter, area and bar charts, scatter 3d) come out as vector figures; the rest use the PNG. The document needs `\usepackage{pgfplots}` in its header; LabShelf does not edit the header, and without the package the PNG is used.
 - **Scope.** A chart stays standard Quarto: a reader without LabShelf sees the image or the figure. The ideas still open are in [charts-ideas](ideas/charts-ideas.md).
 
+## AI settings
+
+- The AI category of Settings is organised by function: a list of connections first, then one card per feature that uses AI. A connection is Anthropic, OpenAI, Gemini or a Custom OpenAI-compatible server (a base URL, key optional, so a local server works as a Custom connection). Each has a Test that checks the key and URL without cost.
+- Keys stay in the app where they were added and are never copied to another app. When an app adds a key, it leaves a record of provider, app and date, never the key. Another app that has no key for that provider shows a notice with Add key and Don't use here.
+- Local only is a global switch: no AI request leaves the machine, only connections to local servers stay usable, and features use their local methods.
+- Read equations and tables lists its methods in a fixed order, each with a switch: the paper's arXiv source, pix2tex on this machine (with a real test and an install), and AI with its own connection, model and a Test that reads a sample equation. A table goes from the source straight to AI.
+- Similar papers matches by shared words, built in, or by an embedding model from a connection (the card says before the first run that the text of each paper is sent to the provider). It has a count of papers listed, Rebuild and the index size. A change of method reindexes.
+- The browser offers AI only with LabShelf Helper.
+
 ## Supporting choices and scope
 
 LabShelf is local-first. The user's own sync tool moves the library between devices; this is distinct from live collaboration. The library always lives in a folder on the computer, never in the browser's storage: until the browser extension has one (picked in Chromium, served by LabShelf Helper or the VS Code and terminal bridge otherwise), the library page and the popup show only a prompt to choose it. Papers an older release kept in the browser are offered to move into the folder once it is chosen.

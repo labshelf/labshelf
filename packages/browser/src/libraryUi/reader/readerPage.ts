@@ -26,6 +26,7 @@ import { createLazyPaperObjects } from "../../paperObjects/lazy";
 import type { ConsultSetup } from "@labshelf/core/consult";
 import { createInPageChannel, startReader, PerfMarks, resolveTheme, showToast } from "@labshelf/core/dom";
 import { createAiCredentialStore } from "../../platform/settings";
+import { readAiSettings, saveProviderKey } from "../../platform/aiSettings";
 import { bx, createBrowserLogger, createPdfWorker, extensionPdfAssets, pdfjsAssetUrl, downloadTextFile, readThemePref, onThemeChange, type ReaderThemesChangedEvent } from "../../platform";
 import { getBrowserCellPorts } from "../../helper";
 import { createBrowserEquationPort, createBrowserSourceFacts } from "../../equations/equationPort";
@@ -44,14 +45,15 @@ const fs = createLibraryFileSystem();
 const noteFileIo = createBrowserNoteFileIo(fs);
 // The equation card's inline form stores a key here and the equation port reads it; the key never crosses the reader protocol.
 const aiCredentials = createAiCredentialStore();
-const saveAiKey = (provider: AiProvider, key: string): Promise<void> => aiCredentials.set(provider, key);
+// The key goes into the provider's connection (created when missing), and the machine's records note that the browser has one.
+const saveAiKey = async (provider: AiProvider, key: string): Promise<void> => { await saveProviderKey(provider, key, getBrowserCellPorts(logger).helper()); };
 /**
  * The reader's notes' From paper… port, loaded on first use. It reuses the pdf.js module the reader imported from the same URL,
  * whose worker the reader has set by the time a note can ask, so this page never starts a second pdf.js worker.
  */
 function createReaderPaperObjects(): PaperObjectsPort {
   return createLazyPaperObjects(() => import("../../paperObjects/index.js").then(({ createBrowserPaperObjects }) => createBrowserPaperObjects({
-    fs, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials,
+    fs, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials, aiSettings: readAiSettings,
     loadPdfjs: () => import(pdfjsAssetUrl("build/pdf.min.mjs")),
   })));
 }
@@ -131,7 +133,7 @@ function createHostWithChannel(
     restartCell: getBrowserCellPorts(logger).restartCell,
     installPython: getBrowserCellPorts(logger).installPython,
     noteFiles: (request) => answerNoteFileRequest(noteFileIo, paper.path, request),
-    extractEquation: createBrowserEquationPort({ fs, paper, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials }),
+    extractEquation: createBrowserEquationPort({ fs, paper, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials, aiSettings: readAiSettings }),
     sidecarChanged: (change) => sendSidecarChange(paper.id, change),
     paperObjects,
     ...(preview ? { preview } : { themes: new ReaderThemeStore(createReaderThemesPort(fs)), sourceFacts: createBrowserSourceFacts(fs, logger) }),

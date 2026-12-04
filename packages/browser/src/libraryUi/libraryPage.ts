@@ -8,6 +8,7 @@ import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
 import { createLazyPaperObjects } from "../paperObjects/lazy";
 import { applyTheme, bx, createBrowserLogger, readSettings, watchVisibility } from "../platform";
 import { createAiCredentialStore } from "../platform/settings";
+import { readAiSettings } from "../platform/aiSettings";
 import { getBrowserCellPorts } from "../helper";
 import { createPageRemoteAccess, type PageRemoteAccess } from "../remoteLibrary";
 import { mountMoveOffer, mountSourceBanner } from "../storage/library";
@@ -322,7 +323,7 @@ function mountLibrary(parts: {
 /** The note tabs' From paper… port; its pdf.js and equation code load on the first use. */
 function createPagePaperObjects(fs: LibraryFileSystem): PaperObjectsPort {
   return createLazyPaperObjects(() => import("../paperObjects/index.js").then(({ createBrowserPaperObjects }) => createBrowserPaperObjects({
-    fs, logger: log, helper: getBrowserCellPorts(log).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: createAiCredentialStore(),
+    fs, logger: log, helper: getBrowserCellPorts(log).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: createAiCredentialStore(), aiSettings: readAiSettings,
   })));
 }
 

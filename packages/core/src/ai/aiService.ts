@@ -8,7 +8,7 @@ import type { IEmbeddingProvider, IVectorStore, VectorFilter, VectorMatch } from
 import { AiIndexer, PdfTextExtractor } from "./ingestion.js";
 import type { AiIndexerDeps, AiStorage, AiStores } from "./ingestion.js";
 
-export interface AiServiceDependencies extends Pick<AiStores, "vectorStore"> {
+export interface AiServiceDependencies extends Pick<AiStores, "vectorStore" | "hashes"> {
   embedder: IEmbeddingProvider;
   indexer: AiIndexer;
 }
@@ -29,11 +29,15 @@ export class AiService {
   }
 
   /**
-   * Triggers a full reindex of every paper in the library.
-   *
+   * Reindexes every paper in the library whose PDF changed; `force` reindexes every paper.
    */
-  async rebuildAll(): Promise<void> {
-    await this.deps.indexer.rebuildAll();
+  async rebuildAll(options: { force?: boolean } = {}): Promise<void> {
+    await this.deps.indexer.rebuildAll(options);
+  }
+
+  /** The index as the settings card shows it: indexed papers and the embedding model. The host reads the file size itself. */
+  async stats(): Promise<{ papers: number; model: string }> {
+    return { papers: this.deps.hashes.count(), model: this.deps.embedder.modelId };
   }
 }
 
@@ -43,13 +47,15 @@ export interface AiServiceDeps extends Pick<AiIndexerDeps, "subscribe" | "resolv
   fileSystem: Pick<LocalFileSystem, "readFile">;
   logger: ILogger;
   pdfOpener: PdfOpener;
+  /** The embedding model; the built-in word matching (`HashEmbeddingProvider`) when absent. */
+  embedder?: IEmbeddingProvider;
 }
 
 /**
  * Builds the AiService graph. Caller must call `dispose` when activation is torn down, to detach the indexer.
  */
 export function createAiService(deps: AiServiceDeps): { service: AiService; dispose: () => void } {
-  const embedder = new HashEmbeddingProvider();
+  const embedder = deps.embedder ?? new HashEmbeddingProvider();
   const { vectorStore, hashes } = deps.storage.createStores(embedder.modelId);
   const extractor = new PdfTextExtractor(deps.pdfOpener, deps.logger);
   const indexer = new AiIndexer({
@@ -64,26 +70,28 @@ export function createAiService(deps: AiServiceDeps): { service: AiService; disp
     fileSystem: deps.fileSystem,
   });
   const detach = indexer.attach();
-  const service = new AiService({ embedder, vectorStore, indexer });
+  const service = new AiService({ embedder, vectorStore, hashes, indexer });
   return { service, dispose: detach };
 }
 
 // --- Similar papers ---
 
-const CHUNKS_TO_SCAN = 40;
-const MAX_PAPERS = 8;
+const MIN_CHUNKS_TO_SCAN = 40;
+/** Chunks scanned per paper asked for, since one paper often owns several of the closest chunks. */
+const CHUNKS_PER_PAPER = 5;
 
 /**
- * Ranks other papers by semantic similarity; an empty list when the AI index is not running.
- * @returns up to eight papers, most similar first
+ * Ranks other papers by similarity; an empty list when the AI index is not running.
+ * @returns up to `count` papers, most similar first
  */
 export async function findSimilarPapers(
   ai: Pick<AiService, "searchByText"> | null,
   paper: PaperRecord,
+  count = 8,
 ): Promise<Array<{ paperId: string; score: number }>> {
   const query = [paper.title, paper.summary].filter(Boolean).join("\n");
   if (!ai || !query.trim()) { return []; }
-  const matches = await ai.searchByText(query, CHUNKS_TO_SCAN, { excludePaperIds: [paper.id] });
+  const matches = await ai.searchByText(query, Math.max(MIN_CHUNKS_TO_SCAN, count * CHUNKS_PER_PAPER), { excludePaperIds: [paper.id] });
   const best = new Map<string, number>();
   for (const match of matches) {
     if (match.paperId !== paper.id) { best.set(match.paperId, Math.max(best.get(match.paperId) ?? -Infinity, match.score)); }
@@ -91,7 +99,7 @@ export async function findSimilarPapers(
   return [...best]
     .map(([paperId, score]) => ({ paperId, score }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, MAX_PAPERS);
+    .slice(0, count);
 }
 
 // Embeds a query and returns the vector store's top-k matches unchanged; the store owns filtering and ranking.

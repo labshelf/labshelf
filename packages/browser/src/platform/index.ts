@@ -4,6 +4,7 @@ export { bx, sendRuntime, downloadBytes, downloadTextFile, openBlobTab, connectB
 export { createStorageCalibrationStore } from "./deckCalibration";
 export { extensionPdfAssets, createPdfWorker, pdfjsAssetUrl } from "./pdfjsAssets";
 export { createBrowserLogger, StorageRingLogSink } from "./logging";
+export { AI_SETTINGS_STORAGE_KEY, readAiKeyRecords, readAiSettings, saveProviderKey, todayIso, updateAiKeyRecords, writeAiSettings } from "./aiSettings";
 export { createAiCredentialStore, readSettings, updateSettings, withSidebarSection, type ExtensionSettings, type SidebarSections } from "./settings";
 export { applyTheme, readThemePref, onThemeChange, setThemePref } from "./theme";
 export type {
