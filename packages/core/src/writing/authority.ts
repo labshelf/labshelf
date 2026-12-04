@@ -102,6 +102,24 @@ function toHostChanges(set: ChangeSet, host: HostText): TextChange[] {
   return changes;
 }
 
+const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
+
+/**
+ * The change with the text it keeps at both ends left out: a host that replaces the whole text (a revert, a divergence resync) changes only
+ * what differs, so a late client update and every caret outside that span map through it unmoved instead of to its edge.
+ */
+function narrowChange(doc: Text, from: number, to: number, insert: string): { from: number; to: number; insert: Text } {
+  const old = doc.sliceString(from, to);
+  const most = Math.min(old.length, insert.length);
+  let start = 0;
+  while (start < most && old.charCodeAt(start) === insert.charCodeAt(start)) start += 1;
+  if (start > 0 && isHighSurrogate(old.charCodeAt(start - 1))) start -= 1;
+  let end = 0;
+  while (end < most - start && old.charCodeAt(old.length - 1 - end) === insert.charCodeAt(insert.length - 1 - end)) end += 1;
+  if (end > 0 && isHighSurrogate(old.charCodeAt(old.length - end - 1))) end -= 1;
+  return { from: from + start, to: to - end, insert: lfText(insert.slice(start, insert.length - end)) };
+}
+
 /**
  * Positions inside the authority are in the LF-normalised text the editor sees; the host's line break
  * is restored at the edges, so `receive` returns and `external` takes offsets of the host document.
@@ -145,7 +163,7 @@ export function createSourceAuthority(initial: { text: string; lineBreak: "\n" |
     },
 
     external(changes) {
-      const set = ChangeSet.of(changes.map((c) => ({ from: host.lfOffset(c.from), to: host.lfOffset(c.to), insert: lfText(host.toLf(c.insert)) })), doc.length);
+      const set = ChangeSet.of(changes.map((c) => narrowChange(doc, host.lfOffset(c.from), host.lfOffset(c.to), host.toLf(c.insert))), doc.length);
       record(HOST_CLIENT_ID, set);
     },
 

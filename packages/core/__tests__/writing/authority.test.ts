@@ -110,6 +110,30 @@ describe("source authority", () => {
     expect(host).toBe("Eabc12");
   });
 
+  it("2.1b keeps a late client insert where it was typed when an external change replaces the whole text (a divergence resync)", () => {
+    const before = "\\documentclass{article}\nSee \\cite{key\n";
+    const authority = createSourceAuthority({ text: before, lineBreak: "\n" });
+    const after = before.replace("article", "report");
+    authority.external([{ from: 0, to: before.length, insert: after }]);
+    // The client typed "}." after the key on top of version 0, before it saw the replacement.
+    const at = before.indexOf("key") + 3;
+    const accepted = authority.receive(0, [{ clientID: "c1", changes: [{ from: at, to: at, insert: "}." }] }]);
+
+    expect(accepted).toBeDefined();
+    expect(authority.text()).toBe("\\documentclass{report}\nSee \\cite{key}.\n");
+    expect(applyChanges(after, accepted![0]!)).toBe(authority.text());
+  });
+
+  it("2.1c records an external change as only the span that differs, so carets outside it stay put", () => {
+    const authority = createSourceAuthority({ text: "abc\ndef\n", lineBreak: "\n" });
+    authority.external([{ from: 0, to: 8, insert: "abc\ndXf\n" }]);
+    authority.external([{ from: 0, to: 8, insert: "abc\ndXf\n" }]);
+    expect(authority.since(0)).toEqual([
+      { clientID: "host", changes: [{ from: 5, to: 6, insert: "X" }] },
+      { clientID: "host", changes: [] },
+    ]);
+  });
+
   it("2.1c since(v) returns the external and accepted updates after v in order", () => {
     const authority = createSourceAuthority({ text: "abc", lineBreak: "\n" });
     authority.external([{ from: 3, to: 3, insert: "X" }]);
