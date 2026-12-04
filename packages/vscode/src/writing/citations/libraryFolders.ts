@@ -1,4 +1,4 @@
-// Links library folders to a writing project: the Link and Unlink commands, and the sync that keeps linked projects' labshelf.bib current as the library changes.
+// Links library folders to a writing project: the Link and Unlink commands, and the sync that keeps every citing project's labshelf.bib current as the library changes.
 import * as vscode from "vscode";
 
 import { createDebouncer, listFolderCiteKeys, listLibraryFolderCounts, type PaperRecord } from "@labshelf/core";
@@ -93,19 +93,28 @@ async function unlinkFolder(deps: LibraryFolderDeps, target: ReadyProject | unde
   });
 }
 
-/** Runs the bibliography update of every ready project with linked folders; the updates queue in the sync. */
-export async function updateLinkedProjects(projects: Pick<WritingProjects, "list">, sync: Pick<BibliographySync, "updateProject">): Promise<void> {
+/** A project whose labshelf.bib draws on the library: it links folders, lists papers, or already loads labshelf.bib. */
+function drawsOnLibrary(project: ReadyProject): boolean {
+  const { libraryFolders, papers, bibliography } = project.settings;
+  return bibliography !== undefined || (libraryFolders?.length ?? 0) > 0 || (papers?.length ?? 0) > 0;
+}
+
+/** Runs the bibliography update of every ready project that draws on the library; the updates queue in the sync. */
+export async function updateCitingProjects(projects: Pick<WritingProjects, "list">, sync: Pick<BibliographySync, "updateProject">): Promise<void> {
   for (const entry of projects.list()) {
-    if (entry.kind === "ready" && (entry.settings.libraryFolders?.length ?? 0) > 0) { await sync.updateProject(entry); }
+    if (entry.kind === "ready" && drawsOnLibrary(entry)) { await sync.updateProject(entry); }
   }
 }
 
-/** Updates the linked projects about a second after a paper is added, moved, re-keyed or deleted. */
-export function watchLinkedProjects(
+/**
+ * Updates those projects about a second after a paper is added, edited, moved, re-keyed or deleted, so labshelf.bib
+ * follows the library without waiting for a source to be saved.
+ */
+export function watchCitingProjects(
   events: LibraryEvents, projects: Pick<WritingProjects, "list">, sync: Pick<BibliographySync, "updateProject">,
   debounceMs: number = SYNC_DEBOUNCE_MS,
 ): vscode.Disposable {
-  const soon = createDebouncer(() => void updateLinkedProjects(projects, sync), debounceMs);
+  const soon = createDebouncer(() => void updateCitingProjects(projects, sync), debounceMs);
   return vscode.Disposable.from(onPaperChange(events, () => soon.call()), { dispose: () => soon.cancel() });
 }
 
@@ -113,6 +122,6 @@ export function registerLibraryFolderCommands(deps: LibraryFolderDeps, events: L
   deps.context.subscriptions.push(
     vscode.commands.registerCommand(LINK_LIBRARY_FOLDER_COMMAND, (target?: ReadyProject) => linkFolder(deps, target)),
     vscode.commands.registerCommand(UNLINK_LIBRARY_FOLDER_COMMAND, (target?: ReadyProject, folder?: string) => unlinkFolder(deps, target, folder)),
-    watchLinkedProjects(events, deps.projects, deps.sync),
+    watchCitingProjects(events, deps.projects, deps.sync),
   );
 }

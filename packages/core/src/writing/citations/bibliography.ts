@@ -1,4 +1,4 @@
-/** Reads and writes .bib text: parsing the entries of a .bib file, the preprint ids an entry names, the text of a project's generated labshelf.bib, the bibliography line of its main file, and regenerating the file from the keys its sources cite. */
+/** Reads and writes .bib text: parsing the entries of a .bib file, the preprint ids an entry names, the text of a project's generated labshelf.bib, and regenerating the file from the keys its sources cite. */
 
 import { createBibtexEntry } from "../../import/bibtex/index.js";
 import { extractArxivIdentifierFromDoi, extractArxivIdentifierFromUrl, extractDoi, normalizeArxivIdentifier, type PreprintIds } from "../../import/index.js";
@@ -7,11 +7,11 @@ import type { PaperRecord } from "../../model/index.js";
 import {
   readOptionalText, DEFAULT_BIBLIOGRAPHY, updateProjectSettings, type ProjectReadContext, type OpenSources, type ProjectFormat,
 } from "../project/index.js";
-import { escapeRegExp } from "../search/index.js";
 import { derivePapersByCiteKey, scanCiteKeys } from "./citeKeys.js";
 import { DISK_ONLY, walkProjectSources } from "./projectSources.js";
 import { listListedCiteKeys } from "./citeFromReader.js";
 import { listFolderCiteKeys, syncProjectPapers, type BibliographyUpdate, type CitingProject } from "./papersSync.js";
+import { withBibliographyLine } from "./bibliographyLine.js";
 
 // --- Parsing .bib ---
 
@@ -256,6 +256,8 @@ export interface GeneratedBibliography {
   resolved: string[];
   /** Cited keys no library paper has; they are left to the user's own .bib files. */
   missing: string[];
+  /** Missing keys whose entry in the previous labshelf.bib is carried over, sorted (absent when none): their paper left the library. */
+  kept?: string[];
   /** Written keys more than one library paper carries (absent when none): the paper written, and the ids left out. */
   duplicateKeys?: DuplicateCiteKey[];
 }
@@ -268,60 +270,38 @@ export interface DuplicateCiteKey {
   others: string[];
 }
 
-/** The same keys and papers always give the same bytes: entries in key order, no file paths, LF line ends. */
-export function createBibliography(keys: readonly string[], papers: readonly PaperRecord[]): GeneratedBibliography {
+/** The text of each entry of a .bib file by key; the first entry wins a repeated key. */
+function indexEntryTexts(text: string): Map<string, string> {
+  const texts = new Map<string, string>();
+  for (const entry of parseBibEntries(text)) { if (!texts.has(entry.key)) { texts.set(entry.key, text.slice(entry.start, entry.end)); } }
+  return texts;
+}
+
+/**
+ * The same keys and papers always give the same bytes: entries in key order, no file paths, LF line ends. With `previous`
+ * (the labshelf.bib on disk), a cited key whose paper left the library keeps its last entry, so the manuscript still builds.
+ */
+export function createBibliography(keys: readonly string[], papers: readonly PaperRecord[], previous?: string): GeneratedBibliography {
   const library = derivePapersByCiteKey(papers);
   const sorted = [...new Set(keys)].sort();
   const resolved = sorted.filter((key) => library.has(key));
   const missing = sorted.filter((key) => !library.has(key));
+  const previousEntries = previous && missing.length > 0 ? indexEntryTexts(previous) : new Map<string, string>();
+  const kept = missing.filter((key) => previousEntries.has(key));
   // BibTeX keys are case-sensitive, so `Smith2020` and `smith2020` are different citations.
-  const entries = resolved.map((key) => createBibtexEntry(library.get(key)!, { includeFile: false }));
+  const entries = sorted.flatMap((key) => {
+    const paper = library.get(key);
+    if (paper) { return [createBibtexEntry(paper, { includeFile: false })]; }
+    const last = previousEntries.get(key);
+    return last === undefined ? [] : [last];
+  });
   const text = [BIBLIOGRAPHY_HEADER, ...entries].join("\n\n") + "\n";
   const duplicateKeys = resolved.flatMap((key): DuplicateCiteKey[] => {
     const kept = library.get(key)!.id;
     const others = papers.filter((paper) => paper.citeKey === key && paper.id !== kept).map((paper) => paper.id).sort();
     return others.length > 0 ? [{ key, kept, others }] : [];
   });
-  return duplicateKeys.length > 0 ? { text, resolved, missing, duplicateKeys } : { text, resolved, missing };
-}
-
-// --- Main-file line ---
-
-export type BibliographyLineResult =
-  | { kind: "present" | "added"; text: string }
-  /** Typst accepts one bibliography call; an existing one is the user's to extend. */
-  | { kind: "conflict"; text: string };
-
-function latexLine(text: string, bibFile: string): BibliographyLineResult {
-  const base = bibFile.replace(/\.bib$/, "");
-  if (new RegExp(`\\\\(?:bibliography|addbibresource)\\{[^}]*\\b${escapeRegExp(base)}(?:\\.bib)?\\b`).test(text)) {
-    return { kind: "present", text };
-  }
-  const resources = [...text.matchAll(/^[ \t]*\\addbibresource\{[^}]*\}[^\n]*$/gm)];
-  const last = resources.at(-1);
-  if (last) {
-    const end = last.index + last[0].length;
-    return { kind: "added", text: `${text.slice(0, end)}\n\\addbibresource{${bibFile}}${text.slice(end)}` };
-  }
-  if (/\\bibliography\{/.test(text)) {
-    return { kind: "added", text: text.replace(/\\bibliography\{([^}]*)\}/, (_, list: string) => `\\bibliography{${list},${base}}`) };
-  }
-  const lines = `\\bibliographystyle{plain}\n\\bibliography{${base}}\n\n`;
-  const close = text.lastIndexOf("\\end{document}");
-  if (close < 0) { return { kind: "added", text: `${text}\n${lines}` }; }
-  return { kind: "added", text: `${text.slice(0, close)}${lines}${text.slice(close)}` };
-}
-
-function typstLine(text: string, bibFile: string): BibliographyLineResult {
-  if (new RegExp(`#bibliography\\([^)]*"${escapeRegExp(bibFile)}"`).test(text)) { return { kind: "present", text }; }
-  if (/#bibliography\(/.test(text)) { return { kind: "conflict", text }; }
-  const separator = text.endsWith("\n") ? "\n" : "\n\n";
-  return { kind: "added", text: `${text}${separator}#bibliography("${bibFile}")\n` };
-}
-
-/** The main file's text with the line that loads the generated bibliography, added once; `bibFile` is relative to the main file's folder. */
-export function withBibliographyLine(format: ProjectFormat, text: string, bibFile: string): BibliographyLineResult {
-  return format === "latex" ? latexLine(text, bibFile) : typstLine(text, bibFile);
+  return { text, resolved, missing, ...kept.length > 0 ? { kept } : {}, ...duplicateKeys.length > 0 ? { duplicateKeys } : {} };
 }
 
 // --- Regenerating labshelf.bib ---
@@ -381,8 +361,9 @@ export async function updateProjectBibliography(
   const keys = await listProjectCiteKeys(context, project.folder, project.settings.format, open);
   // Papers the user listed and the papers of linked library folders are in labshelf.bib whether cited or not; only cited keys reach the papers list.
   const listed = listListedCiteKeys(project.settings.papers, derivePapersByCiteKey(papers));
-  const generated = createBibliography([...keys, ...listed, ...listFolderCiteKeys(papers, project.settings.libraryFolders)], papers);
   const current = await readOptionalText(fs, bibPath);
+  // A cited key whose paper left the library keeps its entry from the file on disk (contract: library-format.md#generated-files).
+  const generated = createBibliography([...keys, ...listed, ...listFolderCiteKeys(papers, project.settings.libraryFolders)], papers, current);
   const needed = generated.resolved.length > 0 || current !== undefined;
   const text = project.settings.shared === undefined ? generated.text : await mergedIntoShared(context, bibPath, current, generated.text);
   const written = needed && current !== text;
@@ -407,5 +388,5 @@ export async function updateProjectBibliography(
       folder: project.folder, entries: generated.resolved.length, missing: generated.missing.length, mainLine, papersWritten,
     });
   }
-  return { written, papersWritten, missing: generated.missing, mainLine };
+  return { written, papersWritten, missing: generated.missing, mainLine, ...generated.kept ? { kept: generated.kept } : {} };
 }

@@ -30,6 +30,7 @@ export class BibliographySync {
     try {
       const result = await this.workspace.projects.data.updateProjectBibliography(project, await session.listPapers(), openEditorSources);
       if (result.mainLine === "conflict") { this.warnConflict(project); }
+      if (result.kept) { this.warnKept(project, result.kept); }
       // labshelf.yaml gained `bibliography` once the project first cited a library paper, or its papers list changed.
       const recordedBibliography = result.mainLine !== "not-needed" && project.settings.bibliography === undefined;
       if (recordedBibliography || result.papersWritten) {
@@ -41,6 +42,18 @@ export class BibliographySync {
         `Could not update the bibliography of ${project.settings.id}: ${formatError(error)}`,
       );
     }
+  }
+
+  // Once per project and set of keys: the warning comes back only when another cited paper leaves the library.
+  private warnKept(project: ReadyProject, keys: readonly string[]): void {
+    const id = `${project.folder}\0${keys.join(",")}`;
+    if (this.warned.has(id)) { return; }
+    this.warned.add(id);
+    const list = keys.join(", ");
+    void vscode.window.showWarningMessage(
+      `${keys.length === 1 ? "A paper" : "Papers"} cited in ${project.settings.id} ${keys.length === 1 ? "is" : "are"} no longer in the library (${list}). `
+      + "labshelf.bib keeps the last entry; add the paper back or remove the citation.",
+    );
   }
 
   private warnConflict(project: ReadyProject): void {

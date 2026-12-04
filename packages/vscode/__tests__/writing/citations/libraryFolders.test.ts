@@ -1,6 +1,6 @@
 // Tests linking and unlinking library folders and the sync that updates linked projects when the library changes.
 import * as vscode from "vscode";
-import { registerLibraryFolderCommands, updateLinkedProjects, watchLinkedProjects } from "../../../src/writing/citations/libraryFolders";
+import { registerLibraryFolderCommands, updateCitingProjects, watchCitingProjects } from "../../../src/writing/citations/libraryFolders";
 import { createLibraryEvents } from "../../../src/library/events";
 import { fakeLogger, fakeProjects, readyEntry, commandHandler } from "../../support/writingFixtures";
 import { paper } from "../../support/citationFixtures";
@@ -12,12 +12,12 @@ describe("linked library folders", () => {
   afterEach(() => { jest.useRealTimers(); });
 
   describe("the sync trigger", () => {
-    it("updates only the ready projects that have linked folders, a second after a paper changes", () => {
+    it("updates only the ready projects that draw on the library, a second after a paper changes", () => {
       const events = createLibraryEvents();
       const updateProject = jest.fn(async () => {});
       const linked = entry(["ml"]);
       const projects = fakeProjects([linked, readyEntry("/code/other", { main: "main.tex", settings: { id: "other", format: "latex" } })]);
-      watchLinkedProjects(events, projects, { updateProject });
+      watchCitingProjects(events, projects, { updateProject });
       events.paperAdded.fire(paper());
       events.paperUpdated.fire(paper());
       events.paperDeleted.fire({ id: "p1" });
@@ -28,9 +28,20 @@ describe("linked library folders", () => {
       expect(updateProject).toHaveBeenCalledWith(linked);
     });
 
-    it("does nothing when no project links a folder", async () => {
+    it("updates a project whose labshelf.bib holds library papers when a cited paper's metadata changes", async () => {
+      const events = createLibraryEvents();
       const updateProject = jest.fn(async () => {});
-      await updateLinkedProjects(fakeProjects([entry()]), { updateProject });
+      const citing = readyEntry("/code/review", { main: "main.tex", settings: { id: "review", format: "latex", bibliography: "labshelf.bib" } });
+      const listing = readyEntry("/code/notes", { main: "main.typ", settings: { id: "notes", format: "typst", papers: [{ key: "a", cited: true }] } });
+      watchCitingProjects(events, fakeProjects([citing, listing]), { updateProject });
+      events.paperUpdated.fire(paper());
+      await jest.advanceTimersByTimeAsync(1100);
+      expect(updateProject.mock.calls).toEqual([[citing], [listing]]);
+    });
+
+    it("does nothing when no project links a folder or has a labshelf.bib", async () => {
+      const updateProject = jest.fn(async () => {});
+      await updateCitingProjects(fakeProjects([entry()]), { updateProject });
       expect(updateProject).not.toHaveBeenCalled();
     });
   });

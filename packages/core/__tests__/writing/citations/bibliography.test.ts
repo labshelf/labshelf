@@ -60,6 +60,13 @@ describe("createBibliography", () => {
     expect(result).toEqual({ text: `${BIBLIOGRAPHY_HEADER}\n`, resolved: [], missing: ["A", "fig:intro"] });
   });
 
+  it("carries over the previous entry of a cited key no library paper has, in key order", () => {
+    const previous = createBibliography(["a", "b", "c"], [paper("a"), paper("b"), paper("c")]).text;
+    const result = createBibliography(["a", "b", "c", "x"], [paper("a"), paper("c")], previous);
+    expect(result.text).toBe(previous);
+    expect(result).toMatchObject({ resolved: ["a", "c"], missing: ["b", "x"], kept: ["b"] });
+  });
+
   it("uses the paper with the smallest id when two papers share a cite key", () => {
     const result = createBibliography(["k"], [paper("zeta", "k"), paper("alpha", "k")]);
     expect(result.text).toContain("Title alpha");
@@ -190,6 +197,20 @@ describe("updateProjectBibliography", () => {
     const result = await updateProjectBibliography(context, project("typst", "main.typ"), papers);
     expect(result.mainLine).toBe("conflict");
     expect(read(context, "main.typ")).toBe(main);
+  });
+
+  it("keeps the last entry of a cited key whose library paper is gone, reports it, and drops it once no longer cited", async () => {
+    const context = await folderWith({ "labshelf.yaml": "id: p\nformat: latex\n", "main.tex": "\\cite{smith2020,doe2021}" });
+    await updateProjectBibliography(context, project("latex", "main.tex"), papers);
+    const entry = read(context, "labshelf.bib").match(/@article\{smith2020,[\s\S]*?\n\}/)![0];
+    const withoutSmith = papers.filter((paper) => paper.id !== "smith2020");
+    const result = await updateProjectBibliography(context, project("latex", "main.tex", "labshelf.bib"), withoutSmith);
+    expect(result).toMatchObject({ written: false, missing: ["smith2020"], kept: ["smith2020"] });
+    expect(read(context, "labshelf.bib")).toContain(entry);
+    await writeTree(context.fs, DIR, { "main.tex": "\\cite{doe2021}" });
+    const uncited = await updateProjectBibliography(context, project("latex", "main.tex", "labshelf.bib"), withoutSmith);
+    expect(uncited.kept).toBeUndefined();
+    expect(read(context, "labshelf.bib")).not.toContain("smith2020");
   });
 
   it("loads labshelf.bib from a main file in a subfolder by a relative path", async () => {

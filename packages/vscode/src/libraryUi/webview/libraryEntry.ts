@@ -14,6 +14,7 @@ import "@labshelf/core/styles/library-list.css";
 import "@labshelf/core/styles/library-detail.css";
 import "@labshelf/core/styles/library-tabs.css";
 import "@labshelf/core/styles/library-citation-map.css";
+import "@labshelf/core/styles/cite-dialog.css";
 import { findElement, mountLibraryUi } from "@labshelf/core/dom";
 import type { HostToUi, UiToHost } from "@labshelf/core";
 import { createWebviewChannel } from "../../webview/index.js";
