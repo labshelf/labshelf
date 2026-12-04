@@ -4,8 +4,8 @@ import type { Node as ProseNode } from "prosemirror-model";
 import type { EditorView, NodeView, NodeViewConstructor } from "prosemirror-view";
 import { renderElement, showToast } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
-import { plotContent, type CellResult, type CellRunInfo } from "../compute/index.js";
-import { deriveCodeHash, findOutputs, isOutputParamsStale, readOutputImage, readOutputPlot } from "../item/index.js";
+import { formatCellContent, type CellResult, type CellRunInfo } from "../compute/index.js";
+import { deriveCodeHash, findOutputs, isOutputParamsStale, readOutputImage, readOutputParts, readOutputPlot, type OutputPart } from "../item/index.js";
 import { MaybeStaleCaption, stampRun } from "./cascadeStale.js";
 import { cellControlsAt, isNoteCell, renderLanguagePicker, renderRestartButton, type CellControls } from "./inlineViews.js";
 import { loadCoreMath, renderMathInto, type MathLoader } from "./mathView.js";
@@ -50,9 +50,9 @@ export function outputContent(raw: string): string {
   return lines.slice(1).join("\n");
 }
 
-/** What a preview result shows in place of the stored output: its plot (the spec, with the PNG when it has one), its display math, its text, or its error. */
+/** What a preview result shows in place of the stored output: the content a run would store. */
 function previewContent(result: CellResult): string {
-  return plotContent(result) ?? (result.latex ? `$$${result.latex}$$` : result.text ?? result.error ?? "");
+  return formatCellContent(result);
 }
 
 /** A preview result without a spec drawn by itself, for a cell without a stored output: its display math, or its text or error in monospace. */
@@ -139,6 +139,8 @@ class OutputView implements NodeView {
   private readonly maybe: MaybeStaleCaption;
   private preview: (() => void) | null = null;
   private plot: OutputPlot | null = null;
+  /** The interactive plots of an output of several parts. */
+  private partPlots: OutputPlot[] = [];
   private actions: HTMLElement | null = null;
   private actionsKey: string | null = null;
   /** The warnings band of the cell's last run in this view, and the run it shows. */
@@ -197,6 +199,7 @@ class OutputView implements NodeView {
         this.preview = null;
         this.plot?.destroy();
         this.plot = null;
+        this.destroyPartPlots();
         this.renderContent(content, plot);
       }
     }
@@ -233,6 +236,11 @@ class OutputView implements NodeView {
   /** Replaces the body with the stored plot, an image, or the output's text or display math. */
   private renderContent(content: string, plot: ReturnType<typeof readOutputPlot>): void {
     const image = plot?.image ?? readOutputImage(content);
+    const parts = plot || image ? null : readOutputParts(content);
+    if (parts && (parts.length > 1 || parts.some((part) => part.kind === "text" && part.stderr))) {
+      this.renderParts(parts);
+      return;
+    }
     this.dom.classList.toggle("qmd-output-figure", plot !== null || image !== null);
     this.dom.classList.toggle("qmd-output-interactive", plot !== null);
     if (!plot && !image) {
@@ -249,6 +257,38 @@ class OutputView implements NodeView {
       expand.addEventListener("click", () => { this.preview?.(); this.preview = openPlotImage(image.src, image.alt); });
       this.body.replaceChildren(renderElement("img", { class: "qmd-output-image", src: image.src, alt: image.alt, draggable: "false" }), expand);
     }
+  }
+
+  /** Draws an output of several parts in order: printed text (stderr marked), images with their expand button, interactive plots and display math. */
+  private renderParts(parts: OutputPart[]): void {
+    this.dom.classList.toggle("qmd-output-figure", parts.some((part) => part.kind === "image" || part.kind === "plot"));
+    this.dom.classList.toggle("qmd-output-interactive", parts.some((part) => part.kind === "plot"));
+    const key = this.node.attrs.cell as string;
+    this.body.replaceChildren(...parts.map((part) => {
+      const box = renderElement("div", { class: "qmd-output-part" });
+      if (part.kind === "text" || part.kind === "math") {
+        const shown = renderOutputText(part.kind === "math" ? `$$${part.tex}$$` : part.text, this.loadMath);
+        if (part.kind === "text" && part.stderr) shown.classList.add("qmd-output-stderr");
+        box.append(shown);
+        return box;
+      }
+      const expand = renderElement("button", { class: "qmd-output-expand", type: "button", "aria-label": "Expand plot", title: "Expand plot", html: renderIcon("external") });
+      if (part.kind === "plot") {
+        const shown = renderOutputPlot(box, { image: part.image, spec: part.spec }, expand, this.loadPlotly, key);
+        this.partPlots.push(shown);
+        expand.addEventListener("click", () => { this.preview?.(); this.preview = openPlotFigure(shown.spec, shown.label, this.loadPlotly, key); });
+      } else {
+        const { src, alt } = part.image;
+        expand.addEventListener("click", () => { this.preview?.(); this.preview = openPlotImage(src, alt); });
+        box.append(renderElement("img", { class: "qmd-output-image", src, alt, draggable: "false" }), expand);
+      }
+      return box;
+    }));
+  }
+
+  private destroyPartPlots(): void {
+    for (const plot of this.partPlots) plot.destroy();
+    this.partPlots = [];
   }
 
   /** The controls of this output's cell, or null when it has none. */
@@ -386,6 +426,7 @@ class OutputView implements NodeView {
     this.preview?.();
     this.plot?.destroy();
     this.plot = null;
+    this.destroyPartPlots();
     this.observer.disconnect();
     this.maybe.destroy();
   }

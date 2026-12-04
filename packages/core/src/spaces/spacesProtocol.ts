@@ -139,7 +139,7 @@ export type HostToSpaces =
   | { type: "spaceQmd"; spaceId: string; path: string; items: SpaceQmdItem[] }
   /** Answers a `searchDiscussions` with the same query. */
   | { type: "discussionSearch"; spaceId: string; query: string; hits: DiscussionSearchHit[] }
-  | { type: "space.cellState"; requestId: string; state: CellRunState; durationMs?: number; warnings?: readonly string[] }
+  | { type: "space.cellState"; requestId: string; state: CellRunState; durationMs?: number; warnings?: readonly string[]; restarted?: boolean }
   /** Answers a `space.runCell` with `preview` set: the result of a run that was not stored, with the cell's controls. */
   | { type: "space.cellPreview"; requestId: string; result: CellResult }
   /** Answers a `shareSpace`; a failed share still answers, with its message. */

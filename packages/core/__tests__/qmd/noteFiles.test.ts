@@ -2,7 +2,7 @@
  * Tests the note files port (plan charts, spec 3.3, D4/D5): safeNotePath, the client that turns port calls into request/reply
  * messages, and the guards for the identity-free request and reply.
  */
-import { createNoteFilesClient, isNoteFileReply, isNoteFileRequest, safeNotePath } from "../../src/qmd/noteFiles";
+import { createNoteFilesClient, isNoteFileReply, isNoteFileRequest, noteRelativePath, safeNotePath } from "../../src/qmd/noteFiles";
 
 const b64 = (text: string): string => Buffer.from(text, "utf8").toString("base64");
 
@@ -44,6 +44,25 @@ describe("safeNotePath", () => {
       expect(safeNotePath(path)).toBeNull();
     },
   );
+});
+
+describe("noteRelativePath", () => {
+  it.each([
+    ["assets/a.png", "assets/a.png"],
+    ["fig-root.png", "fig-root.png"],
+    ["../figures/rel.png", "../figures/rel.png"],
+    ["./assets//a.png", "assets/a.png"],
+    ["assets/x/../a.png", "assets/a.png"],
+    ["<assets/my fig é.png>", "assets/my fig é.png"],
+    ["assets/my%20fig%20%C3%A9.png", "assets/my fig é.png"],
+    ["assets/100%.png", "assets/100%.png"],
+  ])("G26 F9/F10 reads %j as %j", (src, path) => {
+    expect(noteRelativePath(src)).toBe(path);
+  });
+
+  it.each(["https://x.org/a.png", "data:image/png;base64,AA==", "//x.org/a.png", "/abs/a.png", "C:/a.png", "a\\b.png", "", "..", "a/.."])("G26 refuses %j", (src) => {
+    expect(noteRelativePath(src)).toBeNull();
+  });
 });
 
 describe("createNoteFilesClient", () => {
@@ -155,7 +174,7 @@ describe("createNoteFilesClient", () => {
     await expect(pending).resolves.toBeNull();
   });
 
-  it.each(["../x.csv", "/x.csv", "C:/x.csv", "assets/../x.csv"])("3.3a read of %s posts no message", async (path) => {
+  it.each(["/x.csv", "C:/x.csv", "a\\b.csv"])("3.3a read of %s posts no message", async (path) => {
     const { posted, port } = rig();
     await attempt(() => port.read(path));
     await tick();
@@ -177,8 +196,13 @@ describe("isNoteFileRequest", () => {
     expect(isNoteFileRequest({ type: "noteFile.pick", requestId: "r3", accept: [".csv"] })).toBe(true);
   });
 
-  it.each(["../x.csv", "/x.csv", "C:/x.csv", "assets/../x.csv"])("3.3b rejects a read or write whose path safeNotePath refuses: %s", (path) => {
+  it.each(["/x.csv", "C:/x.csv", "assets/../x.csv", "a\\b.png", ""])("3.3b rejects a read or write whose path is absolute, not normalized or unsafe: %j", (path) => {
     expect(isNoteFileRequest({ type: "noteFile.read", requestId: "r1", path })).toBe(false);
+    expect(isNoteFileRequest({ type: "noteFile.write", requestId: "r1", path, base64: "YQ==" })).toBe(false);
+  });
+
+  it.each(["../figures/rel.png", "fig-root.png", "my fig é.png"])("G26 F9 accepts a read of the note-relative path %s but refuses to write there", (path) => {
+    expect(isNoteFileRequest({ type: "noteFile.read", requestId: "r1", path })).toBe(true);
     expect(isNoteFileRequest({ type: "noteFile.write", requestId: "r1", path, base64: "YQ==" })).toBe(false);
   });
 

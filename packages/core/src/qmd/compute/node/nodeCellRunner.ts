@@ -1,5 +1,6 @@
 // Runs code cells through the session manager: one persistent driver process per (note key, language), launched from the managed Python or a located tool.
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import type { ILogger } from "../../../ports/index.js";
 import type { ICellRunner } from "../cellRunner.js";
@@ -22,6 +23,12 @@ export interface NodeCellRunnerOptions {
 export function bundledCellDrivers(): NodeCellRunnerOptions["drivers"] {
   if (typeof __dirname === "undefined") { throw new Error("The cell driver folder is unknown here: pass the driver paths"); }
   return { python: path.join(__dirname, "cellDriver.py"), mathematica: path.join(__dirname, "cellDriver.wl"), r: path.join(__dirname, "cellDriver.R") };
+}
+
+/** @returns the folder of the note file a `file:<uri>` note key names, where its cells run so relative paths resolve beside it; undefined for any other key. */
+export function noteWorkingDir(noteKey: string): string | undefined {
+  if (!noteKey.startsWith("file:file:")) { return undefined; }
+  try { return path.dirname(fileURLToPath(noteKey.slice("file:".length))); } catch { return undefined; }
 }
 
 export function createNodeCellRunner({ python, drivers, locate, logger }: NodeCellRunnerOptions): ICellRunner {

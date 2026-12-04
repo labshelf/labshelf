@@ -1,5 +1,6 @@
 import { parseItemFile, type ItemSegment } from "../../../src/qmd/item/itemFile";
 import {
+  readOutputParts,
   deriveCodeHash,
   findOutputs,
   formatOutput,
@@ -232,5 +233,22 @@ describe("plot content fallbacks", () => {
 
   it("1.3c gives readOutputPlot null for a bad spec without an image", () => {
     expect(readOutputPlot(`${FENCE}\n{"v":2}\n\`\`\`\n`)).toBeNull();
+  });
+});
+
+describe("G21 readOutputParts", () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const spec = '{"v":1,"dim":2,"axes":{"x":{},"y":{}},"traces":[{"type":"line","x":[0,1],"y":[0,1]}]}';
+
+  it("reads stdout, stderr, an image with its plot fence, another image and math in order", () => {
+    const parts = readOutputParts("```\nout\n```\n\n```{.stderr}\nerr\n```\n\n![Python plot](" + png + ")\n\n```{=labshelf-plot}\n" + spec + "\n```\n\n![R plot](" + png + ")\n\n$$ x^2 $$\n");
+    expect(parts?.map((part) => part.kind)).toEqual(["text", "text", "plot", "image", "math"]);
+    expect(parts?.[0]).toEqual({ kind: "text", text: "out", stderr: false });
+    expect(parts?.[1]).toEqual({ kind: "text", text: "err", stderr: true });
+    expect(parts?.[4]).toEqual({ kind: "math", tex: "x^2" });
+  });
+
+  it("is null for content that holds plain prose", () => {
+    expect(readOutputParts("some words\n")).toBeNull();
   });
 });

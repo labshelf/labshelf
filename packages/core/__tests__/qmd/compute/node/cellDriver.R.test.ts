@@ -447,3 +447,29 @@ describe("1.1 the R driver lists the session's variables", () => {
     expect(result.truncated).toBe(false);
   });
 });
+
+describe("G21 the R driver keeps every figure of a cell and draws it at the cell's fig-width and fig-height", () => {
+  /** @returns the width and height in the IHDR of a PNG data URL. */
+  const pngSize = (src: string | undefined): [number, number] | undefined => {
+    const bytes = src?.startsWith("data:image/png;base64,") ? Buffer.from(src.slice(22), "base64") : undefined;
+    return bytes ? [bytes.readUInt32BE(16), bytes.readUInt32BE(20)] : undefined;
+  };
+
+  it("F18 two plots in one cell give the first as an image part before the second", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const result = await runR(makeRunner(rscript), "plot(1:10); plot(sin, 0, 2*pi)");
+    expect(result.status).toBe("ok");
+    expect(pngSize(result.text)).toBeDefined();
+    const images = (result.outputs ?? []).filter((part) => part.kind === "image");
+    expect(images).toHaveLength(1);
+    expect(images[0]!.kind === "image" && pngSize(images[0]!.src)).toEqual([1024, 768]);
+  });
+
+  it("F17 #| fig-width and #| fig-height set the PNG size", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const result = await runR(makeRunner(rscript), "#| fig-width: 9\n#| fig-height: 3\nplot(1:3)");
+    expect(pngSize(result.text)).toEqual([1440, 480]);
+  });
+});

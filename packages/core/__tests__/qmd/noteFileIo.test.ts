@@ -107,7 +107,7 @@ describe("answerNoteFileRequest", () => {
     expect(reply).toEqual({ type: "noteFile.reply", requestId: "r1", base64: null });
   });
 
-  it.each(["assets/../x.csv", "../x.csv", "/x.csv", "C:/x.csv", "x.csv"])("4.1a read of %s answers an error and never touches the fs", async (path) => {
+  it.each(["../x.csv", "/x.csv", "C:/x.csv", "assets\\x.csv"])("4.1a read of %s answers an error and never touches the fs", async (path) => {
     const { io, calls } = rig();
     const reply = await answerNoteFileRequest(io, FOLDER, read(path));
     expect(reply.type).toBe("noteFile.reply");
@@ -115,6 +115,25 @@ describe("answerNoteFileRequest", () => {
     expect(typeof reply.error).toBe("string");
     expect(reply.error!.length).toBeGreaterThan(0);
     expect(reply.base64).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it("G26 F9 read of a path beside the note or below it answers the file, as Quarto resolves it next to the .qmd", async () => {
+    const { io, files } = rig();
+    files.set("papers/p1/fig-root.png", new Uint8Array([7]));
+    files.set("papers/p1/figures/a.png", new Uint8Array([8]));
+    expect((await answerNoteFileRequest(io, FOLDER, read("fig-root.png"))).base64).toBe(Buffer.from([7]).toString("base64"));
+    expect((await answerNoteFileRequest(io, FOLDER, read("figures/a.png"))).base64).toBe(Buffer.from([8]).toString("base64"));
+  });
+
+  it("G26 F9 read of ../figures/rel.png from a project's notes/ climbs to the project root it is given, and no further", async () => {
+    const { io, files, calls } = rig();
+    files.set("lib/projects/p/figures/rel.png", new Uint8Array([9]));
+    const reply = await answerNoteFileRequest(io, "lib/projects/p/notes", read("../figures/rel.png"), "lib/projects/p");
+    expect(reply.base64).toBe(Buffer.from([9]).toString("base64"));
+    calls.length = 0;
+    const outside = await answerNoteFileRequest(io, "lib/projects/p/notes", read("../../q/x.png"), "lib/projects/p");
+    expect(outside.error).toContain("Refused note file path ../../q/x.png");
     expect(calls).toEqual([]);
   });
 
@@ -179,9 +198,9 @@ describe("noteFilesPortFor", () => {
     await expect(noteFilesPortFor(io, FOLDER).read("assets/none.csv")).resolves.toBeNull();
   });
 
-  it("4.1a read of assets/../x.csv rejects with 'Refused note file path' and does not touch the fs", async () => {
+  it("4.1a read of ../x.csv rejects with 'Refused note file path' and does not touch the fs", async () => {
     const { io, calls } = rig();
-    await expect(noteFilesPortFor(io, FOLDER).read("assets/../x.csv")).rejects.toThrow("Refused note file path assets/../x.csv");
+    await expect(noteFilesPortFor(io, FOLDER).read("../x.csv")).rejects.toThrow("Refused note file path ../x.csv");
     expect(calls).toEqual([]);
   });
 

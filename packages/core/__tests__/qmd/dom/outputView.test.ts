@@ -325,3 +325,17 @@ describe("2.2 destroying and unchanged outputs", () => {
     expect(fake.loader).not.toHaveBeenCalled();
   });
 });
+
+describe("G21 an output of several parts", () => {
+  it("P1 P3 P8 draws stdout, stderr and each image in order", async () => {
+    const content = "```\nprinted\n```\n\n```{.stderr}\nwarned\n```\n\n![Python plot](" + SRC + ")\n\n![Python plot](" + SRC + ")\n";
+    const view = mountPlot(content, fakePlotly());
+    await settle();
+    const parts = [...view.dom.querySelectorAll(".qmd-output-part")];
+    expect(parts).toHaveLength(4);
+    expect(parts[0]!.textContent).toBe("printed");
+    expect(parts[1]!.querySelector(".qmd-output-stderr")?.textContent).toBe("warned");
+    expect(view.dom.querySelectorAll("img.qmd-output-image")).toHaveLength(2);
+    expect(view.dom.textContent).not.toContain("data:image");
+  });
+});

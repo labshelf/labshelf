@@ -4,7 +4,7 @@
  * all without plotly.js (it is never imported).
  */
 import type { PlotSpec } from "../../../src/qmd/item/plotSpec";
-import { preparePlotlyStyles, plotResetView, readPlotTheme, sameTheme, toPlotlyFigure } from "../../../src/qmd/dom/plotView";
+import { preparePlotlyStyles, plotResetView, readPlotTheme, sameTheme, toPlotlyFigure, mathtextToPlotly } from "../../../src/qmd/dom/plotView";
 import { STYLE_IDS, DEFAULT_PALETTE, layoutOf, tracesOf, axisOf, THEME, spec2, spec3, newDoc, styleById, nonceOf } from "./plotViewHarness";
 
 describe("preparePlotlyStyles", () => {
@@ -388,5 +388,59 @@ describe("sameTheme", () => {
   it("S2 tells two themes apart by their background colour", () => {
     expect(sameTheme(THEME, { ...THEME, palette: [...THEME.palette] })).toBe(true);
     expect(sameTheme(THEME, { ...THEME, bg: "#000000" })).toBe(false);
+  });
+});
+
+describe("mathtextToPlotly", () => {
+  it("rich-texts the matplotlib title of a labshelf-plot spec in the Plotly layout", () => {
+    const fig = toPlotlyFigure(spec2([{ type: "line", x: [0], y: [0] }], { title: "second: $\\int_0^1 \\beta\\,d\\beta$" }), THEME);
+    expect(layoutOf(fig).title?.text).toBe("second: ∫<sub>0</sub><sup>1</sup> β\u2009dβ");
+  });
+
+  it("rich-texts axis labels (2D annotations and 3D scene titles) and trace names", () => {
+    const flat = toPlotlyFigure(spec2([{ type: "line", name: "$\\alpha_{i}$", x: [0], y: [0] }], { axes: { x: { label: "$\\omega$ (rad/s)" }, y: { label: "$x^2$" } } }), THEME);
+    expect(tracesOf(flat)[0]!.name).toBe("α<sub>i</sub>");
+    expect((layoutOf(flat) as { annotations: { text: string }[] }).annotations.map((a) => a.text)).toEqual(["ω (rad/s)", "x<sup>2</sup>"]);
+    const scene = toPlotlyFigure(spec3([{ type: "line", x: [0], y: [0], z: [0] }], { axes: { z: { label: "$\\theta$" } } }), THEME);
+    expect(layoutOf(scene).scene?.zaxis.title).toMatchObject({ text: "θ" });
+  });
+
+  it("leaves text without a dollar sign or markup characters byte-identical", () => {
+    for (const plain of ["Decay", "Time (s), t = 0..1", "naïve – dash", ""]) expect(mathtextToPlotly(plain)).toBe(plain);
+  });
+
+  it("escapes <, > and & outside and inside math", () => {
+    expect(mathtextToPlotly("a < b & c > d")).toBe("a &lt; b &amp; c &gt; d");
+    expect(mathtextToPlotly("$x<y$ & z")).toBe("x&lt;y &amp; z");
+  });
+
+  it("keeps \\$ and an unpaired $ as literal dollars", () => {
+    expect(mathtextToPlotly("cost \\$5 and \\$6")).toBe("cost $5 and $6");
+    expect(mathtextToPlotly("only $ one")).toBe("only $ one");
+    expect(mathtextToPlotly("$a\\$b$")).toBe("a$b");
+  });
+
+  it("maps Greek letters and symbols to Unicode", () => {
+    expect(mathtextToPlotly("$\\alpha\\omega\\Gamma\\Omega$")).toBe("αωΓΩ");
+    expect(mathtextToPlotly("$\\sum\\prod\\partial\\infty\\pm\\times\\cdot$")).toBe("∑∏∂∞±×·");
+    expect(mathtextToPlotly("$a\\leq b\\geq c\\neq d\\approx e\\to f\\rightarrow g$")).toBe("a≤ b≥ c≠ d≈ e→ f→ g");
+    expect(mathtextToPlotly("$90^\\circ$ $30\\degree$")).toBe("90<sup>∘</sup> 30°");
+  });
+
+  it("turns scripts into sub and sup, braced or single", () => {
+    expect(mathtextToPlotly("$x_1^2$")).toBe("x<sub>1</sub><sup>2</sup>");
+    expect(mathtextToPlotly("$e^{-x^2}$")).toBe("e<sup>-x<sup>2</sup></sup>");
+    expect(mathtextToPlotly("$v_{max}$")).toBe("v<sub>max</sub>");
+  });
+
+  it("handles spacing commands, fractions, roots and font wrappers", () => {
+    expect(mathtextToPlotly("$a\\,b\\;c\\:d\\!e\\quad f$")).toBe("a\u2009b\u2005c\u2005de\u2003 f");
+    expect(mathtextToPlotly("$\\frac{a}{b+1}$")).toBe("a/b+1");
+    expect(mathtextToPlotly("$\\sqrt{x}$")).toBe("√x");
+    expect(mathtextToPlotly("$\\mathrm{km}\\,\\text{s}^{-1}\\mathbf{F}$")).toBe("km\u2009s<sup>-1</sup>F");
+  });
+
+  it("keeps the name of an unknown command and drops braces", () => {
+    expect(mathtextToPlotly("$\\sin{x}\\foo$")).toBe("sinxfoo");
   });
 });

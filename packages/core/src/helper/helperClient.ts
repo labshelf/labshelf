@@ -104,11 +104,11 @@ function compileBody({ projectId, main, mode, engine, editedFile, editedLine, ha
   };
 }
 
-function cellResultOf({ status, language, restarted, latex, text, error, controls, plot, warnings, durationMs }: Extract<ToPageMessage, { type: "cellResult" }>): CellResult {
+function cellResultOf({ status, language, restarted, latex, text, error, controls, plot, outputs, warnings, durationMs }: Extract<ToPageMessage, { type: "cellResult" }>): CellResult {
   return {
     status, language, durationMs, ...(restarted !== undefined ? { restarted } : {}), ...(controls !== undefined ? { controls } : {}),
     ...(latex !== undefined ? { latex } : {}), ...(text !== undefined ? { text } : {}), ...(error !== undefined ? { error } : {}),
-    ...(plot !== undefined ? { plot } : {}), ...(warnings !== undefined ? { warnings } : {}),
+    ...(plot !== undefined ? { plot } : {}), ...(outputs !== undefined ? { outputs } : {}), ...(warnings !== undefined ? { warnings } : {}),
   };
 }
 

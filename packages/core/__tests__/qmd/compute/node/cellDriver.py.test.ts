@@ -444,8 +444,8 @@ describe("4.2 the Python driver names the pip command for a missing module", () 
     if (!run) { return; }
     expect(run.result.status).toBe("error");
     const lines = (run.result.error ?? "").split("\n");
-    expect(lines[0]).toContain("surely_missing_module_xyz");
-    expect(lines[1]).toBe(`Install it with: "${run.exe}" -m pip install surely_missing_module_xyz`);
+    expect(lines.at(-2)).toContain("surely_missing_module_xyz");
+    expect(lines.at(-1)).toBe(`Install it with: "${run.exe}" -m pip install surely_missing_module_xyz`);
   });
 
   it("4.2d a missing submodule names the top-level package", async () => {
@@ -453,8 +453,8 @@ describe("4.2 the Python driver names the pip command for a missing module", () 
     if (!run) { return; }
     expect(run.result.status).toBe("error");
     const lines = (run.result.error ?? "").split("\n");
-    expect(lines[0]).toContain("a_missing_pkg");
-    expect(lines[1]).toBe(`Install it with: "${run.exe}" -m pip install a_missing_pkg`);
+    expect(lines.at(-2)).toContain("a_missing_pkg");
+    expect(lines.at(-1)).toBe(`Install it with: "${run.exe}" -m pip install a_missing_pkg`);
   });
 
   it("4.2d other errors carry no install hint", async () => {
@@ -463,6 +463,94 @@ describe("4.2 the Python driver names the pip command for a missing module", () 
     expect(run.result.status).toBe("error");
     expect(run.result.error).toContain("ZeroDivisionError");
     expect(run.result.error).not.toContain("Install it with");
+  });
+});
+
+describe("G21 the Python driver keeps every output of a cell", () => {
+  const runBasic = async (code: string) => {
+    const interpreter = await testInterpreter();
+    if (!interpreter.exe) {
+      console.warn("cellDriver.py output tests skipped: no python3 on this machine");
+      return undefined;
+    }
+    return runPy(runnerFor(interpreter.exe), code);
+  };
+  /** The pixel width and height of a PNG data URL, read from its IHDR chunk. */
+  const pngSize = (src: string): { width: number; height: number } => {
+    const bytes = Buffer.from(src.slice(src.indexOf(",") + 1), "base64");
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  };
+
+  it("P1 printed text next to a returned figure stays a stdout part before the PNG", async () => {
+    const result = await runPlot("import matplotlib.pyplot as plt\nfig, ax = plt.subplots(2, 2)\nprint('printed next to a figure')\nfig");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
+    expect(result.outputs).toEqual([{ kind: "stream", name: "stdout", text: "printed next to a figure\n" }]);
+  });
+
+  it("P3 two figures of one cell give an image part for the first and the PNG of the second", async () => {
+    const result = await runPlot("import matplotlib.pyplot as plt\nplt.figure()\nplt.plot([1, 2])\nplt.figure()\nplt.plot([2, 1])");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toMatch(PNG_URL);
+    const images = (result.outputs ?? []).filter((part) => part.kind === "image");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatchObject({ kind: "image", src: expect.stringMatching(PNG_URL) });
+  });
+
+  it("P3 an open figure is kept beside a non-figure value", async () => {
+    const result = await runPlot("import matplotlib.pyplot as plt\nplt.plot([1, 2])\n6 * 7");
+    if (!result) { return; }
+    expect(result.text).toBe("42");
+    expect(result.outputs?.map((part) => part.kind)).toEqual(["image"]);
+  });
+
+  it("P7 a huge figure is written at most 2000 pixels on its longer side", async () => {
+    const result = await runPlot("import matplotlib.pyplot as plt\nplt.figure(figsize=(40, 30))\nplt.plot([1, 2])");
+    if (!result) { return; }
+    const size = pngSize(result.text ?? "");
+    expect(Math.max(size.width, size.height)).toBeLessThanOrEqual(2000);
+    expect(size.width).toBeGreaterThan(1000);
+  });
+
+  it("P5 an error shows the traceback of the cell's frames, not the driver's", async () => {
+    const result = await runBasic("def f(n):\n    return f(n - 1) if n else 1 / 0\nf(30)");
+    if (!result) { return; }
+    expect(result.status).toBe("error");
+    const error = result.error ?? "";
+    expect(error).toContain('File "<cell>", line 3, in <module>');
+    expect(error).toContain('File "<cell>", line 2, in f');
+    expect(error).toContain("return f(n - 1) if n else 1 / 0");
+    expect(error.trim().split("\n").at(-1)).toBe("ZeroDivisionError: division by zero");
+    expect(error).not.toContain("cellDriver.py");
+  });
+
+  it("P5 a syntax error names its cell line", async () => {
+    const result = await runBasic("x = 1\ny = (");
+    if (!result) { return; }
+    expect(result.status).toBe("error");
+    expect(result.error).toContain('File "<cell>", line 2');
+    expect(result.error).toContain("SyntaxError");
+    expect(result.error).not.toContain("cellDriver.py");
+  });
+
+  it("P8 stdout and stderr come as separate parts in the order printed, before the value", async () => {
+    const result = await runBasic("import sys\nprint('to stdout')\nprint('to STDERR', file=sys.stderr)\n42");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toBe("42");
+    expect(result.outputs).toEqual([
+      { kind: "stream", name: "stdout", text: "to stdout\n" },
+      { kind: "stream", name: "stderr", text: "to STDERR\n" },
+    ]);
+  });
+
+  it("P8 a cell that only prints to stdout still gives plain text and no parts", async () => {
+    const result = await runBasic("print('a')\nprint('b')\n1 + 1");
+    if (!result) { return; }
+    expect(result.text).toBe("a\nb\n2");
+    expect(result.outputs).toBeUndefined();
   });
 });
 

@@ -88,7 +88,8 @@ async function executeScope(options: NoteRunsOptions, run: RunState, scope: RunS
       ran += 1;
       const end = await runCell(cell, run);
       progress({ done: i + 1, total, running: null });
-      if (run.stopped) {
+      // A cell's own Cancel drops the rest as Stop does: nothing failed, so nothing says it stopped at an error.
+      if (run.stopped || end === 'cancelled') {
         queueRest(cells, i + 1, null);
         return { ran, stoppedAt: cell.key, end: 'cancelled' };
       }

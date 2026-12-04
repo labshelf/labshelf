@@ -270,6 +270,16 @@ describe("the head", () => {
     expect(tools.el.querySelector(".qmd-console-mark")).toBeNull();
   });
 
+  it("G22 a Restart that fails says so in the transcript instead of Session restarted", async () => {
+    const { tools, restart } = setup();
+    restart.mockImplementationOnce(async () => { throw new Error("no such session"); });
+    tools.open();
+    await runIn(tools.el, "x = 1");
+    $<HTMLButtonElement>(tools.el, ".qmd-console-restart").click();
+    await settle();
+    expect(tools.el.querySelector(".qmd-console-mark")!.textContent).toBe("The session could not restart — no such session");
+  });
+
   it("shows each session's state from the variables answer, Running while the note runs it", async () => {
     const { port, calls } = pendingVariables();
     const { tools, runs } = setup({ variables: port });

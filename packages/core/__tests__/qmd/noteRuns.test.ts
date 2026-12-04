@@ -252,12 +252,13 @@ describe("noteRuns", () => {
     expect(at(s, 1).queue).toEqual(["queued", "not-run"]);
   });
 
-  test("2.1c a cancelled end of a cell stops the run at that cell", async () => {
+  test("2.1c G22 a cancelled end of a cell stops the run at that cell and clears the queue of the rest", async () => {
     const s = setup([{ key: "a", end: "ok" }, { key: "b", end: "cancelled" }, { key: "c", end: "ok" }]);
     const result = await s.runs.run({ kind: "all" });
     expect(ran(s)).toEqual(["a", "b"]);
     expect(result).toMatchObject({ stoppedAt: "b", end: "cancelled" });
-    expect(at(s, 2).queue).toEqual(["queued", "not-run"]);
+    // A cell's own Cancel drops the rest as Stop does: nothing failed, so nothing says it stopped at an error.
+    expect(at(s, 2).queue).toEqual(["queued", null]);
   });
 
   test("2.1c an error in the last cell leaves nothing to mark not-run", async () => {

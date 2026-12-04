@@ -1,11 +1,10 @@
 // The cell runner the browser pages share: one LabShelf Helper connection per page, the Run port the core hosts call and the Python install.
-import { formatError, type CellLanguage, type ICellRunner, type ILogger, type RunCellPort } from "@labshelf/core";
+import { DEFAULT_CELL_TIMEOUT_MS, formatError, type CellLanguage, type ICellRunner, type ILogger, type RunCellPort } from "@labshelf/core";
 import { showToast } from "@labshelf/core/dom";
 import type { ILatexHelper } from "@labshelf/core/helper";
 import { createBrowserLatexHelper } from "./client";
 
 const MODULE = "browser.helper";
-const CELL_TIMEOUT_MS = 60_000;
 /** A preview re-runs a cell while a control moves, so it gets a shorter limit. */
 const PREVIEW_TIMEOUT_MS = 20_000;
 /** A cell with no project runs in the helper's temp folder: `paper:<id>` names that scope. */
@@ -54,7 +53,7 @@ function createCellPorts(createHelper: () => ILatexHelper, logger: ILogger): Bro
   };
   const runIn = (cwd: string): RunCellPort => async (request, signal) => {
     await ready();
-    return createHelperCellRunner(use()).run(request, { cwd, signal, timeoutMs: request.preview ? PREVIEW_TIMEOUT_MS : CELL_TIMEOUT_MS });
+    return createHelperCellRunner(use()).run(request, { cwd, signal, timeoutMs: request.preview ? PREVIEW_TIMEOUT_MS : DEFAULT_CELL_TIMEOUT_MS });
   };
   let installing = false;
   return {

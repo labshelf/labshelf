@@ -8,8 +8,14 @@ export type CellStatus = "ok" | "error" | "timeout" | "cancelled" | "missing";
 /** A widget a cell declares for one of its params; the host draws it and sends `value` back as a param. */
 export interface CellControl { name: string; kind: "slider" | "select" | "checkbox"; min?: number; max?: number; step?: number; choices?: (number | string)[]; value: number | string | boolean }
 
-/** `restarted` is set when the run had to start a fresh session first; `controls` lists the cell's param widgets; `plot` is the cell's labshelf-plot spec JSON, beside the PNG in `text`; `warnings` are the driver's warning lines, never part of `text` and never stored; `durationMs` is the driver round trip only. */
-export interface CellResult { status: CellStatus; language: CellLanguage; latex?: string; text?: string; error?: string; durationMs: number; restarted?: boolean; controls?: CellControl[]; plot?: string; readonly warnings?: readonly string[] }
+/** One piece of what a cell made before its value, in order: printed text of one stream, or a figure (a PNG data URL with its labshelf-plot spec JSON when it has one). */
+export type CellOutputPart = { kind: "stream"; name: "stdout" | "stderr"; text: string } | { kind: "image"; src: string; plot?: string };
+
+/**
+ * `restarted` is set when the run had to start a fresh session first; `controls` lists the cell's param widgets; `plot` is the cell's labshelf-plot spec JSON, beside the PNG in `text`; `warnings` are the driver's warning lines, never part of `text` and never stored; `durationMs` is the driver round trip only.
+ * `outputs` are the parts before the value (stderr, earlier figures, printed text beside a figure, math or an error); a result whose only parts are stdout text has none and carries that text at the start of `text`.
+ */
+export interface CellResult { status: CellStatus; language: CellLanguage; latex?: string; text?: string; error?: string; durationMs: number; restarted?: boolean; controls?: CellControl[]; plot?: string; outputs?: readonly CellOutputPart[]; readonly warnings?: readonly string[] }
 
 /** One cell to run: its code, its language, and the key of the note whose session runs it; `params` are the cell's param values and `preview` marks a run whose result is not stored. */
 export interface CellRequest { code: string; language: CellLanguage; noteKey: string; params?: Record<string, number | string | boolean>; preview?: boolean }
@@ -20,7 +26,7 @@ export interface CellVariable { name: string; type: string; summary: string }
 /** The variables of a note's session: `none` when no session lives, `truncated` when the driver listed only the first 200 by name. */
 export type VariablesResult = { state: "none" } | { state: "ok"; variables: CellVariable[]; truncated: boolean } | { state: "failed"; error: string };
 
-/** Cancelling `signal` kills the run; the host passes the timeout (60 s by default). */
+/** Cancelling `signal` kills the run; the host passes the timeout (the `cells.timeoutSeconds` setting, 300 s by default). */
 export interface ICellRunner {
   run(request: CellRequest, opts: { cwd: string; signal: AbortSignal; timeoutMs: number }): Promise<CellResult>;
   /** Drops the note's session for `language`, so the next run starts fresh. */
@@ -35,6 +41,17 @@ export interface ICellRunner {
   dispose(): Promise<void>;
 }
 
+/** The limit of one cell run when the `cells.timeoutSeconds` setting is unset: what Settings shows. */
+export const DEFAULT_CELL_TIMEOUT_MS = 300_000;
+const MIN_CELL_TIMEOUT_S = 5;
+const MAX_CELL_TIMEOUT_S = 86_400;
+
+/** @returns the run limit in ms of the `cells.timeoutSeconds` setting, kept between 5 s and a day; the default when it is not a number. */
+export function cellTimeoutMs(seconds: unknown): number {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds)) { return DEFAULT_CELL_TIMEOUT_MS; }
+  return Math.round(Math.min(MAX_CELL_TIMEOUT_S, Math.max(MIN_CELL_TIMEOUT_S, seconds)) * 1000);
+}
+
 export type CellRunState = "running" | "done" | "error" | "cancelled" | "missing";
 
 /** What a core host runs a cell with: the app binds its ICellRunner, working directory and timeout; aborting `signal` cancels. */
@@ -46,12 +63,12 @@ export function toCellRunState(status: CellStatus): Exclude<CellRunState, "runni
   return status === "timeout" ? "error" : status;
 }
 
-/** What a finished run tells the cell that ran: the driver round trip and its warning lines, present only when there are any. */
-export interface CellRunInfo { durationMs: number; warnings?: readonly string[] }
+/** What a finished run tells the cell that ran: the driver round trip, its warning lines, present only when there are any, and `restarted` when the run had to start a fresh session (the last one was cancelled, timed out, went idle or died). */
+export interface CellRunInfo { durationMs: number; warnings?: readonly string[]; restarted?: boolean }
 
 /** @returns the run info a `cellState` message carries, or undefined when it has no `durationMs`. */
-export function cellRunInfoOf({ durationMs, warnings }: { durationMs?: number | undefined; warnings?: readonly string[] | undefined }): CellRunInfo | undefined {
-  return durationMs === undefined ? undefined : { durationMs, ...(warnings ? { warnings } : {}) };
+export function cellRunInfoOf({ durationMs, warnings, restarted }: { durationMs?: number | undefined; warnings?: readonly string[] | undefined; restarted?: boolean | undefined }): CellRunInfo | undefined {
+  return durationMs === undefined ? undefined : { durationMs, ...(warnings ? { warnings } : {}), ...(restarted ? { restarted } : {}) };
 }
 
 /** The item a host runs a cell of: reading and storing its body, pushing the items again, and answering the view. */
@@ -92,7 +109,8 @@ export function createCellRuns(): CellRuns {
         if (preview) { target.preview?.(result); }
         else if (state !== "cancelled" && state !== "missing") { await storeResult(target, label, result, params); }
         const warnings = result.warnings;
-        const info: CellRunInfo | undefined = preview || state === "cancelled" || state === "missing" ? undefined : { durationMs: result.durationMs, ...(warnings && warnings.length > 0 ? { warnings } : {}) };
+        const info: CellRunInfo | undefined = preview || state === "cancelled" || state === "missing" ? undefined
+          : { durationMs: result.durationMs, ...(warnings && warnings.length > 0 ? { warnings } : {}), ...(result.restarted ? { restarted: true } : {}) };
         if (info) { target.post(state, info); } else { target.post(state); }
       } catch (error) {
         target.fail(error);

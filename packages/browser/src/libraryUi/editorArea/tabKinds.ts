@@ -104,7 +104,8 @@ async function loadSource(): Promise<TabModule> {
       files: lazyFiles(async () => {
         const folder = projectFolderOf(ctx, projectId);
         if (folder === undefined) throw new Error("project not open");
-        return noteFilesPortFor(createBrowserNoteFileIo(ctx.fs), `${folder}/notes`);
+        // Reads may climb from notes/ to the project folder (`../figures/x.png`), as Quarto resolves them.
+        return noteFilesPortFor(createBrowserNoteFileIo(ctx.fs), `${folder}/notes`, folder);
       }),
     });
   };

@@ -25,7 +25,7 @@ import { registerNativeHostCommands } from "./nativeHost/index.js";
 import * as os from "node:os";
 import * as path from "node:path";
 import { spawn } from "node:child_process";
-import { FileProjectVersionStore, Logger, createAiVisionTableReader, createProjectContent, formatError, type AiCredentialStore, type AiProvider, type EquationPort, type ICellRunner, type ILogger, type ReaderHostPorts, type RunCellPort, type SettingsTabStatus } from "@labshelf/core";
+import { FileProjectVersionStore, Logger, cellTimeoutMs, createAiVisionTableReader, createProjectContent, formatError, type AiCredentialStore, type AiProvider, type EquationPort, type ICellRunner, type ILogger, type ReaderHostPorts, type RunCellPort, type SettingsTabStatus } from "@labshelf/core";
 import {
   mergeText,
   NodeLibraryFileSystem,
@@ -45,6 +45,7 @@ import {
   createProjectWriteTracking,
   FileLogSink,
   createNodeCellRunner,
+  noteWorkingDir,
   createSharedPythonProvider,
   locateTool,
   resolveSharedToolsDir,
@@ -188,7 +189,6 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
 }
 
 const MODULE = "qmd/runCell";
-const CELL_TIMEOUT_MS = 60_000;
 const PREVIEW_TIMEOUT_MS = 20_000;
 
 /** The shared Python and the cell runner built once, as the ports the note hosts run cells and install Python through. */
@@ -230,11 +230,16 @@ async function describeTool(id: string): Promise<SettingsTabStatus | undefined> 
 }
 
 /**
- * @returns the port the core hosts run cells through: the runner in the temp folder, with the default timeout, or a shorter one for a preview.
+ * @returns the port the core hosts run cells through: the runner in the note file's folder (else the first workspace folder, else the temp folder),
+ * with the `labshelf.cells.timeoutSeconds` limit read at each run, or a shorter one for a preview.
  * Its `runMath` evaluates prose math in the same runner, in the session of the request's note key.
  */
 function createRunCellPort(runner: ICellRunner): RunCellPort & { runMath?: NonNullable<ReaderHostPorts["runMath"]> } {
-  const runCell: RunCellPort = (request, signal) => runner.run(request, { cwd: os.tmpdir(), signal, timeoutMs: request.preview ? PREVIEW_TIMEOUT_MS : CELL_TIMEOUT_MS });
+  const runCell: RunCellPort = (request, signal) => {
+    const cwd = noteWorkingDir(request.noteKey) ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.tmpdir();
+    const timeoutMs = request.preview ? PREVIEW_TIMEOUT_MS : cellTimeoutMs(vscode.workspace.getConfiguration("labshelf.cells").get<unknown>("timeoutSeconds"));
+    return runner.run(request, { cwd, signal, timeoutMs });
+  };
   const runMath = runner.runMath;
   if (!runMath) { return runCell; }
   return Object.assign(runCell, { runMath: (request: Parameters<typeof runMath>[0], signal?: AbortSignal) => runMath.call(runner, request, signal) });

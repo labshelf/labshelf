@@ -125,6 +125,8 @@ function notesEditorLibrary(controller: LibraryRootController, adapters: HostAda
     files: {
       io: createVsCodeNoteFileIo(new VscodeFileSystem(undefined, paths, uriOf), paths.join),
       folderOf: (uri) => (uriOf(uri.fsPath).toString() === uri.toString() ? paths.dirname(uri.fsPath) : undefined),
+      // A note's images may sit anywhere in its workspace folder (`../figures/x.png` from notes/), as Quarto resolves them.
+      rootOf: (uri) => vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath,
     },
     ...(paperObjects ? { paperObjects } : {}),
     paperOf: async (uri) => {

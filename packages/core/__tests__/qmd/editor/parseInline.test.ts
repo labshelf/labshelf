@@ -64,6 +64,12 @@ describe("parseInline structure", () => {
     expect(nodes[4]?.attrs).toEqual({ alt: "c", src: "d.png", attributes: null });
   });
 
+  it("G26 F10 reads an image whose <…> destination holds spaces, keeping the brackets so it writes back as typed", () => {
+    const nodes = parseInline("see ![a](<assets/my fig é.png>){width=50%} here");
+    expect(nodes[1]?.attrs).toEqual({ alt: "a", src: "<assets/my fig é.png>", attributes: "width=50%" });
+    expect(roundTrip("see ![a](<assets/my fig é.png>){width=50%} here")).toBe("see ![a](<assets/my fig é.png>){width=50%} here");
+  });
+
   it("leaves intraword underscores and unclosed delimiters as text", () => {
     expect(parseInline("snake_case_name").map(nodeName)).toEqual(["text"]);
     expect(parseInline("**open").map(nodeName)).toEqual(["text"]);

@@ -337,3 +337,34 @@ describe("a rerun replaces the cell's output", () => {
     expect(twice.match(/#\| label: cell-1/g)).toHaveLength(1);
   });
 });
+
+describe("G21 a result with several parts", () => {
+  const content = async (result: CellResult): Promise<string> => findOutputs(await writeCellOutput(cellIn("python", "fig", CODE_B), "fig", result, META))[0]!.content;
+
+  it("P1 writes the printed text in a fence and then the figure as an image, never the data URL as text", async () => {
+    const stored = await content(okIn("python", { outputs: [{ kind: "stream", name: "stdout", text: "printed next to a figure\n" }] }));
+    expect(stored).toBe("```\nprinted next to a figure\n```\n\n![Python plot](" + PNG + ")\n");
+  });
+
+  it("P3 writes every figure in order, the first with its plot fence", async () => {
+    const stored = await content(okIn("python", { outputs: [{ kind: "image", src: PNG, plot: PLOT }] }));
+    expect(stored.match(/!\[Python plot\]/g)).toHaveLength(2);
+    expect(stored).toContain("```{=labshelf-plot}\n");
+    expect(readOutputPlot(stored)).toBeNull();
+  });
+
+  it("P8 writes stderr in a {.stderr} fence after stdout", async () => {
+    const stored = await content(okIn("python", { text: "42", outputs: [{ kind: "stream", name: "stdout", text: "to stdout\n" }, { kind: "stream", name: "stderr", text: "to STDERR\n" }] }));
+    expect(stored).toBe("```\nto stdout\n```\n\n```{.stderr}\nto STDERR\n```\n\n```\n42\n```\n");
+  });
+
+  it("P5 a failed run keeps what the cell printed before the error", async () => {
+    const stored = await content({ status: "error", language: "python", text: "before", error: "ZeroDivisionError: division by zero", durationMs: 1 } as CellResult);
+    expect(stored).toBe("```\nbefore\n```\n\n```\nZeroDivisionError: division by zero\n```\n");
+  });
+
+  it("printed backticks get a longer fence so they never close it", async () => {
+    const stored = await content(okIn("python", { text: "a\n```\nb" }));
+    expect(stored).toBe("````\na\n```\nb\n````\n");
+  });
+});

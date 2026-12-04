@@ -372,3 +372,51 @@ function split(text: string, separator: string, base = 0): Piece[] {
   push(text.length);
   return pieces;
 }
+
+/** Opens the fence that holds what a cell printed to stderr; Pandoc and Quarto show it as a code block with the class `stderr`. */
+export const STDERR_FENCE = "```{.stderr}";
+
+/** One part of a stored output, in file order: printed text (`stderr` for the stderr fence), an image, a plot (its PNG and spec), or display math. */
+export type OutputPart =
+  | { kind: "text"; text: string; stderr: boolean }
+  | { kind: "image"; image: OutputImage }
+  | { kind: "plot"; image: OutputImage | null; spec: PlotSpec }
+  | { kind: "math"; tex: string };
+
+/**
+ * Reads output content as a sequence of parts: code fences (a `{.stderr}` one is stderr), PNG image lines, a plot fence (joined
+ * to the image right before it), and `$$ … $$` math, blank lines between them. Null when the content holds anything else.
+ */
+export function readOutputParts(markdown: string): OutputPart[] | null {
+  const lines = markdown.split(/\r\n|\n|\r/);
+  const parts: OutputPart[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (line === "") { continue; }
+    const fence = /^(`{3,})(.*)$/.exec(line);
+    if (fence) {
+      const ticks = fence[1]!;
+      const end = lines.findIndex((next, at) => at > i && /^`+$/.test(next.trim()) && next.trim().length >= ticks.length);
+      if (end < 0) { return null; }
+      const body = lines.slice(i + 1, end);
+      const info = fence[2]!.trim();
+      i = end;
+      if (`${ticks}${info}` === PLOT_FENCE) {
+        const spec = body.length === 1 ? parsePlotSpec(body[0]!.trim()) : null;
+        const before = parts.at(-1);
+        const image = before?.kind === "image" ? before.image : null;
+        if (image) { parts.pop(); }
+        parts.push(spec ? { kind: "plot", image, spec } : image ? { kind: "image", image } : { kind: "text", text: body.join("\n"), stderr: false });
+        continue;
+      }
+      parts.push({ kind: "text", text: body.join("\n"), stderr: info === "{.stderr}" });
+      continue;
+    }
+    const image = readImageLine(line);
+    if (image) { parts.push({ kind: "image", image }); continue; }
+    const math = /^\$\$([\s\S]*?)\$\$$/.exec(line);
+    if (math) { parts.push({ kind: "math", tex: math[1]!.trim() }); continue; }
+    return null;
+  }
+  return parts;
+}

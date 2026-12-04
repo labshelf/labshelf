@@ -1586,6 +1586,13 @@
           "default": "",
           "markdownDescription": "Path of the `wolframscript` that runs Mathematica cells in notes. When empty, LabShelf searches PATH and the usual install locations."
         },
+        "labshelf.cells.timeoutSeconds": {
+          "type": "number",
+          "default": 300,
+          "minimum": 5,
+          "maximum": 86400,
+          "markdownDescription": "How long a code cell in a note may run, in seconds, before it is stopped and its session restarts. Applies to the next run."
+        },
         "labshelf.cells.rscriptPath": {
           "type": "string",
           "default": "",
