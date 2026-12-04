@@ -1,6 +1,7 @@
 // Describes the Settings tab: what a host reports for the catalog's items, the port the view acts through, and the messages that carry the port across a webview.
 import type { MessageEnd } from "../libraryUi/protocol/index.js";
 import { resolveSettingsCategory, type SettingsCategoryId } from "./catalog.js";
+import type { AiSettingsOp, AiSettingsSnapshot } from "./aiSettingsTab.js";
 
 export type SettingsTabValue = boolean | number | string | string[];
 
@@ -33,6 +34,8 @@ export interface SettingsTabState {
   notes?: Record<string, SettingsTabStatus>;
   /** A category the host asks the view to show; `seq` changes with every ask, so asking for the shown one again still scrolls it back up. */
   focus?: { category: SettingsCategoryId; seq: number };
+  /** The AI category's connections and function cards; absent where the host has no AI features (the terminal). */
+  ai?: AiSettingsSnapshot;
 }
 
 /** What the Settings view reads and runs; each host implements it over its own stores. */
@@ -46,6 +49,8 @@ export interface SettingsTabPort {
   runAction(id: string): Promise<void>;
   /** Asks the host to pick a path for a path setting, e.g. with the system's file dialog; the host stores what is picked. */
   browse(id: string): Promise<void>;
+  /** Runs an operation of the AI cards; the state the host reports afterwards shows its outcome. */
+  ai?(op: AiSettingsOp): Promise<void>;
 }
 
 /** The note under the poster ruler's Reset: when this device was calibrated, or that it was not. */
@@ -61,7 +66,8 @@ export type SettingsTabToHost =
   | { type: "settingsTab.set"; id: string; value?: SettingsTabValue }
   | { type: "settingsTab.secret"; id: string; value?: string }
   | { type: "settingsTab.action"; id: string }
-  | { type: "settingsTab.browse"; id: string };
+  | { type: "settingsTab.browse"; id: string }
+  | { type: "settingsTab.ai"; op: AiSettingsOp };
 
 export type HostToSettingsTab = { type: "settingsTab.state"; state: SettingsTabState };
 
@@ -78,6 +84,7 @@ export function serveSettingsTab(end: MessageEnd<HostToSettingsTab, SettingsTabT
       case "settingsTab.secret": void port.setSecret(message.id, message.value); return;
       case "settingsTab.action": void port.runAction(message.id); return;
       case "settingsTab.browse": void port.browse(message.id); return;
+      case "settingsTab.ai": void port.ai?.(message.op); return;
     }
   });
   return () => { stop(); stopWatch?.(); };
@@ -95,6 +102,7 @@ export function createSettingsTabClient(end: MessageEnd<SettingsTabToHost, HostT
     setSecret: async (id, value) => { end.post(value === undefined ? { type: "settingsTab.secret", id } : { type: "settingsTab.secret", id, value }); },
     runAction: async (id) => { end.post({ type: "settingsTab.action", id }); },
     browse: async (id) => { end.post({ type: "settingsTab.browse", id }); },
+    ai: async (op) => { end.post({ type: "settingsTab.ai", op }); },
   };
 }
 
