@@ -1,4 +1,6 @@
-// Keeps a TextDocument and the source authority in step for one LabShelf editor panel: client pushes become WorkspaceEdits, their echoes are swallowed, outside edits reach every panel on the same authority as host updates, and save and dirty follow the document.
+// Keeps a TextDocument and the source authority in step for one LabShelf editor panel: client pushes become WorkspaceEdits applied one at a time in
+// authority order, their echoes are swallowed, outside edits reach every panel on the same authority as host updates, a document that ends up
+// different from the authority resyncs every panel to the document's text, and save and dirty follow the document.
 import * as vscode from "vscode";
 import type { ILogger, SourceAuthority, SourceTextChange, SourceUpdate } from "@labshelf/core";
 
@@ -18,7 +20,11 @@ interface DocumentSyncDeps {
 
 interface Member { post(message: Message): void }
 
-/** State shared by every sync on one authority: the panels, the edits in flight and the document listeners. */
+/**
+ * State shared by every sync on one authority: the panels, the edit in flight, the queue of accepted batches and the document listeners.
+ * `pending` counts batches the authority accepted that have not reached the document yet; while it is above zero the document lags the
+ * authority, so a change that is not the expected echo cannot be mapped onto the authority and is left to the check when the queue drains.
+ */
 interface Shared {
   document: vscode.TextDocument;
   authority: Authority;
@@ -26,6 +32,8 @@ interface Shared {
   members: Set<Member>;
   expected: Change[][];
   listeners: vscode.Disposable[];
+  queue: Promise<void>;
+  pending: number;
 }
 
 const sharedByAuthority = new WeakMap<Authority, Shared>();
@@ -72,7 +80,7 @@ function onDocumentChange(shared: Shared, event: vscode.TextDocumentChangeEvent)
   const index = shared.expected.findIndex((expected) => sameChanges(expected, changes));
   if (index >= 0) {
     shared.expected.splice(index, 1);
-  } else {
+  } else if (shared.pending === 0) {
     const before = shared.authority.version;
     shared.authority.external(changes);
     broadcastSince(shared, before);
@@ -90,6 +98,8 @@ function joinShared(deps: DocumentSyncDeps, member: Member): Shared {
       members: new Set(),
       expected: [],
       listeners: [],
+      queue: Promise.resolve(),
+      pending: 0,
     };
     created.listeners.push(
       vscode.workspace.onDidChangeTextDocument((event) => onDocumentChange(created, event)),
@@ -120,26 +130,54 @@ function toWorkspaceEdit(document: vscode.TextDocument, changes: readonly Change
   return edit;
 }
 
-/** Applies each accepted batch to the document in turn; a rejected edit sends the member the document's own text and stops. */
-async function applyAccepted(deps: DocumentSyncDeps, shared: Shared, member: Member, accepted: readonly Change[][]): Promise<void> {
-  const { document, authority, logger } = deps;
-  for (const changes of accepted) {
-    if (changes.length === 0) continue;
-    shared.expected.push(changes);
-    let applied = false;
-    try {
-      applied = await deps.applyEdit(toWorkspaceEdit(document, changes));
-    } catch (error) {
-      void logger.log("ERROR", "sourceEditor", "applyEdit failed", { error: String(error) });
-    }
-    // The echo is normally swallowed during applyEdit; drop the expectation if it never came.
-    const index = shared.expected.indexOf(changes);
-    if (index >= 0) shared.expected.splice(index, 1);
-    if (!applied) {
-      member.post(resyncMessage(document.getText(), authority.version));
-      return;
-    }
+/** When the document and the authority disagree, the document wins: the authority takes its text and every panel resyncs to that one text and version. */
+function resyncIfDiverged(shared: Shared): void {
+  const { document, authority, logger } = shared;
+  const text = document.getText();
+  const current = authority.text();
+  if (text === current) return;
+  void logger.log("WARN", "sourceEditor", "document and source authority diverged; resyncing every panel", { version: authority.version });
+  authority.external([{ from: 0, to: current.length, insert: text }]);
+  broadcast(shared, resyncMessage(authority.text(), authority.version));
+}
+
+/** Applies one accepted batch; its ranges resolve against the document now, which holds every earlier batch. Returns whether VS Code applied it. */
+async function applyBatch(deps: DocumentSyncDeps, shared: Shared, changes: readonly Change[]): Promise<boolean> {
+  const { document, logger } = deps;
+  const own = [...changes];
+  shared.expected.push(own);
+  let applied = false;
+  try {
+    applied = await deps.applyEdit(toWorkspaceEdit(document, own));
+  } catch (error) {
+    void logger.log("ERROR", "sourceEditor", "applyEdit failed", { error: String(error) });
   }
+  // The echo is normally swallowed during applyEdit; drop the expectation if it never came.
+  const index = shared.expected.indexOf(own);
+  if (index >= 0) shared.expected.splice(index, 1);
+  return applied;
+}
+
+/**
+ * Queues the accepted batches behind every earlier one on this authority, so they reach the document one at a time in authority order.
+ * After a refused edit the remaining batches of this push are skipped; once the queue drains, a document that differs from the authority resyncs every panel.
+ */
+function applyAccepted(deps: DocumentSyncDeps, shared: Shared, accepted: readonly Change[][]): Promise<void> {
+  const batches = accepted.filter((changes) => changes.length > 0);
+  shared.pending += batches.length;
+  const run = async (): Promise<void> => {
+    let failed = false;
+    for (const changes of batches) {
+      if (!failed) failed = !(await applyBatch(deps, shared, changes));
+      shared.pending -= 1;
+    }
+    if (shared.pending === 0) resyncIfDiverged(shared);
+  };
+  const done = shared.queue.then(run, run);
+  shared.queue = done.catch((error: unknown) => {
+    void deps.logger.log("ERROR", "sourceEditor", "applying edits failed", { error: String(error) });
+  });
+  return done;
 }
 
 async function pushUpdates(deps: DocumentSyncDeps, shared: Shared, member: Member, message: Message): Promise<void> {
@@ -154,7 +192,7 @@ async function pushUpdates(deps: DocumentSyncDeps, shared: Shared, member: Membe
     return;
   }
   broadcastSince(shared, before);
-  await applyAccepted(deps, shared, member, accepted);
+  await applyAccepted(deps, shared, accepted);
   postDirty(shared);
 }
 

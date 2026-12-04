@@ -201,6 +201,43 @@ describe("documentSync push", () => {
     expect(client.posts).toContainEqual({ type: "resync", text: "hello", version: expect.any(Number) });
   });
 
+  it("3.1b a burst of single-key pushes keeps every character when applyEdit lands later", async () => {
+    const doc = fakeTextDocument("/p/main.tex", "hello");
+    const authority = fakeAuthority("hello");
+    /** VS Code's applyEdit: the ranges resolve against the model when the edit lands, a little after the call. */
+    const landingLater = jest.fn((edit: vscode.WorkspaceEdit) => new Promise<boolean>((resolve) => {
+      setTimeout(() => {
+        const replacements = (edit as unknown as { replacements: Array<{ range: vscode.Range; text: string }> }).replacements;
+        doc.change(replacements.map(({ range, text }) => ({
+          from: doc.document.offsetAt(range.start), to: doc.document.offsetAt(range.end), insert: text,
+        })));
+        resolve(true);
+      }, 1);
+    }));
+    const { client, push } = panel(doc, authority, "a", landingLater);
+    const keys = "abcdefghijklmnopqrst";
+    const pushes = [...keys].map((key, i) => push(insert("a", 5 + i, key)));
+    await Promise.all(pushes);
+    expect(doc.document.getText()).toBe(`hello${keys}`);
+    expect(authority.text()).toBe(`hello${keys}`);
+    expect(authority.external).not.toHaveBeenCalled();
+    expect(client.posts.filter((p) => p.type === "resync")).toEqual([]);
+  });
+
+  it("3.1b a document that ends up different from the authority resyncs every panel to one text and version", async () => {
+    const doc = fakeTextDocument("/p/main.tex", "hello");
+    const authority = fakeAuthority("hello");
+    /** An applyEdit whose change reaches the model in a form other than the one sent, so it is not recognised as the echo. */
+    const garbling = jest.fn(async (_edit: vscode.WorkspaceEdit) => { doc.change([{ from: 0, to: 0, insert: "?" }]); return true; });
+    const first = panel(doc, authority, "a", garbling);
+    const second = panel(doc, authority, "b");
+    await first.push(insert("a", 5, "!"));
+    expect(authority.text()).toBe(doc.document.getText());
+    const resyncs = [first, second].map(({ client }) => client.posts.filter((p) => p.type === "resync").pop());
+    expect(resyncs[0]).toEqual({ type: "resync", text: "?hello", version: authority.version });
+    expect(resyncs[1]).toEqual(resyncs[0]);
+  });
+
   it("3.1b when applyEdit returns false the client gets a resync from the document", async () => {
     const doc = fakeTextDocument("/p/main.tex", "hello");
     const refusing = jest.fn(async (_edit: vscode.WorkspaceEdit) => false);
