@@ -3,7 +3,7 @@
 import { bx } from "./bx";
 import {
   AUTO_COMPILE_MODES, DEFAULT_CONTACT_EMAIL, PAPERS_DIR, isCustomResolverTemplate, isRequestLanguage, deriveRequestLanguage,
-  type AiCredentialStore, type AiProvider, type BuildSchedule, type CustomResolver, type LibraryProxy, type RequestLanguage,
+  type AiCredentialStore, type BuildSchedule, type CustomResolver, type LibraryProxy, type RequestLanguage,
 } from "@labshelf/core";
 
 /** Which sidebar sections the library page shows; at least one is always on. */
@@ -131,26 +131,23 @@ export async function updateSettings(patch: Partial<ExtensionSettings>): Promise
 /** Kept under its own key, apart from the settings object, so the options page never reads or rewrites the keys with the other preferences. */
 const AI_KEYS_STORAGE_KEY = "labshelf.aiKeys";
 
-async function readAiKeys(): Promise<Partial<Record<AiProvider, string>>> {
+/** The stored AI keys by connection id; the ids `anthropic` and `openai` hold the keys stored before connections existed. */
+export async function readAiKeys(): Promise<Record<string, string>> {
   const raw = ((await bx.storage.local.get(AI_KEYS_STORAGE_KEY)) as Record<string, unknown>)[AI_KEYS_STORAGE_KEY];
   if (typeof raw !== "object" || raw === null) return {};
-  const { anthropic, openai } = raw as Record<string, unknown>;
-  return {
-    ...(typeof anthropic === "string" && anthropic !== "" ? { anthropic } : {}),
-    ...(typeof openai === "string" && openai !== "" ? { openai } : {}),
-  };
+  return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== ""));
 }
 
-/** The browser's AI provider keys, in this browser's extension storage (bx.storage.local), never in the synced library. */
+/** The browser's AI keys by connection id, in this browser's extension storage (bx.storage.local), never in the synced library. */
 export function createAiCredentialStore(): AiCredentialStore {
-  const write = async (next: Partial<Record<AiProvider, string>>): Promise<void> => {
+  const write = async (next: Record<string, string>): Promise<void> => {
     await bx.storage.local.set({ [AI_KEYS_STORAGE_KEY]: next });
   };
   return {
-    async get(provider) { return (await readAiKeys())[provider]; },
-    async set(provider, key) { await write({ ...(await readAiKeys()), [provider]: key }); },
-    async delete(provider) {
-      const { [provider]: _removed, ...rest } = await readAiKeys();
+    async get(connectionId) { return (await readAiKeys())[connectionId]; },
+    async set(connectionId, key) { await write({ ...(await readAiKeys()), [connectionId]: key }); },
+    async delete(connectionId) {
+      const { [connectionId]: _removed, ...rest } = await readAiKeys();
       await write(rest);
     },
   };

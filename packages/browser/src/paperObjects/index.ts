@@ -3,7 +3,9 @@
 import {
   PDF_FILE,
   createAiVisionTableReader,
+  DEFAULT_AI_SETTINGS,
   type AiCredentialStore,
+  type AiSettings,
   type ILogger,
   type LibraryFileSystem,
 } from "@labshelf/core";
@@ -22,15 +24,19 @@ export interface BrowserPaperObjectsDeps {
   helper?: () => ILatexHelper;
   /** Opens the helper's setup when an install needs it. */
   openHelperSetup?: () => void;
-  /** The AI keys of this browser, for equations and tables read from an image; without it no AI source is used. */
+  /** The AI keys of this browser, for equations and tables read from an image; without it, or without a ready helper, no AI source is used. */
   credentials?: AiCredentialStore;
+  /** The browser's AI settings: the Read images switches and the AI connection. Absent, every method is on and no connection is set. */
+  aiSettings?: () => Promise<AiSettings>;
   /** Loads pdf.js; a page that already loaded it with its own worker (the reader) passes its loader. Default: `loadPdfjs`. */
   loadPdfjs?: () => Promise<typeof Pdfjs>;
 }
 
 /** The "From paper…" port of the library page's note tabs. */
 export function createBrowserPaperObjects(deps: BrowserPaperObjectsDeps): PaperObjectsPort {
-  const { fs, logger, helper, openHelperSetup, credentials, loadPdfjs: loadLib = loadPdfjs } = deps;
+  const { fs, logger, helper, openHelperSetup, credentials, aiSettings, loadPdfjs: loadLib = loadPdfjs } = deps;
+  const settings = aiSettings ?? (async () => DEFAULT_AI_SETTINGS);
+  const tableVision = credentials && helper ? createAiVisionTableReader({ settings, credentials, fetch: (url, init) => fetch(url, init), logger }) : undefined;
   return createLibraryPaperObjects<Pdfjs.PDFDocumentProxy>({
     records: listCachedPaperRecords,
     record: readCachedPaperRecord,
@@ -49,11 +55,14 @@ export function createBrowserPaperObjects(deps: BrowserPaperObjectsDeps): PaperO
     },
     equationOf: (paper) => createBrowserEquationPort({
       fs, paper, logger, ...(helper ? { helper } : {}), ...(openHelperSetup ? { openHelperSetup } : {}), ...(credentials ? { credentials } : {}),
+      ...(aiSettings ? { aiSettings } : {}),
     }),
     // INVARIANT: the global fetch is called as a bare function; as a method of another object it throws Illegal invocation.
     eprint: { fetch: (url, init) => fetch(url, init), cache: createEprintCache(fs) },
-    ...(credentials
-      ? { tableVision: createAiVisionTableReader({ credentials, fetch: (url, init) => fetch(url, init), logger }) }
+    // AI features need a desktop side: the table reader asks only while the helper is ready.
+    readImages: async () => (await settings()).readImages,
+    ...(tableVision && helper
+      ? { tableVision: async (png: Uint8Array) => (helper().status()?.state === "ready" ? tableVision(png) : null) }
       : {}),
     logger,
   });

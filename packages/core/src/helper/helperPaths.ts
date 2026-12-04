@@ -5,8 +5,9 @@ import type { CellLanguage, CellRequest, CellResult } from "../qmd/compute/index
 import type { MathRequest, MathResult, VariablesResult } from "../qmd/compute/index.js";
 import type { DeckPageMap, LocatedProblem, TexInstallKind } from "../latex/index.js";
 import type { LatexEngine } from "../writing/project/index.js";
+import type { AiKeyRecords } from "../ai/aiSettings.js";
 import {
-  LINKED_OUTPUTS_CAPABILITY, MAX_PATH_LENGTH, MAX_SOCKET_MESSAGE_BYTES, OCR_CAPABILITY, PRINT_PDF_CAPABILITY,
+  AI_KEY_RECORDS_CAPABILITY, LINKED_OUTPUTS_CAPABILITY, MAX_PATH_LENGTH, MAX_SOCKET_MESSAGE_BYTES, OCR_CAPABILITY, PRINT_PDF_CAPABILITY,
   type BuildKind, type HelperBuildState, type HelperHost, type HelperProgress, type TemplatePublishEvent, type TemplatePublishRequest,
   type PythonState, type TexToolchain, type TextChange,
 } from "./helperMessages.js";
@@ -173,6 +174,10 @@ export interface ILatexHelper {
   sourceRead(folder: string, path: string): Promise<Uint8Array | undefined>;
   /** Runs `command` through the shell in `folder`; aborting `signal` posts cancelSourceRun and the run settles as cancelled. */
   sourceRun(request: HelperSourceRunRequest, signal: AbortSignal): Promise<HelperSourceRunResult>;
+  /** The machine's AI key records (which app holds a key for which provider; no secret in them). */
+  aiKeyRecordsRead(): Promise<AiKeyRecords>;
+  /** Replaces the machine's AI key records with `records` and resolves the stored file as the helper reads it back. */
+  aiKeyRecordsWrite(records: AiKeyRecords): Promise<AiKeyRecords>;
 }
 
 export type HelperSourcePick = { folder?: string; unavailable?: boolean };
@@ -182,6 +187,11 @@ export type HelperSourceRunResult = { status: "finished"; code: number | null; o
 /** True only for a ready helper whose ready announced the linkedOutputs capability. */
 export function helperCanLinkOutputs(state: HelperState | undefined): boolean {
   return state?.state === "ready" && (state.capabilities?.includes(LINKED_OUTPUTS_CAPABILITY) ?? false);
+}
+
+/** True only for a ready helper whose ready announced the aiKeyRecords capability. */
+export function helperCanKeepAiKeyRecords(state: HelperState | undefined): boolean {
+  return state?.state === "ready" && (state.capabilities?.includes(AI_KEY_RECORDS_CAPABILITY) ?? false);
 }
 
 /** `html` is the exported deck (its @page rule sets the page size); `size` is its data-deck-size string. */

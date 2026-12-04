@@ -170,12 +170,12 @@ function mountAccount(container: HTMLElement, ctx: TabContext, dom: CoreDom, col
  */
 function loadSettings(category?: SettingsCategoryId): () => Promise<TabModule> {
   return async () => {
-    const [dom, { OPTIONS_PANEL_IDS, createBrowserSettingsPort, createOptionsPanels }, collab] = await Promise.all([
-      import("@labshelf/core/dom"), import("../../options"), import("../../collab"),
+    const [dom, { OPTIONS_PANEL_IDS, createBrowserSettingsPort, createOptionsPanels }, collab, { getBrowserCellPorts }] = await Promise.all([
+      import("@labshelf/core/dom"), import("../../options"), import("../../collab"), import("../../helper/cellPorts"),
     ]);
     return {
       mountTab: (host, _params, ctx) => {
-        const port = createBrowserSettingsPort({ logger: ctx.logger, panels: [...OPTIONS_PANEL_IDS, "account"] });
+        const port = createBrowserSettingsPort({ logger: ctx.logger, panels: [...OPTIONS_PANEL_IDS, "account"], helper: getBrowserCellPorts(ctx.logger).helper });
         const body = host.appendChild(renderElement("div", { class: "ls-workspace-fill ls-settings-tab" }));
         const panels = {
           ...createOptionsPanels({ logger: ctx.logger, ring: new StorageRingLogSink(), saveSettings: port.saveSettings }),
