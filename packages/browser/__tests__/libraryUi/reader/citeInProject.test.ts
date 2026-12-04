@@ -106,8 +106,9 @@ describe("createReaderCite", () => {
     if (source.kind !== "source") throw new Error("expected source");
     expect(source.text).toBe("one\ntwo");
     const inserted = await cite({ kind: "insert", projectId: "thesis", path: "main.tex", version: source.version, offset: 5, quoted: false });
-    expect(inserted).toMatchObject({ kind: "inserted", path: "main.tex", citation: "\\cite{smith2020}" });
-    expect(files["projects/thesis/main.tex"]).toBe("one\r\nt\\cite{smith2020}wo");
+    // The click is glued to the word "t", so the citation writer puts a `~` before the command (product.md, citations).
+    expect(inserted).toMatchObject({ kind: "inserted", path: "main.tex", citation: "~\\cite{smith2020}" });
+    expect(files["projects/thesis/main.tex"]).toBe("one\r\nt~\\cite{smith2020}wo");
     const stale = await cite({ kind: "insert", projectId: "thesis", path: "main.tex", version: source.version, offset: 0, quoted: false });
     expect(stale).toMatchObject({ kind: "error", stale: true });
   });
