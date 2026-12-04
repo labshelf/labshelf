@@ -290,7 +290,8 @@ describe("mountEditableView over a non-live qmd binding", () => {
     const file: EditableFile = { kind: "qmd", path: "notes/a.qmd", binding: { text: FILE, save: jest.fn(), subscribe }, release };
     return { file, release, unsubscribe, subscribe, push: (text: string) => listener!(text) };
   }
-  const cards = (body: HTMLElement): HTMLElement[] => [...body.querySelectorAll<HTMLElement>(".qmd-note-file-item")];
+  // Item cards only: the front matter is loose text, shown in its own `.is-loose` card (qmd-items contract).
+  const cards = (body: HTMLElement): HTMLElement[] => [...body.querySelectorAll<HTMLElement>(".qmd-note-file-item[data-item-id]")];
 
   it("8.2-d mounts a note editor with the items of binding.text", () => {
     const { file } = qmdFile();
@@ -299,6 +300,7 @@ describe("mountEditableView over a non-live qmd binding", () => {
     expect(cards(body).map((card) => card.dataset["itemId"])).toEqual([ID_A, ID_B]);
     expect(cards(body)[0]!.textContent).toContain("First item");
     expect(cards(body)[1]!.textContent).toContain("Second item");
+    expect(body.querySelector<HTMLElement>(".qmd-note-file-item.is-loose")?.dataset["looseKey"]).toBe("loose-0");
   });
 
   it("8.2-d subscribes to the binding and shows a new text of its callback", () => {
