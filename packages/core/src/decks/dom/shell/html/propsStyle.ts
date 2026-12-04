@@ -3,6 +3,7 @@
 import { renderElement } from "../../../../ui/dom/index.js";
 import { applyDeckEdit } from "../../../deckEdit.js";
 import { describeDeckBlock, setDeckImageSource } from "../../../deckBlocks.js";
+import { bracesBalance } from "../../../deckValidate.js";
 import type { DeckBlock } from "../../../deckParse.js";
 import { readBlockShape, readBlockStyle, setBlockShapeStyle, setBlockStyle, type DeckTextDeclaration } from "../../../deckStyle.js";
 import type { LeafMark } from "../../leafFormat.js";
@@ -79,11 +80,47 @@ function shapeStyle(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
     field("Stroke width", input("number", String(shape.style.strokeWidth), (value) => set({ strokeWidth: Number(value) }, "Shape stroke"), { min: "0", max: "100" })))];
 }
 
+/** Shows the TeX rendered by the host's math loader in `preview`; nothing without a loader, the error class when it throws. */
+function previewTex(ctx: ShellContext, preview: HTMLElement, tex: string): void {
+  const load = ctx.options.loadMath;
+  if (!load) return;
+  void load().then(({ renderMathSvg }) => {
+    try {
+      const svg = new DOMParser().parseFromString(renderMathSvg(tex, true), "text/html").querySelector("svg");
+      if (!svg) throw new Error("The math renderer returned no SVG");
+      preview.replaceChildren(document.importNode(svg, true));
+      preview.classList.remove("is-error");
+    } catch {
+      preview.classList.add("is-error");
+    }
+  });
+}
+
+/** The equation's TeX: a multiline field with a live preview and a brace check as you type; only balanced TeX commits (on blur or Mod+Enter). */
 function equationStyle(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
   const leaf = block.leaves.findIndex((candidate) => candidate.math);
   const tex = block.leaves[leaf]?.text ?? "";
-  const area = input("text", tex, (text) => ctx.edit([(html) => applyDeckEdit(html, { kind: "setText", block: block.id, leaf, text })], "Edit equation", [block.id]));
-  return [section("Equation", field("TeX", area))];
+  const area = renderElement("textarea", { class: "dw-input dsh-tex", rows: "4", spellcheck: "false", "aria-label": "TeX" });
+  area.value = tex;
+  const error = renderElement("p", { class: "dsh-tex-error", role: "alert" });
+  const preview = renderElement("div", { class: "dsh-tex-preview", "aria-hidden": "true" });
+  const check = (): boolean => {
+    const ok = bracesBalance(area.value);
+    error.textContent = ok ? "" : "Unbalanced braces: the last valid TeX is kept until each { has its }.";
+    if (ok) previewTex(ctx, preview, area.value);
+    return ok;
+  };
+  area.addEventListener("input", check);
+  area.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) area.blur();
+  });
+  area.addEventListener("change", () => {
+    const text = area.value;
+    if (check() && text !== tex) ctx.edit([(html) => applyDeckEdit(html, { kind: "setText", block: block.id, leaf, text })], "Edit equation", [block.id]);
+  });
+  previewTex(ctx, preview, tex);
+  return [section("Equation", field("TeX", area), error, preview)];
 }
 
 function imageStyle(ctx: ShellContext, block: DeckBlock): HTMLElement[] {

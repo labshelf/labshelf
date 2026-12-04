@@ -57,6 +57,8 @@ export interface WorkspaceState {
    * no map and no build running or failed, "done" once it ran, any build state followed, or it was not wanted; absent before that first state.
    */
   mapBuild?: "wanted" | "done";
+  /** Whether the file already ran the build it gets by itself when it opens with no PDF and no build (a new talk or poster); once per mount. */
+  firstBuildRan?: boolean;
   /** The tree indexes of the talk slides the last loaded build marks as overflowing; absent before one. */
   overflow?: Set<number>;
   /** The "column.block" keys of the poster blocks the last loaded build marks as overflowing; absent before one. */

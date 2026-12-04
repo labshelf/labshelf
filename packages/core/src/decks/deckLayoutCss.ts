@@ -23,6 +23,8 @@ const POSTER_RULES = [
   "[data-poster] p,[data-poster] li{font-size:var(--poster-font-body,42px)}",
   "[data-poster] figcaption{font-size:var(--poster-font-caption,32px)}",
   '[data-poster="header"] p{font-size:var(--poster-font-authors,56px)}',
+  // Over `[data-poster] p`: the takeaway sentence of a Main finding section is title-sized, whatever its theme rule's selector.
+  "[data-poster] .poster-takeaway{font-size:var(--poster-font-title,112px)}",
 ];
 
 /** The base layout CSS: slide canvas in px, absolute blocks, hidden notes, the poster section rules, the default layout grid of the canvas and its cell rules. Never written into deck.html. */

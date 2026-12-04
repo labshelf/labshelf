@@ -27,6 +27,13 @@ describe("parseDeckPageMessage", () => {
     expect(parseDeckPageMessage({ type: "command", command })).toEqual({ type: "command", command });
   });
 
+  it("qa_slides2 P5 keeps the selected slide of a present command, and drops one that is not a slide index", () => {
+    expect(parseDeckPageMessage({ type: "command", command: "present", slide: 2 })).toStrictEqual({ type: "command", command: "present", slide: 2 });
+    expect(parseDeckPageMessage({ type: "command", command: "present", slide: -1 })).toStrictEqual({ type: "command", command: "present" });
+    expect(parseDeckPageMessage({ type: "command", command: "present", slide: "2" })).toStrictEqual({ type: "command", command: "present" });
+    expect(parseDeckPageMessage({ type: "command", command: "exportPdf", slide: 2 })).toStrictEqual({ type: "command", command: "exportPdf" });
+  });
+
   it("8.1f drops unknown keys", () => {
     expect(parseDeckPageMessage({ type: "ready", extra: 1 })).toStrictEqual({ type: "ready" });
     expect(parseDeckPageMessage({ type: "save", path: "/x" })).toStrictEqual({ type: "save" });

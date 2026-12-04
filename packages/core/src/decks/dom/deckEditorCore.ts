@@ -108,6 +108,7 @@ export function renderChrome(ed: Editor): void {
   const readOnly = isReadOnly(ed);
   const blocks = readOnly ? [] : slideBlocks(ed).flatMap((block) => (block.rect ? [{ id: block.id, rect: block.rect }] : []));
   ed.overlay.render(blocks, ed.selection.blocks, ed.leaf.block(), ed.scale);
+  ed.overlay.markOverflow(overflowingBlocks(ed, blocks.map((block) => block.id)));
   ed.root.classList.toggle("is-read-only", readOnly);
   ed.root.classList.toggle("is-editing", ed.leaf.block() !== null);
   ed.badges?.refresh(readOnly ? undefined : ed.model, ed.selection.slide);
@@ -116,6 +117,25 @@ export function renderChrome(ed: Editor): void {
     html: ed.html, theme: ed.theme, model: ed.model, slide: ed.selection.slide, blocks: ed.selection.blocks, readOnly, scale: ed.scale, fit: ed.zoom === "fit", notice: ed.notice,
     canUndo: !readOnly && (host ? !!ed.options.onUndo : ed.history!.canUndo()), canRedo: !readOnly && (host ? !!ed.options.onRedo : ed.history!.canRedo()),
     errors: ed.errors.map((d) => `${d.code} line ${d.line}: ${d.message}`),
+  });
+}
+
+/** The blocks among `ids` whose content is taller or wider than their box in the frame (one px of rounding allowed). */
+function overflowingBlocks(ed: Editor, ids: readonly string[]): string[] {
+  const doc = ed.frame.frame.contentDocument;
+  if (!doc || ed.frameSlide !== ed.selection.slide) return [];
+  return ids.filter((id) => {
+    const element = doc.querySelector(`[data-slide] > [data-block="${id}"]`);
+    return !!element && (element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1);
+  });
+}
+
+/** Marks the overflowing blocks again once the frame shows what it is loading, as its layout is only known then. */
+export function remarkOverflowWhenReady(ed: Editor): void {
+  const ready = ed.frame.ready;
+  void ready.then(() => {
+    if (ed.destroyed || ready !== ed.frame.ready || isReadOnly(ed)) return;
+    ed.overlay.markOverflow(overflowingBlocks(ed, slideBlocks(ed).flatMap((block) => (block.rect ? [block.id] : []))));
   });
 }
 
@@ -132,12 +152,12 @@ function layoutStage(ed: Editor): void {
 }
 
 /** Makes (html, theme) the shown deck: re-parses, re-validates, re-renders the frame and keeps slide and selection where they still exist. */
-export function show(ed: Editor, html: string, theme: string): void {
+export function show(ed: Editor, html: string, theme: string, errors = deckErrors(html, theme)): void {
   ed.html = html;
   ed.theme = theme;
   ed.previewTheme = null;
   ed.model = parseDeck(html, { theme }).model;
-  ed.errors = validateDeck(html, { theme }).filter((d) => d.severity === "error");
+  ed.errors = errors;
   ed.notice = "";
   const slides = ed.model?.slides.length ?? 0;
   const slide = Math.max(0, Math.min(ed.selection.slide, slides - 1));
@@ -147,10 +167,16 @@ export function show(ed: Editor, html: string, theme: string): void {
   ed.source.sync(html);
   if (slide !== ed.frameSlide) void ed.frame.setSlide((ed.frameSlide = slide));
   renderChrome(ed);
+  remarkOverflowWhenReady(ed);
 }
+const deckErrors = (html: string, theme: string): DeckDiagnostic[] => validateDeck(html, { theme }).filter((d) => d.severity === "error");
+
 export const commitEdits = (ed: Editor, edits: DeckEdit[], label: string, select?: number): void => commitSteps(ed, edits.map((edit) => (html: string) => applyDeckEdit(html, edit)), label, select);
 
-/** One change from steps applied in order to the html (and an optional new theme): shown, pushed to history and handed to the host; a failing step shows its error. */
+/**
+ * One change from steps applied in order to the html (and an optional new theme): shown, pushed to history and handed to the host; a failing step shows its error.
+ * A result with validation errors is refused with the first one as the notice, so no edit of the editor itself turns the deck read-only (unbalanced TeX, DECK019).
+ */
 export function commitSteps(ed: Editor, steps: Array<(html: string) => DeckEditResult>, label: string, select?: number, theme = ed.theme): void {
   if (isReadOnly(ed) || (steps.length === 0 && theme === ed.theme)) return;
   let html = ed.html;
@@ -160,14 +186,16 @@ export function commitSteps(ed: Editor, steps: Array<(html: string) => DeckEditR
     html = result.html;
   }
   if (html === ed.html && theme === ed.theme) return;
+  const errors = deckErrors(html, theme);
+  if (errors.length > 0) return void ((ed.notice = `Not applied: ${errors[0]!.message}`), renderChrome(ed));
   if (select !== undefined) ed.selection = { slide: select, blocks: [] };
-  record(ed, html, theme, label);
+  record(ed, html, theme, label, errors);
 }
 
 /** Shows (html, theme), pushes it to history and hands it to the host as one change; a source edit comes here even when the deck is read-only. */
-export function record(ed: Editor, html: string, theme: string, label: string): void {
+export function record(ed: Editor, html: string, theme: string, label: string, errors?: DeckDiagnostic[]): void {
   ed.history?.push({ html, theme });
-  show(ed, html, theme);
+  show(ed, html, theme, errors);
   ed.options.onChange({ html, theme, label });
 }
 
@@ -182,6 +210,7 @@ export function previewThemeCss(ed: Editor, css: string | null): void {
   if (ed.destroyed || css === (ed.previewTheme ?? null)) return;
   ed.previewTheme = css;
   void ed.frame.update(ed.html, css ?? ed.theme);
+  remarkOverflowWhenReady(ed);
 }
 
 export function step(ed: Editor, direction: "undo" | "redo"): void {
@@ -208,6 +237,7 @@ export function selectSlide(ed: Editor, index: number): void {
   ed.selection = { slide, blocks: [] };
   void ed.frame.setSlide((ed.frameSlide = slide));
   renderChrome(ed);
+  remarkOverflowWhenReady(ed);
 }
 
 /** A point on the slide, in slide px: the frame shows the slide at its own size, so it is also a point in the frame document. */

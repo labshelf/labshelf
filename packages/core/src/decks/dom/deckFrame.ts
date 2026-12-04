@@ -154,12 +154,56 @@ function nextLoad(frame: HTMLIFrameElement, pending: PendingLoad): Promise<void>
   });
 }
 
-/** The resolved url of each asset path, in order; an asset that does not resolve keeps its relative reference. */
-async function resolveAssets(paths: Iterable<string>, resolveAsset: (path: string) => Promise<string>): Promise<Map<string, string>> {
+/** Hands the frame a blob: copy of each resolved asset URL, fetched once by the parent page and revoked on dispose. */
+interface FrameUrls { of(url: string): Promise<string>; dispose(): void }
+
+/**
+ * A srcdoc frame is a client of its own that a host's resource service worker does not answer (VS Code webviews serve
+ * vscode-resource URLs only to the webview document), so the parent fetches each asset and the frame loads a blob: URL.
+ * blob: and data: URLs pass through; a URL the parent cannot fetch is kept as it is.
+ */
+function createFrameUrls(): FrameUrls {
+  const copies = new Map<string, Promise<string>>();
+  const created: string[] = [];
+  let disposed = false;
+  const copy = async (url: string): Promise<string> => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return url;
+      const local = URL.createObjectURL(await response.blob());
+      if (disposed) URL.revokeObjectURL(local);
+      else created.push(local);
+      return local;
+    } catch {
+      return url;
+    }
+  };
+  return {
+    of(url) {
+      if (url.startsWith("blob:") || url.startsWith("data:")) return Promise.resolve(url);
+      let found = copies.get(url);
+      if (!found) {
+        found = copy(url);
+        copies.set(url, found);
+        // a failed copy is asked again on the next render, so an asset added later loads
+        void found.then((result) => { if (result === url && copies.get(url) === found) copies.delete(url); });
+      }
+      return found;
+    },
+    dispose() {
+      disposed = true;
+      for (const url of created.splice(0)) URL.revokeObjectURL(url);
+      copies.clear();
+    },
+  };
+}
+
+/** The frame url of each asset path, in order; an asset that does not resolve keeps its relative reference. */
+async function resolveAssets(paths: Iterable<string>, resolveAsset: (path: string) => Promise<string>, urls: FrameUrls): Promise<Map<string, string>> {
   const assets = new Map<string, string>();
   for (const path of paths) {
     try {
-      assets.set(path, await resolveAsset(path));
+      assets.set(path, await urls.of(await resolveAsset(path)));
     } catch {
       // an asset that does not resolve keeps its relative reference
     }
@@ -198,12 +242,13 @@ export function mountDeckFrame(host: HTMLElement, options: DeckFrameOptions): De
   let generation = 0;
   let destroyed = false;
   const pending: PendingLoad = { cancel: null };
+  const urls = createFrameUrls();
   host.append(frame);
 
   const render = async (): Promise<void> => {
     const current = ++generation;
     pending.cancel?.();
-    const assets = await resolveAssets(slideAssetPaths(html, model, slide, theme), options.resolveAsset);
+    const assets = await resolveAssets(slideAssetPaths(html, model, slide, theme), options.resolveAsset, urls);
     if (destroyed || current !== generation) return;
     frame.title = `Slide ${slide + 1}`;
     const loaded = nextLoad(frame, pending);
@@ -232,6 +277,7 @@ export function mountDeckFrame(host: HTMLElement, options: DeckFrameOptions): De
     destroy: () => {
       destroyed = true;
       pending.cancel?.();
+      urls.dispose();
       frame.remove();
     },
   };

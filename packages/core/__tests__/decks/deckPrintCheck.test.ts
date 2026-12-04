@@ -404,3 +404,12 @@ describe("print check core", () => {
     expect(issues).toEqual([]);
   });
 });
+
+describe("broken images (qa_poster3 R9)", () => {
+  it("an image that did not load is a brokenImage issue first, named by its path, even with an empty box", () => {
+    const page = { width: 841, height: 1189 };
+    const issues = checkPosterPrint({ page, texts: [], images: [], broken: [{ block: "fig", index: 0, src: "assets/theta lowres.png", box: { left: 10, top: 10, width: 0, height: 0 } }] });
+    expect(issues[0]).toEqual({ kind: "brokenImage", block: "fig", index: 0, src: "assets/theta lowres.png", box: { left: 10, top: 10, width: 0, height: 0 } });
+    expect(describePrintIssue(issues[0]!)).toBe("Image did not load: assets/theta lowres.png");
+  });
+});

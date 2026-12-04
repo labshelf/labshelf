@@ -25,9 +25,15 @@ export function isDeckName(name: string): boolean {
 
 const MAX_FOLDER_NAME = 40;
 
-/** A deck folder name for a title: ASCII letters and digits in lower case joined by single hyphens, at most 40 characters, "deck" when nothing is left. */
+/** Latin letters that NFKD does not decompose into an ASCII base letter, with their usual transliteration. */
+const TRANSLITERATIONS: Readonly<Record<string, string>> = {
+  ł: "l", ø: "o", đ: "d", ð: "d", ħ: "h", ı: "i", ŀ: "l", ŧ: "t", ß: "ss", æ: "ae", œ: "oe", þ: "th",
+};
+
+/** A deck folder name for a title: ASCII letters and digits in lower case joined by single hyphens (accents dropped, letters such as ł, ø or ß transliterated), at most 40 characters, "deck" when nothing is left. */
 export function deckFolderName(title: string): string {
   const slug = title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[łøđðħıŀŧßæœþ]/g, (letter) => TRANSLITERATIONS[letter]!)
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
     .slice(0, MAX_FOLDER_NAME).replace(/-+$/, "");
   return slug || "deck";
@@ -86,8 +92,78 @@ function titleStyle(size: DeckSize): string {
   return `left: ${px(rect.left)}; top: ${px(rect.top)}; width: ${px(rect.width)}; height: ${px(rect.height)};`;
 }
 
+/** The rules a new talk gets beyond body and h1: a readable type scale for a 1920 px canvas, headings in the Primary colour (the text colour without a Style), centred display math. */
+const TALK_THEME_RULES = [
+  "[data-slide] {",
+  "  background: var(--deck-bg);",
+  "  font-size: 36px;",
+  "  line-height: 1.3;",
+  "}",
+  "",
+  "h1, h2 {",
+  "  font-family: var(--deck-heading-font, var(--deck-font));",
+  "  line-height: 1.15;",
+  "}",
+  "",
+  "h2 {",
+  "  margin: 0;",
+  "  font-size: 56px;",
+  "  color: var(--deck-primary, var(--deck-fg));",
+  "}",
+  "",
+  "p, ul, ol {",
+  "  margin: 0 0 0.5em;",
+  "}",
+  "",
+  '[data-math="display"] {',
+  "  display: block;",
+  "  text-align: center;",
+  "}",
+  "",
+];
+
+/** The rules a new poster gets beyond body and h1: a header band in the Primary colour (the accent without a Style), section headings in Primary over an accent rule, body-sized math. */
+const POSTER_THEME_RULES = [
+  "[data-slide] {",
+  "  background: var(--deck-bg);",
+  "  font-size: var(--poster-font-body, 42px);",
+  "  line-height: 1.3;",
+  "}",
+  "",
+  '[data-poster="header"] {',
+  "  background: var(--deck-primary, var(--deck-accent));",
+  "  color: var(--deck-bg);",
+  "}",
+  "",
+  '[data-poster="header"] h1 {',
+  "  color: inherit;",
+  "}",
+  "",
+  "h1, h2 {",
+  "  font-family: var(--deck-heading-font, var(--deck-font));",
+  "  line-height: 1.15;",
+  "}",
+  "",
+  '[data-poster="section"] h2 {',
+  "  margin: 0;",
+  "  padding-bottom: 0.15em;",
+  "  border-bottom: 0.08em solid var(--deck-accent);",
+  "  color: var(--deck-primary, var(--deck-fg));",
+  "}",
+  "",
+  "p, ul, ol {",
+  "  margin: 0 0 0.5em;",
+  "}",
+  "",
+  '[data-math="display"] {',
+  "  display: block;",
+  "  text-align: center;",
+  "}",
+  "",
+];
+
 function themeOf(kind: DeckKind): string {
-  const heading = kind === "talk" ? "64px" : "120px";
+  const heading = kind === "talk" ? "96px" : "120px";
   return [
     ":root {",
     "  --deck-bg: #ffffff;",
@@ -109,11 +185,12 @@ function themeOf(kind: DeckKind): string {
     "  color: var(--deck-accent);",
     "}",
     "",
+    ...(kind === "talk" ? TALK_THEME_RULES : POSTER_THEME_RULES),
   ].join("\n");
 }
 
-/** The deck.html and theme.css of a new deck: one slide with a title block for a talk, a header band and three sections for a poster; the size defaults to 1920x1080px for a talk and 841x1189mm for a poster. */
-export function scaffoldDeck(kind: DeckKind, name: string, size: DeckSize = DEFAULT_SIZE[kind]): { html: string; theme: string } {
+/** The deck.html and theme.css of a new deck: one slide with a title block for a talk, a header band and three sections for a poster; the size defaults to 1920x1080px for a talk and 841x1189mm for a poster, the title (the <title> and h1, escaped) to the name. */
+export function scaffoldDeck(kind: DeckKind, name: string, size: DeckSize = DEFAULT_SIZE[kind], title: string = name): { html: string; theme: string } {
   if (!isDeckName(name)) throw new RangeError(`"${name}" is not a valid deck name`);
   if (!isDeckSizeAllowed(kind, size)) throw new RangeError(`${formatDeckSize(size)} is not an allowed size for a ${kind}`);
   const html = [
@@ -121,12 +198,12 @@ export function scaffoldDeck(kind: DeckKind, name: string, size: DeckSize = DEFA
     `<html lang="en" data-deck="${kind}" data-deck-version="1" data-deck-size="${formatDeckSize(size)}">`,
     "<head>",
     '<meta charset="utf-8">',
-    `<title>${name}</title>`,
+    `<title>${escapeAttribute(title)}</title>`,
     '<link rel="stylesheet" href="theme.css" data-deck-theme>',
     "</head>",
     "<body>",
     "<section data-slide>",
-    ...(kind === "talk" ? [`<div data-block="title" style="${titleStyle(size)}">`, `<h1>${name}</h1>`, "</div>"] : POSTER_BLOCKS(name)),
+    ...(kind === "talk" ? [`<div data-block="title" style="${titleStyle(size)}">`, `<h1>${escapeAttribute(title)}</h1>`, "</div>"] : POSTER_BLOCKS(title)),
     ...(kind === "talk" ? ["<aside data-notes></aside>"] : []),
     "</section>",
     "</body>",
@@ -146,7 +223,7 @@ export interface PosterScaffoldSection { id: string; title: string; text: string
 export interface PosterScaffold { sections: PosterScaffoldSection[]; columns: number[]; headerHeight: number; typeScale: number }
 
 /** The theme rule of a takeaway section's large sentence. */
-export const POSTER_TAKEAWAY_RULE = ".poster-takeaway { font-size: var(--poster-font-title, 96px); font-weight: 700; line-height: 1.15; }";
+export const POSTER_TAKEAWAY_RULE = "[data-poster] .poster-takeaway { font-size: var(--poster-font-title, 96px); font-weight: 700; line-height: 1.15; }";
 
 const scaffoldSectionLines = (section: PosterScaffoldSection): string[] => [
   `<div data-block="${section.id}" data-poster="section" data-column="${section.column}"${section.weight === undefined ? "" : ` data-weight="${section.weight}"`}>`,
@@ -154,8 +231,8 @@ const scaffoldSectionLines = (section: PosterScaffoldSection): string[] => [
   "</div>",
 ];
 
-/** The deck.html and theme.css of a new sectioned poster: the header band and the given sections, the Poster Settings written with the columns, header height and type scale, then reflowed; a takeaway adds POSTER_TAKEAWAY_RULE to the theme. */
-export function scaffoldPosterDeck(name: string, size: DeckSize, poster: PosterScaffold): { html: string; theme: string } {
+/** The deck.html and theme.css of a new sectioned poster: the header band (with the title, default the name) and the given sections, the Poster Settings written with the columns, header height and type scale, then reflowed; a takeaway adds POSTER_TAKEAWAY_RULE to the theme. */
+export function scaffoldPosterDeck(name: string, size: DeckSize, poster: PosterScaffold, title: string = name): { html: string; theme: string } {
   if (!isDeckName(name)) throw new RangeError(`"${name}" is not a valid deck name`);
   if (!isDeckSizeAllowed("poster", size)) throw new RangeError(`${formatDeckSize(size)} is not an allowed size for a poster`);
   const html = [
@@ -163,12 +240,12 @@ export function scaffoldPosterDeck(name: string, size: DeckSize, poster: PosterS
     `<html lang="en" data-deck="poster" data-deck-version="1" data-deck-size="${formatDeckSize(size)}">`,
     "<head>",
     '<meta charset="utf-8">',
-    `<title>${name}</title>`,
+    `<title>${escapeAttribute(title)}</title>`,
     '<link rel="stylesheet" href="theme.css" data-deck-theme>',
     "</head>",
     "<body>",
     "<section data-slide>",
-    ...posterHeader(name),
+    ...posterHeader(title),
     ...poster.sections.flatMap(scaffoldSectionLines),
     "</section>",
     "</body>",
@@ -183,12 +260,12 @@ export function scaffoldPosterDeck(name: string, size: DeckSize, poster: PosterS
   return { html: result.html, theme: result.theme };
 }
 
-/** A new poster's header band: the name and an authors line. */
-const posterHeader = (name: string): string[] => ['<div data-block="header" data-poster="header">', `<h1>${name}</h1>`, "<p>Author names</p>", "</div>"];
+/** A new poster's header band: the title (escaped here) and an authors line. */
+const posterHeader = (title: string): string[] => ['<div data-block="header" data-poster="header">', `<h1>${escapeAttribute(title)}</h1>`, "<p>Author names</p>", "</div>"];
 
-/** A new poster's header band (the name and an authors line) and its Introduction, Methods and Results sections in columns 0, 1 and 2; the reflow writes their geometry. */
-const POSTER_BLOCKS = (name: string): string[] => [
-  ...posterHeader(name),
+/** A new poster's header band (the title and an authors line) and its Introduction, Methods and Results sections in columns 0, 1 and 2; the reflow writes their geometry. */
+const POSTER_BLOCKS = (title: string): string[] => [
+  ...posterHeader(title),
   ...["Introduction", "Methods", "Results"].flatMap((title, column) => [
     `<div data-block="${title.toLowerCase()}" data-poster="section" data-column="${column}">`,
     `<h2>${title}</h2>`,

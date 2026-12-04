@@ -56,6 +56,12 @@ describe("showPrintCheck", () => {
     expect(canvasBox.querySelectorAll(".ls-poster-print-marker")).toHaveLength(0);
   });
 
+  it("with small text flagged and no other issue the heading counts the small text instead of saying 'no issues' (qa_poster3 R10)", () => {
+    const { aside, canvasBox } = asideAndCanvas();
+    showPrintCheck(aside, canvasBox, [], 4, () => undefined, 3);
+    expect(aside.querySelector(".ls-poster-print-heading")!.textContent).toBe("Print check: 3 texts too small");
+  });
+
   it("10c.2a a second call replaces the section instead of adding another", () => {
     const { aside, canvasBox } = asideAndCanvas();
     showPrintCheck(aside, canvasBox, [LOW_DPI, MARGIN, UNDERFILL], 4, () => undefined);
@@ -193,6 +199,18 @@ describe("framePrintInput", () => {
     sized("ok", [555, 666]);
     const { images } = framePrintInput(deckFrame, A0);
     expect(images.map((i) => [i.pixelWidth, i.pixelHeight])).toEqual([[111, 222], [333, 444], [555, 666]]);
+  });
+
+  it("an image that finished loading without pixels is listed as broken with its source path and block (qa_poster3 R9)", () => {
+    const { deckFrame, doc } = fakeFrame('<div data-block="fig"><img id="gone" src="assets/theta%20lowres.png"></div><img id="svg" src="logo.svg">');
+    for (const id of ["gone", "svg"]) {
+      const img = doc.querySelector<HTMLImageElement>(`#${id}`)!;
+      Object.defineProperty(img, "complete", { configurable: true, value: true });
+      sizeImage(img, [0, 0], [96, 96, 0, 0]);
+    }
+    const input = framePrintInput(deckFrame, A0);
+    expect(input.images).toEqual([]);
+    expect(input.broken?.map(({ block, src }) => ({ block, src }))).toEqual([{ block: "fig", src: "assets/theta lowres.png" }]);
   });
 
   it("10c.2a an image is attributed to the frame block that contains it, '' outside any block, with its index among the kept images", () => {

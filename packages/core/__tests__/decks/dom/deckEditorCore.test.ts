@@ -4,6 +4,7 @@
 // Written as if the file sat at packages/core/__tests__/decks/dom/deckEditorCore.test.ts; relative imports are resolved from there.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { applyDeckEdit } from "../../../src/decks/deckEdit";
 import { parseDeck } from "../../../src/decks/deckParse";
 import { deckSlideLayoutHtml, type DeckSlideLayout } from "../../../src/decks/deckSlideLayouts";
 import { DEFAULT_DECK_STYLE, DECK_STYLE_TOKENS, validateDeckStyle, type DeckStyle } from "../../../src/decks/deckStyleTokens";
@@ -326,5 +327,52 @@ describe("9.3c controller previewThemeCss", () => {
     expect(themeOnFrame()).toContain("#00ff00");
     expect(themeOnFrame()).not.toContain("#ff00ff");
     expect(lastChange(onChange).theme).toBe(next);
+  });
+});
+
+// --- An edit never makes the deck read-only (QA 0.0.4 G34 T3, T4) ----------------------------------------------------------------------
+
+describe("an edit that would give the deck errors is refused", () => {
+  const EQ = '<div data-block="eq" style="left: 240px; top: 700px; width: 800px; height: 160px;"><div data-math="display">E = mc^2</div></div>';
+  const WITH_EQ = DECK.replace('<p>Beta</p></div>\n', `<p>Beta</p></div>\n${EQ}\n`);
+  const BAD = "\\frac{a}{ \\foo + \\alpha";
+  const setEq = (text: string) => (html: string) => applyDeckEdit(html, { kind: "setText", block: "eq", leaf: 0, text });
+  const status = (): string => host.querySelector(".dw-status")!.textContent ?? "";
+  const texField = (): HTMLTextAreaElement | null => host.querySelector<HTMLTextAreaElement>(".dsh-props textarea");
+
+  it("T3 unbalanced TeX writes nothing, keeps the deck editable and says why in the status", async () => {
+    const onChange = await openWs(WITH_EQ);
+    workspace!.edit([setEq(BAD)], "Edit equation");
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(root().classList.contains("is-read-only")).toBe(false);
+    expect(status()).toContain("unbalanced braces");
+    expect(status()).not.toContain("opens read-only");
+    workspace!.edit([moveA(264)], "Move block");
+    await settle();
+    expect(lastChange(onChange).label).toBe("Move block");
+  });
+
+  it("T4 the equation's TeX is a multiline field that shows unbalanced braces as you type and commits only valid TeX", async () => {
+    const onChange = await openWs(WITH_EQ);
+    workspace!.selectBlocks(["eq"]);
+    await settle();
+    const area = texField()!;
+    expect(area).not.toBeNull();
+    expect(area.value).toBe("E = mc^2");
+    area.value = BAD;
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(host.querySelector(".dsh-props [role='alert']")?.textContent).toContain("braces");
+    area.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+    const MATRIX = "\\begin{pmatrix} a \\\\\n b \\end{pmatrix}";
+    area.value = MATRIX;
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(host.querySelector(".dsh-props [role='alert']")?.textContent ?? "").toBe("");
+    area.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(lastChange(onChange).label).toBe("Edit equation");
+    expect(parseDeck(lastChange(onChange).html).model!.slides[0]!.blocks.find((b) => b.id === "eq")!.leaves[0]!.text).toBe(MATRIX);
   });
 });

@@ -187,6 +187,31 @@ describe("openPresenterPanels and Present", () => {
     expect(audience.dispose).toHaveBeenCalled();
   });
 
+  it("qa_slides2 P1 Escape in either panel (an exit presenter message) closes both panels", async () => {
+    for (const from of ["presenter", "audience"] as const) {
+      const panels = (await openPresenterPanels(writeDeck(projectDir, "talk", `demo-${from}`), deps)) as unknown as { audience: MockPanel; presenter: MockPanel };
+      panels[from].webview._fireMessage({ type: "presenter", message: { type: "exit" } });
+      expect(panels.audience.dispose).toHaveBeenCalled();
+      expect(panels.presenter.dispose).toHaveBeenCalled();
+    }
+  });
+
+  it("qa_slides2 P3 opens the presenter as a tab of the active editor group, not beside the deck editor", async () => {
+    await openPresenterPanels(writeDeck(projectDir, "talk", "demo"), deps);
+    const columns = (vscode.window.createWebviewPanel as jest.Mock).mock.calls.map((call) => call[2]);
+    expect(columns).toEqual([vscode.ViewColumn.Active, vscode.ViewColumn.Active]);
+  });
+
+  it("qa_slides2 P5 the Present command starts both panels at the slide it is given", async () => {
+    registerDeckCommands({ subscriptions: [], extensionUri: deps.extensionUri, globalState: { get: jest.fn(), update: jest.fn(async () => {}), keys: () => [], setKeysForSync: jest.fn() } } as never, deps);
+    await commandHandler("labshelf.decks.present")(writeDeck(projectDir, "talk", "demo"), { slide: 2 });
+    for (const panel of createdPanels()) {
+      panel.webview._fireMessage({ type: "ready" });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(panel.webview.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: "init", slide: 2 }));
+    }
+  });
+
   it("8.2c the Present command opens both panels for a talk", async () => {
     registerDeckCommands({ subscriptions: [], extensionUri: deps.extensionUri, globalState: { get: jest.fn(), update: jest.fn(async () => {}), keys: () => [], setKeysForSync: jest.fn() } } as never, deps);
     await commandHandler("labshelf.decks.present")(writeDeck(projectDir, "talk", "demo"));

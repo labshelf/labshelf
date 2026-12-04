@@ -47,7 +47,7 @@ function layoutBlocks(layout: DeckSlideLayout, columns: number, rows: number, ca
 
 /**
  * The section of a new slide of `layout`: its text blocks placed by cell classes of the theme's layout grid (px rects of `canvas` on a grid too small),
- * their ids free in `model` (title-n, text-n).
+ * their ids free in `model` (title-n, a heading, and text-n), followed by empty speaker notes.
  */
 export function deckSlideLayoutHtml(model: DeckModel | undefined, layout: DeckSlideLayout, theme: string, canvas: { width: number; height: number }): string {
   const grid = deckGridFromTheme(theme, canvas);
@@ -60,7 +60,9 @@ export function deckSlideLayoutHtml(model: DeckModel | undefined, layout: DeckSl
   };
   const blocks = layoutBlocks(layout, grid.columns, grid.rows, canvas).map((block) => {
     const blockId = id(block.prefix);
-    return block.cell ? `<div data-block="${blockId}" class="${deckCellClasses(block.cell)}"><p>${escapeAttribute(block.text)}</p></div>` : textBlockHtml(blockId, block.rect, block.text);
+    // The title is a heading, so the theme's h2 size and colour apply to it.
+    const tag = block.prefix === "title" ? "h2" : "p";
+    return block.cell ? `<div data-block="${blockId}" class="${deckCellClasses(block.cell)}"><${tag}>${escapeAttribute(block.text)}</${tag}></div>` : textBlockHtml(blockId, block.rect, block.text, tag);
   });
-  return `<section data-slide>\n  ${blocks.join("\n  ")}\n</section>`;
+  return `<section data-slide>\n  ${[...blocks, "<aside data-notes></aside>"].join("\n  ")}\n</section>`;
 }

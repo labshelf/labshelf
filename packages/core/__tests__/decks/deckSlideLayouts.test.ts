@@ -16,8 +16,14 @@ const ONE_ROW_THEME = `${THEME}:root { --deck-grid-columns: 12; --deck-grid-rows
 const ONE_COLUMN_THEME = `${THEME}:root { --deck-grid-columns: 1; --deck-grid-rows: 6; }\n`;
 const FILES: ReadonlySet<string> = new Set(["theme.css"]);
 
-const block = (id: string, cls: string, text: string): string => `<div data-block="${id}" class="${cls}"><p>${text}</p></div>`;
-const section = (...blocks: string[]): string => `<section data-slide>\n  ${blocks.join("\n  ")}\n</section>`;
+/** A cell block as the layouts write it: a title block (id title-n) holds an h2 (QA G30 S6), any other a paragraph. */
+const block = (id: string, cls: string, text: string): string => {
+  const tag = id.startsWith("title-") ? "h2" : "p";
+  return `<div data-block="${id}" class="${cls}"><${tag}>${text}</${tag}></div>`;
+};
+/** A new slide: its blocks, then the empty speaker notes every talk slide has. */
+const section = (...blocks: string[]): string => `<section data-slide>\n  ${[...blocks, NOTES].join("\n  ")}\n</section>`;
+const NOTES = "<aside data-notes></aside>";
 
 function deckHtml(slides: string[]): string {
   return [
@@ -77,8 +83,8 @@ describe("9.3a deckSlideLayoutHtml on the default 12 x 6 grid", () => {
     ));
   });
 
-  it("9.3a writes the blank layout as an empty section with the indented empty line", () => {
-    expect(layoutHtml("blank")).toBe("<section data-slide>\n  \n</section>");
+  it("9.3a writes the blank layout as a section with only its empty notes", () => {
+    expect(layoutHtml("blank")).toBe(`<section data-slide>\n  ${NOTES}\n</section>`);
   });
 
   it("9.3a writes cell classes without a style attribute", () => {
@@ -134,8 +140,10 @@ describe("9.3a deckSlideLayoutHtml on a custom --deck-grid-* theme", () => {
 });
 
 describe("9.3a deckSlideLayoutHtml on a grid too small", () => {
-  const rect = (id: string, left: number, top: number, width: number, height: number, text: string): string =>
-    `<div data-block="${id}" style="left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;"><p>${text}</p></div>`;
+  const rect = (id: string, left: number, top: number, width: number, height: number, text: string): string => {
+    const tag = id.startsWith("title-") ? "h2" : "p";
+    return `<div data-block="${id}" style="left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;"><${tag}>${text}</${tag}></div>`;
+  };
 
   it("9.3a falls back to px rects for title-text on a one-row grid", () => {
     expect(layoutHtml("title-text", ONE_ROW_THEME)).toBe(section(
@@ -199,7 +207,7 @@ describe("9.3a deckSlideLayoutHtml block ids", () => {
   });
 
   it("9.3a adds no block to the blank layout whatever the model holds", () => {
-    expect(layoutHtml("blank", THEME, modelOf([EXISTING]))).toBe("<section data-slide>\n  \n</section>");
+    expect(layoutHtml("blank", THEME, modelOf([EXISTING]))).toBe(`<section data-slide>\n  ${NOTES}\n</section>`);
   });
 });
 

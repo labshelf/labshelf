@@ -1,7 +1,7 @@
 // Print check of the poster preview: the HTML frame measured into a PrintCheckInput (mm), and the Print check list in the aside with its
 // markers on the canvas (low-DPI images and items in the safe margin).
 import { renderElement } from "../../ui/dom/index.js";
-import { describePrintIssue, type PrintBox, type PrintCheckInput, type PrintImage, type PrintIssue, type PrintItem } from "../deckPrintCheck.js";
+import { describePrintIssue, type PrintBox, type PrintBrokenImage, type PrintCheckInput, type PrintImage, type PrintIssue, type PrintItem } from "../deckPrintCheck.js";
 import type { DeckFrame } from "./deckFrame.js";
 import type { CanvasRect } from "./openPosterPreview.js";
 
@@ -28,7 +28,14 @@ function blockOf(ids: ReadonlySet<string>, node: Element): string {
   return "";
 }
 
-/** The print check input of an HTML poster frame: its text leaves and raster images, boxes in mm from the page's top left. */
+/** The path an image was written with, decoded; a resolved URL gives its last path segment. */
+function imagePath(img: HTMLImageElement): string {
+  const raw = img.getAttribute("src") ?? "";
+  const path = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw.replace(/[?#].*$/, "").split("/").pop() ?? raw : raw;
+  try { return decodeURIComponent(path); } catch { return path; }
+}
+
+/** The print check input of an HTML poster frame: its text leaves, raster images and the images that did not load, boxes in mm from the page's top left. */
 export function framePrintInput(frame: DeckFrame, page: { width: number; height: number }): PrintCheckInput {
   const texts: PrintItem[] = [];
   for (const { block, index, element } of frame.leaves()) {
@@ -37,15 +44,21 @@ export function framePrintInput(frame: DeckFrame, page: { width: number; height:
     texts.push({ box: boxMm(rect), block, index });
   }
   const images: PrintImage[] = [];
+  const broken: PrintBrokenImage[] = [];
   const doc = frame.frame.contentDocument;
   if (doc) {
     const ids = new Set(frame.blocks().map(({ id }) => id));
     for (const img of Array.from(doc.querySelectorAll("img"))) {
-      if (!(img.naturalWidth > 0 && img.naturalHeight > 0) || isSvgSource(img.getAttribute("src") ?? img.src ?? "")) continue;
+      if (isSvgSource(img.getAttribute("src") ?? img.src ?? "")) continue;
+      // The frame's load waits for its images, so one complete without pixels failed to load.
+      if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) {
+        if (img.complete && img.getAttribute("src")) broken.push({ box: boxMm(img.getBoundingClientRect()), src: imagePath(img), block: blockOf(ids, img), index: broken.length });
+        continue;
+      }
       images.push({ box: boxMm(img.getBoundingClientRect()), pixelWidth: img.naturalWidth, pixelHeight: img.naturalHeight, block: blockOf(ids, img), index: images.length });
     }
   }
-  return { page: { width: page.width, height: page.height }, texts, images };
+  return { page: { width: page.width, height: page.height }, texts, images, ...(broken.length ? { broken } : {}) };
 }
 
 const px = (value: number): string => `${value}px`;
@@ -54,9 +67,15 @@ function canvasBoxOf(box: PrintBox, pxPerMm: number): CanvasRect {
   return { left: box.left * pxPerMm, top: box.top * pxPerMm, width: box.width * pxPerMm, height: box.height * pxPerMm };
 }
 
-/** Shows the Print check section in the aside and marks the low-DPI images and margin items on the canvas, replacing its previous output. */
-export function showPrintCheck(aside: HTMLElement, canvasBox: HTMLElement, issues: readonly PrintIssue[], pxPerMm: number, onFocus: (box: CanvasRect) => void): void {
-  const heading = renderElement("h2", { class: "ls-poster-print-heading", text: issues.length ? "Print check" : "Print check: no issues" });
+/** The heading of the Print check: "no issues" only when neither the print check nor the small-text list found anything. */
+function printHeading(issues: number, smallText: number): string {
+  if (issues) return "Print check";
+  return smallText ? `Print check: ${smallText} ${smallText === 1 ? "text" : "texts"} too small` : "Print check: no issues";
+}
+
+/** Shows the Print check section in the aside and marks the images that did not load, the low-DPI images and margin items on the canvas, replacing its previous output. */
+export function showPrintCheck(aside: HTMLElement, canvasBox: HTMLElement, issues: readonly PrintIssue[], pxPerMm: number, onFocus: (box: CanvasRect) => void, smallText = 0): void {
+  const heading = renderElement("h2", { class: "ls-poster-print-heading", text: printHeading(issues.length, smallText) });
   const list = renderElement("ul", { class: "ls-poster-print-list" });
   list.replaceChildren(...issues.map((issue) => {
     const entry = renderElement("button", { type: "button", class: "ls-poster-print-entry", "data-print-kind": issue.kind, text: describePrintIssue(issue) });
@@ -70,7 +89,7 @@ export function showPrintCheck(aside: HTMLElement, canvasBox: HTMLElement, issue
 
   canvasBox.querySelectorAll(".ls-poster-print-marker").forEach((marker) => marker.remove());
   for (const issue of issues) {
-    if (issue.kind === "underfill") continue;
+    if (issue.kind === "underfill" || !(issue.box.width > 0 && issue.box.height > 0)) continue;
     const rect = canvasBoxOf(issue.box, pxPerMm);
     const marker = renderElement("div", { class: "ls-poster-print-marker", "data-print-kind": issue.kind, title: describePrintIssue(issue) });
     marker.style.left = px(rect.left);

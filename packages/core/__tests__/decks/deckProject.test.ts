@@ -2,7 +2,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { checkDeckPath, deckRootOf, isDeckName, listDecks, scaffoldDeck } from "../../src/decks/deckProject.js";
+import { checkDeckPath, deckFolderName, deckRootOf, isDeckName, listDecks, scaffoldDeck } from "../../src/decks/deckProject.js";
 import { formatDeckSize, listDeckSizePresets, type DeckSize } from "../../src/decks/deckSizes.js";
 import { validateDeck } from "../../src/decks/deckValidate.js";
 import { nodeFileReads } from "../../src/writing/project/node/projectReads.js";
@@ -171,6 +171,13 @@ describe("listDecks", () => {
     expect((await listDecks(nodeFileReads, postersOnly)).map((d) => `${d.kind}:${d.name}`)).toEqual(["poster:p"]);
     const talksOnly = makeProject({ "talks/t/deck.html": "x" });
     expect((await listDecks(nodeFileReads, talksOnly)).map((d) => `${d.kind}:${d.name}`)).toEqual(["talk:t"]);
+  });
+});
+
+describe("deckFolderName", () => {
+  it("transliterates letters that do not decompose instead of dropping them", () => {
+    expect(deckFolderName("Ångström-scale résumé: Łódź pendulum study")).toBe("angstrom-scale-resume-lodz-pendulum-stud");
+    expect(deckFolderName("Straße Øre Æsir Œuvre Þing Đuro")).toBe("strasse-ore-aesir-oeuvre-thing-duro");
   });
 });
 

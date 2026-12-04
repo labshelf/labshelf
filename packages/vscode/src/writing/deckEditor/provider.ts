@@ -98,7 +98,7 @@ async function saveDeck(session: DeckPanel): Promise<void> {
 }
 
 /** Runs labshelf.decks.<command> on the deck; a command nobody registered only logs a warning. */
-async function runDeckCommand(deps: DeckEditorProviderDeps, document: vscode.TextDocument, command: Extract<DeckPageMessage, { type: "command" }>["command"]): Promise<void> {
+async function runDeckCommand(deps: DeckEditorProviderDeps, document: vscode.TextDocument, { command, slide }: Extract<DeckPageMessage, { type: "command" }>): Promise<void> {
   // Undo and redo are VS Code's own commands on the deck document.
   if (command === "undo" || command === "redo") return void (await vscode.commands.executeCommand(command));
   const id = `labshelf.decks.${command}`;
@@ -107,7 +107,7 @@ async function runDeckCommand(deps: DeckEditorProviderDeps, document: vscode.Tex
     void deps.logger.log("WARN", MODULE, `The deck command ${id} is not registered.`, { command });
     return;
   }
-  await vscode.commands.executeCommand(id, document.uri);
+  await vscode.commands.executeCommand(id, document.uri, ...(slide === undefined ? [] : [{ slide }]));
 }
 
 async function receive(deps: DeckEditorProviderDeps, session: DeckPanel, message: DeckPageMessage, becomeReady: () => void): Promise<void> {
@@ -130,7 +130,7 @@ async function receive(deps: DeckEditorProviderDeps, session: DeckPanel, message
       await answerKits(deps, session, message);
       return;
     case "command":
-      await runDeckCommand(deps, session.document, message.command);
+      await runDeckCommand(deps, session.document, message);
   }
 }
 

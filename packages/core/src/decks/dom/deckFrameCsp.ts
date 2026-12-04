@@ -14,11 +14,14 @@ export function assetOrigins(urls: Iterable<string>): string[] {
   return [...origins];
 }
 
-/** The D7 frame policy; the asset origin is left out when absent or empty, and resolved origins also open fonts and media. */
+/**
+ * The D7 frame policy; the asset origin is left out when absent or empty, and resolved origins also open fonts and media.
+ * blob: stays open for images, fonts and media, the URLs the frame gets its asset copies as.
+ */
 export function deckFrameCsp(assetOrigin?: string, resolvedOrigins: readonly string[] = []): string {
   const all = [...new Set([...(assetOrigin ? [assetOrigin] : []), ...resolvedOrigins])];
   const style = assetOrigin ? ` ${assetOrigin}` : "";
   const origins = all.map((origin) => ` ${origin}`).join("");
-  const media = resolvedOrigins.length > 0 ? `; media-src${origins} data: blob:` : "";
-  return `default-src 'none'; style-src 'unsafe-inline'${style}; img-src${origins} data: blob:; font-src${origins} data:${media}`;
+  const media = resolvedOrigins.length > 0 ? origins : "";
+  return `default-src 'none'; style-src 'unsafe-inline'${style}; img-src${origins} data: blob:; font-src${origins} data: blob:; media-src${media} data: blob:`;
 }

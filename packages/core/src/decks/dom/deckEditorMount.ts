@@ -9,7 +9,7 @@ import { mountDeckFrame } from "./deckFrame.js";
 import { createDeckOverlay, createLinkBadgeSync } from "./deckOverlay.js";
 import { createDeckSourceToggle } from "./deckSourceView.js";
 import {
-  beginEditing, cancelEditing, changeThemeCss, previewThemeCss, commitEditing, commitSteps, createLeaf, leafFormatting, onLinkRequest, record, renderChrome, setSelection, selectSlide, show, step,
+  beginEditing, cancelEditing, changeThemeCss, previewThemeCss, commitEditing, commitSteps, createLeaf, leafFormatting, onLinkRequest, record, remarkOverflowWhenReady, renderChrome, setSelection, selectSlide, show, step,
   type DeckEditorController, type DeckEditorOptions, type Editor,
 } from "./deckEditorCore.js";
 import { bindEditorEvents } from "./deckEditorInput.js";
@@ -33,6 +33,7 @@ export function openDeckEditor(host: HTMLElement, options: DeckEditorOptions): D
   if (options.linkSources) ed.badges = createLinkBadgeSync({ sources: options.linkSources, box: (block) => ed.overlay.box(block), onUpdate: (block, { hash, text }) => { if (hash) commitSteps(ed, [(html) => updateDeckLink(html, block, hash, text)], "Update linked block"); } });
   const resize = bindEditorEvents(ed);
   renderChrome(ed);
+  remarkOverflowWhenReady(ed);
   return editorController(ed, resize);
 }
 

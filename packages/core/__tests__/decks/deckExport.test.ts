@@ -4,6 +4,7 @@
 import { deckAssetMime, exportDeckHtml, type DeckExportOptions } from "../../src/decks/deckExport.js";
 import { deckBaseCss, deckPrintCss } from "../../src/decks/deckLayoutCss.js";
 import { scaffoldDeck } from "../../src/decks/deckProject.js";
+import { detectHtmlDeckKind } from "../../src/decks/deckFiles.js";
 import { validateDeck } from "../../src/decks/deckValidate.js";
 import { HEAD, SAMPLE_POSTER, SAMPLE_TALK, TALK_ROOT, block, doc, slide, talk } from "./deckSamples.js";
 
@@ -61,7 +62,7 @@ const count = (text: string, needle: string): number => text.split(needle).lengt
 
 /** Undoes the spec's splices: drops the runtime script, puts the theme link back for the two styles, and the paths back for the data URIs. */
 function unsplice(out: string, paths: string[]): string {
-  let text = out.replace(RUNTIME, "").replace(BASE_THEME, THEME_LINK);
+  let text = out.replace(RUNTIME, "").replace(BASE_THEME, THEME_LINK).replace("<html lang=\"en\" data-deck-export=", "<html lang=\"en\" data-deck=");
   for (const path of paths) text = text.split(uri(path)).join(path);
   return text;
 }
@@ -224,6 +225,19 @@ describe("exportDeckHtml: runtime and errors", () => {
     expect(script).toContain("print");
     expect(script).toContain("hash");
     expect(script).not.toMatch(/https?:|\/\//i);
+  });
+
+  it("QA G32 the export is not a deck: its html element says data-deck-export, so deck detection skips it", async () => {
+    const out = await exportDeckHtml(ASSET_DECK, options());
+    expect(detectHtmlDeckKind(ASSET_DECK)).toBe("talk");
+    expect(detectHtmlDeckKind(out)).toBeNull();
+    expect(out).toContain('<html lang="en" data-deck-export="talk"');
+  });
+
+  it("QA G30 S1 the screen runtime paints each slide with the theme background over the black page", async () => {
+    const out = await exportDeckHtml(ASSET_DECK, options());
+    const script = [...out.matchAll(RUNTIME)][0]![1]!;
+    expect(script).toContain(":where([data-slide]){background:var(--deck-bg,#fff)}");
   });
 
   it("3.3d a deck with errors rejects naming its error codes", async () => {

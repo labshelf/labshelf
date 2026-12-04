@@ -115,13 +115,6 @@
   background: var(--ls-bg);
 }
 
-.dw-notes-input {
-  width: calc(100% - 2 * var(--ls-space-4));
-  height: 72px;
-  margin: 0 var(--ls-space-4) var(--ls-space-4);
-  resize: vertical;
-}
-
 /* Properties */
 
 .dw-props-title {
@@ -187,6 +180,51 @@
   background: var(--ls-input-bg);
   color: var(--ls-input-fg);
   font: inherit;
+}
+
+/* After the shared field rule, so the notes keep about four lines and the equation's TeX its rows. */
+.dw-notes-input {
+  width: calc(100% - 2 * var(--ls-space-4));
+  height: 96px;
+  min-height: 52px;
+  margin: 0 var(--ls-space-4) var(--ls-space-4);
+  padding: var(--ls-space-2) var(--ls-space-3);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+textarea.dsh-tex {
+  height: auto;
+  min-height: 72px;
+  padding: var(--ls-space-2) var(--ls-space-3);
+  font-family: var(--ls-mono);
+  white-space: pre;
+  resize: vertical;
+}
+
+.dsh-tex-error {
+  margin: var(--ls-space-2) 0 0;
+  color: var(--ls-error);
+  font-size: var(--ls-text-xs);
+}
+
+.dsh-tex-error:empty {
+  display: none;
+}
+
+.dsh-tex-preview {
+  max-height: 160px;
+  margin-top: var(--ls-space-2);
+  overflow: auto;
+}
+
+.dsh-tex-preview:empty {
+  display: none;
+}
+
+.dsh-tex-preview svg {
+  max-width: 100%;
+  height: auto;
 }
 
 .dw-input-row,

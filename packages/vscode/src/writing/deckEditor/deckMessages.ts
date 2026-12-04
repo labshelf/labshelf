@@ -14,7 +14,7 @@ export interface CalibrationStore { load(): Promise<WireCalibration | undefined>
 /** A request of the Style panel's Kits section; the host answers with a kitsResult of the same id. */
 export type DeckKitsMessage = { type: "kits"; id: number; request: "list" } | { type: "kits"; id: number; request: "save"; kit: Record<string, unknown>; logo?: WireKitImage } | { type: "kits"; id: number; request: "pickImage" }
 
-export type DeckPageMessage = DeckKitsMessage | { type: "ready" } | { type: "pickImage"; id: number } | { type: "edit"; deck: string; theme?: string; baseVersion: number } | { type: "save" } | { type: "command"; command: "present" | "posterPreview" | "exportPdf" | "exportHtml" | "shareLink" | "insertQr" | "undo" | "redo" }
+export type DeckPageMessage = DeckKitsMessage | { type: "ready" } | { type: "pickImage"; id: number } | { type: "edit"; deck: string; theme?: string; baseVersion: number } | { type: "save" } | { type: "command"; command: "present" | "posterPreview" | "exportPdf" | "exportHtml" | "shareLink" | "insertQr" | "undo" | "redo"; slide?: number }
 
 /** A message of a Present or Poster Preview page: the same ready handshake, a presenter message to relay and a calibration request answered by id. */
 export type PanelPageMessage = { type: "ready" } | { type: "presenter"; message: unknown } | { type: "calibration"; action: "load"; id: number } | { type: "calibration"; action: "save"; id: number; calibration: WireCalibration }
@@ -32,7 +32,7 @@ export type NewDeckHostMessage = { type: "init"; init: DeckTemplateGalleryInit }
  */
 interface WirePdf { url: string; assets: { pdfjsUrl: string; workerUrl: string; cMapUrl?: string; stdFontUrl?: string; wasmUrl?: string; iccUrl?: string }; notes: string[]; slideOfPage?: number[] }
 
-export type DeckHostMessage = { type: "init"; deck: string; theme: string; version: number; assetBase: string; kind: "talk" | "poster" | null; title?: string; mode?: DeckMode; pdf?: WirePdf } | { type: "presenter"; message: unknown } | { type: "calibration"; id: number; calibration?: WireCalibration } | { type: "update"; deck: string; theme: string; version: number } | { type: "dirty"; dirty: boolean } | { type: "pickedImage"; id: number; path?: string } | { type: "kitsResult"; id: number; ok: true; value: unknown } | { type: "kitsResult"; id: number; ok: false; error: string } | { type: "error"; message: string }
+export type DeckHostMessage = { type: "init"; deck: string; theme: string; version: number; assetBase: string; kind: "talk" | "poster" | null; title?: string; mode?: DeckMode; slide?: number; pdf?: WirePdf } | { type: "presenter"; message: unknown } | { type: "calibration"; id: number; calibration?: WireCalibration } | { type: "update"; deck: string; theme: string; version: number } | { type: "dirty"; dirty: boolean } | { type: "pickedImage"; id: number; path?: string } | { type: "kitsResult"; id: number; ok: true; value: unknown } | { type: "kitsResult"; id: number; ok: false; error: string } | { type: "error"; message: string }
 
 type DeckCommand = Extract<DeckPageMessage, { type: "command" }>["command"];
 
@@ -72,7 +72,11 @@ export function parseDeckPageMessage(value: unknown): DeckPageMessage | null {
     case "save": return { type: "save" };
     case "pickImage": return isId(raw.id) ? { type: "pickImage", id: raw.id } : null;
     case "kits": return parseKitsMessage(raw);
-    case "command": return isDeckCommand(raw.command) ? { type: "command", command: raw.command } : null;
+    case "command": {
+      if (!isDeckCommand(raw.command)) return null;
+      // Present carries the editor's selected slide, where the talk starts.
+      return raw.command === "present" && isId(raw.slide) ? { type: "command", command: raw.command, slide: raw.slide } : { type: "command", command: raw.command };
+    }
     case "edit": {
       const { deck, theme, baseVersion } = raw;
       if (typeof deck !== "string" || (theme !== undefined && typeof theme !== "string")) return null;
