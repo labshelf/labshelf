@@ -92,7 +92,7 @@ describe("Settings view", () => {
     expect(mixed.querySelector(".st-preview-badge")?.textContent).toBe("Preview");
     (root.querySelector('[data-setting="advanced.resetAll"] button') as HTMLButtonElement).click();
     expect(root.querySelector('[data-setting="advanced.resetAll"]')?.textContent).toContain("nothing was done");
-    expect(root.querySelector('[data-setting="tools.managed"]')?.textContent).toContain("sample data");
+    expect(root.querySelector('[data-setting="tools.managed"]')).toBeNull();
     expect(root.querySelector('[data-setting="tools.helperManager"]')).toBeNull();
     expect(port.calls).toEqual([]);
   });

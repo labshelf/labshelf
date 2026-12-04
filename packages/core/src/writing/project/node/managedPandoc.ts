@@ -1,7 +1,8 @@
-// Keeps the managed pandoc under the shared tools folder: its pin (one release, its archive, SHA-256, executable and download size per platform), its install, and finding pandoc, the managed one first, then PATH.
+// Keeps the managed pandoc under the shared tools folder: its pin (one release, its archive, SHA-256, executable and download size per platform), its install, and finding pandoc under the user's choice of copy.
 import {
-  createPinnedToolProvider, findExecutable, findPinEntry, resolveSharedToolsDir, type PinnedToolEntry, type PinnedToolProvider,
+  createPinnedToolProvider, findExecutable, findPinEntry, readToolPreference, resolveSharedToolsDir, type PinnedToolEntry, type PinnedToolProvider,
 } from "../../../latex/node/index.js";
+import { pickToolSource } from "../../../tools/toolsModel.js";
 import type { FetchLike, ILogger } from "../../../ports/index.js";
 
 export interface PandocPinEntry extends PinnedToolEntry {
@@ -48,7 +49,7 @@ export function pandocPin(): PandocPin {
 export interface PandocOffer { version: string; bytes: number }
 
 export interface PandocProvider extends PinnedToolProvider {
-  /** The pandoc to run: the managed one when installed, then one on PATH; undefined when neither exists. */
+  /** The pandoc to run under the user's choice (Automatic: one on PATH, then the managed one); undefined when none fits. */
   resolve(): Promise<string | undefined>;
   /** Undefined where the pin has no build, so there is nothing to install. */
   offer(): PandocOffer | undefined;
@@ -67,7 +68,11 @@ export function createManagedPandocProvider(options: ManagedPandocOptions): Pand
   return {
     ...tool,
     async resolve() {
-      return (await tool.status()).executable ?? await findExecutable("pandoc", options.env);
+      const preference = await readToolPreference(options.toolsDir, "pandoc");
+      const managed = preference === "system" ? undefined : (await tool.status()).executable;
+      const system = preference === "labshelf" ? undefined : await findExecutable("pandoc", options.env);
+      const source = pickToolSource(preference, system !== undefined, managed !== undefined);
+      return source === "system" ? system : source === "labshelf" ? managed : undefined;
     },
     offer() {
       return found ? { version: pin.version, bytes: found.bytes } : undefined;

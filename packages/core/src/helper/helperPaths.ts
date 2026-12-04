@@ -5,8 +5,9 @@ import type { CellLanguage, CellRequest, CellResult } from "../qmd/compute/index
 import type { MathRequest, MathResult, VariablesResult } from "../qmd/compute/index.js";
 import type { DeckPageMap, LocatedProblem, TexInstallKind } from "../latex/index.js";
 import type { LatexEngine } from "../writing/project/index.js";
+import type { HostToTools, ToolsToHost } from "../tools/toolsModel.js";
 import {
-  LINKED_OUTPUTS_CAPABILITY, MAX_PATH_LENGTH, MAX_SOCKET_MESSAGE_BYTES, OCR_CAPABILITY, PRINT_PDF_CAPABILITY,
+  LINKED_OUTPUTS_CAPABILITY, MAX_PATH_LENGTH, MAX_SOCKET_MESSAGE_BYTES, OCR_CAPABILITY, PRINT_PDF_CAPABILITY, TOOLS_CAPABILITY,
   type BuildKind, type HelperBuildState, type HelperHost, type HelperProgress, type TemplatePublishEvent, type TemplatePublishRequest,
   type PythonState, type TexToolchain, type TextChange,
 } from "./helperMessages.js";
@@ -192,6 +193,19 @@ export type HelperPrintResult = { ok: true; pdf: Uint8Array } | { ok: false; rea
 /** True only for a ready helper whose ready announced the printPdf capability. */
 export function helperCanPrintPdf(state: HelperState | undefined): boolean {
   return state?.state === "ready" && (state.capabilities?.includes(PRINT_PDF_CAPABILITY) ?? false);
+}
+
+/** True only for a ready helper whose ready announced the tools capability, so the Settings page can run its Tools and Caches cards through it. */
+export function helperCanManageTools(state: HelperState | undefined): boolean {
+  return state?.state === "ready" && (state.capabilities?.includes(TOOLS_CAPABILITY) ?? false);
+}
+
+/** The Tools settings tunnel of a page's helper client: tools.* messages out in `toolsRequest`, those of the host back from `toolsReply`. */
+export interface IHelperTools {
+  /** Sends one tools.* message; rejects when the helper is not ready or does not announce the tools capability. */
+  postTools(message: ToolsToHost): Promise<void>;
+  /** Calls `listener` with each tools.* message the helper sends; returns what stops it. */
+  onTools(listener: (message: HostToTools) => void): () => void;
 }
 
 /** Why an ocr gave no LaTeX; `unsupported` and `cancelled` come from the client, the rest from the helper. */

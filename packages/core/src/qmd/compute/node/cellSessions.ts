@@ -14,7 +14,8 @@ export type { DriverLaunch } from "./cellSession.js";
 const MODULE_SESSIONS = "qmd/cellSessions";
 const DEFAULT_IDLE_MS = 10 * 60 * 1000;
 
-export interface CellSessionsOptions { launch(language: CellLanguage): Promise<DriverLaunch | undefined>; idleMs?: number; now?: () => number; logger?: ILogger }
+/** `unavailable`: the chosen copy of the language's tool is missing; the run fails with that text instead of starting another copy. */
+export interface CellSessionsOptions { launch(language: CellLanguage): Promise<DriverLaunch | { unavailable: string } | undefined>; idleMs?: number; now?: () => number; logger?: ILogger }
 
 type RunRequest = Parameters<ICellRunner["run"]>[0];
 type RunOptions = Parameters<ICellRunner["run"]>[1];
@@ -48,7 +49,7 @@ function hooksFor(registry: Registry, key: string): SessionHooks {
 }
 
 /** The live session of `key`, spawning it when there is none; a status when the language is missing or the run was cancelled meanwhile. */
-async function acquire(registry: Registry, key: string, language: CellLanguage, opts: RunOptions): Promise<{ session: Session; restarted: boolean } | CellStatus> {
+async function acquire(registry: Registry, key: string, language: CellLanguage, opts: RunOptions): Promise<{ session: Session; restarted: boolean } | CellStatus | { unavailable: string }> {
   const existing = registry.sessions.get(key);
   if (existing) {
     clearTimeout(existing.idleTimer);
@@ -56,6 +57,7 @@ async function acquire(registry: Registry, key: string, language: CellLanguage, 
   }
   const launch = await registry.options.launch(language);
   if (!launch) { return "missing"; }
+  if ("unavailable" in launch) { return launch; }
   if (opts.signal.aborted || registry.disposed) { return "cancelled"; }
   const session = startSession(launch, opts.cwd, hooksFor(registry, key));
   registry.sessions.set(key, session);
@@ -70,6 +72,7 @@ async function runCell(registry: Registry, { code, language, noteKey, params, pr
   if (opts.signal.aborted || registry.disposed) { return { status: "cancelled", language, durationMs: elapsed() }; }
   const acquired = await acquire(registry, key, language, opts);
   if (typeof acquired === "string") { return { status: acquired, language, durationMs: elapsed() }; }
+  if ("unavailable" in acquired) { return { status: "error", language, error: acquired.unavailable, durationMs: elapsed() }; }
   const { session, restarted } = acquired;
   const hooks = hooksFor(registry, key);
   const withParams = params !== undefined && Object.keys(params).length > 0;
@@ -146,7 +149,7 @@ function parseMathReply(outcome: Outcome, rewrites: TexRewrite[]): MathResult {
 interface MathPort {
   /** Runs `task` after every earlier run on the note's mathematica key, whether they succeeded or not. */
   enqueue(noteKey: string, task: () => Promise<MathResult>): Promise<MathResult>;
-  exec(noteKey: string, line: { math: { op: MathOp; tex: string } }, opts: { signal: AbortSignal | undefined; timeoutMs: number }): Promise<{ outcome: Outcome; restarted: boolean } | "missing" | "cancelled">;
+  exec(noteKey: string, line: { math: { op: MathOp; tex: string } }, opts: { signal: AbortSignal | undefined; timeoutMs: number }): Promise<{ outcome: Outcome; restarted: boolean } | { unavailable: string } | "missing" | "cancelled">;
   readonly disposed: boolean;
 }
 
@@ -157,6 +160,7 @@ function runMath(port: MathPort, request: MathRequest, signal?: AbortSignal): Pr
     if (signal?.aborted || port.disposed) { return failed(rewrites, CANCELLED_TEXT); }
     const sent = await port.exec(request.noteKey, mathRequestLine(request.op, tex), { signal, timeoutMs: MATH_TIMEOUT_MS });
     if (sent === "missing") { return failed(rewrites, MISSING_TEXT); }
+    if (sent !== "cancelled" && "unavailable" in sent) { return failed(rewrites, sent.unavailable); }
     if (sent === "cancelled") { return failed(rewrites, CANCELLED_TEXT); }
     const result = parseMathReply(sent.outcome, rewrites);
     return sent.restarted ? { ...result, restarted: true } : result;
@@ -174,6 +178,7 @@ function mathPort(registry: Registry): MathPort {
       // Aborting after the send is ignored, so the request itself runs on a signal that never fires.
       const acquired = await acquire(registry, key, MATHEMATICA, { cwd, signal: signal ?? new AbortController().signal, timeoutMs });
       if (typeof acquired === "string") { return acquired === "missing" ? "missing" : "cancelled"; }
+      if ("unavailable" in acquired) { return acquired; }
       const { session, restarted } = acquired;
       const hooks = hooksFor(registry, key);
       const outcome = await sendRequest(session, registry.nextId++, line, { signal: new AbortController().signal, timeoutMs }, hooks);

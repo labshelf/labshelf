@@ -42,7 +42,7 @@ PLATFORM: on macOS the install removes the quarantine attribute from `chrome/<ve
 
 ### Pandoc
 
-`pandoc/` holds `<version>/` (the unpacked archive of one pandoc GitHub release), `pandoc-pin.json` (`{ version, sha256 }`) and `.staging-pandoc-*/`. It counts as installed once `pandoc-pin.json` names the pinned version and the pinned executable exists inside `<version>/`. Exporting a project to Word, Markdown or HTML runs the managed pandoc, then one on PATH; when neither exists, VS Code offers the install with its download size and a link to pandoc.org, and downloads only when the user accepts.
+`pandoc/` holds `<version>/` (the unpacked archive of one pandoc GitHub release), `pandoc-pin.json` (`{ version, sha256 }`) and `.staging-pandoc-*/`. It counts as installed once `pandoc-pin.json` names the pinned version and the pinned executable exists inside `<version>/`. Exporting a project to Word, Markdown or HTML runs the pandoc the stored choice names (see [Preferences](#preferences); Automatic: one on PATH, then the managed one); when none fits, VS Code offers the install with its download size and a link to pandoc.org, and downloads only when the user accepts.
 
 The pin (`writing/project/node/managedPandoc.ts`) holds the version and, per OS and architecture (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `win32-x64`; `win32-arm64` uses the x86_64 build), the archive URL, its format (zip or tar.gz), its SHA-256, its size and the executable path inside it. The install follows the same steps as Chrome's, through the same pinned-tool installer (`latex/node/pinnedTool.ts`): the shared `.lock`, the download verified before unpacking, the executable checked, `<version>/` replaced and `pandoc-pin.json` written last.
 
@@ -50,18 +50,35 @@ PLATFORM: on macOS the install removes the quarantine attribute from `pandoc/<ve
 
 ## Lock
 
-Only LabShelf apps change `tex/`, `python/`, `pix2tex/` and `chrome/`, and only while they hold that folder's `.lock` (`chrome/` uses the `.lock` of the shared tools folder). An app creates it exclusively with the JSON `{ pid, operation, startedAt }` and removes it when the change ends, whether it succeeded or failed.
+Only LabShelf apps change `tex/`, `python/`, `pix2tex/`, `chrome/`, `pandoc/` and `r/`, and only while they hold that folder's `.lock` (`chrome/` and `pandoc/` use the `.lock` of the shared tools folder; `r/` holds its own, and on macOS and Linux its folder may be outside the tools root, see [R](#r)). An app creates it exclusively with the JSON `{ pid, operation, startedAt }` and removes it when the change ends, whether it succeeded or failed.
 
 - A lock is stale when its `pid` is not a running process, or when its content is not that JSON and the file is older than 15 minutes, the wait limit every app uses. An app takes over a stale lock and logs its content.
 - Otherwise it waits, up to that limit, then fails with an error naming its operation and the holder.
 - After taking the lock an app looks at the folder again, so what another app installed during the wait is not installed twice.
 
-TeX, Python, pix2tex and Chrome installs, package installs and the rollover reinstall run under the lock. Reading the status and resolving latexmk do not.
+TeX, Python, R, pix2tex, Pandoc and Chrome installs, removals, package and library installs and the rollover reinstall run under the lock. Reading the status and resolving latexmk do not.
 
 ## TeX resolution
 
-A build uses the managed TeX first, then a TeX on the system, and reports TeX as missing when neither exists. A system TeX is never changed: no package installs, no updates. When a build stops on a missing file and the managed TeX is TinyTeX, the core build asks tlmgr for the providing package, installs it and builds again, up to a fixed number of rounds. A full TeX Live has every package.
+A build uses the TeX the user's choice names (see [Preferences](#preferences)): under Automatic a TeX found on the system first, then the managed TeX, and TeX is reported as missing when neither exists. A system TeX is never changed: no package installs, no updates. When a build stops on a missing file and the TeX in use is the managed TinyTeX, the core build asks tlmgr for the providing package, installs it and builds again, up to a fixed number of rounds; a system TeX in use gets no package installs, even when a managed TeX also exists. A full TeX Live has every package.
 
+## Preferences
+
+`preferences.json` at the root of the shared tools folder holds, per machine, which copy each tool uses: `{ "version": 1, "tools": { "<id>": "system" | "labshelf" } }` with ids `tex`, `python`, `r`, `wolfram`, `pandoc` and `chromium`. A missing id, a missing or unreadable file, or an unknown value reads as `automatic`, which is not written. Apps replace the file whole through a rename, so a reader never sees half of it. VS Code, the Helper and the terminal read it at each resolution, so a change applies to the next build or run.
+
+- Automatic: the copy found on the system, else LabShelf's.
+- System: only the system copy; none found means the tool is missing.
+- LabShelf: only LabShelf's copy; when it is not installed the tool is missing and the usual install offer appears.
+
+An explicit path (the `cells.*Path` settings, `LABSHELF_CHROMIUM`) still wins over the choice. pix2tex has no choice: it runs only from its own environment, then a Python that the pix2tex runner finds.
+
+Resolution per tool: TeX through the managed TeX provider (`latex/node/managedTex.ts`), Python and R through `locateTool` with the managed copy passed in (R has no managed copy yet), pandoc through its provider's `resolve`, Chromium through `findSystemChromium`.
+
+A choice is strict. Under System (or LabShelf) a missing copy is never replaced by the other one: `locatePreferredTool` returns a `ToolChoiceUnmet`, the cell fails with "<Tool>: the system copy is chosen but none was found. Change it in Settings > Tools." (the LabShelf wording asks to install it), and a LaTeX build under System returns `toolchain-missing` with reason `choice-unmet` instead of offering a LabShelf TeX it would not use. The one exception is Python under LabShelf: a missing managed Python reports `missing`, so the run offers to install exactly that copy.
+
+## Uninstall
+
+The Settings tab removes a managed copy only while it can take that copy's lock (`tex/.lock`, `python/.lock`, `pix2tex/.lock`, `r/.lock` in LabShelf's R folder, or the shared folder's `.lock` for `chrome/` and `pandoc/`). A lock held by a live process refuses the removal with "In use" instead of waiting. Under the lock everything in the copy's folder except `.lock` is deleted; the empty folder goes once the lock is released. Removing the managed Python leaves pix2tex's venv without its base interpreter, so pix2tex fails its Test until it is reinstalled.
 ## Python install
 
 The helper binary installs the shared Python with `--install-python`, printing progress and exiting non-zero on failure. The browser can also ask for it with `installPython` ([helper.md](helper.md#messages)). The installers offer it as an unchecked choice, and a failure there never fails the helper install: the Windows setup task `installpython`, the macOS package choice "Python for calculations", and `install.sh --with-python` in the Linux tarball.
@@ -69,3 +86,23 @@ The helper binary installs the shared Python with `--install-python`, printing p
 ## Rollover
 
 TRAP: once a year the package repository moves to the next TeX Live release and tlmgr refuses every repository action. TinyTeX is then reinstalled without asking, and its packages are installed again from `tinytex-packages.txt`. A full TeX Live stays unchanged until the user confirms its reinstall.
+
+## R
+
+LabShelf's R lives in one folder, decided only by `managedRFolder` (status, size, Remove, Reveal, cells and Tests all use it): `<toolsRoot>/r/`, except on macOS and Linux when that path has whitespace, because R's Makeconf splits its prefix at spaces and no compiled package builds (`Makeconf:11: …/Library/Application: No such file or directory`). macOS then uses `~/Library/LabShelf/r/` (its tools root is under Application Support, so in practice always), Linux `~/.labshelf/r/`; Windows keeps `<toolsRoot>/r/`. When even that folder has whitespace (a home folder with a space) the row is not installable and Install refuses with that reason. The folder holds `micromamba` (`micromamba.exe` on Windows), `root/` (micromamba's root prefix and package cache), `env/` (the R environment) and `r-pin.json` (`{micromamba, sha256, rBase}`, written last). The micromamba binary is pinned per platform with its SHA-256 in `qmd/compute/rPin.ts` (release 2.10.0-0 from `mamba-org/micromamba-releases`) and verified on download; on macOS the quarantine attribute is removed with `xattr -drs`, which leaves symlink targets alone so a dangling link in the environment raises no error. r-base is pinned to 4.5.3, the newest 4.5.x on conda-forge, because conda-forge builds its `r-*` packages for the 4.5 series. The install holds `withToolLock` on the R folder itself (`r/.lock`; on macOS that folder is outside the tools root, so the shared lock would not cover it, and Remove takes the same lock) and runs `micromamba create -y -p env -r root --no-rc -c conda-forge --override-channels r-base=<pin>`; no admin rights are needed, and it takes about 1 GB on disk. Every micromamba run leaves `CONDARC` and `MAMBARC` out of its environment, since either makes `--no-rc` abort with "Incompatible configuration". The status reads the pin file and `env/bin/Rscript` (`env\Scripts\Rscript.exe` on Windows) without a lock. Cells, the row's Test and its version run it as `micromamba run -p env -r root Rscript …` (`launchRscript`), so the environment's activation sets compilers and, on Windows, DLL folders. The copy's size counts each hard-linked file once (micromamba links its package cache into `env/`). The R row's choice applies once this copy exists in the drivers.
+
+## Libraries
+
+The Tools rows of Python, R and TeX list the libraries of the copy in use (`tools.libraries`), and change them by name (`tools.library` with `install` or `remove`). Names must match `isLibraryName` (letters, digits, `._-`, starting with a letter or digit), and every program runs from an argument array, never a shell.
+
+- LabShelf Python: `python -m pip list --format json`, `pip install <name>`, `pip uninstall -y <name>` in the managed environment.
+- System Python: listed only, "Managed outside LabShelf".
+- LabShelf R: `micromamba install -y -p env -r root --no-rc -c conda-forge --override-channels r-<lowercase name> r-base=<pin>` (r-base passed so the solver never moves R) and `micromamba remove -y … r-<name>`; when micromamba answers that the package is not found, or "Could not solve for environment specs" (no build for the pinned R), `install.packages(<name>, repos = CRAN, type = "source")` through `micromamba run`, which compiles with the environment's toolchain. The list joins `micromamba list --json` with `installed.packages()`, base packages left out.
+- System R: the first folder of `R_LIBS_USER`, created when missing; the row warns that this changes the user's R.
+- TeX: the count of installed packages from tlmgr; Install all packages stays the TinyTeX action, and missing packages install during a build.
+
+## Wolfram Engine
+
+LabShelf never downloads the Wolfram Engine (Wolfram's terms allow copies only from Wolfram). The row guides the user: open https://www.wolfram.com/engine/ (Wolfram's own `brew install --cask wolfram-engine` and `winget install WolframEngine` are shown to copy, never run), Detect (a re-scan), Activate (the host opens a terminal running `wolframscript -activate`; a host without terminals, the Helper, shows the command instead), and Check licence (`WolframKernel -licenseinfo` with a time limit; a nonzero exit or zero counts means not activated). Test checks the licence first, then runs `1+1` with a 30 s limit. The row names the product from wolframscript's path (Wolfram Engine, Mathematica or Wolfram; `wolframProduct`) in the licence and Test messages, and shows the kernel's Wolfram Language version: the `CFBundleShortVersionString` of the outermost `.app` around wolframscript's real path on macOS, the version folder of the path on Windows and Linux, else the version wolframscript prints. The licence note links https://legal.wolfram.com/terms/wolfram-engine/.
+
+wolframscript is searched on PATH, then `/Applications/{Wolfram Engine,Mathematica,Wolfram}.app/Contents/MacOS`, `/Applications/Wolfram Engine.app/Contents/Resources/Wolfram Player.app/Contents/MacOS`, `/usr/local/bin` and `/opt/homebrew/bin` (macOS); `/usr/local/Wolfram/<product>/<version>/Executables` and `/opt/Wolfram/<product>/<version>/Executables` (Linux); `Program Files\Wolfram Research\<product>[\<version>]` (Windows). The kernel is found beside wolframscript's real path, or in the outer app's `Contents/MacOS` when wolframscript sits in the bundled Wolfram Player app.
