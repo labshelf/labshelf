@@ -681,6 +681,32 @@ describe("keyboard focus (qa_cons3 C1, C10, qa_rob2 K1, qa_cons F6)", () => {
     expect(document.activeElement).toBe(page);
   });
 
+  it("gives focus back to the page when what had it was a chooser that is gone (Consult chooser, then Escape in its window)", async () => {
+    const page = opener();
+    // The chooser's search input has focus when the window opens and is removed right after.
+    const search = document.createElement("input");
+    document.body.append(search);
+    search.focus();
+    open();
+    search.remove();
+    pressFocused("Escape");
+    await flush();
+    expect(document.activeElement).toBe(page);
+  });
+
+  it("gives focus back to the page when the window opened after its chooser left focus on nothing", async () => {
+    const page = opener();
+    const search = document.createElement("input");
+    document.body.append(search);
+    search.focus();
+    search.remove();
+    expect(document.activeElement).toBe(document.body);
+    open();
+    pressFocused("Escape");
+    await flush();
+    expect(document.activeElement).toBe(page);
+  });
+
   it("gives focus back when the Close button closes the window", async () => {
     const page = opener();
     const win = open();
