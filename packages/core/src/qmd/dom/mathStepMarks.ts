@@ -15,7 +15,7 @@ const MARKS: Record<string, { glyph: string; word: string }> = {
   sampled: { glyph: String.fromCodePoint(0x2248), word: "sampled, not proved" },
   differs: { glyph: String.fromCodePoint(0x2717), word: "differs" },
   conditional: { glyph: String.fromCodePoint(0x26a0), word: "conditional" },
-  unread: { glyph: "?", word: "unread" },
+  unread: { glyph: "?", word: "could not be read as math" },
 };
 
 function markOf(state: string): { glyph: string; word: string; key: string } {
@@ -43,8 +43,33 @@ function cardContent(step: StepCheck, result: StepResult, word: string): HTMLEle
     const point = Object.entries(counter.point).map(([name, value]) => `${name} = ${value}`).join(", ");
     content.push(text(`At ${point}: left ${counter.lhs}, right ${counter.rhs}`));
   }
-  for (const message of result.messages) content.push(text(message));
+  for (const message of result.messages) content.push(...messageContent(message));
   return content;
+}
+
+/** Plain reasons for the Mathematica messages a step that cannot be read gets, by message tag. */
+const MESSAGE_REASONS: Record<string, string> = {
+  "Syntax::tsntxi": "The step could not be read: its input is incomplete.",
+  "Syntax::sntxi": "The step could not be read: its input is incomplete.",
+  "Syntax::sntxf": "The step could not be read: it has a syntax error.",
+  "ToExpression::esntx": "The step could not be read as math.",
+};
+const LONG_MESSAGE = 160;
+
+/**
+ * A runner message as card lines: a short message as it is; a long one or one with a known tag as a plain reason, the raw
+ * message (with the doubled backslashes of its string form undone) behind a Details toggle.
+ */
+function messageContent(message: string): HTMLElement[] {
+  const raw = message.replace(/\\\\/g, "\\");
+  const tag = /^(\w+::\w+):/.exec(raw)?.[1];
+  const reason = tag ? MESSAGE_REASONS[tag] : undefined;
+  if (!reason && raw.length <= LONG_MESSAGE) return [renderElement("span", { class: "qmd-math-card-text", text: raw })];
+  const summary = reason ?? `${raw.slice(0, LONG_MESSAGE).trimEnd()}…`;
+  return [
+    renderElement("span", { class: "qmd-math-card-text", text: summary }),
+    renderElement("details", { class: "qmd-math-card-details" }, renderElement("summary", { text: "Details" }), renderElement("span", { class: "qmd-math-card-text", text: raw })),
+  ];
 }
 
 /**

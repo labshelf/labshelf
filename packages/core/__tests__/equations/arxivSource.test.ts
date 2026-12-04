@@ -155,6 +155,16 @@ describe("loadEprint", () => {
     expect(second).toEqual(first);
   });
 
+  it("Q7 a versioned and an unversioned id share one cache entry and one download", async () => {
+    const cache = memoryCache();
+    const net = fakeFetch(ok(ARCHIVE));
+    const env = { fetch: net.fetch, cache, logger: silentLogger };
+    await loadEprint("2611.38405v1", env);
+    await loadEprint("2611.38405", env);
+    expect(net.calls.map((c) => c.url)).toEqual(["https://arxiv.org/e-print/2611.38405v1"]);
+    expect([...cache.store.keys()]).toEqual(["2611.38405"]);
+  });
+
   it("1.1b does not fetch when the cache already holds the id", async () => {
     const cache = memoryCache({ "2301.12345": ARCHIVE });
     const net = fakeFetch(() => { throw new Error("must not fetch"); });

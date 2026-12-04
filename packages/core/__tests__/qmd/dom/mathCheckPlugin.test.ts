@@ -153,6 +153,13 @@ describe("math step checks", () => {
     expect(calls.map(stepOf).sort()).toEqual(["a=c", "c=d"]);
   });
 
+  it("Q8 the sentence punctuation that ends a math is not part of its last step", async () => {
+    const { root, calls } = setup(ONE);
+    editMath(root, 0, "a = b = T(\\theta, i(t))\\,,");
+    await advance(DEBOUNCE_MS);
+    expect(calls.map(stepOf)).toEqual(["a=b", "b=T(\\theta,i(t))"]);
+  });
+
   it("4.2a an `=` inside a subscript or braces is not a step", async () => {
     const { root, calls } = setup(ONE);
     editMath(root, 0, "\\sum_{k=0}^{n} a = b");
@@ -284,5 +291,37 @@ describe("math step checks", () => {
     handle.flush();
     expect(changes[changes.length - 1]).toBe("Text $a=c$ end\n");
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("step marks over the session", () => {
+  const BODY = "Intro\n\n$$a = b$$ {#eq-one}\n\nMiddle\n\n$$c = d$$ {#eq-two}\n\nEnd\n";
+  const marksOf = (root: HTMLElement, index: number): number => root.querySelectorAll(".qmd-math")[index]!.querySelectorAll(".qmd-math-step").length;
+
+  async function checkFirst(): Promise<Setup> {
+    const setupResult = setup(BODY);
+    editMath(setupResult.root, 0, "a = c");
+    await advance(DEBOUNCE_MS);
+    setupResult.calls[0]!.reply({ state: "differs", readAs: "a == c", rewrites: [], messages: [] });
+    await settle();
+    expect(marksOf(setupResult.root, 0)).toBe(1);
+    return setupResult;
+  }
+
+  it("F24 a checked equation keeps its marks when another equation is edited and checked", async () => {
+    const { root, calls } = await checkFirst();
+    editMath(root, 1, "c = e");
+    await advance(DEBOUNCE_MS);
+    calls[1]!.reply();
+    await settle();
+    expect(marksOf(root, 1)).toBe(1);
+    expect(marksOf(root, 0)).toBe(1);
+  });
+
+  it("F24 a checked equation keeps its marks when a replace from outside spans it without changing it", async () => {
+    const { root, handle } = await checkFirst();
+    handle.setBody("Intro, edited elsewhere\n\n$$a = c$$ {#eq-one}\n\nMiddle\n\n$$c = f$$ {#eq-two}\n\nEnd\n");
+    await settle();
+    expect(marksOf(root, 0)).toBe(1);
   });
 });

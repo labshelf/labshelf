@@ -209,4 +209,30 @@ describe("math step marks", () => {
     for (const glyph of GLYPHS.slice(0, 4)) expect(last).not.toContain(glyph);
     expect(last).not.toContain("wavy");
   });
+
+  it("Q9 an unread step's card gives a short reason and keeps the raw Mathematica message behind Details", async () => {
+    const raw = 'Syntax::tsntxi: "DisplayForm[RowBox[{RowBox[{"J", OverscriptBox["θ", "̈"]}], "+", RowBox[{"b", OverscriptBox["θ", "˙"]}]}]]" is incomplete; more input is needed. Input: J \\\\ddot{\\\\theta}';
+    const runner = fakeRunner({ "x+x=2x": reply("unread", { messages: [raw] }) });
+    const { root } = setup("Check $a = b$ now.", runner);
+    await editMath(root, "x + x = 2x");
+    await until(() => glyphText(root).length > 0);
+    hover(glyphs(root)[0]!);
+    const card = document.querySelector<HTMLElement>(".qmd-math-card")!;
+    const details = card.querySelector("details");
+    expect(details).not.toBeNull();
+    const visible = [...card.children].filter((child) => child !== details).map((child) => child.textContent ?? "").join(" ");
+    expect(visible).toContain("could not be read");
+    expect(visible).not.toContain("RowBox");
+    expect(details!.textContent).toContain("RowBox");
+    expect(details!.textContent).toContain("\\ddot{\\theta}");
+    expect(details!.textContent).not.toContain("\\\\ddot");
+  });
+
+  it("Q10 an unread mark says what ? means in its label", async () => {
+    const runner = fakeRunner({ "x+x=2x": reply("unread") });
+    const { root } = setup("Check $a = b$ now.", runner);
+    await editMath(root, "x + x = 2x");
+    await until(() => glyphText(root).length > 0);
+    expect(markOf(glyphs(root)[0]!)?.getAttribute("aria-label") ?? "").toMatch(/could not be read/);
+  });
 });

@@ -67,8 +67,15 @@ let nextId = 0;
 
 const isMath = (node: PmNode): boolean => MATH_NODES.includes(node.type.name);
 
+/** TeX spacing (`\,`, `\;`, `\quad`, spaces) around the sentence punctuation that may end a display, the punctuation included. */
+const TRAILING_PUNCTUATION = /(?:\s|\\[,;:! ]|\\q?quad\b)*(?<!\\)[.,;](?:\s|\\[,;:! ]|\\q?quad\b)*$/;
+
 function stepsOf(tex: string): StepCheck[] {
-  return splitSteps(tex).map((step) => ({ lhs: step.lhs, rhs: step.rhs, text: `${step.lhs.replace(/\s+/g, " ")} = ${step.rhs.replace(/\s+/g, " ")}`, line: step.line, from: step.from, to: step.to }));
+  return splitSteps(tex).map((step) => {
+    // A display written into a sentence ends with its comma or full stop, which is prose, not math.
+    const rhs = step.rhs.replace(TRAILING_PUNCTUATION, "");
+    return { lhs: step.lhs, rhs, text: `${step.lhs.replace(/\s+/g, " ")} = ${rhs.replace(/\s+/g, " ")}`, line: step.line, from: step.from, to: step.to };
+  });
 }
 
 function isRemote(tr: Transaction): boolean {
@@ -101,14 +108,38 @@ function touchedMath(tr: Transaction): Map<number, PmNode> {
   return found;
 }
 
+const NOT_AN_EDIT = "mathCheckNotAnEdit";
+
+/** Marks `tr` as inserting math the user did not write (an equation taken from a paper, say): its math gets no step check until the user edits it. */
+export function notAnEdit(tr: Transaction): Transaction {
+  return tr.setMeta(NOT_AN_EDIT, true);
+}
+
+/**
+ * Gives the entries a replace dropped back to the unclaimed maths of the new document with the same TeX, in order, so a
+ * replace that spans a math without changing it (a body from outside, a remote fragment redrawn whole) keeps its marks.
+ */
+function reattach(doc: PmNode, lost: readonly MathChecks[], next: MathChecks[], touched: ReadonlyMap<number, PmNode>): void {
+  const taken = new Set([...next.map((entry) => entry.pos), ...touched.keys()]);
+  const waiting = [...lost];
+  doc.descendants((node, pos) => {
+    if (waiting.length === 0) return false;
+    if (!isMath(node)) return true;
+    const index = taken.has(pos) ? -1 : waiting.findIndex((entry) => entry.tex === node.attrs.tex);
+    if (index >= 0) { next.push({ ...waiting[index]!, pos }); waiting.splice(index, 1); }
+    return false;
+  });
+}
+
 function applyTransaction(tr: Transaction, value: MathCheckState, external: boolean): MathCheckState {
   const replies = tr.getMeta(mathCheckKey) as Reply[] | undefined;
   if (!tr.docChanged && !replies) return value.edited.length === 0 ? value : { entries: value.entries, edited: [] };
   let entries = value.entries;
   const edited: number[] = [];
   if (tr.docChanged) {
-    const touched = external || isRemote(tr) ? new Map<number, PmNode>() : touchedMath(tr);
+    const touched = external || isRemote(tr) || tr.getMeta(NOT_AN_EDIT) === true ? new Map<number, PmNode>() : touchedMath(tr);
     const next: MathChecks[] = [];
+    const lost: MathChecks[] = [];
     const claimed = new Set<number>();
     for (const entry of entries) {
       const mapped = tr.mapping.mapResult(entry.pos, -1);
@@ -122,8 +153,10 @@ function applyTransaction(tr: Transaction, value: MathCheckState, external: bool
       } else {
         const here = mapped.deleted ? null : tr.doc.nodeAt(mapped.pos);
         if (here && isMath(here) && here.attrs.tex === entry.tex) next.push({ ...entry, pos: mapped.pos });
+        else lost.push(entry);
       }
     }
+    if (lost.length > 0) reattach(tr.doc, lost, next, touched);
     for (const [pos, node] of touched) {
       if (claimed.has(pos)) continue;
       const tex = node.attrs.tex as string;
