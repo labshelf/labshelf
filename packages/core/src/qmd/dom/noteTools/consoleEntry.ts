@@ -9,7 +9,7 @@ import { formatRunTime, renderPreviewResult } from "../outputView.js";
 /** A run of the console, or the mark a restart leaves in the transcript. */
 export type ConsoleEntry =
   | { readonly kind: "run"; readonly id: number; readonly language: CellLanguage; readonly code: string; result?: CellResult; controller?: AbortController }
-  | { readonly kind: "restart"; readonly id: number; readonly language: CellLanguage };
+  | { readonly kind: "restart"; readonly id: number; readonly language: CellLanguage; readonly failed?: string };
 
 export interface EntryActions {
   addAsCell(entry: ConsoleEntry & { kind: "run" }): boolean;
@@ -49,7 +49,8 @@ function resultView(result: CellResult): HTMLElement {
 /** The element of `entry`; a run still going shows Running and Stop, which aborts it. */
 export function renderEntry(entry: ConsoleEntry, actions: EntryActions): HTMLElement {
   if (entry.kind === "restart") {
-    return renderElement("div", { class: "qmd-console-mark", role: "listitem" }, renderElement("span", {}, "Session restarted"));
+    const text = entry.failed === undefined ? "Session restarted" : `The session could not restart — ${entry.failed}`;
+    return renderElement("div", { class: entry.failed === undefined ? "qmd-console-mark" : "qmd-console-mark qmd-console-error", role: "listitem" }, renderElement("span", {}, text));
   }
   const { result } = entry;
   const failed = result !== undefined && (result.status === "error" || result.status === "timeout");

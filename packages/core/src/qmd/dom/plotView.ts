@@ -92,6 +92,95 @@ export function sameTheme(a: PlotTheme, b: PlotTheme): boolean {
     && a.palette.length === b.palette.length && a.palette.every((colour, i) => colour === b.palette[i]);
 }
 
+/** The Plotly text of a plain string: `<`, `>` and `&` escaped, as Plotly reads titles and names as small HTML. */
+function escapeRich(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const GREEK_LOWER = "alpha:α beta:β gamma:γ delta:δ epsilon:ε varepsilon:ε zeta:ζ eta:η theta:θ vartheta:ϑ iota:ι kappa:κ lambda:λ mu:μ nu:ν xi:ξ omicron:ο pi:π varpi:ϖ rho:ρ varrho:ϱ sigma:σ varsigma:ς tau:τ upsilon:υ phi:φ varphi:φ chi:χ psi:ψ omega:ω";
+const GREEK_UPPER = "Gamma:Γ Delta:Δ Theta:Θ Lambda:Λ Xi:Ξ Pi:Π Sigma:Σ Upsilon:Υ Phi:Φ Psi:Ψ Omega:Ω";
+const MATH_SYMBOLS = "int:∫ iint:∬ oint:∮ sum:∑ prod:∏ partial:∂ nabla:∇ infty:∞ pm:± mp:∓ times:× div:÷ cdot:· ldots:… cdots:⋯ leq:≤ le:≤ geq:≥ ge:≥ neq:≠ ne:≠ approx:≈ sim:∼ equiv:≡ propto:∝ ll:≪ gg:≫ degree:° circ:∘ rightarrow:→ to:→ leftarrow:← leftrightarrow:↔ Rightarrow:⇒ Leftarrow:⇐ in:∈ notin:∉ subset:⊂ cup:∪ cap:∩ forall:∀ exists:∃ hbar:ℏ ell:ℓ prime:′ angle:∠ perp:⊥ parallel:∥ star:⋆ bullet:•";
+const MATH_COMMANDS: Record<string, string> = Object.fromEntries(
+  [GREEK_LOWER, GREEK_UPPER, MATH_SYMBOLS].flatMap((list) => list.split(" ").map((pair) => pair.split(":") as [string, string])),
+);
+/** The spacing commands, as spaces of that width (`\!` takes none). */
+const MATH_SPACES: Record<string, string> = { ",": " ", ";": " ", ":": " ", "!": "", " ": " ", quad: " ", qquad: "  " };
+/** The font and size commands whose braced text shows as it is, and the delimiter sizers; they print nothing themselves. */
+const MATH_WRAPPERS = new Set(["mathrm", "mathbf", "mathit", "mathcal", "mathbb", "mathsf", "mathtt", "mathfrak", "text", "textbf", "textit", "textrm", "operatorname", "boldsymbol", "rm", "bf", "it", "left", "right"]);
+
+/** The Plotly rich text (Unicode, `<sub>`, `<sup>`) of the matplotlib mathtext in `src`, the part between a pair of `$`. */
+function mathToRich(src: string): string {
+  let i = 0;
+  const group = (): string => {
+    let out = "";
+    while (i < src.length && src[i] !== "}") out += item();
+    return out;
+  };
+  // One argument of a command or script: a braced group or a single character or command.
+  const argument = (): string => {
+    while (src[i] === " ") i++;
+    return i < src.length ? item() : "";
+  };
+  const command = (): string => {
+    const name = /^[A-Za-z]+/.exec(src.slice(i))?.[0];
+    if (name === undefined) {
+      const ch = src[i++] ?? "";
+      return MATH_SPACES[ch] ?? escapeRich(ch);
+    }
+    i += name.length;
+    if (name === "frac") return `${argument()}/${argument()}`;
+    if (name === "sqrt") return `√${argument()}`;
+    return MATH_SPACES[name] ?? MATH_COMMANDS[name] ?? (MATH_WRAPPERS.has(name) ? "" : name);
+  };
+  const item = (): string => {
+    const ch = src[i++]!;
+    if (ch === "{") {
+      const inner = group();
+      i++;
+      return inner;
+    }
+    if (ch === "_" || ch === "^") {
+      const tag = ch === "_" ? "sub" : "sup";
+      return `<${tag}>${argument()}</${tag}>`;
+    }
+    return ch === "\\" ? command() : escapeRich(ch);
+  };
+  let out = "";
+  while (i < src.length) {
+    out += group();
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Plotly rich text for a title, axis label or trace name: matplotlib mathtext between `$` (`\$` is a literal dollar) becomes
+ * Unicode with `<sub>`/`<sup>`, the rest has `<`, `>` and `&` escaped; text with none of those comes out as it went in.
+ */
+export function mathtextToPlotly(text: string): string {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    if (text.startsWith("\\$", i)) {
+      out += "$";
+      i += 2;
+      continue;
+    }
+    if (text[i] === "$") {
+      let end = i + 1;
+      while (end < text.length && text[end] !== "$") end += text[end] === "\\" ? 2 : 1;
+      if (end < text.length) {
+        out += mathToRich(text.slice(i + 1, end));
+        i = end + 1;
+        continue;
+      }
+    }
+    out += escapeRich(text[i]!);
+    i++;
+  }
+  return out;
+}
+
 export interface PlotlyFigure { data: object[]; layout: object; config: object }
 
 /** The soft shading of a solid surface or mesh: mostly ambient and diffuse light, a little matte sheen. */
@@ -142,7 +231,7 @@ function heightColours(range: [number, number]): Record<string, unknown> {
 }
 
 function wireTrace(trace: PlotTrace, wire: Wire, color: string, height: [number, number] | null): object {
-  const named = trace.name !== undefined ? { name: trace.name, hoverinfo: "none" } : { hoverinfo: "none" };
+  const named = trace.name !== undefined ? { name: mathtextToPlotly(trace.name), hoverinfo: "none" } : { hoverinfo: "none" };
   const line = height ? { color: wire.z, ...heightColours(height), width: WIRE_WIDTH } : { color, width: WIRE_WIDTH };
   return { type: "scatter3d", ...named, mode: "lines", x: wire.x, y: wire.y, z: wire.z, connectgaps: false, line };
 }
@@ -171,7 +260,7 @@ function overlayTrace(wire: Wire, color: string): object {
 
 function toTrace(trace: PlotTrace, color: string, dim: 2 | 3, height: [number, number] | null): object {
   // The output draws its own hover card (attachPlotTooltip in plotRender.ts) from Plotly's hover events; Plotly's label stays off.
-  const named = trace.name !== undefined ? { name: trace.name, hoverinfo: "none" } : { hoverinfo: "none" };
+  const named = trace.name !== undefined ? { name: mathtextToPlotly(trace.name), hoverinfo: "none" } : { hoverinfo: "none" };
   switch (trace.type) {
     case "line":
     case "points": {
@@ -236,7 +325,7 @@ function toAxis(axis: PlotAxis | undefined, theme: PlotTheme): Record<string, un
 /** A 3D scene axis: the shared style with its title small in --ls-desc and no background plane. */
 function toSceneAxis(axis: PlotAxis | undefined, theme: PlotTheme): Record<string, unknown> {
   const out = toAxis(axis, theme);
-  if (axis?.label !== undefined) out.title = { text: axis.label, font: { family: theme.font, size: AXIS_TEXT_SIZE, color: theme.muted } };
+  if (axis?.label !== undefined) out.title = { text: mathtextToPlotly(axis.label), font: { family: theme.font, size: AXIS_TEXT_SIZE, color: theme.muted } };
   out.showbackground = false;
   return out;
 }
@@ -255,8 +344,8 @@ function axisTitles(spec: PlotSpec, theme: PlotTheme): object[] {
   const out: object[] = [];
   const x = spec.axes.x?.label;
   const y = spec.axes.y?.label;
-  if (x !== undefined) out.push({ ...base, text: x, x: 1, xanchor: "right", y: 0, yanchor: "top", yshift: -X_TITLE_SHIFT });
-  if (y !== undefined) out.push({ ...base, text: y, x: 0, xanchor: "left", y: 1, yanchor: "bottom", yshift: Y_TITLE_SHIFT });
+  if (x !== undefined) out.push({ ...base, text: mathtextToPlotly(x), x: 1, xanchor: "right", y: 0, yanchor: "top", yshift: -X_TITLE_SHIFT });
+  if (y !== undefined) out.push({ ...base, text: mathtextToPlotly(y), x: 0, xanchor: "left", y: 1, yanchor: "bottom", yshift: Y_TITLE_SHIFT });
   return out;
 }
 
@@ -300,7 +389,7 @@ export function toPlotlyFigure(spec: PlotSpec, theme: PlotTheme, style: PlotSurf
     uirevision: "labshelf",
   };
   if (spec.title !== undefined) layout.title = {
-    text: spec.title, x: 0, xref: "container", xanchor: "left", y: 1, yref: "container", yanchor: "top", pad: { t: MARGIN, l: MARGIN },
+    text: mathtextToPlotly(spec.title), x: 0, xref: "container", xanchor: "left", y: 1, yref: "container", yanchor: "top", pad: { t: MARGIN, l: MARGIN },
     font: { family: theme.font, size: TITLE_SIZE, color: theme.text, weight: "normal" },
   };
   if (spec.dim === 3) {

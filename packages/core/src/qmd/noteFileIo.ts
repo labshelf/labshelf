@@ -2,7 +2,7 @@
 import { base64ToBytes, bytesToBase64 } from "../encoding/index.js";
 import { formatError } from "../errors/index.js";
 import type { LibraryFileSystem } from "../ports/index.js";
-import { safeNotePath, type NoteFileReply, type NoteFileRequest, type NoteFilesPort } from "./noteFiles.js";
+import { normalizeNotePath, safeNotePath, type NoteFileReply, type NoteFileRequest, type NoteFilesPort } from "./noteFiles.js";
 
 /** A picked text file over this many UTF-16 code units is refused. */
 const MAX_PICK_LENGTH = 10 * 1024 * 1024;
@@ -17,11 +17,35 @@ function segmentsOf(path: string): string[] {
   return safe.split("/");
 }
 
-/** A port over the files under `folder`, the folder that holds the note; writes rely on the fs's atomic writeFile. */
-export function noteFilesPortFor(io: NoteFileIo, folder: string): NoteFilesPort {
+/** The folder names that lead from `root` down to `folder`, or none when `root` does not hold `folder`. */
+function foldersBelow(root: string, folder: string): string[] {
+  const base = root.replace(/[\\/]+$/, "");
+  if (base === "") { return folder.split(/[\\/]/).filter((part) => part !== "" && part !== "."); }
+  if (!folder.startsWith(base) || !/^[\\/]/.test(folder.slice(base.length))) { return []; }
+  return folder.slice(base.length).split(/[\\/]/).filter((part) => part !== "" && part !== ".");
+}
+
+/** Where a read of `path` lands: beside the note, or up to `root` through its leading `..`; throws for a path that leaves `root`. */
+function readTarget(io: NoteFileIo, folder: string, root: string, path: string): string {
+  const normal = normalizeNotePath(path);
+  if (normal === null) { throw new Error(`Refused note file path ${path}`); }
+  const segments = normal.split("/");
+  const ups = segments.findIndex((segment) => segment !== "..");
+  if (ups === 0) { return io.join(folder, ...segments); }
+  const below = foldersBelow(root, folder);
+  if (ups > below.length) { throw new Error(`Refused note file path ${path}: it leaves the folder the note's files are served from`); }
+  return io.join(root, ...below.slice(0, below.length - ups), ...segments.slice(ups));
+}
+
+/**
+ * A port over the files of the note in `folder`: reads take any note-relative path (normalizeNotePath) and may climb up to
+ * `root` (a project or Space folder that holds `folder`; the folder itself by default), writes stay under `folder`/assets/ and
+ * rely on the fs's atomic writeFile.
+ */
+export function noteFilesPortFor(io: NoteFileIo, folder: string, root: string = folder): NoteFilesPort {
   return {
     async read(path) {
-      const target = io.join(folder, ...segmentsOf(path));
+      const target = readTarget(io, folder, root, path);
       const stat = await io.fs.stat(target);
       if (stat === undefined || !stat.isFile) { return null; }
       return io.fs.readFile(target);
@@ -44,10 +68,10 @@ export function unsupportedNoteFileReply(request: NoteFileRequest): NoteFileRepl
   return { type: "noteFile.reply", requestId: request.requestId, error: "Note files are not supported here yet" };
 }
 
-/** The reply to one request; never rejects, a failure is the reply's error. */
-export async function answerNoteFileRequest(io: NoteFileIo, folder: string, request: NoteFileRequest): Promise<NoteFileReply> {
+/** The reply to one request, reads bounded by `root` as in noteFilesPortFor; never rejects, a failure is the reply's error. */
+export async function answerNoteFileRequest(io: NoteFileIo, folder: string, request: NoteFileRequest, root: string = folder): Promise<NoteFileReply> {
   const reply = { type: "noteFile.reply" as const, requestId: request.requestId };
-  const port = noteFilesPortFor(io, folder);
+  const port = noteFilesPortFor(io, folder, root);
   try {
     switch (request.type) {
       case "noteFile.read": {

@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { inflateSync } from "node:zlib";
 
 import type { ICellRunner } from "../../../../src/qmd/compute/cellRunner";
-import { createNodeCellRunner, createSharedPythonProvider, type PythonProvider } from "../../../../src/qmd/compute/node/index";
+import { createNodeCellRunner, createSharedPythonProvider, noteWorkingDir, type PythonProvider } from "../../../../src/qmd/compute/node/index";
 import { fakeLogger } from "../../../support/fakeLogger";
 import { cleanupTempDirs, makeTempDir } from "../../../support/tempDirs";
 
@@ -119,20 +119,20 @@ describe("NodeCellRunner with the managed Python", () => {
     expect(result.text).toBe("from custom driver");
   });
 
-  it("12.3b reports a syntax error as status error with the error line", async () => {
+  it("12.3b reports a syntax error as status error with the cell line and the error line last", async () => {
     if (skipReason) { return; }
     const result = await run("def broken(:\n    pass");
     expect(result.status).toBe("error");
-    expect(result.error).toContain("SyntaxError");
-    expect(result.error?.trim().split("\n")).toHaveLength(1);
+    expect(result.error).toContain('File "<cell>", line 1');
+    expect(result.error?.trim().split("\n").at(-1)).toContain("SyntaxError");
   });
 
-  it("12.3b reports a runtime exception as status error with the last traceback line", async () => {
+  it("12.3b reports a runtime exception as status error with the cell's traceback, the exception last", async () => {
     if (skipReason) { return; }
     const result = await run("x = 1\n1 / 0");
     expect(result.status).toBe("error");
-    expect(result.error).toContain("ZeroDivisionError");
-    expect(result.error?.trim().split("\n")).toHaveLength(1);
+    expect(result.error).toContain('File "<cell>", line 2, in <module>');
+    expect(result.error?.trim().split("\n").at(-1)).toBe("ZeroDivisionError: division by zero");
     expect(result.latex).toBeUndefined();
   });
 
@@ -267,5 +267,18 @@ describe("NodeCellRunner launch of the Python interpreter", () => {
   it("4.1c reports Python missing when there is no locate and the managed Python is missing", async () => {
     const result = await runWith(managed(undefined, false));
     expect(result.status).toBe("missing");
+  });
+});
+
+describe("G20 noteWorkingDir", () => {
+  it("runs a file note's cells in the note's folder, so relative paths resolve beside it", () => {
+    const folder = path.join(os.tmpdir(), "proj with space", "notes");
+    const key = `file:${new URL(`file://${path.join(folder, "analysis.qmd")}`).toString()}`;
+    expect(noteWorkingDir(key)).toBe(folder);
+  });
+
+  it("has no folder for a note that is not a file", () => {
+    expect(noteWorkingDir("paper:abc123")).toBeUndefined();
+    expect(noteWorkingDir("file:untitled:Untitled-1")).toBeUndefined();
   });
 });

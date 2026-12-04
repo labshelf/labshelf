@@ -21,8 +21,8 @@ export interface NotesEditorProviderDeps {
   logger: ILogger;
   /** Runs the notes' cells; absent where cells cannot run (the web), so the cells show their stored outputs. */
   cells?: { runCell?: RunCellPort & { runMath?(request: MathRequest, signal?: AbortSignal): Promise<MathResult> }; restartCell?: CellHosts["restartCell"]; variables?: CellHosts["variables"]; installPython?(): void };
-  /** Serves the files beside a note (assets/, a chart's table) in `folderOf(document)`; absent, or a folder `io` cannot reach (undefined), means the page has no files port. */
-  files?: { io: NoteFileIo; folderOf(uri: vscode.Uri): string | undefined };
+  /** Serves the files beside a note (images, assets/, a chart's table) in `folderOf(document)`, reads climbing up to `rootOf(document)` (the folder itself without it); absent, or a folder `io` cannot reach (undefined), means the page has no files port. */
+  files?: { io: NoteFileIo; folderOf(uri: vscode.Uri): string | undefined; rootOf?(uri: vscode.Uri): string | undefined };
   /** Offers From paper…; absent where PDF regions cannot be rendered (the web). */
   paperObjects?: PaperObjectsPort;
   /** The id of the library paper whose notes.qmd `uri` is, so From paper… starts on it; undefined for any other notes file. */
@@ -127,7 +127,7 @@ export async function answerFileRequest(deps: NotesEditorProviderDeps, document:
     return deps.paperObjects ? answerPaperObjectsRequest(deps.paperObjects, request) : unsupportedPaperObjectsReply(request);
   }
   const folder = deps.files?.folderOf(document.uri);
-  return deps.files && folder !== undefined ? answerNoteFileRequest(deps.files.io, folder, request) : unsupportedNoteFileReply(request);
+  return deps.files && folder !== undefined ? answerNoteFileRequest(deps.files.io, folder, request, deps.files.rootOf?.(document.uri) ?? folder) : unsupportedNoteFileReply(request);
 }
 
 /** A labshelf: link opens its paper; any other link opens outside VS Code. */

@@ -94,6 +94,7 @@
 .qmd-console-action:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; opacity: 1; }
 .qmd-console-mark { display: flex; align-items: center; gap: var(--ls-space-3); color: var(--ls-desc); font-size: var(--ls-text-xs); }
 .qmd-console-mark::before, .qmd-console-mark::after { content: ""; flex: 1; border-top: 1px dashed var(--ls-border); }
+.qmd-console-mark.qmd-console-error { color: var(--ls-error); }
 .qmd-console-empty { margin: auto 0; padding: var(--ls-space-4); color: var(--ls-desc); text-align: center; }
 .qmd-console-empty p { margin: 0 0 var(--ls-space-2); }
 .qmd-console-empty-title { color: var(--ls-fg); font-weight: 600; }

@@ -20,9 +20,9 @@ export function mountSpacesTab(
   const cells = getBrowserCellPorts(ctx.logger);
   const io = createBrowserNoteFileIo(ctx.fs);
   const layout = createLibraryLayout("", posixPathOps.join);
-  // A Space note's files sit beside it: notes/x.qmd keeps its assets in spaces/<id>/notes/assets/.
+  // A Space note's files sit beside it: notes/x.qmd keeps its assets in spaces/<id>/notes/assets/; reads may climb to the Space folder.
   const noteFiles = (spaceId: string, notePath: string, request: NoteFileRequest): Promise<NoteFileReply> =>
-    answerNoteFileRequest(io, posixPathOps.join(layout.spaceDir(spaceId), posixPathOps.dirname(notePath)), request);
+    answerNoteFileRequest(io, posixPathOps.join(layout.spaceDir(spaceId), posixPathOps.dirname(notePath)), request, layout.spaceDir(spaceId));
   const stop = serveSpaces(endpoint, { ...ctx.spaces, author: () => ctx.spaces.author(), logger: ctx.logger, noteFiles, today: () => formatLocalDay(Date.now()), runCell: cells.runCell, runMath: cells.runMath, restartCell: cells.restartCell, installPython: cells.installPython,
     ...(ctx.paperObjects ? { paperObjects: ctx.paperObjects } : {}) });
   const dispose = mount(host, ui);

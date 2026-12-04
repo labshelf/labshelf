@@ -38,7 +38,8 @@ export function createPaperNoteFiles(io: NoteFileIo, papers: (ids: readonly stri
 }
 
 /**
- * The Spaces hook: a Space note's files sit beside it, so notes/x.qmd keeps its assets in spaces/<id>/notes/assets/.
+ * The Spaces hook: a Space note's files sit beside it, so notes/x.qmd keeps its assets in spaces/<id>/notes/assets/; reads
+ * may climb to the Space folder.
  * @param spaceDir the Space's folder in the library, from the library layout.
  */
 export function createSpaceNoteFiles(io: NoteFileIo, spaceDir: (spaceId: string) => string): (spaceId: string, notePath: string, request: NoteFileRequest) => Promise<NoteFileReply> {
@@ -47,6 +48,6 @@ export function createSpaceNoteFiles(io: NoteFileIo, spaceDir: (spaceId: string)
     if (parents.some((part) => part === "" || part === "." || part === "..")) {
       return { type: "noteFile.reply", requestId: request.requestId, error: `Refused note path ${notePath}` };
     }
-    return answerNoteFileRequest(io, io.join(spaceDir(spaceId), ...parents), request);
+    return answerNoteFileRequest(io, io.join(spaceDir(spaceId), ...parents), request, spaceDir(spaceId));
   };
 }

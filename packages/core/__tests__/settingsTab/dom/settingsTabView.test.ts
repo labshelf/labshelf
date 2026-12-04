@@ -71,7 +71,7 @@ describe("Settings view", () => {
     key.value = "[Auth]-[year]";
     key.dispatchEvent(new Event("input"));
     expect(root.querySelector('[data-setting="library.citeKeyFormat"]')?.textContent).toContain("Example: Silva-2021");
-    const mixed = root.querySelector('[data-setting="tools.cellTimeout"]') as HTMLElement;
+    const mixed = root.querySelector('[data-setting="writing.compileDelayMs"]') as HTMLElement;
     expect(mixed.querySelector(".st-preview-badge")?.textContent).toBe("Preview");
     (root.querySelector('[data-setting="advanced.resetAll"] button') as HTMLButtonElement).click();
     expect(root.querySelector('[data-setting="advanced.resetAll"]')?.textContent).toContain("nothing was done");

@@ -12,7 +12,7 @@ import { CELL_STATUSES, COMPILE_MODES, HELPER_BUILD_STATUSES, HELPER_HOSTS, MAX_
 import { FieldError } from "./fieldError.js";
 import { readEvalMath, readMathResult, readVariablesResult } from "./evalMath.js";
 import { SOURCE_REPLY_READERS, SOURCE_REQUEST_READERS } from "./sourceMessages.js";
-import { type Body, boundedText, isNonNegativeInteger, isPositiveInteger, readArray, readBody, readBoolean, readCapabilitiesLeniently, readCellCode, readCellScope, readChoice, readControls, readNoteKey, readNumber, readOptionalField, readPath, readPaths, readProjectId, readRunParams, readSha256, readString, readText, readWarningsLeniently } from "./helperFields.js";
+import { type Body, boundedText, isNonNegativeInteger, isPositiveInteger, readArray, readBody, readBoolean, readCapabilitiesLeniently, readCellCode, readCellScope, readChoice, readControls, readNoteKey, readNumber, readOptionalField, readOutputParts, readPath, readPaths, readProjectId, readRunParams, readSha256, readString, readText, readWarningsLeniently } from "./helperFields.js";
 
 // Template publication fields crossing the helper socket.
 
@@ -229,6 +229,7 @@ const TO_PAGE_READERS: ToPageReaders = {
     ...readOptionalField(body, "latex", readString), ...readOptionalField(body, "text", readString), ...readOptionalField(body, "error", readString),
     ...readOptionalField(body, "controls", readControls),
     ...readOptionalField(body, "plot", readString),
+    ...readOptionalField(body, "outputs", readOutputParts),
     ...readWarningsLeniently(body, "warnings"),
   }),
   mathResult: (body, envelope) => ({ ...envelope, type: "mathResult", result: readMathResult(body) }),

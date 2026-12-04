@@ -1,11 +1,12 @@
-// The note files port (plan charts, D4/D5): a note reads and writes its own files under assets/ and picks a text file, through
-// one request/reply message pair that each host protocol wraps with the note identity it already uses for note saves.
+// The note files port (plan charts, D4/D5): a note reads the files beside it (images, a chart's table), writes its own under
+// assets/ and picks a text file, through one request/reply message pair that each host protocol wraps with the note identity
+// it already uses for note saves.
 import { createReplyClient } from "../async/index.js";
 import { base64ToBytes, bytesToBase64 } from "../encoding/index.js";
 import { isRecord } from "../guards/index.js";
 import { parseCsv, type ChartTable } from "./chart/index.js";
 
-/** What a note editor may do with the files beside its note; hosts implement it, or post messages through createNoteFilesClient. */
+/** What a note editor may do with the files beside its note: read any noteRelativePath, write under assets/; hosts implement it, or post messages through createNoteFilesClient. */
 export interface NoteFilesPort { read(path: string): Promise<Uint8Array | null>; write(path: string, bytes: Uint8Array): Promise<void>; pickTextFile(accept: readonly string[]): Promise<{ name: string; text: string } | null> }
 
 /** A port call as a message, without the note identity the protocol adds around it. */
@@ -37,12 +38,44 @@ export function safeNotePath(path: string): string | null {
   return path;
 }
 
-/** True for a well-formed request whose path, when it has one, safeNotePath accepts. */
+/**
+ * `path` with empty and `.` segments dropped and `a/..` folded, so the only `..` segments left lead it and climb above the
+ * note's folder (the host bounds how far); null for an absolute or drive path, a backslash or NUL, or a path that names nothing.
+ */
+export function normalizeNotePath(path: string): string | null {
+  if (typeof path !== "string" || path.startsWith("/") || path.includes("\\") || path.includes("\0") || /^[A-Za-z]:/.test(path)) { return null; }
+  const segments: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") { continue; }
+    if (segment === ".." && segments.length > 0 && segments[segments.length - 1] !== "..") { segments.pop(); } else { segments.push(segment); }
+  }
+  if (segments.length === 0 || segments[segments.length - 1] === "..") { return null; }
+  return segments.join("/");
+}
+
+/**
+ * The note-relative path a Markdown image or file reference `src` names, as Quarto reads it beside the .qmd: Pandoc's `<…>`
+ * brackets dropped, percent escapes decoded, then normalizeNotePath. Null for a URL and for what normalizeNotePath refuses.
+ */
+export function noteRelativePath(src: string): string | null {
+  if (typeof src !== "string") { return null; }
+  let path = src.trim();
+  if (path.startsWith("<") && path.endsWith(">")) { path = path.slice(1, -1); }
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(path) || path.startsWith("//")) { return null; }
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // A stray '%' is part of the file name.
+  }
+  return normalizeNotePath(path);
+}
+
+/** True for a well-formed request whose path normalizeNotePath leaves unchanged (a read) or safeNotePath accepts (a write). */
 export function isNoteFileRequest(raw: unknown): raw is NoteFileRequest {
   if (!isRecord(raw) || typeof raw["requestId"] !== "string") { return false; }
   switch (raw["type"]) {
     case "noteFile.read":
-      return typeof raw["path"] === "string" && safeNotePath(raw["path"]) !== null;
+      return typeof raw["path"] === "string" && normalizeNotePath(raw["path"]) === raw["path"];
     case "noteFile.write":
       return typeof raw["path"] === "string" && safeNotePath(raw["path"]) !== null && typeof raw["base64"] === "string";
     case "noteFile.pick":
@@ -68,15 +101,15 @@ export function isNoteFileReply(raw: unknown): raw is NoteFileReply {
 export function createNoteFilesClient(post: (message: unknown) => void, onReply: (listener: (message: unknown) => void) => () => void): NoteFilesPort {
   const request = createReplyClient<NoteFileRequest, NoteFileReply>(post, onReply, isNoteFileReply);
 
-  const checked = (path: string): string => {
-    const safe = safeNotePath(path);
+  const checked = (path: string, read = false): string => {
+    const safe = read ? normalizeNotePath(path) : safeNotePath(path);
     if (safe === null) { throw new Error(`Refused note file path ${path}`); }
     return safe;
   };
 
   return {
     async read(path) {
-      const safe = checked(path);
+      const safe = checked(path, true);
       return request((requestId) => ({ type: "noteFile.read", requestId, path: safe }), (reply) => (typeof reply.base64 === "string" ? base64ToBytes(reply.base64) : null));
     },
     async write(path, bytes) {

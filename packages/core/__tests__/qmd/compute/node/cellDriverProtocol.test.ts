@@ -414,3 +414,32 @@ rl.on("close", () => { process.exitCode = 0; });
     });
   });
 });
+
+describe("G21 toResult keeps printed text, stderr and figures apart", () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const ok = (response: Omit<DriverResponse, "id">, output: string[] = []): Outcome => ({ kind: "response", response: { id: 1, ...response }, output });
+
+  it("P1 printed lines beside a PNG value become a stdout part and the text is the PNG alone", () => {
+    const result = toResult(ok({ text: png }, ["printed next to a figure"]), "r", 1);
+    expect(result.text).toBe(png);
+    expect(result.outputs).toEqual([{ kind: "stream", name: "stdout", text: "printed next to a figure\n" }]);
+  });
+
+  it("P1 printed lines beside a text value still join it as one text", () => {
+    const result = toResult(ok({ text: "42" }, ["a", "b"]), "python", 1);
+    expect(result.text).toBe("a\nb\n42");
+    expect(result.outputs).toBeUndefined();
+  });
+
+  it("P8 driver parts keep their order and the process output comes first", () => {
+    const outputs = [{ kind: "stream", name: "stdout", text: "x\n" }, { kind: "stream", name: "stderr", text: "e\n" }, { kind: "image", src: png }] as const;
+    const result = toResult(ok({ text: "1", outputs: [...outputs] }, ["early"]), "python", 1);
+    expect(result.text).toBe("1");
+    expect(result.outputs).toEqual([{ kind: "stream", name: "stdout", text: "early\nx\n" }, outputs[1], outputs[2]]);
+  });
+
+  it("parseResponse drops output parts that are not a stream or a PNG image", () => {
+    const line = SENTINEL + JSON.stringify({ id: 3, text: "1", outputs: [{ kind: "image", src: "https://x/y.png" }, { kind: "stream", name: "log", text: "a" }, { kind: "stream", name: "stderr", text: "b" }] });
+    expect(parseResponse(line)?.outputs).toEqual([{ kind: "stream", name: "stderr", text: "b" }]);
+  });
+});

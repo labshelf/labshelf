@@ -1,18 +1,16 @@
 # Persistent cell driver: reads one JSON request per stdin line and keeps one namespace for the life of the process.
-# Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|latex|error, plot?, warnings?}; anything the cell prints goes to stdout before it.
+# Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|latex|error, plot?, outputs?, warnings?}.
+# outputs lists, in order, what the cell printed ({kind: "stream", name: "stdout"|"stderr", text}) and its figures other than the value ({kind: "image", src, plot?}).
 # A request {id, variables: true} is answered {id, variables: [{name, type, summary}], truncated} from the namespace, without running code.
 # plot is a labshelf-plot v1 spec as a JSON string, sent beside the PNG when the figure is one Axes of lines, scatters and 3D surfaces.
-import ast, base64, contextlib, io, json, os, re, sys, traceback, types, warnings
+import ast, base64, contextlib, io, json, linecache, os, re, sys, traceback, types, warnings
 
 # PLATFORM: cells run headlessly in the helper, including when the user calls pyplot.show().
 os.environ.setdefault("MPLBACKEND", "Agg")
 
 SENTINEL = "\u0001LABSHELF\u0001"
 
-def emit(request_id, payload, printed=""):
-    # The printed text ends its line first so the sentinel always starts one.
-    if printed:
-        sys.stdout.write(printed if printed.endswith("\n") else printed + "\n")
+def emit(request_id, payload):
     sys.stdout.write(SENTINEL + json.dumps({"id": request_id, **payload}) + "\n")
     sys.stdout.flush()
 
@@ -180,6 +178,36 @@ def plot_spec(figure):
     except Exception:
         return None
 
+# The longer side of a stored PNG in pixels: a huge figure is written at a lower dpi instead of as a multi-megabyte data URL.
+MAX_IMAGE_PIXELS = 2000
+IMAGE_DPI = 160
+
+def figure_png(figure, pyplot):
+    # The PNG stays theme-neutral: dark ink on a transparent background, which dark themes invert when they show it.
+    for axes in figure.get_axes():
+        axes.patch.set_facecolor("none")
+    legends = list(figure.legends) + [axes.get_legend() for axes in figure.get_axes() if axes.get_legend() is not None]
+    for legend in legends:
+        frame = legend.get_frame()
+        frame.set_alpha(None)
+        frame.set_facecolor((1, 1, 1, 0.5))
+    width, height = figure.get_size_inches()
+    dpi = min(IMAGE_DPI, MAX_IMAGE_PIXELS / max(width, height, 1e-6))
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=dpi, transparent=True, facecolor="none", edgecolor="none", bbox_inches="tight", pad_inches=0.05)
+    pyplot.close(figure)
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+
+def figure_part(figure, pyplot):
+    plot = plot_spec(figure)
+    part = {"kind": "image", "src": figure_png(figure, pyplot)}
+    return {**part, "plot": plot} if plot else part
+
+def other_figures(pyplot, value):
+    # The open figures other than the value's, in the order they were made, each as an image part; they are closed.
+    figures = [pyplot.figure(number) for number in pyplot.get_fignums()]
+    return [figure_part(figure, pyplot) for figure in figures if figure is not value]
+
 def figure_result(value, preview=False):
     pyplot = sys.modules.get("matplotlib.pyplot")
     if pyplot is None:
@@ -196,22 +224,13 @@ def figure_result(value, preview=False):
         return None
     plot = plot_spec(figure)
     if preview and plot:
-        # A preview shows the spec only; the figure is still closed so it does not leak into the next run.
-        pyplot.close(figure)
+        # A preview shows the spec only; every figure is still closed so none leaks into the next run.
+        pyplot.close("all")
         return {"plot": plot}
-    # The PNG stays theme-neutral: dark ink on a transparent background, which dark themes invert when they show it.
-    for axes in figure.get_axes():
-        axes.patch.set_facecolor("none")
-    legends = list(figure.legends) + [axes.get_legend() for axes in figure.get_axes() if axes.get_legend() is not None]
-    for legend in legends:
-        frame = legend.get_frame()
-        frame.set_alpha(None)
-        frame.set_facecolor((1, 1, 1, 0.5))
-    buffer = io.BytesIO()
-    figure.savefig(buffer, format="png", dpi=160, transparent=True, facecolor="none", edgecolor="none", bbox_inches="tight", pad_inches=0.05)
-    pyplot.close(figure)
-    image = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
-    return {"text": image, "plot": plot} if plot else {"text": image}
+    earlier = [] if preview else other_figures(pyplot, figure)
+    image = figure_png(figure, pyplot)
+    result = {"text": image, "plot": plot} if plot else {"text": image}
+    return {**result, "figures": earlier} if earlier else result
 
 def close_figures():
     pyplot = sys.modules.get("matplotlib.pyplot")
@@ -226,9 +245,14 @@ def run_cell(code, scope, preview=False):
     figure = figure_result(value, preview)
     if figure:
         return figure
+    pyplot = sys.modules.get("matplotlib.pyplot")
+    # Figures left open beside a value that is not one are kept before it, as a notebook shows them.
+    figures = other_figures(pyplot, None) if pyplot is not None and not preview else []
     close_figures()
-    if value is None:
-        return {}
+    result = {} if value is None else value_result(value)
+    return {**result, "figures": figures} if figures else result
+
+def value_result(value):
     if type(value).__module__.split(".")[0] == "sympy" or hasattr(value, "_sympy_"):
         import sympy
         return {"latex": sympy.latex(value)}
@@ -243,9 +267,19 @@ def invalid_param_name(params):
             return name
     return None
 
-def error_text(error):
+DRIVER_FILE = os.path.abspath(__file__)
+
+def error_text(error, code):
+    # The traceback starts at the cell's first frame and never shows the driver's own; the cell's lines are shown from its code.
+    linecache.cache["<cell>"] = (len(code), None, code.splitlines(True), "<cell>")
+    frames = traceback.extract_tb(error.__traceback__)
+    first = next((i for i, frame in enumerate(frames) if frame.filename == "<cell>"), len(frames))
+    frames = [frame for frame in frames[first:] if os.path.abspath(frame.filename) != DRIVER_FILE]
+    lines = traceback.format_exception_only(type(error), error)
+    if frames:
+        lines = ["Traceback (most recent call last):\n", *traceback.format_list(frames), *lines]
+    message = "".join(lines).rstrip()
     # A missing module names the pip command for this interpreter, so the user installs into the one that runs the cell.
-    message = traceback.format_exc().strip().splitlines()[-1]
     if isinstance(error, ModuleNotFoundError) and error.name:
         message += '\nInstall it with: "' + sys.executable + '" -m pip install ' + error.name.split(".")[0]
     return message
@@ -293,6 +327,23 @@ def list_variables(scope):
         listed.append({"name": name, "type": cut(str(kind), 40), "summary": cut(str(summary), 80)})
     return {"variables": listed, "truncated": len(names) > MAX_VARIABLES}
 
+class StreamPart(io.TextIOBase):
+    # Writes of one stream append to the shared list of (stream name, text), joined with the previous one while the stream is the same.
+    def __init__(self, streams, name):
+        self.streams, self.name = streams, name
+
+    def writable(self):
+        return True
+
+    def write(self, text):
+        if not text:
+            return 0
+        if self.streams and self.streams[-1][0] == self.name:
+            self.streams[-1] = (self.name, self.streams[-1][1] + text)
+        else:
+            self.streams.append((self.name, text))
+        return len(text)
+
 def main():
     sys.path.insert(0, os.getcwd())
     for stream in (sys.stdin, sys.stdout, sys.stderr):
@@ -320,17 +371,19 @@ def main():
             continue
         preview = request.get("preview") is True
         scope.update(params)
-        captured = io.StringIO()
+        streams = []
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             try:
-                with contextlib.redirect_stdout(captured):
+                with contextlib.redirect_stdout(StreamPart(streams, "stdout")), contextlib.redirect_stderr(StreamPart(streams, "stderr")):
                     payload = run_cell(code, scope, preview)
             except BaseException as error:
                 close_figures()
-                payload = {"error": error_text(error)}
+                payload = {"error": error_text(error, code)}
         if caught:
             payload = {**payload, "warnings": warning_lines(caught)}
-        emit(request_id, payload, captured.getvalue())
+        # The printed text comes first, then the figures other than the value.
+        outputs = [{"kind": "stream", "name": name, "text": text} for name, text in streams] + payload.pop("figures", [])
+        emit(request_id, {**payload, "outputs": outputs} if outputs else payload)
 
 main()

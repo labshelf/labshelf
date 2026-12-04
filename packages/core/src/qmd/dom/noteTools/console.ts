@@ -199,9 +199,9 @@ export function mountConsole(panel: HTMLElement, ctx: ConsoleContext, memory: Co
   async function restartSession(): Promise<void> {
     const language = selected();
     if (!language || !ctx.canRun()) return;
-    await ctx.restart(language).catch(() => undefined);
+    const failed = await ctx.restart(language).then(() => undefined, (error: unknown) => (error instanceof Error ? error.message : String(error)));
     if (destroyed) return;
-    memory.entries.push({ kind: "restart", id: memory.nextId++, language });
+    memory.entries.push({ kind: "restart", id: memory.nextId++, language, ...(failed !== undefined ? { failed } : {}) });
     renderLog();
     prober?.request(language);
   }

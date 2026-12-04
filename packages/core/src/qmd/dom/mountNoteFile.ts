@@ -3,7 +3,7 @@
 // In live mode the items come from a qmd doc and each editor edits its item's fragment, or its loose text (followLiveItems follows the doc).
 import type * as Y from "yjs";
 import { formatError } from "../../errors/index.js";
-import { createCellRuns, type CellLanguage, type MathRequest, type MathResult, type RunCellPort, type VariablesResult } from "../compute/index.js";
+import { cellLanguageLabel, createCellRuns, type CellLanguage, type MathRequest, type MathResult, type RunCellPort, type VariablesResult } from "../compute/index.js";
 import { newItemId, parseItemFile, sameItemBody, type ItemSegment } from "../item/index.js";
 import { diffNoteFileText } from "../noteFileEdit.js";
 import type { NoteFilesPort } from "../noteFiles.js";
@@ -212,7 +212,9 @@ function runOptions(s: NoteFileState, item: Item, card: HTMLElement, editor: () 
       preview: (result) => { group.showPreview(requestId, result); },
       fail: (error) => { options.onError?.("run cell", error); showToast(`The cell could not run — ${formatError(error)}`, "error"); },
     });
-  }, (language) => { void runner.restart(language).catch(() => undefined); });
+  }, (language) => {
+    void runner.restart(language).catch((error: unknown) => { options.onError?.("restart cell", error); showToast(`${cellLanguageLabel(language)} could not restart — ${formatError(error)}`, "error"); });
+  });
   const onRestartCell = group.restartCell(item.id);
   const cellsAbove = createCellsAbove(
     () => s.items.slice(0, s.items.findIndex((other) => other.id === item.id)).map((earlier) => bodyOf(s, earlier.id) ?? ""), () => bodyOf(s, item.id) ?? "");

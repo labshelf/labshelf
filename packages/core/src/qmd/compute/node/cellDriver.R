@@ -1,5 +1,6 @@
 # Persistent cell driver: reads one JSON request per stdin line and keeps one session (the global environment) for the life of the process.
-# Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|error, plot?, warnings?}; anything the cell prints goes to stdout before it.
+# Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|error, plot?, outputs?, warnings?}; anything the cell prints goes to stdout before it.
+# outputs holds the cell's earlier figures as image parts {kind: "image", src}; the last figure is text.
 # A request {id, variables: true} is answered {id, variables: [{name, type, summary}], truncated} from the global environment, without running code.
 # Graphics: each cell runs with a png() device open; when the cell draws on it, text is the PNG as a data URL, and a ggplot
 # last value made only of line, path and point layers also returns plot, the labshelf-plot spec JSON as a string.
@@ -275,8 +276,21 @@ error_message <- function(e) {
   if (is.null(pkg)) message else paste0(message, "\nInstall it with: install.packages(\"", pkg, "\")")
 }
 
+# The figure size in inches from the cell's `#| fig-width:` and `#| fig-height:` lines (Quarto's options), else 6.4 by 4.8.
+# A size outside 1 to 40 inches is ignored.
+fig_size <- function(code) {
+  size <- c(width = 6.4, height = 4.8)
+  for (key in names(size)) {
+    found <- regmatches(code, regexec(paste0("(?m)^#\\|\\s*fig-", key, ":\\s*([0-9]*\\.?[0-9]+)\\s*$"), code, perl = TRUE))[[1]]
+    value <- if (length(found) == 2L) suppressWarnings(as.numeric(found[2L])) else NA
+    if (!is.na(value) && value >= 1 && value <= 40) size[[key]] <- value
+  }
+  size
+}
+
 # Evaluates the code in the global environment; the value of the last expression is printed when it is visible.
-# A png device is open during the evaluation; when the cell drew on it, the PNG replaces the value text.
+# A png device of the cell's figure size is open during the evaluation; when the cell drew on it, the last page's PNG replaces the
+# value text and each earlier page is an image part of outputs, in order.
 # Warnings ("Warning: <message>", one per entry) go beside the payload on every path, never into the text.
 run_cell <- function(code, preview = FALSE) {
   warnings_seen <- character(0)
@@ -294,7 +308,10 @@ run_cell <- function(code, preview = FALSE) {
     )
   }
   prefix <- tempfile("labshelf-plot-")
-  grDevices::png(paste0(prefix, "%03d.png"), width = 6.4, height = 4.8, units = "in", res = 160, bg = "transparent")
+  size <- fig_size(code)
+  # 160 dpi, lowered for a large figure so its longer side stays at most 2000 pixels.
+  res <- min(160, floor(2000 / max(size)))
+  grDevices::png(paste0(prefix, "%03d.png"), width = size[["width"]], height = size[["height"]], units = "in", res = res, bg = "transparent")
   grDevices::dev.control("enable")
   device <- grDevices::dev.cur()
   printed <- capture.output({
@@ -313,7 +330,9 @@ run_cell <- function(code, preview = FALSE) {
   if (open) grDevices::dev.off(device)
   pages <- sort(Sys.glob(paste0(prefix, "*.png")))
   spec_only <- preview && !is.null(plot) && is.null(failure)
-  image <- if (!spec_only && open && is.null(failure) && length(pages) > 0L) tryCatch(png_data_url(pages[length(pages)]), error = function(e) NULL) else NULL
+  images <- if (!spec_only && open && is.null(failure)) unlist(lapply(pages, function(page) tryCatch(png_data_url(page), error = function(e) NULL))) else NULL
+  image <- if (length(images) > 0L) images[length(images)] else NULL
+  earlier <- lapply(head(images, -1L), function(src) json_object(list(kind = "image", src = src)))
   unlink(pages)
   answer <- function(payload) {
     if (length(warnings_seen) > 0L) payload$warnings <- json_array(warnings_seen)
@@ -321,7 +340,11 @@ run_cell <- function(code, preview = FALSE) {
   }
   if (!is.null(failure)) return(answer(list(error = failure)))
   if (spec_only) return(answer(list(plot = plot)))
-  if (!is.null(image)) return(answer(if (is.null(plot)) list(text = image) else list(text = image, plot = plot)))
+  if (!is.null(image)) {
+    payload <- if (is.null(plot)) list(text = image) else list(text = image, plot = plot)
+    if (length(earlier) > 0L) payload$outputs <- json_array(earlier)
+    return(answer(payload))
+  }
   answer(if (length(value_text) > 0L) list(text = paste(value_text, collapse = "\n")) else list())
 }
 

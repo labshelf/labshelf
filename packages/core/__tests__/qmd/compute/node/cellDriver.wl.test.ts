@@ -367,3 +367,63 @@ describe("1.1 the Mathematica driver lists the session's variables", () => {
     expect(result.truncated).toBe(false);
   });
 });
+
+describe("G21 the Mathematica driver shows forms as text, reports syntax errors by line, draws lists of plots and keeps large values fast", () => {
+  type Spec = { traces: Array<{ color?: string; name?: string; x: Array<number | null> }> };
+  const specOf = (result: WlResult): Spec => JSON.parse((result as WlResult & { plot?: string }).plot ?? "null") as Spec;
+
+  it("F3 a TeXForm value is its TeX source as text, escaped once", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-g21-tex", "TeXForm[x^2/y]");
+    expect(result).toMatchObject({ status: "ok", text: "\\frac{x^2}{y}" });
+    expect(result.latex).toBeUndefined();
+  });
+
+  it("F6 a syntax error names its line, not the driver's ToExpression", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    expect((await run(active, "wl-g21-syntax", "f[x_ :=")).error).toBe("Syntax error: incomplete expression on line 1");
+    expect((await run(active, "wl-g21-syntax", "a = 1\nb = )2")).error).toBe("Syntax error on line 2, column 5");
+  });
+
+  it("F7 a list of plots is one PNG of the plots side by side", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-g21-list", "{Plot[x, {x, 0, 1}], Plot[x^2, {x, 0, 1}]}");
+    expect(result.status).toBe("ok");
+    expect(pngOf(result)).toBeDefined();
+  });
+
+  it("F8 text printed before a plot stays as a stdout part beside the PNG", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-g21-print", "Print[\"side effect\"]; Plot[Tan[x], {x, 0, 3}]") as WlResult & { outputs?: Array<{ kind: string; text?: string }> };
+    expect(pngOf(result)).toBeDefined();
+    expect(result.text?.startsWith("data:image/png;base64,")).toBe(true);
+    expect(result.outputs).toEqual([{ kind: "stream", name: "stdout", text: expect.stringContaining("side effect") }]);
+  });
+
+  it("F9 a curve split at a pole is one trace of one colour, and legend labels name the traces", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const tan = specOf(await run(active, "wl-g21-legend", "Plot[Tan[x], {x, 0, 3}]"));
+    expect(tan.traces).toHaveLength(1);
+    expect(tan.traces[0]!.color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(tan.traces[0]!.x).toContain(null);
+    const legended = specOf(await run(active, "wl-g21-legend", "Plot[{Sin[x], Cos[x]}, {x, 0, 6}, PlotLegends -> \"Expressions\"]"));
+    expect(legended.traces.map((trace) => trace.name)).toEqual(["Sin[x]", "Cos[x]"]);
+    expect(new Set(legended.traces.map((trace) => trace.color)).size).toBe(2);
+  });
+
+  it("F13 F14 a large list or matrix is text headed by its size, not TeX", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const list = await run(active, "wl-g21-large", "Range[5000]");
+    expect(list.latex).toBeUndefined();
+    expect(list.text).toMatch(/^5000-element list\n\{1, 2, 3/);
+    const matrix = await run(active, "wl-g21-large", "Table[0.5, {300}, {300}]");
+    expect(matrix.text?.split("\n")[0]).toBe("300×300 matrix");
+    expect(matrix.text!.length).toBeLessThanOrEqual(20_100);
+  });
+});

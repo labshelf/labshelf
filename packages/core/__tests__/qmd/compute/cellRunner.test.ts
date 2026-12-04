@@ -1,7 +1,7 @@
 import { parseItemFile, serializeItemFile } from "../../../src/qmd/item/itemFile";
 import { findOutputs } from "../../../src/qmd/item/cellOutput";
 import { toCellLanguage, type CellLanguage } from "../../../src/qmd/compute/cellLanguage";
-import { createCellRuns, toCellRunState, type CellResult, type CellRunState, type CellRunTarget, type CellRuns } from "../../../src/qmd/compute/cellRunner";
+import { cellTimeoutMs, createCellRuns, toCellRunState, type CellResult, type CellRunState, type CellRunTarget, type CellRuns } from "../../../src/qmd/compute/cellRunner";
 import { writeCellOutput } from "../../../src/qmd/compute/writeCellOutput";
 
 // The meta engine is deliberately not a cell language: the written engine must come from the result's language.
@@ -172,6 +172,12 @@ describe("1.2 cell runs post the run info", () => {
       expect(t.posts).toEqual([["running"], ["done", { durationMs: 12, warnings: ["Power::infy", "second"] }]]);
     });
 
+    it("G22 posts restarted with the run info when the run had to start a fresh session", async () => {
+      const t = target();
+      await createCellRuns().run(async () => result({ durationMs: 5, restarted: true }), request(), t.host);
+      expect(t.posts.at(-1)).toEqual(["done", { durationMs: 5, restarted: true }]);
+    });
+
     it("1.2b posts running without any info", async () => {
       const t = target();
       await createCellRuns().run(async () => result(), request(), t.host);
@@ -238,5 +244,19 @@ describe("1.2 cell runs post the run info", () => {
       expect(t.previews).toHaveLength(1);
       expect(t.posts.at(-1)).toEqual(["done"]);
     });
+  });
+});
+
+describe("G20 cellTimeoutMs", () => {
+  it("reads the timeout setting in seconds, 300 s when unset or unreadable", () => {
+    expect(cellTimeoutMs(undefined)).toBe(300_000);
+    expect(cellTimeoutMs("x")).toBe(300_000);
+    expect(cellTimeoutMs(Number.NaN)).toBe(300_000);
+    expect(cellTimeoutMs(1800)).toBe(1_800_000);
+  });
+
+  it("keeps the timeout between 5 s and a day", () => {
+    expect(cellTimeoutMs(1)).toBe(5_000);
+    expect(cellTimeoutMs(10 ** 9)).toBe(86_400_000);
   });
 });

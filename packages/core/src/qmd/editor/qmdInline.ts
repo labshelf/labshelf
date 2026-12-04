@@ -179,9 +179,18 @@ function closingBracket(source: string, at: number, end: number): number {
   return -1;
 }
 
-/** Reads `(destination)` at `at`; whitespace means title syntax or spaces, which do not round trip. */
-function destination(source: string, at: number, end: number): { href: string; end: number } | null {
+/**
+ * Reads `(destination)` at `at`; whitespace means title syntax or spaces, which do not round trip. With `angle` (images) a
+ * Pandoc `(<…>)` destination may hold spaces; its href keeps the brackets, so it writes back as typed.
+ */
+function destination(source: string, at: number, end: number, angle = false): { href: string; end: number } | null {
   if (source[at] !== "(") return null;
+  if (angle && source[at + 1] === "<") {
+    const close = source.indexOf(">", at + 2);
+    if (close > at + 2 && close + 1 < end && source[close + 1] === ")" && !/[\n<]/.test(source.slice(at + 2, close))) {
+      return { href: source.slice(at + 1, close + 1), end: close + 2 };
+    }
+  }
   let depth = 0;
   for (let index = at + 1; index < end; index++) {
     const char = source[index] ?? "";
@@ -209,7 +218,7 @@ function readBracketed(source: string, at: number, end: number, readRange: ReadR
     }
   }
   const close = closingBracket(source, open, end);
-  const target = close < 0 ? null : destination(source, close + 1, end);
+  const target = close < 0 ? null : destination(source, close + 1, end, image);
   if (!target) return null;
   // An attribute block right after an image belongs to it, as in Pandoc.
   const block = image ? matchAttributeBlock(source, target.end, end) : -1;

@@ -106,7 +106,7 @@ export type ToPageMessage =
   | Envelope<"progress"> & HelperProgress
   | Envelope<"built"> & { status: HelperBuildState; problems: LocatedProblem[]; pdfSha256?: string; pageMap?: DeckPageMap }
   | Envelope<"pages"> & { pdfSha256: string; pageCount: number; changed: ChangedPage[] }
-  | Envelope<"cellResult"> & { status: CellStatus; language: CellLanguage; restarted?: boolean; latex?: string; text?: string; error?: string; controls?: NonNullable<CellResult["controls"]>; plot?: string; warnings?: string[]; durationMs: number }
+  | Envelope<"cellResult"> & { status: CellStatus; language: CellLanguage; restarted?: boolean; latex?: string; text?: string; error?: string; controls?: NonNullable<CellResult["controls"]>; plot?: string; outputs?: NonNullable<CellResult["outputs"]>; warnings?: string[]; durationMs: number }
   | Envelope<"mathResult"> & { result: MathResult }
   | Envelope<"variablesResult"> & { result: VariablesResult }
   | Envelope<"pdfPrinted"> & { bytes: number }

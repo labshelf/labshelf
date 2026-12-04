@@ -1,8 +1,8 @@
 // Writes a cell's run result into its item body as the output block right after the cell.
 // CONTRACT: documents/contracts/qmd-items.md#outputs
-import { deriveCodeHash, extractLineContent, extractLineEnding, findCellFences, findOutputs, formatOutput, formatOutputParams, isBlankLine, pngOutput, splitLines } from "../item/index.js";
+import { deriveCodeHash, extractLineContent, extractLineEnding, findCellFences, findOutputs, formatOutput, formatOutputParams, formatPlotContent, isBlankLine, parsePlotSpec, pngOutput, splitLines, STDERR_FENCE } from "../item/index.js";
 import type { CellParamValue } from "../item/index.js";
-import type { CellResult } from "./cellRunner.js";
+import type { CellOutputPart, CellResult } from "./cellRunner.js";
 import { plotAlt, plotContent } from "./plotContent.js";
 
 interface CellLocation {
@@ -31,7 +31,7 @@ export async function writeCellOutput(body: string, cellLabel: string, result: C
     engine: result.language,
     ran: meta.ran,
     ...(meta.params && Object.keys(meta.params).length > 0 ? { params: formatOutputParams(meta.params) } : {}),
-    content: formatContent(result),
+    content: formatCellContent(result),
     ...(error ? { status: "error" as const } : {}),
   }, eol);
 
@@ -52,11 +52,17 @@ export async function writeCellOutput(body: string, cellLabel: string, result: C
   return body.slice(0, openEnd) + labelLine + body.slice(openEnd, closeEnd) + separator + block + body.slice(closeEnd);
 }
 
-function formatContent(result: CellResult): string {
-  if (result.status === "error" || result.status === "timeout") {
-    const fallback = result.status === "timeout" ? `timed out after ${Math.round(result.durationMs / 1000)} s` : "";
-    return fenced(result.error ?? fallback);
-  }
+/** The stored Markdown of a result: its parts in order (stdout fenced, stderr in a `{.stderr}` fence, figures as PNG lines with their plot fence), then its value or error, one blank line between them. */
+export function formatCellContent(result: CellResult): string {
+  const failed = result.status === "error" || result.status === "timeout";
+  // A failed run's `text` is what the cell printed before the error.
+  const printed: CellOutputPart[] = failed && result.text ? [{ kind: "stream", name: "stdout", text: result.text }] : [];
+  const parts = [...printed, ...(result.outputs ?? [])].map((part) => formatPart(result, part));
+  const value = failed ? fenced(result.error ?? (result.status === "timeout" ? `timed out after ${Math.round(result.durationMs / 1000)} s` : "")) : formatValue(result);
+  return [...parts, value].filter((part) => part !== "").join("\n");
+}
+
+function formatValue(result: CellResult): string {
   if (result.latex !== undefined) { return `$$ ${result.latex} $$\n`; }
   const plot = plotContent(result);
   if (plot !== null) { return plot; }
@@ -65,8 +71,18 @@ function formatContent(result: CellResult): string {
   return result.text === undefined ? "" : fenced(result.text);
 }
 
-function fenced(text: string): string {
-  return "```\n" + text.replace(/(?:\r\n|\n|\r)$/, "") + "\n```\n";
+function formatPart(result: CellResult, part: CellOutputPart): string {
+  if (part.kind === "stream") { return fenced(part.text, part.name === "stderr" ? STDERR_FENCE : "```"); }
+  const spec = part.plot === undefined ? null : parsePlotSpec(part.plot);
+  const image = { alt: plotAlt(result), src: part.src };
+  return spec ? formatPlotContent(image, spec) : `![${image.alt}](${image.src})\n`;
+}
+
+/** `text` in a fence opened by `opener`; a fence of more backticks than any run inside it, so printed backticks never close it. */
+function fenced(text: string, opener = "```"): string {
+  const longest = Math.max(2, ...Array.from(text.matchAll(/`{3,}/g), (match) => match[0].length));
+  const ticks = "`".repeat(longest + 1);
+  return opener.replace(/^`+/, ticks) + "\n" + text.replace(/(?:\r\n|\n|\r)$/, "") + "\n" + ticks + "\n";
 }
 
 /** The cell labelled `label`, or the unlabeled n-th cell when `label` is `cell-<n>`; raw-format fences and fences inside divs are not cells. */

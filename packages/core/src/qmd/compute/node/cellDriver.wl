@@ -80,8 +80,18 @@ requested[c_Association, params_Association] := With[{name = c["control"]["name"
     True, params[name]
   ]];
 
+(* The front end that rasterises follows the system appearance, so in dark mode it draws light ink on a dark ground; plots are stored
+   with dark ink on a transparent ground (the notes invert them in dark themes), so the light appearance is set once before the first PNG. *)
+lightSet = False;
+useLight[] := If[! lightSet, lightSet = True; Quiet[UsingFrontEnd[SetOptions[$FrontEndSession, LightDark -> "Light"]]]];
+
+(* A graphic without its own ImageSize is drawn at most 360 by 260 points, so a square Graphics is not as tall as the note is wide. *)
+sizedGraphic[g : (_Graphics | _Graphics3D)] := If[MatchQ[Lookup[Options[g], ImageSize, Automatic], Automatic], Show[g, ImageSize -> {UpTo[360], UpTo[260]}], g];
+sizedGraphic[Legended[g : (_Graphics | _Graphics3D), rest___]] := Legended[sizedGraphic[g], rest];
+sizedGraphic[other_] := other;
+
 (* The frame is rebuilt from its pixels and written without metadata, so the same values give the same bytes (Export adds a dated exif profile). *)
-pngBytes[expr_] := Module[{image = Image[ImageData[ImportByteArray[ExportByteArray[expr, "PNG"], "PNG"], "Byte"], "Byte"], bytes},
+pngBytes[expr_] := Module[{image = (useLight[]; Image[ImageData[ImportByteArray[ExportByteArray[sizedGraphic[expr], "PNG", Background -> None], "PNG"], "Byte"], "Byte"]), bytes},
   bytes = Quiet[ExportByteArray[image, "PNG", IncludeMetaInformation -> None]];
   If[ByteArrayQ[bytes], bytes, ExportByteArray[image, "PNG"]]
 ];
@@ -107,23 +117,33 @@ segmentsQ[pts_] := ListQ[pts] && pts =!= {} && AllTrue[pts, ListQ[#] && # =!= {}
 axisNames[d_] := Take[{"x", "y", "z"}, d];
 columns[rows_, d_] := AssociationThread[axisNames[d], If[rows === {}, ConstantArray[{}, d], Transpose[rows]]];
 
+(* The colour the directives seen so far in the enclosing lists give the next primitive, as #rrggbb, or None. *)
+traceColor = None;
+hexColor[c_] := With[{rgb = Quiet[ColorConvert[c, "RGB"]]},
+  If[MatchQ[rgb, _RGBColor] && Length[rgb] >= 3 && AllTrue[Take[List @@ rgb, 3], NumericQ],
+    "#" <> StringJoin[IntegerString[Clip[Round[255 N[#]], {0, 255}], 16, 2] & /@ Take[List @@ rgb, 3]], None]];
+setColor[dir_] := With[{colors = Cases[{dir}, c : (_RGBColor | _Hue | _GrayLevel | _CMYKColor) :> c, {0, Infinity}]},
+  If[colors =!= {}, With[{hex = hexColor[Last[colors]]}, If[StringQ[hex], traceColor = hex]]]];
+colored[trace_Association] := If[StringQ[traceColor], Append[trace, "color" -> traceColor], trace];
+
 (* Line[{seg1, seg2, ...}] is one trace with the segments joined by a Null point; a non-finite coordinate is Null. *)
 lineTrace[pts_, d_] := Module[{rows},
   rows = If[segmentsQ[pts],
     With[{segs = pointRows[#, d] & /@ pts}, Join @@ Riffle[segs, ConstantArray[{ConstantArray[Null, d]}, Length[segs] - 1]]],
     pointRows[pts, d]];
-  If[rows =!= {}, Sow[Join[<|"type" -> "line"|>, columns[Map[round4, rows, {2}], d]]]]
+  If[rows =!= {}, Sow[colored[Join[<|"type" -> "line"|>, columns[Map[round4, rows, {2}], d]]]]]
 ];
 (* A point with a coordinate that is not a finite real is dropped. *)
 pointsTrace[p_, d_] := Module[{rows},
   rows = Select[Map[round4, If[pointQ[p, d], {p}, pointRows[p, d]], {2}], FreeQ[#, Null] &];
-  If[rows =!= {}, Sow[Join[<|"type" -> "points"|>, columns[rows, d]]]]
+  If[rows =!= {}, Sow[colored[Join[<|"type" -> "points"|>, columns[rows, d]]]]]
 ];
 
-(* Explicit primitives (2D after Normal, 3D outside a GraphicsComplex with polygons): Line and Point only. *)
-walkPrims[l_List, d_] := Scan[walkPrims[#, d] &, l];
+(* Explicit primitives (2D after Normal, 3D outside a GraphicsComplex with polygons): Line and Point only. A directive colours the
+   primitives after it in its own list, so each list keeps its own colour. *)
+walkPrims[l_List, d_] := Block[{traceColor = traceColor}, Scan[walkPrims[#, d] &, l]];
 walkPrims[e_?containerQ, d_] := walkPrims[First[e], d];
-walkPrims[plotDirective, _] := Null;
+walkPrims[dir : plotDirective, _] := setColor[dir];
 walkPrims[Line[pts_, ___], d_] := lineTrace[pts, d];
 walkPrims[Point[p_, ___], d_] := pointsTrace[p, d];
 walkPrims[_, _] := noSpec[];
@@ -168,8 +188,25 @@ axisLabel[HoldForm[_Symbol]] := None;
 axisLabel[x_] := label[x];
 optionValue[g_, name_] := Lookup[Cases[Options[g, name], _Rule | _RuleDelayed], name, None];
 
-plotSpec[g_] := Module[{dim = If[Head[g] === Graphics3D, 3, 2], traces, faces, title, axesOpt, labels},
+(* Consecutive line traces of one colour are one curve (Plot splits a curve at a pole or an exclusion), joined by a Null point. *)
+joinLines[a_Association, b_Association, d_] := Join[a, AssociationThread[axisNames[d], (Join[a[#], {Null}, b[#]] &) /@ axisNames[d]]];
+mergeLines[traces_List, d_] := Fold[
+  Function[{acc, t}, If[acc =!= {} && t["type"] === "line" && Last[acc]["type"] === "line" && StringQ[Lookup[t, "color", None]] && Lookup[Last[acc], "color", None] === t["color"],
+    Append[Most[acc], joinLines[Last[acc], t, d]], Append[acc, t]]], {}, traces];
+
+(* The labels of a Legended value's line, point or swatch legend, or None. *)
+legendLabels[Legended[_, legend_, ___]] := FirstCase[{legend}, (LineLegend | PointLegend | SwatchLegend)[_, labels_List, ___] :> labels, None, {0, Infinity}];
+legendLabels[_] := None;
+legendName[l_] := With[{text = Quiet[ToString[l, OutputForm, PageWidth -> Infinity]]}, If[StringQ[text] && text =!= "", text, None]];
+(* Names each trace by its colour's legend label, when the legend has one label per distinct colour, in order of first use. *)
+nameTraces[traces_List, labels_] := Module[{colors = DeleteDuplicates[Lookup[traces, "color", None]]},
+  If[! ListQ[labels] || MemberQ[colors, None] || Length[colors] =!= Length[labels], traces,
+    With[{names = AssociationThread[colors, legendName /@ labels]},
+      (If[StringQ[names[#["color"]]], Append[#, "name" -> names[#["color"]]], #] &) /@ traces]]];
+
+plotSpec[g_, legend_ : None] := Module[{dim = If[Head[g] === Graphics3D, 3, 2], traces, faces, title, axesOpt, labels},
   traces = Join @@ Reap[If[dim == 2, walkPrims[Normal[g][[1]], 2], walk3D[g[[1]]]]][[2]];
+  traces = nameTraces[mergeLines[traces, dim], legend];
   faces = Total[Length[#["faces"]] & /@ Select[traces, #["type"] === "mesh" &]];
   If[traces === {} || faces > 20000, noSpec[]];
   title = label[optionValue[g, PlotLabel]];
@@ -180,20 +217,21 @@ plotSpec[g_] := Module[{dim = If[Head[g] === Graphics3D, 3, 2], traces, faces, t
       "traces" -> traces|>]
 ];
 
-(* The spec as JSON text decoded like emit does, or None; never fails the cell and never writes to stdout. *)
-specJson[g_] := Quiet[Check[With[{spec = Catch[plotSpec[g], specTag]},
+(* The spec of the graphic a value draws (a Legended value names its traces) as JSON text decoded like emit does, or None;
+   never fails the cell and never writes to stdout. *)
+specJson[expr_] := Quiet[Check[With[{spec = With[{g = graphicOf[expr]}, If[g === None, None, Catch[plotSpec[g, legendLabels[expr]], specTag]]]},
   If[AssociationQ[spec], FromCharacterCode[ToCharacterCode[ExportString[spec, "RawJSON", "Compact" -> True]], "UTF-8"], None]], None]];
-plotEntry[g_] := With[{json = specJson[g]}, If[StringQ[json], <|"plot" -> json|>, <||>]];
+plotEntry[expr_] := With[{json = specJson[expr]}, If[StringQ[json], <|"plot" -> json|>, <||>]];
 
 (* The graphic a value draws: a Graphics or Graphics3D, or the one inside Legended; None for anything else. *)
 graphicOf[g : (_Graphics | _Graphics3D)] := g;
 graphicOf[Legended[g : (_Graphics | _Graphics3D), ___]] := g;
 graphicOf[_] := None;
-plotOf[expr_] := With[{g = graphicOf[expr]}, If[g === None, <||>, plotEntry[g]]];
+plotOf[expr_] := plotEntry[expr];
 
 pngText[expr_] := "data:image/png;base64," <> BaseEncode[pngBytes[expr]];
 (* The spec JSON of the graphic a value draws, or None. *)
-specOf[expr_] := With[{g = graphicOf[expr]}, If[g === None, None, specJson[g]]];
+specOf[expr_] := specJson[expr];
 
 (* Manipulate holds its arguments; the body is evaluated with each control symbol replaced by its value, like one frame of the live view.
    The frame rides along unrendered, so evaluate renders its PNG only when the answer needs it and builds its spec after the message capture. *)
@@ -213,6 +251,41 @@ captured[expr_] := Module[{out, msg, result},
   msg = OpenWrite[CharacterEncoding -> "UTF-8", PageWidth -> Infinity];
   result = Block[{$Output = {out}, $Messages = {msg}, $MessagePrePrint = oneLine}, CheckAbort[expr, $Aborted]];
   {result, readText[Close[out]], readText[Close[msg]]}
+];
+
+(* A value already in a textual form (TeXForm, InputForm, ...) is shown as that text, not typeset again. *)
+formQ[expr_] := MatchQ[Head[expr], TeXForm | InputForm | FullForm | OutputForm | CForm | FortranForm | MathMLForm];
+
+(* A list of graphics is drawn as one row of them (three per row beyond three), as a notebook shows it. *)
+graphicsListQ[expr_] := ListQ[expr] && expr =!= {} && AllTrue[expr, graphicOf[#] =!= None &];
+graphicsGrid[l_List] := If[Length[l] <= 3, GraphicsRow[sizedGraphic /@ l], GraphicsGrid[Partition[sizedGraphic /@ l, 3, 3, {1, 1}, {}]]];
+
+(* TeXForm of a large value takes minutes (a 5000-element list, a 300 by 300 matrix), so past maxLatexLeaves leaves the value is text:
+   its dimensions first, then its InputForm cut to maxText characters. *)
+maxLatexLeaves = 2000;
+maxText = 20000;
+largeText[expr_] := Module[{dims = Dimensions[expr], head, text},
+  head = Which[
+    MatrixQ[expr], StringRiffle[ToString /@ Take[dims, 2], FromCharacterCode[215]] <> " matrix",
+    ListQ[expr], ToString[Length[expr]] <> "-element list",
+    True, ToString[Head[expr], InputForm] <> " expression"];
+  (* A matrix is one row per line. Only the first elements are written out (each takes at least two characters), so a huge list costs no more than the cut. *)
+  text = Which[
+    MatrixQ[expr], StringRiffle[(ToString[#, InputForm] &) /@ Take[expr, UpTo[200]], "\n"],
+    ListQ[expr] && Length[expr] > maxText / 2, StringDrop[ToString[Take[expr, maxText / 2], InputForm], -1] <> ", ...}",
+    True, ToString[expr, InputForm]];
+  head <> "\n" <> cutText[text, maxText]
+];
+
+(* The cell's syntax error, with the line (and column) the parser stopped at, in place of the parser's message. *)
+syntaxError[code_String] := Module[{length = SyntaxLength[code], prefix, line, column},
+  If[length >= StringLength[code],
+    "Syntax error: incomplete expression on line " <> ToString[StringCount[StringTrim[code, Whitespace ~~ EndOfString], "\n"] + 1],
+    prefix = StringTake[code, length];
+    line = StringCount[prefix, "\n"] + 1;
+    column = length - Max[0, Last[Flatten[{0, StringPosition[prefix, "\n"][[All, 1]]}]]] + 1;
+    "Syntax error on line " <> ToString[line] <> ", column " <> ToString[column]
+  ]
 ];
 
 (* Evaluates the code in Global`. A Manipulate frame's PNG is rendered in a second capture whose output and messages count as the cell's,
@@ -239,8 +312,11 @@ evaluate[code_String, params_Association, preview_] := Module[{result, printed, 
     MatchQ[result, frameResult[_Association, _]], Join[result[[1]], plotOf[result[[2]]]],
     result === Null, <||>,
     StringQ[result], <|"text" -> result|>,
-    graphicOf[result] =!= None, With[{json = specJson[graphicOf[result]]},
+    formQ[result], <|"text" -> cutText[ToString[result], maxText]|>,
+    graphicOf[result] =!= None, With[{json = specJson[result]},
       If[preview && StringQ[json], <|"plot" -> json|>, Join[<|"text" -> pngText[result]|>, If[StringQ[json], <|"plot" -> json|>, <||>]]]],
+    graphicsListQ[result], <|"text" -> pngText[graphicsGrid[result]]|>,
+    LeafCount[result] > maxLatexLeaves, <|"text" -> largeText[result]|>,
     True, <|"latex" -> Quiet[ToString[TeXForm[result]]]|>
   ];
   (* An error made of the messages does not repeat them as warnings. *)
@@ -320,7 +396,7 @@ main[] := Module[{line, request, id, code, params, preview, invalid, outcome, ma
     KeyValueMap[setParam, params];
     preview = Lookup[request, "preview", False] === True;
     (* No Check here: Check also sees the messages that evaluate redirects into the error text. *)
-    outcome = evaluate[code, params, preview];
+    outcome = If[SyntaxQ[code], evaluate[code, params, preview], {<|"error" -> syntaxError[code]|>, ""}];
     emit[id, outcome[[1]], outcome[[2]]]
   ]
 ];
