@@ -3,7 +3,7 @@ export {
   ensurePrivateDir, isGroupOrOtherWritable, NodeLibraryFileSystem, PRIVATE_DIR_MODE, PRIVATE_FILE_MODE, readOptionalFile, writeFileAtomic, writeSyncedFile,
 } from "./fileSystem.js";
 export {
-  createDeviceIdentity, createDeviceLocalLayout, deriveLibraryKey, loadSharedConfig, readSharedLibraryRoot, resolveCacheDir, resolveDeviceStateDir,
+  createDeviceIdentity, createDeviceLocalLayout, deriveLibraryKey, deviceAiKeyRecordsPath, loadSharedConfig, readSharedLibraryRoot, resolveCacheDir, resolveDeviceStateDir,
   resolveSharedConfigDir, resolveSharedConfigPath, updateSharedConfig, type DeviceLocalLayout,
 } from "./layout.js";
 export {

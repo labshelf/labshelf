@@ -1,7 +1,8 @@
-// Builds the reader's equation port for VS Code: the arXiv source over an e-print cache in the library folder, then the pix2tex source and its install when the host supplies them, then the AI vision source over the host's key store; the AI key offer is true while no key is stored.
+// Builds the reader's equation port for VS Code: the arXiv source over an e-print cache in the library folder, then the pix2tex source and its install when the host supplies them, then the AI vision source over the host's AI settings, each behind its Read images switch; the AI key offer is true while the AI method has no usable connection.
 import {
-  EPRINT_CACHE_DIR, SOURCE_FACTS_SUFFIX, createAiVisionSource, createPaperSourceFacts, createArxivEquationSource, createEquationExtractor,
-  type AiCredentialStore, type EprintCache, type EquationPort, type EquationSource, type FetchLike, type ILogger, type LibraryFileSystem, type PaperRecord, type PaperSourceFactsPort, type PostFetch,
+  EPRINT_CACHE_DIR, SOURCE_FACTS_SUFFIX, createAiVisionSource, createPaperSourceFacts, createArxivEquationSource, createEquationExtractor, gateEquationSource,
+  type AiCredentialStore, type AiFetch, type AiSettings, type EprintCache, type EquationPort, type EquationSource, type FetchLike, type ILogger, type LibraryFileSystem, type PaperRecord,
+  type PaperSourceFactsPort, type Pix2texState,
 } from "@labshelf/core";
 
 export interface EquationPortDeps {
@@ -17,23 +18,29 @@ export interface EquationPortDeps {
   version: string;
   /** The pix2tex of this host; absent where it cannot run (the browser reader). */
   pix2tex?: Pix2texHost;
-  /** The AI keys of this host; the AI source runs over its store. */
+  /** The AI settings and keys of this host; the AI source runs over them. */
   ai?: AiKeyHost;
 }
 
-/** What the port needs of the AI keys: the store the source reads, whether a key is stored (kept in memory, so it answers at once), and the dialog that adds one. */
+/** What the port needs of the AI settings: the keys, the settings read before each request, whether the AI method can be used now, and where a key is added. */
 export interface AiKeyHost {
   credentials: AiCredentialStore;
-  hasKey(): boolean;
-  /** Asks for the provider, then the key; true when a key was stored. */
+  settings(): Promise<AiSettings>;
+  /** Whether the Read images AI method has a connection it can use; answers from memory, so it answers at once. */
+  usable(): boolean;
+  /** Opens the AI settings, where a key is added; true when the user can add one there. */
   addKey(): Promise<boolean>;
 }
 
-/** What the port needs of pix2tex: its source, whether to offer the install, and the install itself. */
+/** What the port and Settings need of pix2tex: its source, whether to offer the install, the install, whether it is there, and a read of one PNG. */
 export interface Pix2texHost {
   source: EquationSource;
   offer(): Promise<"install" | "none">;
   install: NonNullable<EquationPort["installPix2tex"]>;
+  /** Installed (the managed one or a Python that has it), missing, or unsupported on this machine. */
+  status(): Promise<Extract<Pix2texState, "installed" | "missing" | "unsupported">>;
+  /** Reads one equation PNG, as the Settings test does with the sample. */
+  read(png: Uint8Array): Promise<string | undefined>;
 }
 
 // An old-style arXiv id has a slash (hep-th/9901001), which must not become a folder.
@@ -67,19 +74,24 @@ export function createVsCodeSourceFacts(deps: Pick<EquationPortDeps, "fs" | "joi
   });
 }
 
-/** The global fetch the AI providers are posted through. */
-export const postFetch: PostFetch = (url, init) => globalThis.fetch(url, { method: init.method, headers: init.headers, body: init.body, ...(init.signal ? { signal: init.signal } : {}) });
+/** The global fetch the AI providers are called through: GET or POST, with a body only when the request has one. */
+export const postFetch: AiFetch = (url, init) => globalThis.fetch(url, {
+  method: init.method, headers: init.headers, ...(init.body !== undefined ? { body: init.body } : {}), ...(init.signal ? { signal: init.signal } : {}),
+});
 
-/** @returns the port the reader extracts equations through: the arXiv source, then pix2tex and the AI vision source when the host has them; the AI key is offered while none is stored. */
+/** @returns the port the reader extracts equations through: the arXiv source, then pix2tex and the AI vision source when the host has them, each behind its switch; the AI key is offered while the AI method has no usable connection. */
 export function createVsCodeEquationPort(deps: EquationPortDeps): EquationPort {
-  const arxiv = createArxivEquationSource({ recordOf: deps.recordOf, fetch: userAgentFetch(deps.version), cache: createEprintCache(deps), logger: deps.logger });
   const { pix2tex, ai } = deps;
-  const sources: EquationSource[] = [arxiv];
-  if (pix2tex) { sources.push(pix2tex.source); }
-  if (ai) { sources.push(createAiVisionSource({ credentials: ai.credentials, fetch: postFetch, logger: deps.logger })); }
+  const readImages = async (): Promise<AiSettings["readImages"] | undefined> => (ai ? (await ai.settings()).readImages : undefined);
+  const isOn = (method: "arxiv" | "pix2tex") => async (): Promise<boolean> => (await readImages())?.[method] ?? true;
+  const arxiv = createArxivEquationSource({ recordOf: deps.recordOf, fetch: userAgentFetch(deps.version), cache: createEprintCache(deps), logger: deps.logger });
+  const sources: EquationSource[] = [gateEquationSource(arxiv, isOn("arxiv"))];
+  if (pix2tex) { sources.push(gateEquationSource(pix2tex.source, isOn("pix2tex"))); }
+  if (ai) { sources.push(createAiVisionSource({ settings: ai.settings, credentials: ai.credentials, fetch: postFetch, logger: deps.logger })); }
+  const offerPix2tex = async (): Promise<"install" | "none"> => (pix2tex && (await isOn("pix2tex")()) ? pix2tex.offer() : "none");
   return createEquationExtractor({
     sources,
-    offers: { pix2tex: pix2tex ? () => pix2tex.offer() : async () => "none", aiKey: () => (ai ? !ai.hasKey() : false) },
+    offers: { pix2tex: offerPix2tex, aiKey: () => (ai ? !ai.usable() : false) },
     logger: deps.logger,
     ...(pix2tex ? { installPix2tex: pix2tex.install } : {}),
     ...(ai ? { addAiKey: () => ai.addKey() } : {}),

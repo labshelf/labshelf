@@ -1,10 +1,8 @@
 // Registers the labshelf.ai.* commands.
-// INVARIANT: handlers resolve the AiService lazily, because it can be created after activation.
+// INVARIANT: handlers read the AiService from the holder at each call, because it is started and swapped after activation.
 import * as vscode from "vscode";
 
-import type { AiService } from "@labshelf/core";
-
-export type AiServiceProvider = () => AiService | null;
+import type { AiServiceHolder } from "../ai/aiServiceHolder.js";
 
 const REQUIRED_MESSAGE = "Similar-paper indexing is not available. Configure a library and enable it in settings.";
 
@@ -13,34 +11,23 @@ const REQUIRED_MESSAGE = "Similar-paper indexing is not available. Configure a l
  */
 export function registerAiCommands(
   context: vscode.ExtensionContext,
-  getAiService: AiServiceProvider,
+  ai: Pick<AiServiceHolder, "current" | "rebuild">,
 ): void {
   context.subscriptions.push(
-    vscode.commands.registerCommand("labshelf.ai.rebuildIndex", withAiService(getAiService, rebuildIndex)),
+    vscode.commands.registerCommand("labshelf.ai.rebuildIndex", () => rebuildIndex(ai)),
     // Lands on the AI category of the LabShelf Settings tab, the one settings page, rather than VS Code's settings filtered by id.
     vscode.commands.registerCommand("labshelf.ai.openSettings", () => vscode.commands.executeCommand("labshelf.settings", "ai")),
   );
 }
 
-function withAiService(
-  getAiService: AiServiceProvider,
-  run: (service: AiService) => Promise<void>,
-): () => Promise<void> {
-  return async () => {
-    const service = getAiService();
-    if (!service) {
-      vscode.window.showWarningMessage(REQUIRED_MESSAGE);
-      return;
-    }
-    await run(service);
-  };
-}
-
-async function rebuildIndex(service: AiService): Promise<void> {
+/** Reindexes every paper, whether or not its PDF changed. */
+async function rebuildIndex(ai: Pick<AiServiceHolder, "current" | "rebuild">): Promise<void> {
+  if (!ai.current()) {
+    void vscode.window.showWarningMessage(REQUIRED_MESSAGE);
+    return;
+  }
   await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "LabShelf: rebuilding the similar-paper index" },
-    async () => {
-      await service.rebuildAll();
-    },
+    () => ai.rebuild(),
   );
 }
