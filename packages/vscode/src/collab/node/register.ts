@@ -30,7 +30,7 @@ import {
 import { createDeviceIdentity, createDeviceLocalLayout, createNodeProjectReadCompositionRoot, NodeLibraryFileSystem } from "@labshelf/core/node";
 import type { LibraryRootController } from "../../activation/index.js";
 import { openLibraryLogger } from "../../activation/index.js";
-import { openRelayAccounts, registerRelay, CONNECT_RELAY_COMMAND } from "../../relay/node/index.js";
+import { openRelayAccounts, registerRelay, withDevRelayAccount, CONNECT_RELAY_COMMAND } from "../../relay/node/index.js";
 import { createUserNameStore } from "../../account/index.js";
 import type { WritingProjects } from "../../writing/index.js";
 import { provideProjectChatBackend } from "../../writing/projectChat/index.js";
@@ -312,10 +312,11 @@ function createHost(context: vscode.ExtensionContext, controller: Controller, pr
   ));
   context.subscriptions.push(editors, presence, shares);
   context.subscriptions.push(provideChatBackend(shares, logger, userName), provideShareFacts(shares, userName));
-  const relay = openRelayAccounts(context.secrets, logger);
+  // `relay` is what the Cloudflare lifecycle reads; under the dev override only sharing sees the local relay's stand-in account.
+  const { collab: sharingRelay, lifecycle: relay } = withDevRelayAccount(openRelayAccounts(context.secrets, logger), process.env);
   // Built once over the ports; the resumed connections, the sharing host and the rotation all use it.
   const ports: ShareFlowPorts = createCollabPorts({
-    secrets: context.secrets, state: context.globalState, libraryRoot, logger, projects, shares, editors, relay, userName,
+    secrets: context.secrets, state: context.globalState, libraryRoot, logger, projects, shares, editors, relay: sharingRelay, userName,
     ...(spaces ? { spaces: createSharedSpaceCatalog(spaces) } : {}),
     onResumed: (connection) => {
       void invitations.publishCard(connection).catch((error: unknown) => logger.error("collab", error, { action: "publish the card", shareId: connection.shareId }));

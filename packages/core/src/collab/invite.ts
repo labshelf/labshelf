@@ -1,6 +1,6 @@
 // Formats the invite link that carries a share key and the hosts of its relays, and parses one from pasted text.
 import { bytesToBase64Url, decodeKeyBytes } from "../encoding/index.js";
-import { formatRelayHost, parseRelayHost } from "../relay/index.js";
+import { formatRelayHost, isLoopbackHost, parseRelayHost } from "../relay/index.js";
 import { SHARE_KEY_BYTES, deriveShareId } from "../shareKey/index.js";
 
 // The secrets sit in the fragment so they never reach a server that sees the URL.
@@ -69,6 +69,16 @@ export interface InviteRelay {
 export function isHttpsUrl(text: string): boolean {
   try {
     return new URL(text).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** `https:`, or `http:` to a relay on this machine (`127.0.0.1` or `localhost`, any port). */
+export function isRelayUrl(text: string): boolean {
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHost(url.hostname));
   } catch {
     return false;
   }

@@ -47,4 +47,27 @@ describe("relay host codec", () => {
       expect(parseRelayHost(text)).toBeUndefined();
     },
   );
+
+  it.each([
+    ["http://127.0.0.1:8787", "http:127.0.0.1:8787"],
+    ["http://localhost:9000", "http:localhost:9000"],
+    ["http://localhost", "http:localhost"],
+  ])("round trips the loopback http relay %s as http:<host>", (url, text) => {
+    expect(formatRelayHost(url)).toBe(text);
+    expect(parseRelayHost(text)).toBe(url);
+  });
+
+  it.each(["http://example.com", "http://192.168.1.2", "http://192.168.1.2:8787", "http://127.0.0.1:8787/relay"])(
+    "refuses to write the http relay %s that is not a bare loopback host",
+    (url) => {
+      expect(() => formatRelayHost(url)).toThrow(TypeError);
+    },
+  );
+
+  it.each(["http:example.com", "http:192.168.1.2", "http:127.0.0.1:80", "http:", "http:localhost/x"])(
+    "refuses to read the http host text %s",
+    (text) => {
+      expect(parseRelayHost(text)).toBeUndefined();
+    },
+  );
 });

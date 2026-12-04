@@ -117,3 +117,14 @@ describe("keysUnscoped", () => {
     });
   });
 });
+
+// Pins which relay URLs a stored share may name: https, or http only to a relay on this machine.
+describe("parseStoredShare relays", () => {
+  it.each(["https://relay.test", "http://127.0.0.1:8787", "http://localhost:9000"])("keeps %s", (url) => {
+    expect(parseStoredShare({ key: "AQ", relays: [{ url }] })).toEqual({ key: "AQ", relays: [{ url }] });
+  });
+
+  it.each(["http://example.com", "http://192.168.1.2"])("drops the entry naming %s", (url) => {
+    expect(parseStoredShare({ key: "AQ", relays: [{ url }] })).toBeUndefined();
+  });
+});

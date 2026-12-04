@@ -1,5 +1,5 @@
 // Keeps the key and relay list of each share per library, and the member's display name, in extension storage.
-import { base64UrlToBytes, bytesToBase64Url, isHttpsUrl, isRecord, type ILogger, type InviteRelay, type ShareKeyStore, type StoredInvite } from "@labshelf/core";
+import { base64UrlToBytes, bytesToBase64Url, isRelayUrl, isRecord, type ILogger, type InviteRelay, type ShareKeyStore, type StoredInvite } from "@labshelf/core";
 import { bx } from "../platform";
 
 /** `libraryId` names the library open at the time of each call; the user can switch libraries while the page is open. */
@@ -46,7 +46,7 @@ export async function readMemberName(): Promise<string | undefined> {
 const SHARES_STORAGE_KEY = "collabShares";
 
 function toRelay(value: unknown): InviteRelay | undefined {
-  if (!isRecord(value) || typeof value["url"] !== "string" || !isHttpsUrl(value["url"])) { return undefined; }
+  if (!isRecord(value) || typeof value["url"] !== "string" || !isRelayUrl(value["url"])) { return undefined; }
   return { url: value["url"] };
 }
 

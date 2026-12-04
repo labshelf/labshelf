@@ -15,6 +15,16 @@ describe("relay list", () => {
     expect(readRelayList(index)).toEqual([{ url: ONE, addedBy: "Ada" }, { url: TWO, addedBy: "Grace" }]);
   });
 
+  it("accepts http only to a relay on this machine", () => {
+    const index = new Y.Doc();
+    expect(addRelay(index, { url: "http://127.0.0.1:8787", addedBy: "Ada" })).toBe(true);
+    expect(addRelay(index, { url: "http://localhost:9000", addedBy: "Ada" })).toBe(true);
+    expect(addRelay(index, { url: "http://example.com", addedBy: "Ada" })).toBe(false);
+    expect(addRelay(index, { url: "http://192.168.1.2", addedBy: "Ada" })).toBe(false);
+    readShareIndexDocRelays(index).push([{ url: "http://192.168.1.2", addedBy: "Eve" }]);
+    expect(readRelayList(index).map((entry) => entry.url)).toEqual(["http://127.0.0.1:8787", "http://localhost:9000"]);
+  });
+
   it("skips entries a peer wrote in another shape", () => {
     const index = new Y.Doc();
     readShareIndexDocRelays(index).push([{ url: "ftp://x", addedBy: "Ada" } as never, { url: TWO } as never, { url: ONE, addedBy: "Ada" }, { url: ONE, addedBy: "Eve" }]);

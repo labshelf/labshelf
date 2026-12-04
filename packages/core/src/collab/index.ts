@@ -7,7 +7,7 @@ export { INVITE_LIFETIME_MS, SealedInviteError, openInvite, sealInvite } from ".
 export type {
   OpenInviteOptions, SealInviteInput, SealedInviteEnvelope, SealedInviteErrorReason, SealedInvitePayload, SenderCard,
 } from "./sealedInvite.js";
-export { assertInviteHasRelay, formatInvite, InviteWithoutRelayError, isHttpsUrl, parseInvite } from "./invite.js";
+export { assertInviteHasRelay, formatInvite, InviteWithoutRelayError, isHttpsUrl, isRelayUrl, parseInvite } from "./invite.js";
 export type { Invite, InviteError, InviteRelay, ParseInviteResult } from "./invite.js";
 export {
   SHARE_KEY_BYTES, createNextShareKey, createShareKey, deriveContentShareKey, derivePresenceShareKey, deriveRelayToken, deriveShareId,
