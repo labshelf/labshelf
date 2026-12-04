@@ -28,18 +28,33 @@ export function formatMarkdownPlain(text: string): string {
     .replace(/\s+/g, " ").trim();
 }
 
-// Inline spans a LaTeX citation keeps as markup; everything else is escaped text.
-const LATEX_SPANS = /(?<!\\)\$([^$]+)\$|\*\*([^*]+)\*\*|__([^_]+)__|(?<![\w*])\*([^*\s][^*]*)\*|(?<!\w)_([^_\s][^_]*)_(?!\w)|`([^`]+)`|!?\[([^\]]*)\]\([^)]*\)/g;
+// Inline spans a LaTeX citation keeps as markup; everything else is escaped text. A note is Markdown with LaTeX in it, so the
+// LaTeX the user wrote is kept as written: a command with its [] and {} arguments (one level of nested braces), a control
+// symbol such as \% or \, and math in $…$, $$…$$, \(…\) or \[…\], and ~ stays a tie. A Markdown escape (\*, \[ left open)
+// is the character itself.
+const LATEX_SPANS = new RegExp([
+  String.raw`(?<command>\\[A-Za-z@]+\*?(?:\[[^\]]*\]|\{(?:[^{}]|\{[^{}]*\})*\})*)`,
+  String.raw`(?<math>\\\(.*?\\\)|\\\[.*?\\\]|\$\$[^$]+\$\$|(?<!\\)\$[^$]+\$)`,
+  String.raw`(?<symbol>\\[\\{}$&#_%~^ ,;:!]|~)`,
+  String.raw`\\(?<escaped>[*\x60[\]()<>|+.-])`,
+  String.raw`\*\*(?<bold>[^*]+)\*\*|__(?<boldUnderscore>[^_]+)__|(?<![\w*])\*(?<italic>[^*\s][^*]*)\*|(?<!\w)_(?<italicUnderscore>[^_\s][^_]*)_(?!\w)`,
+  String.raw`\x60(?<code>[^\x60]+)\x60|!?\[(?<link>[^\]]*)\]\([^)]*\)`,
+].join("|"), "g");
 
-/** Inline Markdown as LaTeX text: inline math kept, bold, italics and code as their commands, a link as its text, the rest escaped. */
+/**
+ * Inline Markdown as LaTeX text: the LaTeX written in it (commands, control symbols, ~, math) kept, bold, italics and code as
+ * their commands, a link as its text, the rest escaped so it prints as typed.
+ */
 export function formatMarkdownLatex(text: string): string {
   const flat = text.replace(ATTRIBUTES, "").replace(/\s+/g, " ").trim();
   let out = "";
   let last = 0;
   for (const match of flat.matchAll(LATEX_SPANS)) {
     out += escapeLatexText(flat.slice(last, match.index));
-    const [, math, bold, boldUnderscore, italic, italicUnderscore, code, link] = match;
-    if (math !== undefined) { out += `$${math}$`; }
+    const { command, math, symbol, escaped, bold, boldUnderscore, italic, italicUnderscore, code, link } = match.groups!;
+    const kept = command ?? math ?? symbol;
+    if (kept !== undefined) { out += kept; }
+    else if (escaped !== undefined) { out += escapeLatexText(escaped); }
     else if (bold !== undefined || boldUnderscore !== undefined) { out += `\\textbf{${escapeLatexText((bold ?? boldUnderscore)!)}}`; }
     else if (italic !== undefined || italicUnderscore !== undefined) { out += `\\emph{${escapeLatexText((italic ?? italicUnderscore)!)}}`; }
     else if (code !== undefined) { out += `\\texttt{${escapeLatexText(code)}}`; }

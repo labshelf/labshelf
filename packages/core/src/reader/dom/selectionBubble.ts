@@ -14,6 +14,7 @@ import { renderIcon, type IconName } from "../../ui/index.js";
 import { QMD_VOCABULARY } from "../../qmd/dom/index.js";
 import { editMenuEntries, findElement, renderElement, renderPillBar, runClipboardCommand, showMenu, type MenuEntry, type MenuTreeEntry, type PillButton } from "../../ui/dom/index.js";
 import { isReaderKeyEvent } from "./scope.js";
+import { normalizePdfText } from "../../text/index.js";
 
 const HIDE_GRACE_MS = 150;
 /** How far, in px, the pointer may move between press and release for the release to count as a click on a highlight. */
@@ -383,7 +384,7 @@ export class SelectionBubble {
   }
 }
 
-/** The part of a selection on one page: its text and a range from its first to its last selected character of the text layer. */
+/** The part of a selection on one page: its text as prose (`normalizePdfText`) and a range from its first to its last selected character of the text layer. */
 interface SelectionPage extends SelectionBubbleContent { range: Range }
 
 /**
@@ -415,10 +416,28 @@ function deriveSelectionPages(range: Range): SelectionPage[] {
       part.setEnd(last.node, last.end);
     }
     const pageNumber = Number(page.dataset["pageNumber"]);
-    const text = part.toString().trim();
+    const text = normalizePdfText(deriveLayerText(textLayer, part));
     if (pageNumber > 0 && text) { parts.push({ text, pageNumber, page, range: part }); }
   }
   return parts;
+}
+
+/**
+ * The text of `range` inside `textLayer`, a line break at each pdf.js line-end `<br>`, which Range.toString() drops; without
+ * it a line-end hyphen ("be-" / "tween") cannot be joined and the last word of a line runs into the next line's first.
+ */
+function deriveLayerText(textLayer: Element, range: Range): string {
+  let text = "";
+  const walker = document.createTreeWalker(textLayer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!range.intersectsNode(node)) { continue; }
+    if (node instanceof Text) {
+      text += node.data.slice(node === range.startContainer ? range.startOffset : 0, node === range.endContainer ? range.endOffset : node.length);
+    } else if (node instanceof HTMLBRElement) {
+      text += "\n";
+    }
+  }
+  return text;
 }
 
 /**
