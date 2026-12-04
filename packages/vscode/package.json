@@ -1153,7 +1153,7 @@
         },
         {
           "command": "labshelf.decks.insertQr",
-          "when": "!virtualWorkspace && labshelf.writing.projectOpen"
+          "when": "!virtualWorkspace && labshelf.writing.hasProject"
         },
         {
           "command": "labshelf.decks.reopenAsDeck",

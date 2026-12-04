@@ -17,7 +17,7 @@ export interface ShareReader {
   fetchBlob(shareId: string, hash: string): Promise<Uint8Array | undefined>;
 }
 
-/** `code` is a relay refusal code, `incompatibleRelay`, `malformed` for an unreadable answer, or `network`. */
+/** `code` is a relay refusal code, `incompatibleRelay`, `notFound` for a 404 with no refusal (a relay that does not serve share links), `malformed` for an unreadable answer, or `network`. */
 export class ShareRequestError extends Error {
   constructor(readonly code: string, readonly status: number, detail: string) {
     super(`Share request failed (${code}): ${detail}`);
@@ -46,6 +46,7 @@ async function refusal(response: Response, call: Call): Promise<ShareRequestErro
   const json: unknown = await response.json().catch(() => undefined);
   const decoded = decodeRefusal(json);
   if (decoded.ok) { return new ShareRequestError(decoded.value.error, response.status, `${where} refused`); }
+  if (response.status === 404) { return new ShareRequestError("notFound", 404, `${where}: not found, so this relay does not support sharing`); }
   const detail = decoded.error === "incompatibleRelay" ? `${where}: the relay speaks ${decoded.worker}` : `${where}: unreadable answer`;
   return new ShareRequestError(decoded.error, response.status, detail);
 }
