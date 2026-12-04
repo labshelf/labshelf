@@ -210,13 +210,33 @@ export function selectSlide(ed: Editor, index: number): void {
   renderChrome(ed);
 }
 
-export function beginEditing(ed: Editor, block: string, target: Element | null): void {
+/** A point on the slide, in slide px: the frame shows the slide at its own size, so it is also a point in the frame document. */
+export interface SlidePoint { x: number; y: number }
+
+/** The leaf under the point, else the nearest one; the first leaf when none has a size (no layout). */
+function leafNear<T extends { element: HTMLElement }>(leaves: readonly T[], at: SlidePoint): T | undefined {
+  let best: T | undefined;
+  let bestDistance = Infinity;
+  for (const leaf of leaves) {
+    const rect = leaf.element.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) continue;
+    const dx = Math.max(rect.left - at.x, 0, at.x - rect.right);
+    const dy = Math.max(rect.top - at.y, 0, at.y - rect.bottom);
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance) { best = leaf; bestDistance = distance; }
+  }
+  return best;
+}
+
+/** Opens a leaf of the block for text editing: the leaf holding `target` when it is a frame element, the leaf under or nearest it when it is a slide point, else the first. */
+export function beginEditing(ed: Editor, block: string, target: Element | SlidePoint | null): void {
   if (isReadOnly(ed) || ed.destroyed) return;
   commitEditing(ed);
   const model = findBlock(ed, block);
   if (!model) return;
   const leaves = ed.frame.leaves().filter((leaf) => leaf.block === block && !model.leaves[leaf.index]?.math);
-  const leaf = (target ? leaves.find((candidate) => candidate.element.contains(target)) : undefined) ?? leaves[0];
+  const picked = target === null ? undefined : "nodeType" in target ? leaves.find((candidate) => candidate.element.contains(target)) : leafNear(leaves, target);
+  const leaf = picked ?? leaves[0];
   if (!leaf) return;
   ed.leaf.begin(leaf.element, block, leaf.index);
   setSelection(ed, { slide: ed.selection.slide, blocks: [block] });

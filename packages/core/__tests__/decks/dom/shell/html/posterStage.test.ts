@@ -458,3 +458,54 @@ describe("A10 poster stage, HTML half", () => {
     expect(lastChange(onChange).html).toBe(START.html);
   });
 });
+
+describe("text editing on the poster stage (qa_poster2 Q1-Q3, Q7)", () => {
+  const frameDoc = (): Document => host.querySelector<HTMLIFrameElement>("iframe.deck-editor-frame")!.contentDocument!;
+  const editable = (): HTMLElement | null => frameDoc().querySelector<HTMLElement>("[contenteditable='true']");
+  const press = (id: string): void => {
+    const at = centre(layoutOf().columns.flat().find((box) => box.id === id)!.rect);
+    fire("pointerdown", boxOf(id), at.x, at.y);
+    fire("pointerup", boxOf(id), at.x, at.y);
+  };
+
+  it("a press on a section moves no box node, so the browser still fires click and dblclick on it", async () => {
+    await openPoster();
+    const removed: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) for (const node of Array.from(record.removedNodes)) if (node instanceof Element && node.hasAttribute("data-block-box")) removed.push(node.getAttribute("data-block-box")!);
+    });
+    observer.observe(host, { subtree: true, childList: true });
+    press("s3");
+    await settle();
+    observer.disconnect();
+    expect(selected()).toEqual(["s3"]);
+    expect(removed).toEqual([]);
+  });
+
+  it("a press on a section focuses its box, so Enter opens its text", async () => {
+    await openPoster();
+    press("s3");
+    await settle();
+    expect(document.activeElement).toBe(boxOf("s3"));
+    boxOf("s3").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await settle();
+    expect(editable()?.textContent).toBe("Three");
+  });
+
+  it("a double-click over a section's paragraph opens the paragraph, not the heading", async () => {
+    await openPoster();
+    const rect = layoutOf().columns[1]![0]!.rect;
+    const block = frameDoc().querySelector('[data-block="s3"]')!;
+    const place = (el: Element, top: number, height: number): void => {
+      el.getBoundingClientRect = () => ({ left: rect.left, top, width: rect.width, height, right: rect.left + rect.width, bottom: top + height, x: rect.left, y: top, toJSON: () => ({}) }) as DOMRect;
+    };
+    place(block.querySelector("h2")!, rect.top, 40);
+    place(block.querySelector("p")!, rect.top + 60, 40);
+    const at = { x: rect.left + rect.width / 2, y: rect.top + 80 };
+    fire("pointerdown", boxOf("s3"), at.x, at.y);
+    fire("pointerup", boxOf("s3"), at.x, at.y);
+    fire("dblclick", boxOf("s3"), at.x, at.y);
+    await settle();
+    expect(editable()?.textContent).toBe("Text of Three.");
+  });
+});

@@ -59,7 +59,14 @@ export function bindEditorEvents(ed: Editor): ResizeObserver | null {
   stage.addEventListener("pointerup", () => { endDrag(ed, true); endMarquee(ed, true); });
   stage.addEventListener("pointercancel", () => { endDrag(ed, false); endMarquee(ed, false); });
   const boxId = (target: EventTarget | null): string | null | undefined => (target instanceof Element ? target.closest("[data-block-box]")?.getAttribute("data-block-box") : null);
-  stage.addEventListener("dblclick", (event) => { const id = boxId(event.target); if (id) beginEditing(ed, id, null); });
+  // The box covers the frame, so the leaf to open is the one under the pointer on the slide.
+  stage.addEventListener("dblclick", (event) => {
+    const id = boxId(event.target);
+    if (!id) return;
+    const rect = stage.getBoundingClientRect();
+    const scale = ed.scale || 1;
+    beginEditing(ed, id, { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale });
+  });
   root.addEventListener("keydown", (event) => onKey(ed, event));
   bindPan(ed);
   const resize = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (!ed.drag) renderChrome(ed); }) : null;

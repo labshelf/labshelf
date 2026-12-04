@@ -88,13 +88,20 @@ function syncBoxes(el: HTMLElement, boxes: Map<string, HTMLElement>, blocks: rea
     box.remove();
     boxes.delete(id);
   }
+  let previous: HTMLElement | null = null;
   for (const { id, rect } of blocks) {
     let box = boxes.get(id);
     if (!box) {
       box = renderElement("div", { class: "deck-editor-box", role: "button", tabindex: "0", "aria-label": `Block ${id}`, "data-block-box": id });
       boxes.set(id, box);
     }
-    el.append(box);
+    // INVARIANT: a box already in place is never re-inserted. Moving the pressed box out of the document drops its click and dblclick
+    // in Chromium and its focus everywhere, which made double-click and the stage keys dead on the poster stage.
+    if (box.parentNode !== el || box.previousElementSibling !== previous) {
+      if (previous) previous.after(box);
+      else el.prepend(box);
+    }
+    previous = box;
     placeBox(box, rect, state.scale, state.selected.includes(id), state.editing === id, state.handles);
   }
 }
@@ -119,7 +126,7 @@ export function createDeckOverlay(): DeckOverlay {
       union ??= renderElement("div", { class: "deck-editor-selection", "data-selection-box": "" });
       placeRect(union, unionRect(members.map((member) => member.rect)), scale);
       syncHandles(union, true);
-      el.append(union);
+      if (union.parentNode !== el) el.append(union);
     },
     box: (id) => boxes.get(id),
     selectionBox: () => union,

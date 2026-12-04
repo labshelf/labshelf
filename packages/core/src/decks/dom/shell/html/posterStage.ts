@@ -168,11 +168,15 @@ function onKey(rt: StageRuntime, event: KeyboardEvent): void {
 function onPress(rt: StageRuntime, event: PointerEvent): void {
   const { ctx, layout } = rt;
   if (!layout || rt.gesture || event.button !== 0 || ctx.view.readOnly || ctx.editor.element.classList.contains("is-hand")) return;
-  const id = event.target instanceof Element ? event.target.closest("[data-block-box]")?.getAttribute("data-block-box") : null;
+  const boxEl = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-block-box]") : null;
+  const id = boxEl?.getAttribute("data-block-box");
   const box: PosterBox | undefined = id ? [...(layout.header ? [layout.header] : []), ...layout.columns.flat()].find((entry) => entry.id === id) : undefined;
   if (!box) return;
   event.stopPropagation();
   event.preventDefault();
+  // The prevented press moves no focus, which may still be in the slide frame from the last text edit; the box takes it so Enter, Z and
+  // the other stage keys reach the editor.
+  boxEl?.focus({ preventScroll: true });
   ctx.editor.selectBlocks([box.id]);
   const from = slotOf(layout, box.id);
   startGesture(rt, { kind: "section", id: box.id, draggable: box.role === "section", origin: { x: event.clientX, y: event.clientY }, from, slot: null });
