@@ -116,7 +116,7 @@ describe('createBibtexEntry type and venue', () => {
   it('1.1c writes the summary as abstract and no note line', () => {
     const entry = createBibtexEntry(paper({ summary: 'We show {things}.' }), { includeFile: false });
 
-    expect(entry).toContain('abstract = {We show things.}');
+    expect(entry).toContain('abstract = {We show {things}.}');
     expect(entry).not.toContain('note =');
   });
 
@@ -132,10 +132,10 @@ describe('createBibtexEntry type and venue', () => {
     ]);
   });
 
-  it('1.1c escapes braces in editor and isbn values', () => {
-    const entry = createBibtexEntry(paper({ editors: ['E {Two}'], isbn: '{12}' }), { includeFile: false });
+  it('1.1c keeps balanced braces and drops unmatched ones in editor and isbn values', () => {
+    const entry = createBibtexEntry(paper({ editors: ['E {Two}'], isbn: '{12' }), { includeFile: false });
 
-    expect(entry).toContain('editor = {E Two}');
+    expect(entry).toContain('editor = {E {Two}}');
     expect(entry).toContain('isbn = {12}');
   });
 });

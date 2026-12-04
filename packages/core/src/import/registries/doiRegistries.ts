@@ -3,6 +3,7 @@ import { encodeDoiPathSegment, toDoi, type Doi } from "../identifiers/index.js";
 import { parseString } from "../../guards/index.js";
 import { fetchJson, findFirstNonEmpty, parseXmlText, type RegistryEntry, type RegistryEnv } from "./http.js";
 import { fetchArxivByIdentifier } from "./bibliographic.js";
+import { splitName } from "../../library/index.js";
 
 // CrossRef
 
@@ -76,11 +77,26 @@ function mapCrossRefWork(work: CrossRefWork): RegistryEntry {
 interface DataCiteAttributes {
   doi?: string;
   titles?: Array<{ title?: string }>;
-  creators?: Array<{ name?: string; givenName?: string; familyName?: string }>;
+  creators?: Array<{ name?: string; nameType?: string; givenName?: string; familyName?: string }>;
   publisher?: string;
   publicationYear?: number;
   url?: string;
   descriptions?: Array<{ description?: string }>;
+}
+
+type DataCiteCreator = NonNullable<DataCiteAttributes["creators"]>[number];
+
+// DataCite writes a person's `name` as "Family, Given"; the library stores "Given Family" like the arXiv and CrossRef
+// paths, so a person is read from the name parts, and an organisation keeps its name.
+function dataciteCreatorName(creator: DataCiteCreator): string {
+  if (creator.nameType !== "Organizational" && creator.familyName) {
+    return [creator.givenName, creator.familyName].filter(Boolean).join(" ");
+  }
+  if (creator.nameType === "Personal" && creator.name?.includes(",")) {
+    const { given, family } = splitName(creator.name);
+    return [given, family].filter(Boolean).join(" ");
+  }
+  return creator.name ?? "";
 }
 
 /**
@@ -101,7 +117,7 @@ export async function fetchDataciteByDoi(env: RegistryEnv, doi: string): Promise
   return {
     title: attributes.titles[0].title,
     authors: (attributes.creators ?? [])
-      .map((creator) => creator.name ?? [creator.givenName, creator.familyName].filter(Boolean).join(" "))
+      .map(dataciteCreatorName)
       .filter((name): name is string => Boolean(name)),
     year: attributes.publicationYear,
     publisher: attributes.publisher,

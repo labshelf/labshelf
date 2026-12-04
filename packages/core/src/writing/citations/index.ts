@@ -10,7 +10,7 @@ export { deriveSuggestedCiteKey, derivePapersByCiteKey, findSourceHeadings } fro
 export type { SuggestableCiteKey, SourceHeading } from "./citeKeys.js";
 
 export { parseBibEntries, extractPlainField, readBibField, BIBLIOGRAPHY_HEADER, createBibliography, withBibliographyLine, listProjectCiteKeys, updateProjectBibliography } from "./bibliography.js";
-export type { BibEntry, GeneratedBibliography, BibliographyLineResult } from "./bibliography.js";
+export type { BibEntry, DuplicateCiteKey, GeneratedBibliography, BibliographyLineResult } from "./bibliography.js";
 
 export { checkBibliography, deriveMissingDoiFix, createPublishedVersionFinder } from "./bibliographyChecks.js";
 export type { BibliographyProblem, BibliographyFix, BibliographyCheckRule, PublishedVersion, PublishedVersionFinder } from "./bibliographyChecks.js";

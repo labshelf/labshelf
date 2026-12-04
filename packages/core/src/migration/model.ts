@@ -4,7 +4,7 @@ export type MigrationSourceKind = "zotero" | "mendeley" | "paperpile" | "bibtex"
 
 export interface MigrationCollection { key: string; name: string; children: MigrationCollection[] }
 
-export interface MigrationFields { title: string; authors: string[]; editors?: string[] | undefined; year?: number | undefined; venue?: string | undefined; publisher?: string | undefined; volume?: string | undefined; issue?: string | undefined; pages?: string | undefined; doi?: string | undefined; url?: string | undefined; issn?: string | undefined; isbn?: string | undefined; language?: string | undefined; abstract?: string | undefined; arxiv?: string | undefined }
+export interface MigrationFields { title: string; authors: string[]; editors?: string[] | undefined; year?: number | undefined; venue?: string | undefined; publisher?: string | undefined; volume?: string | undefined; issue?: string | undefined; pages?: string | undefined; edition?: string | undefined; doi?: string | undefined; url?: string | undefined; issn?: string | undefined; isbn?: string | undefined; language?: string | undefined; abstract?: string | undefined; arxiv?: string | undefined }
 
 export interface MigrationNote { format: "html" | "markdown"; text: string; created?: string | undefined }
 

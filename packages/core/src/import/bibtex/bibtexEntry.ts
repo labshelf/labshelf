@@ -10,12 +10,58 @@ import { PDF_FILE, joinWith, createPaperFiles, normalizeTags } from "../../libra
 
 const posixJoin = joinWith("/");
 
-// Braces would break the entry's own delimiters.
-const esc = (value: string): string => value.replace(/[{}]/g, "");
+// Drops every brace that has no partner, so the value cannot close the entry's own `{…}` delimiters early or leave
+// them open; balanced braces the user typed (case protection such as `{DNA}`) are kept.
+function balanceBraces(value: string): string {
+  const unmatched = new Set<number>();
+  const open: number[] = [];
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === "\\") { i += 1; } else if (value[i] === "{") { open.push(i); } else if (value[i] === "}") {
+      if (open.length > 0) { open.pop(); } else { unmatched.add(i); }
+    }
+  }
+  for (const at of open) { unmatched.add(at); }
+  return unmatched.size === 0 ? value : [...value].filter((_, i) => !unmatched.has(i)).join("");
+}
 
-function authorField(authors: string[] | undefined): string {
-  const normalized = (authors ?? []).map((a) => a.trim()).filter(Boolean);
-  return normalized.length > 0 ? normalized.join(" and ") : "Unknown";
+// Escapes the characters LaTeX reads as commands (& % # _) outside `$…$` math; a lone `$` is escaped too. Characters
+// already escaped are left alone, so the value round-trips through decodeLatex.
+function escapeText(value: string): string {
+  let out = "";
+  let math = false;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i]!;
+    if (ch === "\\" && i + 1 < value.length) { out += ch + value[i + 1]; i += 1; continue; }
+    if (ch === "$") {
+      if (!math && value.indexOf("$", i + 1) === -1) { out += "\\$"; continue; }
+      math = !math;
+      out += ch;
+      continue;
+    }
+    out += !math && /[&%#_]/.test(ch) ? `\\${ch}` : ch;
+  }
+  return out;
+}
+
+const esc = (value: string): string => balanceBraces(escapeText(value));
+
+// Fields BibTeX styles read verbatim (biblatex `verb` fields); escaping would change the link or identifier.
+const VERBATIM_FIELDS = new Set(["doi", "url", "file"]);
+
+// Words that mark an organisation rather than a person; BibTeX would otherwise split "The LIGO Scientific
+// Collaboration" into first, von and last names.
+const CORPORATE = /\b(collaboration|consortium|group|team|project|committee|council|association|society|organi[sz]ation|institute|university|laboratory|agency|centre|center|foundation|initiative|network|working|board|office|department|ministry|commission)\b/i;
+
+function formatAuthor(name: string): string {
+  if (name.startsWith("{") && balanceBraces(name) === name) { return name; }
+  const corporate = !name.includes(",") && (CORPORATE.test(name) || /^the\s/i.test(name));
+  return corporate ? `{${name}}` : name;
+}
+
+// The `author`/`editor` value, or undefined for no names: a missing author is left out, never invented.
+function nameField(names: string[] | undefined): string | undefined {
+  const normalized = (names ?? []).map((name) => name.trim()).filter(Boolean);
+  return normalized.length > 0 ? normalized.map((name) => formatAuthor(esc(name))).join(" and ") : undefined;
 }
 
 // The field that carries the venue (record.journal) for each entry type; types absent here write no venue field, their
@@ -35,20 +81,22 @@ const VENUE_FIELD: Readonly<Record<string, string>> = {
 export function createBibtexEntry(paper: PaperRecord, options: { includeFile?: boolean } = {}): string {
   const type = paper.type ?? "article";
   const venueField = VENUE_FIELD[type];
-  const editors = (paper.editors ?? []).map((name) => name.trim()).filter(Boolean);
   const keywords = normalizeTags([...(paper.keywords ?? []), ...(paper.tags ?? [])]);
   const fields: Array<[string, string | undefined]> = [
-    ["title", paper.title], ["author", authorField(paper.authors)],
-    ["editor", editors.length ? editors.join(" and ") : undefined],
+    ["title", paper.title], ["author", nameField(paper.authors)], ["editor", nameField(paper.editors)],
     ["year", paper.year ? String(paper.year) : undefined],
     ...(venueField ? [[venueField, paper.journal] as [string, string | undefined]] : []),
     ["publisher", paper.publisher], ["volume", paper.volume], ["number", paper.issue], ["pages", paper.pages],
-    ["doi", paper.doi], ["isbn", paper.isbn], ["issn", paper.issn], ["url", paper.url], ["language", paper.language],
+    ["edition", paper.edition], ["doi", paper.doi], ["isbn", paper.isbn], ["issn", paper.issn], ["url", paper.url], ["language", paper.language],
     ["abstract", paper.summary],
     ["file", options.includeFile !== false ? createPaperFiles(paper.path, posixJoin).pdf : undefined],
     ["keywords", keywords.length ? keywords.join(", ") : undefined],
   ];
-  const written = fields.flatMap(([name, value]) => (value ? [`  ${name} = {${esc(value)}}`] : []));
+  const written = fields.flatMap(([name, value]) => {
+    if (!value) { return []; }
+    const text = name === "author" || name === "editor" ? value : VERBATIM_FIELDS.has(name) ? balanceBraces(value) : esc(value);
+    return [`  ${name} = {${text}}`];
+  });
   return [`@${type}{${paper.citeKey},`, written.join(",\n"), "}"].join("\n");
 }
 
@@ -61,7 +109,7 @@ function fileNameAnySeparator(p: string): string {
 // Keys writePaperArtifacts derives from the PaperRecord on every write.
 const OWNED_KEYS = new Set([
   "title", "authors", "editors", "year", "type", "path", "citekey", "status", "source", "journal", "publisher", "volume",
-  "issue", "pages", "doi", "url", "issn", "isbn", "language", "keywords", "summary", "textLayer",
+  "issue", "pages", "edition", "doi", "url", "issn", "isbn", "language", "keywords", "summary", "textLayer",
 ]);
 
 // Rewrites after import pass the library's own copy, "paper.pdf", which says
@@ -93,6 +141,7 @@ function metadataFromRecord(paper: PaperRecord, source: string): Record<string, 
   if (paper.volume) { metadata["volume"] = paper.volume; }
   if (paper.issue) { metadata["issue"] = paper.issue; }
   if (paper.pages) { metadata["pages"] = paper.pages; }
+  if (paper.edition) { metadata["edition"] = paper.edition; }
   if (paper.doi) { metadata["doi"] = paper.doi; }
   if (paper.url) { metadata["url"] = paper.url; }
   if (paper.issn) { metadata["issn"] = paper.issn; }
