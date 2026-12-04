@@ -346,6 +346,35 @@ describe("G24 inline results: the card's clicks, the reading, a chain and an una
     await until(() => s.calls.length === before + 1);
   });
 
+  it("the card of a result clicked with the mouse hides once the pointer leaves, though the result keeps focus", async () => {
+    const s = setup(PLAIN);
+    await insertResult(s, "\\int_0^1 x^2\\,dx =", "\\frac{1}{3}");
+    await until(() => typeset(s, "\\frac{1}{3}") !== undefined);
+    const result = s.root.querySelector<HTMLElement>(".qmd-math-result")!;
+    const card = (): HTMLElement | null => result.querySelector<HTMLElement>(".qmd-math-card:not([hidden])");
+    result.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(card()?.textContent).toMatch(/Computed with/);
+    // A mouse press focuses the result (it has a tabindex) before the pointer moves on.
+    result.dispatchEvent(new MouseEvent("mousedown"));
+    result.focus();
+    result.dispatchEvent(new MouseEvent("mouseleave"));
+    await settle(300);
+    expect(card()).toBeNull();
+  });
+
+  it("the card of a result reached by the keyboard stays while the pointer passes over and away", async () => {
+    const s = setup(PLAIN);
+    await insertResult(s, "\\int_0^1 x^2\\,dx =", "\\frac{1}{3}");
+    await until(() => typeset(s, "\\frac{1}{3}") !== undefined);
+    await settle(50);
+    const result = s.root.querySelector<HTMLElement>(".qmd-math-result")!;
+    result.focus();
+    result.dispatchEvent(new MouseEvent("mouseenter"));
+    result.dispatchEvent(new MouseEvent("mouseleave"));
+    await settle(300);
+    expect(result.querySelector(".qmd-math-card:not([hidden])")).not.toBeNull();
+  });
+
   it("G24 the result's card shows how the math was read and the rewrites applied", async () => {
     const s = setup(PLAIN);
     leave(typeMath(s, "2\\pi/w0 \\approx"));

@@ -90,8 +90,11 @@ sizedGraphic[g : (_Graphics | _Graphics3D)] := If[MatchQ[Lookup[Options[g], Imag
 sizedGraphic[Legended[g : (_Graphics | _Graphics3D), rest___]] := Legended[sizedGraphic[g], rest];
 sizedGraphic[other_] := other;
 
-(* The frame is rebuilt from its pixels and written without metadata, so the same values give the same bytes (Export adds a dated exif profile). *)
-pngBytes[expr_] := Module[{image = (useLight[]; Image[ImageData[ImportByteArray[ExportByteArray[sizedGraphic[expr], "PNG", Background -> None], "PNG"], "Byte"], "Byte"]), bytes},
+(* The frame is rebuilt from its pixels and written without metadata, so the same values give the same bytes (Export adds a dated exif profile).
+   The rebuilt image keeps the frame's colour space: without one its fourth channel is not read as alpha, and the transparent ground turns black. *)
+pngBytes[expr_] := Module[{raw, image, bytes},
+  raw = (useLight[]; ImportByteArray[ExportByteArray[sizedGraphic[expr], "PNG", Background -> None], "PNG"]);
+  image = Image[ImageData[raw, "Byte"], "Byte", ColorSpace -> ImageColorSpace[raw]];
   bytes = Quiet[ExportByteArray[image, "PNG", IncludeMetaInformation -> None]];
   If[ByteArrayQ[bytes], bytes, ExportByteArray[image, "PNG"]]
 ];

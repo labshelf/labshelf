@@ -196,6 +196,39 @@ describe("the cells by the Advanced switch", () => {
     expect(view.dom.querySelector(".qmd-cell-summary")).toBeNull();
   });
 
+  it("off, a cell that ran and printed nothing says it ran with no output, not 'not run'", () => {
+    const { view } = mountView(`${fence("counter = 42", "quiet")}\n${output("quiet", "")}`);
+    const summary = view.dom.querySelector<HTMLElement>(".qmd-cell-summary");
+    expect(summary!.textContent).not.toMatch(/not run/i);
+    expect(summary!.textContent).toMatch(/no output · ran /);
+  });
+
+  it("off, a run that writes an empty output block turns 'not run' into 'no output · ran'", async () => {
+    const { view } = mountView(`${fence("counter = 42", "quiet")}\n`);
+    expect(view.dom.querySelector(".qmd-cell-summary")!.textContent).toMatch(/not run/i);
+    const outputNode = bodyToDoc(output("quiet", "")).firstChild!;
+    view.dispatch(view.state.tr.insert(view.state.doc.content.size, outputNode));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(view.dom.querySelector(".qmd-cell-summary")!.textContent).toMatch(/no output · ran /);
+  });
+
+  it("off, a folded cell with a result shows the running line with Stop while it runs again, and drops it after", async () => {
+    const { view } = mountView(`${fence("x = 1", "lead")}\n${output("lead", "lead-result\n")}`);
+    await Promise.resolve();
+    const cell = view.dom.querySelector<HTMLElement>(".qmd-cell")!;
+    expect(panel(view).hidden).toBe(true);
+    expect(view.dom.querySelector(".qmd-cell-summary")).toBeNull();
+    cell.classList.add("is-run-requested", "is-running");
+    await Promise.resolve();
+    const running = view.dom.querySelector<HTMLElement>(".qmd-cell-summary");
+    expect(running?.dataset.state).toBe("running");
+    expect(running!.textContent).toMatch(/Stop/);
+    cell.classList.remove("is-run-requested", "is-running");
+    await Promise.resolve();
+    expect(view.dom.querySelector(".qmd-cell-summary")).toBeNull();
+  });
+
   it("off, an empty cell shows its code", () => {
     const { view } = mountView(`${fence("", "bare")}\n`);
     expect(panel(view).hidden).toBe(false);
