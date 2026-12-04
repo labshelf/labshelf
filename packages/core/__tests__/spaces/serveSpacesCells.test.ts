@@ -61,6 +61,6 @@ describe("serveSpaces space.runCell", () => {
     const { ui, path, itemId } = await setup(async (request) => { requests.push(request); return { status: "ok", language: "r", text: "1", durationMs: 1 }; });
     ui.post({ type: "space.runCell", path, itemId, label: "calc", code: "print(1)", language: "r", requestId: "r1" });
     await settle();
-    expect(requests).toEqual([{ code: "print(1)", language: "r", noteKey: `space:thesis:${path}` }]);
+    expect(requests).toEqual([{ code: "print(1)", language: "r", noteKey: `space:thesis:${path}`, options: "#| label: calc\n" }]);
   });
 });
