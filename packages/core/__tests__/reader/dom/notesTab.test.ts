@@ -2,8 +2,8 @@
 // Tests the reader's Notes tab and text-box layer with the real editor: Run exists only after setCanRunCells(true), pressing Run
 // posts a `runCell` command through ctx.host, and showCellState shows a matching state while an unknown request is ignored.
 //
-// Assumptions about what the spec leaves open: the Run and Cancel controls are <button>s whose text, aria-label or title match
-// /run/i and /cancel/i; the NotesTab lists every note with its editor under the default filter; a text box shows its editor after a
+// Assumptions about what the spec leaves open: the Run and Stop controls are <button>s whose text, aria-label or title match
+// /run/i and /\bstop\b/i; the NotesTab lists every note with its editor under the default filter; a text box shows its editor after a
 // click on the first element inside `.rd-note-layer` (the box) if Run is not visible yet; the layer draws on `#viewer .page` when
 // pdf.js fires `textlayerrendered`; NotesTab is built as (host, goToPage, currentPage, eventBus), NoteBoxLayer takes the ctx (`{ host, eventBus }`) which also works as
 // a bare host (it has `post`), so either 7.4 constructor shape is served.
@@ -124,30 +124,30 @@ describe.each(KINDS)("reader $name run cells", (kind) => {
     expect(String(c.runs()[0]!["requestId"]).length).toBeGreaterThan(0);
   });
 
-  it(`12.5b shows Cancel in the ${kind.name} for a matching running state and posts cancelCell with the request id`, async () => {
+  it(`12.5b shows Stop in the ${kind.name} for a matching running state and posts cancelCell with the request id`, async () => {
     const { s, c } = await ready(kind, true);
     button(s.root, /run/i)!.click();
     await settle();
     const requestId = String(c.runs()[0]!["requestId"]);
     s.showCellState(requestId, "running");
     await settle();
-    const cancel = button(s.root, /cancel/i);
+    const cancel = button(s.root, /\bstop\b/i);
     expect(cancel).toBeDefined();
     cancel!.click();
     expect(c.sent).toContainEqual({ command: "cancelCell", requestId });
   });
 
-  it.each(["done", "error", "cancelled", "missing"] as const)(`12.5b drops the Cancel button in the ${kind.name} on a matching %s state`, async (state) => {
+  it.each(["done", "error", "cancelled", "missing"] as const)(`12.5b drops the Stop button in the ${kind.name} on a matching %s state`, async (state) => {
     const { s, c } = await ready(kind, true);
     button(s.root, /run/i)!.click();
     await settle();
     const requestId = String(c.runs()[0]!["requestId"]);
     s.showCellState(requestId, "running");
     await settle();
-    expect(button(s.root, /cancel/i)).toBeDefined();
+    expect(button(s.root, /\bstop\b/i)).toBeDefined();
     s.showCellState(requestId, state);
     await settle();
-    expect(button(s.root, /cancel/i)).toBeUndefined();
+    expect(button(s.root, /\bstop\b/i)).toBeUndefined();
   });
 
   it(`12.5b mentions Python in the ${kind.name} on a missing-python state`, async () => {
@@ -166,7 +166,7 @@ describe.each(KINDS)("reader $name run cells", (kind) => {
     const before = s.root.textContent;
     s.showCellState("someone-else", "running");
     await settle();
-    expect(button(s.root, /cancel/i)).toBeUndefined();
+    expect(button(s.root, /\bstop\b/i)).toBeUndefined();
     expect(s.root.textContent).toBe(before);
   });
 });

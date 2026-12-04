@@ -245,7 +245,13 @@ describe("isWebviewMessage noteFile (plan charts 3.3)", () => {
   it("rejects a missing, malformed or unsafe request", () => {
     expect(isWebviewMessage({ command: "noteFile" })).toBe(false);
     expect(isWebviewMessage({ command: "noteFile", request: { type: "noteFile.read", path: "assets/a.csv" } })).toBe(false);
-    expect(isWebviewMessage({ command: "noteFile", request: { type: "noteFile.read", requestId: "r1", path: "../x.csv" } })).toBe(false);
+    expect(isWebviewMessage({ command: "noteFile", request: { type: "noteFile.read", requestId: "r1", path: "/etc/x.csv" } })).toBe(false);
+    expect(isWebviewMessage({ command: "noteFile", request: { type: "noteFile.read", requestId: "r1", path: "a/../x.csv" } })).toBe(false);
+    expect(isWebviewMessage({ command: "noteFile", request: { type: "noteFile.write", requestId: "r2", path: "../x.csv", base64: "YQ==" } })).toBe(false);
+  });
+
+  it("accepts a read that climbs above the note's folder, which the host bounds by its root", () => {
+    expect(isWebviewMessage({ command: "noteFile", request: { type: "noteFile.read", requestId: "r1", path: "../x.csv" } })).toBe(true);
   });
 });
 

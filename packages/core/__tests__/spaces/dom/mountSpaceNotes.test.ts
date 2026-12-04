@@ -4,8 +4,8 @@
 // body (editSpaceItem) before the normal space.runCell.
 //
 // Assumptions about what the spec leaves open: canRunCells sits on the `space` state (SpaceSnapshot); the view lists the items it
-// receives in `spaceQmd` for the path it has open; the Run and Cancel controls are <button>s whose text, aria-label or title match
-// /run/i and /cancel/i; the notes view lists notes with a button showing the note title, the discussions view shows the thread
+// receives in `spaceQmd` for the path it has open; the Run and Stop controls are <button>s whose text, aria-label or title match
+// /run/i and /\bstop\b/i; the notes view lists notes with a button showing the note title, the discussions view shows the thread
 // messages once the thread is opened by its title.
 import { TextEncoder as NodeTextEncoder } from "node:util";
 import { mountSpaceNotes } from "../../../src/spaces/dom/mountSpaceNotes";
@@ -74,31 +74,31 @@ describe.each(KINDS)("Space $name run cells", (kind) => {
     t.body.dispose();
   });
 
-  it(`12.5b shows Cancel for a matching running state in ${kind.name} and sends space.cancelCell`, async () => {
+  it(`12.5b shows Stop for a matching running state in ${kind.name} and sends space.cancelCell`, async () => {
     const t = await open(kind, true);
     button(t.root, /run/i)!.click();
     await settle();
     const requestId = t.runs()[0]!["requestId"];
     t.receive({ type: "space.cellState", requestId, state: "running" });
     await settle();
-    const cancel = button(t.root, /cancel/i);
+    const cancel = button(t.root, /\bstop\b/i);
     expect(cancel).toBeDefined();
     cancel!.click();
     expect(t.sent).toContainEqual({ type: "space.cancelCell", requestId });
     t.body.dispose();
   });
 
-  it.each(["done", "error", "cancelled", "missing"])(`12.5b drops the Cancel button in ${kind.name} on a matching %s state`, async (state) => {
+  it.each(["done", "error", "cancelled", "missing"])(`12.5b drops the Stop button in ${kind.name} on a matching %s state`, async (state) => {
     const t = await open(kind, true);
     button(t.root, /run/i)!.click();
     await settle();
     const requestId = t.runs()[0]!["requestId"];
     t.receive({ type: "space.cellState", requestId, state: "running" });
     await settle();
-    expect(button(t.root, /cancel/i)).toBeDefined();
+    expect(button(t.root, /\bstop\b/i)).toBeDefined();
     t.receive({ type: "space.cellState", requestId, state });
     await settle();
-    expect(button(t.root, /cancel/i)).toBeUndefined();
+    expect(button(t.root, /\bstop\b/i)).toBeUndefined();
     t.body.dispose();
   });
 
@@ -118,7 +118,7 @@ describe.each(KINDS)("Space $name run cells", (kind) => {
     await settle();
     t.receive({ type: "space.cellState", requestId: "someone-else", state: "running" });
     await settle();
-    expect(button(t.root, /cancel/i)).toBeUndefined();
+    expect(button(t.root, /\bstop\b/i)).toBeUndefined();
     t.body.dispose();
   });
 });
