@@ -152,10 +152,12 @@ describe("3.1b the canonical LaTeX block", () => {
     "\\def\\lsScale{1}",
     "\\iftutex",
     "\\usepackage{fontspec}",
-    "\\setmainfont{Inter}",
-    "\\setsansfont{Inter}",
-    "\\setmonofont{JetBrains Mono}",
-    "\\newfontfamily\\lsHeadingFont{Inter}",
+    "\\providecommand\\lsFallbackFont[1]{\\IfFontExistsTF{FiraSans-Regular.otf}{#1{FiraSans}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]}{}}",
+    "\\IfFontExistsTF{Inter}{\\setmainfont{Inter}}{\\lsFallbackFont\\setmainfont}",
+    "\\IfFontExistsTF{Inter}{\\setsansfont{Inter}}{\\lsFallbackFont\\setsansfont}",
+    "\\IfFontExistsTF{JetBrains Mono}{\\setmonofont{JetBrains Mono}}{}",
+    "\\let\\lsHeadingFont\\relax",
+    "\\IfFontExistsTF{Inter}{\\setfontfamily\\lsHeadingFont{Inter}}{\\lsFallbackFont{\\setfontfamily\\lsHeadingFont}}",
     "\\else",
     "\\let\\lsHeadingFont\\relax",
     "\\fi",
@@ -222,9 +224,21 @@ describe("3.1b the canonical LaTeX block", () => {
     expect(got).toContain("\\definecolor{lsPrimary}{HTML}{123456}");
     expect(got).toContain("\\definecolor{lsAccent}{HTML}{ABCDEF}");
     expect(got).toContain("\\def\\lsScale{1.25}");
-    expect(got).toContain("\\setmainfont{Source Serif 4}");
-    expect(got).toContain("\\setmonofont{Fira Code}");
-    expect(got).toContain("\\newfontfamily\\lsHeadingFont{Fira Sans}");
+    expect(got).toContain("\\IfFontExistsTF{Source Serif 4}{\\setmainfont{Source Serif 4}}{\\lsFallbackFont\\setmainfont}");
+    expect(got).toContain("\\IfFontExistsTF{Fira Code}{\\setmonofont{Fira Code}}{}");
+    expect(got).toContain("\\IfFontExistsTF{Fira Sans}{\\setfontfamily\\lsHeadingFont{Fira Sans}}{\\lsFallbackFont{\\setfontfamily\\lsHeadingFont}}");
+  });
+
+  it("G14 sets no font outside an \\IfFontExistsTF guard, so a font that is not installed never stops a XeLaTeX or LuaLaTeX build", () => {
+    for (const line of lines("a1-tikz.tex")) {
+      if (/\\(setmainfont|setsansfont|setmonofont|newfontfamily|setfontfamily)/.test(line)) expect(line).toMatch(/^\\(IfFontExistsTF|providecommand\\lsFallbackFont)/);
+    }
+  });
+
+  it("G14 still reads the fonts of a block written before the guard", () => {
+    const block = ["% labshelf:style", "\\iftutex", "\\setmainfont{Lato}", "\\setmonofont{Fira Code}", "\\newfontfamily\\lsHeadingFont{Fira Sans}", "\\fi", "% labshelf:style end", ""].join("\n");
+    const text = fixture("defesa-beamer.tex").replace("\\begin{document}", `${block}\\begin{document}`);
+    expect(readSourceDeckStyle("latex", text)!.style).toEqual({ bodyFont: "Lato", monoFont: "Fira Code", headingFont: "Fira Sans" });
   });
 });
 

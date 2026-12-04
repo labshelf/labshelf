@@ -12,6 +12,11 @@ function shape(node: SourceDeckNode): Shape {
   return node.children ? [label, node.children.map(shape)] : label;
 }
 const tree = (...args: Parameters<typeof readSourceDeckBlocks>): Shape[] => readSourceDeckBlocks(...args).map(shape);
+/** The shapes with every line moved down by `by`. */
+const shifted = (shapes: Shape[], by: number): Shape[] => shapes.map((item): Shape => {
+  const move = (label: string) => label.replace(/ (\d+)-(\d+)/, (_all, from: string, to: string) => ` ${Number(from) + by}-${Number(to) + by}`);
+  return typeof item === "string" ? move(item) : [move(item[0]), shifted(item[1], by)];
+});
 
 const TIKZ: Shape[] = [
   ["column 16-22 {columnWidth=0.5}", [["block:Introduction 17-19", ["text 18-18"]], ["block:Method 20-22", ["equation 21-21"]]]],
@@ -41,10 +46,10 @@ describe("readSourceDeckBlocks", () => {
     expect(tree("typst", "talk", fixture("typst-relampago.typ"))).toEqual(TYPST_TALK);
   });
 
-  it("reads the scaffolds as the same trees", () => {
+  it("reads the scaffolds as the same trees (a LaTeX scaffold is 5 lines longer: its engine conditional replaces inputenc and fontenc)", () => {
     const scaffold = (kind: "talk" | "poster", format: "latex" | "typst"): string => scaffoldSourceDeck(format, "T", listSourceDeckShapes(kind, format)[0]!.shape);
-    expect(tree("latex", "poster", scaffold("poster", "latex"))).toEqual(TIKZ);
-    expect(tree("latex", "talk", scaffold("talk", "latex"))).toEqual(BEAMER);
+    expect(tree("latex", "poster", scaffold("poster", "latex"))).toEqual(shifted(TIKZ, 5));
+    expect(tree("latex", "talk", scaffold("talk", "latex"))).toEqual(shifted(BEAMER, 5));
     expect(tree("typst", "poster", scaffold("poster", "typst"))).toEqual(TYPST_POSTER);
     expect(tree("typst", "talk", scaffold("talk", "typst"))).toEqual(TYPST_TALK);
   });

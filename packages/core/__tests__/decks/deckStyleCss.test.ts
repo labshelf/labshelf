@@ -25,9 +25,9 @@ const BLOCK = [
   "  --deck-bg: #fafafa;",
   "  --deck-fg: #111827;",
   "  --deck-muted: #6b7280;",
-  "  --deck-heading-font: Fira Sans;",
-  "  --deck-font: Inter;",
-  "  --deck-mono-font: JetBrains Mono;",
+  '  --deck-heading-font: "Fira Sans", "Helvetica Neue", Arial, system-ui, sans-serif;',
+  '  --deck-font: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;',
+  '  --deck-mono-font: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;',
   "  --deck-scale: 1.25;",
   "  /* labshelf:style end */",
   "",
@@ -105,6 +105,21 @@ describe("setThemeStyle on the scaffold theme", () => {
     const out = written(scaffold);
     expect(out.indexOf("--deck-font: system-ui, sans-serif;")).toBeGreaterThanOrEqual(0);
     expect(out.indexOf("--deck-font: system-ui, sans-serif;")).toBeLessThan(out.indexOf("/* labshelf:style */"));
+  });
+});
+
+describe("font fallback stacks", () => {
+  it("G14 writes every font as a quoted family followed by a stack that ends in a generic family, so a missing font is never shown in the browser's Times", () => {
+    const out = written(scaffold, { ...DEFAULT_DECK_STYLE, headingFont: "Source Serif 4" });
+    const value = (name: string) => readThemeProperties(out).filter((p) => p.name === name).map((p) => p.value).at(-1);
+    expect(value("--deck-font")).toBe('"Inter", "Helvetica Neue", Arial, system-ui, sans-serif');
+    expect(value("--deck-heading-font")).toBe('"Source Serif 4", Georgia, "Times New Roman", serif');
+    expect(value("--deck-mono-font")).toBe('"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace');
+  });
+
+  it("G14 reads the first family of a stack inside the block back as the token", () => {
+    const css = ':root {\n  /* labshelf:style */\n  --deck-font: "Atkinson Hyperlegible", Arial, sans-serif;\n  --deck-heading-font: Lora, serif;\n  /* labshelf:style end */\n}\n';
+    expect(readThemeStyle(css).style).toEqual({ bodyFont: "Atkinson Hyperlegible", headingFont: "Lora" });
   });
 });
 
@@ -232,9 +247,9 @@ describe("compatibility with the theme property helpers", () => {
     const props = readThemeProperties(written(scaffold));
     const find = (name: string) => props.filter((p) => p.name === name).map((p) => p.value);
     expect(find("--deck-primary")).toEqual(["#0a5c36"]);
-    expect(find("--deck-heading-font")).toEqual(["Fira Sans"]);
+    expect(find("--deck-heading-font")).toEqual(['"Fira Sans", "Helvetica Neue", Arial, system-ui, sans-serif']);
     expect(find("--deck-scale")).toEqual(["1.25"]);
-    expect(find("--deck-font").at(-1)).toBe("Inter");
+    expect(find("--deck-font").at(-1)).toBe('"Inter", "Helvetica Neue", Arial, system-ui, sans-serif');
   });
 });
 

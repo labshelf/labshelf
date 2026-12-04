@@ -12,6 +12,16 @@ export type SourceDeckShape =
   | { kind: "talk"; aspect: "16:9" | "4:3" }
   | { kind: "poster"; size: DeckSize; paper?: LatexPosterPaper; landscape?: boolean };
 
+// fontspec under XeLaTeX and LuaLaTeX (unicode fonts), inputenc and T1 fontenc under pdflatex, with Greek letters through textgreek when installed.
+// The amsmath line follows the conditional, so a style block added after the last \usepackage lands outside it.
+const LATEX_ENGINE_PACKAGES = `\\iftutex
+  \\usepackage{fontspec}
+\\else
+  \\usepackage[utf8]{inputenc}
+  \\usepackage[T1]{fontenc}
+  \\IfFileExists{textgreek.sty}{\\usepackage{textgreek}}{}
+\\fi`;
+
 const escapeTypst = (text: string): string => text.replace(/[\\#*_`$<>@\[\]]/g, (ch) => `\\${ch}`);
 
 function latexTalk(title: string, aspect: "16:9" | "4:3", blank = false): string {
@@ -19,8 +29,7 @@ function latexTalk(title: string, aspect: "16:9" | "4:3", blank = false): string
 \\documentclass[aspectratio=${aspect === "16:9" ? "169" : "43"}]{beamer}
 \\usetheme{default}
 \\setbeamertemplate{navigation symbols}{}
-\\usepackage[utf8]{inputenc}
-\\usepackage[T1]{fontenc}
+${LATEX_ENGINE_PACKAGES}
 \\usepackage{amsmath,amssymb,graphicx}
 
 \\title{${escapeLatexText(title)}}
@@ -64,8 +73,7 @@ const LATEX_TALK_FRAMES = `
 function latexPoster(title: string, paper: LatexPosterPaper, landscape: boolean): string {
   return `% labshelf: poster
 \\documentclass[25pt, ${paper}paper, ${landscape ? "landscape" : "portrait"}]{tikzposter}
-\\usepackage[utf8]{inputenc}
-\\usepackage[T1]{fontenc}
+${LATEX_ENGINE_PACKAGES}
 \\usepackage{amsmath,amssymb,graphicx}
 \\usetheme{Default}
 
@@ -182,8 +190,7 @@ function latexLayoutPoster(title: string, paper: LatexPosterPaper, landscape: bo
   ].join("\n"));
   return `% labshelf: poster
 \\documentclass[25pt, ${paper}paper, ${landscape ? "landscape" : "portrait"}]{tikzposter}
-\\usepackage[utf8]{inputenc}
-\\usepackage[T1]{fontenc}
+${LATEX_ENGINE_PACKAGES}
 \\usepackage{amsmath,amssymb,graphicx}
 \\usetheme{Default}
 
