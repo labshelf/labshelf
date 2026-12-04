@@ -146,7 +146,8 @@ async function readEquation(deps: PaperObjectServiceDeps, pageOf: PageOf, paperI
   if (!page) { return null; }
   const rect = boxToRegion(object.box, page.width, page.height);
   const text = deriveRegionLines(analysePdfPage(page).lines, rect).map((l) => l.text).join("\n");
-  const outcome = await port.extract({ paperId, pageNumber: object.page, rect, text, png: await png().catch(() => new Uint8Array()) }, () => {});
+  // The label asks the source for this equation; the source takes it only where the box text supports it.
+  const outcome = await port.extract({ paperId, pageNumber: object.page, rect, text, png: await png().catch(() => new Uint8Array()), number: object.label }, () => {});
   return outcome.kind === "latex" ? { content: { kind: "latex", latex: outcome.latex }, via: outcome.source } : null;
 }
 

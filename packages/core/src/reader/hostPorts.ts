@@ -161,7 +161,8 @@ export type MessageAnswer<C extends WebviewToHost["command"]> = (
 
 export type MessageAnswers = { [C in WebviewToHost["command"]]: MessageAnswer<C> };
 
-export interface EquationRequest { paperId: string; pageNumber: number; rect: PdfRegion; text: string; png: Uint8Array }
+/** `number`: the equation number the caller expects the box to show (a listed paper object's label); a source uses it only where the box text supports it. */
+export interface EquationRequest { paperId: string; pageNumber: number; rect: PdfRegion; text: string; png: Uint8Array; number?: string }
 
 export type EquationOutcome = { kind: 'latex'; latex: string; source: 'arxiv' | 'pix2tex' | 'ai'; provider?: string; number?: string; label?: string } | { kind: 'unavailable'; offers: { pix2tex: 'install' | 'installHelper' | 'none'; aiKey: boolean } } | { kind: 'failed'; reason: string }
 

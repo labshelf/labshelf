@@ -3,6 +3,10 @@
  * exactly one equation carries it; otherwise the box text and each equation's expanded LaTeX are reduced to
  * multisets of tokens (letters, digits, operators, Greek letters and math symbols as names) and compared.
  * A named operator (\log, \exp, \max) counts as the letters it prints, since the page text has them one by one.
+ * A "(n)" counts as a display number only where a display prints it: not after "Eq." / "Eqs." / "Equation" or a
+ * range or list word ("(3) and (4)"), and, when the box reads as prose, only if the box resembles that equation
+ * (most of its tokens, and half of its symbols, are in the box). An expected number (the one the caller was asked
+ * for) wins when one equation carries it and the box prints it as a display number or resembles that equation.
  * The best text match needs a score of at least 0.6 and a lead of 0.1 over the runner-up. A smaller lead
  * is settled by token order: averaging each score with the same comparison on adjacent token pairs, the
  * best must still lead every equation within 0.1 of it by 0.1. A box that follows one equation's order
@@ -11,28 +15,60 @@
  * the same LaTeX (a display printed twice; compared without spacing and empty `^{}` or `_{}`), that LaTeX
  * is the answer but not which one: the match is `sameLatex`, and its equation's number and label do not
  * belong to the box.
+ * Text beyond the matched equation is not dropped: when the box holds most of the matched equation's tokens, the
+ * tokens left over are matched again by text against the other equations (at most three more), and the
+ * equations found that way are `also`, a box over two displays.
  */
 import type { SourceEquation } from "./enumerate.js";
 
-/** `sameLatex`: the box shows one of several equations with this LaTeX; its number and label are unknown. */
-export interface EquationMatch { equation: SourceEquation; by: 'number' | 'text' | 'sameLatex'; score: number }
+/**
+ * `sameLatex`: the box shows one of several equations with this LaTeX; its number and label are unknown.
+ * `also`: further equations the box shows besides `equation`, in source order.
+ */
+export interface EquationMatch { equation: SourceEquation; by: 'number' | 'text' | 'sameLatex'; score: number; also?: SourceEquation[] }
 
 const MIN_SCORE = 0.6;
 const MIN_LEAD = 0.1;
 const EPSILON = 1e-9;
+const MIN_REST_TOKENS = 4;
+const MAX_ALSO = 3;
 
 /** `(4)`, `( 3a )`, `(2.3)`, `(A.1)`: an equation number token in the box text. */
 const NUMBER_TOKEN = /\(\s*((?:[A-Z]\.?)?\d+(?:\.\d+)*[a-z]?)\s*\)/g;
+/** What precedes a "(n)" that running text cites rather than a display prints: "Eq. (4)", "Eqs. (3) and (4)", "(3)–(5)". */
+const REFERENCE_BEFORE = /(?:\b(?:eqs?|eqns?|equations?)\.?\s*~?|\b(?:and|or|to|through)|[–—])\s*$/i;
+const PROSE_WORD = /^\p{L}{4,}[.,;:]?$/u;
 
-export function matchEquation(boxText: string, equations: SourceEquation[]): EquationMatch | undefined {
+export function matchEquation(boxText: string, equations: SourceEquation[], expectedNumber?: string): EquationMatch | undefined {
   if (boxText.trim() === "" || equations.length === 0) return undefined;
-  const numbers = [...boxText.matchAll(NUMBER_TOKEN)].map((match) => match[1] ?? "");
-  for (const number of numbers.reverse()) {
-    const carriers = equations.filter((equation) => equation.numbers.includes(number));
-    const [only] = carriers;
-    if (carriers.length === 1 && only !== undefined) return { equation: only, by: "number", score: 1 };
-  }
   const boxTokens = boxTextTokens(boxText.replace(NUMBER_TOKEN, " "));
+  const primary = matchByNumber(boxText, boxTokens, equations, expectedNumber) ?? matchByText(boxTokens, equations);
+  if (primary === undefined) return undefined;
+  const also = alsoInBox(boxTokens, primary.equation, equations);
+  return also.length > 0 ? { ...primary, also } : primary;
+}
+
+function matchByNumber(boxText: string, boxTokens: readonly string[], equations: readonly SourceEquation[], expected: string | undefined): EquationMatch | undefined {
+  const printed = [...boxText.matchAll(NUMBER_TOKEN)]
+    .filter((match) => !REFERENCE_BEFORE.test(boxText.slice(0, match.index)))
+    .map((match) => match[1] ?? "");
+  const onlyCarrier = (number: string): SourceEquation | undefined => {
+    const carriers = equations.filter((equation) => equation.numbers.includes(number));
+    return carriers.length === 1 ? carriers[0] : undefined;
+  };
+  if (expected !== undefined) {
+    const carrier = onlyCarrier(expected);
+    if (carrier !== undefined && (printed.includes(expected) || resembles(boxTokens, carrier))) return { equation: carrier, by: "number", score: 1 };
+  }
+  const prose = readsAsProse(boxText);
+  for (const number of printed.reverse()) {
+    const carrier = onlyCarrier(number);
+    if (carrier !== undefined && (!prose || resembles(boxTokens, carrier))) return { equation: carrier, by: "number", score: 1 };
+  }
+  return undefined;
+}
+
+function matchByText(boxTokens: readonly string[], equations: readonly SourceEquation[]): EquationMatch | undefined {
   if (boxTokens.length === 0) return undefined;
   const scored = equations
     .map((equation) => {
@@ -49,6 +85,55 @@ export function matchEquation(boxText: string, equations: SourceEquation[]): Equ
     return undefined;
   }
   return { equation: best.equation, by: "text", score: best.score };
+}
+
+/** The other equations the box shows: matched by text on the tokens the equations found so far leave over. */
+function alsoInBox(boxTokens: readonly string[], first: SourceEquation, equations: readonly SourceEquation[]): SourceEquation[] {
+  const found = [first];
+  let rest = [...boxTokens];
+  while (found.length <= MAX_ALSO) {
+    const last = found[found.length - 1]!;
+    const tokens = latexTokens(last.latex);
+    if (containment(tokens, rest) < MIN_SCORE - EPSILON) break;
+    rest = withoutTokens(rest, tokens);
+    if (rest.length < MIN_REST_TOKENS) break;
+    const next = matchByText(rest, equations.filter((equation) => !found.includes(equation)));
+    if (next === undefined) break;
+    found.push(next.equation);
+  }
+  return found.slice(1).sort((a, b) => a.offset - b.offset);
+}
+
+/** Whether the box holds most of the equation's tokens and at least half of its symbols (what is not a letter or digit). */
+function resembles(boxTokens: readonly string[], equation: SourceEquation): boolean {
+  const tokens = latexTokens(equation.latex);
+  const symbols = tokens.filter((token) => !/^[A-Za-z0-9]$/.test(token));
+  return containment(tokens, boxTokens) >= MIN_SCORE - EPSILON && (symbols.length === 0 || containment(symbols, boxTokens) >= 0.5 - EPSILON);
+}
+
+/** Running text rather than a formula: five or more words of four letters or more, a third of the box's tokens. */
+function readsAsProse(text: string): boolean {
+  const words = text.split(/\s+/).filter((word) => word !== "");
+  const prose = words.filter((word) => PROSE_WORD.test(word) && !OPERATOR_NAMES.has(word.replace(/[.,;:]$/, ""))).length;
+  return prose >= 5 && prose >= words.length / 3;
+}
+
+/** The share of `part`'s tokens (as a multiset) that `whole` holds. */
+function containment(part: readonly string[], whole: readonly string[]): number {
+  if (part.length === 0) return 0;
+  return (part.length - withoutTokens(part, whole).length) / part.length;
+}
+
+/** `from` with one occurrence of each token of `remove` taken out. */
+function withoutTokens(from: readonly string[], remove: readonly string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const token of remove) counts.set(token, (counts.get(token) ?? 0) + 1);
+  return from.filter((token) => {
+    const left = counts.get(token) ?? 0;
+    if (left === 0) return true;
+    counts.set(token, left - 1);
+    return false;
+  });
 }
 
 /**

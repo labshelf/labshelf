@@ -202,17 +202,28 @@ export function findCaptionLines(lines: readonly TextLine[], pageWidth: number, 
     const eq = EQUATION_TAIL.exec(text);
     if (eq) {
       // The number sits at the right edge of the TEXT block (not of the page, which has a margin), and the line is
-      // mostly formula rather than a full line of prose that happens to end in "(5)".
+      // mostly formula rather than a full line of prose that happens to end in "(5)": it starts well inside the text
+      // block, or it reads as a formula (a display wider than the indent allows starts close to the left margin).
       const [left, right] = deriveColumnBounds(line, pageWidth, columnSplit);
       const edge = textRightEdge(lines, left, right);
-      const atRightEdge = line.xEnd >= edge - (edge - left) * 0.05;
-      const startsIndented = line.x >= left + (edge - left) * 0.25;
-      if (atRightEdge && startsIndented && text.length <= 90) {
+      const textLeft = textLeftEdge(lines, left, right);
+      const atRightEdge = line.xEnd >= edge - (edge - textLeft) * 0.05;
+      const startsIndented = line.x >= textLeft + (edge - textLeft) * 0.25;
+      if (atRightEdge && (startsIndented || readsAsFormula(text.slice(0, eq.index))) && text.length <= 90) {
         hits.push({ kind: "equation", label: eq[1]!.toLowerCase(), lineIndex });
       }
     }
   });
   return hits;
+}
+
+// A relation sign and no prose words: "J θ ¨ + c θ ˙ + mgs sin θ = T mag ( θ , t ) − kθ" but not
+// "the energy E = mc2 is conserved as stated in". Words of four letters or more are prose (operator names are shorter).
+function readsAsFormula(text: string): boolean {
+  if (!/[=<>≤≥≠≈∼≃≅≡∝∈⊂⊆→⇒⇔]/u.test(text)) { return false; }
+  const tokens = text.split(/\s+/).filter((t) => t !== "");
+  const words = tokens.filter((t) => /^\p{L}{4,}[.,;:]?$/u.test(t)).length;
+  return words <= Math.max(1, tokens.length * 0.1);
 }
 
 // Left edge of the running text inside [left, right]: a low percentile, so indented displays do not move it.
