@@ -1,5 +1,5 @@
 /* Maps the --ls-* tokens to VS Code theme variables. Generated from packages/core/src/ui/tokens by `pnpm --filter @labshelf/core tokens`. Do not edit. */
-:root {
+:root, :root[data-theme] {
   --ls-workspace-bg: var(--vscode-editorGroup-emptyBackground, var(--vscode-sideBar-background));
   --ls-bg: var(--vscode-editor-background);
   --ls-fg: var(--vscode-foreground);

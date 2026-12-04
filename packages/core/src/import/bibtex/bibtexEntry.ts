@@ -87,7 +87,10 @@ export function createBibtexEntry(paper: PaperRecord, options: { includeFile?: b
     ["year", paper.year ? String(paper.year) : undefined],
     ...(venueField ? [[venueField, paper.journal] as [string, string | undefined]] : []),
     ["publisher", paper.publisher], ["volume", paper.volume], ["number", paper.issue], ["pages", paper.pages],
-    ["edition", paper.edition], ["doi", paper.doi], ["isbn", paper.isbn], ["issn", paper.issn], ["url", paper.url], ["language", paper.language],
+    ["edition", paper.edition], ["doi", paper.doi], ["isbn", paper.isbn], ["issn", paper.issn], ["url", paper.url],
+    // biblatex and natbib styles print the arXiv id from eprint.
+    ["eprint", paper.arxiv], ["archivePrefix", paper.arxiv ? "arXiv" : undefined], ["primaryClass", paper.arxiv ? paper.arxivClass : undefined],
+    ["language", paper.language],
     ["abstract", paper.summary],
     ["file", options.includeFile !== false ? createPaperFiles(paper.path, posixJoin).pdf : undefined],
     ["keywords", keywords.length ? keywords.join(", ") : undefined],
@@ -109,7 +112,7 @@ function fileNameAnySeparator(p: string): string {
 // Keys writePaperArtifacts derives from the PaperRecord on every write.
 const OWNED_KEYS = new Set([
   "title", "authors", "editors", "year", "type", "path", "citekey", "status", "source", "journal", "publisher", "volume",
-  "issue", "pages", "edition", "doi", "url", "issn", "isbn", "language", "keywords", "summary", "textLayer",
+  "issue", "pages", "edition", "doi", "url", "issn", "isbn", "arxiv", "arxivClass", "language", "keywords", "summary", "textLayer",
 ]);
 
 // Rewrites after import pass the library's own copy, "paper.pdf", which says
@@ -146,6 +149,8 @@ function metadataFromRecord(paper: PaperRecord, source: string): Record<string, 
   if (paper.url) { metadata["url"] = paper.url; }
   if (paper.issn) { metadata["issn"] = paper.issn; }
   if (paper.isbn) { metadata["isbn"] = paper.isbn; }
+  if (paper.arxiv) { metadata["arxiv"] = paper.arxiv; }
+  if (paper.arxivClass) { metadata["arxivClass"] = paper.arxivClass; }
   if (paper.language) { metadata["language"] = paper.language; }
   // metadata.yaml is what the index is rebuilt from on every activation, so
   // a field left out here is a field silently dropped on the next start.

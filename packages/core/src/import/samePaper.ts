@@ -96,7 +96,7 @@ export function deriveSurname(name: string): string {
 // CONTRACT: documents/contracts/library-format.md#paper-identity
 
 /** What the lookup reads of a library paper; a record with fewer fields only matches on the ones it has. */
-export type LibraryPaperIdentity = Pick<PaperRecord, "id"> & Partial<Pick<PaperRecord, "doi" | "url" | "title" | "year">>;
+export type LibraryPaperIdentity = Pick<PaperRecord, "id"> & Partial<Pick<PaperRecord, "doi" | "url" | "arxiv" | "title" | "year">>;
 
 // Shorter titles ("Introduction", "Editorial") are too common to identify a paper.
 const MIN_TITLE_CHARS = 20;

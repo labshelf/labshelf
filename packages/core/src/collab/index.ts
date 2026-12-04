@@ -27,7 +27,7 @@ export {
   systemScheduler,
 } from "./channel.js";
 export type { Channel, ChannelSpec, Envelope, EnvelopeResult, PeerId, PeerMesh, PeerTransport, SessionPhase, SessionScheduler } from "./channel.js";
-export { attachPresence, isPeerPresence } from "./presence.js";
+export { attachPresence, isPeerPresence, listOtherPeople } from "./presence.js";
 export type { ConversationPresence, PresenceOptions, PresenceState, PresenceStore, RelayReport } from "./presence.js";
 
 // The share session and its docs: the index doc, the file mapping, text binding with own-only undo, comment threads and binary file exchange.

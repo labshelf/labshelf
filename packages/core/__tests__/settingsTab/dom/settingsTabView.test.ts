@@ -49,6 +49,8 @@ describe("Settings view", () => {
 
   it("lists the categories in order, shows a panel only with its mounter, and the host's settings beside the previews", () => {
     const { root } = mount(fakePort(), { account: (el) => { el.textContent = "Account cards"; } });
+    expect(tabs(root)).toEqual(["General", "Account", "Library", "Reader", "AI", "Tools"]);
+    root.querySelector<HTMLInputElement>(".st-upcoming input")!.click();
     expect(tabs(root)).toEqual(["General", "Account", "Library", "Finding papers", "Reader", "Writing", "AI", "Tools", "Advanced"]);
     expect(root.textContent).toContain("Account cards");
     expect(root.querySelector('[data-setting="proxies"]')).toBeNull();
@@ -58,8 +60,23 @@ describe("Settings view", () => {
     expect(root.querySelector('[data-setting="reader.openBeside"]')).toBeNull();
   });
 
+  it("hides the settings that do not work yet until Show upcoming settings is on, and hides them again when it is off", () => {
+    const { root } = mount();
+    const upcoming = root.querySelector<HTMLInputElement>(".st-upcoming input")!;
+    expect(upcoming.checked).toBe(false);
+    expect(root.querySelector('[data-setting="library.onDuplicate"]')).toBeNull();
+    expect(root.querySelector('[data-setting="tools.managed"]')).toBeNull();
+    expect(root.querySelector(".st-preview-badge")).toBeNull();
+    expect(root.querySelector('[data-setting="reader.vimKeys"]')).not.toBeNull();
+    upcoming.click();
+    expect(root.querySelector('[data-setting="library.onDuplicate"]')).not.toBeNull();
+    upcoming.click();
+    expect(root.querySelector('[data-setting="library.onDuplicate"]')).toBeNull();
+  });
+
   it("marks previews in words and changes them in memory only, never through the port", () => {
     const { root, port } = mount();
+    root.querySelector<HTMLInputElement>(".st-upcoming input")!.click();
     const row = root.querySelector('[data-setting="library.onDuplicate"]') as HTMLElement;
     const card = row.closest(".settings-section") as HTMLElement;
     expect(card.querySelector("h2")?.textContent).toContain("Preview");

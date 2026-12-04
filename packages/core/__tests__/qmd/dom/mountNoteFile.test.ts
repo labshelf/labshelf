@@ -52,6 +52,17 @@ describe("mountNoteFile", () => {
     expect(host.querySelector(`[data-item-id="${ID_B}"] .qmd-editor-meta`)).toBeNull();
   });
 
+  it("shows the local day of the item's UTC timestamp, so a note written late in the evening west of UTC keeps its day", () => {
+    const zone = process.env["TZ"];
+    process.env["TZ"] = "America/Sao_Paulo";
+    try {
+      const { host } = mount(item(ID_A, "Late note", "2026-12-04T02:13:33Z"));
+      expect(host.querySelector(`[data-item-id="${ID_A}"] .qmd-editor-meta`)?.textContent).toBe("2026-12-03");
+    } finally {
+      if (zone === undefined) delete process.env["TZ"]; else process.env["TZ"] = zone;
+    }
+  });
+
   it("replaces a body changed outside and keeps the editors when the items stay the same", () => {
     const { host, handle } = mount(FILE);
     const before = host.querySelector(`[data-item-id="${ID_B}"]`);

@@ -102,5 +102,5 @@ export type { DeckKitStoreDeps } from "./deckKitStore.js";
 export { extractPalette, styleFromPalette } from "./deckKitPalette.js";
 export { DECK_STYLE_PRESETS } from "./deckStylePresets.js";
 export type { DeckStylePreset } from "./deckStylePresets.js";
-export { POSTER_SECTION_TEMPLATES, deckTemplateFormats, listDeckTemplates, listTemplateSizes, parseDeckTemplateChoice, scaffoldDeckFromTemplate } from "./deckTemplates.js";
+export { POSTER_SECTION_TEMPLATES, deckGalleryHeading, deckTemplateFormats, listDeckTemplates, listTemplateSizes, parseDeckTemplateChoice, scaffoldDeckFromTemplate } from "./deckTemplates.js";
 export type { DeckPosterLayout, DeckTemplate, DeckTemplateChoice, DeckTemplateFormat, DeckTemplateGalleryInit, PosterSectionTemplate } from "./deckTemplates.js";

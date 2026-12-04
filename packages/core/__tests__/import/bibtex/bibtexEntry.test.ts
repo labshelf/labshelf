@@ -31,6 +31,11 @@ const lines = (entry: string): string[] => entry.split('\n');
 const fieldNames = (entry: string): string[] => parseBibEntries(entry)[0]!.fields.size === 0 ? [] : [...parseBibEntries(entry)[0]!.fields.keys()];
 
 describe('createBibtexEntry type and venue', () => {
+  it('writes an arXiv paper\'s id as eprint with archivePrefix and primaryClass', () => {
+    const entry = createBibtexEntry(paper({ arxiv: '1602.03837', arxivClass: 'gr-qc' }), { includeFile: false });
+    expect(lines(entry).map((line) => line.replace(/,$/, ''))).toEqual(expect.arrayContaining(['  eprint = {1602.03837}', '  archivePrefix = {arXiv}', '  primaryClass = {gr-qc}']));
+  });
+
   it('1.1c writes @inproceedings with booktitle and no journal', () => {
     const entry = createBibtexEntry(paper({ type: 'inproceedings', journal: 'Proc. of SoCG' }), { includeFile: false });
 

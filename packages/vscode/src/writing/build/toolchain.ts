@@ -56,6 +56,12 @@ export function createVscodeToolchainAsk(): TexSetupAsk {
   };
 }
 
+/** The engine Settings names for projects that name none (labshelf.writing.defaultEngine), read at each use. */
+export function readDefaultEngine(): LatexEngine | undefined {
+  const value = vscode.workspace.getConfiguration("labshelf.writing").get<string>("defaultEngine");
+  return LATEX_ENGINES.find((engine) => engine === value);
+}
+
 const PICK_COMPILER_COMMAND = "labshelf.writing.pickCompiler";
 
 interface PickCompilerDeps {
@@ -105,12 +111,16 @@ export function registerCompilerStatusBar(
       item.hide();
       return;
     }
-    const engine = project.settings.engine;
-    item.text = engine ? `$(gear) ${formatEngineLabel(engine)} $(chevron-down)` : "$(gear) Choose compiler";
-    item.tooltip = `LaTeX compiler of ${project.settings.id}. Click to change it.`;
+    // A project that names no engine builds with the Settings default, so the item shows that engine rather than asking for a choice.
+    const named = project.settings.engine;
+    item.text = `$(gear) ${formatEngineLabel(named ?? readDefaultEngine() ?? "pdflatex")} $(chevron-down)`;
+    item.tooltip = named
+      ? `LaTeX compiler of ${project.settings.id}. Click to change it.`
+      : `LaTeX compiler of ${project.settings.id} (the default in Settings). Click to choose one for this project.`;
     item.show();
   };
 
-  context.subscriptions.push(item, projects.onDidChange(update), activeSource.onDidChange(update));
+  const onSettings = vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration("labshelf.writing.defaultEngine")) { update(); } });
+  context.subscriptions.push(item, projects.onDidChange(update), activeSource.onDidChange(update), onSettings);
   update();
 }

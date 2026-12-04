@@ -73,6 +73,11 @@ describe("setThemeProperty", () => {
     expect(setThemeProperty(css, "--b", "2")).toBe(":root { --a: 1;\n  --b: 2;\n}\n:root { --b: 0; }\n");
   });
 
+  it("appends to a multi-line :root rule without adding a blank line per property", () => {
+    const css = ":root {\n  --a: 1;\n}\n";
+    expect(setThemeProperty(setThemeProperty(css, "--b", "2"), "--c", "3")).toBe(":root {\n  --a: 1;\n  --b: 2;\n  --c: 3;\n}\n");
+  });
+
   it("1.2f adds a semicolon after a last declaration lacking one", () => {
     const css = "a { b: c }\n:root { --a: 1}";
     expect(setThemeProperty(css, "--b", "2")).toBe("a { b: c }\n:root { --a: 1;\n  --b: 2;\n}");

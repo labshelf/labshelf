@@ -48,6 +48,8 @@ class OutputPicker {
     this.dialog.body.append(renderElement("div", { class: "ls-output-pick" }, this.options, this.preview));
     this.bind();
     this.link.disabled = true;
+    // Focus starts in the popup, so typing does not go to the editor behind the scrim; a listed source moves it on to the file filter.
+    this.sourcePicker.focus();
     this.dialog.showStatus("Reading the linked sources…");
     void this.fillSources().catch((error: unknown) => { if (!this.done) this.dialog.showStatus(error instanceof Error ? error.message : String(error), true); });
   }

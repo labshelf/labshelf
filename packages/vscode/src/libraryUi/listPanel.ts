@@ -162,7 +162,7 @@ export class ListWebviewPanel {
       void ListWebviewPanel.currentPanel.navigateTo(folder);
       return;
     }
-    const panel = vscode.window.createWebviewPanel('labshelfList', folder?.label ?? 'LabShelf', vscode.ViewColumn.One, {
+    const panel = vscode.window.createWebviewPanel('labshelfList', folder?.label ?? 'Library', vscode.ViewColumn.One, {
       enableScripts: true,
       retainContextWhenHidden: true,
       localResourceRoots: [readLibraryBundleDir(deps.extensionUri), webviewChunksDir(deps.extensionUri)],
@@ -256,7 +256,7 @@ export class ListWebviewPanel {
   // Shows `folder` in the tab title and the sidebar tree; `tellUi` also opens it in the UI when the UI is elsewhere.
   private _showFolder(folder: LibraryNode, tellUi: boolean): void {
     this._folder = folder;
-    this._panel.title = folder.isRoot ? 'LabShelf' : folder.label;
+    this._panel.title = folder.isRoot ? 'Library' : folder.label;
     const ui = this._feed.paths()?.toUi(folder.dirPath) ?? undefined;
     if (tellUi && ui && ui !== this._uiFolder) { void this._feed.queue.post({ type: 'navigate', folder: ui }); }
     this._uiFolder = ui;

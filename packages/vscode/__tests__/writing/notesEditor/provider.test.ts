@@ -1,5 +1,7 @@
 // Tests the notes editor's item edits (a page's save or create becomes one WorkspaceEdit replacing only that item's bytes of the TextDocument),
 // what its init tells the page, and the note file and paper object requests it answers.
+import { readFileSync } from "fs";
+import * as path from "path";
 import * as vscode from "vscode";
 import type { NoteFileIo, PaperObjectsPort } from "@labshelf/core";
 import { answerFileRequest, createCellBridge, initMessage, itemMessageEdit, type NotesEditorProviderDeps } from "../../../src/writing/notesEditor/provider";
@@ -124,5 +126,23 @@ describe("the notes editor's variables request", () => {
     expect(asked).toBe(false);
     expect(posted).toHaveLength(1);
     expect(posted[0]!.ok).toBe(false);
+  });
+});
+
+/** VS Code's filename glob as a regex, for the two wildcards the manifest uses: a double star with its slash spans zero or more folders, a star stays inside one. */
+const globRegex = (glob: string): RegExp => {
+  const escape = (part: string) => part.replace(/[.+?^(){}|[\]\\$]/g, "\\$&").replace(/\*/g, "[^/]*");
+  return new RegExp("^" + glob.split("**/").map(escape).join("(?:.*/)?") + "$");
+};
+
+describe("the notes editor's file patterns in the manifest", () => {
+  const manifest = JSON.parse(readFileSync(path.join(__dirname, "../../../package.json"), "utf8")) as {
+    contributes: { customEditors: { viewType: string; selector: { filenamePattern: string }[] }[] };
+  };
+  const patterns = manifest.contributes.customEditors.find((editor) => editor.viewType === "labshelf.notesEditor")!.selector.map((s) => s.filenamePattern);
+
+  // VS Code counts every matching pattern as one more default editor, so two patterns matching the same note ask "multiple default editors" on open.
+  it.each(["/lib/papers/smith2020/notes.qmd", "/proj/notes/sleepy.qmd", "/proj/notes/2026/sleepy.qmd"])("matches %s with exactly one pattern", (file) => {
+    expect(patterns.filter((glob) => globRegex(glob).test(file))).toHaveLength(1);
   });
 });

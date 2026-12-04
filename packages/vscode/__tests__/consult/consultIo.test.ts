@@ -1,4 +1,4 @@
-// Tests the VS Code ConsultIo: the lists the chooser shows, a paper's marks and notes, the project's files and code, Browse... and the no-op open.
+// Tests the VS Code ConsultIo: the lists the chooser shows, a paper's marks and notes, the project's files and code, Browse... and Open in a full tab.
 // Deps this test hands createVscodeConsultIo: { library, projects, activeSource, highlightsOf, paperNotes, projectFolder? } (the same pieces the
 // source editor provider and createReaderCiteIo take; projectFolder is the panel's project folder, absent for a panel with no project).
 import * as vscode from "vscode";
@@ -112,12 +112,40 @@ describe("9.1b the VS Code ConsultIo", () => {
     expect(await make().io.browse!()).toEqual({ path: "../analysis/fit.py", name: "fit.py" });
   });
 
+  it("titles Browse's dialog for consulting, not inserting (qa_cons3 C12)", async () => {
+    await make().io.browse!();
+    expect(window.showOpenDialog).toHaveBeenCalledWith(expect.objectContaining({ title: "Consult a file", openLabel: "Consult" }));
+  });
+
   it("9.1b browse answers null when the user cancels", async () => {
     window.showOpenDialog.mockResolvedValue(undefined);
     expect(await make().io.browse!()).toBeNull();
   });
 
-  it("9.1b open does nothing and resolves", async () => {
-    await expect(make().io.open!({ kind: "code", path: "a.py" })).resolves.toBeUndefined();
+  describe("Open shows the consulted file in a full tab (qa_cons3 C2)", () => {
+    const commands = vscode.commands as unknown as { executeCommand: jest.Mock };
+    beforeEach(() => commands.executeCommand.mockClear());
+    const opened = (): string[] => commands.executeCommand.mock.calls.filter(([id]) => id === "vscode.open").map(([, uri]) => (uri as vscode.Uri).path);
+
+    it("opens a manuscript file of the project", async () => {
+      await make().io.open!({ kind: "manuscript", projectId: "proj", path: "sections/model.tex" });
+      expect(opened()).toEqual(["/ws/proj/sections/model.tex"]);
+    });
+
+    it("opens a code file relative to the project", async () => {
+      await make().io.open!({ kind: "code", path: "a.py" });
+      expect(opened()).toEqual(["/ws/proj/a.py"]);
+    });
+
+    it("opens a paper's notes file", async () => {
+      await make().io.open!({ kind: "paperNotes", paperId: "p1" });
+      expect(opened()).toHaveLength(1);
+      expect(opened()[0]).toMatch(/^\/lib\/papers\/p1\//);
+    });
+
+    it("opens a paper in the PDF reader", async () => {
+      await make().io.open!({ kind: "paper", paperId: "p1" });
+      expect(commands.executeCommand).toHaveBeenCalledWith("labshelf.openPaperPdf", "p1");
+    });
   });
 });

@@ -43,6 +43,7 @@ describe('shareStatusBar', () => {
     const listeners: Array<() => void> = [];
     const share = {
       shareId: 's1', folder: '/lib/thesis', session: { status: 'open', peers: [] }, relays: { list: () => [], current: undefined },
+      presence: { remote: () => new Map(), awareness: { on: jest.fn(), off: jest.fn() } },
       state: () => ({ status: 'open', relay: undefined, persistenceFailure: failure, mirror: { kind: 'running' }, offlineConflicts: [] }),
     };
     const host = {
@@ -67,5 +68,35 @@ describe('shareStatusBar', () => {
       expect(item.backgroundColor).toBeUndefined();
       expect(item.tooltip).not.toContain('QuotaExceededError');
     });
+  });
+});
+
+describe('shareStatusBar presence', () => {
+  function itemFor(remote: Array<{ name: string; user?: string; file: string | null }>, mirror: object = { kind: 'running' }) {
+    const states = new Map(remote.map((state, index) => [index + 10, { colour: '#f00', anchor: null, head: null, ...state }]));
+    const share = {
+      shareId: 's1', folder: '/lib/thesis', session: { status: 'open', peers: remote.map((_, index) => `p${index}`) }, relays: { list: () => [], current: undefined },
+      presence: { remote: () => states, awareness: { on: jest.fn(), off: jest.fn() } },
+      state: () => ({ status: 'open', relay: undefined, persistenceFailure: undefined, mirror, offlineConflicts: [] }),
+    };
+    const host = {
+      shares: { list: () => [share], onDidChange: () => ({ dispose() {} }) },
+      editors: { of: () => undefined },
+    } as unknown as CollabHost;
+    registerShareStatusBar({ subscriptions: [] } as unknown as vscode.ExtensionContext, host, 'u-me');
+    return (vscode.window.createStatusBarItem as jest.Mock).mock.results.at(-1)?.value;
+  }
+
+  it('counts only the other people, once each, and names them in the tooltip', () => {
+    const item = itemFor([{ name: 'Me', user: 'u-me', file: null }, { name: 'Ada', user: 'u-ada', file: 'main.tex' }, { name: 'Ada', user: 'u-ada', file: null }]);
+    expect(item.text).toContain('Shared · 1 other online');
+    expect(item.tooltip).toContain('Ada (main.tex)');
+  });
+
+  it('shows no warning when only another window of this user holds the files', () => {
+    const item = itemFor([{ name: 'Me', user: 'u-me', file: null }], { kind: 'busy', holder: { app: 'vscode', renewedAt: 0 } });
+    expect(item.backgroundColor).toBeUndefined();
+    expect(item.text).not.toContain('$(warning)');
+    expect(item.text).toContain('nobody else online');
   });
 });

@@ -1,8 +1,11 @@
 // Non-modal floating windows: a card with a head (icon, title, the host's tools, Open, close) and a body the host fills. The user drags it by the head, sizes it
-// by any edge or corner (or the corner grip's arrow keys), and clicking or focusing inside raises it above the others of its manager; Escape inside closes it.
-// No scrim, no focus trap.
+// by any edge or corner (or the corner grip's arrow keys), and clicking or focusing inside raises it above the others of its manager. A window takes focus
+// when it opens; Escape inside closes it (unless something inside handled that Escape first) and gives focus back to what had it before. F6 / Shift+F6
+// cycle focus through the page and the windows. When the viewport narrows, every window scales its place and size from where the user left it, so
+// cascaded windows stay apart. No scrim, no focus trap.
 import { renderIcon, type IconName } from "../../icons/index.js";
 import { renderElement } from "../dom.js";
+import { showToast } from "./toast.js";
 
 const MIN_WIDTH = 320;
 const MIN_HEIGHT = 220;
@@ -13,6 +16,8 @@ const DEFAULT_HEIGHT = 420;
 const RESIZE_STEP = 16;
 const RESIZE_STEP_SHIFT = 64;
 const CASCADE = 24;
+/** The gap kept between a window placed in a corner and the viewport's edge. */
+const EDGE_GAP = 8;
 const DEFAULT_MAX_OPEN = 4;
 /** Floating windows stack from here, below the modal dialogs (1001) and their scrim (900). */
 const Z_BASE = 800;
@@ -64,7 +69,17 @@ export interface FloatingWindows {
   closeAll(): Promise<void>;
 }
 
-interface Entry { win: FloatingWindow; box: Box; closing: boolean }
+interface Entry {
+  win: FloatingWindow;
+  /** Where the window is shown. */
+  box: Box;
+  /** Where the user (or the opening) put it, and the viewport it was put in; a narrower viewport scales it down from there. */
+  wanted: Box;
+  at: Size;
+  /** The element focused inside the window last, which F6 goes back to. */
+  lastFocus: HTMLElement | null;
+  closing: boolean;
+}
 
 /** The edges a handle moves: -1 the left or top edge, 1 the right or bottom one, 0 neither. */
 type Edges = readonly [x: -1 | 0 | 1, y: -1 | 0 | 1];
@@ -74,35 +89,47 @@ const HANDLES: ReadonlyArray<readonly [name: string, edges: Edges]> = [
 
 function clamp(value: number, min: number, max: number): number { return Math.min(max, Math.max(min, value)); }
 
-function limits(): { maxWidth: number; maxHeight: number } {
-  return {
-    maxWidth: Math.max(MIN_WIDTH, Math.floor(window.innerWidth * MAX_WIDTH_SHARE)),
-    maxHeight: Math.max(MIN_HEIGHT, Math.floor(window.innerHeight * MAX_HEIGHT_SHARE)),
-  };
-}
+const viewport = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
 
-function clampSize(width: number, height: number): Size {
-  const { maxWidth, maxHeight } = limits();
-  return { width: clamp(width, MIN_WIDTH, maxWidth), height: clamp(height, MIN_HEIGHT, maxHeight) };
-}
-
-/** `box` moved so it lies inside the viewport. */
-function clampPosition(box: Box): Box {
-  return {
-    ...box,
-    left: clamp(box.left, 0, Math.max(0, window.innerWidth - box.width)),
-    top: clamp(box.top, 0, Math.max(0, window.innerHeight - box.height)),
-  };
+export interface FloatingWindowsOptions {
+  /** Where the windows mount; the page body by default. */
+  root?: HTMLElement;
+  /** At most this many open at once (4); past it the oldest closes, with a notice naming it. */
+  max?: number;
+  /** The band at the top of the viewport no window may cover, such as the surface's toolbar, in px; read on each move. */
+  topInset?: () => number;
 }
 
 /** Creates a manager of floating windows; each is mounted in `root` (the page body by default), at most `max` (4) open at once. */
-export function createFloatingWindows(options?: { root?: HTMLElement; max?: number }): FloatingWindows {
+export function createFloatingWindows(options?: FloatingWindowsOptions): FloatingWindows {
   const max = Math.max(1, options?.max ?? DEFAULT_MAX_OPEN);
+  const inset = (): number => Math.max(0, Math.min(options?.topInset?.() ?? 0, window.innerHeight - MIN_HEIGHT));
+
+  const limits = (): { maxWidth: number; maxHeight: number } => ({
+    maxWidth: Math.max(MIN_WIDTH, Math.floor(window.innerWidth * MAX_WIDTH_SHARE)),
+    maxHeight: Math.max(MIN_HEIGHT, Math.min(Math.floor(window.innerHeight * MAX_HEIGHT_SHARE), window.innerHeight - inset())),
+  });
+  const clampSize = (width: number, height: number): Size => {
+    const { maxWidth, maxHeight } = limits();
+    return { width: clamp(width, MIN_WIDTH, maxWidth), height: clamp(height, MIN_HEIGHT, maxHeight) };
+  };
+  /** `box` moved so it lies inside the viewport, below the top inset. */
+  const clampPosition = (box: Box): Box => {
+    const top = inset();
+    return {
+      ...box,
+      left: clamp(box.left, 0, Math.max(0, window.innerWidth - box.width)),
+      top: clamp(box.top, top, Math.max(top, window.innerHeight - box.height)),
+    };
+  };
+
   const entries: Entry[] = [];
   /** Back to front. */
   const stack: Entry[] = [];
   const listeners = new Set<() => void>();
   let lastOpened: Entry | null = null;
+  /** The element outside every window that had focus last: where F6 goes after the last window, and where a closed window falls back to. */
+  let home: HTMLElement | null = null;
 
   const notify = (): void => { for (const listener of [...listeners]) listener(); };
 
@@ -128,11 +155,17 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
     style.width = `${box.width}px`;
     style.height = `${box.height}px`;
   };
-  const moveTo = (entry: Entry, left: number, top: number): void => apply(entry, clampPosition({ ...entry.box, left, top }));
+  /** Shows `box` as where the user put the window in the current viewport. */
+  const settle = (entry: Entry, box: Box): void => {
+    entry.wanted = box;
+    entry.at = viewport();
+    apply(entry, box);
+  };
+  const moveTo = (entry: Entry, left: number, top: number): void => settle(entry, clampPosition({ ...entry.box, left, top }));
   const resizeTo = (entry: Entry, width: number, height: number, kind: string): void => {
     const size = clampSize(width, height);
     sizes.set(kind, size);
-    apply(entry, clampPosition({ ...entry.box, ...size }));
+    settle(entry, clampPosition({ ...entry.box, ...size }));
   };
   /** Sizes `from` by dragging its `edges` by (dx, dy): a left or top edge moves the window too, so the opposite edge stays put. */
   const resizeEdges = (entry: Entry, from: Box, edges: Edges, dx: number, dy: number, kind: string): void => {
@@ -145,9 +178,55 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
     const left = edges[0] === -1 ? from.left + from.width - width : from.left;
     const top = edges[1] === -1 ? from.top + from.height - height : from.top;
     sizes.set(kind, { width, height });
-    apply(entry, clampPosition({ left, top, width, height }));
+    settle(entry, clampPosition({ left, top, width, height }));
   };
-  const refit = (entry: Entry): void => apply(entry, clampPosition({ ...entry.box, ...clampSize(entry.box.width, entry.box.height) }));
+  /**
+   * Fits the window to the viewport: in one narrower or lower than the one it was put in, its place and size scale down by the same share (so
+   * cascaded windows keep apart); in a larger one it goes back to where it was put.
+   */
+  const refit = (entry: Entry): void => {
+    const now = viewport();
+    const sx = Math.min(1, now.width / Math.max(1, entry.at.width));
+    const sy = Math.min(1, now.height / Math.max(1, entry.at.height));
+    const { wanted } = entry;
+    const size = clampSize(Math.round(wanted.width * sx), Math.round(wanted.height * sy));
+    apply(entry, clampPosition({ ...size, left: Math.round(wanted.left * sx), top: Math.round(wanted.top * sy) }));
+  };
+
+  const owning = (node: EventTarget | null): Entry | undefined => (node instanceof Node ? entries.find((entry) => entry.win.element.contains(node)) : undefined);
+  const focusEntry = (entry: Entry): void => {
+    const inner = entry.lastFocus?.isConnected && entry.win.element.contains(entry.lastFocus) ? entry.lastFocus : entry.win.element;
+    inner.focus({ preventScroll: true });
+  };
+  /** F6 / Shift+F6: from the page to the windows newest first, then back to the page. */
+  const onDocumentKey = (event: KeyboardEvent): void => {
+    if (event.key !== "F6" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    const live = entries.filter((entry) => !entry.closing && entry.win.element.isConnected).reverse();
+    if (live.length === 0) return;
+    const stops: Array<Entry | "home"> = home?.isConnected ? ["home", ...live] : live;
+    const current = owning(document.activeElement);
+    const at = stops.indexOf(current ?? "home");
+    const next = stops[(Math.max(0, at) + (at < 0 ? 0 : event.shiftKey ? -1 : 1) + stops.length) % stops.length]!;
+    event.preventDefault();
+    if (next === "home") home?.focus({ preventScroll: true });
+    else focusEntry(next);
+  };
+  const onDocumentFocus = (event: FocusEvent): void => {
+    const target = event.target;
+    if (target instanceof HTMLElement && target !== document.body && !owning(target)) home = target;
+  };
+  let listening = false;
+  const listen = (on: boolean): void => {
+    if (on === listening) return;
+    listening = on;
+    if (on) {
+      document.addEventListener("keydown", onDocumentKey);
+      document.addEventListener("focusin", onDocumentFocus, true);
+    } else {
+      document.removeEventListener("keydown", onDocumentKey);
+      document.removeEventListener("focusin", onDocumentFocus, true);
+    }
+  };
 
   function open(spec: FloatingWindowSpec): FloatingWindow {
     const id = `ls-floating-window-${++windowCount}`;
@@ -162,7 +241,7 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
     const actions = renderElement("div", { class: "ls-floating-window-actions" }, openButton, closeButton);
     head.append(tools, actions);
     const body = renderElement("div", { class: "ls-floating-window-body" });
-    const element = renderElement("section", { class: "ls-floating-window", id, role: "dialog", "aria-label": title }, head, body);
+    const element = renderElement("section", { class: "ls-floating-window", id, role: "dialog", "aria-label": title, tabindex: "-1" }, head, body);
 
     let closePromise: Promise<void> | null = null;
     let closed = false;
@@ -183,24 +262,40 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
           try { await spec.onClose?.(); } catch { /* the host's flush failed: the window still closes */ }
           closed = true;
           window.removeEventListener("resize", onViewportResize);
+          const hadFocus = element.contains(document.activeElement);
           element.remove();
           for (const list of [entries, stack]) { const at = list.indexOf(entry); if (at >= 0) list.splice(at, 1); }
           if (lastOpened === entry) lastOpened = entries.at(-1) ?? null;
+          if (entries.length === 0) listen(false);
+          // Focus goes back to what had it before the window opened, else to the page, else to the front window, so typing is not lost.
+          if (hadFocus) {
+            const back = [returnTo, home].find((candidate) => candidate?.isConnected && !owning(candidate));
+            const front = stack.at(-1);
+            if (back) back.focus({ preventScroll: true });
+            else if (front) focusEntry(front);
+          }
           notify();
         })();
         return closePromise;
       },
       get closed() { return closed; },
     };
-    const entry: Entry = { win, box: place(spec.kind), closing: false };
+    const placed = place(spec.kind);
+    const entry: Entry = { win, box: placed, wanted: placed, at: viewport(), lastFocus: null, closing: false };
     const onViewportResize = (): void => refit(entry);
+    const active = document.activeElement;
+    const returnTo = active instanceof HTMLElement && active !== document.body ? active : null;
+    if (returnTo && !owning(returnTo)) home = returnTo;
 
     openButton?.addEventListener("click", () => spec.onOpen?.());
     closeButton.addEventListener("click", () => { void win.close(); });
     element.addEventListener("pointerdown", () => raise(entry));
-    element.addEventListener("focusin", () => raise(entry));
+    element.addEventListener("focusin", (event) => {
+      if (event.target instanceof HTMLElement && event.target !== element) entry.lastFocus = event.target;
+      raise(entry);
+    });
     element.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
       void win.close();
@@ -216,19 +311,47 @@ export function createFloatingWindows(options?: { root?: HTMLElement; max?: numb
     stack.push(entry);
     restack();
     lastOpened = entry;
+    listen(true);
+    // Focus moves in, so the keyboard reaches the window (it is mounted after the page's own controls) and Escape closes it.
+    element.focus({ preventScroll: true });
     notify();
-    // Past the cap the oldest by open order goes; the one just opened is never the one.
+    // Past the cap the oldest by open order goes, with a notice naming it; the one just opened is never the one.
     const live = entries.filter((candidate) => !candidate.closing);
-    for (let i = 0; live.length - i > max; i += 1) void live[i]!.win.close();
+    for (let i = 0; live.length - i > max; i += 1) {
+      const oldest = live[i]!.win;
+      showToast(`Closed ${oldest.title}: at most ${max} windows stay open at once.`);
+      void oldest.close();
+    }
     return win;
   }
 
-  /** The first window opens centred; each next one 24px right and down from the last opened. */
+  /**
+   * The first window opens centred. Each next one goes where it covers the open windows least, of: 24px right and down from the last opened,
+   * the centre and the four corners; on a tie the earlier spot of that list wins.
+   */
   function place(kind: string): Box {
     const size = clampSize(sizes.get(kind)?.width ?? DEFAULT_WIDTH, sizes.get(kind)?.height ?? DEFAULT_HEIGHT);
+    const centred = clampPosition({ ...size, left: (window.innerWidth - size.width) / 2, top: (window.innerHeight - size.height) / 2 });
+    const open = entries.filter((entry) => !entry.closing).map((entry) => entry.box);
     const from = lastOpened?.box ?? null;
-    if (!from) return clampPosition({ ...size, left: (window.innerWidth - size.width) / 2, top: (window.innerHeight - size.height) / 2 });
-    return clampPosition({ ...size, left: from.left + CASCADE, top: from.top + CASCADE });
+    if (!from || open.length === 0) return centred;
+    const right = window.innerWidth - size.width - EDGE_GAP;
+    const bottom = window.innerHeight - size.height - EDGE_GAP;
+    const top = inset() + EDGE_GAP;
+    const spots = [
+      { left: from.left + CASCADE, top: from.top + CASCADE }, centred,
+      { left: EDGE_GAP, top }, { left: right, top }, { left: EDGE_GAP, top: bottom }, { left: right, top: bottom },
+    ].map((spot) => clampPosition({ ...size, left: spot.left, top: spot.top }));
+    const covered = (box: Box): number => open.reduce((sum, other) =>
+      sum + Math.max(0, Math.min(box.left + box.width, other.left + other.width) - Math.max(box.left, other.left))
+        * Math.max(0, Math.min(box.top + box.height, other.top + other.height) - Math.max(box.top, other.top)), 0);
+    let best = spots[0]!;
+    let least = covered(best);
+    for (const spot of spots.slice(1)) {
+      const area = covered(spot);
+      if (area < least) { best = spot; least = area; }
+    }
+    return best;
   }
 
   /** Dragging the head (not its buttons) moves the window; it stays inside the viewport. */

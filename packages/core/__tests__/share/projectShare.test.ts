@@ -1,7 +1,7 @@
 // Tests the sharing host over the core workflows: the host, folder link ops, project ops and store failure notices.
 import type { ILogger } from "../../src/ports/index";
 import {
-  createOfflineConflictNotices, createStoreFailureNotices, createShareHost, type ImportShareLinkResult, createFolderShareLinkOps, type FolderShareLinkDeps, joinSharedProject, leaveSharedProject, startProjectShare, type ShareFlowPorts, createProjectShareOps,
+  createOfflineConflictNotices, createStoreFailureNotices, deriveConnectionProblem, createShareHost, type ImportShareLinkResult, createFolderShareLinkOps, type FolderShareLinkDeps, joinSharedProject, leaveSharedProject, startProjectShare, type ShareFlowPorts, createProjectShareOps,
 } from "../../src/share/index";
 import { posixPathOps } from "../../src/path/index";
 import type { PaperRecord } from "../../src/model/index";
@@ -328,5 +328,19 @@ describe("offline conflict notices", () => {
     expect(notify).toHaveBeenCalledWith(
       `In "My Thesis", you and another member edited the same lines while not connected to each other, and both edits were merged into one text: main.tex (line 2, lines 7-9). Check those lines.`,
     );
+  });
+});
+
+describe("deriveConnectionProblem", () => {
+  const held = (app: "vscode" | "browser") => ({
+    state: () => ({ status: "open", relay: undefined, persistenceFailure: undefined, mirror: { kind: "busy", holder: { app, renewedAt: 0 } }, offlineConflicts: [] }),
+  }) as unknown as ShareConnection;
+
+  it("is no problem when another window of the same app writes the files", () => {
+    expect(deriveConnectionProblem(held("vscode"), "vscode")).toBeUndefined();
+  });
+
+  it("names the other app that writes the files", () => {
+    expect(deriveConnectionProblem(held("browser"), "vscode")).toContain("The browser");
   });
 });

@@ -34,7 +34,7 @@ export async function resolveOnlineMetadata(
       return undefined;
     }
     case "arxiv":
-      return derivePlainMetadata(await fetchArxivByIdentifier(env, identifier.value));
+      return withPublishedVersion(derivePlainMetadata(await fetchArxivByIdentifier(env, identifier.value)), env);
     case "pmid":
       return derivePlainMetadata(await fetchPubmedByPmid(env, identifier.value));
     case "pmcid": {
@@ -48,6 +48,22 @@ export async function resolveOnlineMetadata(
     default:
       return undefined;
   }
+}
+
+// The fields of the version of record that replace the preprint's: arXiv's journal_ref is a free-text citation
+// ("Phys. Rev. Lett. 116, 061102 (2016)") and its year is the submission's.
+const PUBLISHED_FIELDS = ["journal", "publisher", "volume", "issue", "pages", "year", "issn"] as const;
+
+/** A preprint whose arXiv record names a DOI takes the venue, volume, issue, pages and year of that DOI's Crossref record. */
+async function withPublishedVersion(preprint: ResolvedMetadata | undefined, env: RegistryEnv): Promise<ResolvedMetadata | undefined> {
+  if (!preprint?.doi) { return preprint; }
+  const published = await fetchCrossrefByDoi(env, preprint.doi).catch(() => undefined);
+  if (!published?.title || published.isComponent) { return preprint; }
+  const merged: ResolvedMetadata = { ...preprint };
+  for (const key of PUBLISHED_FIELDS) {
+    if (published[key] !== undefined) { (merged as Record<string, unknown>)[key] = published[key]; }
+  }
+  return merged;
 }
 
 /**

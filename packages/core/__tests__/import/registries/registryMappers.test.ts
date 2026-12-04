@@ -17,6 +17,7 @@ import {
   fetchPubmedByPmid,
   fetchSemanticScholarByDoi,
   fetchSemanticScholarByTitle,
+  resolveOnlineMetadata,
   type ILogger,
   type RegistryEnv,
 } from '@labshelf/core';
@@ -154,7 +155,8 @@ describe('registry clients', () => {
       year: 2017,
       journal: 'arXiv preprint',
       doi: undefined,
-      url: 'http://arxiv.org/abs/1706.03762v7',
+      url: 'https://arxiv.org/abs/1706.03762',
+      arxiv: '1706.03762',
       summary: 'An abstract.',
     });
 
@@ -163,6 +165,27 @@ describe('registry clients', () => {
 
     serve('<feed><entry><id>http://arxiv.org/api/errors#incorrect_id_format_for_1</id><title>Error</title><summary>bad id</summary></entry></feed>');
     expect(await fetchArxivByIdentifier(env, '1')).toBeUndefined();
+  });
+
+  it('stores the arXiv id and primary class, and prefers the DOI\'s Crossref record over the raw journal_ref', async () => {
+    const arxiv =
+      '<feed><entry><id>http://arxiv.org/abs/hep-th/9711200v3</id><published>1997-11-27T00:00:00Z</published>' +
+      '<title>The Large N Limit</title><author><name>Juan M. Maldacena</name></author>' +
+      '<arxiv:doi>10.1023/A:1026654312961</arxiv:doi><arxiv:journal_ref>Adv.Theor.Math.Phys.2:231-252,1998</arxiv:journal_ref>' +
+      '<arxiv:primary_category xmlns:arxiv="http://arxiv.org/schemas/atom" term="hep-th" scheme="http://arxiv.org/schemas/atom"/>' +
+      '<summary>s</summary></entry></feed>';
+    const crossref = {
+      type: 'journal-article', title: ['The Large N Limit of Superconformal Field Theories and Supergravity'],
+      author: [{ given: 'Juan', family: 'Maldacena' }], issued: { 'date-parts': [[1998]] },
+      'container-title': ['Advances in Theoretical and Mathematical Physics'], volume: '2', issue: '2', page: '231-252', DOI: '10.1023/A:1026654312961',
+    };
+    global.fetch = jest.fn(async (url: string) => ({ ok: true, text: async () => (url.includes('arxiv.org') ? arxiv : JSON.stringify({ message: crossref })) })) as unknown as typeof fetch;
+
+    expect(await fetchArxivByIdentifier(env, 'hep-th/9711200')).toMatchObject({ arxiv: 'hep-th/9711200', arxivClass: 'hep-th', url: 'https://arxiv.org/abs/hep-th/9711200' });
+    expect(await resolveOnlineMetadata({ type: 'arxiv', value: 'hep-th/9711200' }, env)).toMatchObject({
+      title: 'The Large N Limit', arxiv: 'hep-th/9711200', arxivClass: 'hep-th', doi: '10.1023/A:1026654312961',
+      journal: 'Advances in Theoretical and Mathematical Physics', volume: '2', issue: '2', pages: '231-252', year: 1998,
+    });
   });
 
   it('keeps an arXiv paper whose title merely starts with "Error"', async () => {

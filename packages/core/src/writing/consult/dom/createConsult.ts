@@ -26,6 +26,10 @@ export interface ConsultOptions {
   onError?(error: unknown): void;
   /** What the windows can write into the surface (the source editor once mounted), read when used; without it the windows only show and edit. */
   actions?(): ConsultActions | undefined;
+  /** False when the host cannot show a consulted file in a full tab of its own (the browser, whose windows are the page): the windows get no Open button. */
+  canOpen?: boolean;
+  /** The band at the top no window may cover, in px; by default the bottom of the source editor's toolbar shown in the page, if any. */
+  topInset?(): number;
 }
 
 /** An open consult window over a manuscript, with the view it edits; the reader cites into it. */
@@ -37,7 +41,7 @@ export interface ManuscriptWindow {
 }
 
 /** What a host hands a surface (the reader) so it can build its own consult: the client, the file opener and the PDF source. */
-export type ConsultSetup = Pick<ConsultOptions, "client" | "openFile" | "pdfSource">;
+export type ConsultSetup = Pick<ConsultOptions, "client" | "openFile" | "pdfSource" | "canOpen">;
 
 export interface Consult {
   readonly windows: FloatingWindows;
@@ -51,12 +55,21 @@ export interface Consult {
   dispose(): Promise<void>;
 }
 
+/** The bottom of the source editor's toolbar shown in the page (several tabs may each have one), so a dragged window leaves Consult reachable. */
+function sourceToolbarBottom(): number {
+  for (const bar of document.querySelectorAll(".source-editor-toolbar")) {
+    const rect = bar.getBoundingClientRect();
+    if (rect.height > 0) return Math.max(0, rect.bottom);
+  }
+  return 0;
+}
+
 /** What a window's body holds once mounted; closing the window destroys it. */
 interface Body { destroy(): void | Promise<void> }
 
 export function createConsult(options: ConsultOptions): Consult {
   const { client } = options;
-  const windows = options.windows ?? createFloatingWindows(options.root ? { root: options.root } : {});
+  const windows = options.windows ?? createFloatingWindows({ ...(options.root ? { root: options.root } : {}), topInset: options.topInset ?? sourceToolbarBottom });
   /** The chooser's last kind, kept while this surface lives. */
   const memory: { kind?: ConsultKind } = {};
   const onError = (error: unknown): void => { options.onError?.(error); };
@@ -81,7 +94,7 @@ export function createConsult(options: ConsultOptions): Consult {
     let view: Body | undefined;
     const win = windows.open({
       kind: ref.kind, title: entry.short ?? entry.label, ...(entry.short === undefined ? {} : { tooltip: entry.label }), icon: consultKindIcon(ref.kind),
-      ...(ref.kind === "pickedFile" ? {} : { onOpen: () => { void askConsult(client, { kind: "open", ref }).catch(onError); } }),
+      ...(ref.kind === "pickedFile" || options.canOpen === false ? {} : { onOpen: () => { void askConsult(client, { kind: "open", ref }).catch(onError); } }),
       onClose: () => view?.destroy(),
     });
     if (ref.kind === "paper") {

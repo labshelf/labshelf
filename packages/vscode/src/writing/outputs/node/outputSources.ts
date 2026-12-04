@@ -2,8 +2,9 @@
 // CONTRACT: documents/contracts/library-format.md#linked-outputs
 import * as vscode from "vscode";
 
-import { listSourceFolder, readGitRemote, readSourceFile, runSourceCommand } from "@labshelf/core/node";
-import type { ILogger, OutputRunResult, OutputSourcePort } from "@labshelf/core";
+import { listSourceFolder, readGitRemote, readSourceFile, runSourceCommand, updateProjectValues } from "@labshelf/core/node";
+import type { ILogger, OutputRunResult, OutputSourcePort, ReadyProject } from "@labshelf/core";
+import { openEditorSources } from "../../citations/backlinks.js";
 import { askFigureCommand, rememberFigureCommand } from "../../projects/projectFigures.js";
 import type { OutputSourceHost } from "../projectOutputs.js";
 
@@ -122,8 +123,20 @@ function createPort(deps: OutputSourceHostDeps, { readMap, change }: MapStore, p
   };
 }
 
+/** A new values copy reaches labshelf-values.tex at once, not at the next LabShelf build; a failure is logged, since the copy itself was written. */
+async function regenerateValues(logger: ILogger, project: ReadyProject): Promise<void> {
+  try {
+    await updateProjectValues(project, logger, openEditorSources);
+  } catch (error) {
+    await logger.error(MODULE, error, { project: project.settings.id, action: "update-values" });
+  }
+}
+
 export function createOutputSourceHost(deps: OutputSourceHostDeps): OutputSourceHost & vscode.Disposable {
   const changed = new vscode.EventEmitter<void>();
   const store = createMapStore(deps, changed);
-  return { portFor: (projectId) => createPort(deps, store, projectId), onDidChange: changed.event, showOutput: () => deps.output.show?.(true), dispose: () => changed.dispose() };
+  return {
+    portFor: (projectId) => createPort(deps, store, projectId), onDidChange: changed.event, showOutput: () => deps.output.show?.(true),
+    outputsWritten: (project) => regenerateValues(deps.logger, project), dispose: () => changed.dispose(),
+  };
 }

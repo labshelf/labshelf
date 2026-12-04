@@ -131,6 +131,12 @@ describe("createConsult.open", () => {
     expect(win.body.querySelector(".cm-editor")).not.toBeNull();
   });
 
+  it("gives no window an Open button when the host cannot open files in a tab (qa_cons3 C2)", async () => {
+    const { consult } = make({ canOpen: false });
+    const win = await consult.open(MAIN);
+    expect(openButton(win.element)).toBeNull();
+  });
+
   it("8.2-f opens a pickedFile through openFile with its ref", async () => {
     const refs: unknown[] = [];
     const { consult } = make({

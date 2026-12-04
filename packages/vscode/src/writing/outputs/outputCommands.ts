@@ -184,7 +184,7 @@ function watchProjects(deps: OutputCommandDeps, refresh: () => void): vscode.Dis
   const rewatch = (): void => {
     for (const each of watches) { each.dispose(); }
     watches = deps.projects.list().flatMap((entry) => entry.kind !== "ready" ? [] : [
-      openProjectOutputs(deps.sources, { folder: entry.folder, projectId: entry.settings.id }, deps.projects.fs, deps.projects.paths.join).watch(refresh),
+      openProjectOutputs(deps.sources, entry, deps.projects.fs, deps.projects.paths.join).watch(refresh),
     ]);
     refresh();
   };

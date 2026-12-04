@@ -22,6 +22,9 @@ export interface DeckTemplate { id: string; name: string; description: string; k
 
 export interface DeckTemplateChoice { kind: DeckKind; format: DeckTemplateFormat; template: string; title: string; size: DeckSize; style: DeckStyle | null }
 
+/** The heading of the template gallery, and the title of the tab that shows it: the kind it starts on, or both kinds. */
+export const deckGalleryHeading = (kind?: DeckKind): string => (kind === "talk" ? "New presentation" : kind === "poster" ? "New poster" : "New talk or poster");
+
 /** What a host gives the template gallery: the kind to start on, the formats it can create and the library's Kits. */
 export interface DeckTemplateGalleryInit { kind?: DeckKind; formats: DeckTemplateFormat[]; kits: DeckKit[] }
 

@@ -19,6 +19,14 @@ describe("scaffoldDeckFromTemplate: style", () => {
     expect(readThemeStyle(theme).style).toMatchObject({ primary: FOREST.primary, accent: FOREST.accent, background: FOREST.background });
   });
 
+  it("writes theme.css without runs of blank lines, with or without a style", () => {
+    for (const kind of ["talk", "poster"] as const) {
+      for (const template of listDeckTemplates(kind, "html")) {
+        for (const style of [null, FOREST]) expect(htmlDeck(choice(kind, "html", template.id, { style })).theme).not.toMatch(/\n[ \t]*\n[ \t]*\n/);
+      }
+    }
+  });
+
   it("5.1d leaves deck.html alone and adds no style block when the style is null", () => {
     const styled = htmlDeck(choice("poster", "html", "generic", { style: FOREST }));
     const plain = htmlDeck(choice("poster", "html", "generic"));

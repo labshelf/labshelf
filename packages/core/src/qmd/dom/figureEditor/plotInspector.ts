@@ -11,7 +11,14 @@ import { renderStylePanel } from "./stylePanels.js";
 export type PlotTab = "function" | "appearance";
 
 export interface PlotInspectorState { model: FigureModel; selected: number | null; tab: PlotTab; loadMath: MathLoader }
-export interface PlotInspectorActions { change(next: FigureModel): void; tab(tab: PlotTab): void; deselect(): void; newPanelFor(index: number): void }
+export interface PlotInspectorActions {
+  change(next: FigureModel): void;
+  /** Draws a model on the stage without rebuilding the panels or this inspector, so a field being typed in keeps its focus and caret. */
+  preview(next: FigureModel): void;
+  tab(tab: PlotTab): void;
+  deselect(): void;
+  newPanelFor(index: number): void;
+}
 
 const KINDS_2D: readonly { kind: ChartFn["kind"]; label: string; parts: number }[] = [
   { kind: "y", label: "y = f(x)", parts: 1 }, { kind: "x", label: "x = f(y)", parts: 1 }, { kind: "param", label: "Parametric curve", parts: 2 },
@@ -33,7 +40,7 @@ function withKey<K extends keyof ChartFn>(fn: ChartFn, key: K, value: ChartFn[K]
   return (value === undefined ? rest : { ...rest, [key]: value }) as ChartFn;
 }
 
-/** The expression fields with the typeset function and its validity, which follow each keystroke before the change is kept. */
+/** The expression fields with the typeset function, its validity and the stage's curve, which follow each keystroke; the change is kept on Enter or blur. */
 function expressionField(fn: ChartFn, index: number, s: PlotInspectorState, a: PlotInspectorActions): HTMLElement {
   const math = renderElement("div", { class: "ws-math" });
   const check = renderElement("div");
@@ -41,6 +48,8 @@ function expressionField(fn: ChartFn, index: number, s: PlotInspectorState, a: P
     void typeset(fnTex(draft, index, s.model.fns, s.model.vars), s.loadMath).then((node) => math.replaceChildren(node));
     const error = fnError(draft, s.model.vars);
     check.replaceChildren(wsCheck(error ?? "Valid expression", error === null));
+    // An invalid draft leaves the last valid curve drawn rather than a blank panel.
+    if (error === null && draft !== fn) { a.preview({ ...s.model, fns: s.model.fns.map((f, i) => (i === index ? draft : f)) }); }
   };
   let draft = fn;
   const inputs = fn.expr.map((text, part) => wsInput(text, () => setFn(s, a, index, draft), { mono: true, label: `Expression ${part + 1}`, onInput: (value) => { draft = { ...draft, expr: draft.expr.map((e, i) => (i === part ? value : e)) }; show(draft); } }));

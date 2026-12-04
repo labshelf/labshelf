@@ -37,7 +37,7 @@ export interface ManuscriptOutputs {
 export function openManuscriptOutputs(deps: NativeOutputDeps, file: string): ManuscriptOutputs | undefined {
   const project = findCitingProject(deps.projects, file);
   if (!project) { return undefined; }
-  const outputs = openProjectOutputs(deps.sources, { folder: project.folder, projectId: project.settings.id }, deps.projects.fs, deps.projects.paths.join);
+  const outputs = openProjectOutputs(deps.sources, project, deps.projects.fs, deps.projects.paths.join);
   const links = createOutputLinks({ files: outputs.files, sources: outputs.sources, logger: deps.logger, format: project.settings.format, projectId: project.settings.id });
   const manuscriptPath = deps.projects.paths.relative(project.folder, file).split(deps.projects.paths.sep).join("/");
   return { project, outputs, links, manuscriptPath };

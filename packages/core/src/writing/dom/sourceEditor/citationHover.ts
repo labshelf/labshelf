@@ -23,17 +23,30 @@ const SUMMARY_CHARS = 200;
 const HIGHLIGHT_LIMIT = 3;
 const THUMBNAIL_WIDTH = 240;
 
+interface HighlightGroup {
+  label: string;
+  highlights: readonly QuotedHighlight[];
+}
+
 export interface CitationHoverContent {
   title: string;
   byline: string;
   meta: string;
   summary: string;
-  highlightsLabel: string;
-  highlights: readonly QuotedHighlight[];
+  /** The highlights under their headings: the cited page's own, then the others; one group when no page is cited or it has none. */
+  highlightGroups: readonly HighlightGroup[];
   notes: readonly string[];
   citedPage: number | undefined;
   /** What the citation's scope adds, shown above the rest; undefined for a citation without a scope. */
   scoped: ScopedCitationContent | undefined;
+}
+
+// Only the cited page's highlights go under its heading; the others are labelled as such.
+function groupHighlights(highlights: readonly QuotedHighlight[], citedPage: number | undefined): HighlightGroup[] {
+  const onPage = highlights.filter((highlight) => highlight.page === citedPage);
+  const others = highlights.filter((highlight) => highlight.page !== citedPage);
+  if (onPage.length === 0) { return others.length > 0 ? [{ label: "Your highlights", highlights: others }] : []; }
+  return [{ label: `Your highlights on p. ${citedPage}`, highlights: onPage }, ...(others.length > 0 ? [{ label: "Other highlights", highlights: others }] : [])];
 }
 
 const cut = (text: string, length: number): string => {
@@ -52,8 +65,7 @@ export function deriveCitationHoverContent(
     meta: [deriveVenue(paper), STATUS_LABEL[paper.status]].filter(Boolean).join(" · "),
     // A paper scope shows the abstract in full in its own block.
     summary: paper.summary && scoped?.kind !== "paper" ? cut(paper.summary, SUMMARY_CHARS) : "",
-    highlightsLabel: citedPage === undefined ? "Your highlights" : `Your highlights on p. ${citedPage}`,
-    highlights: listQuotedHighlights(annotations, HIGHLIGHT_LIMIT, citedPage),
+    highlightGroups: groupHighlights(listQuotedHighlights(annotations, HIGHLIGHT_LIMIT, citedPage), citedPage),
     // The latest first.
     notes: notes ? summarizeNotes(notes).latest.reverse() : [],
     citedPage,
@@ -101,9 +113,9 @@ export function renderCitationHover(paper: PaperRecord, content: CitationHoverCo
     content.byline && renderElement("div", { class: "cm-cite-hover-muted", text: content.byline }),
     content.meta && renderElement("div", { class: "cm-cite-hover-muted", text: content.meta }),
     content.summary && renderElement("p", { class: "cm-cite-hover-summary", text: content.summary }),
-    content.highlights.length > 0 && renderElement("div", { class: "cm-cite-hover-section" },
-      renderElement("div", { class: "cm-cite-hover-label", text: content.highlightsLabel }),
-      renderElement("ul", {}, ...content.highlights.map((highlight) => renderElement("li", { text: `p. ${highlight.page} — ${cut(highlight.text, 120)}` })))),
+    ...content.highlightGroups.map((group) => renderElement("div", { class: "cm-cite-hover-section" },
+      renderElement("div", { class: "cm-cite-hover-label", text: group.label }),
+      renderElement("ul", {}, ...group.highlights.map((highlight) => renderElement("li", { text: `p. ${highlight.page} — ${cut(highlight.text, 120)}` }))))),
     content.notes.length > 0 && renderElement("div", { class: "cm-cite-hover-section" },
       renderElement("div", { class: "cm-cite-hover-label", text: "Latest notes" }),
       renderElement("ul", {}, ...content.notes.map((line) => renderElement("li", { text: line })))),

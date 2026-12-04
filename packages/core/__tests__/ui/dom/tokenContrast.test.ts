@@ -85,6 +85,10 @@ const PAIRS: Record<string, [string, string]> = {
   "Markdown file type on editor background": ["--ls-file-md", "--ls-bg"],
   "reference file type on editor background": ["--ls-file-ref", "--ls-bg"],
   "folder file type on editor background": ["--ls-file-dir", "--ls-bg"],
+  "LaTeX file type on sidebar": ["--ls-file-tex", "--ls-sidebar-bg"],
+  "Typst file type on sidebar": ["--ls-file-typ", "--ls-sidebar-bg"],
+  "PDF file type on sidebar": ["--ls-file-pdf", "--ls-sidebar-bg"],
+  "Markdown file type on sidebar": ["--ls-file-md", "--ls-sidebar-bg"],
 };
 
 // The reader's chrome tokens point at the host's, checked by PAIRS; a paper theme sets the page and its ink.
