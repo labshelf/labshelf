@@ -67,6 +67,11 @@ export interface FloatingWindows {
   /** Calls `listener` after a window opens, closes or changes its title; returns the unsubscribe. */
   onChange(listener: () => void): () => void;
   closeAll(): Promise<void>;
+  /**
+   * Moves focus to the next stop of the F6 cycle (the page, then the windows newest first), or the previous one when `backward`: what F6 / Shift+F6 do,
+   * for a host that takes those keys before the page sees them (VS Code's workbench). False when no window is open, so nothing moved.
+   */
+  cycleFocus(backward: boolean): boolean;
 }
 
 interface Entry {
@@ -217,18 +222,22 @@ export function createFloatingWindows(options?: FloatingWindowsOptions): Floatin
     const inner = entry.lastFocus?.isConnected && entry.win.element.contains(entry.lastFocus) ? entry.lastFocus : entry.win.element;
     inner.focus({ preventScroll: true });
   };
-  /** F6 / Shift+F6: from the page to the windows newest first, then back to the page. */
-  const onDocumentKey = (event: KeyboardEvent): void => {
-    if (event.key !== "F6" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+  /** From the page to the windows newest first, then back to the page; false when no window is open. */
+  const cycleFocus = (backward: boolean): boolean => {
     const live = entries.filter((entry) => !entry.closing && entry.win.element.isConnected).reverse();
-    if (live.length === 0) return;
+    if (live.length === 0) return false;
     const stops: Array<Entry | "home"> = home?.isConnected ? ["home", ...live] : live;
     const current = owning(document.activeElement);
     const at = stops.indexOf(current ?? "home");
-    const next = stops[(Math.max(0, at) + (at < 0 ? 0 : event.shiftKey ? -1 : 1) + stops.length) % stops.length]!;
-    event.preventDefault();
+    const next = stops[(Math.max(0, at) + (at < 0 ? 0 : backward ? -1 : 1) + stops.length) % stops.length]!;
     if (next === "home") home?.focus({ preventScroll: true });
     else focusEntry(next);
+    return true;
+  };
+  /** F6 / Shift+F6 run the cycle. */
+  const onDocumentKey = (event: KeyboardEvent): void => {
+    if (event.key !== "F6" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (cycleFocus(event.shiftKey)) event.preventDefault();
   };
   const onDocumentFocus = (event: FocusEvent): void => {
     const target = event.target;
@@ -447,6 +456,7 @@ export function createFloatingWindows(options?: FloatingWindowsOptions): Floatin
       return () => { listeners.delete(listener); };
     },
     async closeAll() { await Promise.all(entries.map((entry) => entry.win.close())); },
+    cycleFocus,
   };
 }
 

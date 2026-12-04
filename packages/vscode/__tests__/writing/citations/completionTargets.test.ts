@@ -70,7 +70,7 @@ describe("note items in the page argument", () => {
 describe("the key-accepted command", () => {
   it("updates the bibliography and then reopens the suggestions", async () => {
     const context = { subscriptions: [] as vscode.Disposable[] } as unknown as vscode.ExtensionContext;
-    registerCitationProviders(context, citationWorkspace("latex"), { current: () => undefined });
+    registerCitationProviders(context, citationWorkspace("latex"), { current: () => undefined, onDidChange: new vscode.EventEmitter<undefined>().event });
     const run = commandHandler("labshelf.citations.keyAccepted");
     const execute = jest.spyOn(vscode.commands, "executeCommand").mockResolvedValue(undefined);
     await run(vscode.Uri.file("/outside/a.tex"));

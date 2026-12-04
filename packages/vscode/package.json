@@ -724,6 +724,16 @@
         "icon": "$(book)"
       },
       {
+        "command": "labshelf.writing.consultFocusNext",
+        "title": "Focus Next Consult Window",
+        "category": "LabShelf"
+      },
+      {
+        "command": "labshelf.writing.consultFocusPrevious",
+        "title": "Focus Previous Consult Window",
+        "category": "LabShelf"
+      },
+      {
         "command": "labshelf.writing.citeFromLibrary",
         "title": "Cite from Library",
         "category": "LabShelf",
@@ -1053,6 +1063,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "labshelf.writing.consultFocusNext",
+          "when": "false"
+        },
+        {
+          "command": "labshelf.writing.consultFocusPrevious",
+          "when": "false"
+        },
         {
           "command": "labshelf.openSettings",
           "when": "false"
@@ -1735,6 +1753,16 @@
         "key": "ctrl+alt+k",
         "mac": "cmd+alt+k",
         "when": "activeCustomEditorId == 'labshelf.sourceEditor'"
+      },
+      {
+        "command": "labshelf.writing.consultFocusNext",
+        "key": "f6",
+        "when": "activeCustomEditorId == 'labshelf.sourceEditor' && labshelf.writing.consultWindowsOpen && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && !statusBarFocused"
+      },
+      {
+        "command": "labshelf.writing.consultFocusPrevious",
+        "key": "shift+f6",
+        "when": "activeCustomEditorId == 'labshelf.sourceEditor' && labshelf.writing.consultWindowsOpen && !sideBarFocus && !panelFocus && !auxiliaryBarFocus && !statusBarFocused"
       },
       {
         "command": "labshelf.reader.zoomIn",

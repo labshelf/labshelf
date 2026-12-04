@@ -17,6 +17,8 @@ export interface SourceViewUpdates {
   insertFromNote?(): void;
   /** Opens the page's consult chooser. */
   consult?(): void;
+  /** F6 / Shift+F6: moves focus to the next (or previous) of the page and its consult windows. */
+  cycleConsultFocus?(backward: boolean): void;
 }
 
 /** One open source editor. Lines are 1-based. */
@@ -26,6 +28,8 @@ export interface SourceView {
   line(): number;
   /** Scrolls the editor so the line is in the middle. */
   reveal(line: number): void;
+  /** Whether the LabShelf editor has a consult window open; a native view has none. */
+  consultWindowsOpen?(): boolean;
   /** Edits the LabShelf editor's document through its page; a native view has none and is edited as a text editor. */
   updates?: SourceViewUpdates;
 }

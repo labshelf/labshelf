@@ -52,6 +52,7 @@ const outbound: SourceEditorOutbound[] = [
   { type: "selection", anchor: 4, head: 9, line: 2 },
   { type: "focus", focused: true },
   { type: "focus", focused: false },
+  { type: "consultWindows", open: true },
   { type: "request", id: 1, method: "dictionaryList", params: {} },
   { type: "request", id: 2, method: "dictionaryRead", params: { tag: "pt-BR" } },
   { type: "request", id: 3, method: "dictionaryInstall", params: { tag: "de" } },

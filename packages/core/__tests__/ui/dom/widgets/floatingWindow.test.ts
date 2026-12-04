@@ -746,6 +746,18 @@ describe("keyboard focus (qa_cons3 C1, C10, qa_rob2 K1, qa_cons F6)", () => {
     pressFocused("F6", true);
     expect(inWindow(a)).toBe(true);
   });
+
+  it("cycleFocus runs the F6 cycle for a host that takes F6 itself, and says when there is no window to go to (G41 qa_cons3 C10)", () => {
+    const page = opener();
+    expect(manager.cycleFocus(false)).toBe(false);
+    expect(document.activeElement).toBe(page);
+    const a = open();
+    page.focus();
+    expect(manager.cycleFocus(false)).toBe(true);
+    expect(inWindow(a)).toBe(true);
+    expect(manager.cycleFocus(true)).toBe(true);
+    expect(document.activeElement).toBe(page);
+  });
 });
 
 describe("viewport changes and the kept-clear top (qa_cons3 C8, C9)", () => {

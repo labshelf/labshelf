@@ -29,7 +29,9 @@ export type SourceEditorCommand =
   // Insert from Note…, run by the host's command: the page opens its note picker.
   | { kind: "insertFromNote" }
   // LabShelf: Consult…, run by the host's command: the page opens its consult chooser.
-  | { kind: "consult" };
+  | { kind: "consult" }
+  // F6 / Shift+F6 in the LabShelf editor, which the host's workbench takes before the page: the page runs its consult windows' focus cycle.
+  | { kind: "cycleConsultFocus"; backward: boolean };
 
 export type SourceEditorInbound =
   | { type: "init"; path: string; projectId: string; language: "latex" | "typst"; text: string; lineBreak: "\n" | "\r\n"; version: number; readOnly: boolean; dirty: boolean; review?: { mode: ReviewMode; author: string }; mathPreview?: boolean; spelling?: boolean; typing?: TypingHelpers; selectionPopup?: SelectionPopupPrefs }
@@ -90,6 +92,8 @@ export type SourceEditorOutbound =
   | { type: "save" }
   | { type: "selection"; anchor: number; head: number; line: number }
   | { type: "focus"; focused: boolean }
+  // Whether any consult window is open, so the host takes F6 for the page only then.
+  | { type: "consultWindows"; open: boolean }
   | { type: "addSuggestions"; suggestions: FileSuggestion[] }
   | { type: "removeSuggestions"; ids: string[] }
   | { type: "reviewMode"; mode: ReviewMode }
@@ -184,6 +188,7 @@ export function parseSourceEditorCommand(value: unknown): SourceEditorCommand | 
   if (value.kind === "linkOutput") { return { kind: "linkOutput" }; }
   if (value.kind === "insertFromNote") { return { kind: "insertFromNote" }; }
   if (value.kind === "consult") { return { kind: "consult" }; }
+  if (value.kind === "cycleConsultFocus" && isBoolean(value.backward)) { return { kind: "cycleConsultFocus", backward: value.backward }; }
   return undefined;
 }
 
@@ -372,6 +377,8 @@ function parseOutboundBody(value: Record<string, unknown>): SourceEditorOutbound
         ? { type: "selection", anchor: value.anchor, head: value.head, line: value.line } : undefined;
     case "focus":
       return isBoolean(value.focused) ? { type: "focus", focused: value.focused } : undefined;
+    case "consultWindows":
+      return isBoolean(value.open) ? { type: "consultWindows", open: value.open } : undefined;
     case "addSuggestions": {
       const suggestions = parseSuggestions(value.suggestions);
       return suggestions && { type: "addSuggestions", suggestions };
