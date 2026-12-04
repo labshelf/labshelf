@@ -10,6 +10,7 @@ import {
   createProjectNotesStore,
   offerOwnRelayToShares,
   createStoreFailureNotices,
+  createOfflineConflictNotices,
   removeOwnRelayOfferFromShares,
 } from "@labshelf/core";
 import { createHelperProject } from "@labshelf/core/helper";
@@ -53,6 +54,7 @@ function wirePageSharing({ logger, host, relay, relayAccounts, spaces }: PageSha
     reports: createResumeReports(() => { void join(); }), spaces,
   });
   sharing.shares.onChange(createStoreFailureNotices(sharing.ports, "page", (message) => showToast(message, "error")));
+  sharing.shares.onChange(createOfflineConflictNotices(sharing.ports, (message) => showToast(message, "error")));
   window.addEventListener("pagehide", () => { void sharing.closeAll(); });
   // Another tab may have shared, left or trashed a project while this one was hidden.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void sharing.reload(); });

@@ -43,7 +43,7 @@ describe('shareStatusBar', () => {
     const listeners: Array<() => void> = [];
     const share = {
       shareId: 's1', folder: '/lib/thesis', session: { status: 'open', peers: [] }, relays: { list: () => [], current: undefined },
-      state: () => ({ status: 'open', relay: undefined, persistenceFailure: failure, mirror: { kind: 'running' } }),
+      state: () => ({ status: 'open', relay: undefined, persistenceFailure: failure, mirror: { kind: 'running' }, offlineConflicts: [] }),
     };
     const host = {
       shares: { list: () => [share], onDidChange: (listener: () => void) => { listeners.push(listener); return { dispose() {} }; } },

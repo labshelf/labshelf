@@ -20,6 +20,7 @@ import { openCollabStore, type CollabDeviceStateStorage, type CollabStore } from
 import { ensureSharedProject, type ShareProjects, type ShareStart } from "./sharedProject.js";
 import { watchStorageHealth, type StorageHealth } from "./storageHealth.js";
 import { trackLocalEdits, type LocalEditTracker } from "../shareActivity.js";
+import { trackOfflineConflicts, type OfflineConflict, type OfflineConflictTracker } from "../offlineConflicts.js";
 
 const LOG_MODULE = "collab.connection";
 
@@ -136,6 +137,8 @@ export interface ShareConnectionState {
   /** Why this device cannot store the share's state; edits then live in memory and with peers only. */
   readonly persistenceFailure: string | undefined;
   readonly mirror: MirrorState;
+  /** Lines this member and a peer both changed without seeing each other's edit, oldest first; see offlineConflicts.ts. */
+  readonly offlineConflicts: readonly OfflineConflict[];
 }
 
 export interface ShareConnection {
@@ -190,6 +193,7 @@ async function findSourcedBlob(sources: ReadonlySet<BlobSource>, hash: string): 
 /** What has started so far, closed in the order the parts depend on each other. */
 interface Parts {
   activity?: LocalEditTracker;
+  conflicts?: OfflineConflictTracker;
   store?: CollabStore;
   session?: ShareSession;
   presence?: PresenceStore;
@@ -203,6 +207,7 @@ async function closeParts(parts: Parts, logger: ILogger, shareId: string): Promi
   const steps: [string, (() => unknown) | undefined][] = [
     // A pending last edit goes out while the relays are still open.
     ["activity", parts.activity && (() => parts.activity?.close())],
+    ["offline conflicts", parts.conflicts && (() => parts.conflicts?.close())],
     ["presence", parts.presence && (() => parts.presence?.close())],
     // The mirror waits for blob fetches in flight, so the exchange closes first.
     ["blob exchange", parts.blobs && (() => parts.blobs?.close())],
@@ -270,20 +275,27 @@ async function connectParts(options: ShareConnectionOptions, start: ShareStart, 
   const placed = await ensureSharedProject(options.projects, shareId, session, start, options.name);
   // Started before the mirror, so the disk changes it takes in on start count as this member's edits.
   parts.activity = trackLocalEdits(session, { self: () => presenceName(presence) ?? options.name, ...(scheduler ? { scheduler } : {}) });
+  const listeners = createListeners();
+  const offlineConflicts: OfflineConflict[] = [];
+  // Started before the mirror too, so disk edits it takes in while no peer is connected count as unshared.
+  parts.conflicts = trackOfflineConflicts(session, (conflict) => {
+    offlineConflicts.push(conflict);
+    void logger.log("WARN", LOG_MODULE, "Merged edits a peer and this member made to the same lines without seeing each other's", { shareId, ...conflict });
+    listeners.emit();
+  });
   const mirrors = trackMirror(options.startMirror, { folder: placed.folder, kind: placed.kind, session, blobs, store }, parts, logger);
   await mirrors.start();
   // A joiner opens the project right after this returns, so the files already on hand must be on disk first.
   if (start.mode === "join") { await parts.mirror?.idle(); }
   void logger.log("INFO", LOG_MODULE, "Connected a shared project", { shareId, folder: placed.folder, mode: start.mode, mirror: mirrors.state().kind });
   let closing: Promise<void> | undefined;
-  const listeners = createListeners();
   const notify = (): void => listeners.emit();
   const stops = [session.onStatus(notify), relays.onChange(notify), health.onChange(notify), mirrors.onChange(notify)];
   return {
     shareId, shareKey, folder: placed.folder, kind: placed.kind, joinedId: placed.joinedId, session, presence, relays, blobs,
     get mirror() { return parts.mirror; },
     serveBlobs: (source) => { blobSources.add(source); return () => { blobSources.delete(source); }; },
-    state: () => ({ status: session.status, relay: relays.current, persistenceFailure: health.failure, mirror: mirrors.state() }),
+    state: () => ({ status: session.status, relay: relays.current, persistenceFailure: health.failure, mirror: mirrors.state(), offlineConflicts: [...offlineConflicts] }),
     onStateChange: (listener) => listeners.add(listener),
     close: () => (closing ??= (async () => {
       stops.forEach((stop) => stop());

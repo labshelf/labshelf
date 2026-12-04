@@ -13,6 +13,7 @@ import {
   isIdentityJwk,
   offerOwnRelayToShares,
   createStoreFailureNotices,
+  createOfflineConflictNotices,
   removeOwnRelayOfferFromShares,
   systemRelayClock,
   type ILogger,
@@ -376,6 +377,7 @@ export function registerCollab(context: vscode.ExtensionContext, controller: Con
   const host = createHost(context, controller, projects, spaces, userName);
   registerShareStatusBar(context, host);
   const noticeFailures = createStoreFailureNotices(host.ports, "window", (message) => { void vscode.window.showErrorMessage(message); });
+  const noticeConflicts = createOfflineConflictNotices(host.ports, (message) => { void vscode.window.showWarningMessage(message); });
   // `updateRegistration` moves the directory registration and the cards on a rotation; registerRelay passes it on to the rotation's deps.
   const relayDeps: Parameters<typeof registerRelay>[1] = {
     accounts: host.relay, logger: host.logger,
@@ -406,6 +408,7 @@ export function registerCollab(context: vscode.ExtensionContext, controller: Con
     // A change of library swaps the invitations for the new library's; the throttle keeps this to one read a minute.
     host.projects.onDidChange(refreshOpenLibrary),
     host.shares.onDidChange(noticeFailures),
+    host.shares.onDidChange(noticeConflicts),
   );
   return host;
 }

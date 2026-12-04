@@ -391,3 +391,31 @@ export function createStoreFailureNotices(
     for (const shareId of failing) { if (!listed.has(shareId)) { failing.delete(shareId); } }
   };
 }
+
+const describeLines = ({ from, to }: { from: number; to: number }): string => (from === to ? `line ${from}` : `lines ${from}-${to}`);
+
+/**
+ * Returns the check to run after every change of the shares' state: one notice for each batch of offline conflicts a share reports,
+ * naming the files and lines where this member's and another member's edits were merged without either seeing the other's.
+ */
+export function createOfflineConflictNotices(ports: Pick<ShareFlowPorts, "shares" | "projects">, notify: (message: string) => void): () => void {
+  const seen = new Map<string, number>();
+  return () => {
+    const listed = new Set<string>();
+    for (const share of ports.shares.list()) {
+      listed.add(share.shareId);
+      const conflicts = share.state().offlineConflicts;
+      const fresh = conflicts.slice(seen.get(share.shareId) ?? 0);
+      seen.set(share.shareId, conflicts.length);
+      if (fresh.length === 0) { continue; }
+      const byPath = new Map<string, string[]>();
+      for (const { path, lines } of fresh) { byPath.set(path, [...(byPath.get(path) ?? []), ...lines.map(describeLines)]); }
+      const places = [...byPath].map(([path, lines]) => `${path} (${lines.join(", ")})`).join("; ");
+      const entry = ports.projects.list().find((candidate) => candidate.folder === share.folder);
+      const title = entry ? deriveProjectName(entry) : share.folder.split(/[\\/]/).filter(Boolean).pop() ?? share.folder;
+      notify(`In "${title}", you and another member edited the same lines while not connected to each other, and both edits were merged `
+        + `into one text: ${places}. Check those lines.`);
+    }
+    for (const shareId of seen.keys()) { if (!listed.has(shareId)) { seen.delete(shareId); } }
+  };
+}

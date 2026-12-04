@@ -1,7 +1,7 @@
 // Tests the sharing host over the core workflows: the host, folder link ops, project ops and store failure notices.
 import type { ILogger } from "../../src/ports/index";
 import {
-  createStoreFailureNotices, createShareHost, type ImportShareLinkResult, createFolderShareLinkOps, type FolderShareLinkDeps, joinSharedProject, leaveSharedProject, startProjectShare, type ShareFlowPorts, createProjectShareOps,
+  createOfflineConflictNotices, createStoreFailureNotices, createShareHost, type ImportShareLinkResult, createFolderShareLinkOps, type FolderShareLinkDeps, joinSharedProject, leaveSharedProject, startProjectShare, type ShareFlowPorts, createProjectShareOps,
 } from "../../src/share/index";
 import { posixPathOps } from "../../src/path/index";
 import type { PaperRecord } from "../../src/model/index";
@@ -10,6 +10,7 @@ import type { ShareProgress } from "../../src/share/libraryShareHost";
 import { makeHarness, PAPERS } from "../support/mutationHarness";
 import { memoryShareRegistry, memoryShareRelay } from "../support/memoryShareRelay";
 import type { ShareConnection, ShareConnectionState } from "../../src/collab/session";
+import type { OfflineConflict } from "../../src/collab/index";
 import type { ProjectEntry, ProjectSettings } from "../../src/writing/project";
 
 const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) } as unknown as ILogger;
@@ -160,7 +161,7 @@ function ready(folder: string, settings: Partial<ProjectSettings> = {}): Project
 }
 
 function connection(state: Partial<ShareConnectionState>): ShareConnection {
-  const full: ShareConnectionState = { status: "open", relay: undefined, persistenceFailure: undefined, mirror: { kind: "running" }, ...state };
+  const full: ShareConnectionState = { status: "open", relay: undefined, persistenceFailure: undefined, mirror: { kind: "running" }, offlineConflicts: [], ...state };
   return { shareId: "s1", folder: "/p/shared", state: () => full } as unknown as ShareConnection;
 }
 
@@ -308,5 +309,24 @@ describe("persistenceFailureNotices", () => {
     const { notify, check } = setupStoreErrorNotices();
     check();
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("offline conflict notices", () => {
+  it("notifies each new batch once, naming the project, files and lines", () => {
+    const conflicts: OfflineConflict[] = [];
+    const share = { shareId: "s1", folder: "/lib/thesis", state: () => ({ offlineConflicts: [...conflicts] }) } as unknown as ShareConnection;
+    const entry = { kind: "ready", folder: "/lib/thesis", settings: { id: "thesis", title: "My Thesis" } } as unknown as ProjectEntry;
+    const notify = jest.fn();
+    const check = createOfflineConflictNotices({ shares: { list: () => [share] } as never, projects: { list: () => [entry] } as never }, notify);
+    check();
+    conflicts.push({ path: "main.tex", lines: [{ from: 2, to: 2 }] }, { path: "main.tex", lines: [{ from: 7, to: 9 }] });
+    check();
+    check();
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(
+      `In "My Thesis", you and another member edited the same lines while not connected to each other, and both edits were merged into one text: main.tex (line 2, lines 7-9). Check those lines.`,
+    );
   });
 });
