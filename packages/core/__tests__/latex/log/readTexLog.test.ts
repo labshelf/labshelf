@@ -46,6 +46,11 @@ describe("TeX log reading", () => {
     ]);
   });
 
+  it("ignores characters TeX drops in nullfont, which is no real font (tikzposter's preamble typesets some there)", () => {
+    const log = ["(./main.tex", "Missing character: There is no 1 in font nullfont!", "Missing character: There is no = in font nullfont!", "Missing character: There is no 1 in font nullfont!", ")"].join("\n");
+    expect(parseTexLog(log, "xelatex")).toEqual([]);
+  });
+
   it("joins a missing-character line XeTeX wrapped at 79 characters, an astral character counting once", () => {
     const line = "Missing character: There is no 😀 (U+1F600) in font [lmroman10-regular]:mapping=tex-text;!";
     const chars = Array.from(line);

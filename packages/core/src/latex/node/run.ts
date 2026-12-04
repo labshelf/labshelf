@@ -247,9 +247,34 @@ function failureReason(output: string, engine: LatexToolchain["engine"], code: n
   return `${formatEngineLabel(engine)} stopped with exit code ${code ?? "none"}: ${lines.at(-1) ?? "no output"}`;
 }
 
+// PLATFORM: latexmk's error summary names bibtex's log when bibtex reported errors.
+const BIBTEX_FAILED = ": Bibtex errors: See file ";
+// BibTeX ends each error with where it was: on the message's line, or on the next one when the message is a line of its own.
+const BIBTEX_PLACE = /^(.*?)---(?:line (\d+) of file (.+)|while reading file (.+))$/;
+
+/** Empty when bibtex did not fail in this run. */
+async function findBibtexProblems(output: string, outDir: string, job: string, mainFile: string): Promise<LocatedProblem[]> {
+  if (!output.includes(BIBTEX_FAILED)) { return []; }
+  const lines = ((await readOptionalFile(path.join(outDir, `${job}.blg`))) ?? "").split(/\r?\n/);
+  const messages = lines.flatMap((line, index) => {
+    const place = BIBTEX_PLACE.exec(line);
+    if (!place) { return []; }
+    const text = (place[1]!.trim() || lines[index - 1]?.trim() || "BibTeX error").replace(/[.:]$/, "");
+    const where = place[2] ? `line ${place[2]} of ${path.basename(place[3]!)}` : `while reading ${path.basename(place[4]!)}`;
+    return [`${text} (${where}).`];
+  });
+  if (messages.length === 0) { return [{ severity: "error", message: `BibTeX: see ${job}.blg`, file: mainFile }]; }
+  return messages.map((message) => ({ severity: "error", message: `BibTeX: ${message}`, file: mainFile }));
+}
+
+async function writtenSince(file: string, since: number): Promise<boolean> {
+  return await fs.stat(file).then((stat) => stat.mtimeMs >= since, () => false);
+}
+
 /** A succeeded result's `pdf` is the build folder's copy; publishing it next to main is the caller's step. */
 export async function buildLatexProject(request: CompileRequest, places: ProblemPlaces, { job, command, mapProblems }: LatexBuildJob): Promise<LatexBuildResult> {
   let outcome;
+  const started = Date.now();
   try {
     outcome = await runCancellable(command.executable, command.args, places.workDir, request.signal, { env: { ...withToolchainOnPath(request.toolchain, { ...process.env, ...request.env }), ...command.env } });
   } catch (error) {
@@ -263,10 +288,16 @@ export async function buildLatexProject(request: CompileRequest, places: Problem
   const pdf = path.join(request.outDir, `${job}.pdf`);
   if (outcome.code === 0 && await fs.stat(pdf).then(() => true, () => false)) { return { status: "succeeded", pdf, problems }; }
   const biber = await findBiberProblems(outcome.output, request.outDir, job, places.mainFile);
-  if (biber.length > 0) {
-    await request.logger.log("WARN", MODULE, "Biber failed", { main: places.mainFile, job, errors: biber.map((problem) => problem.message) });
-    problems.unshift(...biber);
+  const bibtex = await findBibtexProblems(outcome.output, request.outDir, job, places.mainFile);
+  const bibliography = [...biber, ...bibtex];
+  if (bibliography.length > 0) {
+    await request.logger.log("WARN", MODULE, "Bibliography step failed", { main: places.mainFile, job, errors: bibliography.map((problem) => problem.message) });
   }
+  // INVARIANT: latexmk `-f` finishes the PDF after a failed bibliography step; with no engine error its pages are good, unresolved citations shown as "?".
+  if (bibliography.length > 0 && !problems.some((problem) => problem.severity === "error") && await writtenSince(pdf, started)) {
+    return { status: "succeeded", pdf, problems: [...bibliography.map((problem): LocatedProblem => ({ ...problem, severity: "warning", kind: "bibliography" })), ...problems] };
+  }
+  problems.unshift(...bibliography);
   if (!problems.some((problem) => problem.severity === "error")) {
     problems.unshift({ severity: "error", message: failureReason(outcome.output, request.toolchain.engine, outcome.code), file: places.mainFile });
   }

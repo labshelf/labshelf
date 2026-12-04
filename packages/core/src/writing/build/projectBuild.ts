@@ -96,8 +96,8 @@ const byFile = (a: PdfProblem, b: PdfProblem): number => {
 export function orderPdfProblems(input: OrderPdfProblemsInput): PdfProblem[] {
   const candidates: PdfProblem[] = [];
   for (const p of input.build) {
-    // Page overflow is shown on deck slides (overflow badges), not as a mark in the PDF preview.
-    if (p.kind === undefined || p.kind === "overfullPage") continue;
+    // Page overflow is shown on deck slides (overflow badges), not as a mark in the PDF preview; a bibliography error has no place on a page.
+    if (p.kind === undefined || p.kind === "overfullPage" || p.kind === "bibliography") continue;
     candidates.push(compact({ kind: p.kind, subject: p.subject, message: p.message, file: p.file, line: p.line }));
   }
   for (const p of input.preprints) {

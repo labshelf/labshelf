@@ -181,7 +181,8 @@ function readTexLog(log: string): TexLogMessage[] {
     }
     const missing = readMissingCharacter(line, file);
     if (missing) {
-      messages.push(missing);
+      // TeX's nullfont is no font: what a package typesets before any font is selected is dropped by design (tikzposter's preamble does).
+      if (missing.font !== "nullfont") { messages.push(missing); }
       continue;
     }
     const badBox = BAD_BOX.exec(line);
@@ -201,8 +202,8 @@ export type BuildProblemSeverity = "error" | "warning" | "info";
 
 /** The problems a preview marks on the PDF. */
 /** `overfull` is a line wider than the margin (\\hbox); `overfullPage` is content taller than the page (\\vbox). */
-/** `missingCharacter` is characters the font lacks, which the engine leaves out of the PDF; its `subject` holds them. */
-export type BuildProblemKind = "undefinedCitation" | "undefinedReference" | "overfull" | "overfullPage" | "missingCharacter";
+/** `missingCharacter` is characters the font lacks, which the engine leaves out of the PDF; its `subject` holds them. `bibliography` is an error of BibTeX or Biber. */
+export type BuildProblemKind = "undefinedCitation" | "undefinedReference" | "overfull" | "overfullPage" | "missingCharacter" | "bibliography";
 
 export interface BuildProblem {
   severity: BuildProblemSeverity;

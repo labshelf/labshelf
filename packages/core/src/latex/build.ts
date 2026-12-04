@@ -43,6 +43,8 @@ export interface LatexBuildOptions extends PartialBuild {
   biber?: BiberCommand;
   /** Stops the engine at the first error instead of continuing. */
   haltOnError?: boolean;
+  /** BibTeX's search path for `.bib` files, in the platform's path-list form; the TeX tree's own when absent. */
+  bibInputs?: string;
 }
 
 /**
@@ -62,13 +64,18 @@ export function createLatexBuildCommand(toolchain: LatexToolchain, mainFile: str
       // PLATFORM: latexmk runs a project `latexmkrc` as Perl; `-norc` skips every rc file, and all settings are on this command line.
       "-norc", LATEXMK_ENGINE[engine], "-interaction=nonstopmode", "-file-line-error", "-synctex=1",
       `-auxdir=${outDir}`, `-outdir=${outDir}`,
+      // PLATFORM: latexmk stops before the PDF (xdvipdfmx, the last engine run) when bibtex or biber fails; `-f` finishes it,
+      // and the caller decides from the engine's own log whether those pages are good.
+      "-f",
+      // PLATFORM: latexmk runs bibtex in the build folder by default, where `\bibliography{../refs}` points elsewhere; run it in main's folder.
+      "-e", "$bibtex_fudge = 0;",
       // PLATFORM: latexmk has no flag for the engine's options; its command string is set from Perl. `-usepretex` would
       // replace that string, dropping the shell-escape guard; `%P` reads the pretex, and the job keeps main's name.
       "-e", `$${engine} = '${engine} ${NO_SHELL_ESCAPE}${options.haltOnError ? " -halt-on-error" : ""} -jobname=%R %O %P';`,
       ...(options.biber ? ["-e", createBiberAssignment(options.biber)] : []),
       ...partialArgs, mainFile,
     ],
-    env: TEX_FILE_ACCESS_ENV,
+    env: options.bibInputs !== undefined ? { ...TEX_FILE_ACCESS_ENV, BIBINPUTS: options.bibInputs } : TEX_FILE_ACCESS_ENV,
   };
 }
 
