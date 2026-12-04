@@ -1,4 +1,4 @@
-// Keeps the open project's inline build preview on the focused file's build root.
+// Keeps a project's inline build preview on the focused file's build root.
 import type * as vscode from "vscode";
 
 import { deriveRootFormat, type ProjectFormat } from "@labshelf/core";
@@ -13,13 +13,16 @@ export interface FocusFollowerDeps {
   projects: Pick<WritingProjects, "list" | "paths" | "data" | "fs">;
   buildRootOf: BuildRootOf;
   builders: Record<ProjectFormat, { request(projectFolder: string, root: string, trigger: "focus"): Promise<unknown> }>;
-  previews: Pick<BuildPreviews, "showRoot">;
+  previews: Pick<BuildPreviews, "showRoot" | "hasPreview">;
   host: Pick<WritingHost, "current">;
   /** The focused source editor, native or LabShelf; its changes are what the preview follows. */
   activeSource: Pick<ActiveSource, "onDidChange">;
 }
 
-/** Keeps the open project's inline preview on the PDF of the focused file's build root, building the root only when it has no PDF; a talk or poster is left alone, as its own workspace shows its PDF. */
+/**
+ * Keeps a project's inline preview on the PDF of the focused file's build root, building the root only when it has no PDF; a talk or poster is left alone, as its own workspace shows its PDF.
+ * It follows the open project, and any project whose article tabs show a preview: the project's files can be opened without opening the project.
+ */
 export class FocusFollower implements vscode.Disposable {
   private readonly subscription: vscode.Disposable;
 
@@ -33,8 +36,8 @@ export class FocusFollower implements vscode.Disposable {
   /** Shows the PDF of the root the file belongs to; asks for a build only when that root has none. */
   async follow(file: string): Promise<void> {
     const { session, projects, previews } = this.deps;
-    const project = session.project;
-    if (!project?.main || findOwningProject(projects, file)?.folder !== project.folder) { return; }
+    const project = findOwningProject(projects, file);
+    if (!project?.main || (project.folder !== session.project?.folder && !previews.hasPreview(project.folder))) { return; }
     if (await isDeckFile(projects, file)) { return; }
     try {
       const root = await this.deps.buildRootOf(project.folder, project.main, file);
