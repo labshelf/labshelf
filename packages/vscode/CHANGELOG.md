@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.5
+
+- **Settings > Tools** manages every program LabShelf runs: which copy is in use, a System or LabShelf choice per tool, install, test and remove, libraries, a portable R, a guided Wolfram Engine install and caches.
+- **AI settings by function**: connections and keys per app, a chosen embedding model and count for live Similar papers, and a pix2tex test and install.
+- Notes cells: Python, R and Mathematica keep every printed line, stderr, figure and full traceback, run in the note's folder, show running or queued with Stop while they run, and report errors at the code's own line numbers.
+- Equations inserted from a note or a paper show when they are out of date and pick the equation that was asked for; inline math results stay in the sentence.
+- Decks and posters: inserted images show on the stage and in Present, HTML talks and posters print one slide per page, and new LaTeX talks build under XeLaTeX, LuaLaTeX and pdflatex.
+- Consult windows manage focus and placement, F6 and Shift+F6 move between the manuscript and its consult windows, and **LabShelf: Consult…** opens with Cmd/Ctrl+Alt+K.
+- Light themes in every LabShelf view, with readable primary and danger buttons.
+- Fixes: fast typing and saving in the LabShelf source editor keeps every character, `labshelf.bib` follows library edits without a save, generated BibTeX escapes special characters, LaTeX figures and tables keep the user's data and add the packages they need, drawings build again, and characters a font lacks are reported instead of vanishing from the PDF.
+
 ## 0.0.4
 
 - Fixes: papers get their text layer and are indexed again (the PDF reader failed to load them inside VS Code), and an equation's number no longer overlaps the step marks beside it in notes.
