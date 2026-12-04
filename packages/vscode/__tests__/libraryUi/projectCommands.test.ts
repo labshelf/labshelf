@@ -40,8 +40,8 @@ describe('OPEN_PROJECT_PANEL', () => {
     expect(PROJECT_COMMANDS.map((c) => c.command)).toEqual(expect.arrayContaining(['labshelf.writing.linkLibraryFolder', 'labshelf.writing.unlinkLibraryFolder', 'labshelf.writing.importBibliography']));
   });
 
-  it('offers New presentation and New poster first', () => {
-    expect(OPEN_PROJECT_PANEL[0]!.commands.map((c) => c.command)).toEqual(['labshelf.decks.newTalk', 'labshelf.decks.newPoster']);
+  it('offers New note, New presentation and New poster first', () => {
+    expect(OPEN_PROJECT_PANEL[0]!.commands.map((c) => c.command)).toEqual(['labshelf.projects.newNote', 'labshelf.decks.newTalk', 'labshelf.decks.newPoster']);
     expect(isSidebarProjectCommand('labshelf.decks.newTalk')).toBe(true);
   });
 

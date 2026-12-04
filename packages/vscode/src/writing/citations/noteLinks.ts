@@ -18,6 +18,15 @@ const MODULE = "writing/noteLinks";
 const INSERT_COMMAND = "labshelf.writing.insertFromNote";
 const PAPER_NOTE = /^paper:(.+)\/notes\.qmd$/;
 const NO_ITEMS = "No equations or outputs found in this project's notes or the cited papers' notes.";
+const DECK_EDITOR_VIEW_TYPE = "labshelf.deckEditor";
+const NOT_IN_DECK = "Insert from Note inserts into a LaTeX source. HTML talks and posters do not support it yet.";
+const NO_SOURCE = "Open a LaTeX file of a writing project to insert from a note.";
+
+/** The view type of the active tab's editor: a custom editor's, or undefined for a text editor or a tab without a file. */
+function readActiveViewType(): string | undefined {
+  const input: unknown = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input;
+  return input && typeof input === "object" && "viewType" in input && typeof input.viewType === "string" ? input.viewType : undefined;
+}
 
 /** The open paper library as the note links need it; `undefined` while no library is open. */
 interface NoteLinkLibrary {
@@ -135,11 +144,13 @@ function createNoteMarkKind(deps: NoteLinkDeps): MarkKind<OriginView> {
 
 /** A LabShelf editor opens its page's own picker, which inserts the block itself; a native editor keeps the QuickPick. */
 async function insertFromNote(deps: NoteLinkDeps, marks: ManuscriptMarks<OriginView>): Promise<void> {
+  // The deck editor is no source editor, so the last focused one would otherwise receive an insert the user cannot see.
+  if (readActiveViewType() === DECK_EDITOR_VIEW_TYPE) { await vscode.window.showInformationMessage(NOT_IN_DECK); return; }
   const view = deps.activeSource.current();
   if (view?.updates?.insertFromNote) { view.updates.insertFromNote(); return; }
   const editor = vscode.window.activeTextEditor;
   const language = editor && readLanguage(editor.document);
-  if (!editor || !language) { return; }
+  if (!editor || !language) { await vscode.window.showInformationMessage(NO_SOURCE); return; }
   const project = findCitingProject(deps.projects, editor.document.uri.fsPath);
   if (!project) {
     await vscode.window.showInformationMessage("Open a writing project first");

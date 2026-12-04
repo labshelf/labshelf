@@ -1072,31 +1072,31 @@
         },
         {
           "command": "labshelf.projects.newNote",
-          "when": "labshelf.writing.projectOpen"
+          "when": "labshelf.writing.hasProject"
         },
         {
           "command": "labshelf.projects.openNote",
-          "when": "labshelf.writing.projectOpen"
+          "when": "labshelf.writing.hasProject"
         },
         {
           "command": "labshelf.decks.new",
-          "when": "labshelf.writing.projectOpen"
+          "when": "labshelf.writing.hasProject"
         },
         {
           "command": "labshelf.decks.newTalk",
-          "when": "labshelf.writing.projectOpen"
+          "when": "labshelf.writing.hasProject"
         },
         {
           "command": "labshelf.decks.newPoster",
-          "when": "labshelf.writing.projectOpen"
+          "when": "labshelf.writing.hasProject"
         },
         {
           "command": "labshelf.decks.present",
-          "when": "labshelf.writing.projectOpen && (activeCustomEditorId == 'labshelf.deckEditor' || resourceExtname == .tex || resourceExtname == .typ)"
+          "when": "labshelf.writing.hasProject && (activeCustomEditorId == 'labshelf.deckEditor' || resourceExtname == .tex || resourceExtname == .typ)"
         },
         {
           "command": "labshelf.decks.posterPreview",
-          "when": "labshelf.writing.projectOpen && (activeCustomEditorId == 'labshelf.deckEditor' || resourceExtname == .tex || resourceExtname == .typ)"
+          "when": "labshelf.writing.hasProject && (activeCustomEditorId == 'labshelf.deckEditor' || resourceExtname == .tex || resourceExtname == .typ)"
         },
         {
           "command": "labshelf.decks.exportPdf",

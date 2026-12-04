@@ -6,7 +6,7 @@ import {
   type ILogger, type PathOps, type ProjectEntry, type ProjectFormat, type ProjectNotesStore, type TemplateFile,
 } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
-import { readActiveProject } from "../build/index.js";
+import type { ActiveSource } from "../activeSource.js";
 import { openSourceAt } from "../openSourceAt.js";
 import { OPEN_PROJECT_COMMAND, type WritingHost, type WritingProjects } from "./session.js";
 import { listProjectZipEntries } from "./exportInstall.js";
@@ -28,6 +28,56 @@ export function findOwningProject(projects: ProjectFinder, filePath: string): Re
   return owner;
 }
 
+/** Where the user may be working, newest signal first; any of them may be missing. */
+export interface CurrentProjectSignals {
+  /** The file of the active tab: a text editor or any LabShelf editor (source, notes, deck). */
+  activeTab?: vscode.Uri | undefined;
+  /** The source editor the user last focused, native or LabShelf. */
+  activeSource?: vscode.Uri | undefined;
+  /** The project open in the sidebar. */
+  open?: ReadyProject | undefined;
+  /** The folders of the VS Code workspace, which may be a project itself. */
+  workspaceFolders?: readonly string[] | undefined;
+}
+
+function findProjectAt(projects: ProjectFinder, folder: string): ReadyProject | undefined {
+  return projects.list().find((entry): entry is ReadyProject => entry.kind === "ready" && projects.paths.relative(entry.folder, folder) === "");
+}
+
+/**
+ * The project a palette command acts on: the owner of the active tab's file, else of the last focused source editor, else the project open in
+ * the sidebar, else the project a workspace folder belongs to. Webview editors have no `activeTextEditor`, so it is never the only signal.
+ */
+export function resolveCurrentProject(projects: ProjectFinder, signals: CurrentProjectSignals): ReadyProject | undefined {
+  const ownerOf = (uri: vscode.Uri | undefined): ReadyProject | undefined => uri?.scheme === "file" ? findOwningProject(projects, uri.fsPath) : undefined;
+  return ownerOf(signals.activeTab) ?? ownerOf(signals.activeSource) ?? signals.open
+    ?? (signals.workspaceFolders ?? []).map((folder) => findProjectAt(projects, folder) ?? findOwningProject(projects, folder)).find((owner) => owner !== undefined);
+}
+
+/** The file of the active tab, whichever editor shows it; undefined for a tab without one (settings, a diff, a terminal). */
+export function readActiveTabUri(): vscode.Uri | undefined {
+  const input: unknown = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input;
+  const uri = input && typeof input === "object" && "uri" in input ? input.uri : undefined;
+  return uri instanceof vscode.Uri ? uri : undefined;
+}
+
+/** What `readCurrentProject` reads besides the window: the focused source editor and the sidebar's open project, when the caller has them. */
+export interface CurrentProjectDeps {
+  projects: ProjectFinder;
+  activeSource?: Pick<ActiveSource, "current">;
+  session?: { readonly project: ReadyProject | undefined };
+}
+
+/** `resolveCurrentProject` over the window's active tab, the active source (else the active text editor), the open project and the workspace folders. */
+export function readCurrentProject(deps: CurrentProjectDeps): ReadyProject | undefined {
+  return resolveCurrentProject(deps.projects, {
+    activeTab: readActiveTabUri(),
+    activeSource: deps.activeSource ? deps.activeSource.current()?.uri : vscode.window.activeTextEditor?.document.uri,
+    open: deps.session?.project,
+    workspaceFolders: (vscode.workspace.workspaceFolders ?? []).filter((folder) => folder.uri.scheme === "file").map((folder) => folder.uri.fsPath),
+  });
+}
+
 /** The file's path relative to the project folder, with "/" separators on every platform, as labshelf.yaml stores it. */
 export function deriveBuildRootPath(paths: PathOps, project: ReadyProject, filePath: string): string {
   return paths.relative(project.folder, filePath).split(paths.sep).join("/");
@@ -39,6 +89,8 @@ interface MainCommandsDeps {
   context: vscode.ExtensionContext;
   host: WritingHost;
   projects: Pick<WritingProjects, "list" | "paths" | "data" | "reload">;
+  /** The focused source editor, native or LabShelf. */
+  activeSource?: Pick<ActiveSource, "current">;
 }
 
 async function writeMain(deps: MainCommandsDeps, project: ReadyProject, main: string): Promise<void> {
@@ -67,8 +119,7 @@ async function setMain(deps: MainCommandsDeps, file: vscode.Uri | undefined): Pr
 }
 
 async function pickMain(deps: MainCommandsDeps): Promise<void> {
-  const active = vscode.window.activeTextEditor?.document.uri.fsPath;
-  const project = active ? findOwningProject(deps.projects, active) : undefined;
+  const project = readCurrentProject({ projects: deps.projects, ...(deps.activeSource && { activeSource: deps.activeSource }) });
   if (!project) { return; }
   const candidates = findEntryCandidates(project.settings.format, await deps.projects.data.rootFileNames(project.folder));
   if (candidates.length === 0) {
@@ -92,12 +143,14 @@ export function registerBuildRootCommands(deps: MainCommandsDeps): void {
 
 const PICK_MAIN_COMMAND = "labshelf.writing.pickMain";
 
-export function registerBuildRootStatusBar(context: vscode.ExtensionContext, projects: Pick<WritingProjects, "list" | "paths" | "onDidChange">): void {
+export function registerBuildRootStatusBar(
+  context: vscode.ExtensionContext, projects: Pick<WritingProjects, "list" | "paths" | "onDidChange">, activeSource?: Pick<ActiveSource, "current" | "onDidChange">,
+): void {
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   item.command = PICK_MAIN_COMMAND;
 
   const update = (): void => {
-    const project = readActiveProject(projects);
+    const project = readCurrentProject({ projects, ...(activeSource && { activeSource }) });
     if (!project) {
       item.hide();
       return;
@@ -107,7 +160,9 @@ export function registerBuildRootStatusBar(context: vscode.ExtensionContext, pro
     item.show();
   };
 
-  context.subscriptions.push(item, projects.onDidChange(update), vscode.window.onDidChangeActiveTextEditor(update));
+  context.subscriptions.push(
+    item, projects.onDidChange(update), vscode.window.onDidChangeActiveTextEditor(update), ...(activeSource ? [activeSource.onDidChange(update)] : []),
+  );
   update();
 }
 
@@ -243,6 +298,10 @@ interface ProjectNoteCommandsDeps {
   projects: ProjectFinder;
   store: ProjectNotesStore;
   logger: ILogger;
+  /** The focused source editor, native or LabShelf. */
+  activeSource?: Pick<ActiveSource, "current">;
+  /** The project open in the sidebar. */
+  session?: { readonly project: ReadyProject | undefined };
 }
 
 const NEW_NOTE_COMMAND = "labshelf.projects.newNote";
@@ -254,7 +313,7 @@ async function openNoteFile({ projects }: ProjectNoteCommandsDeps, project: Read
 }
 
 async function newNote(deps: ProjectNoteCommandsDeps): Promise<void> {
-  const project = readActiveProject(deps.projects);
+  const project = readCurrentProject(deps);
   if (!project) {
     await vscode.window.showInformationMessage("Open a writing project first");
     return;
@@ -268,7 +327,7 @@ async function newNote(deps: ProjectNoteCommandsDeps): Promise<void> {
 }
 
 async function openNote(deps: ProjectNoteCommandsDeps): Promise<void> {
-  const project = readActiveProject(deps.projects);
+  const project = readCurrentProject(deps);
   if (!project) {
     await vscode.window.showInformationMessage("Open a writing project first");
     return;

@@ -11,9 +11,9 @@ export { deriveNestedSymbols } from "./outline.js";
 export type { BuildRootOf, PlatformWriting, ProjectHistoryRecorder, RegisterPlatformWriting } from "./platformPort.js";
 export { registerExportCommands, registerInstallCommand, type ConvertProject, type InstallServices, type PandocSetup } from "./exportInstall.js";
 export {
-  deriveBuildRootPath, findOwningProject, registerProjectNoteCommands, registerAddExistingFolder, registerBuildRootCommands,
+  deriveBuildRootPath, findOwningProject, readActiveTabUri, readCurrentProject, resolveCurrentProject, registerProjectNoteCommands, registerAddExistingFolder, registerBuildRootCommands,
   registerBuildRootStatusBar, registerProjectCommands, registerProjectItemCommands,
-  type ProjectFinder, type ReadyProject,
+  type CurrentProjectDeps, type CurrentProjectSignals, type ProjectFinder, type ReadyProject,
 } from "./commands.js";
 export type { FigureNode } from "./projectFigures.js";
 export { watchFigureFiles, ProjectFigures } from "./projectFigures.js";

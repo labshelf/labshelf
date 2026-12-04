@@ -92,12 +92,14 @@ describe("inProject", () => {
     expect(inProject()).toBe(false);
   });
 
-  it("4.2b is false while no project is open, whichever editor is current", () => {
+  it("4.2b is true while no project is open for a source of a project, so a project opened from the Explorer offers its commands", () => {
     const { focus } = setup(undefined);
 
     focus(viewOn("/code/a/main.tex"));
+    expect(inProject()).toBe(true);
 
-    expect(inProject()).not.toBe(true);
+    focus(viewOn("/elsewhere/loose.tex"));
+    expect(inProject()).toBe(false);
   });
 
   it("4.2b turns false again when the current source moves from a project file to one outside it", async () => {
@@ -111,13 +113,11 @@ describe("inProject", () => {
     expect(inProject()).toBe(false);
   });
 
-  it("4.2b turns false when the project closes while its LabShelf editor is current", async () => {
+  it("4.2b is false for a source of another project while one is open", async () => {
     const { session, focus } = setup(undefined);
     await session.open(a);
-    focus(viewOn("/code/a/main.tex"));
-    expect(inProject()).toBe(true);
 
-    await session.close();
+    focus(viewOn("/code/b/main.tex"));
 
     expect(inProject()).toBe(false);
   });

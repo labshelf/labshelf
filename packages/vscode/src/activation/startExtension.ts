@@ -138,7 +138,7 @@ function notesEditorLibrary(controller: LibraryRootController, adapters: HostAda
 
 /** The project notes and the links a manuscript makes to notes, code and linked outputs; returns the note source and this machine's output sources. */
 function registerWritingLinks(context: vscode.ExtensionContext, controller: LibraryRootController, platform: ExtensionPlatform, writing: ReturnType<typeof registerWritingView>) {
-  registerProjectNoteCommands({ context, projects: writing.projects, store: writing.notes, logger: writing.logger });
+  registerProjectNoteCommands({ context, projects: writing.projects, store: writing.notes, logger: writing.logger, activeSource: writing.activeSource, session: writing.session });
   registerNoteLensOf(context, controller, writing);
   const noteSource = registerLibraryNoteLinks(context, controller, writing);
   registerCodeLinks(context, { projects: writing.projects, logger: writing.logger, activeSource: writing.activeSource });

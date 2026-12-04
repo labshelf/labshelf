@@ -130,5 +130,23 @@ describe("note links", () => {
       expect(showQuickPick).not.toHaveBeenCalled();
       expect(vscode.window.showInformationMessage).toHaveBeenCalledWith("No equations or outputs found in this project's notes or the cited papers' notes.");
     });
+
+    it("says why instead of doing nothing in an HTML talk or poster, and does not insert into the last LabShelf editor", async () => {
+      await setup("E = mc^2", (inserted) => inserted);
+      (vscode.window as unknown as { activeTextEditor: unknown }).activeTextEditor = undefined;
+      const tabGroups = vscode.window.tabGroups as unknown as { activeTabGroup?: unknown };
+      tabGroups.activeTabGroup = { activeTab: { input: { uri: vscode.Uri.file("/p/proj/posters/a/deck.html"), viewType: "labshelf.deckEditor" } } };
+      try {
+        await handler()();
+        expect(vscode.window.showInformationMessage).toHaveBeenCalledWith(expect.stringContaining("HTML talks and posters"));
+      } finally { delete tabGroups.activeTabGroup; }
+    });
+
+    it("says what to open when no source editor is active", async () => {
+      await setup("E = mc^2", (inserted) => inserted);
+      (vscode.window as unknown as { activeTextEditor: unknown }).activeTextEditor = undefined;
+      await handler()();
+      expect(vscode.window.showInformationMessage).toHaveBeenCalledWith("Open a LaTeX file of a writing project to insert from a note.");
+    });
   });
 });

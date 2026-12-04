@@ -252,6 +252,32 @@ describe("projectSession", () => {
     });
   });
 
+  describe("keys without a project opened from the sidebar", () => {
+    const workspace = vscode.workspace as unknown as { workspaceFolders: unknown };
+    afterEach(() => { workspace.workspaceFolders = undefined; });
+
+    it("sets inProject and hasProject when the focused file belongs to a project opened from the Explorer", () => {
+      const { activeChanged } = setup();
+      openInEditor("/code/a/main.tex");
+      activeChanged.fire(undefined);
+      expect(contextKey("labshelf.writing.inProject")).toBe(true);
+      expect(contextKey("labshelf.writing.hasProject")).toBe(true);
+      expect(contextKey("labshelf.writing.projectOpen")).toBeUndefined();
+      openInEditor("/elsewhere/x.tex");
+      activeChanged.fire(undefined);
+      expect(contextKey("labshelf.writing.inProject")).toBe(false);
+      expect(contextKey("labshelf.writing.hasProject")).toBe(false);
+    });
+
+    it("sets hasProject when the workspace folder is a project and the list loads", () => {
+      workspace.workspaceFolders = [{ uri: vscode.Uri.file("/code/b") }];
+      const { changed } = setup();
+      changed.fire();
+      expect(contextKey("labshelf.writing.hasProject")).toBe(true);
+      expect(contextKey("labshelf.writing.inProject")).toBe(false);
+    });
+  });
+
   describe("onDidChange", () => {
     it("fires with the project after open, on restore and with undefined after a successful close", async () => {
       const state = memento();

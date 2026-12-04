@@ -40,6 +40,7 @@ export interface ProjectPanelSpec {
  */
 export const OPEN_PROJECT_PANEL: readonly ProjectPanelSpec[] = [
   { title: "Create", commands: [
+    { command: "labshelf.projects.newNote", label: "New note…", icon: "plus" },
     { command: "labshelf.decks.newTalk", label: "New presentation…", icon: "plus" },
     { command: "labshelf.decks.newPoster", label: "New poster…", icon: "plus" },
   ] },
