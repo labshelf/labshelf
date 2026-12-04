@@ -1,4 +1,4 @@
-// Lists the items of a shared .qmd doc (key, id, fence line, fragment) in order and tells when that list changes.
+// Lists the items and loose texts of a shared .qmd doc in order, sets a loose text, and tells when that list changes.
 // CONTRACT: documents/contracts/collaboration.md#docs
 import * as Y from "yjs";
 import { parseItemFile, type ItemSegment } from "./item/index.js";
@@ -14,26 +14,47 @@ export function parseQmdFence(fence: string): ItemSegment | undefined {
   return segment?.kind === "item" ? segment : undefined;
 }
 
-/** The items in doc order: the first copy of each key, without loose segments or keys missing a fence line or a fragment. */
-export function listQmdItems(doc: Y.Doc): QmdDocItem[] {
+/** One segment of the doc in order: an item, or a loose text (`key` is `loose-<n>`, `text` its exact bytes). */
+export type QmdDocSegment = ({ kind: "item" } & QmdDocItem) | { kind: "loose"; key: string; text: string };
+
+/** The segments in doc order: the first copy of each key, without keys missing a fence line, or an item's fragment. */
+export function listQmdSegments(doc: Y.Doc): QmdDocSegment[] {
   const map = readQmdDoc(doc);
   const order = map.get("order");
   const attrs = map.get("attrs");
   const bodies = map.get("bodies");
   if (!(order instanceof Y.Array) || !(attrs instanceof Y.Map) || !(bodies instanceof Y.Map)) { return []; }
   const seen = new Set<string>();
-  const items: QmdDocItem[] = [];
+  const segments: QmdDocSegment[] = [];
   for (const key of order.toArray() as string[]) {
     if (seen.has(key)) { continue; }
     seen.add(key);
     const fence: unknown = attrs.get(key);
     const fragment: unknown = bodies.get(key);
-    if (typeof fence !== "string" || !(fragment instanceof Y.XmlFragment)) { continue; }
+    if (typeof fence !== "string") { continue; }
+    // A loose text is held as attrs text with no fragment.
+    if (fragment === undefined) { segments.push({ kind: "loose", key, text: fence }); continue; }
+    if (!(fragment instanceof Y.XmlFragment)) { continue; }
     const segment = parseQmdFence(fence);
     if (!segment) { continue; }
-    items.push({ key, id: segment.id, fence, fragment });
+    segments.push({ kind: "item", key, id: segment.id, fence, fragment });
   }
-  return items;
+  return segments;
+}
+
+/** The items in doc order: the first copy of each key, without loose segments or keys missing a fence line or a fragment. */
+export function listQmdItems(doc: Y.Doc): QmdDocItem[] {
+  return listQmdSegments(doc).flatMap((segment) => (segment.kind === "item" ? [{ key: segment.key, id: segment.id, fence: segment.fence, fragment: segment.fragment }] : []));
+}
+
+/** Sets the exact text of the doc's loose segment `key`; a key that is not a loose segment is left alone. */
+export function setQmdLooseText(doc: Y.Doc, key: string, text: string): void {
+  const map = readQmdDoc(doc);
+  const attrs = map.get("attrs");
+  const bodies = map.get("bodies");
+  if (!(attrs instanceof Y.Map) || typeof attrs.get(key) !== "string" || attrs.get(key) === text) { return; }
+  if (bodies instanceof Y.Map && bodies.has(key)) { return; }
+  attrs.set(key, text);
 }
 
 /** Calls `listener` after a transaction that adds, removes, moves or re-fences an item or swaps its fragment; edits inside a fragment do not count. Returns the unsubscribe. */

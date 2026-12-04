@@ -1,6 +1,9 @@
 /** @jest-environment jsdom */
 /** Tests mountNoteFile: one editor per item in file order, each in its own card with its date, saves through the host, updates from outside, and the first item of an empty file. */
+import * as Y from "yjs";
 import { mountNoteFile } from "../../../src/qmd/dom/mountNoteFile";
+import { parseItemFile, serializeItemFile } from "../../../src/qmd/item/itemFile";
+import { setQmdDocText } from "../../../src/qmd/sharedQmdDoc";
 
 const ID_A = "n-01JABCDEFGHJKMNPQRSTVWXYZ0";
 const ID_B = "n-01JABCDEFGHJKMNPQRSTVWXYZ1";
@@ -18,17 +21,29 @@ function mount(text: string, extra: Partial<Parameters<typeof mountNoteFile>[1]>
 afterEach(() => { document.body.replaceChildren(); jest.useRealTimers(); });
 
 describe("mountNoteFile", () => {
-  it("mounts one editor per item, in file order, each in its own card after the note bar", () => {
+  it("mounts one editor per item, in file order, each in its own card after the note bar, with the loose text between them in its own card", () => {
     const { host, handle } = mount(FILE);
-    const cards = [...host.querySelectorAll<HTMLElement>(".qmd-note-file-items > .qmd-note-file-item")];
+    const cards = [...host.querySelectorAll<HTMLElement>(".qmd-note-file-items > .qmd-note-file-item[data-item-id]")];
     expect(cards.map((card) => card.dataset["itemId"])).toEqual([ID_A, ID_B]);
-    expect(handle.editors.map((editor) => editor.itemId)).toEqual([ID_A, ID_B]);
+    expect(handle.editors.map((editor) => editor.itemId)).toEqual(["loose-0", ID_A, "loose-1", ID_B]);
     expect(cards[0]!.textContent).toContain("First item");
     expect(cards[1]!.textContent).toContain("Second item");
     expect(cards.every((card) => card.querySelectorAll(".ProseMirror").length === 1)).toBe(true);
     const root = host.querySelector(".qmd-note-file")!;
     expect(root.querySelector(".qmd-note-bar")?.compareDocumentPosition(root.querySelector(".qmd-note-file-items")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(host.textContent).not.toContain("loose");
+    const shown = [...host.querySelectorAll<HTMLElement>(".qmd-note-file-items > .qmd-note-file-item")].map((card) => card.dataset["itemId"] ?? card.dataset["looseKey"]);
+    expect(shown).toEqual(["loose-0", ID_A, "loose-1", ID_B]);
+    expect(host.querySelector('[data-loose-key="loose-1"]')!.textContent).toContain("loose");
+  });
+
+  it("saves an edit of a loose text under its key, inside the blank lines around it", () => {
+    const { saves, handle } = mount(FILE);
+    const editor = handle.editors.find((entry) => entry.itemId === "loose-1")!;
+    (editor.handle as unknown as { insertText(text: string): void }).insertText("more ");
+    editor.handle.flush();
+    expect(saves).toHaveLength(1);
+    expect(saves[0]![0]).toBe("loose-1");
+    expect(saves[0]![1]).toMatch(/^\n.*loose.*\n\n$/s);
   });
 
   it("shows the item's date in its card header", () => {
@@ -78,7 +93,7 @@ describe("the Advanced switch of a notes file", () => {
     const store = new Map<string, unknown>();
     const { host } = mount(FILE, { viewState: { load: (key) => store.get(key), save: (key, state) => { store.set(key, state); } } });
     advancedButton(host).click();
-    expect(advancedRoots(host)).toEqual([true, true]);
+    expect(advancedRoots(host)).toEqual([true, true, true, true]);
     jest.runOnlyPendingTimers();
     expect([...store.entries()].map(([key, state]) => [key, (state as { advanced: boolean }).advanced])).toEqual([[`paper:p1\n${ID_A}`, true], [`paper:p1\n${ID_B}`, true]]);
   });
@@ -87,7 +102,7 @@ describe("the Advanced switch of a notes file", () => {
     const store = new Map<string, unknown>([[`paper:p1\n${ID_A}`, { cells: [], sections: [], advanced: true, outline: false }]]);
     const { host } = mount(FILE, { viewState: { load: (key) => store.get(key), save: () => undefined } });
     expect(advancedButton(host).getAttribute("aria-pressed")).toBe("true");
-    expect(advancedRoots(host)).toEqual([true, true]);
+    expect(advancedRoots(host)).toEqual([true, true, true, true]);
   });
 
   it("is in the bar of an empty file too, and reaches its editor", () => {
@@ -151,5 +166,56 @@ describe("the Tools column of a notes file", () => {
     const { host, handle } = mount(FILE);
     handle.destroy();
     expect(host.querySelector(".qmd-note-tools-column")).toBeNull();
+  });
+});
+
+// QA 0.0.4 G03: a plain Quarto file (no labshelf-item divs) opened as an empty note.
+describe("a plain Quarto file", () => {
+  const PLAIN = [
+    "---", "title: \"Stop test\"", "format: html", "---", "",
+    "# Meeting", "", "We compared the two fits and kept the quadratic one.", "",
+    "## Code", "", "```{python}", "#| label: fit", "print(1 + 1)", "```", "",
+    "Closing remark.", "",
+  ].join("\n");
+  const SHOWN = ["Meeting", "We compared the two fits", "Code", "print(1 + 1)", "Closing remark."];
+  const mountPlain = (extra: Partial<Parameters<typeof mountNoteFile>[1]> = {}) => {
+    const creates: [string, string][] = [];
+    return { creates, ...mount(PLAIN, { create: (id, body) => creates.push([id, body]), ...extra }) };
+  };
+
+  it("reads and writes back byte for byte", () => {
+    const crlf = PLAIN.replace(/\n/g, "\r\n").slice(0, -2);
+    expect(serializeItemFile(parseItemFile(PLAIN))).toBe(PLAIN);
+    expect(serializeItemFile(parseItemFile(crlf))).toBe(crlf);
+  });
+
+  it("shows its headings, text and cells instead of the empty note", () => {
+    const { host } = mountPlain();
+    expect(host.querySelector(".qmd-note-file-item.is-new")).toBeNull();
+    expect(host.querySelector("[data-placeholder]")).toBeNull();
+    for (const text of SHOWN) expect(host.textContent).toContain(text);
+  });
+
+  it("is not called empty when the host cannot add items", () => {
+    const { host } = mountPlain({ create: undefined });
+    expect(host.textContent).not.toContain("is empty");
+    for (const text of SHOWN) expect(host.textContent).toContain(text);
+  });
+
+  it("writes nothing when opened, flushed and closed without an edit", () => {
+    const { saves, creates, handle } = mountPlain({ flush: () => undefined });
+    for (const editor of handle.editors) editor.handle.flush();
+    handle.destroy();
+    expect(saves).toEqual([]);
+    expect(creates).toEqual([]);
+  });
+
+  it("shows its content in live mode too", () => {
+    const doc = new Y.Doc();
+    setQmdDocText(doc, PLAIN, "seed");
+    const { host } = mountPlain({ live: { doc, persist: () => undefined } });
+    expect(host.querySelector(".qmd-note-file-item.is-new")).toBeNull();
+    expect(host.textContent).not.toContain("is empty");
+    for (const text of SHOWN) expect(host.textContent).toContain(text);
   });
 });

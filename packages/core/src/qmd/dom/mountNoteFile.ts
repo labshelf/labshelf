@@ -1,9 +1,11 @@
-// Mounts a whole notes file: the note bar, then one rich editor per item in file order, each in its own card with the item's author and date; the host saves, creates items and runs cells through ports.
-// In live mode the items come from a qmd doc and each editor edits its item's fragment (followLiveItems follows the doc).
+// Mounts a whole notes file: the note bar, then one rich editor per item and per non-blank loose text in file order, each in its own card (an item's with its author and date); the host saves, creates items and runs cells through ports.
+// CONTRACT: documents/contracts/qmd-items.md#items
+// In live mode the items come from a qmd doc and each editor edits its item's fragment, or its loose text (followLiveItems follows the doc).
 import type * as Y from "yjs";
 import { formatError } from "../../errors/index.js";
 import { createCellRuns, type CellLanguage, type MathRequest, type MathResult, type RunCellPort, type VariablesResult } from "../compute/index.js";
 import { newItemId, parseItemFile, sameItemBody, type ItemSegment } from "../item/index.js";
+import { diffNoteFileText } from "../noteFileEdit.js";
 import type { NoteFilesPort } from "../noteFiles.js";
 import type { QmdViewStatePort } from "../noteViewState.js";
 import { renderElement, showToast } from "../../ui/dom/index.js";
@@ -15,7 +17,7 @@ import { createLineNumbering, type LineNumbering } from "./lineGutter.js";
 import { mountQmdEditor, QMD_VOCABULARY, type QmdEditorHandle, type QmdEditorOptions } from "./qmdEditor.js";
 import type { QmdPopupOptions } from "./qmdBubble.js";
 import type { NotePaperObjects } from "./paperObjectPicker.js";
-import { listQmdItems, observeQmdItems, parseQmdFence, type QmdDocItem } from "../qmdDocItems.js";
+import { listQmdSegments, observeQmdItems, parseQmdFence, setQmdLooseText, type QmdDocItem, type QmdDocSegment } from "../qmdDocItems.js";
 import { readQmdItemBody } from "../sharedQmdDoc.js";
 
 /** How the host runs the cells of the note; without `runCell` the cells show their stored outputs and Run reports that the host has no runner. */
@@ -75,6 +77,34 @@ export function listNoteFileItems(text: string): Item[] {
   return parseItemFile(text).segments.flatMap((segment) => (segment.kind === "item" ? [segment] : []));
 }
 
+/** The blank lines around a loose text, kept out of its editor and put back around its edited text so they keep their bytes. */
+interface LooseFrame { before: string; after: string }
+
+/** A loose text's frame and the text its editor shows; a blank loose text shows nothing. */
+function splitLoose(text: string): { frame: LooseFrame; body: string } {
+  const before = /^(?:[ \t]*(?:\r\n|\n|\r))*/.exec(text)![0];
+  const rest = text.slice(before.length);
+  const after = /(?:(?:\r\n|\n|\r)(?:[ \t]*(?:\r\n|\n|\r))*)?[ \t]*$/.exec(rest)![0];
+  return { frame: { before, after }, body: rest.slice(0, rest.length - after.length) };
+}
+
+const wrapLoose = (frame: LooseFrame, body: string): string => frame.before + body.replace(/(?:\r\n|\n|\r)+$/, "") + frame.after;
+
+/** What the notes view shows of a notes file in file order: each item, and each non-blank loose text as an entry keyed `loose-<n>` (n counts every loose text), with its frame. */
+function listNoteFileEntries(text: string): { items: Item[]; frames: Map<string, LooseFrame> } {
+  const frames = new Map<string, LooseFrame>();
+  let loose = 0;
+  const items = parseItemFile(text).segments.flatMap((segment): Item[] => {
+    if (segment.kind === "item") return [segment];
+    const id = `loose-${loose++}`;
+    const { frame, body } = splitLoose(segment.text);
+    if (body.trim() === "") return [];
+    frames.set(id, frame);
+    return [{ id, body }];
+  });
+  return { items, frames };
+}
+
 /** The editor header's `meta`, with only the fields the item has. */
 const metaOf = (item: Item): { author?: string; date?: string } => ({
   ...(item.author === undefined ? {} : { author: item.author }), ...(item.created === undefined ? {} : { date: item.created.slice(0, 10) }),
@@ -106,8 +136,15 @@ function createRunner(options: NoteFileOptions, group: CellRunGroup) {
 interface NoteFileState {
   options: NoteFileOptions;
   latest: Map<string, string>;
+  /** Per item, the bodies saved since the host last showed one, oldest first: an update equal to one of them is the late echo of that save. */
+  pending: Map<string, string[]>;
+  /** Per item, the last body the host showed (or the text arrived with): the base an outside edit is rebased from. */
+  acked: Map<string, string>;
   mounted: Mounted[];
+  /** The entries shown in file order: the items, and the loose texts keyed `loose-<n>`. */
   items: Item[];
+  /** The frame of each loose text shown, by its key: a key here is saved as that loose text. */
+  frames: Map<string, LooseFrame>;
   /** One numbering for the whole file: each item's line numbers continue the previous item's. A remount starts a new one. */
   numbering: LineNumbering;
   group: CellRunGroup;
@@ -145,8 +182,22 @@ function showBar(s: NoteFileState, shown: boolean): NoteBarActions | undefined {
   return s.bar;
 }
 
+/** How many unechoed saves of one item are remembered, for a host that never echoes its saves. */
+const MAX_PENDING = 64;
+
 // A live item's body is its fragment, which the editor already changed.
-function change(s: NoteFileState, itemId: string, body: string): void { if (s.options.live) return; s.latest.set(itemId, body); s.options.save(itemId, body); }
+// A loose text is saved within its frame: as the doc's loose segment when live, else through `save` under its key.
+function change(s: NoteFileState, itemId: string, body: string): void {
+  const frame = s.frames.get(itemId);
+  const { live } = s.options;
+  if (live) {
+    if (frame) { s.latest.set(itemId, body); setQmdLooseText(live.doc, itemId, wrapLoose(frame, body)); }
+    return;
+  }
+  s.latest.set(itemId, body);
+  s.pending.set(itemId, [...(s.pending.get(itemId) ?? []), body].slice(-MAX_PENDING));
+  s.options.save(itemId, frame ? wrapLoose(frame, body) : body);
+}
 const bodyOf = (s: NoteFileState, id: string): string | undefined => s.latest.get(id) ?? s.items.find((item) => item.id === id)?.body;
 
 /** The cell-run and math options of one item's editor. */
@@ -177,19 +228,21 @@ function hostOptions(s: NoteFileState, itemId: string): Pick<QmdEditorOptions, "
   };
 }
 
-/** One item's card and editor; with `fragment` the editor edits that fragment of the live doc. */
-function mountItem(s: NoteFileState, item: Item, actions: NoteBarActions, fragment?: Y.XmlFragment): Mounted {
-  const card = s.list.appendChild(renderElement("article", { class: "qmd-note-file-item", "data-item-id": item.id }));
+/** One item's card and editor; with `fragment` the editor edits that fragment of the live doc. A loose text's card has no item id; `live` marks it the follower's. */
+function mountItem(s: NoteFileState, item: Item, actions: NoteBarActions, fragment?: Y.XmlFragment, live = fragment !== undefined): Mounted {
+  const card = s.list.appendChild(renderElement("article", s.frames.has(item.id)
+    ? { class: "qmd-note-file-item is-loose", "data-loose-key": item.id } : { class: "qmd-note-file-item", "data-item-id": item.id }));
   const editorHost = card.appendChild(renderElement("div", { class: "qmd-note-file-editor" }));
   let handle: QmdEditorHandle | undefined;
   handle = mountQmdEditor(editorHost, {
     body: item.body, onChange: (next) => change(s, item.id, next), meta: metaOf(item), ...(fragment ? { collab: { fragment } } : {}),
     ...runOptions(s, item, editorHost, () => handle),
     noteActions: actions.actionsFor(item.id), gutter: { numbering: s.numbering },
-    ...(s.options.viewState ? { viewState: { port: s.options.viewState, key: `${s.options.noteKey}\n${item.id}` } } : {}),
+    // A loose text's key moves when text is added before it, so only a note without items keeps view state under it.
+    ...(s.options.viewState && (!s.frames.has(item.id) || !s.items.some((other) => !s.frames.has(other.id))) ? { viewState: { port: s.options.viewState, key: `${s.options.noteKey}\n${item.id}` } } : {}),
     ...hostOptions(s, item.id),
   });
-  return { itemId: item.id, handle, card, ...(fragment ? { live: true } : {}) };
+  return { itemId: item.id, handle, card, ...(live ? { live: true } : {}) };
 }
 
 /** An empty file: one editor whose first text becomes the file's first item, or a line saying the note is empty. */
@@ -217,6 +270,20 @@ function mountEmpty(s: NoteFileState): void {
   s.empty = { itemId: "", handle, card };
 }
 
+/** The handle members that hold the note's own state (Tools, the outline), which the bar and the Tools column read from the first editor. */
+const NOTE_STATE = ["toolsState", "setToolsState", "outlineOpen", "setOutlineOpen"] as const;
+
+/** `mounted` with a loose text in front of the first item reading and writing that item's note state, which stays saved under the item's key; it starts in that item's Advanced mode. */
+function stateOwnerFirst(s: NoteFileState, mounted: readonly Mounted[]): Mounted[] {
+  const owner = mounted.find((editor) => !s.frames.has(editor.itemId));
+  const first = mounted[0];
+  if (!owner || !first || first === owner) return [...mounted];
+  if (first.handle.advanced() !== owner.handle.advanced()) first.handle.setAdvanced(owner.handle.advanced());
+  const handle: QmdEditorHandle = Object.create(first.handle);
+  for (const name of NOTE_STATE) Object.defineProperty(handle, name, { value: (...args: unknown[]) => (owner.handle[name] as (...a: unknown[]) => unknown)(...args) });
+  return [{ ...first, handle }, ...mounted.slice(1)];
+}
+
 function unmountAll(s: NoteFileState): void {
   if (s.live) { s.live.destroy(); s.live = undefined; s.mounted = s.mounted.filter((editor) => !editor.live); }
   for (const editor of s.mounted) editor.handle.destroy();
@@ -228,16 +295,16 @@ function unmountAll(s: NoteFileState): void {
   s.numbering = createLineNumbering();
 }
 
-/** Shows the live doc's editors in doc order; an empty doc shows what an empty file shows, until its first item arrives. */
-function showLive(s: NoteFileState, live: NoteFileLive, mounted: readonly Mounted[], items: readonly QmdDocItem[]): void {
-  s.items = items.map((item) => toLiveItem(live.doc, item));
+/** Shows the live doc's editors in doc order; a doc with nothing to show shows what an empty file shows, until its first item or text arrives. */
+function showLive(s: NoteFileState, live: NoteFileLive, mounted: readonly Mounted[], segments: readonly QmdDocSegment[]): void {
+  s.items = segments.map((segment) => (segment.kind === "item" ? toLiveItem(live.doc, segment) : { id: segment.key, body: splitLoose(segment.text).body }));
   const placeholders = [s.empty, ...s.mounted.filter((editor) => !editor.live)].flatMap((editor) => (editor ? [editor] : []));
   if (mounted.length === 0) {
     if (placeholders.length === 0) { s.mounted = []; if (!s.list.hasChildNodes()) mountEmpty(s); }
   } else {
     for (const editor of placeholders) editor.handle.destroy();
     s.empty = undefined;
-    s.mounted = [...mounted];
+    s.mounted = stateOwnerFirst(s, mounted);
     placeLiveCards(s.list, mounted.map((editor) => editor.card));
   }
   s.bar?.refresh();
@@ -247,10 +314,25 @@ function showLive(s: NoteFileState, live: NoteFileLive, mounted: readonly Mounte
 function renderLive(s: NoteFileState, live: NoteFileLive): void {
   unmountAll(s);
   s.latest.clear();
+  s.frames.clear();
   const actions = showBar(s, true)!;
   s.live = followLiveItems(live.doc, {
-    mount: (item) => mountItem(s, toLiveItem(live.doc, item), actions, item.fragment),
-    destroy: (editor) => { editor.handle.destroy(); editor.card.remove(); },
+    mount: (segment) => {
+      if (segment.kind === "item") return mountItem(s, toLiveItem(live.doc, segment), actions, segment.fragment);
+      const { frame, body } = splitLoose(segment.text);
+      s.frames.set(segment.key, frame);
+      s.latest.set(segment.key, body);
+      return mountItem(s, { id: segment.key, body }, actions, undefined, true);
+    },
+    // A loose text changed in the doc (by a peer, or the file on disk) replaces what its editor shows; the echo of its own edit changes nothing.
+    update: (editor, text) => {
+      const { frame, body } = splitLoose(text);
+      s.frames.set(editor.itemId, frame);
+      if (sameItemBody(s.latest.get(editor.itemId) ?? "", body)) return;
+      s.latest.set(editor.itemId, body);
+      editor.handle.setBody(body);
+    },
+    destroy: (editor) => { editor.handle.destroy(); editor.card.remove(); s.frames.delete(editor.itemId); },
     show: (mounted, items) => showLive(s, live, mounted, items),
   });
 }
@@ -259,28 +341,57 @@ function render(s: NoteFileState, text: string): void {
   if (s.options.live) { renderLive(s, s.options.live); return; }
   unmountAll(s);
   s.latest.clear();
-  s.items = listNoteFileItems(text);
+  s.pending.clear();
+  ({ items: s.items, frames: s.frames } = listNoteFileEntries(text));
+  s.acked = new Map(s.items.map((item) => [item.id, item.body]));
   const actions = showBar(s, true)!;
   if (s.items.length === 0) mountEmpty(s);
-  else s.mounted = s.items.map((item) => mountItem(s, item, actions));
+  else s.mounted = stateOwnerFirst(s, s.items.map((item) => mountItem(s, item, actions)));
   // The editors have loaded their view state: the bar takes their Advanced flag and hands it to the ones that differ.
   s.bar?.refresh();
   s.tools?.refresh();
 }
 
-/** Shows a new version of the file: a change of the items' ids or order mounts them again, else the bodies that differ are replaced. */
+/** Shows a new version of the file: a change of the entries' keys or order mounts them again, else the bodies that differ are replaced. */
 function updateFile(s: NoteFileState, text: string): void {
   if (s.options.live) return;
-  const next = listNoteFileItems(text);
+  const { items: next, frames } = listNoteFileEntries(text);
   const sameItems = next.length === s.mounted.length && next.every((item, index) => item.id === s.mounted[index]!.itemId);
   if (!sameItems) { render(s, text); s.bar?.refresh(); return; }
-  next.forEach((item, index) => {
-    const shown = s.latest.get(item.id) ?? s.items[index]!.body;
-    if (sameItemBody(shown, item.body)) return;
-    s.latest.set(item.id, item.body);
-    s.mounted[index]!.handle.setBody(item.body);
-  });
+  s.frames = frames;
+  next.forEach((item, index) => { updateItem(s, item, index); });
   s.items = next;
+}
+
+/**
+ * Shows the host's body of one item. The echo of the latest save changes nothing; the late echo of an earlier save is ignored, since a newer body was
+ * saved after it; any other body is an outside edit, shown with the edits saved since the host's last body (a cell's output) rebased onto it and saved again.
+ */
+function updateItem(s: NoteFileState, item: Item, index: number): void {
+  const shown = s.latest.get(item.id) ?? s.items[index]!.body;
+  const pending = s.pending.get(item.id) ?? [];
+  const base = s.acked.get(item.id) ?? s.items[index]!.body;
+  s.acked.set(item.id, item.body);
+  if (sameItemBody(shown, item.body)) { s.pending.delete(item.id); return; }
+  const echoed = pending.findIndex((saved) => sameItemBody(saved, item.body));
+  if (echoed >= 0) { s.pending.set(item.id, pending.slice(echoed + 1)); return; }
+  // The saves made before this edit was seen stay pending: their echoes are still on the way.
+  const merged = rebaseEdit(base, item.body, shown);
+  s.latest.set(item.id, merged);
+  s.mounted[index]!.handle.setBody(merged);
+  if (!sameItemBody(merged, item.body)) change(s, item.id, merged);
+}
+
+/** `ours` (an edit of `base`) with the edit that made `theirs` from `base` applied too; `theirs` when the two edits overlap. */
+function rebaseEdit(base: string, theirs: string, ours: string): string {
+  const mine = diffNoteFileText(base, ours);
+  const outside = diffNoteFileText(base, theirs);
+  if (!mine) return theirs;
+  if (!outside) return ours;
+  if (outside.end <= mine.start) return ours.slice(0, outside.start) + outside.insert + ours.slice(outside.end);
+  if (mine.end > outside.start) return theirs;
+  const shift = mine.insert.length - (mine.end - mine.start);
+  return ours.slice(0, outside.start + shift) + outside.insert + ours.slice(outside.end + shift);
 }
 
 /** Mounts the notes file `options.text`, or with `options.live` the items of its doc, into `host`. */
@@ -291,7 +402,7 @@ export function mountNoteFile(host: HTMLElement, options: NoteFileOptions): Note
   // The note's card holds the bar over the scrolling items, as the LaTeX editor's card holds its toolbar over the text; the Tools card sits beside it.
   const main = renderElement("div", { class: "qmd-note-file-main" });
   const s: NoteFileState = {
-    options, latest: new Map(), mounted: [], items: [], numbering: createLineNumbering(), group, runner,
+    options, latest: new Map(), pending: new Map(), acked: new Map(), mounted: [], items: [], frames: new Map(), numbering: createLineNumbering(), group, runner,
     barHost: main.appendChild(renderElement("div", { class: "qmd-note-file-bar" })),
     list: renderElement("div", { class: "qmd-note-file-items" }), bar: undefined, empty: undefined, live: undefined,
   };
@@ -331,12 +442,13 @@ function placeLiveCards(list: HTMLElement, cards: readonly HTMLElement[]): void 
   if (cards.some((card, index) => list.children[index] !== card)) list.append(...cards);
 }
 
-/** What the follower asks of the mount: build one item's view, tear one down, and show the views in doc order. */
+/** What the follower asks of the mount: build one segment's view, show a loose text's new text, tear one down, and show the views in doc order. */
 interface LiveItemsHost<M> {
-  mount(item: QmdDocItem): M;
+  mount(segment: QmdDocSegment): M;
+  update(mounted: M, text: string): void;
   destroy(mounted: M): void;
-  /** Called after every sync with the mounted views in doc order (empty when the doc has no item). */
-  show(mounted: readonly M[], items: readonly QmdDocItem[]): void;
+  /** Called after every sync with the mounted views in doc order (empty when the doc has nothing to show). */
+  show(mounted: readonly M[], segments: readonly QmdDocSegment[]): void;
 }
 
 interface LiveItems<M> {
@@ -346,26 +458,30 @@ interface LiveItems<M> {
   destroy(): void;
 }
 
-interface Entry<M> { fragment: Y.XmlFragment; mounted: M }
+/** `fragment` is an item's; a loose text's view is kept while its key stays loose. */
+interface Entry<M> { fragment: Y.XmlFragment | "loose"; mounted: M }
 
-/** Mounts the doc's items now and follows their changes until destroyed. */
+const fragmentOf = (segment: QmdDocSegment): Y.XmlFragment | "loose" => (segment.kind === "item" ? segment.fragment : "loose");
+
+/** Mounts the doc's items and non-blank loose texts now and follows their changes until destroyed. */
 function followLiveItems<M>(doc: Y.Doc, host: LiveItemsHost<M>): LiveItems<M> {
   const entries = new Map<string, Entry<M>>();
   let mounted: M[] = [];
   const sync = (): void => {
-    const items = listQmdItems(doc);
+    const items = listQmdSegments(doc).filter((segment) => segment.kind === "item" || splitLoose(segment.text).body.trim() !== "");
     const wanted = new Map(items.map((item) => [item.key, item]));
     for (const [key, entry] of [...entries]) {
-      if (wanted.get(key)?.fragment === entry.fragment) { continue; }
+      const segment = wanted.get(key);
+      if (segment && fragmentOf(segment) === entry.fragment) { continue; }
       entries.delete(key);
       host.destroy(entry.mounted);
     }
     mounted = items.map((item) => {
       let entry = entries.get(item.key);
       if (!entry) {
-        entry = { fragment: item.fragment, mounted: host.mount(item) };
+        entry = { fragment: fragmentOf(item), mounted: host.mount(item) };
         entries.set(item.key, entry);
-      }
+      } else if (item.kind === "loose") { host.update(entry.mounted, item.text); }
       return entry.mounted;
     });
     host.show(mounted, items);
