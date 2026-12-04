@@ -1,7 +1,7 @@
 // Slide thumbnails: a SHA-256 key per slide and theme, an LRU cache of data URLs, and a raster of a slide srcdoc through SVG foreignObject onto a 320 px canvas.
 import { deriveTextSha256Hex } from "../../hash/index.js";
 import { parseDeck } from "../deckParse.js";
-import { buildSlideSrcdoc, deckFrameCsp, slideAssetPaths } from "./deckFrame.js";
+import { buildSlideSrcdoc, deckFrameCsp, renderMath, slideAssetPaths, type DeckMathLoader } from "./deckFrame.js";
 
 export interface SlideThumbnailCache { get(key: string): string | undefined; set(key: string, url: string): void; size(): number }
 
@@ -105,7 +105,7 @@ export async function renderSlideThumbnail(srcdoc: string, canvas: { width: numb
 
 // ---- the srcdoc of one slide for the strip ----
 
-interface SlideSrcdocOptions { html: string; theme: string; slide: number; resolveAsset(path: string): Promise<string>; assetOrigin?: string; inline?: boolean }
+interface SlideSrcdocOptions { html: string; theme: string; slide: number; resolveAsset(path: string): Promise<string>; assetOrigin?: string; loadMath?: DeckMathLoader; inline?: boolean }
 
 function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -126,7 +126,7 @@ async function inlineUrl(url: string): Promise<string> {
   }
 }
 
-/** The srcdoc of one slide with its assets resolved (as data URLs when `inline`); an asset that does not resolve keeps its reference. */
+/** The srcdoc of one slide with its assets resolved (as data URLs when `inline`) and its TeX rendered by `loadMath`; an asset that does not resolve keeps its reference. */
 async function resolveSlideSrcdoc(options: SlideSrcdocOptions): Promise<string> {
   const csp = deckFrameCsp(options.assetOrigin);
   const assets = new Map<string, string>();
@@ -138,7 +138,11 @@ async function resolveSlideSrcdoc(options: SlideSrcdocOptions): Promise<string> 
       // an asset that does not resolve keeps its relative reference
     }
   }
-  return buildSlideSrcdoc(options.html, options.theme, options.slide, { csp, assets });
+  const srcdoc = buildSlideSrcdoc(options.html, options.theme, options.slide, { csp, assets });
+  if (!options.loadMath || !srcdoc.includes("data-math")) return srcdoc;
+  const doc = new DOMParser().parseFromString(srcdoc, "text/html");
+  await renderMath(doc, options.loadMath);
+  return `<!doctype html>${doc.documentElement.outerHTML}`;
 }
 
 // ---- the thumbnails of a deck ----
@@ -148,6 +152,8 @@ export interface DeckThumbnailsOptions {
   deck(): { html: string; theme: string; canvas: { width: number; height: number } };
   resolveAsset(path: string): Promise<string>;
   assetOrigin?: string;
+  /** The host's math loader; without it the slides show their TeX. */
+  loadMath?: DeckMathLoader;
   cache?: SlideThumbnailCache;
   deps?: RasterDeps;
 }
@@ -163,7 +169,7 @@ export function createDeckThumbnails(options: DeckThumbnailsOptions): DeckThumbn
     const range = parseDeck(html).model?.slides[index]?.range;
     return range ? { html, theme, canvas, slide: html.slice(range.from, range.to) } : null;
   };
-  const resolve = { resolveAsset: options.resolveAsset, ...(options.assetOrigin ? { assetOrigin: options.assetOrigin } : {}) };
+  const resolve = { resolveAsset: options.resolveAsset, ...(options.assetOrigin ? { assetOrigin: options.assetOrigin } : {}), ...(options.loadMath ? { loadMath: options.loadMath } : {}) };
   return {
     async thumbnail(index) {
       const found = source(index);

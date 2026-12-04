@@ -118,7 +118,7 @@ function setLeafContent(html: string, model: DeckModel, edit: EditOf<"setText" |
   if (edit.kind === "setText") {
     if (!leaf) return fail(`Block "${edit.block}" has no text leaf ${String(edit.leaf)}.`);
     if (typeof edit.text !== "string") return fail("The text must be a string.");
-    return { ok: true, html: applySplices(html, [{ ...leaf.contentRange, text: escapeText(edit.text) }]) };
+    return { ok: true, html: applySplices(html, [{ ...leaf.contentRange, text: escapeText(edit.text, !leaf.math) }]) };
   }
   if (!leaf || leaf.math) return fail(`Block "${edit.block}" has no text leaf ${String(edit.leaf)} that takes inline markup.`);
   if (typeof edit.html !== "string") return fail("The inline html must be a string.");
@@ -207,8 +207,10 @@ function rectSplices(html: string, block: DeckBlock, values: RectValues): Splice
   return splices;
 }
 
-function escapeText(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+/** Escapes text for a leaf; `breaks` writes newlines as <br>, off for TeX, where a <br> is not TeX and a plain newline is whitespace. */
+function escapeText(text: string, breaks: boolean): string {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return breaks ? escaped.replace(/\n/g, "<br>") : escaped;
 }
 
 /** Widens a removal to its whole line (indentation and one line break) when the range is alone on its line. */

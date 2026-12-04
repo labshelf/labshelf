@@ -20,7 +20,8 @@
   color: inherit;
 }
 
-.dw svg {
+/* Icon size; :where keeps the specificity of `.dw svg` while leaving the rendered math of the TeX preview its own size. */
+.dw svg:where(:not(.dsh-tex-preview svg)) {
   width: 14px;
   height: 14px;
   flex-shrink: 0;

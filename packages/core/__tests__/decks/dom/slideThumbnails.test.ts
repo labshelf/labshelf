@@ -5,7 +5,7 @@
  * and hands back a fixed PNG data URL.
  */
 import { createHash } from "node:crypto";
-import { createThumbnailCache, renderSlideThumbnail, thumbnailKey, type RasterDeps } from "../../../src/decks/dom/slideThumbnails";
+import { createDeckThumbnails, createThumbnailCache, renderSlideThumbnail, thumbnailKey, type RasterDeps } from "../../../src/decks/dom/slideThumbnails";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -220,5 +220,25 @@ describe("renderSlideThumbnail", () => {
   it("6.1d gives null when the canvas is tainted", async () => {
     const h = harness({ tainted: true });
     await expect(renderSlideThumbnail(SRCDOC, { width: 1920, height: 1080 }, h.deps)).resolves.toBeNull();
+  });
+});
+
+describe("createDeckThumbnails", () => {
+  const DECK = '<!doctype html><html><body><section data-slide><div data-block="eq" style="left: 0px; top: 0px; width: 100px; height: 50px;"><div data-math="display">x^2</div></div></section></body></html>';
+  const options = {
+    deck: () => ({ html: DECK, theme: "", canvas: { width: 1920, height: 1080 } }),
+    resolveAsset: (path: string) => Promise.resolve(path),
+    loadMath: () => Promise.resolve({ renderMathSvg: (tex: string, display: boolean) => `<svg data-tex="${tex}" data-display="${String(display)}"></svg>` }),
+  };
+
+  it("renders the slide's TeX with the host's math loader, so the strip shows math and not TeX (QA G34)", async () => {
+    const srcdoc = (await createDeckThumbnails(options).srcdoc(0)) ?? "";
+    expect(srcdoc).toContain('<div data-math="display"><svg data-tex="x^2" data-display="true"></svg></div>');
+  });
+
+  it("rasterises the srcdoc with its math rendered", async () => {
+    const h = harness();
+    await createDeckThumbnails({ ...options, deps: h.deps }).thumbnail(0);
+    expect(decodeDataUrl(h.loaded[0]!).text).toContain('data-tex="x^2"');
   });
 });

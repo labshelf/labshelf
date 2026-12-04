@@ -39,6 +39,8 @@ export function deckBaseCss(size: DeckSize): string {
     `[data-slide]{position:relative;box-sizing:border-box;width:${width}px;height:${height}px;overflow:hidden}`,
     "[data-block]{position:absolute;box-sizing:border-box}",
     "[data-notes]{display:none}",
+    // An image alone in its block is a block box: inline, the baseline gap under it makes the block's content taller than the block.
+    "[data-block]>img:only-child{display:block}",
     ...POSTER_RULES,
     // A text style the properties panel wrote on a block reaches its headings and paragraphs, over the theme's own.
     ...TEXT_INHERIT,
