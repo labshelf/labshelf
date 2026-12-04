@@ -1,6 +1,6 @@
 // Opens the Settings tab (labshelf.settings): the core Settings view in one webview panel, with its Account category, answered from the
-// catalog's settings over the labshelf.* configuration, the library folder, the device-local switches in global state, the AI keys in secret
-// storage, the commands behind its actions and the desktop's relay.
+// catalog's settings over the labshelf.* configuration, the library folder, the device-local switches in global state, the AI category over
+// the AI settings host, the commands behind its actions and the desktop's relay.
 import * as vscode from "vscode";
 import {
   SETTINGS_ITEMS, createNonce, createSettingsFocus, describeCalibration, findSettingsItem, serveAccount, serveSettingsTab, type AccountToHost, type HostToAccount,
@@ -11,20 +11,20 @@ import { createVscodeAccountSource } from "../account/index.js";
 import { createTabIcon, hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from "../ui/index.js";
 import { clearGlobalCalibration, createGlobalCalibrationStore } from "../writing/deckEditor/index.js";
 import { INLINE_SHOWN_KEY } from "../writing/preview/index.js";
+import { postFetch } from "../equations/equationPort.js";
 import type { LibraryRootController } from "./libraryRootController.js";
+import { createAiSettingsHost, type AiSettingsDesktop, type AiSettingsHost } from "../ai/aiSettingsHost.js";
+import type { AiSettingsStore } from "../ai/aiSettingsStore.js";
+import type { AiServiceHolder } from "../ai/aiServiceHolder.js";
 
 const PREFIX = "labshelf.";
 const LIBRARY_FOLDER = "general.libraryFolder";
 const INLINE_PREVIEW = "writing.inlinePreview";
 const RESET_CALIBRATION = "decks.resetCalibration";
 
-/** The AI keys, under the names the desktop's AI host reads them by. */
-const SECRET_NAMES: Readonly<Record<string, string>> = { "ai.anthropicKey": "labshelf.ai.anthropicKey", "ai.openaiKey": "labshelf.ai.openaiKey" };
-
 /** The command behind each action; an action whose command this VS Code does not register is not shown. */
 const ACTION_COMMANDS: Readonly<Record<string, string>> = {
   "library.move": "labshelf.moveLibrary",
-  "ai.rebuildIndex": "labshelf.ai.rebuildIndex",
   "library.makeSearchable": "labshelf.makeLibrarySearchable",
   "browser.connect": "labshelf.connectBrowser",
   "browser.buildLatex": "labshelf.buildLatexForBrowser",
@@ -37,8 +37,8 @@ const ACTION_COMMANDS: Readonly<Record<string, string>> = {
 /** The path settings whose program the desktop can look for. */
 const LOCATED = ["cells.pythonPath", "cells.rscriptPath", "cells.wolframscriptPath", "equations.pix2texPython"];
 
-/** What only the desktop can tell Settings: whether the program a path setting names, or would find, is there. */
-export interface SettingsDesktop {
+/** What only the desktop can tell Settings: whether the program a path setting names, or would find, is there; and the AI category's desktop parts. */
+export interface SettingsDesktop extends AiSettingsDesktop {
   status(id: string): Promise<SettingsTabStatus | undefined>;
 }
 
@@ -67,10 +67,9 @@ async function writeSetting(key: string, value: SettingsTabValue | undefined): P
   await configuration.update(key, value, target);
 }
 
-/** What the source keeps between reads: program statuses, which keys are stored, the calibration date and the commands that exist. */
+/** What the source keeps between reads: program statuses, the calibration date and the commands that exist. */
 interface Cache {
   statuses: Map<string, SettingsTabStatus | undefined>;
-  secrets: Map<string, boolean>;
   calibratedAt: string | undefined;
   commands: Set<string>;
 }
@@ -80,7 +79,6 @@ function readValues(context: vscode.ExtensionContext, controller: LibraryRootCon
     [LIBRARY_FOLDER]: { value: controller.currentRoot()?.fsPath ?? "", isDefault: true },
     [INLINE_PREVIEW]: { value: context.globalState.get<boolean>(INLINE_SHOWN_KEY) !== false, isDefault: context.globalState.get(INLINE_SHOWN_KEY) === undefined },
   };
-  for (const [id] of Object.entries(SECRET_NAMES)) values[id] = { value: "", isDefault: true, isSet: cache.secrets.get(id) === true };
   const configuration = vscode.workspace.getConfiguration();
   for (const item of SETTINGS_ITEMS) {
     const setting = declared.get(PREFIX + item.id);
@@ -108,10 +106,6 @@ function createRefresh(context: vscode.ExtensionContext, cache: Cache, notify: (
       await Promise.all(ids.map(async (id) => { cache.statuses.set(id, await desktop?.status(id).catch(() => undefined)); }));
       notify();
     },
-    secrets: async (): Promise<void> => {
-      await Promise.all(Object.entries(SECRET_NAMES).map(async ([id, name]) => { cache.secrets.set(id, Boolean(await context.secrets.get(name))); }));
-      notify();
-    },
     device: async (): Promise<void> => {
       cache.calibratedAt = (await calibration.load())?.measuredAt;
       cache.commands = new Set(await vscode.commands.getCommands(true));
@@ -120,17 +114,18 @@ function createRefresh(context: vscode.ExtensionContext, cache: Cache, notify: (
   };
 }
 
-/** What makes the state read again: a labshelf.* change (and the program statuses it touches), a library switch and an AI key change. */
-function watchChanges(context: vscode.ExtensionContext, controller: LibraryRootController, refresh: ReturnType<typeof createRefresh>, notify: () => void): vscode.Disposable[] {
+/** What makes the state read again: a labshelf.* change (and the program statuses it touches), a library switch and a change of the AI category. */
+function watchChanges(controller: LibraryRootController, ai: AiSettingsHost, refresh: ReturnType<typeof createRefresh>, notify: () => void): vscode.Disposable[] {
   return [
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!event.affectsConfiguration("labshelf")) return;
       const changed = LOCATED.filter((id) => event.affectsConfiguration(PREFIX + id));
       if (changed.length > 0) void refresh.statuses(changed);
+      if (event.affectsConfiguration("labshelf.ai.enabled")) void ai.refresh();
       notify();
     }),
-    controller.onDidChangeRoot(notify),
-    context.secrets.onDidChange((event) => { if (Object.values(SECRET_NAMES).includes(event.key)) void refresh.secrets(); }),
+    controller.onDidChangeRoot(() => { notify(); void ai.refresh(); }),
+    { dispose: ai.onDidChange(notify) },
   ];
 }
 
@@ -157,22 +152,23 @@ async function runAction(context: vscode.ExtensionContext, cache: Cache, id: str
   if (command) await vscode.commands.executeCommand(command);
 }
 
-/** The Settings port over this VS Code; the state is read again on every labshelf.* change, library switch, key change and calibration reset. */
-function createSettingsSource(context: vscode.ExtensionContext, controller: LibraryRootController): SettingsTabPort & vscode.Disposable & { focus(category: unknown): void } {
+/** The Settings port over this VS Code; the state is read again on every labshelf.* change, library switch, AI change and calibration reset. */
+function createSettingsSource(context: vscode.ExtensionContext, controller: LibraryRootController, ai: AiSettingsHost): SettingsTabPort & vscode.Disposable & { focus(category: unknown): void } {
   const declared = readDeclared(context.extension);
   const focus = createSettingsFocus();
   const listeners = new Set<(state: SettingsTabState) => void>();
-  const cache: Cache = { statuses: new Map(), secrets: new Map(), calibratedAt: undefined, commands: new Set() };
+  const cache: Cache = { statuses: new Map(), calibratedAt: undefined, commands: new Set() };
   const read = (): SettingsTabState => {
     const notes = { [RESET_CALIBRATION]: describeCalibration(cache.calibratedAt) };
     const actions = [...Object.keys(ACTION_COMMANDS).filter((id) => cache.commands.has(ACTION_COMMANDS[id] ?? "")), RESET_CALIBRATION];
     const current = focus.current();
-    return { values: readValues(context, controller, declared, cache), actions, panels: ["account"], notes, ...(current ? { focus: current } : {}) };
+    const snapshot = ai.snapshot();
+    return { values: readValues(context, controller, declared, cache), actions, panels: ["account"], notes, ...(current ? { focus: current } : {}), ...(snapshot ? { ai: snapshot } : {}) };
   };
   const notify = (): void => { const state = read(); for (const listener of [...listeners]) listener(state); };
   const refresh = createRefresh(context, cache, notify);
-  const subscriptions = watchChanges(context, controller, refresh, notify);
-  void Promise.all([refresh.statuses(LOCATED), refresh.secrets(), refresh.device()]);
+  const subscriptions = watchChanges(controller, ai, refresh, notify);
+  void Promise.all([refresh.statuses(LOCATED), refresh.device(), ai.refresh()]);
   return {
     watch(listener) {
       listeners.add(listener);
@@ -180,11 +176,9 @@ function createSettingsSource(context: vscode.ExtensionContext, controller: Libr
       return () => { listeners.delete(listener); };
     },
     set: (id, value) => writeEntry(context, id, value, notify),
-    setSecret: async (id, value) => {
-      const name = SECRET_NAMES[id];
-      if (!name) return;
-      if (value === undefined) await context.secrets.delete(name); else await context.secrets.store(name, value);
-    },
+    // No catalog setting is a secret any more: AI keys are stored by connection, through `ai`.
+    setSecret: async () => {},
+    ai: (op) => ai.run(op),
     runAction: (id) => runAction(context, cache, id, notify),
     browse: async (id) => {
       if (id === LIBRARY_FOLDER) { await vscode.commands.executeCommand("labshelf.configureLibrary"); return; }
@@ -222,8 +216,8 @@ interface OpenPanel { panel: vscode.WebviewPanel; focus(category: unknown): void
 let current: OpenPanel | undefined;
 
 /** Serves the Settings and Account ports on the panel's one channel; each answers only its own messages. */
-function servePanel(panel: vscode.WebviewPanel, context: vscode.ExtensionContext, controller: LibraryRootController, logger: ILogger | undefined): OpenPanel {
-  const settings = createSettingsSource(context, controller);
+function servePanel(panel: vscode.WebviewPanel, context: vscode.ExtensionContext, controller: LibraryRootController, logger: ILogger | undefined, ai: AiSettingsHost): OpenPanel {
+  const settings = createSettingsSource(context, controller, ai);
   const account = createVscodeAccountSource(context, logger);
   const handlers = new Set<(message: ToHost) => void>();
   // Each port's server sees the channel typed with its own messages; both share the one set of handlers.
@@ -246,22 +240,51 @@ function servePanel(panel: vscode.WebviewPanel, context: vscode.ExtensionContext
 }
 
 /** Opens Settings, or shows the open one; `category` (e.g. `account`) is the category it shows. */
-async function openSettingsTab(context: vscode.ExtensionContext, controller: LibraryRootController, logger: ILogger | undefined, category: unknown): Promise<void> {
+async function openSettingsTab(context: vscode.ExtensionContext, controller: LibraryRootController, logger: ILogger | undefined, ai: AiSettingsHost, category: unknown): Promise<void> {
   if (current) { current.focus(category); current.panel.reveal(); return; }
   const { extensionUri } = context;
   const panel = vscode.window.createWebviewPanel("labshelfSettings", "Settings", vscode.ViewColumn.Active, {
     enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [settingsBundleDirectory(extensionUri), webviewChunksDir(extensionUri)],
   });
   panel.iconPath = createTabIcon(extensionUri);
-  current = servePanel(panel, context, controller, logger);
+  current = servePanel(panel, context, controller, logger, ai);
   current.focus(category);
   panel.webview.html = await settingsHtml(panel.webview, extensionUri);
 }
 
+/** The size on disk of the index database and its write-ahead log; undefined when there is none. */
+async function databaseBytes(file: string | undefined): Promise<number | undefined> {
+  if (!file) return undefined;
+  const sizes = await Promise.all([file, `${file}-wal`].map(async (name) => (await vscode.workspace.fs.stat(vscode.Uri.file(name)).then((s) => s.size, () => 0))));
+  return sizes.reduce((a, b) => a + b, 0);
+}
+
+/** The AI category's host over this VS Code, built once on the first open of Settings so its tests and models outlive a closed tab. */
+function aiSettingsHostOf(context: vscode.ExtensionContext, controller: LibraryRootController, ai: { store: AiSettingsStore; service: AiServiceHolder }): () => AiSettingsHost {
+  let host: AiSettingsHost | undefined;
+  return () => host ??= (() => {
+    const built = createAiSettingsHost({
+      ...ai,
+      desktop: () => desktop,
+      indexEnabled: () => vscode.workspace.getConfiguration("labshelf.ai").get<boolean>("enabled") !== false,
+      setIndexEnabled: (enabled) => writeSetting("labshelf.ai.enabled", enabled),
+      indexBytes: () => databaseBytes(controller.currentServices()?.aiDatabasePath),
+      fetch: postFetch,
+      today: () => new Date().toISOString().slice(0, 10),
+      showError: (message) => { void vscode.window.showErrorMessage(message); },
+    });
+    context.subscriptions.push({ dispose: built.dispose });
+    return built;
+  })();
+}
+
 /** Registers labshelf.settings, the gear of the LabShelf sidebar (an optional category id opens that category), and labshelf.openSettings, the same settings in VS Code's own page. */
-export function registerSettingsTab(context: vscode.ExtensionContext, controller: LibraryRootController, getLogger: () => ILogger | undefined): void {
+export function registerSettingsTab(
+  context: vscode.ExtensionContext, controller: LibraryRootController, getLogger: () => ILogger | undefined, ai: { store: AiSettingsStore; service: AiServiceHolder },
+): void {
+  const aiHost = aiSettingsHostOf(context, controller, ai);
   context.subscriptions.push(
-    vscode.commands.registerCommand(SETTINGS_COMMAND, (category?: unknown) => openSettingsTab(context, controller, getLogger(), category)),
+    vscode.commands.registerCommand(SETTINGS_COMMAND, (category?: unknown) => openSettingsTab(context, controller, getLogger(), aiHost(), category)),
     vscode.commands.registerCommand("labshelf.openSettings", () => vscode.commands.executeCommand("workbench.action.openSettings", "labshelf")),
   );
 }

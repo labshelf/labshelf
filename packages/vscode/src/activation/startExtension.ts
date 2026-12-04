@@ -1,7 +1,7 @@
 // Activates the extension on either platform: wires services, commands, the Library sidebar, the list panel and the Writing view.
 import * as vscode from "vscode";
 
-import { createPaperFiles, createLibraryLayout, notesText, type AiService, type PaperObjectsPort } from "@labshelf/core";
+import { createPaperFiles, createLibraryLayout, notesText, type PaperObjectsPort } from "@labshelf/core";
 import { createReaderCite, createVsCodeNoteFileIo, type PdfjsLocator } from "../reader/index.js";
 import { ListWebviewPanel, NoteLinkIndexer, createNoteSource } from "../libraryUi/index.js";
 import { registerCommands, registerAiCommands, type FolderCommandHost, type ActiveServices } from "../command/index.js";
@@ -9,7 +9,7 @@ import {
   ConflictHandling, VscodeFileSystem, createLibraryEvents, moveLibraryRootToConfig, registerConflictCommand, registerSyncGuideCommand, resolveLibraryRoot, type LibraryEvents,
 } from "../library/index.js";
 import type { ExtensionPlatform } from "./extensionPlatform.js";
-import { createVsCodeSourceFacts } from "../equations/equationPort.js";
+import { createVsCodeSourceFacts, postFetch } from "../equations/equationPort.js";
 import type { HostAdapters } from "./hostAdapters.js";
 import { ExternalChangeHandling } from "./externalChangeHandling.js";
 import { LibraryRootController } from "./libraryRootController.js";
@@ -30,6 +30,8 @@ import { createDiskMerge, type DiskMerge } from "../localSync/index.js";
 import { registerProjectChat } from "../writing/projectChat/index.js";
 import { registerSpaces, addToSpace, type SpacesService } from "../spaces/index.js";
 import { startAiService } from "./startAiService.js";
+import { createAiSettingsStoreOnce } from "../ai/aiSettingsStore.js";
+import { createAiServiceHolder, followAiSettings, type AiServiceHolder } from "../ai/aiServiceHolder.js";
 import { registerAccountCommand } from "../account/index.js";
 
 export async function startExtension(context: vscode.ExtensionContext, platform: ExtensionPlatform): Promise<void> {
@@ -43,7 +45,17 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
 
   const controller = createLibraryController(context, events, platform, () => refreshLibraryViews());
   const papersRootUri = papersRootResolver(controller);
-  const aiService = await loadConfiguredLibrary(context, events, controller, platform);
+  const aiStore = createAiSettingsStoreOnce(context);
+  const ai = createAiServiceHolder({
+    enabled: () => vscode.workspace.getConfiguration("labshelf.ai").get<boolean>("enabled") !== false,
+    services: () => controller.currentServices(),
+    settings: () => aiStore.read(),
+    credentials: aiStore.credentials,
+    fetch: postFetch,
+    start: (services, embedder) => startAiService(events, services, adapters, embedder),
+  });
+  context.subscriptions.push(ai, followAiSettings(ai, aiStore));
+  await loadConfiguredLibrary(context, controller, platform, ai);
 
   const requireServices = (): Promise<ActiveServices | null> => controller.require();
 
@@ -64,12 +76,12 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   });
   refreshLibraryViews = refreshViews;
 
-  registerSettingsTab(context, controller, () => controller.currentServices()?.logger);
+  registerSettingsTab(context, controller, () => controller.currentServices()?.logger, { store: aiStore, service: ai });
 
   registerPanelCommands({
     ...cells,
     context, events, requireServices, papersRootUri, folderHost, showFolderInSidebar, adapters,
-    getAiService: () => aiService, projectBacklinks: writing.backlinks, addToSpace: ids => addToSpace(spaces, ids), noteLinks, spaces,
+    getAiService: () => ai.current(), similarCount: () => aiStore.cached().settings.similar.count, projectBacklinks: writing.backlinks, addToSpace: ids => addToSpace(spaces, ids), noteLinks, spaces,
     editorPrefs, diskMerge, currentServices: () => controller.currentServices(), libraryRoot: () => controller.currentRoot(), logger: writing.logger,
     cite: createReaderCite({ projects: writing.projects, activeSource: writing.activeSource }), projects: writing.projects, activeSource: writing.activeSource,
     sourceEditor: { ...libraryEditorDeps(controller, noteSource, platform.createDictionaries?.(context, writing.logger)), ...(outputSources ? { outputSources } : {}) },
@@ -79,7 +91,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
 
   registerLibraryCommands({ context, controller, folderHost, librarySidebar });
 
-  registerServiceCommands(context, controller, requireServices, aiService); logPaperEvents(events, controller.currentServices());
+  registerServiceCommands(context, controller, requireServices, ai); logPaperEvents(events, controller.currentServices());
   // Last: the platform runs what a first-run choice deferred (the desktop's library import) once every command exists.
   platform.registerPlatformCommands?.(context, controller, writing.projects, spaces);
 }
@@ -189,12 +201,12 @@ function registerCustomEditors(
 
 /** The commands that act on the open library's services, the sync guide and the AI commands. */
 function registerServiceCommands(
-  context: vscode.ExtensionContext, controller: LibraryRootController, requireServices: () => Promise<ActiveServices | null>, aiService: AiService | null,
+  context: vscode.ExtensionContext, controller: LibraryRootController, requireServices: () => Promise<ActiveServices | null>, ai: AiServiceHolder,
 ): void {
   registerSyncGuideCommand(context, () => controller.currentServices()?.logger);
   registerAccountCommand(context);
   registerCommands(context, requireServices);
-  registerAiCommands(context, () => aiService);
+  registerAiCommands(context, ai);
 }
 
 /** What the LabShelf editor reads from the open library: a paper's notes, the note links, and where its notes popover opens; and the platform's spelling dictionaries, if it has any. */
@@ -305,13 +317,13 @@ function createLibraryController(
   return controller;
 }
 
-/** Opens the configured library, or reveals the Library sidebar to choose one. @returns the AI service, when one started. */
+/** Opens the configured library, or reveals the Library sidebar to choose one; then starts the Similar papers service over it. */
 async function loadConfiguredLibrary(
   context: vscode.ExtensionContext,
-  events: LibraryEvents,
   controller: LibraryRootController,
   platform: ExtensionPlatform,
-): Promise<AiService | null> {
+  ai: AiServiceHolder,
+): Promise<void> {
   const { adapters } = platform;
   const unmigratedRoot = await moveLibraryRootToConfig(context.globalState, adapters.sharedLibraryConfig, (root) =>
     adapters.createLogger(adapters.deviceLayout(root).appLogPath));
@@ -321,14 +333,13 @@ async function loadConfiguredLibrary(
   if (!initialRoot) {
     // No library yet: the Library sidebar's welcome view is where it is chosen.
     Promise.resolve(vscode.commands.executeCommand("labshelf.library.focus")).catch(() => undefined);
-    return null;
+    return;
   }
 
   // The progress bar on the Library view covers the time the index takes to open.
-  let aiService: AiService | null = null;
   await vscode.window.withProgress({ location: { viewId: "labshelf.library" } }, async () => {
     const services = await controller.applyRoot(initialRoot);
-    aiService = await startAiService(context, events, services, adapters);
+    await ai.restart();
     return services;
   });
   if (savedRoot &&platform.afterSavedLibraryOpened) {
@@ -336,7 +347,6 @@ async function loadConfiguredLibrary(
       void controller.currentServices()?.logger.error("libraryMove", error, { action: "offer library move" });
     });
   }
-  return aiService;
 }
 
 function logPaperEvents(events: LibraryEvents, services: ActiveServices | null): void {

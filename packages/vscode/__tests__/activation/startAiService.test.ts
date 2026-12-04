@@ -1,4 +1,4 @@
-// startAiService skips AI when it is disabled in settings and feeds paper events to the indexer through the subscription it hands the core factory.
+// startAiService skips AI when it is disabled in settings, passes the embedder on, and feeds paper events to the indexer through the subscription it hands the core factory.
 import * as vscode from "vscode";
 import { createAiService } from "@labshelf/core";
 import { createLibraryEvents } from "../../src/library/index.js";
@@ -16,29 +16,30 @@ function setup() {
     aiDatabasePath: "/db",
   } as unknown as ActiveServices;
   const adapters = { openAiStorage: jest.fn(async () => ({})), pdfOpener: {} } as unknown as HostAdapters;
-  const context = { subscriptions: [] as Array<{ dispose: () => void }> };
-  return { services, adapters, context, events: createLibraryEvents() };
+  return { services, adapters, events: createLibraryEvents() };
 }
 
 describe("startAiService", () => {
   it("returns null without opening storage when AI is disabled in settings", async () => {
-    const { services, adapters, context, events } = setup();
+    const { services, adapters, events } = setup();
     jest.spyOn(vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false } as never);
 
-    expect(await startAiService(context as never, events, services, adapters)).toBeNull();
+    expect(await startAiService(events, services, adapters)).toBeNull();
     expect(adapters.openAiStorage).not.toHaveBeenCalled();
     expect(createAiService).not.toHaveBeenCalled();
   });
 
   it("maps added, updated and deleted events to upsert and remove ids, and stops after the disposer runs", async () => {
-    const { services, adapters, context, events } = setup();
+    const { services, adapters, events } = setup();
     jest.spyOn(vscode.workspace, "getConfiguration").mockReturnValue({ get: () => true } as never);
-    const service = { tag: "service" };
-    (createAiService as jest.Mock).mockReturnValue({ service, dispose: jest.fn() });
+    const started = { service: { tag: "service" }, dispose: jest.fn() };
+    (createAiService as jest.Mock).mockReturnValue(started);
+    const embedder = { modelId: "m", dimensions: 3, embed: jest.fn() };
 
-    expect(await startAiService(context as never, events, services, adapters)).toBe(service);
+    expect(await startAiService(events, services, adapters, embedder)).toBe(started);
 
-    const { subscribe } = (createAiService as jest.Mock).mock.calls[0][0];
+    const { subscribe, embedder: passed } = (createAiService as jest.Mock).mock.calls[0][0];
+    expect(passed).toBe(embedder);
     const onUpsert = jest.fn();
     const onRemove = jest.fn();
     const dispose = subscribe(onUpsert, onRemove);
@@ -51,6 +52,5 @@ describe("startAiService", () => {
     dispose();
     events.paperAdded.fire({ id: "d" } as never);
     expect(onUpsert).toHaveBeenCalledTimes(2);
-    expect(context.subscriptions).toHaveLength(1);
   });
 });

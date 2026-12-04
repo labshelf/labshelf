@@ -2,21 +2,23 @@
 import * as vscode from "vscode";
 
 import { createAiService, formatError } from "@labshelf/core";
-import type { AiService } from "@labshelf/core";
+import type { AiService, IEmbeddingProvider } from "@labshelf/core";
 
 import type { ActiveServices } from "../command/index.js";
 import type { LibraryEvents } from "../library/index.js";
 import type { HostAdapters } from "./hostAdapters.js";
 
-// Spins up the AI service when a library is configured and AI is enabled in settings. Resolution failures
-// degrade the AI subsystem instead of breaking activation; the rest of the
-// extension keeps working.
+/** A running AI service and what stops its indexer. */
+export interface StartedAiService { service: AiService; dispose: () => void }
+
+// Spins up the AI service when a library is configured and AI is enabled in settings, with the given embedding model (word matching when
+// absent). Resolution failures degrade the AI subsystem instead of breaking activation; the rest of the extension keeps working.
 export async function startAiService(
-  context: vscode.ExtensionContext,
   events: LibraryEvents,
   services: ActiveServices,
   adapters: HostAdapters,
-): Promise<AiService | null> {
+  embedder?: IEmbeddingProvider,
+): Promise<StartedAiService | null> {
   if (vscode.workspace.getConfiguration("labshelf.ai").get<boolean>("enabled") === false) return null;
   try {
     const storage = await adapters.openAiStorage(services.aiDatabasePath, services.fileSystem, services.logger);
@@ -25,6 +27,7 @@ export async function startAiService(
       listPapers: () => services.paperService.listPapers(),
       fileSystem: services.fileSystem,
       logger: services.logger,
+      ...(embedder ? { embedder } : {}),
       pdfOpener: adapters.pdfOpener,
       resolvePdfPath: (paperId) => services.paperService.resolvePdfPath(paperId),
       subscribe: (onUpsert, onRemove) => {
@@ -36,8 +39,7 @@ export async function startAiService(
         return () => subscriptions.dispose();
       },
     });
-    context.subscriptions.push({ dispose: result.dispose });
-    return result.service;
+    return result;
   } catch (error) {
     void services.logger.log("WARN", "extension", "AI service failed to start", {
       message: formatError(error),
