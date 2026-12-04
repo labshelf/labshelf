@@ -20,7 +20,7 @@ export type { MathLoader };
 /** What an inline math computes when the editor has a runner (built by `createMathComputeHooks`). */
 export interface MathComputeHooks {
   /** The math at `getPos()` was left: a math ending with `=` or `\approx` asks for its result. */
-  leave(view: EditorView, getPos: () => number | undefined): void;
+  leave(view: EditorView, getPos: () => number | undefined, onFail?: (message: string) => void): void;
   /** Whether the math at `getPos()` is an equation Solve can answer now. */
   canSolve(view: EditorView, getPos: () => number | undefined): boolean;
   solve(view: EditorView, getPos: () => number | undefined, onFail: (message: string) => void): void;
@@ -70,6 +70,8 @@ class MathView implements NodeView {
   private token = 0;
   private readonly card: MathHoverCard | null = null;
   private solveFailure = "";
+  /** Why the result asked by leaving this math (`=` or `\approx` at its end) was not written: unread or failed, shown in its card. */
+  private askFailure = "";
   /** The step marks the check plugin's decorations carry (D9), drawn after the math or in a gutter per aligned line. */
   private readonly marks: MathStepMarks;
   /** The "(n)" of a labelled display equation, from the equation numbers plugin's decorations. */
@@ -106,7 +108,9 @@ class MathView implements NodeView {
 
   /** The Solve card of an equation not yet solved, while its LaTeX is not being edited and no step mark has focus. */
   private cardContent(): HTMLElement[] | null {
-    if (this.editor || this.marks.contains(this.dom.ownerDocument.activeElement) || !this.compute?.canSolve(this.view, this.getPos)) return null;
+    if (this.editor || this.marks.contains(this.dom.ownerDocument.activeElement)) return null;
+    if (this.askFailure) return [renderElement("span", { class: "qmd-math-card-text qmd-math-card-warning", role: "alert", text: `No result — ${this.askFailure}` })];
+    if (!this.compute?.canSolve(this.view, this.getPos)) return null;
     const content: HTMLElement[] = [renderCardAction("Solve", () => {
       this.solveFailure = "";
       this.card?.hide();
@@ -114,6 +118,13 @@ class MathView implements NodeView {
     })];
     if (this.solveFailure) content.push(renderElement("span", { class: "qmd-math-card-text qmd-math-card-warning", role: "alert", text: this.solveFailure }));
     return content;
+  }
+
+  /** Marks the math whose asked result could not be computed (`?` after it) and keeps the reason for its card. */
+  private setAskFailure(message: string): void {
+    this.askFailure = message;
+    this.dom.classList.toggle("qmd-math-unanswered", message !== "");
+    this.card?.refresh();
   }
 
   private get tex(): string {
@@ -153,7 +164,7 @@ class MathView implements NodeView {
     if (node.type !== this.node.type) return false;
     const changed = node.attrs.tex !== this.node.attrs.tex;
     this.node = node;
-    if (changed) { this.solveFailure = ""; this.render(); }
+    if (changed) { this.solveFailure = ""; this.setAskFailure(""); this.render(); }
     this.marks.update(stepChecksOf(decorations));
     this.showNumber(decorations);
     this.card?.refresh();
@@ -309,7 +320,7 @@ class MathView implements NodeView {
   private leave(): void {
     const editing = this.editor !== null;
     this.close();
-    if (editing && !this.display) this.compute?.leave(this.view, this.getPos);
+    if (editing && !this.display) this.compute?.leave(this.view, this.getPos, (message) => this.setAskFailure(message));
   }
 
   /** Hides the LaTeX and puts the caret after the equation (`dir` -1: before it); `cancel` restores the TeX it had, and an equation left empty is removed. */

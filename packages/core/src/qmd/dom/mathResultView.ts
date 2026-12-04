@@ -6,6 +6,7 @@ import type { EditorView, NodeView, NodeViewConstructor } from "prosemirror-view
 import { renderElement } from "../../ui/dom/index.js";
 import { isWritableResultTex } from "../editor/index.js";
 import { deriveResultSource } from "../item/index.js";
+import type { MathResult } from "../compute/index.js";
 import type { CellsAbove, OnEvalMath } from "./evalMathBridge.js";
 import { attachMathHoverCard, renderCardAction, type MathHoverCard } from "./mathHoverCard.js";
 import { loadCoreMath, renderMathInto, type MathComputeHooks, type MathLoader } from "./mathView.js";
@@ -14,7 +15,7 @@ import { loadCoreMath, renderMathInto, type MathComputeHooks, type MathLoader } 
 export interface MathCompute { onEvalMath: OnEvalMath; cellsAbove?: CellsAbove }
 
 type MathRequest = Parameters<OnEvalMath>[0];
-type MathReply = Parameters<Parameters<OnEvalMath>[1]>[0];
+type MathReply = MathResult;
 
 /** What a math asks for: `=` at its end evaluates, `\approx` at its end evaluates numerically, an equation is solved. */
 interface MathAsk { op: "eval" | "numeric" | "solve"; tex: string }
@@ -23,11 +24,28 @@ interface MathAsk { op: "eval" | "numeric" | "solve"; tex: string }
 const ENGINE = "mathematica";
 const CHECK_DELAY_MS = 300;
 
-/** The ask of an inline math's TeX: its trailing `=` or `\approx` stripped, or the whole equation to solve; null when it asks nothing. */
+/** The part of `tex` after its last `=` outside braces: the last expression of a chain `a = b = c`, or `tex` itself. */
+function lastOfChain(tex: string): string {
+  let depth = 0;
+  let cut = 0;
+  for (let i = 0; i < tex.length; i += 1) {
+    const c = tex[i];
+    if (c === "\\") i += 1;
+    else if (c === "{") depth += 1;
+    else if (c === "}") depth -= 1;
+    else if (c === "=" && depth === 0) cut = i + 1;
+  }
+  return tex.slice(cut);
+}
+
+/**
+ * The ask of an inline math's TeX: its trailing `=` or `\approx` stripped (of a chain only the last expression, so `a = b =` is
+ * the value of b and never a solve of a = b), or the whole equation to solve; null when it asks nothing.
+ */
 function askOfMath(tex: string): MathAsk | null {
   const trailing = /\s*(=|\\approx)\s*$/.exec(tex);
   if (trailing) {
-    const expr = tex.slice(0, trailing.index).trim();
+    const expr = lastOfChain(tex.slice(0, trailing.index)).trim();
     return expr ? { op: trailing[1] === "=" ? "eval" : "numeric", tex: expr } : null;
   }
   return tex.includes("=") ? { op: "solve", tex: tex.trim() } : null;
@@ -64,8 +82,43 @@ function writableLatex(reply: MathReply): string | null {
 
 /** The reply's messages as one line, for the card. */
 function replyMessage(reply: MathReply): string {
-  const messages = (reply as { messages?: string[] }).messages ?? [];
-  return messages.length ? messages.join(" ") : "The math could not be computed.";
+  const messages = reply.messages ?? [];
+  const words = messages.length ? messages.join(" ") : "The math could not be computed.";
+  return reply.readAs ? `${words} (read as ${reply.readAs})` : words;
+}
+
+/** The words for each notation rewrite the reader applied, so the card says how the TeX was taken. */
+const REWRITE_WORDS: Record<string, string> = {
+  "euler-e": "e^x read as the exponential",
+  differential: "dx read as the integral's differential",
+  leibniz: "d/dx fractions read as derivatives",
+  "newton-dot": "dots read as time derivatives",
+  "derivative-operator": "d/dx read as the derivative operator",
+  "derivative-argument": "a primed function given its variable",
+  "implicit-product": "a letter before parentheses read as a product",
+  "indexed-name": "a letter with an index (w0, w_0) read as one name",
+};
+
+/** How the math of each result computed in this page was read, by the result's source; the file does not keep it. */
+const readings = new Map<string, Pick<MathResult, "readAs" | "rewrites">>();
+const READINGS_KEPT = 500;
+
+function rememberReading(source: string, reply: MathReply): void {
+  if (!reply.readAs && !reply.rewrites?.length) return;
+  readings.delete(source);
+  readings.set(source, { ...(reply.readAs ? { readAs: reply.readAs } : {}), rewrites: reply.rewrites ?? [] });
+  if (readings.size > READINGS_KEPT) readings.delete(readings.keys().next().value!);
+}
+
+/** The card lines saying how the math of the result with `source` was read, when this page computed it. */
+function readingLines(source: string): HTMLElement[] {
+  const reading = readings.get(source);
+  if (!reading) return [];
+  const lines: HTMLElement[] = [];
+  if (reading.readAs) lines.push(renderElement("span", { class: "qmd-math-card-text qmd-math-card-reading", text: `Read as ${reading.readAs}` }));
+  const words = (reading.rewrites ?? []).map((rewrite) => REWRITE_WORDS[rewrite] ?? rewrite);
+  if (words.length) lines.push(renderElement("span", { class: "qmd-math-card-text qmd-math-card-reading", text: `Rewrites: ${words.join("; ")}` }));
+  return lines;
 }
 
 /**
@@ -92,6 +145,7 @@ function insertMathResult(view: EditorView, compute: MathCompute, getPos: () => 
     if (at === undefined || !math || math.type.name !== "math_inline" || math.attrs.tex !== asked || resultAfterMath(view.state.doc, at)) return;
     const latex = writableLatex(reply);
     if (latex === null) { onFail?.(replyMessage(reply)); return; }
+    rememberReading(source, reply);
     const { schema } = view.state;
     const result = schema.nodes.math_result!.create({ tex: latex, engine: ENGINE, source });
     view.dispatch(view.state.tr.insert(at + math.nodeSize, [schema.text(" "), result]));
@@ -110,9 +164,9 @@ export function createMathComputeHooks(compute: MathCompute): MathComputeHooks {
     return askOfMath(math.attrs.tex as string);
   };
   return {
-    leave(view, getPos) {
+    leave(view, getPos, onFail) {
       const ask = askAt(view, getPos);
-      if (ask && ask.op !== "solve") insertMathResult(view, compute, getPos, ask);
+      if (ask && ask.op !== "solve") insertMathResult(view, compute, getPos, ask, onFail);
     },
     canSolve: (view, getPos) => askAt(view, getPos)?.op === "solve",
     solve(view, getPos, onFail) {
@@ -189,7 +243,7 @@ class MathResultView implements NodeView {
   /** The card: how the result was computed, and when it is out of date the words saying so with Recompute. */
   private cardContent(): HTMLElement[] {
     const engine = String(this.node.attrs.engine || ENGINE);
-    const content = [renderElement("span", { class: "qmd-math-card-text", text: `Computed with ${engine.charAt(0).toUpperCase()}${engine.slice(1)}` })];
+    const content = [renderElement("span", { class: "qmd-math-card-text", text: `Computed with ${engine.charAt(0).toUpperCase()}${engine.slice(1)}` }), ...readingLines(String(this.node.attrs.source ?? ""))];
     if (this.state === "computing") content.push(renderElement("span", { class: "qmd-math-card-text", role: "status", text: "Computing…" }));
     if (this.state === "out-of-date" || this.state === "failed") {
       const words = this.state === "failed" ? `Out of date — recomputing failed: ${this.failure}` : "Out of date — the math or the cells above changed";
@@ -249,6 +303,7 @@ class MathResultView implements NodeView {
       if (pos === undefined || this.node !== before || now?.node.attrs.tex !== mathTex) { this.setState("current"); this.scheduleCheck(0); return; }
       const latex = writableLatex(reply);
       if (latex === null) { this.setState("failed", replyMessage(reply)); return; }
+      rememberReading(source, reply);
       const next = this.view.state.schema.nodes.math_result!.create({ ...before.attrs, tex: latex, source });
       this.state = "current";
       this.view.dispatch(this.view.state.tr.replaceWith(pos, pos + before.nodeSize, next));

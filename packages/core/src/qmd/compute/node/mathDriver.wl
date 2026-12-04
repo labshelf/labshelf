@@ -74,6 +74,18 @@ mathOperatorPass[held_Hold] :=
 (* The derivative operator rewritten until no (d/dv)*X is left. *)
 mathOperators[held_Hold] := FixedPoint[mathOperatorPass, held, 20];
 
+(* The name a subscripted symbol stands for, held as mathKeep[name]: w_0 is w0 and \omega_0 is ω0, so a value a cell gave w0 applies; None when the
+   index is not one integer or one symbol, or the joined name is not a Global` name. *)
+mathIndexedKeep[Hold[s_Symbol], Hold[i_]] := Module[{index, name},
+  index = Which[IntegerQ[Unevaluated[i]] && i >= 0, ToString[i], MatchQ[Unevaluated[i], _Symbol], SymbolName[Unevaluated[i]], True, None];
+  If[index === None, Return[None, Module]];
+  name = SymbolName[Unevaluated[s]] <> index;
+  If[mathGlobalName[name], ToExpression["Global`" <> name, InputForm, mathKeep], None]];
+
+(* Every Subscript[s, i] of the held parse read as the one name it stands for. Nothing evaluates. *)
+mathIndexed[held_Hold] :=
+  Replace[held, Subscript[s_Symbol, i_] :> With[{k = mathIndexedKeep[Hold[s], Hold[i]]}, k /; k =!= None], {0, Infinity}] /. mathKeep[e_] :> e;
+
 (* The first symbol of the held parse the allowlist refuses, as Hold[symbol], or None. The outer Hold is the parse's own and is dropped once. *)
 mathRefused[held_Hold] := SelectFirst[
   DeleteCases[Cases[held, s_Symbol :> Hold[s], {0, Infinity}, Heads -> True], Hold[Hold], 1, 1],
@@ -166,7 +178,7 @@ mathAnswer[request_Association] := Module[{op = Lookup[request, "op", None], tex
   messages = mathMessages[messages];
   If[! MatchQ[held, Hold[_]] || MatchQ[held, Hold[$Failed]],
     Return[{mathReply["unread", "", If[messages === {}, {"The TeX could not be read"}, messages]], printed}, Module]];
-  held = mathOperators[held];
+  held = mathIndexed[mathOperators[held]];
   readAs = Replace[held, Hold[e_] :> oneLine[HoldForm[e]]];
   held = mathFormalise[held];
   refused = mathRefused[held];

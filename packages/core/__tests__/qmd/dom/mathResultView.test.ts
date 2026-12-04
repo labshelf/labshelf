@@ -328,3 +328,52 @@ describe("A6 trigger, out of date and no runner", () => {
     expect(recomputeButton()).toBeUndefined();
   });
 });
+
+describe("G24 inline results: the card's clicks, the reading, a chain and an unanswered math", () => {
+  it("G24 the Recompute button survives the focus a real mouse press gives it, so its click lands", async () => {
+    const s = setup(WITH_CELL);
+    const stored = await insertResult(s, "a^2 =", "4");
+    replaceBody(s, stored.replace("a = 2", "a = 3"));
+    await until(() => outOfDate(s));
+    await until(() => { const svg = typeset(s, "4"); if (svg) hoverAndFocus(s, svg); return recomputeButton() !== undefined; });
+    const button = recomputeButton()!;
+    // A mouse press moves focus into the button before the click: focusin bubbles to the result.
+    button.focus();
+    button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(button.isConnected).toBe(true);
+    const before = s.calls.length;
+    button.click();
+    await until(() => s.calls.length === before + 1);
+  });
+
+  it("G24 the result's card shows how the math was read and the rewrites applied", async () => {
+    const s = setup(PLAIN);
+    leave(typeMath(s, "2\\pi/w0 \\approx"));
+    await until(() => s.calls.length > 0);
+    await settle(600);
+    s.calls[0]!.reply({ state: "value", latex: "2.8372", readAs: "(2*Pi)/w0", rewrites: ["indexed-name"], messages: [] });
+    await bodyWhere(s, (b) => b.includes("labshelf-result"));
+    await until(() => typeset(s, "2.8372") !== undefined);
+    hoverAndFocus(s, typeset(s, "2.8372")!);
+    await until(() => /\(2\*Pi\)\/w0/.test(s.root.querySelector(".qmd-math-result .qmd-math-card")?.textContent ?? ""));
+    expect(s.root.querySelector(".qmd-math-result .qmd-math-card")!.textContent).toMatch(/w0.*one name/i);
+  });
+
+  it("G24 a chain asks for the value of its last expression only", async () => {
+    const s = setup(PLAIN);
+    leave(typeMath(s, "(x+1)^2 = x^2+1 ="));
+    await until(() => s.calls.length > 0);
+    expect(s.calls[0]!.request).toMatchObject({ op: "eval", tex: "x^2+1" });
+  });
+
+  it("G24 a math left with = whose reply is unread is marked and its card says why", async () => {
+    const s = setup(PLAIN);
+    leave(typeMath(s, "\\omega_0 ="));
+    await until(() => s.calls.length > 0);
+    s.calls[0]!.reply({ state: "unread", readAs: "Subscript[ω, 0]", rewrites: [], messages: ["Refused symbol Subscript"] });
+    await until(() => s.root.querySelector(".qmd-math-inline.qmd-math-unanswered") !== null);
+    hoverAndFocus(s, s.root.querySelector(".qmd-math-inline .qmd-math-rendered svg")!);
+    await until(() => /Refused symbol Subscript/.test(s.root.querySelector(".qmd-math-inline .qmd-math-card")?.textContent ?? ""));
+    expect(s.body).not.toContain("labshelf-result");
+  });
+});
