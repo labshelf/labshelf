@@ -109,13 +109,13 @@ function renderOutputText(content: string, loadMath: MathLoader): HTMLElement {
   return renderElement("div", { class: "qmd-math qmd-math-display" }, rendered);
 }
 
-/** Removes a whole code fence from text results while preserving the stored Markdown. */
+/** Removes a whole code fence from text results while preserving the stored Markdown; a preview's content ends with a line break after the fence. */
 function plainOutput(text: string): string {
-  const content = text.split("\n");
+  const content = text.replace(/(?:\r?\n)+$/, "").split("\n");
   const fence = /^(`{3,}|~{3,})[^\n]*$/.exec(content[0] ?? "")?.[1];
   const closing = content.at(-1)?.trim() ?? "";
-  return fence && closing[0] === fence[0] && closing.length >= fence.length && [...closing].every((char) => char === fence[0])
-    ? content.slice(1, -1).join("\n") : content.join("\n");
+  return fence && content.length > 1 && closing[0] === fence[0] && closing.length >= fence.length && [...closing].every((char) => char === fence[0])
+    ? content.slice(1, -1).join("\n") : text;
 }
 
 /** The TeX of an output that is one `$$ … $$` block, or null. */
