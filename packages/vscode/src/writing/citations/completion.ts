@@ -227,7 +227,7 @@ const SOURCES = [
 export function registerCitationProviders(
   context: vscode.ExtensionContext,
   workspace: CitationWorkspace,
-  activeSource: Pick<ActiveSource, "current">,
+  activeSource: Pick<ActiveSource, "current" | "onDidChange">,
 ): BibliographySync {
   const sync = new BibliographySync(workspace);
   const completion = new CitationCompletionProvider(workspace);

@@ -25,7 +25,7 @@ import { createDocumentSync } from "./documentSync.js";
 import { lineBreakOf, sourceAuthorities } from "./authorities.js";
 import type { DiskMerge } from "../../localSync/index.js";
 import { createAutosave } from "../../localSync/index.js";
-import { createConsultFiles, createVscodeConsultIo } from "../../consult/index.js";
+import { createConsultFiles, createVscodeConsultIo, showConsultWindowsOpen } from "../../consult/index.js";
 import { createSourcePresence, currentSourcePresence, type PeerSelection } from "./presenceBridge.js";
 
 export const SOURCE_EDITOR_VIEW_TYPE = "labshelf.sourceEditor";
@@ -36,7 +36,7 @@ export interface SourceEditorProviderDeps {
   projects: Pick<WritingProjects, "list" | "paths" | "data" | "fs">;
   logger: ILogger;
   /** Each open panel registers its view here, so Build, Show in Preview and reverse search find it. */
-  activeSource: Pick<ActiveSource, "register">;
+  activeSource: Pick<ActiveSource, "register" | "current">;
   /** The open library's papers, for the editor's citations. */
   library: { listPapers(): Promise<PaperRecord[]> };
   /** The papers' notes, for the "N notes" gutter. */
@@ -164,10 +164,11 @@ function createPage(panel: vscode.WebviewPanel) {
 type Page = ReturnType<typeof createPage>;
 
 /** The editor takes part in activeSource: its cursor line answers Show in Preview, and the editor title actions and the citation insert reach the page as one command each. */
-function createSourceView(document: vscode.TextDocument, page: Page, cursor: { line: number }): SourceView {
+function createSourceView(document: vscode.TextDocument, page: Page, cursor: { line: number }, consultWindows: { open: boolean }): SourceView {
   return {
     uri: document.uri,
     line: () => cursor.line,
+    consultWindowsOpen: () => consultWindows.open,
     reveal: (line) => page.reveal(line),
     updates: {
       insertText: (text) => page.post({ type: "command", command: { kind: "insertText", text } }),
@@ -178,6 +179,7 @@ function createSourceView(document: vscode.TextDocument, page: Page, cursor: { l
       linkOutput: () => page.post({ type: "command", command: { kind: "linkOutput" } }),
       insertFromNote: () => page.post({ type: "command", command: { kind: "insertFromNote" } }),
       consult: () => page.post({ type: "command", command: { kind: "consult" } }),
+      cycleConsultFocus: (backward) => page.post({ type: "command", command: { kind: "cycleConsultFocus", backward } }),
     },
   };
 }
@@ -230,6 +232,8 @@ interface PanelSession {
   sync: ReturnType<typeof createDocumentSync>;
   focus: vscode.EventEmitter<boolean>;
   cursor: { line: number };
+  /** Whether the page has a consult window open, as it last said. */
+  consultWindows: { open: boolean };
   peers: PeerMemory;
   presence: ReturnType<typeof createSourcePresence> | undefined;
   /** The file's comment threads, followed from the page's first ready until the panel closes. */
@@ -338,13 +342,17 @@ async function sendReady(session: PanelSession): Promise<void> {
   page.flushReveal();
 }
 
-function handlePageMessage(raw: unknown, session: PanelSession): void {
+/** `isCurrent` says whether the panel is the LabShelf editor in use, whose consult windows the F6 context key follows. */
+function handlePageMessage(raw: unknown, session: PanelSession, isCurrent: () => boolean): void {
   const message = parseSourceEditorOutbound(raw);
   if (!message) { return; }
   if (message.type === "ready") {
     void sendReady(session);
   } else if (message.type === "focus") {
     session.focus.fire(message.focused);
+  } else if (message.type === "consultWindows") {
+    session.consultWindows.open = message.open;
+    if (isCurrent()) { showConsultWindowsOpen(message.open); }
   } else if (message.type === "selection") {
     session.cursor.line = message.line;
     session.presence?.selection(message);
@@ -407,7 +415,7 @@ function listenToPanel(deps: SourceEditorProviderDeps, panel: vscode.WebviewPane
       if (isReaderEnvelope(raw)) { session.inline?.receive(raw.message); return; }
       // A page that starts or reloads learns whether the PDF is open, for its eye button.
       if ((raw as { type?: unknown } | null)?.type === "ready") { postPreviewOpen(); postProjectChat(); }
-      return handlePageMessage(raw, session);
+      return handlePageMessage(raw, session, () => deps.activeSource.current() === view);
     }),
   ];
 }
@@ -441,7 +449,7 @@ export function createSourceEditorProvider(deps: SourceEditorProviderDeps): vsco
       const peers: PeerMemory = {};
       const cursor = { line: 1 };
       const session: PanelSession = {
-        document, authority, projects: deps.projects, page, cursor, peers, commentWatch: {}, suggestionWatch: {},
+        document, authority, projects: deps.projects, page, cursor, consultWindows: { open: false }, peers, commentWatch: {}, suggestionWatch: {},
         deck: deck ? createDeckWorkspaceBridge(document, logger) : undefined, deckWatch: {},
         editorPrefs: deps.editorPrefs, typingWatch: {},
         bridges: createPanelBridges(deps, document, panel.webview), createBridges: () => createPanelBridges(deps, document, panel.webview),
@@ -451,7 +459,7 @@ export function createSourceEditorProvider(deps: SourceEditorProviderDeps): vsco
         consult: openConsult(deps, project, page.post, autosave),
         inline: article ? openInlinePane(deps, panel, document, article) : undefined,
       };
-      const subscriptions = [...listenToPanel(deps, panel, session, createSourceView(document, page, cursor)), sharingWebviews.attach(panel.webview)];
+      const subscriptions = [...listenToPanel(deps, panel, session, createSourceView(document, page, cursor, session.consultWindows)), sharingWebviews.attach(panel.webview)];
       // A saved or rewritten code file redraws the marks of the listings copied from it.
       subscriptions.push(codeChanges.subscribe(() => page.post({ type: "codeChanged" })));
       // A saved or rewritten note redraws the marks of the equations copied from it.

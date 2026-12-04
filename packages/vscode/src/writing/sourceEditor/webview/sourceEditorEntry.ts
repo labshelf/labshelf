@@ -152,6 +152,7 @@ function createCommandRunner(): { attach(editor: MountedEditor): void; run(comma
     else if (command.kind === "linkOutput") { void target.outputLinks?.insert(); }
     else if (command.kind === "insertFromNote") { void target.noteLinks?.insert(); }
     else if (command.kind === "consult") { if (consult) { consult.choose(); } else { citeFromLibrary(target); } }
+    else if (command.kind === "cycleConsultFocus") { consult?.windows.cycleFocus(command.backward); }
     else { target.wrap(command.style); }
   };
   return {
@@ -348,6 +349,13 @@ function start(): void {
   const page = createPageConsult();
   consult = page.consult;
   window.addEventListener("pagehide", () => { void page.consult.dispose(); });
+  // VS Code takes F6 before the page; the host binds it to the consult focus cycle only while a window is open.
+  const windows = page.consult.windows;
+  let windowsOpen = false;
+  windows.onChange(() => {
+    const open = windows.list().some((win) => !win.closed);
+    if (open !== windowsOpen) { windowsOpen = open; post({ type: "consultWindows", open }); }
+  });
   // The host sends init first after ready; document messages before it are already part of it.
   let deliver: ((message: DocumentMessage) => void) | undefined;
   let init: Init | undefined;
