@@ -63,6 +63,7 @@ describe("rewriteCitation", () => {
     expect(rewriteCitation("latex", latex, { kind: "page" })).toBe(`\\citep[p.~${PAGE_SLOT}]{k}`);
     expect(rewriteCitation("latex", latex, { kind: "highlight", annotationId: "h", page: 4, text: "50% gain", quote: true })).toBe("``50\\% gain''~\\citep[p.~4]{k}");
     expect(rewriteCitation("latex", latex, { kind: "note", noteId: "n", text: "my_idea", prose: "my_idea", withText: true })).toBe("my\\_idea~\\citep{k}");
+    expect(rewriteCitation("latex", latex, { kind: "note", noteId: "n", text: "lin", prose: "see Eq.~\\ref{eq:lin}", withText: true })).toBe("see Eq.~\\ref{eq:lin}~\\citep{k}");
     expect(rewriteCitation("typst", typst, { kind: "note", noteId: "n", text: "idea", prose: "idea", page: 2, withText: false })).toBe("@k[p. 2]");
     expect(rewriteCitation("typst", { ...typst, command: "#cite" }, { kind: "highlight", annotationId: "h", page: 4, text: "x", quote: false })).toBe("#cite(<k>, supplement: [p. 4])");
   });

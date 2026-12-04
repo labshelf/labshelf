@@ -28,4 +28,10 @@ describe("formatMarkdownLatex", () => {
   it("keeps inline math, turns emphasis into commands and escapes the rest", () => {
     expect(formatMarkdownLatex("A *b* **c** `d_e` $x_1$ 50% [l](u)")).toBe("A \\emph{b} \\textbf{c} \\texttt{d\\_e} $x_1$ 50\\% l");
   });
+
+  // QA 0.0.4 G17 C2: a note's LaTeX came out escaped (`Eq.\textasciitilde{}\textbackslash{}ref\{eq:lin\}`) and printed literally.
+  it("passes the note's LaTeX through: commands with their arguments, ~, control symbols and math", () => {
+    expect(formatMarkdownLatex("see Eq.~\\ref{eq:lin} and \\cite[p.~2]{k}, 5\\% of a_b & c")).toBe("see Eq.~\\ref{eq:lin} and \\cite[p.~2]{k}, 5\\% of a\\_b \\& c");
+    expect(formatMarkdownLatex("\\textbf{bold {x}} then \\(a_1\\), \\[b\\] and $$c_2$$")).toBe("\\textbf{bold {x}} then \\(a_1\\), \\[b\\] and $$c_2$$");
+  });
 });

@@ -46,6 +46,24 @@ describe("SelectionBubble highlight", () => {
       position: { x: 0.1, y: 0.2, width: 0.5, height: 0.03 },
     }));
   });
+
+  // QA 0.0.4 G18 F1 / H1: pdf.js ends a line with a <br>, which Range.toString() drops; the stored text kept "be-tween" and glued lines.
+  it("stores the selected lines as prose: a line-end hyphen joined, lines separated by a space", () => {
+    const { post } = setup();
+    document.querySelector(".textLayer")!.innerHTML =
+      '<span id="a">gap be-</span><br role="presentation"><span>tween page one.</span><br role="presentation"><span id="b">Echo fifth</span>';
+    const range = document.createRange();
+    range.setStart(document.getElementById("a")!.firstChild!, 0);
+    const end = document.getElementById("b")!.firstChild as Text;
+    range.setEnd(end, end.length);
+    const box = { left: 100, top: 200, right: 600, bottom: 230, width: 500, height: 30, x: 100, y: 200, toJSON: () => ({}) } as DOMRect;
+    range.getBoundingClientRect = () => box;
+    range.getClientRects = () => [box] as unknown as DOMRectList;
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    document.querySelector<HTMLButtonElement>('button[title="Highlight yellow"]')!.click();
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ command: "createAnnotation", content: "gap between page one. Echo fifth" }));
+  });
 });
 
 describe("SelectionBubble comment", () => {
