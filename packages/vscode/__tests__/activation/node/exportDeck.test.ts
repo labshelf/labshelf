@@ -10,6 +10,12 @@ import { TALK_PDF_CHOICES } from "@labshelf/core";
 import { exportDeckPdf } from "@labshelf/core/decks/node";
 import { registerDeckExport, runDeckExport, type DeckExportDeps } from "../../../src/activation/node/exportDeck";
 
+jest.mock("@labshelf/core/decks/node", () => ({
+  ...jest.requireActual("@labshelf/core/decks/node"),
+  // The stored choice and the machine's browsers are left out: the finder answers with the managed copy it is given.
+  findSystemChromium: jest.fn(async (managed: () => Promise<string | undefined>) => ({ path: await managed(), source: "managed" })),
+}));
+
 jest.mock("vscode", () => {
   const actual = jest.requireActual("vscode");
   // Mock gap: Uri.prototype.with.
@@ -321,7 +327,7 @@ describe("Export PDF", () => {
     expect(chromium.install).toHaveBeenCalled();
   });
 
-  it("8.3b passes a find resolving the managed Chromium when it is installed", async () => {
+  it("8.3b passes a find that offers the installed managed Chromium to the search under the stored choice", async () => {
     const fx = makeDeck();
     const chromium = chromiumFake({ installed: true, version: "1", executable: "/tools/chrome/1/chrome-headless-shell" });
     const { deps: d, exportPdf } = deps({ chromium: chromium as never });

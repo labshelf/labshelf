@@ -294,7 +294,8 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) { return `${bytes} B`; }
   const kb = Math.round(bytes / 1024);
   if (kb < 1024) { return `${kb} KB`; }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const mb = bytes / (1024 * 1024);
+  return mb < 1024 ? `${mb.toFixed(1)} MB` : `${(mb / 1024).toFixed(1)} GB`;
 }
 
 // ---- tab title ----

@@ -4,8 +4,9 @@ import type { ILogger } from "../ports/index.js";
 import { MAX_OCR_PNG_BYTES, MAX_PRINT_HTML_BYTES, PROTOCOL_VERSION, type TemplatePublishEvent, type TemplatePublishRequest, type ToPageMessage } from "./helperMessages.js";
 import type { CellLanguage, CellResult } from "../qmd/compute/index.js";
 import type { MathResult, VariablesResult } from "../qmd/compute/index.js";
+import type { HostToTools, ToolsToHost } from "../tools/toolsModel.js";
 import {
-  helperCanLinkOutputs, helperCanOcr, helperCanPrintPdf,
+  helperCanLinkOutputs, helperCanManageTools, helperCanOcr, helperCanPrintPdf, type IHelperTools,
   type HelperSourcePick, type HelperSourceRunRequest, type HelperSourceRunResult, type HelperMathRequest, type HelperCellRequest, type HelperCompileRequest, type HelperChange, type HelperOcrResult, type HelperPrintRequest, type HelperPrintResult, type HelperState, type ILatexHelper, type OnHelperProgress,
 } from "./helperPaths.js";
 import {
@@ -31,6 +32,8 @@ export class NativeHelperSession {
   private session: Session | undefined;
   private generation = 0;
   private connecting: Promise<HelperState> | undefined;
+  /** Who reads the tools.* messages the helper pushes in `toolsReply`. */
+  readonly toolsListeners = new Set<(message: HostToTools) => void>();
 
   constructor(private readonly deps: NativeHelperSessionDeps, private readonly edits: UpdateTracker) {}
 
@@ -71,6 +74,7 @@ export class NativeHelperSession {
     previous?.socket.disconnect();
     const outcome = await runHandshake(this.deps, {
       onUnmatchedError: (message) => this.resendStale(message), onClose: (reason) => this.drop(reason, mine),
+      onUnmatched: (message) => { if (message.type === "toolsReply") for (const listener of [...this.toolsListeners]) listener(message.message); },
     });
     if (mine !== this.generation) {
       outcome.native?.disconnect(); outcome.socket?.disconnect();
@@ -140,6 +144,17 @@ class NativeLatexHelper implements ILatexHelper {
   connect = () => this.session.connect();
   status = () => this.session.status;
   disconnect = () => this.session.disconnect();
+
+  async postTools(message: ToolsToHost): Promise<void> {
+    const socket = await this.session.readySocket();
+    if (!helperCanManageTools(this.session.status)) throw new Error("Update LabShelf Helper to manage tools from the browser.");
+    socket.post({ type: "toolsRequest", message });
+  }
+
+  onTools(listener: (message: HostToTools) => void): () => void {
+    this.session.toolsListeners.add(listener);
+    return () => { this.session.toolsListeners.delete(listener); };
+  }
 
   private async logged<T>(operation: string, context: Record<string, unknown>, run: () => Promise<T>): Promise<T> {
     try { return await run(); }
@@ -385,4 +400,4 @@ class NativeLatexHelper implements ILatexHelper {
   }
 }
 
-export function createNativeLatexHelper(deps: NativeHelperSessionDeps): ILatexHelper { return new NativeLatexHelper(deps); }
+export function createNativeLatexHelper(deps: NativeHelperSessionDeps): ILatexHelper & IHelperTools { return new NativeLatexHelper(deps); }

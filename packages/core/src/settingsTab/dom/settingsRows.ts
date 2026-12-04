@@ -2,11 +2,10 @@
 // and the previews of settings that do not work yet, which keep their values in the view's memory and never reach the port.
 import { renderElement, renderIcon, renderSettingRow } from "../../ui/dom/index.js";
 import {
-  findSettingsItem, SETTINGS_CATEGORIES, type SettingsActionItem, type SettingsFieldItem, type SettingsItem, type SettingsMockPanelItem, type SettingsPanelItem,
+  findSettingsItem, SETTINGS_CATEGORIES, type SettingsActionItem, type SettingsFieldItem, type SettingsItem, type SettingsPanelItem,
 } from "../catalog.js";
 import type { SettingsTabEntry, SettingsTabPort, SettingsTabState, SettingsTabValue } from "../settingsTab.js";
 import { renderControl } from "./settingsControls.js";
-import { renderMockCard } from "./settingsMockCards.js";
 import { describe, PREVIEW_DONE, renderPreviewBadge, renderStatusLine } from "./settingsText.js";
 
 /** Mounts a host's own card(s) into `container`; returns what unmounts them, when anything needs stopping. */
@@ -162,25 +161,18 @@ function renderPanelRow(item: SettingsPanelItem, mount: SettingsPanelMount): Row
   return { element, item, searchText: searchTextOf(item), show() {}, dispose: () => { mounted?.dispose(); } };
 }
 
-function renderMockPanelRow(item: SettingsMockPanelItem): RowView {
-  const element = renderElement("div", { class: "setting-panel", "data-setting": item.id }, renderMockCard(item));
-  return { element, item, searchText: searchTextOf(item), show() {}, dispose() {} };
-}
-
 export function renderRow(context: RowContext, item: SettingsItem): RowView | undefined {
   if (item.type === "field") return renderFieldRow(context, item);
   if (item.type === "action") return renderActionRow(context, item);
-  if (item.type === "mockPanel") return renderMockPanelRow(item);
   const mount = context.panels[item.id];
   return mount ? renderPanelRow(item, mount) : undefined;
 }
 
 /**
  * Whether a host provides an item: a setting it reports, an action it can run, or a panel it mounts and the view was given. Previews are
- * shown only while `upcoming` is on (Show upcoming settings), a preview card only beside the panel it names.
+ * shown only while `upcoming` is on (Show upcoming settings).
  */
 export function isProvided(item: SettingsItem, state: SettingsTabState, panels: Readonly<Record<string, SettingsPanelMount>>, upcoming: boolean): boolean {
-  if (item.type === "mockPanel") return upcoming && (item.requiresPanel === undefined || (state.panels.includes(item.requiresPanel) && panels[item.requiresPanel] !== undefined));
   if (item.mock) return upcoming;
   if (item.type === "field") return state.values[item.id] !== undefined;
   if (item.type === "action") return state.actions.includes(item.id);

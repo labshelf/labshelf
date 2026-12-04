@@ -1,8 +1,9 @@
-// Finds a Chromium to print a deck: the env override, a system browser on PATH or at its install path, then a managed one.
+// Finds a Chromium to print a deck: the env override, then under the user's choice a system browser on PATH or at its install path, or the managed one.
 import { promises as fs } from "node:fs";
 import * as os from "node:os";
 
-import { findExecutable } from "../../latex/node/index.js";
+import { findExecutable, readToolPreference, resolveSharedToolsDir } from "../../latex/node/index.js";
+import { pickToolSource, type ToolPreference } from "../../tools/toolsModel.js";
 
 export interface ChromiumCandidate { path: string; source: "env" | "system" | "managed" }
 
@@ -13,6 +14,8 @@ export interface FindChromiumOptions {
   exists(path: string): Promise<boolean>;
   which(name: string): Promise<string | undefined>;
   managed?: () => Promise<string | undefined>;
+  /** The user's choice of copy; Automatic when unset. */
+  preference?: ToolPreference;
 }
 
 const ENV_OVERRIDE = "LABSHELF_CHROMIUM";
@@ -76,17 +79,22 @@ async function findSystem(options: FindChromiumOptions): Promise<string | undefi
 export async function findChromium(options: FindChromiumOptions): Promise<ChromiumCandidate | undefined> {
   const override = options.env[ENV_OVERRIDE];
   if (override && await options.exists(override)) { return { path: override, source: "env" }; }
-  const system = await findSystem(options);
-  if (system) { return { path: system, source: "system" }; }
-  const managed = await options.managed?.();
-  return managed ? { path: managed, source: "managed" } : undefined;
+  const preference = options.preference ?? "automatic";
+  const system = preference === "labshelf" ? undefined : await findSystem(options);
+  const managed = preference === "system" || (preference === "automatic" && system) ? undefined : await options.managed?.();
+  const source = pickToolSource(preference, system !== undefined, managed !== undefined);
+  if (source === "system" && system) { return { path: system, source: "system" }; }
+  return source === "labshelf" && managed ? { path: managed, source: "managed" } : undefined;
 }
 
-export function findSystemChromium(managed?: () => Promise<string | undefined>): Promise<ChromiumCandidate | undefined> {
+/** A Chromium under the user's choice in the shared tools folder's preferences. */
+export async function findSystemChromium(managed?: () => Promise<string | undefined>): Promise<ChromiumCandidate | undefined> {
+  const homeDir = os.homedir();
   return findChromium({
     env: process.env,
     platform: process.platform,
-    homeDir: os.homedir(),
+    homeDir,
+    preference: await readToolPreference(resolveSharedToolsDir(process.env, process.platform, homeDir), "chromium"),
     exists: (path) => fs.access(path).then(() => true, () => false),
     which: (name) => findExecutable(name, process.env),
     ...(managed ? { managed } : {}),

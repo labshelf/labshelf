@@ -12,6 +12,7 @@ import { CELL_STATUSES, COMPILE_MODES, HELPER_BUILD_STATUSES, HELPER_HOSTS, MAX_
 import { FieldError } from "./fieldError.js";
 import { readEvalMath, readMathResult, readVariablesResult } from "./evalMath.js";
 import { SOURCE_REPLY_READERS, SOURCE_REQUEST_READERS } from "./sourceMessages.js";
+import { TOOLS_REPLY_READERS, TOOLS_REQUEST_READERS } from "./toolsMessages.js";
 import { type Body, boundedText, isNonNegativeInteger, isPositiveInteger, readArray, readBody, readBoolean, readCapabilitiesLeniently, readCellCode, readCellScope, readChoice, readControls, readNoteKey, readNumber, readOptionalField, readOutputParts, readPath, readPaths, readProjectId, readRunParams, readSha256, readString, readText, readWarningsLeniently } from "./helperFields.js";
 
 // Template publication fields crossing the helper socket.
@@ -125,6 +126,7 @@ const TO_HELPER_READERS: ToHelperReaders = {
   cancelOcr: (body, envelope) => ({ ...envelope, type: "cancelOcr", requestId: readText(body, "requestId") }),
   installPix2tex: (_body, envelope) => ({ ...envelope, type: "installPix2tex" }),
   ...SOURCE_REQUEST_READERS,
+  ...TOOLS_REQUEST_READERS,
 };
 
 /** The validated message, or undefined when `type` is not one a page sends. */
@@ -240,6 +242,7 @@ const TO_PAGE_READERS: ToPageReaders = {
   ocrResult: (body, envelope) => ({ ...envelope, type: "ocrResult", latex: readString(body, "latex") }),
   ocrFailed: (body, envelope) => ({ ...envelope, type: "ocrFailed", reason: readChoice(body, "reason", OCR_FAILURES), message: readString(body, "message") }),
   ...SOURCE_REPLY_READERS,
+  ...TOOLS_REPLY_READERS,
   error: (body, envelope) => ({ ...envelope, type: "error", code: readText(body, "code"), message: readString(body, "message") }),
 };
 

@@ -13,7 +13,7 @@ import { createSharedChromiumProvider, findSystemChromium, printDeckPdf } from "
 import { TypstCompilerHost } from "../../typst/node/index.js";
 import { createSharedTexProvider, downloadVerified, resolveSharedToolsDir, runCancellable } from "../../latex/node/index.js";
 import { createManagedPix2texProvider, createPix2texRunner, type Pix2texProvider, type Pix2texRunner } from "../../equations/node/index.js";
-import { bundledCellDrivers, createNodeCellRunner, createSharedPythonProvider, locateTool, type NodeCellRunnerOptions, type PythonProvider } from "../../qmd/compute/node/index.js";
+import { bundledCellDrivers, createNodeCellRunner, createSharedPythonProvider, locatePreferredTool, locateTool, type NodeCellRunnerOptions, type PythonProvider } from "../../qmd/compute/node/index.js";
 import type { HelperLogger } from "./helperPrivacy.js";
 import { createProjectHandlers, createTemplatePublishHandlers, createTexInstallHandlers } from "./projectHandlers.js";
 import { createBuildHandlers } from "./helperBuild.js";
@@ -22,6 +22,7 @@ import { createLibraryProjects } from "./helperProjects.js";
 import { createFrameWriter, type HelperServer } from "./helperConnection.js";
 import { createOcrHandlers } from "./ocrHandlers.js";
 import { createSourceHandlers } from "./sourceHandlers.js";
+import { createHelperToolsPort, createToolsHandlers } from "./toolsHandlers.js";
 
 const MODULE = "helper-python";
 
@@ -281,7 +282,7 @@ function createBuildAndPublish(options: HelperHostOptions, projects: LibraryProj
 function createCells(python: PythonProvider, projects: LibraryProjects, logger: HelperLogger, drivers: NodeCellRunnerOptions["drivers"] | undefined) {
   const runner = createNodeCellRunner({
     python, drivers: drivers ?? bundledCellDrivers(), logger,
-    locate: (language) => locateTool(language === "python" ? "python" : language === "mathematica" ? "wolframscript" : "Rscript"),
+    locate: (language) => locatePreferredTool(language === "python" ? "python" : language === "mathematica" ? "wolframscript" : "Rscript", { python }),
   });
   const cells = createCellHandlers({ runner, resolveCwd: (scope) => resolveCellCwd(scope, projects.rootOf), logger });
   return { runner, cells };
@@ -318,12 +319,13 @@ type HelperParts = {
   pix2tex: ReturnType<typeof createPix2tex>;
   tex: ReturnType<typeof createSharedTexProvider>;
   python: PythonProvider;
+  tools: ReturnType<typeof createToolsHandlers>;
 };
 
 /** The answerer that routes every helper request to the handlers of the parts built for this run. */
 function createDispatcher(
   { dataDir, logger, helperVersion, host }: Pick<HelperHostOptions, "dataDir" | "logger" | "helperVersion" | "host">,
-  { projects, builds, publishing, cells, pix2tex, tex, python }: HelperParts,
+  { projects, builds, publishing, cells, pix2tex, tex, python, tools }: HelperParts,
 ) {
   return createHelperAnswerer(
     {
@@ -340,6 +342,7 @@ function createDispatcher(
         logger,
       }),
       ...createSourceHandlers({ logger }),
+      toolsRequest: tools.toolsRequest,
     },
     logger,
   );
@@ -355,7 +358,9 @@ export async function runHelperHost(options: HelperHostOptions): Promise<void> {
   const { builds, publishing } = createBuildAndPublish(options, projects, tex);
   const { runner, cells } = createCells(python, projects, logger, options.cellDrivers);
   const pix2tex = createPix2tex(python, logger, options.pix2texFiles);
-  const dispatcher = createDispatcher({ dataDir, logger, helperVersion, host }, { projects, builds, publishing, cells, pix2tex, tex, python });
+  const toolsPort = createHelperToolsPort({ dataDir, logger, python, pix2tex: pix2tex.provider });
+  const tools = createToolsHandlers(toolsPort, logger);
+  const dispatcher = createDispatcher({ dataDir, logger, helperVersion, host }, { projects, builds, publishing, cells, pix2tex, tex, python, tools });
   let socket: HelperServer | undefined;
   const hello: HelloAnswer = async (message, reply) => {
     socket = await answerHello(message, reply, {
@@ -375,6 +380,8 @@ export async function runHelperHost(options: HelperHostOptions): Promise<void> {
     await dispatcher.drain();
     await runner.dispose();
     pix2tex.runner.dispose();
+    tools.dispose();
+    toolsPort.dispose();
     await rejection.settled();
     await projects.closeAll();
     await logger.log("INFO", "helper", "Input closed; helper exits");

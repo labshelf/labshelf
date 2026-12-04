@@ -3,7 +3,7 @@
 // storage, the commands behind its actions and the desktop's relay.
 import * as vscode from "vscode";
 import {
-  SETTINGS_ITEMS, createNonce, createSettingsFocus, describeCalibration, findSettingsItem, serveAccount, serveSettingsTab, type AccountToHost, type HostToAccount,
+  SETTINGS_ITEMS, createNonce, serveTools, type ToolsPort, type HostToTools, type ToolsToHost, createSettingsFocus, describeCalibration, findSettingsItem, serveAccount, serveSettingsTab, type AccountToHost, type HostToAccount,
   type HostToSettingsTab, type ILogger, type MessageEnd, type SettingsTabEntry, type SettingsTabPort, type SettingsTabState, type SettingsTabStatus,
   type SettingsTabToHost, type SettingsTabValue,
 } from "@labshelf/core";
@@ -37,10 +37,14 @@ const ACTION_COMMANDS: Readonly<Record<string, string>> = {
 /** The path settings whose program the desktop can look for. */
 const LOCATED = ["cells.pythonPath", "cells.rscriptPath", "cells.wolframscriptPath", "equations.pix2texPython"];
 
-/** What only the desktop can tell Settings: whether the program a path setting names, or would find, is there. */
+/** What only the desktop can tell Settings: whether the program a path setting names, or would find, is there, and the Tools and Caches cards' port. */
 export interface SettingsDesktop {
   status(id: string): Promise<SettingsTabStatus | undefined>;
+  tools?: ToolsPort;
 }
+
+/** The panels the Tools port fills. */
+const TOOLS_PANELS = ["tools.managed", "advanced.caches"];
 
 let desktop: SettingsDesktop | undefined;
 
@@ -167,7 +171,8 @@ function createSettingsSource(context: vscode.ExtensionContext, controller: Libr
     const notes = { [RESET_CALIBRATION]: describeCalibration(cache.calibratedAt) };
     const actions = [...Object.keys(ACTION_COMMANDS).filter((id) => cache.commands.has(ACTION_COMMANDS[id] ?? "")), RESET_CALIBRATION];
     const current = focus.current();
-    return { values: readValues(context, controller, declared, cache), actions, panels: ["account"], notes, ...(current ? { focus: current } : {}) };
+    const panels = ["account", ...(desktop?.tools ? TOOLS_PANELS : [])];
+    return { values: readValues(context, controller, declared, cache), actions, panels, notes, ...(current ? { focus: current } : {}) };
   };
   const notify = (): void => { const state = read(); for (const listener of [...listeners]) listener(state); };
   const refresh = createRefresh(context, cache, notify);
@@ -214,8 +219,8 @@ async function settingsHtml(webview: vscode.Webview, extensionUri: vscode.Uri): 
   });
 }
 
-type ToHost = SettingsTabToHost | AccountToHost;
-type FromHost = HostToSettingsTab | HostToAccount;
+type ToHost = SettingsTabToHost | AccountToHost | ToolsToHost;
+type FromHost = HostToSettingsTab | HostToAccount | HostToTools;
 
 interface OpenPanel { panel: vscode.WebviewPanel; focus(category: unknown): void }
 
@@ -235,7 +240,7 @@ function servePanel(panel: vscode.WebviewPanel, context: vscode.ExtensionContext
       return () => { handlers.delete(listener); };
     },
   });
-  const stops = [serveSettingsTab(channel(), settings), serveAccount(channel(), account)];
+  const stops = [serveSettingsTab(channel(), settings), serveAccount(channel(), account), ...(desktop?.tools ? [serveTools(channel(), desktop.tools)] : [])];
   const subscriptions = [
     panel.webview.onDidReceiveMessage((raw: ToHost) => handlers.forEach((handler) => handler(raw))),
     // A connect or disconnect run from the command palette shows once the tab is visible again.

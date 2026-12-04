@@ -7,7 +7,7 @@ describe("removeQuarantine", () => {
   it("removes the quarantine attribute recursively from the folder", async () => {
     const exec = jest.fn(async () => ({}));
     await removeQuarantine("/tex/tinytex", asLogger(logger()), exec);
-    expect(exec).toHaveBeenCalledWith("/usr/bin/xattr", ["-dr", "com.apple.quarantine", "/tex/tinytex"]);
+    expect(exec).toHaveBeenCalledWith("/usr/bin/xattr", ["-drs", "com.apple.quarantine", "/tex/tinytex"]);
   });
 
   it("stays silent when nothing was quarantined", async () => {
