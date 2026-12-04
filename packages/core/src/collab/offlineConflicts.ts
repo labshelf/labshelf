@@ -25,10 +25,13 @@ type ConflictSession = Pick<ShareSession, "docs" | "onDoc" | "remoteOrigin" | "p
 
 interface IdRange { client: number; from: number; to: number }
 
+type DeleteSet = Y.Transaction["deleteSet"];
+type SharedType = NonNullable<ReturnType<Y.Doc["share"]["get"]>>;
+
 /** The edits this member made while no peer was connected, until a peer's catch-up shows the peers have them. */
 interface UnsharedEdits {
   inserted: IdRange[];
-  deleted: Y.DeleteSet;
+  deleted: DeleteSet;
 }
 
 const TEXT_KEY = "content";
@@ -41,7 +44,7 @@ const insertedBy = (transaction: Y.Transaction, keep: (client: number) => boolea
 
 function addInserted(ranges: IdRange[], added: readonly IdRange[]): void {
   for (const range of added) {
-    const last = ranges.findLast((each) => each.client === range.client);
+    const last = ranges.filter((each) => each.client === range.client).at(-1);
     if (last && last.to === range.from) { last.to = range.to; } else { ranges.push({ ...range }); }
   }
 }
@@ -50,7 +53,7 @@ const inRanges = (ranges: readonly IdRange[], client: number, clock: number): bo
   ranges.some((range) => range.client === client && clock >= range.from && clock < range.to);
 
 /** The 1-based lines of the merged text that hold both an unshared local edit and an edit of this remote transaction. */
-function findOfflineConflictLines(text: Y.AbstractType<unknown>, unshared: UnsharedEdits, remote: Y.Transaction): LineRange[] {
+function findOfflineConflictLines(text: SharedType, unshared: UnsharedEdits, remote: Y.Transaction): LineRange[] {
   const remoteInserted = insertedBy(remote, (client) => client !== text.doc?.clientID);
   const local = new Set<number>();
   const theirs = new Set<number>();

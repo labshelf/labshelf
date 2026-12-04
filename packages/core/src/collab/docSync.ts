@@ -22,6 +22,7 @@ class DocSync {
   /** Marks updates that came from peers, so the relay sync does not store them again. */
   readonly origin = Symbol("remote");
   private readonly holdListeners = new Set<(docKey: string, doc: Y.Doc) => void>();
+  readonly catchUpListeners = new Set<(docKey: string) => void>();
   private readonly step1Sent = new Map<PeerId, Set<string>>();
   private readonly detach: (() => void)[] = [];
   private readonly step1: Channel;
@@ -82,7 +83,9 @@ class DocSync {
 
   private apply(docKey: string, update: Uint8Array): void {
     const doc = this.docs.get(docKey);
-    if (doc) { Y.applyUpdate(doc, update, this.origin); }
+    if (!doc) { return; }
+    Y.applyUpdate(doc, update, this.origin);
+    this.catchUpListeners.forEach((listener) => listener(docKey));
   }
 }
 
@@ -112,6 +115,8 @@ export interface ShareSession {
   docs(): ReadonlyMap<string, Y.Doc>;
   /** Called with each doc the session opens after the listener is added. */
   onDoc(listener: (docKey: string, doc: Y.Doc) => void): () => void;
+  /** Called after a peer's catch-up of a doc (its answer to this device's state vector) is applied; the peer then has this device's edits too. */
+  onPeerCatchUp(listener: (docKey: string) => void): () => void;
   /** The transaction origin of updates that came from peers; a layer applying peer updates uses it so they are not sent back. */
   readonly remoteOrigin: unknown;
   readonly status: SessionPhase;
@@ -150,6 +155,7 @@ export function createShareSession(options: ShareSessionOptions): ShareSession {
     openDoc: (path) => sync.open(path),
     docs: () => sync.docs,
     onDoc: (listener) => sync.onHold(listener),
+    onPeerCatchUp: (listener) => { sync.catchUpListeners.add(listener); return () => { sync.catchUpListeners.delete(listener); }; },
     remoteOrigin: sync.origin,
     get status() { return mesh.status; },
     onStatus: (listener) => mesh.onStatus(listener),

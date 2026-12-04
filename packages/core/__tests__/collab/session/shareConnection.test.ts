@@ -136,6 +136,34 @@ describe("a share connection", () => {
     expect(ada.read(`${FOLDER}/main.typ`)).toBe("321= Hello\n");
     await net.drive(offline.close());
   }, 60_000);
+
+  it("reports the line two members both edited while the relay was down, on both sides", async () => {
+    const net = new Network();
+    const ada = newDevice();
+    await writeProject(ada);
+    const owner = await net.connect(ada, { mode: "share", folder: FOLDER });
+    await net.drive(owner.mirror!.idle());
+    await runFor(net.clock, 5000);
+    const joining = net.connect(newDevice(), { mode: "join", signal: new AbortController().signal });
+    await runFor(net.clock, 10_000);
+    const member = await joining;
+    await runFor(net.clock, 3000);
+    const textOf = (connection: ShareConnection) => readFileText(connection.session.openDoc("main.typ"));
+    expect(textOf(member).toString()).toBe("= Hello\n");
+
+    net.hosts.set(ONE, "limit");
+    await runFor(net.clock, 3000);
+    textOf(owner).insert(7, " % offline-A");
+    textOf(member).insert(7, " % offline-B");
+    net.hosts.set(ONE, "up");
+    expect(await runUntil(net.clock, () => textOf(owner).toString() === textOf(member).toString(), 300_000)).toBe(true);
+    await runFor(net.clock, 3000);
+
+    expect(owner.state().offlineConflicts).toEqual([{ path: "main.typ", lines: [{ from: 1, to: 1 }] }]);
+    expect(member.state().offlineConflicts).toEqual([{ path: "main.typ", lines: [{ from: 1, to: 1 }] }]);
+    await net.drive(member.close());
+    await net.drive(owner.close());
+  }, 60_000);
 });
 
 const BOTH = [ONE, TWO];

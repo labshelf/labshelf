@@ -28,7 +28,7 @@ export type {
 export { isShareMessage, parseShareCall, parseShareReply, createShareClient, serveShare, type ShareClient } from "./libraryShareMessages.js";
 export type { ShareArgs, ShareCall, ShareDialogRequest, ShareOp, ShareReply } from "./libraryShareMessages.js";
 export {
-  createFolderShareLinkOps, createProjectShareOps, createShareHost, deriveConnectionProblem, deriveProjectName, createStoreFailureNotices,
+  createFolderShareLinkOps, createProjectShareOps, createShareHost, deriveConnectionProblem, deriveProjectName, createStoreFailureNotices, createOfflineConflictNotices,
   type FolderShareLinkDeps, type FolderShareLinkOps, type ProjectShareDeps, type ProjectShareOps, type ShareHostDeps, type NoticePlace,
 } from "./projectShare.js";
 export {

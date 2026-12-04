@@ -60,6 +60,7 @@ export {
   ACTIVITY_ORIGIN, LAST_EDIT_THROTTLE_MS, readLastEdit, readShareFacts, readShareIndexDocActivity, readShareOwner, trackLocalEdits, writeLastEdit, writeShareOwner,
   type LastEdit, type LocalEditTracker, type LocalEditTrackerOptions, type ShareFacts,
 } from "./shareActivity.js";
+export { trackOfflineConflicts, type OfflineConflict, type OfflineConflictTracker } from "./offlineConflicts.js";
 export {
   SHARED_TOOL_FILES, PROJECT_CHAT_PATH, deriveSharedPaths, isSafeSharePath, deriveSharedFileKind, readFileText, setFileText,
   applySharedSettings, SHARED_SETTING_KEYS, parseSharedSettings, readSettingsMap, writeSettingsChanges, writeSettingsMap,
