@@ -59,12 +59,17 @@ function announce(file: vscode.Uri, reveal: boolean): void {
   });
 }
 
+/** The deck as one offline file: theme and assets inlined, base layout and @page print CSS added, notes hidden. */
+async function singleFileDeck(folder: string, html: string, deps: DeckExportDeps): Promise<string> {
+  const assets = readerOf(folder);
+  return deps.exportHtml(html, { theme: await assets.theme, readAsset: assets.readAsset });
+}
+
 async function exportHtmlFile(deckUri: vscode.Uri, folder: string, html: string, deps: DeckExportDeps): Promise<vscode.Uri | undefined> {
   const out = vscode.Uri.file(path.join(folder, `${path.basename(folder)}.html`));
   const name = path.basename(out.fsPath);
   if (await exists(out) && await vscode.window.showWarningMessage(`Replace ${name}?`, { modal: true }, REPLACE) !== REPLACE) { return undefined; }
-  const assets = readerOf(folder);
-  const single = await deps.exportHtml(html, { theme: await assets.theme, readAsset: assets.readAsset });
+  const single = await singleFileDeck(folder, html, deps);
   await vscode.workspace.fs.writeFile(out, new TextEncoder().encode(single));
   await deps.logger.log("INFO", MODULE, "deck exported as HTML", { deck: deckUri.fsPath, out: out.fsPath });
   announce(out, true);
@@ -128,9 +133,11 @@ async function exportPdfFile(deckUri: vscode.Uri, folder: string, html: string, 
   const talk = layout && model ? { layout, notes: { notes: model.slides.map((slide) => slide.notes?.text ?? "") } } : undefined;
   const out = path.join(folder, `${path.basename(folder)}${talkPdfSuffix(layout)}.pdf`);
   const find = await managedFinder(deps.chromium);
+  // Chromium prints the single-file export, never the raw deck.html: alone in a temp folder the source has no theme, assets, @page or hidden notes.
+  const single = await singleFileDeck(folder, html, deps);
   const result = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "Exporting PDF" },
-    () => deps.exportPdf(html, { out, logger: deps.logger, ...(find ? { find } : {}), ...(marks ? { marks } : {}), ...(talk ? { talk } : {}) }),
+    () => deps.exportPdf(single, { out, logger: deps.logger, ...(find ? { find } : {}), ...(marks ? { marks } : {}), ...(talk ? { talk } : {}) }),
   );
   if (result.kind === "fallback") {
     await deps.logger.log("INFO", MODULE, "deck PDF fell back to printing", { deck: deckUri.fsPath, message: result.message });

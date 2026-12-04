@@ -235,6 +235,16 @@ describe("Export PDF", () => {
     );
   });
 
+  it("G31 prints the single-file export with the deck folder's theme and assets, not the raw deck source", async () => {
+    const fx = makeDeck();
+    const { deps: d, exportPdf, exportHtml } = deps();
+    await runDeckExport(fx.deckUri, "pdf", d);
+    expect(exportHtml).toHaveBeenCalledTimes(1);
+    expect(exportHtml.mock.calls[0]![0]).toBe(DECK);
+    expect(exportHtml.mock.calls[0]![1].theme).toBe(THEME);
+    expect(exportPdf.mock.calls[0]![0]).toBe("<!doctype html><p>EXPORTED SINGLE FILE</p>");
+  });
+
   it("8.3b returns the PDF uri and reports 'Exported <name>.pdf' with Open on a pdf result", async () => {
     const fx = makeDeck();
     const { deps: d } = deps();

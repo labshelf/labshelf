@@ -22,7 +22,7 @@ export interface PrintPdfOptions {
   logger?: ILogger;
 }
 
-/** Runs Chromium headless on a temp copy of `html`; the page size comes from its @page rule. */
+/** Runs Chromium headless on a temp copy of `html` (the single-file export, which carries its @page rule, styles and assets); keeps a written PDF whatever the exit code. */
 export async function printDeckPdf(html: string, options: PrintPdfOptions): Promise<Uint8Array> {
   const run = options.run ?? runCancellable;
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "labshelf-deck-"));
@@ -44,14 +44,23 @@ export async function printDeckPdf(html: string, options: PrintPdfOptions): Prom
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       ...(options.logger ? { logger: options.logger } : {}),
     });
-    const bytes = outcome.code === 0 ? await readOptional(pdfPath) : undefined;
-    if (!bytes || bytes.length === 0) {
-      throw new Error(`Chromium could not print the deck: ${outcome.output.slice(-OUTPUT_TAIL_CHARS).trim()}`);
+    // Chrome can write the whole PDF and still exit non-zero (e.g. "Teardown watchdog expired" under a non-standard HOME): the file decides.
+    const bytes = await readOptional(pdfPath);
+    if (!bytes || !isPdf(bytes)) {
+      throw new Error(`Chromium could not print the deck (exit code ${String(outcome.code)}): ${outcome.output.slice(-OUTPUT_TAIL_CHARS).trim()}`);
+    }
+    if (outcome.code !== 0) {
+      await options.logger?.log("WARN", MODULE_PRINT, "Chromium wrote the PDF but exited non-zero", { code: outcome.code, output: outcome.output.slice(-OUTPUT_TAIL_CHARS).trim() }).catch(() => undefined);
     }
     return bytes;
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+}
+
+/** A non-empty file that starts with the %PDF- signature. */
+function isPdf(bytes: Uint8Array): boolean {
+  return bytes.length > 5 && String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-";
 }
 
 async function readOptional(file: string): Promise<Uint8Array | undefined> {
@@ -78,7 +87,22 @@ export interface ExportDeckPdfOptions {
 
 const INSTALL_HINT = "Install Chrome or Chromium to save the PDF automatically.";
 const NOT_FOUND_MESSAGE = `No Chromium was found, so the deck opened for printing. ${INSTALL_HINT}`;
-const PRINT_FAILED_MESSAGE = `Chromium could not print the deck, so the deck opened for printing. ${INSTALL_HINT}`;
+const PRINT_FAILED_MESSAGE = "Chromium could not print the deck, so the deck opened for printing.";
+const MARKS_LOST = "The printed copy has no bleed or crop marks.";
+const LAYOUT_LOST = "The printed copy has one slide per page, not the handout or notes pages.";
+
+/** What went wrong in one short sentence: the exit code and the last line Chromium printed, or the error itself. */
+function failureDetail(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  const printed = /^Chromium could not print the deck \(exit code ([^)]*)\):\s*([\s\S]*)$/.exec(text);
+  const lastLine = (value: string): string => {
+    const line = value.split("\n").map((part) => part.trim()).filter(Boolean).pop() ?? "";
+    return line.length > 200 ? `${line.slice(0, 199)}…` : line;
+  };
+  if (!printed) return lastLine(text);
+  const line = lastLine(printed[2] ?? "");
+  return `Chromium exited with code ${printed[1]}${line ? `: ${line}` : ""}`;
+}
 
 function fallbackHtmlPath(out: string): string {
   return /\.pdf$/i.test(out) ? out.replace(/\.pdf$/i, ".html") : `${out}.html`;
@@ -100,7 +124,8 @@ export async function exportDeckPdf(html: string, options: ExportDeckPdfOptions)
       });
     } catch (error) {
       if (options.signal?.aborted) { throw error; }
-      message = PRINT_FAILED_MESSAGE;
+      const detail = failureDetail(error);
+      message = detail ? `${PRINT_FAILED_MESSAGE} ${detail.replace(/[.\s]*$/, ".")}` : PRINT_FAILED_MESSAGE;
       await logger.log("WARN", MODULE_PRINT, "Chromium could not print the deck", { error: error instanceof Error ? error.message : String(error) }).catch(() => undefined);
     }
     if (bytes) {
@@ -111,5 +136,6 @@ export async function exportDeckPdf(html: string, options: ExportDeckPdfOptions)
   }
   const htmlPath = fallbackHtmlPath(out);
   await fs.writeFile(htmlPath, html, "utf8");
-  return { kind: "fallback", htmlPath, message };
+  const lost = [options.marks ? MARKS_LOST : "", options.talk ? LAYOUT_LOST : ""].filter(Boolean);
+  return { kind: "fallback", htmlPath, message: [message, ...lost].join(" ") };
 }
