@@ -14,9 +14,24 @@ export interface MathHoverCard {
 
 const HIDE_DELAY_MS = 150;
 
-/** Listens on the anchor for what shows, schedules the hiding of and closes the card; returns the function that removes the listeners. */
-function bindCardEvents(anchor: HTMLElement, card: HTMLElement, on: { show(): void; hide(): void; onLeave(): void }): () => void {
+/**
+ * Listens on the anchor for what shows, schedules the hiding of and closes the card; returns the function that removes the listeners.
+ * `onLeave` is told whether the focus in the anchor came from the keyboard: focus a mouse press gave (the anchor or a card button) must not keep the card.
+ */
+function bindCardEvents(anchor: HTMLElement, card: HTMLElement, on: { show(): void; hide(): void; onLeave(keyboardFocus: boolean): void }): () => void {
   const { show, hide, onLeave } = on;
+  // A press moves focus synchronously after mousedown, so the flag only needs to last until the next task.
+  let pressing = false;
+  let keyboardFocus = false;
+  const onPress = (): void => {
+    pressing = true;
+    setTimeout(() => { pressing = false; }, 0);
+  };
+  const onFocusIn = (): void => {
+    keyboardFocus = !pressing;
+    show();
+  };
+  const onMouseLeave = (): void => onLeave(keyboardFocus);
   const onFocusOut = (event: FocusEvent): void => {
     if (!(event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget))) hide();
   };
@@ -27,22 +42,24 @@ function bindCardEvents(anchor: HTMLElement, card: HTMLElement, on: { show(): vo
     hide();
   };
   anchor.addEventListener("mouseenter", show);
-  anchor.addEventListener("focusin", show);
-  anchor.addEventListener("mouseleave", onLeave);
+  anchor.addEventListener("mousedown", onPress, true);
+  anchor.addEventListener("focusin", onFocusIn);
+  anchor.addEventListener("mouseleave", onMouseLeave);
   anchor.addEventListener("focusout", onFocusOut);
   anchor.addEventListener("keydown", onKey);
   return () => {
     anchor.removeEventListener("mouseenter", show);
-    anchor.removeEventListener("focusin", show);
-    anchor.removeEventListener("mouseleave", onLeave);
+    anchor.removeEventListener("mousedown", onPress, true);
+    anchor.removeEventListener("focusin", onFocusIn);
+    anchor.removeEventListener("mouseleave", onMouseLeave);
     anchor.removeEventListener("focusout", onFocusOut);
     anchor.removeEventListener("keydown", onKey);
   };
 }
 
 /**
- * Attaches a card to `anchor` (a node view's dom) shown while the pointer is over it or focus is in it, and closed by leaving it,
- * moving focus out or Escape. The card sits inside the anchor, so Tab reaches its buttons right after the anchor; `build` returns
+ * Attaches a card to `anchor` (a node view's dom) shown while the pointer is over it or keyboard focus is in it, and closed by leaving it,
+ * moving focus out or Escape. Focus a mouse press gave does not keep the card once the pointer leaves. The card sits inside the anchor, so Tab reaches its buttons right after the anchor; `build` returns
  * the card's content when shown, or null when there is nothing to offer.
  */
 export function attachMathHoverCard(anchor: HTMLElement, label: string, build: () => Array<HTMLElement | string> | null): MathHoverCard {
@@ -66,8 +83,8 @@ export function attachMathHoverCard(anchor: HTMLElement, label: string, build: (
     card.hidden = false;
     if (card.parentNode !== anchor) anchor.append(card);
   };
-  const onLeave = (): void => {
-    if (anchor.contains(anchor.ownerDocument.activeElement)) return;
+  const onLeave = (keyboardFocus: boolean): void => {
+    if (keyboardFocus && anchor.contains(anchor.ownerDocument.activeElement)) return;
     cancelHide();
     timer = setTimeout(hide, HIDE_DELAY_MS);
   };

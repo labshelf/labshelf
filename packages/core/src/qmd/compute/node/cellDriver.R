@@ -263,9 +263,14 @@ build_ggplot_spec <- function(value) {
   unclass(json_object(spec))
 }
 
-# The error message, with the install.packages command appended when the error is a missing package.
+# The error as R's console prints it: "Error in <call> : <message>", or "Error: <message>" when the error was raised by the
+# cell's top level (its call is then the driver's own eval or parse, which the user never wrote).
+# The install.packages command is appended when the error is a missing package.
 error_message <- function(e) {
   message <- conditionMessage(e)
+  call <- conditionCall(e)
+  call_text <- if (is.null(call)) "" else paste(deparse(call, nlines = 1L), collapse = "")
+  internal <- !nzchar(call_text) || startsWith(call_text, "eval(expr, envir = .GlobalEnv") || startsWith(call_text, "parse(text = code")
   pkg <- NULL
   if (inherits(e, "packageNotFoundError") && is.character(e$package) && length(e$package) == 1L) {
     pkg <- e$package
@@ -273,7 +278,8 @@ error_message <- function(e) {
     found <- regmatches(message, regexec("there is no package called [‘'\"]([^’'\"]+)[’'\"]", message))[[1]]
     if (length(found) == 2L) pkg <- found[2L]
   }
-  if (is.null(pkg)) message else paste0(message, "\nInstall it with: install.packages(\"", pkg, "\")")
+  text <- if (internal) paste0("Error: ", message) else paste0("Error in ", call_text, " : ", message)
+  if (is.null(pkg)) text else paste0(text, "\nInstall it with: install.packages(\"", pkg, "\")")
 }
 
 # The figure size in inches from the cell's `#| fig-width:` and `#| fig-height:` lines (Quarto's options), else 6.4 by 4.8.
@@ -314,8 +320,9 @@ run_cell <- function(code, preview = FALSE) {
   grDevices::png(paste0(prefix, "%03d.png"), width = size[["width"]], height = size[["height"]], units = "in", res = res, bg = "transparent")
   grDevices::dev.control("enable")
   device <- grDevices::dev.cur()
+  # invisible: capture.output prints a visible value, and handle answers NULL after an error.
   printed <- capture.output({
-    handle({
+    invisible(handle({
       exprs <- parse(text = code, keep.source = FALSE)
       last <- NULL
       for (expr in exprs) last <- withVisible(eval(expr, envir = .GlobalEnv))
@@ -324,7 +331,7 @@ run_cell <- function(code, preview = FALSE) {
         # A preview with a spec answers the spec only: the ggplot is not printed to the device.
         if (!(preview && !is.null(plot))) value_text <- capture.output(print(last$value))
       }
-    })
+    }))
   })
   open <- device %in% grDevices::dev.list()
   if (open) grDevices::dev.off(device)

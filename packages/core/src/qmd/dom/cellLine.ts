@@ -117,21 +117,29 @@ function cellOutputDoms(view: EditorView, node: ProseNode, pos: number | undefin
   return doms;
 }
 
+/** The output nodes right after the cell `node` at `pos`, empty ones included (a cell that ran and printed nothing keeps its block and `ran=` time). */
+export function cellOutputNodes(view: EditorView, node: ProseNode, pos: number | undefined): ProseNode[] {
+  const outputs: ProseNode[] = [];
+  if (pos === undefined) return outputs;
+  const doc = view.state.doc;
+  for (let at = pos + node.nodeSize, next = doc.resolve(at).nodeAfter; next?.type.name === "output"; at += next.nodeSize, next = doc.resolve(at).nodeAfter) outputs.push(next);
+  return outputs;
+}
+
 /** Whether the cell `node` at `pos` has a non-empty output right after it, or else one anywhere in the note that names its label. */
 export function cellHasOutput(view: EditorView, node: ProseNode, pos: number | undefined): boolean {
   const label = readCellLabel(node.attrs.options as string);
-  let hasOutput = false;
-  let at = pos === undefined ? -1 : pos + node.nodeSize;
-  for (let next = at < 0 ? null : view.state.doc.resolve(at).nodeAfter; next?.type.name === "output"; next = view.state.doc.resolve(at).nodeAfter) {
-    if (outputContent(next.attrs.raw as string).trim()) hasOutput = true;
-    at += next.nodeSize;
-  }
+  let hasOutput = cellOutputNodes(view, node, pos).some((output) => outputContent(output.attrs.raw as string).trim() !== "");
   if (!hasOutput && label) view.state.doc.descendants((child) => { if (child.type.name === "output" && child.attrs.cell === label && outputContent(child.attrs.raw as string).trim()) { hasOutput = true; } });
   return hasOutput;
 }
 
 /** What the summary line needs of its cell: the cell's DOM and node, its position in the note, how to expand it and how to cancel its run. */
-export interface SummaryHost { readonly dom: HTMLElement; readonly view: EditorView; node(): ProseNode; pos(): number | undefined; expand(): void; cancel(): void }
+export interface SummaryHost {
+  readonly dom: HTMLElement; readonly view: EditorView; node(): ProseNode; pos(): number | undefined; expand(): void; cancel(): void;
+  /** Whether the cell's code is folded away: a folded cell with a result has no summary, but shows the running line while it runs. */
+  folded?(): boolean;
+}
 
 /** The run the cell's classes show (the run status and the note's runs set them): `is-running`, else `is-queued` or a requested run not yet started. */
 function runOf(dom: HTMLElement, since: number | null): SummaryRun | null {
@@ -141,7 +149,8 @@ function runOf(dom: HTMLElement, since: number | null): SummaryRun | null {
 
 /**
  * The summary line of a cell: shown first in the cell while `watch` was last given a summary, and redrawn when an output's out-of-date class changes.
- * While the cell runs or waits its turn (its classes say so) the line shows that instead, with the time running and Stop.
+ * While the cell runs or waits its turn (its classes say so) the line shows that instead, with the time running and Stop; a folded cell
+ * with a result, which has no summary, shows that line too, so a rerun is visible on the cell and not only in the status bar.
  * The outputs are watched once they are drawn (after the cell's view in the same update).
  */
 export function createSummaryLine(host: SummaryHost): { watch(collapsed: CellSummary | null): void; destroy(): void } {
@@ -158,10 +167,11 @@ export function createSummaryLine(host: SummaryHost): { watch(collapsed: CellSum
   const render = (): void => {
     const run = runOf(host.dom, since);
     since = run?.kind === "running" ? run.since : null;
-    tick(collapsed !== null && run?.kind === "running");
+    const shown = collapsed !== null || (run !== null && host.folded?.() === true);
+    tick(shown && run?.kind === "running");
     // The cell keeps its top margin while its summary shows, so the insert gap above never covers the line (qmd-editor.css).
-    host.dom.classList.toggle("qmd-cell-has-summary", collapsed !== null);
-    if (!collapsed) {
+    host.dom.classList.toggle("qmd-cell-has-summary", shown);
+    if (!shown) {
       summary?.remove();
       summary = null;
       summaryKey = "";
@@ -174,7 +184,7 @@ export function createSummaryLine(host: SummaryHost): { watch(collapsed: CellSum
     }
     const { state, key, children } = run
       ? describeRun(cellLanguageName(host.node().attrs.lang as string | null), run, () => host.cancel(), Date.now())
-      : describeSummary(collapsed, outputs());
+      : describeSummary(collapsed!, outputs());
     if (key === summaryKey) return;
     summaryKey = key;
     summary.dataset.state = state;

@@ -15,7 +15,7 @@ import { CELL_RAN_EVENT } from "./cellRunStatus.js";
 import { cellLanguageName, cellSummary, type CellSummary } from "./cellSummary.js";
 import { advancedOf, collapsedSummary, setFold } from "./foldPlugin.js";
 import { createCellRuns, type CellRuns } from "./notebookCells.js";
-import { cellHasOutput, createSummaryLine, noteCode, positionLabel, removeCellAt, renderCellLine, renderCellMenuButton } from "./cellLine.js";
+import { cellHasOutput, cellOutputNodes, createSummaryLine, noteCode, positionLabel, removeCellAt, renderCellLine, renderCellMenuButton } from "./cellLine.js";
 import { moveCell } from "./cellMenu.js";
 import { jumpProblemWithin } from "./problemNav.js";
 import type { NoteActions } from "./noteBar.js";
@@ -93,7 +93,7 @@ class CodeCellView implements NodeView {
       lang: () => this.node.attrs.lang as string | null, code: () => this.node.attrs.code as string, edit: () => this.focusCode("start"), setCode: (code) => setViewNodeAttribute(this.view, this.getPos, "code", code),
     });
     this.runs = createCellRuns(this.dom, () => this.view.dom, () => this.renderActions());
-    this.summaryLine = createSummaryLine({ dom: this.dom, view, node: () => this.node, pos: () => this.getPos(), expand: () => this.expand(), cancel: () => this.runs.cancel() });
+    this.summaryLine = createSummaryLine({ dom: this.dom, view, node: () => this.node, pos: () => this.getPos(), expand: () => this.expand(), cancel: () => this.runs.cancel(), folded: () => this.panel.hidden === true });
     registerNodeEditor(this.dom, (side) => this.focusCode(side));
     this.controls = this.makeControls();
     registerCellControls(this.dom, this.controls, view, getPos());
@@ -195,7 +195,11 @@ class CodeCellView implements NodeView {
     if (!drawing && this.view.isDestroyed) return;
     // A raw block of another format never has a result, even when a stray output block follows it.
     const hasOutput = isNoteCell(this.node) && cellHasOutput(this.view, this.node, this.getPos());
-    if (hasOutput === this.hasOutput) return;
+    if (hasOutput === this.hasOutput) {
+      // An empty output block arriving or changing leaves hasOutput false but changes what the summary says.
+      if (!hasOutput && this.panel.hidden) this.showPanel();
+      return;
+    }
     const focused = this.editor.hasFocus;
     this.hasOutput = hasOutput;
     this.open = hasOutput && focused;
@@ -215,7 +219,8 @@ class CodeCellView implements NodeView {
     if (!shown && !this.panel.hidden) this.editor.requestMeasure();
     this.dom.classList.toggle("qmd-cell-folded", this.panel.hidden);
     this.dom.classList.toggle("qmd-cell-has-output", this.hasOutput);
-    const summary = this.panel.hidden && !this.hasOutput ? cellSummary(this.node, [], new Date()) : null;
+    // An empty output block still says the cell ran, and when.
+    const summary = this.panel.hidden && !this.hasOutput ? cellSummary(this.node, cellOutputNodes(this.view, this.node, this.getPos()), new Date()) : null;
     this.summaryLine.watch(this.collapsed ?? summary);
   }
 

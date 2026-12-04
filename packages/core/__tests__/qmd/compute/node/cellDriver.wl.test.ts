@@ -395,6 +395,14 @@ describe("G21 the Mathematica driver shows forms as text, reports syntax errors 
     expect(pngOf(result)).toBeDefined();
   });
 
+  it("a plot's PNG keeps its alpha channel, so its ground is transparent rather than black", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const png = Buffer.from(pngOf(await run(active, "wl-alpha", "Plot[Sin[x], {x, 0, 6}]")) ?? "", "base64");
+    // IHDR colour type (byte 25): 6 is RGBA, 2 is RGB without alpha.
+    expect(png.readUInt8(25)).toBe(6);
+  });
+
   it("F8 text printed before a plot stays as a stdout part beside the PNG", async () => {
     const active = await mathematicaRunner();
     if (!active) { return; }

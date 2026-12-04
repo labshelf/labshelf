@@ -96,6 +96,24 @@ describe("R driver through the node runner", () => {
     expect(result.error).toContain("boom from r");
   });
 
+  it("a top-level stop() reads like R's console: no stray NULL output and an 'Error:' prefix", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const result = await runR(makeRunner(rscript), "stop(\"boom here\")");
+    expect(result.status).toBe("error");
+    expect(result.text ?? "").not.toContain("NULL");
+    expect(result.error?.trim()).toBe("Error: boom here");
+  });
+
+  it("an error inside a function names the call like R does, after the cell's printed output", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const result = await runR(makeRunner(rscript), "cat(\"before\\n\")\ng <- function(x) stop(\"in g\")\ng(1)");
+    expect(result.status).toBe("error");
+    expect(result.text?.trim()).toBe("before");
+    expect(result.error?.trim()).toBe("Error in g(1) : in g");
+  });
+
   it("2.3a reports a parse error as status error", async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
