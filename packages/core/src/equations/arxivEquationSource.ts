@@ -1,4 +1,4 @@
-/** The arXiv equation source: loads a paper's e-print once, lists its equations and picks the one a box shows. */
+/** The arXiv equation source: loads a paper's e-print once, lists its equations and picks the one a box shows (all of them, gathered, when the box shows several displays). */
 import { arxivIdOfRecord } from "../import/identifiers/arxiv.js";
 import type { PaperRecord } from "../model/index.js";
 import type { FetchLike, ILogger } from "../ports/index.js";
@@ -40,18 +40,25 @@ export function createArxivEquationSource(deps: { recordOf(paperId: string): Pro
       const arxivId = await arxivIdOf(request.paperId);
       if (arxivId === undefined) { return undefined; }
       onProgress("Reading the paper's arXiv source");
-      const match = matchEquation(request.text, await equationsOf(arxivId, signal));
+      // The number the caller asked for counts only where the box text supports it (see matchEquation).
+      const match = matchEquation(request.text, await equationsOf(arxivId, signal), request.number);
       if (match === undefined) { return undefined; }
-      const { equation } = match;
-      // Several equations share this LaTeX: the box is one of them, but not known which number or label.
-      const known = match.by !== "sameLatex";
+      const { equation, also = [] } = match;
+      // Several equations share this LaTeX: the box is one of them, but not known which number or label. A box over
+      // two displays keeps the number and label of the one it was matched by only when the others have none.
+      const known = match.by !== "sameLatex" && also.every((other) => other.numbers.length === 0 && other.labels.length === 0);
       const number = known ? equation.numbers[0] : undefined;
       const label = known ? equation.labels[0] : undefined;
       return {
-        latex: equation.latex,
+        latex: also.length === 0 ? equation.latex : gathered([equation, ...also].sort((a, b) => a.offset - b.offset)),
         ...(number !== undefined ? { number } : {}),
         ...(label !== undefined ? { label } : {}),
       };
     },
   };
+}
+
+/** Several displays as one, each on its own centred row. */
+function gathered(equations: readonly SourceEquation[]): string {
+  return `\\begin{gathered}\n${equations.map((equation) => equation.latex.trim()).join(" \\\\\n")}\n\\end{gathered}`;
 }

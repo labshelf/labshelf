@@ -1,5 +1,5 @@
 // Lists a paper's numbered equations, figures and tables from its PDF text, with the box each one covers on its page.
-import { deriveFloatRegion, type PdfRegion } from "../reader/geometry.js";
+import { deriveEquationRegion, deriveFloatRegion, type PdfRegion } from "../reader/geometry.js";
 import { MAX_INDEXED_PAGES, analysePageText, readTextItems, type PageText } from "../reader/pageText.js";
 import { findCaptionLines, type TextItemBox, type TextLine } from "../reader/textLines.js";
 import type { PageBox, PaperObject } from "./types.js";
@@ -83,7 +83,8 @@ export function analysePdfPage(page: PdfPageText): PageText {
 
 /**
  * Finds every captioned figure and table and every numbered display equation, as the reader's float previews do: the
- * first occurrence of a kind and label wins, so "Figure 3 (continued)" does not replace Figure 3.
+ * first occurrence of a kind and label wins, so "Figure 3 (continued)" does not replace Figure 3. An equation's box covers
+ * the rows of its own display only (`deriveEquationRegion`), not the padded band the hover preview shows.
  * @returns the objects in document order (page, then line), from at most the first 150 pages.
  */
 export function listPaperObjects(pages: readonly PdfPageText[]): PaperObject[] {
@@ -97,7 +98,8 @@ export function listPaperObjects(pages: readonly PdfPageText[]): PaperObject[] {
       const key = `${hit.kind}:${hit.label}`;
       if (seen.has(key)) { continue; }
       seen.add(key);
-      const region = deriveFloatRegion(text.lines, hit, text.width, text.height, text.columnSplit);
+      // An equation's box holds its own display only, so the text under it names that equation and no neighbour.
+      const region = (hit.kind === "equation" ? deriveEquationRegion : deriveFloatRegion)(text.lines, hit, text.width, text.height, text.columnSplit);
       out.push({
         kind: hit.kind,
         label: hit.label,

@@ -29,6 +29,41 @@ function equationRegion(cap: TextLine, f: FloatFrame): PdfRegion {
   return { x0: f.x0, x1: f.x1, yTop: f.clampY(cap.y + cap.height + pad), yBottom: f.clampY(cap.y - pad) };
 }
 
+/**
+ * The box of one numbered display equation, tight around its own rows, for listing it as a paper object (the hover
+ * preview keeps `deriveFloatRegion`'s padded band, which shows the display's context). The rows are the numbered line
+ * and the lines chained to it at less than one line height apart (a fraction's numerators and denominators, the rows of
+ * a multi-line display); ordinary line pitch, which separates a display from the prose and displays around it, ends
+ * the chain. Horizontally the box spans the rows, clamped to the column.
+ * @returns the region in PDF user space, clamped to the page.
+ */
+export function deriveEquationRegion(
+  lines: readonly TextLine[],
+  hit: CaptionMatch,
+  pageWidth: number,
+  pageHeight: number,
+  columnSplit: number | null,
+): PdfRegion {
+  const cap = lines[hit.lineIndex]!;
+  const [left, right] = deriveColumnBounds(cap, pageWidth, columnSplit);
+  const column = lines.filter((l) => l.column === cap.column && l.xEnd > left + 2 && l.x < right - 2).sort((p, q) => q.y - p.y);
+  const at = column.indexOf(cap);
+  const chained = (upper: TextLine, lower: TextLine): boolean => upper.y - lower.y > 0 && upper.y - lower.y < Math.max(upper.height, lower.height);
+  let first = at;
+  while (first > 0 && chained(column[first - 1]!, column[first]!)) { first--; }
+  let last = at;
+  while (last < column.length - 1 && chained(column[last]!, column[last + 1]!)) { last++; }
+  const rows = column.slice(first, last + 1);
+  const pad = cap.height * 0.5;
+  const clampY = (y: number): number => Math.min(pageHeight, Math.max(0, y));
+  return {
+    x0: Math.max(left, Math.min(...rows.map((r) => r.x)) - pad),
+    x1: Math.min(right, Math.max(...rows.map((r) => r.xEnd)) + pad),
+    yTop: clampY(Math.max(...rows.map((r) => r.y + r.height)) + cap.height * 0.3),
+    yBottom: clampY(Math.min(...rows.map((r) => r.y)) - cap.height * 0.35),
+  };
+}
+
 // The caption block: its first line plus the lines that follow at normal line pitch.
 function captionBlockEnd(lines: readonly TextLine[], hit: CaptionMatch): number {
   const cap = lines[hit.lineIndex]!;
