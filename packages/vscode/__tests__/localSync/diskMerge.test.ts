@@ -7,7 +7,7 @@ import { createDiskMerge, type DiskMerge } from "../../src/localSync/diskMerge";
 // The `vscode` mock exposes its created watchers and document-event firing helpers.
 interface MockWatcher { pattern: { base: { fsPath: string }; pattern: string }; dispose: jest.Mock; _fire(kind: "create" | "change" | "delete", uri: vscode.Uri): void }
 const mockVscode = vscode as unknown as { _fileWatchers: MockWatcher[] };
-const mockWorkspace = vscode.workspace as unknown as { _fireDocumentEvent(kind: "save" | "open" | "close", document: unknown): void };
+const mockWorkspace = vscode.workspace as unknown as { _fireDocumentEvent(kind: "willSave" | "save" | "open" | "close", document: unknown): void };
 
 const readFile = vscode.workspace.fs.readFile as unknown as jest.Mock;
 const writeFile = vscode.workspace.fs.writeFile as unknown as jest.Mock;
@@ -372,6 +372,7 @@ describe("5.2 A LabShelf-edited document that is dirty when its file changes on 
     const saved = "para ONE saved\n\npara two\n\npara three\n";
     document.text = saved;
     document.isDirty = false;
+    disk.set(document.uri.fsPath, saved);
     mockWorkspace._fireDocumentEvent("save", document);
     document.text = "para ONE saved\n\npara two\n\npara three typed\n";
     document.isDirty = true;
@@ -389,7 +390,9 @@ describe("5.2 A LabShelf-edited document that is dirty when its file changes on 
     const saved = "para ONE saved\n\npara two\n\npara three\n";
     document.text = saved;
     document.isDirty = false;
+    disk.set(document.uri.fsPath, saved);
     mockWorkspace._fireDocumentEvent("save", document);
+    await settle();
     document.text = "para ONE saved\n\npara two typed\n\npara three\n";
     document.isDirty = true;
 
@@ -397,6 +400,45 @@ describe("5.2 A LabShelf-edited document that is dirty when its file changes on 
     await diskChanged(document, "para ONE saved\n\npara two\n\npara three by disk\n");
 
     expect(document.text).toBe("para ONE saved\n\npara two typed\n\npara three by disk\n");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("5.2d a save the document moved past while the file was written (typing during the save) is not taken as an outside edit", async () => {
+    const { document } = await trackedDirty();
+    const saved = "para ONE saved\n\npara two\n\npara three\n";
+    const typed = "para ONE saved\n\npara two\n\npara three typed\n";
+    // VS Code writes `saved`; a key typed during the write lands before the save event, so the document already holds more than the disk.
+    disk.set(document.uri.fsPath, saved);
+    document.text = typed;
+    document.isDirty = true;
+    mockWorkspace._fireDocumentEvent("save", document);
+
+    await diskChanged(document, saved);
+
+    expect(revertCalls()).toHaveLength(0);
+    expect(editCalls()).toHaveLength(0);
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(document.text).toBe(typed);
+  });
+
+  it("5.2d the disk change of a save that the watcher reports before the save ends is the save's own write", async () => {
+    const { document } = await trackedDirty();
+    const saved = "para ONE saved\n\npara two\n\npara three\n";
+    const typed = "para ONE saved\n\npara two\n\npara three typed\n";
+    mockWorkspace._fireDocumentEvent("willSave", { document, reason: 1, waitUntil: () => undefined });
+    document.text = typed;
+    await diskChanged(document, saved);
+    mockWorkspace._fireDocumentEvent("save", document);
+    await settle();
+
+    expect(revertCalls()).toHaveLength(0);
+    expect(editCalls()).toHaveLength(0);
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(document.text).toBe(typed);
+
+    // The base is now the saved text: a later outside change merges against it.
+    await diskChanged(document, "para ONE saved\n\npara two by disk\n\npara three\n");
+    expect(document.text).toBe("para ONE saved\n\npara two by disk\n\npara three typed\n");
     expect(writeFile).not.toHaveBeenCalled();
   });
 

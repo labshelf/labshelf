@@ -1,6 +1,6 @@
 // Keeps a TextDocument and the source authority in step for one LabShelf editor panel: client pushes become WorkspaceEdits applied one at a time in
 // authority order, their echoes are swallowed, outside edits reach every panel on the same authority as host updates, a document that ends up
-// different from the authority resyncs every panel to the document's text, and save and dirty follow the document.
+// different from the authority resyncs every panel to the document's text, a save waits for the queued batches, and save and dirty follow the document.
 import * as vscode from "vscode";
 import type { ILogger, SourceAuthority, SourceTextChange, SourceUpdate } from "@labshelf/core";
 
@@ -103,6 +103,10 @@ function joinShared(deps: DocumentSyncDeps, member: Member): Shared {
     };
     created.listeners.push(
       vscode.workspace.onDidChangeTextDocument((event) => onDocumentChange(created, event)),
+      // Every save (Cmd+S, autosave, the editor's save message) writes the document only after the batches accepted so far reach it.
+      vscode.workspace.onWillSaveTextDocument((event) => {
+        if (event.document.uri.toString() === created.document.uri.toString() && created.pending > 0) event.waitUntil(created.queue);
+      }),
       vscode.workspace.onDidSaveTextDocument((saved) => {
         if (saved.uri.toString() === created.document.uri.toString()) postDirty(created);
       }),
@@ -207,7 +211,7 @@ export function createDocumentSync(deps: DocumentSyncDeps): { receive(message: M
       if (disposed) return;
       try {
         if (message.type === "push") await pushUpdates(deps, shared, member, message);
-        else if (message.type === "save") await document.save();
+        else if (message.type === "save") { await shared.queue; await document.save(); }
       } catch (error) {
         void logger.log("ERROR", "sourceEditor", `handling ${message.type} failed`, { error: String(error) });
       }

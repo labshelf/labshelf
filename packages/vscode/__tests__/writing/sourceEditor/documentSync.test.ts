@@ -360,6 +360,51 @@ describe("documentSync save and dirty", () => {
     expect(doc.document.save).toHaveBeenCalledTimes(1);
   });
 
+  /** An applyEdit that lands a little after the call, as VS Code's does. */
+  const landingLater = (doc: ReturnType<typeof fakeTextDocument>) => jest.fn((edit: vscode.WorkspaceEdit) => new Promise<boolean>((resolve) => {
+    setTimeout(() => {
+      const replacements = (edit as unknown as { replacements: Array<{ range: vscode.Range; text: string }> }).replacements;
+      doc.change(replacements.map(({ range, text }) => ({
+        from: doc.document.offsetAt(range.start), to: doc.document.offsetAt(range.end), insert: text,
+      })));
+      resolve(true);
+    }, 1);
+  }));
+
+  it("3.1d a save message right after a burst saves every typed character: it waits for the accepted batches to reach the document", async () => {
+    const doc = fakeTextDocument("/p/main.tex", "hello");
+    const savedTexts: string[] = [];
+    doc.document.save.mockImplementation(async () => { savedTexts.push(doc.document.getText()); doc.document.isDirty = false; return true; });
+    const { sync, push } = panel(doc, fakeAuthority("hello"), "a", landingLater(doc));
+    const keys = "abcdefgh";
+    const pushes = [...keys].map((key, i) => push(insert("a", 5 + i, key)));
+    await sync.receive({ type: "save" } as never);
+    await Promise.all(pushes);
+    expect(savedTexts).toEqual([`hello${keys}`]);
+  });
+
+  it("3.1d any save of the document (Cmd+S, autosave) waits for the accepted batches before VS Code writes the file", async () => {
+    const doc = fakeTextDocument("/p/main.tex", "hello");
+    const { push } = panel(doc, fakeAuthority("hello"), "a", landingLater(doc));
+    const keys = "abcdefgh";
+    const pushes = [...keys].map((key, i) => push(insert("a", 5 + i, key)));
+    const waits: Array<Thenable<unknown>> = [];
+    workspace._fireDocumentEvent("willSave", { document: doc.document, reason: 1, waitUntil: (thenable: Thenable<unknown>) => { waits.push(thenable); } });
+    expect(waits).toHaveLength(1);
+    await waits[0];
+    expect(doc.document.getText()).toBe(`hello${keys}`);
+    await Promise.all(pushes);
+  });
+
+  it("3.1d a will-save of another document does not wait", () => {
+    const doc = fakeTextDocument("/p/main.tex", "hello");
+    const other = fakeTextDocument("/p/other.tex", "other");
+    panel(doc, fakeAuthority("hello"), "a");
+    const waitUntil = jest.fn();
+    workspace._fireDocumentEvent("willSave", { document: other.document, reason: 1, waitUntil });
+    expect(waitUntil).not.toHaveBeenCalled();
+  });
+
   it("3.1d a push marks the editor dirty when the document became dirty", async () => {
     const doc = fakeTextDocument("/p/main.tex", "hello");
     const { client, push } = panel(doc, fakeAuthority("hello"), "a");

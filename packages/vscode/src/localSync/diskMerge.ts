@@ -11,12 +11,16 @@ interface Tracked {
   readonly document: vscode.TextDocument;
   refs: number;
   base: string | undefined;
+  /** Until when a save of the document is in flight (set by will-save, cleared by did-save): a disk change before then is that save's own write. */
+  savingUntil: number;
   queue: Promise<void>;
   readonly disposables: vscode.Disposable[];
 }
 
 const MODULE = "localSync.diskMerge";
 const REVERT = "workbench.action.files.revert";
+/** How long a will-save keeps disk changes counted as the save's own write when no did-save follows (a failed save). */
+const SAVE_WINDOW_MS = 10_000;
 
 function fileName(fsPath: string): string {
   return fsPath.split(/[\\/]/).pop() ?? fsPath;
@@ -52,17 +56,29 @@ async function takeDiskChange(entry: Tracked, textMerge: TextMerge): Promise<voi
   }
 }
 
-/** Watches the document's file and its saves; a disk change queues a merge, a save moves the base. */
+/**
+ * Watches the document's file and its saves; a disk change queues a merge, a save moves the base to the text it wrote.
+ * The save's own write is never an outside edit: a disk change reported while the save is in flight is skipped, and the base
+ * becomes the file as read after the save, since the document may already hold edits made while the file was written.
+ */
 function watchDocument(entry: Tracked, key: string, enqueue: (work: () => Promise<void>) => void, textMerge: TextMerge): vscode.Disposable[] {
   const { document } = entry;
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folderOf(document.uri), fileName(document.uri.path)));
-  const onDisk = (): void => { enqueue(() => takeDiskChange(entry, textMerge)); };
+  const onDisk = (): void => {
+    if (Date.now() < entry.savingUntil) return;
+    enqueue(() => takeDiskChange(entry, textMerge));
+  };
   return [
     watcher,
     watcher.onDidChange(onDisk),
     watcher.onDidCreate(onDisk),
+    vscode.workspace.onWillSaveTextDocument((event) => {
+      if (event.document.uri.toString() === key) entry.savingUntil = Date.now() + SAVE_WINDOW_MS;
+    }),
     vscode.workspace.onDidSaveTextDocument((saved) => {
-      if (saved.uri.toString() === key) entry.base = saved.getText();
+      if (saved.uri.toString() !== key) return;
+      entry.savingUntil = 0;
+      enqueue(async () => { entry.base = await readDisk(document.uri); });
     }),
   ];
 }
@@ -80,7 +96,7 @@ export function createDiskMerge(deps: { textMerge: TextMerge; logger?: ILogger }
   };
 
   const start = (document: vscode.TextDocument, key: string): Tracked => {
-    const entry: Tracked = { document, refs: 0, base: undefined, queue: Promise.resolve(), disposables: [] };
+    const entry: Tracked = { document, refs: 0, base: undefined, savingUntil: 0, queue: Promise.resolve(), disposables: [] };
     if (document.isDirty) {
       enqueue(entry, async () => { entry.base = await readDisk(document.uri); });
     } else {
