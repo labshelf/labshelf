@@ -25,7 +25,9 @@ export type SourceEditorCommand =
   // Link Output…, run by the host's command: the page opens its own dialog.
   | { kind: "linkOutput" }
   // Insert from Note…, run by the host's command: the page opens its note picker.
-  | { kind: "insertFromNote" };
+  | { kind: "insertFromNote" }
+  // LabShelf: Consult…, run by the host's command: the page opens its consult chooser.
+  | { kind: "consult" };
 
 export type SourceEditorInbound =
   | { type: "init"; path: string; projectId: string; language: "latex" | "typst"; text: string; lineBreak: "\n" | "\r\n"; version: number; readOnly: boolean; dirty: boolean; review?: { mode: ReviewMode; author: string }; mathPreview?: boolean; spelling?: boolean; typing?: TypingHelpers; selectionPopup?: SelectionPopupPrefs }
@@ -178,6 +180,7 @@ export function parseSourceEditorCommand(value: unknown): SourceEditorCommand | 
   if (value.kind === "citeFromLibrary") { return { kind: "citeFromLibrary" }; }
   if (value.kind === "linkOutput") { return { kind: "linkOutput" }; }
   if (value.kind === "insertFromNote") { return { kind: "insertFromNote" }; }
+  if (value.kind === "consult") { return { kind: "consult" }; }
   return undefined;
 }
 

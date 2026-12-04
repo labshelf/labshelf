@@ -96,6 +96,14 @@ describe("answerConsult list notes", () => {
     ]);
   });
 
+  it("titles a paper's notes window by its citation key, as its paper window", async () => {
+    const io = makeIo({ papers: [paper("a", "A long title", { citeKey: "smith2020" }), paper("b", "B")], withNotes: ["a", "b"] });
+    const notes = await entriesOf(io, "notes");
+    const papers = await entriesOf(io, "paper");
+    expect(notes.map((e) => e.short)).toEqual(papers.map((e) => e.short));
+    expect(notes[0]!.short).toBe("smith2020");
+  });
+
   it("7.1a follows the paper notes with the notes of the context project, labelled by path and grouped by project title", async () => {
     const io = makeIo({
       papers: [paper("a", "Alpha")], withNotes: ["a"],

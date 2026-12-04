@@ -176,6 +176,7 @@ function createSourceView(document: vscode.TextDocument, page: Page, cursor: { l
       citeFromLibrary: () => page.post({ type: "command", command: { kind: "citeFromLibrary" } }),
       linkOutput: () => page.post({ type: "command", command: { kind: "linkOutput" } }),
       insertFromNote: () => page.post({ type: "command", command: { kind: "insertFromNote" } }),
+      consult: () => page.post({ type: "command", command: { kind: "consult" } }),
     },
   };
 }

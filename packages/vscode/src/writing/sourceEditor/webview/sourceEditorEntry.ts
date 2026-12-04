@@ -150,6 +150,7 @@ function createCommandRunner(): { attach(editor: MountedEditor): void; run(comma
     else if (command.kind === "citeFromLibrary") { citeFromLibrary(target); }
     else if (command.kind === "linkOutput") { void target.outputLinks?.insert(); }
     else if (command.kind === "insertFromNote") { void target.noteLinks?.insert(); }
+    else if (command.kind === "consult") { if (consult) { consult.choose(); } else { citeFromLibrary(target); } }
     else { target.wrap(command.style); }
   };
   return {

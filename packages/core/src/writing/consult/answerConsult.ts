@@ -55,7 +55,8 @@ async function listPapers(io: ConsultIo): Promise<ConsultEntry[]> {
 async function listNotes(io: ConsultIo, context: ConsultContext): Promise<ConsultEntry[]> {
   const withNotes = new Set(await io.paperIdsWithNotes());
   const entries: ConsultEntry[] = (await io.listPapers()).filter((paper) => withNotes.has(paper.id)).sort(byTitle)
-    .map((paper) => ({ ref: { kind: "paperNotes", paperId: paper.id }, label: paper.title, group: "Papers" }));
+    // Titled by the citation key, as the paper's own window, so the two windows of one paper read alike.
+    .map((paper) => ({ ref: { kind: "paperNotes", paperId: paper.id }, label: paper.title, ...(paper.citeKey ? { short: paper.citeKey } : {}), group: "Papers" }));
   if (io.projectNotes === undefined || context.projectId === undefined) { return entries; }
   const project = (await io.projects()).find((entry) => entry.settings.id === context.projectId);
   if (project === undefined) { return entries; }

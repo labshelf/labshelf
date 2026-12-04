@@ -1,4 +1,4 @@
-// The floating button over a block of the source text (Edit figure, Chart, Open source): placed at the top right of the hovered
+// The floating button over a block of the source text (Edit figure, Chart, Open source): placed at the right of the first line of the hovered
 // block, or the one holding the cursor while the editor has the focus, and moved again when the layout changes.
 import type { Extension } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
@@ -17,6 +17,11 @@ export function blockBox(view: EditorView, span: BlockSpan): DOMRect | null {
   if (!top || !bottom) return null;
   const column = view.contentDOM.getBoundingClientRect();
   return new DOMRect(column.left, top.top, column.width, bottom.bottom - top.top);
+}
+
+/** Where a button of `height` stands over a block: centred on the block's first line, so it does not hang over the next one, never above the window's edge. */
+export function buttonTop(firstLine: { top: number; bottom: number }, height: number): number {
+  return Math.max(EDGE, Math.round(firstLine.top + (firstLine.bottom - firstLine.top - height) / 2));
 }
 
 /** The block a button is over: the hovered one, else the one holding the cursor while the editor has the focus; none in a read-only editor unless `readOnly` allows it. */
@@ -90,22 +95,25 @@ class BlockButtonView<T extends BlockSpan> {
     return activeBlock(this.view, this.hovered, (pos) => this.spanAt(pos), this.options.readOnly);
   }
 
-  private target(): DOMRect | null {
+  /** The active block's box and its first line, where the button stands. */
+  private target(): { rect: DOMRect; firstLine: { top: number; bottom: number } } | null {
     const span = this.active();
-    return span && blockBox(this.view, span);
+    const rect = span && blockBox(this.view, span);
+    const first = span && this.view.coordsAtPos(span.from, 1);
+    return rect && first ? { rect, firstLine: first } : null;
   }
 
-  private place(rect: DOMRect | null): void {
-    const visible = rect !== null && rect.bottom > 0 && rect.top < window.innerHeight;
+  private place(target: { rect: DOMRect; firstLine: { top: number; bottom: number } } | null): void {
+    const visible = target !== null && target.rect.bottom > 0 && target.rect.top < window.innerHeight;
     this.button.hidden = !visible;
     if (!visible) return;
-    this.button.style.top = `${Math.max(EDGE, rect.top + EDGE)}px`;
-    this.button.style.left = `${rect.right - 8 - this.button.offsetWidth - EDGE}px`;
+    this.button.style.top = `${buttonTop(target.firstLine, this.button.offsetHeight)}px`;
+    this.button.style.left = `${target.rect.right - 8 - this.button.offsetWidth - EDGE}px`;
   }
 
   update(update: ViewUpdate): void {
     if (update.docChanged) { this.spans = this.options.spans(update.state.doc.toString()); this.hovered = null; }
-    remeasure(update, this, () => this.target(), (rect) => this.place(rect));
+    remeasure(update, this, () => this.target(), (target) => this.place(target));
   }
 
   destroy(): void {
