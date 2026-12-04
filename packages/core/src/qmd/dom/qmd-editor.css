@@ -99,6 +99,9 @@
 .qmd-math-display.qmd-math-numbered > .qmd-math-rendered { padding-inline: 4em; }
 .qmd-math-number { position: absolute; top: 50%; right: var(--ls-space-4); transform: translateY(-50%); color: var(--ls-desc); user-select: none; }
 .qmd-math-editing > .qmd-math-number { display: none; }
+/* With step marks the gutter takes the right edge, so the number moves left of it and the math keeps equal room on both sides. */
+.qmd-math-display.qmd-math-numbered:has(> .qmd-math-steps-gutter) > .qmd-math-rendered { padding-inline: 6.5em; }
+.qmd-math-display.qmd-math-numbered:has(> .qmd-math-steps-gutter) > .qmd-math-number { right: calc(var(--ls-space-4) + 2.5em); }
 .qmd-math-display:not(.qmd-math-editing):hover { background: var(--ls-code-bg); }
 .qmd-math-rendered svg { vertical-align: var(--qmd-math-valign); max-width: none; }
 .qmd-math-source { padding: 0 var(--ls-space-1); border-radius: var(--ls-radius-sm); background: var(--ls-code-bg); color: var(--ls-desc); font: var(--ls-text-sm) var(--ls-mono); white-space: pre; }
