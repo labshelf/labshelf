@@ -55,7 +55,7 @@ function optionalCells(p: ListPaper, v: RowView): string {
     venue: () => `<div class="col-meta col-venue" title="${escapeHtml(deriveVenue(p))}">${renderHighlightedHtml(deriveVenue(p), v.terms)}</div>`,
     year: () => `<div class="col-meta col-year">${p.year ? renderHighlightedHtml(p.year, v.terms) : ""}</div>`,
     lastRead: () => renderLastReadHtml(v.stats),
-    status: () => `<div class="col-meta col-status">${renderReadingStatusMarkHtml(p.status)}</div>`,
+    status: () => `<div class="col-meta col-status">${renderReadingStatusMarkHtml(p.status, p.title)}</div>`,
   };
   return COLUMN_KEYS.filter((k) => v.columns.includes(k)).map((k) => cells[k]()).join("");
 }

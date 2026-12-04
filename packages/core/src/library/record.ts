@@ -297,6 +297,21 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// ---- tab title ----
+
+/** The longest tab title before it is shortened. */
+const TAB_TITLE_MAX = 36;
+
+/** The name of a paper's tab (reader, notes): its title, shortened at a word with an ellipsis past TAB_TITLE_MAX characters; the cite key when it has no title. */
+export function formatPaperTabTitle(paper: { title?: string | undefined; citeKey?: string | undefined }): string {
+  const title = (paper.title ?? "").replace(/\s+/g, " ").trim();
+  if (!title) return paper.citeKey ?? "";
+  if (title.length <= TAB_TITLE_MAX) return title;
+  const cut = title.slice(0, TAB_TITLE_MAX);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > TAB_TITLE_MAX / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, "")}…`;
+}
+
 // ---- title match key ----
 
 export function normalizeTitleForMatch(title: string): string {

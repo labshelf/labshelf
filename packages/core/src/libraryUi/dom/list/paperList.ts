@@ -303,9 +303,14 @@ export function renderLastReadHtml(stats: PaperStats | undefined): string {
   return `<div class="col-meta col-read" title="${escapeHtml(title)}">${formatCompactTime(at)}</div>`;
 }
 
-/** A button that cycles the status, drawn as a dot for Unread and an Arc mark for Reading and Done, named by the status word. */
-export function renderReadingStatusMarkHtml(status: ReadingStatus): string {
-  return `<button class="status-mark s-${status}" data-cycle="1" title="Click to mark as ${STATUS_LABEL[deriveNextReadingStatus(status)]}">` +
+/**
+ * A button that cycles the status, drawn as a dot for Unread and an Arc mark for Reading and Done, named by the status word.
+ * With `paperTitle` its accessible name says which paper it marks, so a list's buttons are told apart.
+ */
+export function renderReadingStatusMarkHtml(status: ReadingStatus, paperTitle?: string): string {
+  const action = `Mark as ${STATUS_LABEL[deriveNextReadingStatus(status)]}`;
+  const name = paperTitle ? ` aria-label="${escapeHtml(`${action}: ${paperTitle}`)}"` : "";
+  return `<button class="status-mark s-${status}" data-cycle="1" title="Click to mark as ${STATUS_LABEL[deriveNextReadingStatus(status)]}"${name}>` +
     `<span class="status-mark-glyph" role="img" aria-label="${STATUS_LABEL[status]}">${renderReadingStatusMark(status)}</span></button>`;
 }
 

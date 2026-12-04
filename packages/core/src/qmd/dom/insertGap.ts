@@ -3,7 +3,7 @@
 import type { Node as ProseNode } from "prosemirror-model";
 import { NodeSelection, Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import { renderElement, showSectionPanel, type MenuAnchor } from "../../ui/dom/index.js";
+import { renderElement, showSectionPanel, type MenuAnchor, type MenuOptions } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
 import { toCellLanguage } from "../compute/index.js";
 import { qmdSchema } from "../editor/index.js";
@@ -31,6 +31,12 @@ export function noteLanguageAt(doc: import("prosemirror-model").Node, pos: numbe
   return before ?? after ?? "python";
 }
 
+/** Where an opened Insert panel puts the focus. */
+type MenuFocus = NonNullable<MenuOptions["focus"]>;
+
+/** A click by a pointer (detail > 0) focuses the panel, one from the keyboard (Enter or Space on the button, detail 0) its first choice. */
+const focusFor = (event: MouseEvent): MenuFocus => (event.detail > 0 ? "panel" : "first");
+
 /** Keeps ProseMirror out of the events of a widget's own buttons. */
 const WIDGET = { stopEvent: () => true, ignoreSelection: true } as const;
 
@@ -38,7 +44,7 @@ const WIDGET = { stopEvent: () => true, ignoreSelection: true } as const;
  * Opens the insert menu (the chosen language's cell, Equation, Drawing, Text, then the other languages) under `anchor` for the gap at `gapPos()`:
  * a choice first selects the block before the gap, so it lands right after that block.
  */
-function showGapMenu(view: EditorView, anchor: HTMLElement, gapPos: () => number | undefined, fromPaper: (() => void) | undefined): void {
+function showGapMenu(view: EditorView, anchor: HTMLElement, gapPos: () => number | undefined, fromPaper: (() => void) | undefined, focus: MenuFocus): void {
   const pos = gapPos();
   if (pos === undefined) return;
   const language = toCellLanguage(noteLanguageAt(view.state.doc, pos)) ?? "python";
@@ -47,13 +53,16 @@ function showGapMenu(view: EditorView, anchor: HTMLElement, gapPos: () => number
     const before = gap === undefined ? null : view.state.doc.resolve(gap).nodeBefore;
     if (gap !== undefined && before) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, gap - before.nodeSize)));
   };
-  showSectionPanel(anchor, insertPanel(view, { language, place, ...(fromPaper ? { fromPaper } : {}) }));
+  showSectionPanel(anchor, insertPanel(view, { language, place, ...(fromPaper ? { fromPaper } : {}) }), { focus });
 }
 
-/** Opens the Insert panel at `anchor` (the round '+' or a point), inserting at the caret; `source` adds Edit Markdown source, `fromPaper` From paper…. */
-export function showInsertMenu(view: EditorView, anchor: HTMLElement | MenuAnchor, source?: () => void, fromPaper?: () => void): void {
+/**
+ * Opens the Insert panel at `anchor` (the round '+' or a point), inserting at the caret; `source` adds Edit Markdown source, `fromPaper` From paper….
+ * `focus` "panel" (opened by a pointer) leaves every choice unfocused, so a key pressed right after the click inserts nothing.
+ */
+export function showInsertMenu(view: EditorView, anchor: HTMLElement | MenuAnchor, source?: () => void, fromPaper?: () => void, focus: MenuFocus = "first"): void {
   const language = toCellLanguage(noteLanguageAt(view.state.doc, view.state.selection.from)) ?? "python";
-  showSectionPanel(anchor, insertPanel(view, { language, ...(source ? { source } : {}), ...(fromPaper ? { fromPaper } : {}) }));
+  showSectionPanel(anchor, insertPanel(view, { language, ...(source ? { source } : {}), ...(fromPaper ? { fromPaper } : {}) }), { focus });
 }
 
 /** The round '+' under the text of an editor without a line gutter: it opens the Insert panel at the caret. */
@@ -61,7 +70,7 @@ export function renderInsertButton(view: EditorView, source?: () => void, fromPa
   const button = renderElement("button", { class: "qmd-editor-insert", type: "button", "aria-haspopup": "dialog", "aria-label": "Insert", title: "Insert", html: renderIcon("plus") });
   // Keeps the caret where it was, so the panel inserts there.
   button.addEventListener("mousedown", (event) => event.preventDefault());
-  button.addEventListener("click", () => showInsertMenu(view, button, source, fromPaper));
+  button.addEventListener("click", (event) => showInsertMenu(view, button, source, fromPaper, focusFor(event)));
   return button;
 }
 
@@ -70,7 +79,7 @@ function renderGap(view: EditorView, getPos: () => number | undefined, fromPaper
   const plus = renderElement("span", { class: "qmd-insert-gap-plus", html: renderIcon("plus") });
   const button = renderElement("button", { class: "qmd-insert-gap", type: "button", "aria-haspopup": "menu", "aria-label": "Insert here", title: "Insert here", contenteditable: "false" }, plus);
   button.addEventListener("mousedown", (event) => event.preventDefault());
-  button.addEventListener("click", () => showGapMenu(view, plus, getPos, fromPaper));
+  button.addEventListener("click", (event) => showGapMenu(view, plus, getPos, fromPaper, focusFor(event)));
   return button;
 }
 

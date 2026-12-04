@@ -44,6 +44,11 @@ export interface MenuOptions {
   root?: ShadowRoot | HTMLElement;
   /** Runs once when the menu closes, whatever closed it: a pick, Escape, an outside click or another menu opening. */
   onClose?: () => void;
+  /**
+   * "panel" focuses the panel itself instead of its first choice, for a panel opened by a pointer: a key pressed right after the
+   * click (Enter, Space) then picks nothing, and Tab or an arrow steps onto the first choice.
+   */
+  focus?: "first" | "panel";
 }
 
 let closeCurrent: (() => void) | null = null;
@@ -85,7 +90,10 @@ function mountOverlay(anchor: MenuAnchor | HTMLElement, build: (close: () => voi
   const onKey = keys(menu, focusScope, close);
   document.addEventListener("keydown", onKey, true);
   const invoker = focusScope.activeElement as HTMLElement | null;
-  menu.querySelector<HTMLButtonElement>(firstFocus)?.focus();
+  if (opts.focus === "panel") {
+    menu.tabIndex = -1;
+    menu.focus();
+  } else menu.querySelector<HTMLButtonElement>(firstFocus)?.focus();
 
   let closed = false;
   function close(): void {

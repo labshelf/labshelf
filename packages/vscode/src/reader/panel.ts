@@ -5,6 +5,7 @@
 import * as vscode from "vscode";
 import {
   createPaperFiles,
+  formatPaperTabTitle,
   type ConsultInbound,
   type ConsultOutbound,
   type ExportAnnotationsPorts,
@@ -203,8 +204,7 @@ export class ReaderPanel {
     const show = source.show ?? getReaderViewColumn();
     const panel = vscode.window.createWebviewPanel(
       READER_VIEW_TYPE,
-      // The cite key keeps the tab narrow.
-      source.paper.citeKey || source.paper.title,
+      formatPaperTabTitle(source.paper),
       show,
       {
         enableScripts: true,

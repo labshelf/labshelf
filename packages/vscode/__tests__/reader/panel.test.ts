@@ -255,7 +255,7 @@ describe('readerPaperOpener.test', () => {
         const { paper } = open();
         expect(vscode.window.createWebviewPanel).toHaveBeenCalledWith(
           'labshelfPdf',
-          paper.citeKey, // the tab is titled with the cite key, the title only when there is none
+          paper.title, // the tab is titled with the paper's title, the cite key only when there is none (qa_lib L10)
           vscode.ViewColumn.Active,
           expect.objectContaining({ enableScripts: true, retainContextWhenHidden: true }),
         );

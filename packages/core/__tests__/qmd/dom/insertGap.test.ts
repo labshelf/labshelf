@@ -196,6 +196,22 @@ describe("the gap buttons", () => {
     expect(menuLabels()[2]).toBe("Code cell: R, Python, Mathematica");
   });
 
+  it("a pointer click opens the panel without focusing a choice, so a stray Enter or Space adds no heading (qa_onb2 N4, qa_rwl F26)", () => {
+    const m = setup(PLAIN_NOTE);
+    gapButton(m.root, 1).dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    const panel = document.querySelector<HTMLElement>(".ls-section-panel")!;
+    expect(document.activeElement).toBe(panel);
+    expect(menuItem("Heading 1")).not.toBe(document.activeElement);
+    panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    expect(document.activeElement).toBe(menuItem("Heading 1"));
+  });
+
+  it("opened from the keyboard, the panel focuses its first choice", () => {
+    const { root } = setup(PLAIN_NOTE);
+    gapButton(root, 1).dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(document.activeElement).toBe(menuItem("Heading 1"));
+  });
+
   it("5.3a lists Python first in a note without cells", () => {
     const { root } = setup(PLAIN_NOTE);
     gapButton(root, 1).click();
