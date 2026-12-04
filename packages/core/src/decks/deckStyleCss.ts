@@ -53,8 +53,8 @@ function findBlock(css: string, rule: RootRule): StyleBlock | "unterminated" | n
   return open ? "unterminated" : null;
 }
 
-/** Sets or clears (when the value is invalid) the token the property name stands for. */
-function readToken(style: Partial<DeckStyle>, name: string, raw: string): void {
+/** Sets or clears (when the value is invalid) the token the property name stands for; inside the block a font is the first family of its stack. */
+function readToken(style: Partial<DeckStyle>, name: string, raw: string, inBlock: boolean): void {
   const token = DECK_STYLE_TOKENS.find((candidate) => THEME_STYLE_PROPERTIES[candidate] === name);
   if (!token) return;
   const value = stripComments(raw).trim();
@@ -64,7 +64,7 @@ function readToken(style: Partial<DeckStyle>, name: string, raw: string): void {
     else delete style.scale;
     return;
   }
-  const normalised = FONT_TOKENS.includes(token) ? normaliseDeckFont(value) : normaliseDeckColour(value);
+  const normalised = FONT_TOKENS.includes(token) ? normaliseDeckFont(inBlock ? firstFamily(value) : value) : normaliseDeckColour(value);
   if (normalised !== null) style[token] = normalised;
   else delete style[token];
 }
@@ -78,14 +78,32 @@ export function readThemeStyle(css: string): { block: { from: number; to: number
   const block = found && found !== "unterminated" ? found : null;
   const scope: RootRule = block ? { bodyFrom: block.innerFrom, close: block.innerTo } : rule;
   for (const declaration of readDeclarations(css, scope)) {
-    if (declaration.name.startsWith("--")) readToken(style, declaration.name, css.slice(declaration.value.from, declaration.value.to));
+    if (declaration.name.startsWith("--")) readToken(style, declaration.name, css.slice(declaration.value.from, declaration.value.to), block !== null);
   }
   return { block: block ? { from: block.from, to: block.to, text: block.text } : null, style };
 }
 
+const SANS_STACK = '"Helvetica Neue", Arial, system-ui, sans-serif';
+const SERIF_STACK = 'Georgia, "Times New Roman", serif';
+const MONO_STACK = "ui-monospace, Menlo, Consolas, monospace";
+const SERIF_FAMILY = /serif|georgia|times|garamond|palatino|baskerville|charter|cambria|libertinus|lora|merriweather|crimson|playfair/i;
+
+/** The first family of a font stack, quotes removed. */
+function firstFamily(value: string): string {
+  const first = value.split(",")[0]!.trim();
+  return /^(["'])(.*)\1$/.exec(first)?.[2] ?? first;
+}
+
+/** The family quoted and followed by a stack that ends in a generic family, so a font that is not installed falls back to its kind (sans, serif or mono), never to the browser's default serif. */
+function deckFontStack(token: "headingFont" | "bodyFont" | "monoFont", family: string): string {
+  const serif = SERIF_FAMILY.test(family) && !/sans/i.test(family);
+  return `"${family}", ${token === "monoFont" ? MONO_STACK : serif ? SERIF_STACK : SANS_STACK}`;
+}
+
 function blockLines(style: DeckStyle): string[] {
   const normalised = normaliseDeckStyle(style);
-  return [`  ${OPEN_MARKER}`, ...DECK_STYLE_TOKENS.map((token) => `  ${THEME_STYLE_PROPERTIES[token]}: ${normalised[token]};`), `  ${END_MARKER}`];
+  const value = (token: DeckStyleToken): string => (token === "headingFont" || token === "bodyFont" || token === "monoFont" ? deckFontStack(token, normalised[token]) : String(normalised[token]));
+  return [`  ${OPEN_MARKER}`, ...DECK_STYLE_TOKENS.map((token) => `  ${THEME_STYLE_PROPERTIES[token]}: ${value(token)};`), `  ${END_MARKER}`];
 }
 
 /** theme.css with the Style section written (replaced in place, appended at the end of the :root rule, or in a new :root rule at the end of the file); null for an invalid style or an opening marker without its end. */

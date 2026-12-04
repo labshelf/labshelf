@@ -121,6 +121,16 @@ describe("scaffoldDeckFromTemplate: LaTeX and Typst", () => {
       scaffoldSourceDeck("latex", TITLE, { kind: "poster", size: A0_LANDSCAPE, paper: "a0", landscape: true }));
   });
 
+  it.each([
+    ["talk", "generic"], ["talk", "blank"], ["poster", "generic"], ["poster", "billboard"],
+  ] as const)("G14 loads inputenc and fontenc only under pdflatex and fontspec under XeLaTeX or LuaLaTeX in a LaTeX %s (%s), before the style block", (kind, template) => {
+    const text = fileText(choice(kind, "latex", template, { style: FOREST, ...(kind === "poster" ? { size: A0 } : {}) }));
+    const engine = "\\iftutex\n  \\usepackage{fontspec}\n\\else\n  \\usepackage[utf8]{inputenc}\n  \\usepackage[T1]{fontenc}\n  \\IfFileExists{textgreek.sty}{\\usepackage{textgreek}}{}\n\\fi\n";
+    expect(text).toContain(engine);
+    expect(count(text, "inputenc")).toBe(1);
+    expect(text.indexOf(engine)).toBeLessThan(text.indexOf("% labshelf:style"));
+  });
+
   it("5.1c makes a Typst Generic poster equal to scaffoldSourceDeck", () => {
     expect(fileText(choice("poster", "typst", "generic", { size: A0 }))).toBe(scaffoldSourceDeck("typst", TITLE, { kind: "poster", size: A0 }));
     const inches: DeckSize = { w: 36, h: 48, unit: "in" };

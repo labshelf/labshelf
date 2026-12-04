@@ -56,7 +56,7 @@ describe("3.1c reading a block back", () => {
         .replace("\\definecolor{lsText}{HTML}{1A1A1A}", "\\definecolor{lsText}{HTML}{ZZZZZZ}")
         .replace("\\setmainfont{Inter}", "\\setmainfont{Charter}")
         .replace("\\setmonofont{JetBrains Mono}", "   \\setmonofont{Fira Code}   ")
-        .replace("\\newfontfamily\\lsHeadingFont{Inter}", "\\newfontfamily\\lsHeadingFont[Scale=1.0]{Lato}")
+        .replace("\\setfontfamily\\lsHeadingFont{Inter}", "\\setfontfamily\\lsHeadingFont[Scale=1.0]{Lato}")
         .replace("\\def\\lsScale{1}", "\\def\\lsScale{abc}");
       out = addAfterOpening(out, "\\renewcommand{\\unknown}{value}");
       return out;

@@ -92,7 +92,8 @@ function readLatexStyle(block: string): Partial<DeckStyle> {
       if (hex !== null) style[LATEX_COLOURS[colour[1]!]!] = hex;
       continue;
     }
-    const font = /^\s*\\(setmainfont|setmonofont|newfontfamily\s*\\lsHeadingFont)\s*(?:\[[^\]]*\])?\s*\{(.*)\}\s*$/.exec(line);
+    const font = /^\s*\\(setmainfont|setmonofont|(?:new|set)fontfamily\s*\\lsHeadingFont)\s*(?:\[[^\]]*\])?\s*\{(.*)\}\s*$/.exec(line)
+      ?? /^\s*\\IfFontExistsTF\s*\{[^{}]*\}\s*\{\s*\\(setmainfont|setmonofont|setfontfamily\s*\\lsHeadingFont)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}\s*\}/.exec(line);
     if (font) {
       const name = normaliseDeckFont(font[2]!);
       const token: DeckStyleFontToken = font[1] === "setmainfont" ? "bodyFont" : font[1] === "setmonofont" ? "monoFont" : "headingFont";
@@ -164,6 +165,8 @@ function canonicalBlock(template: SourceDeckTemplate, style: DeckStyle, text: st
   return [`${comment} labshelf:style`, ...body, `${comment} labshelf:style end`, ""].join("\n");
 }
 
+// Under XeLaTeX and LuaLaTeX each font is set only when it is installed; otherwise Fira Sans from TeX Live (Latin, Greek and Cyrillic),
+// and without that fontspec's Latin Modern, so a missing font never stops the build.
 function latexBody(template: SourceDeckTemplate, style: DeckStyle): string[] {
   const hex = (value: string) => value.slice(1).toUpperCase();
   const lines = [
@@ -175,10 +178,12 @@ function latexBody(template: SourceDeckTemplate, style: DeckStyle): string[] {
     `\\def\\lsScale{${String(style.scale)}}`,
     "\\iftutex",
     "  \\usepackage{fontspec}",
-    `  \\setmainfont{${style.bodyFont}}`,
-    `  \\setsansfont{${style.bodyFont}}`,
-    `  \\setmonofont{${style.monoFont}}`,
-    `  \\newfontfamily\\lsHeadingFont{${style.headingFont}}`,
+    `  \\providecommand\\lsFallbackFont[1]{\\IfFontExistsTF{FiraSans-Regular.otf}{#1{FiraSans}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]}{}}`,
+    `  \\IfFontExistsTF{${style.bodyFont}}{\\setmainfont{${style.bodyFont}}}{\\lsFallbackFont\\setmainfont}`,
+    `  \\IfFontExistsTF{${style.bodyFont}}{\\setsansfont{${style.bodyFont}}}{\\lsFallbackFont\\setsansfont}`,
+    `  \\IfFontExistsTF{${style.monoFont}}{\\setmonofont{${style.monoFont}}}{}`,
+    "  \\let\\lsHeadingFont\\relax",
+    `  \\IfFontExistsTF{${style.headingFont}}{\\setfontfamily\\lsHeadingFont{${style.headingFont}}}{\\lsFallbackFont{\\setfontfamily\\lsHeadingFont}}`,
     "\\else",
     "  \\let\\lsHeadingFont\\relax",
     "\\fi",

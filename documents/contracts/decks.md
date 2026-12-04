@@ -146,7 +146,7 @@ Only the newline the block needs to sit on its own lines is added before it (whe
 
 **Write rule.** `setSourceDeckStyle(format, text, style)` returns one `SourceDeckChange` (one undo step). It always writes the whole block in the canonical form below from the given style, so a hand edit inside the block is replaced. The cursor is the block start. The same text and style give the same text (idempotent). It returns null for an unknown template, an opening marker without its end, or an invalid style.
 
-**The six forms** (default style). LaTeX colours are written as upper-case hex without `#`. Typst colours are written in lower case.
+**The six forms** (default style). LaTeX colours are written as upper-case hex without `#`. Typst colours are written in lower case. Under XeLaTeX and LuaLaTeX each LaTeX font is set only when `\IfFontExistsTF` finds it; otherwise body and heading fall back to Fira Sans from TeX Live (Latin, Greek and Cyrillic) and, without it, to fontspec's Latin Modern, so a font that is not installed never stops the build. The new-deck scaffolds load `fontspec` under `\iftutex` and `inputenc`, T1 `fontenc` and (when installed) `textgreek` otherwise, with `amsmath` after the conditional so the block lands outside it.
 
 beamer and beamerposter:
 
@@ -160,10 +160,12 @@ beamer and beamerposter:
 \def\lsScale{1}
 \iftutex
   \usepackage{fontspec}
-  \setmainfont{Inter}
-  \setsansfont{Inter}
-  \setmonofont{JetBrains Mono}
-  \newfontfamily\lsHeadingFont{Inter}
+  \providecommand\lsFallbackFont[1]{\IfFontExistsTF{FiraSans-Regular.otf}{#1{FiraSans}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]}{}}
+  \IfFontExistsTF{Inter}{\setmainfont{Inter}}{\lsFallbackFont\setmainfont}
+  \IfFontExistsTF{Inter}{\setsansfont{Inter}}{\lsFallbackFont\setsansfont}
+  \IfFontExistsTF{JetBrains Mono}{\setmonofont{JetBrains Mono}}{}
+  \let\lsHeadingFont\relax
+  \IfFontExistsTF{Inter}{\setfontfamily\lsHeadingFont{Inter}}{\lsFallbackFont{\setfontfamily\lsHeadingFont}}
 \else
   \let\lsHeadingFont\relax
 \fi
@@ -250,7 +252,7 @@ peace-of-posters (the same `#let` lines, then; the prefix is the import's alias,
 
 **Read-back.** `readSourceDeckStyle(format, text)` gives the template, the block (`{from, to, text}`, or null) and the tokens it sets. It returns null when the source is no deck of a known template. Only lines inside the block are parsed, and spacing and extra lines are tolerated:
 
-- LaTeX: `\definecolor{ls<Name>}{HTML}{RRGGBB}` (also `{rgb}{r,g,b}` from 0 to 1 and `{RGB}{r,g,b}` from 0 to 255), `\setmainfont{…}` for `bodyFont`, `\setmonofont{…}` for `monoFont`, `\newfontfamily\lsHeadingFont[…]{…}` for `headingFont`, and `\def\lsScale{n}`.
+- LaTeX: `\definecolor{ls<Name>}{HTML}{RRGGBB}` (also `{rgb}{r,g,b}` from 0 to 1 and `{RGB}{r,g,b}` from 0 to 255), `\setmainfont{…}` for `bodyFont`, `\setmonofont{…}` for `monoFont`, `\setfontfamily\lsHeadingFont[…]{…}` (or `\newfontfamily`, as blocks written before the font guard have it) for `headingFont`, each alone on its line or as the true branch of `\IfFontExistsTF{…}{…}{…}`, and `\def\lsScale{n}`.
 - Typst: `#let ls-<name> = rgb("#…")` (also `rgb(r, g, b)` from 0 to 255), `#let ls-<heading|body|mono>-font = "…"`, and `#let ls-scale = n`.
 
 A token that is missing or invalid is absent from the `Partial` result. With no block, the style is `{}`.
@@ -453,9 +455,9 @@ An edit changes only the value of one property, the last declaration of that nam
 | `background` | `--deck-bg` | `#rrggbb` |
 | `text` | `--deck-fg` | `#rrggbb` |
 | `muted` | `--deck-muted` | `#rrggbb` |
-| `headingFont` | `--deck-heading-font` | one family name, as written (`Inter`) |
-| `bodyFont` | `--deck-font` | one family name, as written |
-| `monoFont` | `--deck-mono-font` | one family name, as written |
+| `headingFont` | `--deck-heading-font` | the family quoted, then a fallback stack |
+| `bodyFont` | `--deck-font` | the family quoted, then a fallback stack |
+| `monoFont` | `--deck-mono-font` | the family quoted, then a fallback stack |
 | `scale` | `--deck-scale` | unitless number from 0.5 to 3 |
 
 ```css
@@ -466,17 +468,17 @@ An edit changes only the value of one property, the last declaration of that nam
   --deck-bg: #ffffff;
   --deck-fg: #1a1a1a;
   --deck-muted: #6b7280;
-  --deck-heading-font: Inter;
-  --deck-font: Inter;
-  --deck-mono-font: JetBrains Mono;
+  --deck-heading-font: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --deck-font: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --deck-mono-font: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
   --deck-scale: 1;
   /* labshelf:style end */
 }
 ```
 
-The section is the line `  /* labshelf:style */`, one `  --name: value;` line per token in the order above, and the line `  /* labshelf:style end */`, placed at the end of the rule so its values win over earlier declarations of the same names. A rule without the section gets it appended at its end; a file without a `:root` rule gets `:root {`, the section and `}` appended at the end of the file (after a newline when the file does not end in one); an existing section is replaced in place. Every byte outside the section stays, and writing the same style again gives the same text. `setThemeStyle` returns null for an invalid style or an opening marker without its end line.
+The section is the line `  /* labshelf:style */`, one `  --name: value;` line per token in the order above, and the line `  /* labshelf:style end */`, placed at the end of the rule so its values win over earlier declarations of the same names. A rule without the section gets it appended at its end; a file without a `:root` rule gets `:root {`, the section and `}` appended at the end of the file (after a newline when the file does not end in one); an existing section is replaced in place. Every byte outside the section stays, and writing the same style again gives the same text. `setThemeStyle` returns null for an invalid style or an opening marker without its end line. The fallback stack is `"Helvetica Neue", Arial, system-ui, sans-serif`, or `Georgia, "Times New Roman", serif` for a family whose name reads as a serif (Georgia, Times, Lora, a name with "Serif" and not "Sans", and similar), or `ui-monospace, Menlo, Consolas, monospace` for `monoFont`, so a family the system lacks (Inter is not bundled) is never shown or printed in the browser's default Times.
 
-Reading looks only inside the section: declarations are parsed like the other theme properties (comments and strings are skipped, spacing and extra lines are tolerated), colours come back as lower case `#rrggbb`, and a token whose value is invalid is absent. With no section, the same names are read from the `:root` declarations (the last of a name wins), so a scaffolded deck gives `background`, `text` and `accent` from `--deck-bg`, `--deck-fg` and `--deck-accent`; its `--deck-font: system-ui, sans-serif` is not one family name, so `bodyFont` is absent. `readThemeProperties` and `setThemeProperty` see the section's lines as ordinary `:root` declarations.
+Reading looks only inside the section: declarations are parsed like the other theme properties (comments and strings are skipped, spacing and extra lines are tolerated), colours come back as lower case `#rrggbb`, a font is the first family of its stack (quotes removed), and a token whose value is invalid is absent. With no section, the same names are read from the `:root` declarations (the last of a name wins), so a scaffolded deck gives `background`, `text` and `accent` from `--deck-bg`, `--deck-fg` and `--deck-accent`; its `--deck-font: system-ui, sans-serif` is not one family name, so `bodyFont` is absent. `readThemeProperties` and `setThemeProperty` see the section's lines as ordinary `:root` declarations.
 
 ## Kits
 
