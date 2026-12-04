@@ -55,7 +55,7 @@ describe("showRunProgress", () => {
     expect(cancels).toBe(0);
   });
 
-  it("2.2c after null the single-cell running display is back, with its Cancel", () => {
+  it("2.2c after null the single-cell running display is back, with its Stop", () => {
     const cancelled: string[] = [];
     const status = createCellRunStatus({ onCancel: (id) => cancelled.push(id) });
     showRunProgress(status, PROGRESS, () => undefined);
@@ -63,7 +63,7 @@ describe("showRunProgress", () => {
     status.start("r1", "bound", "python");
     status.show("r1", "running");
     expect(status.el.textContent).toContain("Running bound…");
-    expect(buttons(status.el).map((b) => b.textContent)).toEqual(["Cancel"]);
+    expect(buttons(status.el).map((b) => b.textContent)).toEqual(["Stop"]);
     buttons(status.el)[0]!.click();
     expect(cancelled).toEqual(["r1"]);
   });

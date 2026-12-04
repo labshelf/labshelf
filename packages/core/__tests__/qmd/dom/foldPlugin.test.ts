@@ -483,3 +483,68 @@ describe("A8 Run section", () => {
   });
 });
 
+
+describe("the summary line shows the run of its cell (QA 0.0.4 G23)", () => {
+  const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("says 'running… N s' with a Stop that cancels, then goes back to the summary at the end", async () => {
+    const { view } = mountBody(await notebookBody());
+    setFold(view, { cell: ["cell-3", true] });
+    const cell = dom(view, cells(view)[2]!);
+    const cancelled: Event[] = [];
+    view.dom.addEventListener("qmd-cell-cancel", (event) => cancelled.push(event));
+    cell.classList.add("is-run-requested", "is-running");
+    await flush();
+    const summary = summaryOf(view, cells(view)[2]!)!;
+    expect(summary.dataset.state).toBe("running");
+    expect(summary.textContent).toMatch(/Python · running… 0 s/);
+    expect(summary.textContent).not.toContain("not run");
+    summary.querySelector<HTMLButtonElement>(".qmd-cell-summary-stop")!.click();
+    expect(cancelled).toHaveLength(1);
+    expect(foldStateOf(view.state).cells.has("cell-3")).toBe(true);
+    cell.classList.remove("is-run-requested", "is-running");
+    await flush();
+    expect(summaryOf(view, cells(view)[2]!)!.textContent).toContain("not run");
+  });
+
+  it("says 'queued' on a cell waiting its turn in a run", async () => {
+    const { view } = mountBody(await notebookBody());
+    setFold(view, { cell: ["cell-3", true] });
+    dom(view, cells(view)[2]!).classList.add("is-queued");
+    await flush();
+    const summary = summaryOf(view, cells(view)[2]!)!;
+    expect(summary.dataset.state).toBe("queued");
+    expect(summary.textContent).toContain("Python · queued");
+  });
+
+  it("shows a running folded cell without output as running too", async () => {
+    const { view } = mountBody(cellText("python", null, "while True: pass"));
+    const cell = dom(view, cells(view)[0]!);
+    expect(summaryOf(view, cells(view)[0]!)!.textContent).toContain("not run");
+    cell.classList.add("is-run-requested", "is-running");
+    await flush();
+    expect(summaryOf(view, cells(view)[0]!)!.textContent).toContain("running…");
+  });
+
+  it("names the first code line of each collapsed cell, so they tell apart", async () => {
+    const { view } = mountBody(await notebookBody());
+    setFold(view, { cell: ["cell-3", true] });
+    expect(summaryOf(view, cells(view)[2]!)!.querySelector(".qmd-cell-summary-hint")!.textContent).toBe("z = 3");
+  });
+
+  it("says a cell in a language no host runs is not supported, instead of 'not run'", () => {
+    const { view } = mountBody(cellText("julia", null, "x = 1"));
+    const summary = summaryOf(view, cells(view)[0]!)!;
+    expect(summary.dataset.state).toBe("unsupported");
+    expect(summary.textContent).toContain("not supported");
+    expect(summary.textContent).not.toContain("not run");
+  });
+
+  it("keeps the top margin of a cell whose summary shows, so the insert gap does not cover it", async () => {
+    const { view } = mountBody(await notebookBody());
+    setFold(view, { cell: ["a", true] });
+    expect(dom(view, cells(view)[0]!).classList.contains("qmd-cell-has-summary")).toBe(true);
+    setFold(view, { cell: ["a", false] });
+    expect(dom(view, cells(view)[0]!).classList.contains("qmd-cell-has-summary")).toBe(false);
+  });
+});

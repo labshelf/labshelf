@@ -178,7 +178,7 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 .qmd-cell { border-radius: var(--ls-radius-lg); }
 .qmd-editor .qmd-cell.ProseMirror-selectednode { outline: none; }
 .qmd-cell-panel[hidden] { display: none; }
-.qmd-editor .ProseMirror > .qmd-cell.qmd-cell-folded { margin-top: 0; }
+.qmd-editor .ProseMirror > .qmd-cell.qmd-cell-folded:not(.qmd-cell-has-summary) { margin-top: 0; }
 .qmd-editor .ProseMirror > .qmd-cell-folded + .qmd-output { margin-top: var(--ls-space-5); }
 .qmd-editor .ProseMirror > .qmd-cell-folded:first-child + .qmd-output { margin-top: 0; }
 .qmd-cell-has-output .qmd-cell-actions { display: none; }
@@ -237,6 +237,14 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 .qmd-cell-summary svg, .qmd-section-toggle svg { width: var(--ls-text-xs); height: var(--ls-text-xs); }
 .qmd-cell-summary-glyph.is-error, .qmd-cell-summary[data-state="error"] .qmd-cell-summary-text { color: var(--ls-error); }
 .qmd-cell-summary-stale { display: inline-flex; align-items: center; gap: var(--ls-space-1); margin-left: var(--ls-space-2); color: var(--ls-warning); }
+/* A cell's first code line (or label) after its summary, so collapsed cells tell apart; and the running and queued line, with its spinner and Stop. */
+.qmd-cell-summary-hint { min-width: 0; margin-left: var(--ls-space-2); overflow: hidden; color: var(--ls-desc); font-family: var(--ls-mono); text-overflow: ellipsis; white-space: nowrap; }
+.qmd-cell-summary[data-state="running"], .qmd-cell-summary[data-state="queued"] { color: var(--ls-fg); }
+.qmd-cell-summary[data-state="unsupported"] .qmd-cell-summary-text { color: var(--ls-warning); }
+.qmd-cell-summary-spinner { display: inline-flex; animation: qmd-run-spin 1s linear infinite; }
+.qmd-cell-summary-stop { margin-left: auto; padding: 0 var(--ls-space-2); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-sm); background: transparent; color: var(--ls-fg); cursor: pointer; font: inherit; }
+.qmd-cell-summary-stop:hover { background: var(--ls-toolbar-hover); }
+.qmd-cell-summary-stop:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: 0; }
 .qmd-section-toggle { display: inline-flex; align-items: center; gap: var(--ls-space-1); margin-left: var(--ls-space-2); padding: 0 var(--ls-space-1); border: 0; border-radius: var(--ls-radius-sm); background: transparent; color: var(--ls-desc); cursor: pointer; font: var(--ls-text-xs) / 1.4 var(--ls-font); vertical-align: middle; user-select: none; }
 .qmd-section-toggle:hover { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
 /* Run section (D10) sits beside the chevron and reveals with it; disabled without a runner. */
@@ -390,10 +398,15 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 .qmd-run-status-missing { color: var(--ls-fg); }
 .qmd-run-status-progress { color: var(--ls-fg); }
 @keyframes qmd-run-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .qmd-run-status-spinner, .qmd-cell.is-running .qmd-cell-run-spinner, .qmd-output.is-running .qmd-output-run-spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .qmd-cell-summary-spinner, .qmd-run-status-spinner, .qmd-cell.is-running .qmd-cell-run-spinner, .qmd-output.is-running .qmd-output-run-spinner { animation: none; } }
 
 /* An image that is loading or not found: its alt text, without the browser's broken-image icon. */
 .qmd-editor .ProseMirror .qmd-image-missing { color: var(--ls-desc); font-size: var(--ls-text-xs); }
+/* A PDF figure, which an img cannot draw: a bordered label with its file name. */
+.qmd-editor .ProseMirror .qmd-image-pdf { display: inline-block; padding: 2px 6px; border: 1px dashed var(--ls-border); border-radius: 3px; }
+/* The caption of a #fig- figure (its alt text), centred under the image as Quarto renders it. */
+.qmd-editor .ProseMirror .qmd-image-caption { display: block; margin-top: 4px; text-align: center; color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.qmd-editor .ProseMirror .qmd-image-caption[hidden] { display: none; }
 
 /* A pipe table: header row, column alignment from the separator row (set on each cell), quiet borders, scrolled sideways when wider than the column. */
 .qmd-editor .ProseMirror .qmd-table { max-width: 100%; overflow-x: auto; }
