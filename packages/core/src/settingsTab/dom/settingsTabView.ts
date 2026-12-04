@@ -27,7 +27,7 @@ function layoutKey(state: SettingsTabState, panels: Readonly<Record<string, Sett
   return SETTINGS_ITEMS.filter((item) => isProvided(item, state, panels, upcoming)).map((item) => item.id).join("|");
 }
 
-const isPanel = (row: RowView): boolean => row.item.type === "panel";
+const isPanel = (row: RowView): boolean => row.item.type === "panel" || row.item.type === "aiCard";
 
 /** One card of rows under the group's title; a card whose rows are all previews says so once at its top, beside the title. */
 function renderRowCard(title: string, members: RowView[]): HTMLElement {

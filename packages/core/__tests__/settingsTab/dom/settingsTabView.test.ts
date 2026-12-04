@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
-// Tests the Settings view: categories from the catalog, only what the host provides, saving each kind, Reset, dependent rows, secrets, actions, panels, search and focus asks.
+// Tests the Settings view: categories from the catalog, only what the host provides, saving each kind, Reset, dependent rows, actions, panels, search and focus asks.
 import { createSettingsFocus, type SettingsTabPort, type SettingsTabState, type SettingsTabValue } from "../../../src/settingsTab/settingsTab.js";
 import { mountSettingsTabView } from "../../../src/settingsTab/dom/settingsTabView.js";
+import { DEFAULT_AI_SETTINGS } from "../../../src/ai/aiSettings.js";
 
 const STATE: SettingsTabState = {
   values: {
@@ -11,11 +12,11 @@ const STATE: SettingsTabState = {
     "reader.hoverDelayMs": { value: 300, isDefault: false },
     "reader.defaultZoom": { value: "page-width", isDefault: true },
     "library.columns": { value: ["creator", "year"], isDefault: false },
-    "ai.anthropicKey": { value: "", isDefault: true, isSet: true },
     "cells.pythonPath": { value: "", isDefault: true, status: { text: "Found /usr/bin/python3", tone: "ok" } },
   },
-  actions: ["ai.rebuildIndex"],
+  actions: ["library.makeSearchable"],
   panels: ["account", "proxies"],
+  ai: { settings: DEFAULT_AI_SETTINGS, keys: [], notices: [], available: true, functions: { readImages: true, similar: false }, models: {}, tests: {} },
 };
 
 function fakePort(initial: SettingsTabState = STATE) {
@@ -25,7 +26,6 @@ function fakePort(initial: SettingsTabState = STATE) {
     emit: (state: SettingsTabState) => listener?.(state),
     watch: (next: (state: SettingsTabState) => void) => { listener = next; next(initial); return () => { listener = undefined; }; },
     set: async (id: string, value: SettingsTabValue | undefined) => { port.calls.push(["set", id, value]); },
-    setSecret: async (id: string, value: string | undefined) => { port.calls.push(["secret", id, value]); },
     runAction: async (id: string) => { port.calls.push(["action", id]); },
     browse: async (id: string) => { port.calls.push(["browse", id]); },
   } satisfies SettingsTabPort & Record<string, unknown>;
@@ -160,25 +160,13 @@ describe("Settings view", () => {
     expect(control<HTMLInputElement>(root, "reader.hoverDelayMs").disabled).toBe(false);
   });
 
-  it("writes a secret once, never shows it back, and removes it", () => {
-    const { root, port } = mount();
-    const input = control<HTMLInputElement>(root, "ai.anthropicKey");
-    expect(input.type).toBe("password");
-    expect(root.querySelector('[data-setting="ai.anthropicKey"]')?.textContent).toContain("A key is saved on this device");
-    input.value = "sk-123";
-    input.dispatchEvent(new Event("input"));
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
-    expect(input.value).toBe("");
-    [...root.querySelectorAll<HTMLButtonElement>('[data-setting="ai.anthropicKey"] button')].find((b) => b.textContent === "Remove")?.click();
-    expect(port.calls).toEqual([["secret", "ai.anthropicKey", "sk-123"], ["secret", "ai.anthropicKey", undefined]]);
-  });
-
   it("runs an action, browses for a path and shows the path's status", () => {
     const { root, port } = mount();
-    (root.querySelector('[data-setting="ai.rebuildIndex"] button') as HTMLButtonElement).click();
+    port.emit({ ...STATE, values: { ...STATE.values, "ocr.enabled": { value: true, isDefault: true } } });
+    (root.querySelector('[data-setting="library.makeSearchable"] button') as HTMLButtonElement).click();
     (root.querySelector('[data-setting="cells.pythonPath"] .ls-btn') as HTMLButtonElement).click();
     (root.querySelector('[data-setting="general.libraryFolder"] .ls-btn') as HTMLButtonElement).click();
-    expect(port.calls).toEqual([["action", "ai.rebuildIndex"], ["browse", "cells.pythonPath"], ["browse", "general.libraryFolder"]]);
+    expect(port.calls).toEqual([["action", "library.makeSearchable"], ["browse", "cells.pythonPath"], ["browse", "general.libraryFolder"]]);
     expect(root.querySelector('[data-setting="cells.pythonPath"] .st-status')?.textContent).toBe("Found /usr/bin/python3");
   });
 

@@ -1,7 +1,7 @@
 // The "From paper…" port of the VS Code surfaces: the open library's papers and PDFs through its services, crops from the
 // platform's PDF renderer, and the platform's equation port, arXiv cache and AI table reader. Rebuilt when the library changes.
 import {
-  createLibraryPaperObjects, createPaperFiles, type EquationPort, type ILogger, type OpenPaperPdf, type PageBox, type PaperObjectsPort, type PdfTextSource,
+  createLibraryPaperObjects, createPaperFiles, type EquationPort, type ILogger, type OpenPaperPdf, type PageBox, type PaperObjectsPort, type PdfTextSource, type ReadImagesSettings,
 } from "@labshelf/core";
 import type { ActiveServices } from "../command/index.js";
 import { createEprintCache, userAgentFetch } from "../equations/equationPort.js";
@@ -22,6 +22,8 @@ export interface VsCodePaperObjectsDeps<D extends PdfTextSource> {
   equationPort?(services: ActiveServices): EquationPort | undefined;
   /** The AI table reader, logging to the open library's log; tables are not read from an image without it. */
   tableVision?(logger: ILogger): (png: Uint8Array) => Promise<string | null>;
+  /** The Read images method switches; the arXiv table step is skipped while the paper-source method is off. */
+  readImages?: () => Promise<Pick<ReadImagesSettings, "arxiv">>;
   /** The extension version, for the User-Agent arXiv sees. */
   version: string;
 }
@@ -46,6 +48,7 @@ export function createVsCodePaperObjects<D extends PdfTextSource>(deps: VsCodePa
       ...(equation ? { equationOf: () => equation } : {}),
       ...(root ? { eprint: { fetch: userAgentFetch(deps.version), cache: createEprintCache({ fs, join, root }) } } : {}),
       ...(deps.tableVision ? { tableVision: deps.tableVision(services.logger) } : {}),
+      ...(deps.readImages ? { readImages: deps.readImages } : {}),
       logger: services.logger,
     });
   }

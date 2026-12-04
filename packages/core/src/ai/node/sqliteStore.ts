@@ -29,6 +29,11 @@ const SCHEMA = `
     paper_id TEXT PRIMARY KEY,
     content_hash TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS ai_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
 `;
 
 /** Applies the AI subsystem schema. Safe to call multiple times. */
@@ -59,6 +64,14 @@ export class SqliteHashCache implements IIndexedHashes {
 
   delete(paperId: string): void {
     this.db.prepare("DELETE FROM indexed_papers WHERE paper_id = ?").run(paperId);
+  }
+
+  count(): number {
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM indexed_papers").get() as { n: number }).n;
+  }
+
+  clear(): void {
+    this.db.exec("DELETE FROM indexed_papers");
   }
 }
 
@@ -113,6 +126,7 @@ export class SqliteVectorIndex implements IVectorStore {
   ): Promise<void> {
     if (records.length === 0) return;
     const paperIds = Array.from(new Set(records.map((r) => r.record.paperId)));
+    dropOtherDimensions(this.db, records[0]!.embedding.length);
     for (const pid of paperIds) {
       this.db.prepare(`DELETE FROM chunk_embeddings WHERE paper_id = ?`).run(pid);
     }
@@ -147,7 +161,7 @@ export class SqliteVectorIndex implements IVectorStore {
     filter?: VectorFilter,
   ): Promise<VectorMatch[]> {
     const rows = this.loadCandidates(filter);
-    const scored: VectorMatch[] = rows.map((row) => ({
+    const scored: VectorMatch[] = rows.filter((row) => row.dim === query.length).map((row) => ({
       id: row.id,
       paperId: row.paper_id,
       kind: row.kind,
@@ -203,6 +217,31 @@ function dropForeignKeyEmbeddings(db: DatabaseSync, logger: ILogger): void {
   });
 }
 
+/** Empties the index: every paper is embedded again on the next rebuild. */
+function clearIndex(db: DatabaseSync): void {
+  db.exec("DELETE FROM chunk_embeddings; DELETE FROM indexed_papers;");
+}
+
+// Vectors of another size cannot be compared: a server that changed its model behind the same name makes every older row useless.
+function dropOtherDimensions(db: DatabaseSync, dim: number): void {
+  if (db.prepare("SELECT 1 FROM chunk_embeddings WHERE dim != ? LIMIT 1").get(dim) !== undefined) clearIndex(db);
+}
+
+/**
+ * Makes the index belong to `modelId`: rows embedded by another model are cleared with the content hashes, so the next rebuild indexes
+ * every paper again. The model is kept in `ai_meta`; an index older than that table is judged by its rows' `model_id`.
+ */
+function adoptEmbeddingModel(db: DatabaseSync, modelId: string, logger: ILogger): void {
+  const kept = db.prepare("SELECT value FROM ai_meta WHERE key = 'model_id'").get() as { value: string } | undefined;
+  const foreignRow = db.prepare("SELECT model_id FROM chunk_embeddings WHERE model_id != ? LIMIT 1").get(modelId) as { model_id: string } | undefined;
+  const previous = kept?.value ?? foreignRow?.model_id;
+  if ((kept !== undefined && kept.value !== modelId) || foreignRow !== undefined) {
+    clearIndex(db);
+    void logger.log("INFO", "ai", "Embedding model changed; papers will be indexed again", { previous, modelId });
+  }
+  db.prepare("INSERT INTO ai_meta (key, value) VALUES ('model_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(modelId);
+}
+
 async function openAiDatabase(databasePath: string, fileSystem: Pick<IFileSystem, "ensureDir">, logger: ILogger): Promise<DatabaseSync> {
   await fileSystem.ensureDir(path.dirname(databasePath));
   // PLATFORM: node:sqlite is behind a flag on Node 22.6, so it loads on first use, never when the barrel is imported.
@@ -217,9 +256,9 @@ async function openAiDatabase(databasePath: string, fileSystem: Pick<IFileSystem
 export const openAiStorage: OpenAiStorage = async (databasePath, fileSystem, logger) => {
   const connection = await openAiDatabase(databasePath, fileSystem, logger);
   return {
-    createStores: (embeddingModelId) => ({
-      vectorStore: new SqliteVectorIndex(connection, embeddingModelId),
-      hashes: new SqliteHashCache(connection),
-    }),
+    createStores: (embeddingModelId) => {
+      adoptEmbeddingModel(connection, embeddingModelId, logger);
+      return { vectorStore: new SqliteVectorIndex(connection, embeddingModelId), hashes: new SqliteHashCache(connection) };
+    },
   };
 };

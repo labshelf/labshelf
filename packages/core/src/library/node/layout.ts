@@ -7,6 +7,7 @@ import { link, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { AI_KEY_RECORDS_FILE } from "../../ai/aiSettings.js";
 import type { ILogger } from "../../ports/index.js";
 import {
   mergeSharedConfig, parseSharedConfig, serializeSharedConfig, type SharedConfig, type SharedConfigUpdate,
@@ -25,6 +26,14 @@ export function resolveDeviceStateDir(env: NodeJS.ProcessEnv = process.env, plat
   if (env["XDG_STATE_HOME"]) { return path.join(env["XDG_STATE_HOME"], "labshelf"); }
   if (platform === "darwin") { return path.join(os.homedir(), "Library", "Application Support", "labshelf"); }
   return path.join(os.homedir(), ".local", "state", "labshelf");
+}
+
+/**
+ * The machine's record of which app holds an AI key for which provider (`AiKeyRecords`, no secret in it), shared by VS Code and LabShelf
+ * Helper on this machine and never synced: it sits in the device state folder, outside every library.
+ */
+export function deviceAiKeyRecordsPath(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(resolveDeviceStateDir(env), AI_KEY_RECORDS_FILE);
 }
 
 export interface DeviceLocalLayout {

@@ -1,14 +1,18 @@
-// The browser reader's equation port: arXiv source fetched from the extension page, cached in the library's file system, then pix2tex through LabShelf Helper when the page has one, then an AI provider with a key kept in this browser.
+// The browser reader's equation port: arXiv source fetched from the extension page, cached in the library's file system, then pix2tex through LabShelf Helper when the page has one, then the Read images AI connection with a key kept in this browser, only while the helper is ready (AI features need a desktop side). Each method follows its Read images switch.
 import {
   EPRINT_CACHE_DIR,
   SOURCE_FACTS_SUFFIX,
   createPaperSourceFacts,
+  AI_DEFAULT_VISION_MODELS,
+  DEFAULT_AI_SETTINGS,
   createAiVisionSource,
   createArxivEquationSource,
   createEquationExtractor,
   formatError,
+  gateEquationSource,
+  resolveAiUseWithKeys,
   type AiCredentialStore,
-  type AiProvider,
+  type AiSettings,
   type EprintCache,
   type EquationPort,
   type EquationSource,
@@ -43,7 +47,6 @@ export function createBrowserSourceFacts(fs: LibraryFileSystem, logger: ILogger)
 }
 
 const MODULE = "browser.equations";
-const AI_PROVIDERS: readonly AiProvider[] = ["anthropic", "openai"];
 
 /** The helper's status, connecting once when it is not known yet; a rejected connect counts as no helper. */
 async function statusOf(helper: ILatexHelper, logger: ILogger): Promise<HelperState | undefined> {
@@ -98,50 +101,69 @@ function createHelperPix2tex(helperOf: () => ILatexHelper, logger: ILogger, open
 }
 
 /**
- * The AI vision source over the browser's key store, with the flag the extractor's synchronous `aiKey` offer reads: it is
- * refreshed at creation, by each `available` check and by `addAiKey`, which the reader's inline form calls after it stored a key.
+ * The AI vision source over the browser's key store and AI settings, usable only while the page's helper is ready, with the flag the
+ * extractor's synchronous `aiKey` offer reads: it is refreshed at creation, by each `available` check and by `addAiKey`, which the reader's
+ * inline form calls after it stored a key. The form is offered while the AI method is on and has no usable connection.
  */
-function createBrowserAiSource(credentials: AiCredentialStore, logger: ILogger): {
+function createBrowserAiSource(credentials: AiCredentialStore, settings: () => Promise<AiSettings>, helperOf: () => ILatexHelper, logger: ILogger): {
   source: EquationSource;
   offer: () => boolean;
   addAiKey: NonNullable<EquationPort["addAiKey"]>;
 } {
   const ai = createAiVisionSource({
+    settings,
     credentials,
     // INVARIANT: the global fetch is called as a bare function; as a method of another object it throws Illegal invocation.
     fetch: (url, init) => fetch(url, init),
     logger,
   });
-  let hasKey = false;
+  let missingKey = false;
   const refresh = async (): Promise<boolean> => {
-    const keys = await Promise.all(AI_PROVIDERS.map((provider) => credentials.get(provider)));
-    hasKey = keys.some((key) => key !== undefined && key.trim() !== "");
-    return hasKey;
+    const current = await settings();
+    const use = await resolveAiUseWithKeys(current, current.readImages, credentials, AI_DEFAULT_VISION_MODELS);
+    missingKey = current.readImages.ai && (use === "noKey" || use === "noConnection");
+    return !missingKey;
   };
   refresh().catch((error: unknown) => {
     void logger.log("WARN", MODULE, "The stored AI keys could not be read", { error: formatError(error) });
   });
   return {
-    source: { ...ai, available: async (request) => (hasKey = await ai.available(request)) },
-    offer: () => !hasKey,
+    source: {
+      ...ai,
+      available: async (request) => {
+        if ((await statusOf(helperOf(), logger))?.state !== "ready") return false;
+        const usable = await ai.available(request);
+        await refresh();
+        return usable;
+      },
+    },
+    offer: () => helperOf().status()?.state === "ready" && missingKey,
     addAiKey: refresh,
   };
 }
 
-/** The reader's equation port for one open paper: arXiv source, then pix2tex through the page's helper when `helper` is given, then the AI source when `credentials` is given. */
-export function createBrowserEquationPort(deps: { fs: LibraryFileSystem; paper: PaperRecord; logger: ILogger; helper?: () => ILatexHelper; openHelperSetup?: () => void; credentials?: AiCredentialStore }): EquationPort {
+/**
+ * The reader's equation port for one open paper: arXiv source, then pix2tex through the page's helper when `helper` is given, then the AI
+ * source when `credentials` is given and the helper is ready. `aiSettings` holds the Read images switches and the AI connection; absent, every
+ * method is on and no connection is set.
+ */
+export function createBrowserEquationPort(deps: {
+  fs: LibraryFileSystem; paper: PaperRecord; logger: ILogger; helper?: () => ILatexHelper; openHelperSetup?: () => void; credentials?: AiCredentialStore;
+  aiSettings?: () => Promise<AiSettings>;
+}): EquationPort {
   const { fs, paper, logger, helper, openHelperSetup, credentials } = deps;
-  const source = createArxivEquationSource({
+  const settings = deps.aiSettings ?? (async () => DEFAULT_AI_SETTINGS);
+  const source = gateEquationSource(createArxivEquationSource({
     recordOf: async (paperId) => (paperId === paper.id ? paper : undefined),
     // INVARIANT: the global fetch is called as a bare function; as a method of another object it throws Illegal invocation.
     fetch: (url, init) => fetch(url, init),
     cache: createEprintCache(fs),
     logger,
-  });
+  }), async () => (await settings()).readImages.arxiv);
   const pix2tex = helper ? createHelperPix2tex(helper, logger, openHelperSetup) : undefined;
-  const ai = credentials ? createBrowserAiSource(credentials, logger) : undefined;
+  const ai = credentials && helper ? createBrowserAiSource(credentials, settings, helper, logger) : undefined;
   return createEquationExtractor({
-    sources: [source, ...(pix2tex ? [pix2tex.source] : []), ...(ai ? [ai.source] : [])],
+    sources: [source, ...(pix2tex ? [gateEquationSource(pix2tex.source, async () => (await settings()).readImages.pix2tex)] : []), ...(ai ? [ai.source] : [])],
     offers: { pix2tex: pix2tex ? pix2tex.offer : async () => "none", aiKey: ai ? ai.offer : () => false },
     logger,
     ...(ai ? { addAiKey: ai.addAiKey } : {}),

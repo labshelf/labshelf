@@ -39,7 +39,10 @@ export interface PanelCommandsDeps {
   papersRootUri: () => vscode.Uri | null;
   folderHost: FolderCommandHost;
   showFolderInSidebar: (folder?: LibraryNode) => void;
+  /** The Similar papers service running now; read at each call, since it is swapped when its settings change. */
   getAiService: () => AiService | null;
+  /** How many papers the Related tab lists (the Similar papers count setting). */
+  similarCount?: () => number;
   /** The writing projects' backlink index, shown in the detail pane under "Used in". */
   projectBacklinks: NonNullable<ListPanelDeps["projectBacklinks"]>;
   /** The notes linking to papers and the Spaces holding them, the rest of "Used in". */
@@ -73,7 +76,7 @@ export interface PanelCommandsDeps {
 }
 
 function listPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): ListPanelDeps {
-  const { context, events, papersRootUri, folderHost, showFolderInSidebar, getAiService, adapters, projectBacklinks } = deps;
+  const { context, events, papersRootUri, folderHost, showFolderInSidebar, getAiService, similarCount, adapters, projectBacklinks } = deps;
   return {
     extensionUri: context.extensionUri, paperService: services.paperService, events, logger: services.logger, pathOps: adapters.paths,
     getPapersRoot: () => papersRootUri()?.fsPath ?? null,
@@ -84,7 +87,7 @@ function listPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): ListP
     loadSidecar: (paperId) => services.paperDataStore.load(paperId),
     paperNotes: services.paperNotesStore,
     noteFileIo: createVsCodeNoteFileIo(services.fileSystem, adapters.paths.join),
-    findSimilar: (paper) => findSimilarPapers(getAiService(), paper),
+    findSimilar: (paper) => findSimilarPapers(getAiService(), paper, similarCount?.()),
     projectBacklinks, ...(deps.addToSpace ? { addToSpace: deps.addToSpace } : {}),
     ...(deps.noteLinks ? { noteLinks: deps.noteLinks } : {}), ...(deps.spaces ? { spaces: deps.spaces } : {}),
     citeKeyRename: () => createCiteKeyRenameIo({ services: () => services, projects: deps.projects, spaces: deps.spaces, logger: deps.logger }),

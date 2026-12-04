@@ -40,3 +40,32 @@ describe("createAiService", () => {
     expect(deps.logger.error).not.toHaveBeenCalled();
   });
 });
+
+describe("AiService stats, rebuild and similar papers", () => {
+  const { AiService, findSimilarPapers } = jest.requireActual("../../src/ai/aiService") as typeof import("../../src/ai/aiService");
+
+  it("createAiService keys the stores by a given embedder's model id", () => {
+    const deps = makeDeps();
+    const embedder = { modelId: "openai:x/m", dimensions: 0, embed: async () => [] };
+    createAiService({ ...deps, embedder });
+    expect(deps.storage.createStores).toHaveBeenCalledWith("openai:x/m");
+  });
+
+  it("reports indexed papers and the model, and passes force to the indexer", async () => {
+    const indexer = { rebuildAll: jest.fn(async () => {}) };
+    const service = new AiService({ embedder: new HashEmbeddingProvider(), vectorStore: {} as never, hashes: { count: () => 3 } as never, indexer: indexer as never });
+    expect(await service.stats()).toEqual({ papers: 3, model: "labshelf/hash-bow-384" });
+    await service.rebuildAll({ force: true });
+    expect(indexer.rebuildAll).toHaveBeenCalledWith({ force: true });
+  });
+
+  it("findSimilarPapers scans enough chunks for the count and returns at most count papers", async () => {
+    const matches = Array.from({ length: 30 }, (_v, i) => ({ id: i, paperId: `p${i}`, kind: "section", score: 1 - i / 100 }));
+    const ai = { searchByText: jest.fn(async () => matches) };
+    const paper = { id: "me", title: "A title" } as never;
+    expect(await findSimilarPapers(ai, paper, 20)).toHaveLength(20);
+    expect(ai.searchByText).toHaveBeenLastCalledWith("A title", 100, { excludePaperIds: ["me"] });
+    expect(await findSimilarPapers(ai, paper)).toHaveLength(8);
+    expect(ai.searchByText).toHaveBeenLastCalledWith("A title", 40, { excludePaperIds: ["me"] });
+  });
+});

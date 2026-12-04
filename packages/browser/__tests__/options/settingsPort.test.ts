@@ -2,7 +2,8 @@
  * @jest-environment jsdom
  * @jest-environment-options {"customExportConditions": ["node", "node-addons"]}
  */
-// Tests the browser's Settings port: it reads each store, writes and resets through the right one, keeps one sidebar section on, never sends an AI key back, and runs quick writes one after another.
+// Tests the browser's Settings port: it reads each store, writes and resets through the right one, keeps one sidebar section on, runs quick
+// writes one after another, and reports and runs the AI category (keys by connection id never sent back, records through the Helper).
 const store: Record<string, unknown> = {};
 const changeListeners = new Set<(changes: Record<string, unknown>, area: string) => void>();
 jest.mock("webextension-polyfill", () => ({
@@ -16,14 +17,15 @@ jest.mock("webextension-polyfill", () => ({
   },
 }));
 
-import type { SettingsTabState } from "@labshelf/core";
+import type { AiKeyRecords, SettingsTabState } from "@labshelf/core";
+import type { HelperOcrResult, ILatexHelper } from "@labshelf/core/helper";
 import { createBrowserSettingsPort } from "../../src/options/settingsPort";
 
 const logger = { log: async () => undefined, error: async () => undefined };
 
 /** The port and the state after the writes so far settle. */
-async function open() {
-  const port = createBrowserSettingsPort({ logger, panels: ["log"] });
+async function open(helper?: ILatexHelper) {
+  const port = createBrowserSettingsPort({ logger, panels: ["log"], ...(helper ? { helper: () => helper } : {}) });
   let latest: SettingsTabState | undefined;
   port.watch((state) => { latest = state; });
   const state = async (): Promise<SettingsTabState> => { await new Promise((resolve) => setTimeout(resolve, 0)); return latest!; };
@@ -42,7 +44,7 @@ describe("browser Settings port", () => {
     expect(current.values["reader.vimKeys"]).toEqual({ value: false, isDefault: true });
     expect(current.values["appearance.theme"]).toEqual({ value: "auto", isDefault: true });
     expect(current.values["library.sidebarSections"]).toEqual({ value: ["library", "projects"], isDefault: true });
-    expect(current.values["ai.anthropicKey"]).toEqual({ value: "", isDefault: true, isSet: false });
+    expect(current.values["ai.anthropicKey"]).toBeUndefined();
     expect(current.values["reader.openBeside"]).toBeUndefined();
     expect(current.actions).toEqual(["decks.resetCalibration"]);
     expect(current.panels).toEqual(["log"]);
@@ -67,16 +69,117 @@ describe("browser Settings port", () => {
     expect((await state()).values["library.sidebarSections"]?.value).toEqual(["projects"]);
   });
 
-  it("stores an AI key but only says that one is set, and removes it", async () => {
-    const { port, state } = await open();
-    await port.setSecret("ai.openaiKey", "sk-test");
-    const saved = await state();
-    expect(saved.values["ai.openaiKey"]).toEqual({ value: "", isDefault: true, isSet: true });
-    expect(JSON.stringify(saved)).not.toContain("sk-test");
-    await port.setSecret("ai.openaiKey", undefined);
-    expect((await state()).values["ai.openaiKey"]?.isSet).toBe(false);
+  it("says AI is unavailable without the Helper, and still lists the stored connections without their keys", async () => {
+    store["labshelf.aiKeys"] = { openai: "sk-legacy" };
+    const { state } = await open();
+    const ai = (await state()).ai!;
+    expect(ai.available).toBe(false);
+    expect(ai.functions).toEqual({ readImages: true, similar: false });
+    expect(ai.settings.connections).toEqual([{ id: "openai", provider: "openai", name: "OpenAI" }]);
+    expect(ai.keys).toEqual(["openai"]);
+    expect(ai.notices).toEqual([]);
+    expect(ai.pix2tex).toBeUndefined();
+    expect(JSON.stringify(ai)).not.toContain("sk-legacy");
+  });
+});
+
+/** A ready helper with the given capabilities that keeps the key records in memory and answers ocr with `ocr`. */
+function fakeHelper(capabilities: string[] = ["ocr", "aiKeyRecords"], ocr: HelperOcrResult = { ok: false, reason: "missing", message: "pix2tex is not installed." }) {
+  let records: AiKeyRecords = { records: [] };
+  const status = { state: "ready" as const, helperVersion: "1", host: "helper" as const, tex: { source: "none" as const, complete: false }, capabilities };
+  const raw = {
+    status: () => status,
+    connect: jest.fn(async () => status),
+    aiKeyRecordsRead: jest.fn(async () => records),
+    aiKeyRecordsWrite: jest.fn(async (next: AiKeyRecords) => { records = next; return next; }),
+    ocr: jest.fn(async () => ocr),
+    installPix2tex: jest.fn(async () => undefined),
+  };
+  return { helper: raw as unknown as ILatexHelper, raw, records: () => records, setRecords: (next: AiKeyRecords) => { records = next; } };
+}
+
+describe("browser Settings port, AI category", () => {
+  it("saves a connection with its key by connection id, records the key through the Helper, and never reports the key", async () => {
+    const fake = fakeHelper();
+    const { port, state } = await open(fake.helper);
+    await port.ai!({ op: "saveConnection", connection: { id: "custom", provider: "custom", name: "Ollama", baseUrl: "http://localhost:11434/v1" }, key: "sk-local" });
+    const ai = (await state()).ai!;
+    expect(ai.available).toBe(true);
+    expect(ai.settings.connections).toEqual([{ id: "custom", provider: "custom", name: "Ollama", baseUrl: "http://localhost:11434/v1" }]);
+    expect(ai.keys).toEqual(["custom"]);
+    expect(store["labshelf.aiKeys"]).toEqual({ custom: "sk-local" });
+    expect(fake.records().records).toEqual([{ provider: "custom", app: "browser", addedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }]);
+    expect(JSON.stringify(fake.raw.aiKeyRecordsWrite.mock.calls)).not.toContain("sk-local");
+    expect(JSON.stringify(ai)).not.toContain("sk-local");
   });
 
+  it("removes a key with an empty string, and a connection with its key and its pick", async () => {
+    const { port, state } = await open(fakeHelper().helper);
+    await port.ai!({ op: "saveConnection", connection: { id: "anthropic", provider: "anthropic", name: "Anthropic" }, key: "sk-ant-1" });
+    await port.ai!({ op: "saveConnection", connection: { id: "anthropic", provider: "anthropic", name: "Work" }, key: "" });
+    expect((await state()).ai!.keys).toEqual([]);
+    expect((await state()).ai!.settings.connections[0]!.name).toBe("Work");
+    await port.ai!({ op: "saveConnection", connection: { id: "anthropic", provider: "anthropic", name: "Work" }, key: "sk-ant-2" });
+    const settings = (await state()).ai!.settings;
+    await port.ai!({ op: "setSettings", settings: { ...settings, readImages: { ...settings.readImages, connectionId: "anthropic" } } });
+    expect((await state()).ai!.settings.readImages.connectionId).toBe("anthropic");
+    await port.ai!({ op: "removeConnection", id: "anthropic" });
+    const ai = (await state()).ai!;
+    expect(ai.settings.connections).toEqual([]);
+    expect(ai.settings.readImages.connectionId).toBeUndefined();
+    expect(store["labshelf.aiKeys"]).toEqual({});
+  });
+
+  it("shows a notice for a key added in VS Code and hides it with Don't use here", async () => {
+    const fake = fakeHelper();
+    fake.setRecords({ records: [{ provider: "anthropic", app: "vscode", addedOn: "2026-12-01" }] });
+    const { port, state } = await open(fake.helper);
+    expect((await state()).ai!.notices).toEqual([{ provider: "anthropic", app: "vscode", addedOn: "2026-12-01" }]);
+    await port.ai!({ op: "dismissNotice", provider: "anthropic" });
+    expect(fake.records().hidden).toEqual({ browser: ["anthropic"] });
+    expect((await state()).ai!.notices).toEqual([]);
+  });
+
+  it("reads no notices from a Helper without the records capability", async () => {
+    const fake = fakeHelper(["ocr"]);
+    const { state } = await open(fake.helper);
+    expect((await state()).ai!.notices).toEqual([]);
+    expect(fake.raw.aiKeyRecordsRead).not.toHaveBeenCalled();
+  });
+
+  it("reports pix2tex installed until tested, missing when the Helper says so, and installs it", async () => {
+    const fake = fakeHelper();
+    const { port, state } = await open(fake.helper);
+    expect((await state()).ai!.pix2tex).toEqual({ state: "installed" });
+    await port.ai!({ op: "test", target: "readImages.pix2tex" });
+    let ai = (await state()).ai!;
+    expect(ai.pix2tex).toEqual({ state: "missing" });
+    expect(ai.tests["readImages.pix2tex"]?.tone).toBe("error");
+    await port.ai!({ op: "installPix2tex" });
+    expect(fake.raw.installPix2tex).toHaveBeenCalledTimes(1);
+    ai = (await state()).ai!;
+    expect(ai.pix2tex).toEqual({ state: "installed" });
+  });
+
+  it("marks pix2tex failed when it answers with something else than the sample", async () => {
+    const { port, state } = await open(fakeHelper(["ocr", "aiKeyRecords"], { ok: true, latex: "x" }).helper);
+    await port.ai!({ op: "test", target: "readImages.pix2tex" });
+    expect((await state()).ai!.pix2tex).toEqual({ state: "failed" });
+  });
+
+  it("tests the Read images AI method without a connection, and ignores the index operations", async () => {
+    const { port, state } = await open(fakeHelper().helper);
+    await port.ai!({ op: "test", target: "readImages.ai" });
+    await port.ai!({ op: "rebuildIndex" });
+    await port.ai!({ op: "setIndexEnabled", enabled: true });
+    const ai = (await state()).ai!;
+    expect(ai.tests["readImages.ai"]).toEqual({ text: "Add a connection first", tone: "error" });
+    expect(ai.index).toBeUndefined();
+  });
+
+});
+
+describe("browser Settings port, writes", () => {
   it("runs quick writes to the settings object one after another, so none is lost", async () => {
     const { port, state } = await open();
     await Promise.all([

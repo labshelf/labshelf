@@ -21,6 +21,7 @@ import { answerHello, createHelperAnswerer, HELPER_CAPABILITIES, runHelperLoop, 
 import { createLibraryProjects } from "./helperProjects.js";
 import { createFrameWriter, type HelperServer } from "./helperConnection.js";
 import { createOcrHandlers } from "./ocrHandlers.js";
+import { createAiKeyRecordHandlers } from "./aiKeyRecordHandlers.js";
 import { createSourceHandlers } from "./sourceHandlers.js";
 import { createHelperToolsPort, createToolsHandlers } from "./toolsHandlers.js";
 
@@ -343,6 +344,7 @@ function createDispatcher(
       }),
       ...createSourceHandlers({ logger }),
       toolsRequest: tools.toolsRequest,
+      ...createAiKeyRecordHandlers({ logger }),
     },
     logger,
   );
