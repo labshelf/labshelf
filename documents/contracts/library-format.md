@@ -240,6 +240,28 @@ def fit_model(x, y):
 - Update rewrites the opening comment and the code between the environment lines, keeping both environment lines, and only for `stale`.
 - The writing checklist lists `stale`, `diverged`, `both` and `missing` listings under References, beside the equations from notes.
 
+## Symbol tables
+
+"Insert symbol table" writes the project's glossary symbols into a LaTeX manuscript between two comments, so the block can later be compared with the glossary. Typst gets no block.
+
+```latex
+% labshelf:glossary @d8d9260531cf
+\begin{tabular}{ll}
+Symbol & Meaning \\
+\hline
+$\eta$ & learning rate \\
+$\mathbf{x}$ & input vector \\
+\end{tabular}
+% labshelf:end glossary
+```
+
+- The opening comment is a line of its own: `% labshelf:glossary @<hash>`; the closing comment is `% labshelf:end glossary`. An opening comment without a closing comment before the next opening one is ignored.
+- The rows are the project's own entries that are not hidden and have a symbol which occurs, as written (`\eta`, `\mathbf{x}`), in the project's sources outside `%` comments; a symbol ending in a letter does not match a longer command (`\eta` is not found in `\etaup`). Rows follow the symbol's first occurrence in the sources read one after the other.
+- The form follows the packages the project loads (`\usepackage` or `\RequirePackage`, options ignored): with `glossaries` or `glossaries-extra`, one `\newglossaryentry{sym:<id>}{type=symbols, name={$<symbol>$}, sort={<order>}, description={…}}` per row, then `\glsaddall[types=symbols]` and `\printglossary[type=symbols]` (the project needs the `symbols` package option); else with `nomencl`, one `\nomenclature{$<symbol>$}{…}` per row and `\printnomenclature`; else a `tabular` with a `Symbol & Meaning` header and a `$<symbol>$ & <definition> \\` row per symbol. `&`, `%` and `#` in a definition are escaped.
+- The hash is the first 12 lowercase hex characters of the SHA-256 of the normalised body: the lines between the comments without the environment's `\begin{…}` and `\end{…}` lines (so the column spec is free to change), with every run of whitespace collapsed to one space.
+- A block is in one of the states of [manuscript links](qmd-items.md#manuscript-links): `fresh` when its body still has the recorded hash and matches the glossary; `stale` when the body is untouched but the glossary changed; `diverged` when the body was edited by hand and the glossary is unchanged; `both` when edited and changed; `missing` when the project has no glossary to compare with.
+- Update rewrites the whole block, comments included, and only for `stale`. `diverged` and `both` show the difference and change only on the user's explicit choice.
+
 ## Linked outputs
 
 A manuscript links some of the files a separate code repository writes (a figure, a table or a few numbers) as copies inside the project, each knowing which file it came from. Detecting that the code changed since the output was made is not part of it.
