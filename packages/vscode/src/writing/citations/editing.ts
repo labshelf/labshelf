@@ -11,6 +11,7 @@ import { createPaperHover, type CitationSession } from "./index.js";
 import { findOwningProject, type ProjectFinder, type ReadyProject, type WritingHost } from "../projects/index.js";
 import { IMPORT_SHARE_COMMAND } from "../../share/index.js";
 import type { ActiveSource, SourceView, SourceViewUpdates } from "../activeSource.js";
+import { postSourceEditorCommand } from "../sourceEditor/provider.js";
 
 // ---- Language of the active editor
 
@@ -209,6 +210,25 @@ export function registerInsertActions(deps: InsertActionDeps): void {
       return target ? action(target) : undefined;
     }));
   }
+  registerGlossaryCommands(deps);
+}
+
+/** Insert Symbol Table (LaTeX only) and Project Glossary: the focused LabShelf editor runs them, as only its page has the panel and the table's marks. */
+function registerGlossaryCommands(deps: InsertActionDeps): void {
+  const run = (command: { kind: "insertSymbolTable" } | { kind: "projectGlossary" }): void => {
+    const view = readLabShelfView(deps.activeSource);
+    if (command.kind === "insertSymbolTable" && view && view.uri.path.endsWith(".typ")) {
+      void vscode.window.showInformationMessage("A symbol table is inserted into LaTeX files only.");
+      return;
+    }
+    if (!view || !postSourceEditorCommand(view.uri, command)) {
+      void vscode.window.showInformationMessage("Open a project file in the LabShelf editor first.");
+    }
+  };
+  deps.context.subscriptions.push(
+    vscode.commands.registerCommand("labshelf.writing.insertSymbolTable", () => run({ kind: "insertSymbolTable" })),
+    vscode.commands.registerCommand("labshelf.writing.projectGlossary", () => run({ kind: "projectGlossary" })),
+  );
 }
 
 // ---- labshelf: links

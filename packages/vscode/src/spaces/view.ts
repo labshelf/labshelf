@@ -14,6 +14,10 @@ import {
   type SpacesHostPort,
   type ServeSpacesOptions,
   createLibraryLayout,
+  createPaperFiles,
+  createPaperGlossaryStore,
+  createProjectGlossaryStore,
+  type Glossary,
   createSpaceProjectList,
   projectExcerpt,
   deriveSpaceChecklistProgress,
@@ -42,6 +46,19 @@ interface SpacesPortOptions {
 
 function createSpacesHostPort(options: SpacesPortOptions): SpacesHostPort {
   const { services, projectLibrary, readChecklist, logger } = options;
+  const glossaryFiles = {
+    readText: async (path: string) => ((await services.fileSystem.exists(path)) ? services.fileSystem.readText(path) : undefined),
+    writeText: (path: string, text: string) => services.fileSystem.writeText(path, text),
+  };
+  const paperGlossaryPath = (paperId: string): string | undefined => {
+    const folder = services.library.paper(paperId)?.record.path;
+    return folder === undefined ? undefined : createPaperFiles(folder, options.paths.join).glossary;
+  };
+  const paperGlossaries = createPaperGlossaryStore({ ...glossaryFiles, pathOf: async (paperId) => paperGlossaryPath(paperId) });
+  const projectGlossaries = createProjectGlossaryStore(glossaryFiles);
+  /** The glossary at `path` through `read`; null when the file does not exist. */
+  const glossaryAt = async (path: string | undefined, read: () => Promise<{ glossary: Glossary }>): Promise<Glossary | null> =>
+    path !== undefined && (await services.fileSystem.exists(path)) ? (await read()).glossary : null;
   return {
     library: () => services.library.snapshot.papers,
     onLibraryChange: (listener) => services.library.onChange(listener),
@@ -70,6 +87,12 @@ function createSpacesHostPort(options: SpacesPortOptions): SpacesHostPort {
     openCatalog: async () => { await vscode.commands.executeCommand('labshelf.spaces.all'); },
     saveFile: (name, text) => saveFile(name, text, logger),
     projectChat: options.projectChat,
+    paperGlossary: (paperId) => glossaryAt(paperGlossaryPath(paperId), () => paperGlossaries.read(paperId)),
+    projectGlossary: async (id) => {
+      const row = (await projectLibrary().list()).find((row) => options.projectId(row.id) === id);
+      if (!row || row.broken !== undefined) return null;
+      return glossaryAt(options.paths.join(row.id, ".labshelf", "glossary.json"), () => projectGlossaries.read(row.id));
+    },
   };
 }
 

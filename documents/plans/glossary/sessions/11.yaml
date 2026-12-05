@@ -1,0 +1,131 @@
+schema: session/v1
+id: "11"
+goal: "Project glossary wiring the session-9 packages could not reach: core exports, editor protocol and a runtime-neutral project glossary service; then the VS Code and browser hosts mount the project Glossary panel, feed the LabShelf editor's glossary hover and symbol-table deps, register Insert symbol table / Project glossary, and refresh on glossary changes."
+depends_on: ["9"]
+owns:
+  - packages/browser/build/vendorReader.mjs
+  - packages/browser/src/libraryPage/index.html
+  - documents/plans/glossary/
+  - packages/core/src/glossary/projectGlossaryRuntime.ts
+  - packages/core/src/glossary/index.ts
+  - packages/core/__tests__/glossary/
+  - packages/core/src/writing/index.ts
+  - packages/core/src/writing/protocol.ts
+  - packages/core/src/writing/dom/sourceEditor/index.ts
+  - packages/core/__tests__/writing/
+  - packages/core/package.json
+  - packages/vscode/src/glossary/
+  - packages/vscode/__tests__/glossary/
+  - packages/vscode/src/writing/
+  - packages/vscode/__tests__/writing/
+  - packages/vscode/__tests__/manifest/
+  - packages/vscode/package.json
+  - packages/vscode/src/activation/startExtension.ts
+  - packages/vscode/src/activation/registerWritingView.ts
+  - packages/browser/src/writing/
+  - packages/browser/__tests__/writing/
+  - packages/browser/src/libraryUi/editorArea/
+  - packages/browser/__tests__/libraryUi/
+status: pending
+packages:
+  - id: "11.1"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "Core pieces both hosts need for the project glossary: exports (glossaryLinks from writing/index.ts, mountGlossaryPanel from the sourceEditor entry, ./styles/glossary-panel.css in core package.json), a runtime-neutral project glossary service, and the editor protocol additions."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/core/src/writing/index.ts, lines: "1-80", why: "re-export ./glossaryLinks/index.js (buildSymbolTable, scanSymbolTables, symbolTableState)"}
+      - {path: packages/core/src/writing/dom/sourceEditor/index.ts, lines: "1-80", why: "export mountGlossaryPanel and the glossary hover types"}
+      - {path: packages/core/package.json, lines: "60-120", why: "exports ./styles/glossary-panel.css -> src/writing/dom/sourceEditor/glossaryPanel.css, beside the other styles exports"}
+      - {path: packages/core/src/writing/protocol.ts, lines: "1-320", why: "closed request union + PARAMS: add glossary requests (projectGlossaryView, projectGlossaryAction, glossaryEntries, symbolTableSource); inbound glossaryChanged; SourceEditorCommand kinds insertSymbolTable and projectGlossary"}
+      - {path: packages/core/src/glossary/index.ts, lines: "1-20", why: "export the project runtime"}
+    create:
+      - packages/core/src/glossary/projectGlossaryRuntime.ts
+    read:
+      - {path: packages/core/src/glossary/inherit/compose.ts, lines: "1-200", why: "composeGlossaryView and GlossaryView"}
+      - {path: packages/core/src/glossary/inherit/mutations.ts, lines: "1-200", why: "adoptSuggestion, hideSuggestion, overrideEntry, addOwnEntry"}
+      - {path: packages/core/src/glossary/projectGlossaryStore.ts, lines: "1-80", why: "project store"}
+      - {path: packages/core/src/glossary/paperGlossaryStore.ts, lines: "1-120", why: "paper store for sources"}
+      - {path: packages/core/src/writing/citations/projectPapers.ts, lines: "1-80", why: "listProjectPaperIds {cited, others}"}
+      - {path: packages/core/src/writing/dom/sourceEditor/glossaryPanel.ts, lines: "1-40", why: "panel seam: actions adopt/hide/edit/add/remove/openPaper and update(view, readOnlyReason)"}
+      - {path: packages/core/src/writing/dom/sourceEditor/editor.ts, lines: "60-200", why: "SourceEditorDeps.glossary / symbolTable and handle.symbolTable / refreshSymbolTable"}
+    seams:
+      - {path: packages/core/src/glossary/projectGlossaryRuntime.ts, signature: "export function createProjectGlossaryRuntime(deps: { readonly projectStore: import(\"./paperGlossaryStore.js\").GlossaryStore; readonly paperIds: () => Promise<{ readonly cited: readonly string[]; readonly others: readonly string[] }>; readonly paperGlossary: (paperId: string) => Promise<import(\"./entry.js\").Glossary | null>; readonly paperTitle: (paperId: string) => string | undefined }): { view(): Promise<{ readonly view: import(\"./inherit/compose.js\").GlossaryView; readonly readOnlyReason?: string }>; act(action: ProjectGlossaryAction): Promise<void>; ownEntries(): Promise<readonly import(\"./entry.js\").GlossaryTerm[]> }"}
+    decided:
+      - "ProjectGlossaryAction is a tagged union exported from projectGlossaryRuntime.ts: adopt {sourceId, termId} | hide {key, label} | edit {termId, patch} | add {term, definition, symbol?} | remove {termId}; each goes through the inherit mutations and the project store (one serial update). Sources: one per paper id (cited first), labelled by paperTitle, read through paperGlossary; a null glossary is no source."
+      - "ownEntries returns the project file's non-hidden entries (adopted ones resolved as in the view): input of the glossary hover and of buildSymbolTable."
+      - "Protocol additions are additive and validated like the existing requests (strings capped, unknown action kinds rejected). Hosts that do not implement them answer with the existing 'unsupported' error path."
+    acceptance:
+      - {id: "11.1a", check: "the runtime's view lists own entries and suggestions from two paper glossaries, cited first; adopt, hide, edit, add and remove each write the project file once and the next view reflects them"}
+      - {id: "11.1b", check: "the protocol parser accepts the new requests, inbound glossaryChanged and the two command kinds, and rejects malformed ones"}
+      - {id: "11.1c", check: "buildSymbolTable and mountGlossaryPanel import from the package entries; typecheck core, vscode and browser pass"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core --spec 11.1 --plan glossary -- packages/core/__tests__/glossary/projectGlossaryRuntime.test.ts packages/core/__tests__/writing/protocol.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+      - node scripts/agents/run.mjs typecheck vscode
+      - node scripts/agents/run.mjs typecheck browser
+  - id: "11.2"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "VS Code: a project glossary host over the project fs and the paper glossary store; the LabShelf editor bridges answer the new glossary requests and post glossaryChanged when .labshelf/glossary.json or a project paper's glossary changes; Insert Symbol Table and Project Glossary commands (manifest, ⋯ menu of the webview editor, command palette); the panel mounts in the webview; a .tex hover provider in the native text editor."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["11.1"]
+    edit:
+      - {path: packages/vscode/src/writing/sourceEditor/provider.ts, lines: "170-220", why: "createSourceBridges: pass the project glossary host; post glossaryChanged"}
+      - {path: packages/vscode/src/writing/sourceEditor/bridges.ts, lines: "1-200", why: "answer the glossary requests"}
+      - {path: packages/vscode/src/writing/sourceEditor/webview/sourceEditorEntry.ts, lines: "180-260", why: "⋯ menu entries Insert Symbol Table (LaTeX) and Project Glossary; deps.glossary/symbolTable from bridge requests; mount the panel; refreshSymbolTable on glossaryChanged; import the panel stylesheet"}
+      - {path: packages/vscode/src/writing/citations/editing.ts, lines: "190-220", why: "register labshelf.writing.insertSymbolTable and labshelf.writing.projectGlossary, reaching the focused LabShelf editor through SourceEditorCommand"}
+      - {path: packages/vscode/src/writing/citations/completion.ts, lines: "220-250", why: "register a glossary hover provider for .tex beside the citation hover"}
+      - {path: packages/vscode/package.json, lines: "730-1210", why: "contribute the two commands and their menu entries"}
+      - {path: packages/vscode/src/activation/startExtension.ts, lines: "120-160", why: "build the project glossary host per active services"}
+      - {path: packages/vscode/src/activation/registerWritingView.ts, lines: "230-270", why: "hand the host to the writing view / provider"}
+    create:
+      - packages/vscode/src/glossary/projectGlossaryHost.ts
+    read:
+      - {path: packages/vscode/src/glossary/paperGlossaryHost.ts, lines: "1-120", why: "paper store over services.fileSystem; registry pattern"}
+      - {path: packages/core/src/glossary/projectGlossaryRuntime.ts, lines: "1-200", why: "runtime from 11.1"}
+    decided:
+      - "Project paper ids come from listProjectPaperIds; titles from the library service."
+      - "Manifest tests under packages/vscode/__tests__/manifest/ cover the two commands and menus (copy insertFromNote.test.ts)."
+    acceptance:
+      - {id: "11.2a", check: "the host answers view and actions and writes .labshelf/glossary.json; the bridges route the new requests to it"}
+      - {id: "11.2b", check: "the manifest contributes labshelf.writing.insertSymbolTable and labshelf.writing.projectGlossary with menu entries; Insert Symbol Table is LaTeX-only"}
+      - {id: "11.2c", check: "typecheck vscode passes"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test vscode --spec 11.2 --plan glossary -- packages/vscode/__tests__/glossary packages/vscode/__tests__/manifest packages/vscode/__tests__/writing
+    commands:
+      - node scripts/agents/run.mjs typecheck vscode
+  - id: "11.3"
+    plan: glossary
+    sha: 6625e04b2
+    goal: "Browser: the source tab mounts the project Glossary panel beside Consult, feeds the editor's glossary and symbolTable deps from the project glossary runtime over the browser project fs and library, passes symbolTable / openGlossary to the action target (actions from 9.2), and calls refreshSymbolTable on glossary changes."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["11.1"]
+    edit:
+      - {path: packages/browser/build/vendorReader.mjs, lines: "1-200", why: "copy @labshelf/core/styles/glossary-panel.css with the other sheets"}
+      - {path: packages/browser/src/libraryPage/index.html, lines: "1-80", why: "link the glossary panel stylesheet"}
+      - {path: packages/browser/src/libraryUi/editorArea/sourceEditorDeps.ts, lines: "170-220", why: "SourceEditorDeps.glossary and symbolTable"}
+      - {path: packages/browser/src/libraryUi/editorArea/sourceTab.ts, lines: "180-240", why: "target() passes editor.symbolTable and openGlossary; mount the panel in the Consult side area; refreshSymbolTable on change"}
+    create:
+      - packages/browser/src/writing/projectGlossary.ts
+    read:
+      - {path: packages/browser/src/writing/source.ts, lines: "1-200", why: "ActionTarget.symbolTable / openGlossary from 9.2"}
+      - {path: packages/browser/src/glossary/paperGlossaryHost.ts, lines: "1-120", why: "paper store over the library fs"}
+      - {path: packages/core/src/glossary/projectGlossaryRuntime.ts, lines: "1-200", why: "runtime from 11.1"}
+    decided:
+      - "Test: packages/browser/__tests__/writing/projectGlossary.test.ts covers createBrowserProjectGlossary (view from two paper glossaries, an action writes .labshelf/glossary.json and notifies onChange, symbolTable null without own entries). editorPrefs.test.ts fails on main already and is not part of this spec."
+      - "Project paper ids from listProjectPaperIds over the browser library snapshot; titles from the snapshot records."
+    acceptance:
+      - {id: "11.3a", check: "opening Project glossary mounts the panel with the project's view; an adopt writes .labshelf/glossary.json and the panel and the symbol-table marks refresh"}
+      - {id: "11.3b", check: "typecheck browser passes"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 11.3 --plan glossary -- packages/browser/__tests__/writing/sourceActions.test.ts packages/browser/__tests__/writing/projectGlossary.test.ts
+    commands:
+      - node scripts/agents/run.mjs typecheck browser

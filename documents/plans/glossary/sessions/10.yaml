@@ -1,7 +1,7 @@
 schema: session/v1
 id: "10"
 goal: "Docs: product.md glossary paragraphs for Library, Projects and Spaces, and ui.md for the reader tab, hover, panel and AI offer."
-depends_on: ["9"]
+depends_on: ["9", "11"]
 owns:
   - documents/plans/glossary/
   - documents/product.md

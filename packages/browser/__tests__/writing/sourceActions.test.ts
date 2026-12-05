@@ -34,7 +34,7 @@ describe("splitSourceActions", () => {
       [["Search in Project", "search"], ["Indent Document", "indent"], ["Show Project History", "history"]],
     ]);
     expect(tab.map(({ id, overflow }) => [id, overflow])).toEqual([
-      ["citeFromLibrary", true], ["insertFromNote", true], ["insertCode", true], ["linkOutput", true], ["updateFromNote", true], ["showNoteDifferences", true],
+      ["citeFromLibrary", true], ["insertFromNote", true], ["insertCode", true], ["linkOutput", true], ["insertSymbolTable", true], ["projectGlossary", true], ["updateFromNote", true], ["showNoteDifferences", true],
     ]);
   });
 
@@ -62,6 +62,8 @@ describe("createSourceActions", () => {
       ["insertFromNote", "Insert from note", "symbol-operator", true],
       ["insertCode", "Insert code", "code", true],
       ["linkOutput", "Link output", "chart", true],
+      ["insertSymbolTable", "Insert symbol table", "sigma", true],
+      ["projectGlossary", "Project glossary", "book-open", true],
       ["updateFromNote", "Update from note", "refresh", true],
       ["showNoteDifferences", "Show differences", "replace", true],
     ]);
@@ -114,5 +116,30 @@ describe("createSourceActions", () => {
     expect(pickQuickEntry).not.toHaveBeenCalled();
     expect(edits.wrap).not.toHaveBeenCalled();
     expect(openHistory).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("glossary actions", () => {
+  it("a Typst source lists Project glossary but no Insert symbol table, both in the overflow", () => {
+    const tex = setup().actions.filter((action) => ["insertSymbolTable", "projectGlossary"].includes(action.id));
+    expect(tex.map(({ id, overflow }) => [id, overflow])).toEqual([["insertSymbolTable", true], ["projectGlossary", true]]);
+    const typ = setup({ language: "typst", path: "main.typ" }).actions.filter((action) => ["insertSymbolTable", "projectGlossary"].includes(action.id));
+    expect(typ.map(({ id, overflow }) => [id, overflow])).toEqual([["projectGlossary", true]]);
+  });
+
+  it("inserts the symbol table through the editor and opens the project glossary panel", () => {
+    const insert = jest.fn(async () => undefined);
+    const openGlossary = jest.fn();
+    const entry = { kind: "ready", settings: { id: "p" } } as unknown as ProjectEntry;
+    const { run } = setup({ target: () => ({ edits: {} as never, entry, symbolTable: { insert, update: jest.fn(), showDifferences: jest.fn() }, openGlossary }) });
+    run("insertSymbolTable");
+    run("projectGlossary");
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(openGlossary).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing before the editor has loaded or when it has no glossary", () => {
+    expect(() => { const { run } = setup({ target: () => undefined }); run("insertSymbolTable"); run("projectGlossary"); }).not.toThrow();
+    expect(() => { const { run } = setup(); run("insertSymbolTable"); run("projectGlossary"); }).not.toThrow();
   });
 });

@@ -152,6 +152,26 @@ describe('spacesService.test', () => {
     host.dispose();
   });
 
+  test('the Space glossary ports read the paper glossary and the project glossary, and give null for a missing file', async () => {
+    const files = new Map<string, string>([
+      ['/library/p1/glossary.json', '{"version":1,"terms":[{"id":"t1","term":"Entropy","definition":"Disorder"}]}'],
+      ['/writing/project/.labshelf/glossary.json', '{"version":1,"terms":[{"id":"t2","term":"Lemma","definition":"A claim"}]}'],
+    ]);
+    const { host, services, projectLibrary } = fixture((id) => id === '/writing/project' ? 'project-uuid' : undefined);
+    Object.assign(services, { fileSystem: { exists: async (path: string) => files.has(path), readText: async (path: string) => files.get(path) } });
+    (services.library as unknown as { paper: unknown }).paper = (id: string) => (id === 'p1' || id === 'p2' ? { record: { id, path: `/library/${id}` } } : undefined);
+    jest.mocked(projectLibrary.list).mockResolvedValue([{ id: '/writing/project', title: 'Draft', place: 'projects' }]);
+    host.dispose();
+    const rebound = new SpacesService({ ...(host as unknown as { options: ConstructorParameters<typeof SpacesService>[0] }).options });
+    const port = rebound.current()!.port;
+    expect((await port.paperGlossary!('p1'))?.terms.map((term) => term.term)).toEqual(['Entropy']);
+    expect(await port.paperGlossary!('p2')).toBeNull();
+    expect(await port.paperGlossary!('unknown')).toBeNull();
+    expect((await port.projectGlossary!('project-uuid'))?.terms.map((term) => term.term)).toEqual(['Lemma']);
+    expect(await port.projectGlossary!('other')).toBeNull();
+    rebound.dispose();
+  });
+
   test('manifest declares Spaces commands and Research chat webview', () => {
     const manifest = require('../../package.json');
     expect(manifest.contributes.commands.map((entry: {command: string}) => entry.command)).toEqual(expect.arrayContaining([
