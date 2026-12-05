@@ -53,7 +53,7 @@ describe("createAiSettingsHost", () => {
     await host.refresh();
     const snapshot = host.snapshot()!;
     expect(snapshot.available).toBe(true);
-    expect(snapshot.functions).toEqual({ readImages: true, similar: true });
+    expect(snapshot.functions).toEqual({ readImages: true, similar: true, glossary: true });
     expect(snapshot.notices).toEqual([{ provider: "openai", app: "browser", addedOn: "2026-12-01" }]);
     expect(snapshot.pix2tex).toEqual({ state: "installed" });
     expect(snapshot.index).toEqual({ enabled: true, info: { papers: 3, model: "labshelf/hash-bow-384", bytes: 1024 }, rebuilding: false });

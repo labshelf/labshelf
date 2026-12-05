@@ -74,7 +74,7 @@ describe("browser Settings port", () => {
     const { state } = await open();
     const ai = (await state()).ai!;
     expect(ai.available).toBe(false);
-    expect(ai.functions).toEqual({ readImages: true, similar: false });
+    expect(ai.functions).toEqual({ readImages: true, similar: false, glossary: true });
     expect(ai.settings.connections).toEqual([{ id: "openai", provider: "openai", name: "OpenAI" }]);
     expect(ai.keys).toEqual(["openai"]);
     expect(ai.notices).toEqual([]);
