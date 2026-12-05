@@ -16,6 +16,11 @@ owns:
   - packages/browser/__tests__/writing/
   - packages/browser/src/spaces/
   - packages/browser/__tests__/spaces/
+  - packages/browser/src/glossary/
+  - packages/browser/__tests__/glossary/
+  - packages/core/src/glossary/paperGlossaryRuntime.ts
+  - packages/core/src/glossary/index.ts
+  - packages/core/package.json
 status: pending
 packages:
   - id: "9.1"
@@ -25,6 +30,7 @@ packages:
     level: behaviour
     runner: {agent: implementer, model: sonnet}
     edit:
+      - {path: packages/browser/src/glossary/paperGlossaryHost.ts, lines: "1-200", why: "use the shared core builder"}
       - {path: packages/vscode/src/glossary/paperGlossaryHost.ts, lines: "1-200", why: "direct refine without duplicate notices"}
       - {path: packages/vscode/src/glossary/glossaryOffer.ts, lines: "1-200", why: "call the direct refine"}
       - {path: packages/vscode/src/writing/sourceEditor/webview/sourceEditorEntry.ts, lines: "90-225", why: "moreEntries: Insert Symbol Table (LaTeX only) and Project Glossary; deps for glossary hover and symbol table"}
@@ -39,6 +45,7 @@ packages:
       - {path: packages/core/src/writing/dom/sourceEditor/glossaryPanel.ts, lines: "1-60", why: "mountGlossaryPanel (7.3)"}
       - {path: packages/vscode/src/writing/citations/hover.ts, lines: "120-160", why: "CitationHoverProvider model"}
     decided:
+      - "Diff gate: packages/browser/src/glossary/paperGlossaryHost.ts:40 duplicates packages/vscode/src/glossary/paperGlossaryHost.ts:47-51 (store + generator + refine set-up). Extract one runtime-neutral builder into packages/core/src/glossary/paperGlossaryRuntime.ts (store over fs/join, generator over pdfText/sourceFacts, refine/summarize over AI deps) and call it from both hosts; keep both hosts' tests green."
       - "Also fix in packages/vscode/src/glossary/paperGlossaryHost.ts: refine shows its own error notice, so an import batch shows per-paper errors plus the offer's combined one; give PaperGlossaryHost a direct refine(paperId, { notify?: boolean }) used by glossaryOffer.ts (no notice there) instead of reading port.read then port.refine (findings from 6.2)."
       - "Core source editor (7.2) exposes handle.symbolTable (LinkActions: insert, update, showDifferences via actionsFor) and handle.refreshSymbolTable(), and SourceEditorDeps.glossary? / symbolTable?. This host adds the insertSymbolTable command/action calling handle.symbolTable insert, and calls refreshSymbolTable() whenever the project glossary changes."
       - "The project Glossary panel stylesheet (packages/core/src/writing/dom/sourceEditor/glossaryPanel.css) has no package export yet: add one to packages/core/package.json (e.g. ./styles/glossary-panel.css) if this host loads core styles through exports, and load it where the panel mounts. Adopted entries whose paper has no remaining suggestion show the raw id: pass paper titles if the host has them cheaply (finding from 7.3)."
