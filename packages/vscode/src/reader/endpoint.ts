@@ -58,6 +58,7 @@ export function createReaderEndpoint(deps: ReaderPanelDeps, source: ReaderSource
     ...(deps.extractEquation ? { extractEquation: deps.extractEquation } : {}),
     ...(deps.paperObjects ? { paperObjects: deps.paperObjects } : {}),
     ...(deps.sourceFacts && !source.preview ? { sourceFacts: deps.sourceFacts } : {}),
+    ...(deps.glossary && !source.preview ? { glossary: deps.glossary } : {}),
     ...(consult ? { consult: { handle: (message: ConsultOutbound) => consult.handle(message) } } : {}),
     ...(deps.noteFileIo ? { noteFiles: (request: NoteFileRequest) => answerNoteFileRequest(deps.noteFileIo!, paper.path, request) } : {}),
     logger: deps.logger,

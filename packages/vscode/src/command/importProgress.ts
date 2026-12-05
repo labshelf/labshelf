@@ -5,10 +5,12 @@
 import * as vscode from "vscode";
 
 import { countImportOutcomes } from "@labshelf/core";
-import type { ILogger, ImportOutcome, ImportProgress, MutationContext, PaperService, PathOps } from "@labshelf/core";
+import type { ILogger, ImportOutcome, ImportProgress, MutationContext, PaperRecord, PaperService, PathOps } from "@labshelf/core";
 import type { PaperImporter, PaperTextLayers } from "../library/index.js";
 import { offerMetadataFetch } from "./fetchMetadata.js";
 import { addTextLayerJobs } from "./textLayerQueue.js";
+import { paperGlossaryHostOf } from "../glossary/paperGlossaryHost.js";
+import { offerGlossaryAiAfterAdd } from "../glossary/glossaryOffer.js";
 
 const LIBRARY_VIEW_ID = "labshelf.library";
 
@@ -21,8 +23,8 @@ export interface ImportServices {
 }
 
 /**
- * Imports the picked files and folders into targetDir (papers/ when absent), announces the outcome and offers a
- * metadata lookup for papers no registry confirmed.
+ * Imports the picked files and folders into targetDir (papers/ when absent), announces the outcome, offers a
+ * metadata lookup for papers no registry confirmed, then the AI glossary once for the batch.
  * @returns the outcome of each input
  */
 export async function importPapers(
@@ -30,10 +32,13 @@ export async function importPapers(
   uris: vscode.Uri[],
   targetDir?: string,
 ): Promise<ImportOutcome[]> {
-  const outcomes = await importWithProgress(services, uris, targetDir);
+  const outcomes = await runImport(services.importer, services.mutations.paths, uris, targetDir);
+  const generated = addTextLayersAndGlossaries(services, outcomes);
   reportImport(outcomes);
   const unconfirmed = outcomes.flatMap((outcome) => (outcome.status === "added" && outcome.needsReview ? [outcome.record] : []));
   await offerMetadataFetch(services.paperService, unconfirmed, services.logger);
+  // The offer waits for an answer and then for the refinement, so the import does not hold for it.
+  void offerGlossaryAiAfterAdd(services, addedRecords(outcomes), generated);
   return outcomes;
 }
 
@@ -70,9 +75,26 @@ export async function importWithProgress(
  * import. With automatic OCR off they are still checked, so the list can flag them.
  */
 export function addTextLayersOfAdded(services: Pick<ImportServices, "textLayers" | "logger">, outcomes: ImportOutcome[]): void {
+  void addTextLayersAndGlossaries(services, outcomes);
+}
+
+/**
+ * Queues the text layers of the added papers and builds their glossaries once the layers settle.
+ * @returns a promise that settles when the glossaries are generated; it never rejects
+ */
+export function addTextLayersAndGlossaries(services: Pick<ImportServices, "textLayers" | "logger">, outcomes: ImportOutcome[]): Promise<void> {
   const autoOcr = vscode.workspace.getConfiguration("labshelf").get<boolean>("ocr.makeSearchable", true);
-  const added = outcomes.flatMap((outcome) => (outcome.status === "added" ? [outcome.record] : []));
-  void addTextLayerJobs(services.textLayers, added, { logger: services.logger, mode: autoOcr ? "ocr" : "check" });
+  const added = addedRecords(outcomes);
+  const settled = addTextLayerJobs(services.textLayers, added, { logger: services.logger, mode: autoOcr ? "ocr" : "check" });
+  // The glossary reads the PDF text, so it is built once the text layers settle; in the background, never holding the import.
+  const glossary = paperGlossaryHostOf(services);
+  if (!glossary || added.length === 0) { return Promise.resolve(); }
+  return settled.then(() => glossary.generateForAdded(added)).catch(async (err: unknown) => { await services.logger.error("command/import", err, { message: "Glossary generation failed" }); });
+}
+
+/** @returns the records of the papers the import added. */
+export function addedRecords(outcomes: readonly ImportOutcome[]): PaperRecord[] {
+  return outcomes.flatMap((outcome) => (outcome.status === "added" ? [outcome.record] : []));
 }
 
 function runImport(importer: PaperImporter, paths: PathOps, uris: vscode.Uri[], targetDir?: string): Thenable<ImportOutcome[]> {

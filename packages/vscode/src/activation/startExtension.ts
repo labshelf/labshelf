@@ -33,6 +33,8 @@ import { startAiService } from "./startAiService.js";
 import { createAiSettingsStoreOnce } from "../ai/aiSettingsStore.js";
 import { createAiServiceHolder, followAiSettings, type AiServiceHolder } from "../ai/aiServiceHolder.js";
 import { registerAccountCommand } from "../account/index.js";
+import { createPaperGlossaryHost, paperGlossaryHostOf, registerPaperGlossaryHost, type PaperGlossaryHost } from "../glossary/paperGlossaryHost.js";
+import { registerGlossaryOffer } from "../glossary/glossaryOffer.js";
 
 export async function startExtension(context: vscode.ExtensionContext, platform: ExtensionPlatform): Promise<void> {
   const { adapters } = platform;
@@ -76,6 +78,12 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   });
   refreshLibraryViews = refreshViews;
 
+  const glossaryHost = paperGlossaryHostsOf(context, controller, platform, aiStore, ai);
+  context.subscriptions.push(registerGlossaryOffer({ ai: aiStore, globalState: context.globalState }));
+  const current = controller.currentServices();
+  if (current) { glossaryHost(current); }
+  context.subscriptions.push(controller.onDidChangeRoot(({ services }) => { glossaryHost(services); }));
+
   registerSettingsTab(context, controller, () => controller.currentServices()?.logger, { store: aiStore, service: ai });
 
   registerPanelCommands({
@@ -87,6 +95,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
     sourceEditor: { ...libraryEditorDeps(controller, noteSource, platform.createDictionaries?.(context, writing.logger)), ...(outputSources ? { outputSources } : {}) },
     ...(platform.createEquationPort ? { createEquationPort: equationPortOf(context, controller, platform), createSourceFacts: sourceFactsOf(context, controller, platform) } : {}),
     ...(paperObjects ? { paperObjects } : {}),
+    createGlossary: (services) => glossaryHost(services).port,
   });
 
   registerLibraryCommands({ context, controller, folderHost, librarySidebar });
@@ -115,6 +124,27 @@ function sourceFactsOf(context: vscode.ExtensionContext, controller: LibraryRoot
     const root = controller.currentRoot()?.fsPath;
     if (!root) { return undefined; }
     return createVsCodeSourceFacts({ fs: services.fileSystem, join: platform.adapters.paths.join, root, logger: services.logger, version: String(context.extension.packageJSON.version) });
+  };
+}
+
+/** @returns the paper glossary host of active services, built and registered on first use so the import finds it too: one per services. */
+function paperGlossaryHostsOf(
+  context: vscode.ExtensionContext, controller: LibraryRootController, platform: ExtensionPlatform,
+  aiStore: ReturnType<typeof createAiSettingsStoreOnce>, ai: AiServiceHolder,
+): (services: ActiveServices) => PaperGlossaryHost {
+  const facts = platform.createEquationPort ? sourceFactsOf(context, controller, platform) : undefined;
+  return (services) => {
+    const known = paperGlossaryHostOf(services);
+    if (known) { return known; }
+    const sourceFacts = facts?.(services);
+    const host = createPaperGlossaryHost({
+      services, fs: services.fileSystem, join: platform.adapters.paths.join, pdfOpener: platform.adapters.pdfOpener,
+      ai: { settings: () => aiStore.read(), credentials: aiStore.credentials, fetch: postFetch },
+      ...(sourceFacts ? { sourceFacts } : {}),
+      search: () => ai.current(),
+    });
+    registerPaperGlossaryHost(services, host);
+    return host;
   };
 }
 
