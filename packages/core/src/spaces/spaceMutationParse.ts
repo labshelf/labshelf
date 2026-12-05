@@ -38,6 +38,12 @@ export type SpaceMutation =
   | { type: "addTerm"; id: string; term: TermInput }
   | { type: "updateTerm"; id: string; termId: string; term: TermInput }
   | { type: "removeTerm"; id: string; termId: string }
+  /** Adopts the entry `termId` of the source `sourceId` (a paper or a linked project) that the Space glossary suggests. */
+  | { type: "adoptTerm"; id: string; sourceId: string; termId: string }
+  /** Hides the suggestion group with concept key `key`; `label` is the term the hidden stub records. */
+  | { type: "hideSuggestion"; id: string; key: string; label: string }
+  /** Sets the patched fields of an own entry; an adopted entry stops following its source for them. */
+  | { type: "overrideTerm"; id: string; termId: string; patch: TermPatch }
   /** Saves a message for the host's author, or removes that author's save of it. */
   | { type: "toggleSaved"; id: string; path: string; itemId: string }
   | { type: "markSeen"; id: string; path: string }
@@ -46,8 +52,20 @@ export type SpaceMutation =
   | { type: "updateAgreement"; id: string; agreementId: string; text: string }
   | { type: "removeAgreement"; id: string; agreementId: string };
 
+/** The fields overrideTerm may set; at least one is present. */
+export interface TermPatch { readonly term?: string; readonly symbol?: string; readonly definition?: string }
+
 export type Fields = Record<string, unknown>;
 type ParseOne = (id: string, fields: Fields) => SpaceMutation | undefined;
+
+/** The known fields of a patch, or undefined when it sets none, a field is not text, or the term is blank. */
+function parseTermPatch(raw: unknown): TermPatch | undefined {
+  if (!isRecord(raw)) { return undefined; }
+  const { term, symbol, definition } = raw;
+  if (!isOptional(term, isNonBlankString) || !isOptional(symbol, isString) || !isOptional(definition, isString)) { return undefined; }
+  if (term === undefined && symbol === undefined && definition === undefined) { return undefined; }
+  return { ...optional("term", term), ...optional("symbol", symbol), ...optional("definition", definition) };
+}
 
 const isPaperIds = (value: unknown): value is string[] => isNonEmptyStringList(value) && value.length > 0;
 
@@ -99,6 +117,14 @@ const PARSERS: Record<Exclude<SpaceMutation["type"], "createSpace">, ParseOne> =
     return term && isNonEmptyString(termId) ? { type: "updateTerm", id, termId, term } : undefined;
   },
   removeTerm: (id, { termId }) => isNonEmptyString(termId) ? { type: "removeTerm", id, termId } : undefined,
+  adoptTerm: (id, { sourceId, termId }) =>
+    isNonEmptyString(sourceId) && isNonEmptyString(termId) ? { type: "adoptTerm", id, sourceId, termId } : undefined,
+  hideSuggestion: (id, { key, label }) =>
+    isNonEmptyString(key) && isNonBlankString(label) ? { type: "hideSuggestion", id, key, label } : undefined,
+  overrideTerm: (id, { termId, patch: raw }) => {
+    const patch = parseTermPatch(raw);
+    return patch && isNonEmptyString(termId) ? { type: "overrideTerm", id, termId, patch } : undefined;
+  },
   toggleSaved: (id, fields) => {
     const ref = parseSourceRef(fields);
     return ref && isQmdFilePath(ref.path) ? { type: "toggleSaved", id, ...ref } : undefined;
