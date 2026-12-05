@@ -1,5 +1,7 @@
 // Completes and inserts citations: the cite-key and page-argument completion, Cite from Library, and the provider registration with its bibliography sync.
 import * as vscode from "vscode";
+import { currentProjectGlossaries, findTexGlossaryEntry } from "../../glossary/projectGlossaryHost.js";
+import { findOwningProject } from "../projects/index.js";
 
 import {
   CITE_WITHOUT_PAGE,
@@ -232,11 +234,13 @@ export function registerCitationProviders(
   const sync = new BibliographySync(workspace);
   const completion = new CitationCompletionProvider(workspace);
   const hover = new CitationHoverProvider(workspace);
+  // In .tex the project glossary's own terms and symbol macros hover where no citation does; LaTeX only, as the symbol table is.
+  const texHover = withGlossaryHover(hover, createGlossaryHoverProvider(workspace));
   const links = new CitationProvider(workspace);
   for (const { selector, triggers } of SOURCES) {
     context.subscriptions.push(
       vscode.languages.registerCompletionItemProvider(selector, completion, ...triggers),
-      vscode.languages.registerHoverProvider(selector, hover),
+      vscode.languages.registerHoverProvider(selector, selector.pattern.endsWith(".tex") ? texHover : hover),
       vscode.languages.registerDocumentLinkProvider(selector, links),
     );
   }
@@ -251,4 +255,33 @@ export function registerCitationProviders(
   registerCitationFromLibrary(context, workspace, activeSource);
   registerConsultCommand(context, activeSource);
   return sync;
+}
+
+/** The native .tex hover over an own glossary term or symbol macro of the file's project: the term, its symbol and its definition. */
+function createGlossaryHoverProvider(workspace: CitationWorkspace): vscode.HoverProvider {
+  return {
+    async provideHover(document, position) {
+      const project = findOwningProject(workspace.projects, document.uri.fsPath);
+      const glossary = project && currentProjectGlossaries()?.forProject(project);
+      if (!glossary) { return undefined; }
+      const line = document.lineAt(position.line).text;
+      const hit = findTexGlossaryEntry(line, position.character, await glossary.ownEntries());
+      if (!hit) { return undefined; }
+      const { entry } = hit;
+      const text = new vscode.MarkdownString();
+      text.appendMarkdown(`**${entry.term.replace(/[\\`*_{}[\]()#+\-.!|<>]/g, "\\$&")}**`);
+      if (entry.symbol) { text.appendMarkdown(" ").appendCodeblock(entry.symbol, "latex"); } else { text.appendMarkdown("\n\n"); }
+      text.appendText(entry.definition);
+      return new vscode.Hover(text, new vscode.Range(position.line, hit.start, position.line, hit.end));
+    },
+  };
+}
+
+/** The citation hover first, then the glossary's. */
+function withGlossaryHover(citation: vscode.HoverProvider, glossary: vscode.HoverProvider): vscode.HoverProvider {
+  return {
+    async provideHover(document, position, token) {
+      return (await citation.provideHover(document, position, token)) ?? (await glossary.provideHover(document, position, token));
+    },
+  };
 }

@@ -746,6 +746,18 @@
         "icon": "$(symbol-operator)"
       },
       {
+        "command": "labshelf.writing.insertSymbolTable",
+        "title": "Insert Symbol Table",
+        "category": "LabShelf",
+        "icon": "$(symbol-operator)"
+      },
+      {
+        "command": "labshelf.writing.projectGlossary",
+        "title": "Project Glossary",
+        "category": "LabShelf",
+        "icon": "$(book)"
+      },
+      {
         "command": "labshelf.writing.updateFromNote",
         "title": "Update from Note",
         "category": "LabShelf"
@@ -1186,6 +1198,14 @@
         {
           "command": "labshelf.writing.insertFromNote",
           "when": "labshelf.writing.inProject && (editorLangId == latex || activeCustomEditorId == 'labshelf.sourceEditor')"
+        },
+        {
+          "command": "labshelf.writing.insertSymbolTable",
+          "when": "labshelf.writing.inProject && activeCustomEditorId == 'labshelf.sourceEditor' && resourceExtname == .tex"
+        },
+        {
+          "command": "labshelf.writing.projectGlossary",
+          "when": "labshelf.writing.inProject && activeCustomEditorId == 'labshelf.sourceEditor'"
         },
         {
           "command": "labshelf.writing.updateFromNote",

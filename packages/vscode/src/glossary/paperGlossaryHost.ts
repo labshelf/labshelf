@@ -2,16 +2,14 @@
 import * as vscode from "vscode";
 
 import {
-  PdfTextExtractor, arxivSourceIdOf, createGlossaryGenerator, createPaperFiles, createPaperGlossaryStore,
-  deriveSha256Hex, formatError, listKeyedConnections, refineGlossary, summarizeTerm,
-  type AiCredentialStore, type AiFetch, type AiService, type AiSettings, type LibraryFileSystem, type LibraryStore, type PaperRecord,
-  type PaperSourceFactsPort, type PdfOpener, type ReaderHostPorts, type ILogger,
+  createPaperGlossaryRuntime, formatError, summarizeTerm,
+  type AiCredentialStore, type AiFetch, type AiService, type AiSettings, type LibraryFileSystem, type LibraryStore, type PaperGlossaryRefineOutcome,
+  type PaperRecord, type PaperSourceFactsPort, type PdfOpener, type ReaderHostPorts, type ILogger,
 } from "@labshelf/core";
 
 const LOG_MODULE = "glossary/paper";
 
 type ReaderGlossaryPort = NonNullable<ReaderHostPorts["glossary"]>;
-type PdfPages = { readonly hash: string; readonly pages: readonly { readonly page: number; readonly text: string }[] };
 
 export interface PaperGlossaryHostDeps {
   /** The open library's services: its index finds each paper's folder. */
@@ -31,49 +29,20 @@ export interface PaperGlossaryHost {
   port: ReaderGlossaryPort;
   /** Generates the glossary of each added paper, one after another; failures are logged, never thrown. */
   generateForAdded(records: readonly Pick<PaperRecord, "id">[]): Promise<void>;
-}
-
-/** True when a glossary connection has a key and the glossary mode is not off. */
-async function isAiAvailable(ai: PaperGlossaryHostDeps["ai"]): Promise<boolean> {
-  const settings = await ai.settings();
-  return settings.glossary.mode !== "off" && (await listKeyedConnections(settings, ai.credentials)).length > 0;
+  /**
+   * Refines one paper's glossary with the glossary connection of the settings, whether or not the reader offers refine.
+   * `notify` (default true) shows the failure reason in a VS Code error; a batch caller that lists failures itself passes false.
+   */
+  refine(paperId: string, options?: { readonly notify?: boolean }): Promise<PaperGlossaryRefineOutcome>;
 }
 
 /** Builds the host over one open library. */
 export function createPaperGlossaryHost(deps: PaperGlossaryHostDeps): PaperGlossaryHost {
-  const { services, fs, join } = deps;
-  const recordOf = (paperId: string): PaperRecord | undefined => services.library.paper(paperId)?.record;
-  const folderOf = (paperId: string): string | undefined => recordOf(paperId)?.path;
-  const filesOf = (paperId: string) => { const folder = folderOf(paperId); return folder === undefined ? undefined : createPaperFiles(folder, join); };
-  const store = createPaperGlossaryStore({
-    readText: async (path) => ((await fs.exists(path)) ? fs.readText(path) : undefined),
-    writeText: (path, text) => fs.writeText(path, text),
-    pathOf: async (paperId) => filesOf(paperId)?.glossary,
-  });
-  const extractor = new PdfTextExtractor(deps.pdfOpener, services.logger);
-
-  const pdfText = async (paperId: string): Promise<PdfPages | null> => {
-    const pdf = filesOf(paperId)?.pdf;
-    if (pdf === undefined) { return null; }
-    if (!(await fs.exists(pdf))) { return null; }
-    const bytes = await fs.readFile(pdf);
-    // The hash goes first: the opener may take over the bytes.
-    const hash = await deriveSha256Hex(bytes);
-    const { pages } = await extractor.extract(paperId, bytes);
-    return { hash, pages };
-  };
-
-  const sourceFacts = deps.sourceFacts;
-  const generator = createGlossaryGenerator({
-    store,
-    pdfText,
-    ...(sourceFacts ? {
-      sourceFacts: async (paperId: string) => {
-        const record = recordOf(paperId);
-        if (!record || arxivSourceIdOf(record) === undefined) { return null; }
-        return (await sourceFacts.factsOf(record))?.glossary ?? null;
-      },
-    } : {}),
+  const { services } = deps;
+  const { store, generator, refine: runRefine, isAiAvailable } = createPaperGlossaryRuntime({
+    fs: deps.fs, join: deps.join, recordOf: (paperId) => services.library.paper(paperId)?.record,
+    pdfOpener: deps.pdfOpener, ai: deps.ai, logger: services.logger,
+    ...(deps.sourceFacts ? { sourceFacts: deps.sourceFacts } : {}),
   });
 
   const generate = async (paperId: string, force: boolean): Promise<string> => {
@@ -82,20 +51,14 @@ export function createPaperGlossaryHost(deps: PaperGlossaryHostDeps): PaperGloss
     return result;
   };
 
-  const refine = async (paperId: string): Promise<{ readonly ok: boolean; readonly reason?: string }> => {
-    const fail = (reason: string): { ok: false } => {
-      void vscode.window.showErrorMessage(`LabShelf: The glossary could not be refined: ${reason}`);
-      // The reason is shown here, so the reader adds no second notice.
-      return { ok: false };
-    };
-    const text = await pdfText(paperId);
-    if (!text) { return fail("the paper has no readable PDF."); }
-    const current = await store.read(paperId);
-    if (current.readOnlyReason !== undefined) { return fail(current.readOnlyReason); }
-    const result = await refineGlossary(deps.ai, { paperId, pages: text.pages, glossary: current.glossary });
-    if (!result.ok) { return fail(result.reason); }
-    await store.update(paperId, () => result.glossary);
-    return { ok: true };
+  const refine = async (paperId: string, options?: { readonly notify?: boolean }): Promise<PaperGlossaryRefineOutcome> => {
+    const outcome = await runRefine(paperId);
+    if (outcome.ok) { return outcome; }
+    const reason = outcome.reason ?? "unknown error";
+    if (options?.notify === false) { return { ok: false, reason }; }
+    void vscode.window.showErrorMessage(`LabShelf: The glossary could not be refined: ${reason}`);
+    // The reason is shown here, so the reader adds no second notice.
+    return { ok: false };
   };
 
   const search = async (text: string, limit: number): Promise<readonly { paperId: string; page?: number; text: string }[]> => {
@@ -108,7 +71,7 @@ export function createPaperGlossaryHost(deps: PaperGlossaryHostDeps): PaperGloss
   let aiAvailable = false;
   const refreshAi = async (): Promise<void> => {
     try {
-      aiAvailable = await isAiAvailable(deps.ai);
+      aiAvailable = await isAiAvailable();
     } catch (err) {
       aiAvailable = false;
       await services.logger.error(LOG_MODULE, err, { message: "AI availability check failed" });
@@ -123,7 +86,7 @@ export function createPaperGlossaryHost(deps: PaperGlossaryHostDeps): PaperGloss
     },
     update: (paperId, change) => store.update(paperId, change),
     generate,
-    get refine() { return aiAvailable ? refine : undefined; },
+    get refine() { return aiAvailable ? (paperId: string) => refine(paperId) : undefined; },
     async summarize(term) {
       const { definition, by } = await summarizeTerm({ ...deps.ai, search }, term, { useAi: aiAvailable });
       return { definition, by };
@@ -132,6 +95,7 @@ export function createPaperGlossaryHost(deps: PaperGlossaryHostDeps): PaperGloss
 
   return {
     port,
+    refine,
     async generateForAdded(records) {
       for (const record of records) {
         try {

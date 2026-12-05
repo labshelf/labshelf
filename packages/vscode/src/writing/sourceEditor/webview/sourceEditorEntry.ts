@@ -8,6 +8,7 @@ import "@labshelf/core/styles/toast.css";
 import "../../webview/index.js";
 import "@labshelf/core/styles/source-editor-toolbar.css";
 import "@labshelf/core/styles/source-notes.css";
+import "@labshelf/core/styles/glossary-panel.css";
 import "@labshelf/core/styles/pill.css";
 import "@labshelf/core/styles/cite-dialog.css";
 import "@labshelf/core/styles/project-search.css";
@@ -27,8 +28,8 @@ import "./sourceEditor.css";
 import { createPeerCursors, findElement, mountFloatingSearch, openRequestedShareDialogs, type FloatingSearch, type IconName, type MenuEntry, type PeerCursor, type PeerCursorSource } from "@labshelf/core/dom";
 import { createConsult, createEditorConsultActions, type Consult } from "@labshelf/core/consult";
 import { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
-import { createDeckToolbarGroups, createSelectionListener, readDeckKindOf, mountSourceEditor, mountSourceNotesPanel, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, runTableDialog, showInOpenEditor, type ReviewMode, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
-import { createFilledTableSnippet, isConsultInbound, isNotedSource, parseSourceEditorInbound, type HostToSearch, type ILogger, type SearchTransport, type SourceEditorAction, type SourceEditorInbound, type WrapKind, type SourceEditorOutbound } from "@labshelf/core";
+import { createDeckToolbarGroups, createSelectionListener, readDeckKindOf, mountGlossaryPanel, mountSourceEditor, mountSourceNotesPanel, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, runTableDialog, showInOpenEditor, type ReviewMode, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
+import { createFilledTableSnippet, isConsultInbound, isNotedSource, parseSourceEditorInbound, type HostToSearch, type ILogger, type SearchTransport, type SourceEditorAction, type SourceEditorInbound, type WrapKind, type SourceEditorOutbound, type GlossaryTerm, type GlossaryView, type ProjectGlossaryAction } from "@labshelf/core";
 import { parseCommand, type EditorCommand } from "./editorCommands.js";
 import { createWebviewShareClient, createWebviewTransport } from "../../../webview/index.js";
 import { createCitationPorts, requestPdfAssets } from "./citationPorts.js";
@@ -153,7 +154,9 @@ function createCommandRunner(): { attach(editor: MountedEditor): void; run(comma
     else if (command.kind === "insertFromNote") { void target.noteLinks?.insert(); }
     else if (command.kind === "consult") { if (consult) { consult.choose(); } else { citeFromLibrary(target); } }
     else if (command.kind === "cycleConsultFocus") { consult?.windows.cycleFocus(command.backward); }
-    else { target.wrap(command.style); }
+    else if (command.kind === "wrap") { target.wrap(command.style); }
+    else if (command.kind === "insertSymbolTable") { void target.symbolTable?.insert(); }
+    else { glossaryPanel.open(); }
   };
   return {
     attach(next) { editor = next; for (const command of waiting.splice(0)) { apply(next, command); } },
@@ -162,6 +165,63 @@ function createCommandRunner(): { attach(editor: MountedEditor): void; run(comma
 }
 
 const commands = createCommandRunner();
+
+// ---- Project glossary
+
+/** The glossary requests of the editor: the hover's own entries and the symbol table, both read afresh from the host. */
+const glossaryDeps = {
+  glossary: { entries: async () => await ports.request("glossaryEntries", {}) as readonly GlossaryTerm[] },
+  symbolTable: { build: async () => await ports.request("symbolTableSource", {}) as { text: string; style: "tabular" | "nomencl" | "glossaries" } | null },
+};
+
+/** The project Glossary panel at the card's right side, mounted on first open; each action is one host request, then the panel reads the view again. */
+function createGlossaryPanelHost(): { attach(card: HTMLElement): void; open(): void; toggle(): void; isOpen(): boolean; refresh(): void } {
+  let card: HTMLElement | undefined;
+  let aside: HTMLElement | undefined;
+  let panel: ReturnType<typeof mountGlossaryPanel> | undefined;
+  const refresh = (): void => {
+    if (!panel || aside?.hidden) { return; }
+    const target = panel;
+    void ports.request("projectGlossaryView", {}).then((answer) => {
+      const { view, readOnlyReason } = answer as { view: GlossaryView; readOnlyReason?: string };
+      target.update(view, readOnlyReason);
+    }).catch((error: unknown) => logger.error("sourceEditor.webview", error, { action: "projectGlossaryView" }));
+  };
+  const act = (action: ProjectGlossaryAction): void => {
+    void ports.request("projectGlossaryAction", { action }).then(() => { refresh(); mountedEditor?.refreshSymbolTable(); })
+      .catch((error: unknown) => logger.error("sourceEditor.webview", error, { action: `projectGlossary.${action.kind}` }));
+  };
+  const open = (): void => {
+    if (!card) { return; }
+    if (!aside) {
+      aside = document.createElement("aside");
+      aside.setAttribute("aria-label", "Project Glossary");
+      aside.style.cssText = "position:absolute;top:0;right:0;bottom:0;width:min(26rem,45%);overflow:auto;z-index:5;background:var(--ls-bg);border-left:1px solid var(--ls-border-soft)";
+      aside.addEventListener("keydown", (event) => { if (event.key === "Escape" && aside) { aside.hidden = true; redrawToolbar(); } });
+      card.append(aside);
+      panel = mountGlossaryPanel(aside, {
+        adopt: (sourceId, termId) => act({ kind: "adopt", sourceId, termId }),
+        hide: (key, label) => act({ kind: "hide", key, label }),
+        edit: (termId, patch) => act({ kind: "edit", termId, patch }),
+        add: (input) => act({ kind: "add", ...input }),
+        remove: (termId) => act({ kind: "remove", termId }),
+        openPaper: (paperId) => ports.openPaper(paperId),
+      });
+    }
+    aside.hidden = false;
+    refresh();
+    redrawToolbar();
+  };
+  return {
+    open,
+    toggle: () => { if (aside && !aside.hidden) { aside.hidden = true; redrawToolbar(); } else { open(); } },
+    isOpen: () => aside !== undefined && !aside.hidden,
+    refresh,
+    attach(next) { card = next; },
+  };
+}
+
+const glossaryPanel = createGlossaryPanelHost();
 
 // ---- Review mode
 
@@ -221,6 +281,8 @@ const moreEntries = (): MenuEntry[] => [
   { label: "Insert Code", icon: "code", onSelect: () => { if (consult) { consult.choose("code"); } else { void mountedEditor?.codeLinks?.insert(); } } },
   { label: "Link Output…", icon: "link", onSelect: () => commands.run({ kind: "linkOutput" }) },
   ...(mountedEditor?.noteLinks && !editorPath.endsWith(".typ") ? [{ label: "Insert from Note…", icon: "note" as const, onSelect: () => commands.run({ kind: "insertFromNote" }) }] : []),
+  ...(mountedEditor?.symbolTable ? [{ label: "Insert Symbol Table", icon: "symbol-operator" as const, onSelect: () => commands.run({ kind: "insertSymbolTable" }) }] : []),
+  ...(projectId !== "" ? [{ label: glossaryPanel.isOpen() ? "Hide Project Glossary" : "Project Glossary", icon: "book" as const, onSelect: () => glossaryPanel.toggle() }] : []),
   "separator",
   ...renderSourceMoreEntries(
     mountedEditor,
@@ -238,6 +300,8 @@ const SHARE: readonly SourceToolbarButton[] = [{ label: "Share", glyph: "users",
 
 /** The file the editor shows, for the talk and poster tools to know what it is. */
 let editorPath = "";
+/** The project of the file; empty for a file in no project, which has no project glossary. */
+let projectId = "";
 
 /** A talk's or poster's tools come first: Present or Real size, slides or blocks, and its size. */
 const DECK_HOOKS = { present: () => ports.runAction("presentDeck"), posterPreview: () => ports.runAction("posterPreview") };
@@ -275,6 +339,8 @@ const deckBuilds = createBuildFeed();
 
 function mount(init: Init, card: HTMLElement): (message: DocumentMessage) => void {
   editorPath = init.path;
+  projectId = init.projectId;
+  glossaryPanel.attach(card);
   // A talk or poster opens in the workspace, which hears the editor's text and cursor through this feed.
   const deckFeed = readDeckKindOf(init.path, init.text) ? createDeckWorkspaceFeed() : undefined;
   const host = createHostDocument(init, (message) => post(message as SourceEditorOutbound));
@@ -284,7 +350,7 @@ function mount(init: Init, card: HTMLElement): (message: DocumentMessage) => voi
     files: ports.files, papers: ports.papers, notes: ports.notes, noteLinks: ports.noteLinks, codeLinks: ports.codeLinks,
     openNotes: ports.openNotes, highlightsOf: ports.highlightsOf, openPaper: ports.openPaper, openTab: ports.openTab, problems: ports.problems,
     comments: ports.comments, ...citations,
-    ...(init.projectId !== "" ? { outputLinks: { ...ports.outputs, projectId: init.projectId } } : {}),
+    ...(init.projectId !== "" ? { outputLinks: { ...ports.outputs, projectId: init.projectId }, ...glossaryDeps } : {}),
     ...(init.typing ? { typing: init.typing } : {}),
     ...(init.selectionPopup ? { selectionPopup: init.selectionPopup } : {}),
     // SyncTeX reads the line from the cursor the editor reported, which the popup sets to the selection's start first.
@@ -373,6 +439,7 @@ function start(): void {
     else if (message.type === "codeChanged") { mountedEditor?.refreshCodeLinks(); }
     else if (message.type === "notesChanged") { mountedEditor?.refreshNoteLinks(); }
     else if (message.type === "outputsChanged") { mountedEditor?.refreshOutputLinks(); }
+    else if (message.type === "glossaryChanged") { mountedEditor?.refreshSymbolTable(); glossaryPanel.refresh(); }
     else if (message.type === "typing") { mountedEditor?.typing.set(message.typing); }
     else if (message.type === "selectionPopup") { mountedEditor?.selectionPopup.set(message.selectionPopup); }
     else if (message.type === "reveal") { if (init) { showInOpenEditor(init.projectId, init.path, Math.max(0, message.line - 1)); } }

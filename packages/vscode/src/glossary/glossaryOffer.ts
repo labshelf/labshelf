@@ -137,12 +137,8 @@ export async function offerGlossaryAiAfterAdd(
   const host = paperGlossaryHostOf(services);
   const deps = registered;
   if (!host || !deps || papers.length === 0) { return; }
-  const refine = async (paperId: string): Promise<{ readonly ok: boolean; readonly reason?: string }> => {
-    // Reading refreshes the host's AI check, which decides whether refine is offered.
-    await host.port.read(paperId);
-    const run = host.port.refine;
-    return run ? run(paperId) : { ok: false, reason: "the glossary AI is not available" };
-  };
+  // The batch lists its failures in one message, so each refine shows none of its own.
+  const refine = (paperId: string) => host.refine(paperId, { notify: false });
   try {
     await offerGlossaryAi(deps, papers, { generated, refine, logger: services.logger });
   } catch (err) {
