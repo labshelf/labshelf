@@ -3,7 +3,7 @@
  */
 
 /** The sidebar holds what the reader wrote about the paper; the outline and the page thumbnails live in the toolbar's navigation popover. */
-export type SidebarTab = "annotations" | "notes";
+export type SidebarTab = "annotations" | "notes" | "glossary";
 
 export interface SidebarState {
   open: boolean;
@@ -25,7 +25,7 @@ export interface ReadingState {
 }
 
 const SCALE_PRESETS = new Set(["page-width", "page-fit", "page-actual", "auto"]);
-const SIDEBAR_TABS = new Set<SidebarTab>(["annotations", "notes"]);
+const SIDEBAR_TABS = new Set<SidebarTab>(["annotations", "notes", "glossary"]);
 /** Tabs a reading state saved before the outline and thumbnails left the sidebar may still name; they open the annotations. */
 const RETIRED_SIDEBAR_TABS = new Set(["thumbnails", "outline"]);
 export const MIN_SIDEBAR_WIDTH = 160;
