@@ -467,3 +467,57 @@ describe("source editor protocol: linked outputs", () => {
     expect(parseSourceEditorOutbound(request("outputSourceRun", { command: "make" }))).toBeUndefined();
   });
 });
+
+describe("source editor protocol: project glossary (spec 11.1)", () => {
+  const request = (method: string, params: unknown): unknown => ({ type: "request", id: 11, method, params });
+  const parsed = (method: string, params: unknown): unknown => ({ type: "request", id: 11, method, params });
+
+  it("11.1b accepts projectGlossaryView, glossaryEntries and symbolTableSource, dropping unknown params", () => {
+    for (const method of ["projectGlossaryView", "glossaryEntries", "symbolTableSource"]) {
+      expect(parseSourceEditorOutbound(request(method, { extra: 1 }))).toEqual(parsed(method, {}));
+      expect(parseSourceEditorOutbound(request(method, "x"))).toBeUndefined();
+    }
+  });
+
+  it("11.1b accepts each projectGlossaryAction kind, rebuilt without unknown keys", () => {
+    const actions = [
+      { kind: "adopt", sourceId: "p1", termId: "t1" },
+      { kind: "hide", key: "sym:\\eta", label: "learning rate" },
+      { kind: "edit", termId: "t1", patch: { term: "rate", symbol: "\\eta", definition: "step size" } },
+      { kind: "edit", termId: "t1", patch: { definition: "only this" } },
+      { kind: "add", term: "loss", definition: "what is minimised" },
+      { kind: "add", term: "loss", definition: "what is minimised", symbol: "L" },
+      { kind: "remove", termId: "t2" },
+    ];
+    for (const action of actions) {
+      expect(parseSourceEditorOutbound(request("projectGlossaryAction", { action: { ...action, extra: true }, extra: 1 }))).toEqual(parsed("projectGlossaryAction", { action }));
+    }
+    expect(parseSourceEditorOutbound(request("projectGlossaryAction", { action: { kind: "edit", termId: "t1", patch: { term: "a", extra: 1 } } })))
+      .toEqual(parsed("projectGlossaryAction", { action: { kind: "edit", termId: "t1", patch: { term: "a" } } }));
+  });
+
+  it("11.1b rejects malformed glossary actions: unknown kind, missing or wrong fields, oversized strings", () => {
+    const bad: unknown[] = [
+      undefined, {}, { kind: "merge", termId: "t" },
+      { kind: "adopt", sourceId: "p1" }, { kind: "adopt", sourceId: 1, termId: "t" },
+      { kind: "hide", key: "k" }, { kind: "edit", termId: "t" }, { kind: "edit", termId: "t", patch: { term: 3 } },
+      { kind: "add", term: "a" }, { kind: "add", term: "a", definition: "b", symbol: 1 },
+      { kind: "remove" }, { kind: "remove", termId: "x".repeat(10_000) },
+      { kind: "add", term: "a", definition: "d".repeat(1_000_000) },
+    ];
+    for (const action of bad) {
+      expect(parseSourceEditorOutbound(request("projectGlossaryAction", { action }))).toBeUndefined();
+    }
+  });
+
+  it("11.1b parses inbound glossaryChanged, dropping other keys, and not in the other direction", () => {
+    expect(parseSourceEditorInbound({ type: "glossaryChanged", extra: 1 })).toEqual({ type: "glossaryChanged" });
+    expect(parseSourceEditorOutbound({ type: "glossaryChanged" })).toBeUndefined();
+  });
+
+  it("11.1b parses the insertSymbolTable and projectGlossary commands", () => {
+    expect(parseSourceEditorInbound({ type: "command", command: { kind: "insertSymbolTable", extra: 1 } })).toEqual({ type: "command", command: { kind: "insertSymbolTable" } });
+    expect(parseSourceEditorInbound({ type: "command", command: { kind: "projectGlossary" } })).toEqual({ type: "command", command: { kind: "projectGlossary" } });
+    expect(parseSourceEditorInbound({ type: "command", command: { kind: "projectGlossaries" } })).toBeUndefined();
+  });
+});
