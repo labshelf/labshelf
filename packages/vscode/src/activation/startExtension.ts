@@ -35,6 +35,8 @@ import { createAiServiceHolder, followAiSettings, type AiServiceHolder } from ".
 import { registerAccountCommand } from "../account/index.js";
 import { createPaperGlossaryHost, paperGlossaryHostOf, registerPaperGlossaryHost, type PaperGlossaryHost } from "../glossary/paperGlossaryHost.js";
 import { registerGlossaryOffer } from "../glossary/glossaryOffer.js";
+import { createProjectGlossaryHost, provideProjectGlossaries } from "../glossary/projectGlossaryHost.js";
+import { openEditorSources } from "../writing/citations/backlinks.js";
 
 export async function startExtension(context: vscode.ExtensionContext, platform: ExtensionPlatform): Promise<void> {
   const { adapters } = platform;
@@ -83,6 +85,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   const current = controller.currentServices();
   if (current) { glossaryHost(current); }
   context.subscriptions.push(controller.onDidChangeRoot(({ services }) => { glossaryHost(services); }));
+  context.subscriptions.push(provideProjectGlossaries(projectGlossaryHostOf(controller, writing, glossaryHost)));
 
   registerSettingsTab(context, controller, () => controller.currentServices()?.logger, { store: aiStore, service: ai });
 
@@ -146,6 +149,27 @@ function paperGlossaryHostsOf(
     registerPaperGlossaryHost(services, host);
     return host;
   };
+}
+
+/** @returns the project glossary host over the projects' disk; its papers are the open library's, their glossaries read through the paper glossary host. */
+function projectGlossaryHostOf(
+  controller: LibraryRootController, writing: ReturnType<typeof registerWritingView>, paperHost: (services: ActiveServices) => PaperGlossaryHost,
+): ReturnType<typeof createProjectGlossaryHost> {
+  return createProjectGlossaryHost({
+    fs: writing.projects.fs, paths: writing.projects.paths, open: openEditorSources, logger: () => controller.currentServices()?.logger,
+    library: () => {
+      const services = controller.currentServices();
+      if (!services) { return undefined; }
+      return {
+        listPapers: () => services.paperService.listPapers(),
+        paperGlossary: async (paperId) => {
+          const read = await paperHost(services).port.read(paperId);
+          return read.glossary.terms.length > 0 ? read.glossary : null;
+        },
+        root: controller.currentRoot()?.fsPath,
+      };
+    },
+  });
 }
 
 /** The "From paper…" port over whichever library is open when it is called; undefined where the platform cannot render PDF regions (the web). */
