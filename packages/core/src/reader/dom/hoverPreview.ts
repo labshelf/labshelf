@@ -15,6 +15,8 @@ import { renderIcon } from "../../ui/index.js";
 import { isReaderKeyEvent } from "./scope.js";
 import { renderSourceCitation, renderSourceLabels, type CitationHit } from "./sourceCitationCard.js";
 import { deriveEquationContexts } from "../sourceEquationRefs.js";
+import { definitionAt } from "../glossaryLookup.js";
+import { findGlossaryHit, GlossaryMarks, renderGlossaryCard, type GlossaryStore } from "./glossaryStore.js";
 
 // Opens one hover popup for a PDF link annotation or a text reference under the pointer.
 // Owns the timers, targets and the `attempt` token that drops stale async work.
@@ -148,6 +150,8 @@ export class HoverPreview {
   private attempt = 0;
   private lastMove: { run: HTMLElement; x: number; y: number } | null = null;
   private moveFrame = 0;
+  /** The dotted underline of the glossary's terms. */
+  readonly marks: GlossaryMarks | null;
 
   constructor(
     private readonly ctx: ReaderContext,
@@ -156,8 +160,11 @@ export class HoverPreview {
     private readonly preview: DestPreview,
     private readonly citations: PreviewCitations,
     pageText: PageTextCache,
+    /** The paper's glossary; absent, defined terms are neither underlined nor previewed. */
+    private readonly glossary?: GlossaryStore,
   ) {
     this.links = new DestContent(ctx, resolver, pageText, preview, citations);
+    this.marks = glossary ? new GlossaryMarks(ctx, glossary) : null;
     this.references = this.createReferences(resolver, floats, pageText);
     ctx.sourceFacts?.subscribe((facts) => this.texts.setEquationContexts(deriveEquationContexts(facts)));
     const viewer = findElement("viewer");
@@ -283,16 +290,36 @@ export class HoverPreview {
   private probeText(): void {
     const move = this.lastMove;
     if (!move || !move.run.isConnected) { return; }
-    const target = this.texts.targetAt(move.run, move.x, move.y);
+    // A citation or reference wins over a glossary term in the same text.
+    const target = this.texts.targetAt(move.run, move.x, move.y) ?? this.glossaryTargetAt(move.run, move.x, move.y);
     if (target && isSameHoverAnchor(target, this.open)) { this.cancelClose(); return; }
     // Inside a long run the pointer can leave a reference without leaving the element, so no mouseout says so.
-    if (this.open?.ref && this.open.group.includes(move.run) && !this.closeTimer) { this.scheduleClose(); }
+    if (isTextAnchor(this.open) && this.open.group.includes(move.run) && !this.closeTimer) { this.scheduleClose(); }
     if (!target) {
-      if (this.pending?.ref) { this.cancelPending(); }
+      if (isTextAnchor(this.pending)) { this.cancelPending(); }
       return;
     }
     if (isSameHoverAnchor(target, this.pending)) { return; }
-    this.schedule(target, (isCurrent) => this.references.prepareText(target, isCurrent));
+    const term = target.term;
+    this.schedule(target, term ? () => this.prepareGlossary(target, term) : (isCurrent) => this.references.prepareText(target, isCurrent));
+  }
+
+  private glossaryTargetAt(run: HTMLElement, x: number, y: number): HoverAnchor | null {
+    if (!this.glossary) { return null; }
+    const hit = findGlossaryHit(run, x, y, this.glossary.terms);
+    return hit ? { group: hit.group, ref: null, term: { start: hit.match.start, end: hit.match.end, key: hit.match.key, lineText: hit.lineText }, rect: hit.rect } : null;
+  }
+
+  /** The definition of the hovered term valid at the hovered page, as a card. */
+  private async prepareGlossary(target: HoverAnchor, term: NonNullable<HoverAnchor["term"]>): Promise<PopupContent | null> {
+    const page = Number(target.group[0]?.closest<HTMLElement>(".page")?.dataset["pageNumber"]);
+    const entry = this.glossary && page ? definitionAt(this.glossary.terms, term.key, page) : undefined;
+    if (!entry) { return null; }
+    const card = await renderGlossaryCard(entry, page, term.lineText, {
+      jump: (to) => { this.close(); void this.ctx.linkService.goToDestination([to - 1, { name: "XYZ" }, null, null, null] as unknown as PdfDestination); },
+      edit: (termId) => { this.close(); this.glossary?.reveal(termId); },
+    });
+    return { title: entry.term, body: card, copyText: null, jump: () => undefined, bare: true };
   }
 
   private show(target: HoverAnchor, content: PopupContent): void {
@@ -354,6 +381,8 @@ export interface HoverAnchor {
   group: Element[];
   /** The reference inside those runs; tells two references in one long run apart. Null for a link annotation. */
   ref: InTextReference | null;
+  /** The glossary term inside those runs, and the joined text of its line; absent for links and references. */
+  term?: { start: number; end: number; key: string; lineText: string };
   /** Where the reference sits on screen, for placing the popup. */
   rect(): DOMRect;
 }
@@ -378,5 +407,11 @@ function hasPageSelection(): boolean {
 }
 
 function isSameHoverAnchor(a: HoverAnchor | null, b: HoverAnchor | null): boolean {
-  return a !== null && b !== null && a.group[0] === b.group[0] && a.ref?.start === b.ref?.start && a.ref?.end === b.ref?.end;
+  return a !== null && b !== null && a.group[0] === b.group[0] && a.ref?.start === b.ref?.start && a.ref?.end === b.ref?.end
+    && a.term?.start === b.term?.start && a.term?.end === b.term?.end;
+}
+
+/** Whether a target lies inside text (a reference or a glossary term) rather than on a link. */
+function isTextAnchor(target: HoverAnchor | null): target is HoverAnchor {
+  return target !== null && (target.ref !== null || target.term !== undefined);
 }

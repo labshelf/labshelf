@@ -95,7 +95,7 @@ export interface SettingsPanelItem extends ItemBase {
 }
 
 /** The cards of the AI category, drawn by the view from the host's `state.ai`: the connections, then one card per feature that uses them. */
-export type SettingsAiCard = "connections" | "readImages" | "similar";
+export type SettingsAiCard = "connections" | "readImages" | "glossary" | "similar";
 
 /** An AI card; shown only when the host reports `state.ai` (and, for a feature card, offers that feature). */
 export interface SettingsAiCardItem extends ItemBase {
@@ -290,6 +290,11 @@ const ai: SettingsItem[] = [
     type: "aiCard", card: "readImages", id: "ai.readImages", category: "ai", group: "Read equations and tables from images", label: "Read equations and tables from images",
     keywords: "equation table pix2tex vision arxiv source ocr latex model",
     description: "How LabShelf reads an equation or a table from an image: the paper's source, pix2tex on this machine, then your AI.",
+  },
+  {
+    type: "aiCard", card: "glossary", id: "ai.glossary", category: "ai", group: "Glossary", label: "Glossary",
+    keywords: "glossary terms definitions refine generate automatic on demand model",
+    description: "Generate or refine paper glossaries with AI. Glossaries are always built locally first.",
   },
   {
     type: "aiCard", card: "similar", id: "ai.similar", category: "ai", group: "Similar papers", label: "Similar papers",

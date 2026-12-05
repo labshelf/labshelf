@@ -1,8 +1,10 @@
-// The feature cards of the AI category: Read equations and tables from images (its methods in their fixed order, each with a switch) and
-// Similar papers (index, method, embedding model, count, the index line and Rebuild). Their controls stay between states and follow each new one.
+// The feature cards of the AI category: Read equations and tables from images (its methods in their fixed order, each with a switch), Glossary
+// (Off, On demand or Automatic, and its connection and model) and Similar papers (index, method, embedding model, count, the index line and
+// Rebuild). Their controls stay between states and follow each new one.
 import { renderElement, renderSettingRow, renderSettingsSection, renderSwitch } from "../../ui/dom/index.js";
 import {
-  AI_DEFAULT_EMBEDDING_MODELS, AI_DEFAULT_VISION_MODELS, isLocalConnection, SIMILAR_COUNT_MAX, SIMILAR_COUNT_MIN, type AiSettings, type SimilarMethod,
+  AI_DEFAULT_EMBEDDING_MODELS, AI_DEFAULT_VISION_MODELS, isLocalConnection, SIMILAR_COUNT_MAX, SIMILAR_COUNT_MIN, type AiSettings, type GlossaryMode,
+  type SimilarMethod,
 } from "../../ai/aiSettings.js";
 import { formatBytes } from "../../library/record.js";
 import type { AiSettingsSnapshot, Pix2texState } from "../aiSettingsTab.js";
@@ -79,6 +81,48 @@ export function renderReadImagesCard(send: AiSend): AiCardView {
       pixResult.show(ai.tests["readImages.pix2tex"]);
       pick.show(ai);
       pick.setEnabled(images.ai);
+    },
+  };
+}
+
+const GLOSSARY_MODES: ReadonlyArray<readonly [GlossaryMode, string]> = [["off", "Off"], ["demand", "On demand"], ["auto", "Automatic"]];
+
+export function renderGlossaryCard(send: AiSend): AiCardView {
+  let last: AiSettingsSnapshot | undefined;
+  const modeLabelId = "ai-glossary-mode-label";
+  const { group, radios } = renderRadioGroup(modeLabelId, GLOSSARY_MODES, (value, button) => {
+    if (last && button.getAttribute("aria-checked") !== "true") send({ op: "setSettings", settings: { ...last.settings, glossary: { ...last.settings.glossary, mode: value } } });
+  });
+  const pick = renderAiPick({
+    id: "ai-glossary", send, target: "glossary", defaults: AI_DEFAULT_VISION_MODELS,
+    read: (s) => ({ ...(s.glossary.connectionId ? { connectionId: s.glossary.connectionId } : {}), ...(s.glossary.model ? { model: s.glossary.model } : {}) }),
+    write: (s, chosen) => {
+      const { connectionId: _c, model: _m, ...rest } = s.glossary;
+      return { ...s, glossary: { ...rest, ...chosen } };
+    },
+  });
+  const sends = renderWarning();
+  const modeRow = renderSettingRow({
+    label: "Glossary with AI", labelId: modeLabelId,
+    description: "On demand uses AI only when you ask; Automatic uses it on its own. Off never sends a glossary out.",
+    after: [pick.element, sends.element],
+  }, group);
+  const element = renderSettingsSection({ title: "Glossary", description: "Generate or refine paper glossaries with AI. Glossaries are always built locally first." }, modeRow);
+
+  return {
+    element,
+    show(ai) {
+      last = ai;
+      const mode = ai.settings.glossary.mode;
+      for (const radio of radios) {
+        const on = radio.dataset["value"] === mode;
+        radio.setAttribute("aria-checked", String(on));
+        radio.tabIndex = on ? 0 : -1;
+      }
+      const used = pick.show(ai);
+      pick.setEnabled(mode !== "off");
+      sends.show(mode !== "off" && used.connection && !used.reason && !isLocalConnection(used.connection)
+        ? `The glossary's sentences are sent to ${used.connection.name}.` : undefined);
     },
   };
 }

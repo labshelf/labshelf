@@ -3,6 +3,7 @@ import type { HostToSpaces, SpacePapersDownload, SpaceShareOutcome, SpaceShareVi
 import type { LibraryPapers, SpaceProjectEntry } from "./spaceViews.js";
 import type { ConversationPresence } from "../collab/index.js";
 import type { ServeProjectChatOptions } from "../projectChat/serveProjectChat.js";
+import type { Glossary } from "../glossary/entry.js";
 
 /** What serves the Project chat of a shared project: the options of serveProjectChat without the channel, and what to release once it stops. */
 export type SpaceProjectChat = Omit<ServeProjectChatOptions, "end"> & { dispose?(): void };
@@ -46,6 +47,10 @@ export interface SpacesHostPort {
   downloadSpacePapers?(id: string, what: SpacePapersDownload): Promise<void>;
   /** The Project chat of a project by its id, over the project's own `.labshelf/chat.qmd`; undefined when the project is unknown or not shared. Absent where the host has no Project chat. */
   projectChat?(projectId: string): Promise<SpaceProjectChat | undefined>;
+  /** The paper's glossary; null when it has none. Absent where the host cannot read paper glossaries, and the Space glossary suggests nothing from its papers. */
+  paperGlossary?(paperId: string): Promise<Glossary | null>;
+  /** The project's own glossary; null when the project is unknown or has none. Absent where the host cannot read project glossaries, and the Space glossary suggests nothing from its projects. */
+  projectGlossary?(projectId: string): Promise<Glossary | null>;
 }
 
 export type ShareAction = Extract<SpacesToHost, { type: "leaveSpace" | "downloadSpacePapers" }>;

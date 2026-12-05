@@ -1,68 +1,88 @@
 # LabShelf for VS Code
 
-Read papers, keep living notes and write in LaTeX or Typst, in one local-first research workspace that remembers how everything connects.
+**Turn the papers you read into the work you write.**
+
+LabShelf brings your paper library, computational notes and LaTeX or Typst manuscripts into VS Code. Keep the passage behind a citation and the calculation behind an equation within reach as you write.
 
 ![LabShelf in VS Code: the library sidebar and a LaTeX manuscript with its built PDF beside the source](marketplace/overview.png)
 
-Everything is stored as plain files in a folder you choose. Nothing is uploaded unless you share a project.
+Built for researchers and students who work with papers, equations and code. Your library lives in a folder you choose, with notes in Quarto Markdown and manuscripts in LaTeX or Typst.
 
-## From paper to manuscript
+## Remember why you cited it
 
-Highlight a passage, cite the highlight in your manuscript, and hover the citation to see exactly what it cites. Your `.bib` file updates itself.
+Months after reading a paper, a reference alone may not tell you why it mattered. Cite a specific passage, page or note, then hover the citation in your source or compiled PDF to recover that context and open the paper where you need it.
+
+LabShelf keeps your project's `labshelf.bib` in sync with the library papers you cite.
 
 ![Highlighting a paper, citing the highlight and hovering the citation](marketplace/gif-1-paper-to-manuscript.gif)
 
 ## Consult without leaving your manuscript
 
-Open a paper, another `.tex` file or your code in a floating window over the manuscript. Cite a page, make an edit, or insert a listing that stays linked to its source.
+Check a paper, compare another `.tex` file or inspect your code in a floating window over the manuscript. Cite a passage, edit the consulted file or insert a code listing linked to its source, while keeping your draft in view.
 
 ![Consulting a paper, a .tex file and code in floating windows](marketplace/gif-2-consult.gif)
 
-## Living notes
+## Develop the result before you write it up
 
-Pull an equation from a paper into a note, work on it in Python, R or Mathematica cells, then insert the result into your manuscript, linked back to the note.
+Work through a derivation with rendered math and executable Python, R or Mathematica cells in the same note. Bring equations, figures and tables from a paper into your notes with a link back to the source page.
+
+Insert an equation or a cell's mathematical output into a LaTeX manuscript with a link to its note. When the note changes, compare the versions and choose when to update the manuscript.
 
 ![An equation from a paper, computed in a note and inserted into the manuscript](marketplace/gif-3-living-note.gif)
 
 ## Write together, live
 
-Share a writing project with coauthors for live editing, comments, suggested edits and a project chat.
+Bring coauthors into a shared writing project. Edit together with live cursors, discuss passages in comments, review suggested edits and keep the conversation in a project chat.
 
 ![Two coauthors editing the same manuscript live](marketplace/gif-4-collaboration.gif)
 
-## Talks and posters
+## Take your research to the talk or poster
 
-Make slides and posters in HTML or LaTeX (beamer, tikzposter) with a visual editor, presenter view and print checks.
+Prepare slides and posters in HTML or LaTeX (beamer, tikzposter). Use the visual workspace to organize slides or poster blocks, present with speaker notes and check a poster before printing.
 
 ![Building slides and a poster](marketplace/gif-5-slides-poster.gif)
 
-## And more
+## More of your workflow, connected
 
-- Charts from tables become TikZ.
+- **Turn tables into figures.** Build a chart from a LaTeX table and insert it as editable TikZ source.
 
   ![A chart drawn from a LaTeX table, written into the source as TikZ](marketplace/and-more-tikz.png)
 
-- Typst works too, with nothing to install.
+- **Start writing in Typst without a separate compiler installation.** Preview your PDF as you type.
 
   ![A Typst manuscript with its PDF beside the source](marketplace/and-more-typst.png)
 
-- A library with folders, reading state and search; add papers from a PDF, a DOI or a link, and keep BibTeX in sync as you cite.
-- Make scanned PDFs searchable with OCR, which runs on your computer.
-- Spaces gather papers, projects, notes and dates around one topic, without copying anything.
-- Export to PDF, arXiv zip, Word, Markdown or HTML, and annotations to Markdown.
+- **Bring your existing library.** Import from Zotero, Mendeley or Paperpile, or add papers from PDFs, DOIs and links. Organize them with folders, reading status and search.
+- **Read scanned papers too.** Local OCR makes scanned PDFs searchable.
+- **Keep a research topic together.** Spaces gather papers, projects, notes and dates without duplicating them.
+- **Prepare work for submission and sharing.** Export a PDF or an arXiv source bundle, convert manuscripts to Word, Markdown or HTML with Pandoc, and export annotations as Markdown.
+
+## Keep control of your work
+
+Your PDFs, notes and manuscript sources stay on your computer. Use your own folder sync tool to move the library between devices; live project collaboration is available when you want to write with others.
+
+AI features are optional and use your configured provider and API key. Content used by those features is sent to that provider.
 
 ## Getting started
 
 1. Open the LabShelf view in the Activity Bar.
 2. Choose where your library lives.
-3. Add a paper with **Research: Add Paper** or **Research: Add Paper by DOI or Link…**, or create a project from **Research: Browse Templates…**.
+3. Add a paper with **LabShelf: Add Paper** or **LabShelf: Add Paper by DOI or Link…**, or create a project from **LabShelf: Browse Templates…**.
+
+Already have a reference library? Run **LabShelf: Import Library from Zotero, Mendeley or Paperpile…** from the Command Palette.
+
+For a first workflow, highlight a passage in a paper and cite it in a writing project. Hover the citation to see the source context return.
 
 ## Requirements
 
 - VS Code 1.106 or later.
-- To build LaTeX projects, a TeX installation. LabShelf uses the one already on your computer, or can install TinyTeX or TeX Live for you. Typst works without installing anything.
+- To build LaTeX projects, a TeX installation. LabShelf uses the one already on your computer, or can install TinyTeX or TeX Live for you. The Typst compiler is included; fonts and imported packages download as needed.
 - To run code cells, the matching interpreter (Python, R or WolframScript).
-- The research chat is optional and uses your own AI provider API key.
+- Word, Markdown and HTML manuscript export uses Pandoc; LabShelf can offer to install it.
+
+## Community
+
+Questions, bug reports and ideas are welcome on the [LabShelf Discord](https://discord.gg/TE8nbeZdxf). LabShelf is early and built by one person, so honest feedback helps a lot.
 
 ## Also available
 

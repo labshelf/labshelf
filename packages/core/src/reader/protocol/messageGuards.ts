@@ -8,6 +8,7 @@ import { isNoteFileRequest } from "../../qmd/index.js";
 import { isPaperObjectsRequest } from "../../paperObjects/protocol.js";
 import { isConsultOutbound } from "../../writing/protocol.js";
 import { isCiteRequest } from "./citeProtocol.js";
+import { GLOSSARY_KINDS } from "../../glossary/entry.js";
 import type { PdfRegion } from "../geometry.js";
 import type { WebviewToHost } from "./messages.js";
 /** The largest equation crop, in decoded bytes, an `extractEquation` may carry. */
@@ -39,6 +40,39 @@ function checkEquationMessage(m: Record<string, unknown>): boolean | null {
     case "installPix2tex":
     case "addAiKey":
       return isNonEmptyString(m["requestId"]);
+    default:
+      return null;
+  }
+}
+
+/** The longest strings a glossary command may carry. */
+const GLOSSARY_TERM_MAX = 200;
+const GLOSSARY_DEFINITION_MAX = 2000;
+const GLOSSARY_QUOTE_MAX = 500;
+
+const isStringUpTo = (value: unknown, max: number): boolean => isString(value) && value.length <= max;
+const isTermText = (value: unknown): boolean => isNonEmptyString(value) && value.length <= GLOSSARY_TERM_MAX;
+const isOptional = (value: unknown, check: (v: unknown) => boolean): boolean => value === undefined || check(value);
+
+// Validates the glossary commands; null when `m` is not one of them.
+function checkGlossaryMessage(m: Record<string, unknown>): boolean | null {
+  switch (m["command"]) {
+    case "glossaryAdd":
+      return isTermText(m["term"]) && isStringUpTo(m["definition"], GLOSSARY_DEFINITION_MAX)
+        && isOptional(m["symbol"], (v) => isStringUpTo(v, GLOSSARY_TERM_MAX))
+        && isOptional(m["kind"], (v) => (GLOSSARY_KINDS as readonly unknown[]).includes(v))
+        && isOptional(m["page"], isPositiveInteger)
+        && isOptional(m["quote"], (v) => isStringUpTo(v, GLOSSARY_QUOTE_MAX));
+    case "glossaryEdit":
+      return isNonEmptyString(m["termId"]) && isTermText(m["term"]) && isStringUpTo(m["definition"], GLOSSARY_DEFINITION_MAX)
+        && isOptional(m["symbol"], (v) => isStringUpTo(v, GLOSSARY_TERM_MAX));
+    case "glossaryHide":
+      return isNonEmptyString(m["termId"]);
+    case "glossaryRegenerate":
+    case "glossaryRefine":
+      return true;
+    case "glossarySummarize":
+      return isTermText(m["term"]);
     default:
       return null;
   }
@@ -95,7 +129,7 @@ function checkNoteMessage(m: Record<string, unknown>): boolean | null {
 export function isWebviewMessage(raw: unknown): raw is WebviewToHost {
   if (!isRecord(raw) || !isString(raw["command"])) { return false; }
   const m = raw;
-  const preview = checkPreviewRequest(m) ?? checkNoteMessage(m) ?? checkEquationMessage(m);
+  const preview = checkPreviewRequest(m) ?? checkNoteMessage(m) ?? checkEquationMessage(m) ?? checkGlossaryMessage(m);
   if (preview !== null) { return preview; }
   switch (m["command"] as Exclude<WebviewToHost, PreviewRequest>["command"]) {
     case "toggleDetails":

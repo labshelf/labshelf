@@ -23,8 +23,8 @@ export interface AiSettingsSnapshot {
   notices: AiKeyNotice[];
   /** False in the browser without LabShelf Helper: AI features need a desktop side, and the cards say so instead of their controls. */
   available: boolean;
-  /** Which function cards this host offers. */
-  functions: { readImages: boolean; similar: boolean };
+  /** Which function cards this host offers; the Glossary card shows only where `glossary` is true. */
+  functions: { readImages: boolean; similar: boolean; glossary?: boolean };
   /** pix2tex on this machine; absent where the host cannot run it. */
   pix2tex?: { state: Pix2texState; detail?: string };
   /** The Similar papers switch and index; absent where the host has no Related list. */
@@ -32,13 +32,13 @@ export interface AiSettingsSnapshot {
   /** Model ids per connection from its last successful Test connection, for the model pickers. */
   models: Record<string, string[]>;
   /**
-   * The result of the last test by target: `connection:<id>`, `readImages.ai`, `readImages.pix2tex`, `similar`. A test that is running reads
+   * The result of the last test by target: `connection:<id>`, `readImages.ai`, `readImages.pix2tex`, `similar`, `glossary`. A test that is running reads
    * `{ text: "Testing…", tone: "idle" }`.
    */
   tests: Record<string, SettingsTabStatus>;
 }
 
-export type AiTestTarget = `connection:${string}` | "readImages.ai" | "readImages.pix2tex" | "similar";
+export type AiTestTarget = `connection:${string}` | "readImages.ai" | "readImages.pix2tex" | "similar" | "glossary";
 
 /** An operation of the AI cards. Settings changes carry the whole new settings, so the host stores them as they are. */
 export type AiSettingsOp =

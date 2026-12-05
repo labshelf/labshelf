@@ -5,12 +5,12 @@ import { extractArxivIdentifierFromDoi, extractArxivIdentifierFromUrl, extractDo
 import { mergeGeneratedBibliography } from "../../collab/index.js";
 import type { PaperRecord } from "../../model/index.js";
 import {
-  readOptionalText, DEFAULT_BIBLIOGRAPHY, updateProjectSettings, type ProjectReadContext, type OpenSources, type ProjectFormat,
+  readOptionalText, DEFAULT_BIBLIOGRAPHY, updateProjectSettings, type ProjectReadContext, type OpenSources,
 } from "../project/index.js";
-import { derivePapersByCiteKey, scanCiteKeys } from "./citeKeys.js";
-import { DISK_ONLY, walkProjectSources } from "./projectSources.js";
-import { listListedCiteKeys } from "./citeFromReader.js";
-import { listFolderCiteKeys, syncProjectPapers, type BibliographyUpdate, type CitingProject } from "./papersSync.js";
+import { derivePapersByCiteKey } from "./citeKeys.js";
+import { DISK_ONLY } from "./projectSources.js";
+import { listProjectKeys } from "./projectPapers.js";
+import { syncProjectPapers, type BibliographyUpdate, type CitingProject } from "./papersSync.js";
 import { withBibliographyLine } from "./bibliographyLine.js";
 
 // --- Parsing .bib ---
@@ -307,17 +307,6 @@ export function createBibliography(keys: readonly string[], papers: readonly Pap
 // --- Regenerating labshelf.bib ---
 // CONTRACT: documents/contracts/library-format.md#generated-files
 
-/** Keys cited anywhere in the project's sources; hidden folders and node_modules are not sources. */
-export async function listProjectCiteKeys(
-  context: Pick<ProjectReadContext, "fs" | "paths">, folder: string, format: ProjectFormat, open: OpenSources = DISK_ONLY,
-): Promise<string[]> {
-  const keys = new Set<string>();
-  for await (const source of walkProjectSources(context, folder, format, open)) {
-    for (const key of scanCiteKeys(format, source.text)) { keys.add(key); }
-  }
-  return [...keys];
-}
-
 async function addMainLine(
   { fs, paths, logger }: ProjectReadContext, project: CitingProject, bibFile: string, open: OpenSources,
 ): Promise<BibliographyUpdate["mainLine"]> {
@@ -358,12 +347,11 @@ export async function updateProjectBibliography(
   const { fs, paths, logger } = context;
   const bibFile = project.settings.bibliography ?? DEFAULT_BIBLIOGRAPHY;
   const bibPath = paths.join(project.folder, bibFile);
-  const keys = await listProjectCiteKeys(context, project.folder, project.settings.format, open);
   // Papers the user listed and the papers of linked library folders are in labshelf.bib whether cited or not; only cited keys reach the papers list.
-  const listed = listListedCiteKeys(project.settings.papers, derivePapersByCiteKey(papers));
+  const { cited: keys, others } = await listProjectKeys(context, project, papers, open);
   const current = await readOptionalText(fs, bibPath);
   // A cited key whose paper left the library keeps its entry from the file on disk (contract: library-format.md#generated-files).
-  const generated = createBibliography([...keys, ...listed, ...listFolderCiteKeys(papers, project.settings.libraryFolders)], papers, current);
+  const generated = createBibliography([...keys, ...others], papers, current);
   const needed = generated.resolved.length > 0 || current !== undefined;
   const text = project.settings.shared === undefined ? generated.text : await mergedIntoShared(context, bibPath, current, generated.text);
   const written = needed && current !== text;

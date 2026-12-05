@@ -33,6 +33,10 @@ import { startAiService } from "./startAiService.js";
 import { createAiSettingsStoreOnce } from "../ai/aiSettingsStore.js";
 import { createAiServiceHolder, followAiSettings, type AiServiceHolder } from "../ai/aiServiceHolder.js";
 import { registerAccountCommand } from "../account/index.js";
+import { createPaperGlossaryHost, paperGlossaryHostOf, registerPaperGlossaryHost, type PaperGlossaryHost } from "../glossary/paperGlossaryHost.js";
+import { registerGlossaryOffer } from "../glossary/glossaryOffer.js";
+import { createProjectGlossaryHost, provideProjectGlossaries } from "../glossary/projectGlossaryHost.js";
+import { openEditorSources } from "../writing/citations/backlinks.js";
 
 export async function startExtension(context: vscode.ExtensionContext, platform: ExtensionPlatform): Promise<void> {
   const { adapters } = platform;
@@ -76,6 +80,13 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
   });
   refreshLibraryViews = refreshViews;
 
+  const glossaryHost = paperGlossaryHostsOf(context, controller, platform, aiStore, ai);
+  context.subscriptions.push(registerGlossaryOffer({ ai: aiStore, globalState: context.globalState }));
+  const current = controller.currentServices();
+  if (current) { glossaryHost(current); }
+  context.subscriptions.push(controller.onDidChangeRoot(({ services }) => { glossaryHost(services); }));
+  context.subscriptions.push(provideProjectGlossaries(projectGlossaryHostOf(controller, writing, glossaryHost)));
+
   registerSettingsTab(context, controller, () => controller.currentServices()?.logger, { store: aiStore, service: ai });
 
   registerPanelCommands({
@@ -87,6 +98,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
     sourceEditor: { ...libraryEditorDeps(controller, noteSource, platform.createDictionaries?.(context, writing.logger)), ...(outputSources ? { outputSources } : {}) },
     ...(platform.createEquationPort ? { createEquationPort: equationPortOf(context, controller, platform), createSourceFacts: sourceFactsOf(context, controller, platform) } : {}),
     ...(paperObjects ? { paperObjects } : {}),
+    createGlossary: (services) => glossaryHost(services).port,
   });
 
   registerLibraryCommands({ context, controller, folderHost, librarySidebar });
@@ -116,6 +128,48 @@ function sourceFactsOf(context: vscode.ExtensionContext, controller: LibraryRoot
     if (!root) { return undefined; }
     return createVsCodeSourceFacts({ fs: services.fileSystem, join: platform.adapters.paths.join, root, logger: services.logger, version: String(context.extension.packageJSON.version) });
   };
+}
+
+/** @returns the paper glossary host of active services, built and registered on first use so the import finds it too: one per services. */
+function paperGlossaryHostsOf(
+  context: vscode.ExtensionContext, controller: LibraryRootController, platform: ExtensionPlatform,
+  aiStore: ReturnType<typeof createAiSettingsStoreOnce>, ai: AiServiceHolder,
+): (services: ActiveServices) => PaperGlossaryHost {
+  const facts = platform.createEquationPort ? sourceFactsOf(context, controller, platform) : undefined;
+  return (services) => {
+    const known = paperGlossaryHostOf(services);
+    if (known) { return known; }
+    const sourceFacts = facts?.(services);
+    const host = createPaperGlossaryHost({
+      services, fs: services.fileSystem, join: platform.adapters.paths.join, pdfOpener: platform.adapters.pdfOpener,
+      ai: { settings: () => aiStore.read(), credentials: aiStore.credentials, fetch: postFetch },
+      ...(sourceFacts ? { sourceFacts } : {}),
+      search: () => ai.current(),
+    });
+    registerPaperGlossaryHost(services, host);
+    return host;
+  };
+}
+
+/** @returns the project glossary host over the projects' disk; its papers are the open library's, their glossaries read through the paper glossary host. */
+function projectGlossaryHostOf(
+  controller: LibraryRootController, writing: ReturnType<typeof registerWritingView>, paperHost: (services: ActiveServices) => PaperGlossaryHost,
+): ReturnType<typeof createProjectGlossaryHost> {
+  return createProjectGlossaryHost({
+    fs: writing.projects.fs, paths: writing.projects.paths, open: openEditorSources, logger: () => controller.currentServices()?.logger,
+    library: () => {
+      const services = controller.currentServices();
+      if (!services) { return undefined; }
+      return {
+        listPapers: () => services.paperService.listPapers(),
+        paperGlossary: async (paperId) => {
+          const read = await paperHost(services).port.read(paperId);
+          return read.glossary.terms.length > 0 ? read.glossary : null;
+        },
+        root: controller.currentRoot()?.fsPath,
+      };
+    },
+  });
 }
 
 /** The "From paper…" port over whichever library is open when it is called; undefined where the platform cannot render PDF regions (the web). */

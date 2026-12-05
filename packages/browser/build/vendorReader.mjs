@@ -40,7 +40,7 @@ export async function vendorReader({ outDir, pkgRoot }) {
   for (const sheet of ["tokens", "code-themes", "toast", "settings", "library-ui", "library-list", "library-detail", "library-tabs", "library-sidebar", "editor-area", "qmd-editor", "qmd-note-ui", "noteTools", "qmd-drawing", "all-projects", "template-gallery", "template-publish", "project-history", "project-search", "source-editor-toolbar", "pill", "cite-dialog", "deck-editor", "deck-shell", "deck-shell-panels", "deck-shell-stage", "deck-shell-poster", "deck-shell-style", "deck-shell-grid", "deck-template-gallery", "place-header", "account", "settings-tab", "project-chat"]) {
     await copyFile(require.resolve(`@labshelf/core/styles/${sheet}.css`), join(outDir, `ui/styles/${sheet}.css`));
   }
-  for (const sheet of ["base", "page-widgets", "spaces-catalog", "spaces", "home", "research-chat", "figure-editor", "source-notes"]) {
+  for (const sheet of ["base", "page-widgets", "spaces-catalog", "spaces", "home", "research-chat", "figure-editor", "source-notes", "glossary-panel"]) {
     await build({
       entryPoints: [require.resolve(`@labshelf/core/styles/${sheet}.css`)],
       outfile: join(outDir, `ui/styles/${sheet}.css`), bundle: true,

@@ -8,6 +8,9 @@ import {
 } from "../platform";
 import { formatFolderName, parseTags, renderPaper, renderPdf, showError, showLibraryCopy, showNotice, popupState, showPopupView } from "./render";
 import { attachOffered, offerFits, attachOffer, showOffer } from "./offerCard";
+import { offerGlossaryAiInPopup } from "../glossary/glossaryOffer";
+import { readAiSettings, writeAiSettings } from "../platform/aiSettings";
+import { createAiCredentialStore } from "../platform/settings";
 
 // A paper already saved without its PDF: a PDF this tab showed or the user downloaded for it is attached in one click;
 // otherwise the background searches this very page for one, and the popup offers to attach it when found.
@@ -137,6 +140,9 @@ export async function writeCapture(ifNoPdf: MissingPdfAction = "ask", retryPdf =
     });
     findElement("open").dataset["folder"] = popupState.saved.folder;
     findElement("open").dataset["paper"] = popupState.saved.id;
+    // The reader builds and refines the glossary on the paper's first open; the popup only records the choice.
+    void offerGlossaryAiInPopup({ ai: { read: readAiSettings, write: writeAiSettings, credentials: createAiCredentialStore() } }, findElement("status"), popupState.saved.id)
+      .catch((err: unknown) => { console.warn(`The glossary AI offer failed: ${formatError(err)}`); });
   } catch (err) {
     if (from === "empty") {
       showPopupView("empty");

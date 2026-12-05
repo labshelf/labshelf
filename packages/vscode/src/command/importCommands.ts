@@ -4,9 +4,11 @@ import * as vscode from "vscode";
 import {
   importPapersFromDialog,
   reportImport,
-  addTextLayersOfAdded,
+  addTextLayersAndGlossaries,
+  addedRecords,
   type ImportServices,
 } from "./importProgress.js";
+import { offerGlossaryAiAfterAdd } from "../glossary/glossaryOffer.js";
 import { runSafely, type EnsureServices } from "./commandContext.js";
 
 /** Does nothing when the person cancels the input. */
@@ -27,8 +29,10 @@ export async function addPaperByIdentifier(
       return services.importer.importFromNetwork(input.trim());
     },
   );
-  addTextLayersOfAdded(services, [outcome]);
+  const generated = addTextLayersAndGlossaries(services, [outcome]);
   reportImport([outcome]);
+  // The offer waits for an answer and then for the refinement, so the command does not hold for it.
+  void offerGlossaryAiAfterAdd(services, addedRecords([outcome]), generated);
 }
 
 export function registerImportCommands(context: vscode.ExtensionContext, requireServices: EnsureServices): void {

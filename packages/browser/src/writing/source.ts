@@ -102,6 +102,10 @@ interface ActionTarget {
   citeFromLibrary?: (() => Promise<void>) | undefined;
   /** Opens the Consult chooser, on a kind when given; undefined without the page's live files, where the popups above stand in. */
   consult?: ((kind?: ConsultKind) => void) | undefined;
+  /** Insert symbol table, Update and Show differences of the editor; undefined when the editor has no project glossary to build from (Typst never has one). */
+  symbolTable?: { insert(): Promise<void> } | undefined;
+  /** Opens the project Glossary panel in the tab's side area; undefined when the project has no folder to keep a glossary in. */
+  openGlossary?: (() => void) | undefined;
 }
 
 export interface SourceActionDeps {
@@ -152,6 +156,9 @@ export function createSourceActions({ path, language, fs, logger, target, openHi
       if (current?.consult) current.consult("code"); else if (current?.codeLinks) void current.codeLinks.insert();
     } },
     { id: "linkOutput", icon: "chart", label: "Link output", overflow: true, run: () => { const links = target()?.outputLinks; if (links) void links.insert(); } },
+    // A symbol table is LaTeX only: Typst sources get the glossary panel but no table.
+    ...(language === "latex" ? [{ id: "insertSymbolTable", icon: "sigma", label: "Insert symbol table", overflow: true, run: () => { const table = target()?.symbolTable; if (table) void table.insert(); } } satisfies EditorTabAction] : []),
+    { id: "projectGlossary", icon: "book-open", label: "Project glossary", overflow: true, run: () => target()?.openGlossary?.() },
     { id: "updateFromNote", icon: "refresh", label: "Update from note", overflow: true, run: withNoteLinks((links) => links.update()) },
     { id: "showNoteDifferences", icon: "replace", label: "Show differences", overflow: true, run: withNoteLinks((links) => links.showDifferences()) },
   ];

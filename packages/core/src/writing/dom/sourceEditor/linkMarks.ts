@@ -177,6 +177,13 @@ export function applyRangeEdit(view: EditorView, doc: Text, edit: { range: { sta
   view.dispatch({ changes: { from: toOffset(doc, edit.range.start), to: toOffset(doc, edit.range.end), insert: withLineBreaks(view, edit.text) }, userEvent: "input" });
 }
 
+/** Applies an update built against `doc`, then redraws the marks; when there is none, or the text moved on while it was built, only redraws them. */
+export async function applyLinkUpdate(view: EditorView, doc: Text, refresh: (view: EditorView) => Promise<void>, apply: (() => void) | undefined): Promise<void> {
+  if (!apply || view.state.doc !== doc) { void refresh(view); return; }
+  apply();
+  await refresh(view);
+}
+
 export interface DiffDialog {
   view: EditorView;
   title: string;

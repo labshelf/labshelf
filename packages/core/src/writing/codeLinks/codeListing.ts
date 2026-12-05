@@ -14,16 +14,25 @@ export interface ListingChoice {
   needsPackage: boolean;
 }
 
-const USES = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g;
+const USES = /\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g;
 
-/** The style from the packages the given texts load (the manuscript and its project's main files); minted wins over listings. */
-export function deriveListingStyle(texts: readonly string[]): ListingChoice {
+/** Every package the given texts load with `\usepackage` or `\RequirePackage`, options ignored and comma lists split. */
+export function loadedLatexPackages(texts: readonly string[]): ReadonlySet<string> {
   const packages = new Set<string>();
   for (const text of texts) {
     for (const match of text.matchAll(USES)) {
-      for (const name of match[1]!.split(",")) { packages.add(name.trim()); }
+      for (const name of match[1]!.split(",")) {
+        const trimmed = name.trim();
+        if (trimmed !== "") { packages.add(trimmed); }
+      }
     }
   }
+  return packages;
+}
+
+/** The style from the packages the given texts load (the manuscript and its project's main files); minted wins over listings. */
+export function deriveListingStyle(texts: readonly string[]): ListingChoice {
+  const packages = loadedLatexPackages(texts);
   if (packages.has("minted")) { return { style: "minted", needsPackage: false }; }
   return { style: "listings", needsPackage: !packages.has("listings") };
 }

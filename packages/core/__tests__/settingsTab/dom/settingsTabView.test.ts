@@ -2,7 +2,8 @@
 // Tests the Settings view: categories from the catalog, only what the host provides, saving each kind, Reset, dependent rows, actions, panels, search and focus asks.
 import { createSettingsFocus, type SettingsTabPort, type SettingsTabState, type SettingsTabValue } from "../../../src/settingsTab/settingsTab.js";
 import { mountSettingsTabView } from "../../../src/settingsTab/dom/settingsTabView.js";
-import { DEFAULT_AI_SETTINGS } from "../../../src/ai/aiSettings.js";
+import { DEFAULT_AI_SETTINGS, type AiSettings } from "../../../src/ai/aiSettings.js";
+import type { AiSettingsOp } from "../../../src/settingsTab/aiSettingsTab.js";
 
 const STATE: SettingsTabState = {
   values: {
@@ -16,7 +17,7 @@ const STATE: SettingsTabState = {
   },
   actions: ["library.makeSearchable"],
   panels: ["account", "proxies"],
-  ai: { settings: DEFAULT_AI_SETTINGS, keys: [], notices: [], available: true, functions: { readImages: true, similar: false }, models: {}, tests: {} },
+  ai: { settings: DEFAULT_AI_SETTINGS, keys: [], notices: [], available: true, functions: { readImages: true, similar: false, glossary: true }, models: {}, tests: {} },
 };
 
 function fakePort(initial: SettingsTabState = STATE) {
@@ -197,5 +198,65 @@ describe("Settings view", () => {
     delay.value = "45";
     port.emit({ ...STATE, values: { ...STATE.values, "reader.hoverPreviews": { value: true, isDefault: true }, "reader.hoverDelayMs": { value: 400, isDefault: false } } });
     expect(delay.value).toBe("45");
+  });
+
+  describe("Glossary card", () => {
+    const WITH_CONNECTION: AiSettings = { ...DEFAULT_AI_SETTINGS, connections: [{ id: "anthropic", name: "Anthropic", provider: "anthropic" }] } as AiSettings;
+    function mountGlossary(settings: AiSettings = WITH_CONNECTION) {
+      const ops: AiSettingsOp[] = [];
+      const port = { ...fakePort({ ...STATE, ai: { ...STATE.ai!, settings } }), ai: async (op: AiSettingsOp) => { ops.push(op); } };
+      const { root } = mount(port);
+      (root.querySelector("#settings-tab-ai") as HTMLButtonElement).click();
+      const card = root.querySelector('[data-setting="ai.glossary"]') as HTMLElement;
+      return { root, port, ops, card };
+    }
+    const radios = (card: HTMLElement): HTMLButtonElement[] => [...card.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    const saved = (ops: AiSettingsOp[]): AiSettings[] => ops.flatMap((op) => (op.op === "setSettings" ? [op.settings] : []));
+
+    it("shows the Glossary card after Read images with the three modes, On demand by default, and saves Automatic", () => {
+      const { root, ops, card } = mountGlossary();
+      expect(card).not.toBeNull();
+      const order = [...root.querySelectorAll<HTMLElement>('[data-setting^="ai."]')].map((row) => row.dataset["setting"]);
+      expect(order.indexOf("ai.glossary")).toBe(order.indexOf("ai.readImages") + 1);
+      expect(card.querySelector("h2")?.textContent).toContain("Glossary");
+      expect(card.textContent).toContain("Generate or refine paper glossaries with AI. Glossaries are always built locally first.");
+      expect(card.textContent).toContain("Glossary with AI");
+      expect(radios(card).map((radio) => radio.textContent)).toEqual(["Off", "On demand", "Automatic"]);
+      expect(radios(card).find((radio) => radio.getAttribute("aria-checked") === "true")?.textContent).toBe("On demand");
+      radios(card).find((radio) => radio.textContent === "Automatic")!.click();
+      expect(saved(ops).map((s) => s.glossary)).toEqual([{ mode: "auto" }]);
+    });
+
+    it("saves the connection and model pick in glossary and keeps the other functions as they were", () => {
+      const { ops, card } = mountGlossary();
+      const select = card.querySelector("select") as HTMLSelectElement;
+      select.value = "anthropic";
+      select.dispatchEvent(new Event("change"));
+      const model = card.querySelector('input[type="text"]') as HTMLInputElement;
+      model.value = "claude-small";
+      model.dispatchEvent(new Event("change"));
+      const [first, second] = saved(ops);
+      expect(first?.glossary).toEqual({ mode: "demand", connectionId: "anthropic" });
+      expect(first?.readImages).toEqual(DEFAULT_AI_SETTINGS.readImages);
+      expect(second?.glossary).toEqual({ mode: "demand", model: "claude-small" });
+    });
+
+    it("disables the connection and model pick while the mode is Off, and tests the glossary target", () => {
+      const { port, ops, card } = mountGlossary({ ...WITH_CONNECTION, glossary: { mode: "off" } });
+      const select = card.querySelector("select") as HTMLSelectElement;
+      const model = card.querySelector('input[type="text"]') as HTMLInputElement;
+      const test = [...card.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Test")!;
+      expect([select.disabled, model.disabled, test.disabled]).toEqual([true, true, true]);
+      port.emit({ ...STATE, ai: { ...STATE.ai!, settings: { ...WITH_CONNECTION, glossary: { mode: "demand" } } } });
+      expect([select.disabled, model.disabled, test.disabled]).toEqual([false, false, false]);
+      test.click();
+      expect(ops).toEqual([{ op: "test", target: "glossary" }]);
+    });
+
+    it("hides the card where the host does not offer the glossary function", () => {
+      const port = fakePort({ ...STATE, ai: { ...STATE.ai!, functions: { readImages: true, similar: false } } });
+      const { root } = mount(port);
+      expect(root.querySelector('[data-setting="ai.glossary"]')).toBeNull();
+    });
   });
 });

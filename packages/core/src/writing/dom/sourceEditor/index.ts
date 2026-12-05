@@ -27,4 +27,7 @@ export {
 } from "./review.js";
 export { createReviewView, reviewModeDropdown, type ReviewView } from "./reviewView.js";
 export { runTableDialog } from "../tableDialog.js";
+export { mountGlossaryPanel } from "./glossaryPanel.js";
+export { createGlossaryHover, createGlossaryHoverSource, findGlossaryHoverMatch, type GlossaryHoverDeps } from "./glossaryHover.js";
+export type { SymbolTableActions, SymbolTableSource } from "./symbolTableLinks.js";
 export type { LibraryCitationDeps } from "./libraryCitation.js";

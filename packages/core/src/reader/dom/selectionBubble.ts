@@ -1,6 +1,6 @@
 /**
  * Shows a floating bubble over a text selection: five highlight colours, "add to note" when the host keeps notes, one
- * quote button that opens the cite popup (or, without one, copies with citation) and, in a build preview whose shown PDF has
+ * quote button that opens the cite popup (or, without one, copies with citation), "add to glossary" outside a build preview and, in a build preview whose shown PDF has
  * source links, "view in source" (the inverse of the editor's View in PDF) and "comment". A right click in the pages opens the app's menu instead of the
  * system's: the same actions with Copy and a Highlight submenu on a selection, Add note here elsewhere on a page. A click or right click
  * on a highlight opens the highlight's own menu (highlightMenuEntries), the one its row in the Highlights tab opens too.
@@ -15,6 +15,8 @@ import { QMD_VOCABULARY } from "../../qmd/dom/index.js";
 import { editMenuEntries, findElement, renderElement, renderPillBar, runClipboardCommand, showMenu, type MenuEntry, type MenuTreeEntry, type PillButton } from "../../ui/dom/index.js";
 import { isReaderKeyEvent } from "./scope.js";
 import { normalizePdfText } from "../../text/index.js";
+import type { GlossaryStore } from "./glossaryStore.js";
+import { deriveGlossaryDraft } from "./glossaryTab.js";
 
 const HIDE_GRACE_MS = 150;
 /** How far, in px, the pointer may move between press and release for the release to count as a click on a highlight. */
@@ -96,10 +98,13 @@ export class SelectionBubble {
   /** Whether the shown PDF maps to its source now, for the right-click menu's View in source and Comment. */
   private linked = false;
 
-  /** `addToNote` runs just before the highlight of "Add to note" is posted; `openCite` is absent in a build preview and for a paper without a cite key. */
+  /**
+   * `addToNote` runs just before the highlight of "Add to note" is posted; `openCite` is absent in a build preview and for a paper without a cite key;
+   * `glossary`, the paper's glossary, adds "Add to glossary" (never in a build preview).
+   */
   constructor(
     private readonly ctx: ReaderContext, private readonly commentOn?: CommentOnSelection, private readonly addToNote?: () => void,
-    private readonly openCite?: (citation: { page: number; quote: string }) => void,
+    private readonly openCite?: (citation: { page: number; quote: string }) => void, private readonly glossary?: GlossaryStore,
   ) {
     this.renderButtons(openCite);
     this.bindDocumentEvents();
@@ -141,7 +146,8 @@ export class SelectionBubble {
       { label: "View in source", icon: "code", run: () => this.viewInSource() },
       ...(this.commentOn ? [{ label: "Comment on the source", icon: "message" as const, run: () => this.comment() }] : []),
     ] : [];
-    renderPillBar([this.colorButtons(), add, [this.citeButton(openCite)], source], { label: "Selection", pill: this.el });
+    const glossary: PillButton[] = this.glossary && !this.ctx.boot.preview ? [{ label: "Add to glossary", icon: "book", run: () => this.addToGlossary() }] : [];
+    renderPillBar([this.colorButtons(), add, [this.citeButton(openCite), ...glossary], source], { label: "Selection", pill: this.el });
     if (source.length > 0) {
       const buttons = [...this.el.querySelectorAll<HTMLElement>(".ls-pill-btn")].slice(-source.length);
       this.sourceLinked = [buttons[0]!.previousElementSibling as HTMLElement, ...buttons];
@@ -198,6 +204,21 @@ export class SelectionBubble {
     const info = this.currentSelection();
     if (!info) { return; }
     this.ctx.host.post({ command: "copyWithCitation", text: info.text, pageNumber: info.pageNumber });
+    this.hide();
+  }
+
+  /** Opens the Glossary tab's add form prefilled from the selection: a short one is the term, defined by its sentence on the page. */
+  private addToGlossary(): void {
+    const info = this.currentSelection();
+    if (!info || !this.glossary) { return; }
+    const layer = info.page.querySelector(".textLayer");
+    let pageText = "";
+    if (layer) {
+      const whole = document.createRange();
+      whole.selectNodeContents(layer);
+      pageText = deriveLayerText(layer, whole);
+    }
+    this.glossary.requestAdd(deriveGlossaryDraft(info.text, info.pageNumber, pageText));
     this.hide();
   }
 

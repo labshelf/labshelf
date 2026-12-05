@@ -173,7 +173,8 @@ async function collectPaperConflicts(dir: string, paperId: string | null, found:
 
 /**
  * Scans a library root: merges every sidecar conflict copy into data.json, then lists the conflict copies
- * inside paper folders (and any sidecar copy that could not be merged) for the user to resolve.
+ * inside paper folders (and any sidecar copy that could not be merged) for the user to resolve. A copy of a paper's
+ * glossary.json is listed like the other paper files and resolved keep mine / keep the other (deriveConflictResolutions), as a Space file.
  * @returns the unresolved conflict copies, sorted by copy path.
  */
 export async function scanConflictCopies(root: string, logger: ILogger): Promise<ConflictCopy[]> {

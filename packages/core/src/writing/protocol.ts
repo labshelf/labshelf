@@ -9,6 +9,7 @@ import { parseSelectionPopupMessage, type SelectionPopupPrefs } from "./selectio
 import { OUTPUT_REQUEST_PARAMS, type OutputRequestMethod } from "./outputRequests.js";
 import { isNotesPanelPath } from "../qmd/sourceNotes.js";
 import { formatCitationScopes, parseCitationScopes, type CitationScopeRecord } from "./citations/citationScopes.js";
+import type { ProjectGlossaryAction } from "../glossary/projectGlossaryRuntime.js";
 
 interface SourceProblem { line: number; severity: "error" | "warning" | "info"; message: string }
 interface SourceComment { author: string; body: string; createdAt: string }
@@ -31,7 +32,11 @@ export type SourceEditorCommand =
   // LabShelf: Consult…, run by the host's command: the page opens its consult chooser.
   | { kind: "consult" }
   // F6 / Shift+F6 in the LabShelf editor, which the host's workbench takes before the page: the page runs its consult windows' focus cycle.
-  | { kind: "cycleConsultFocus"; backward: boolean };
+  | { kind: "cycleConsultFocus"; backward: boolean }
+  // Insert Symbol Table, run by the host's command: the page inserts the project's symbol table at the cursor (LaTeX only).
+  | { kind: "insertSymbolTable" }
+  // LabShelf: Project Glossary, run by the host's command: the page opens its Glossary panel.
+  | { kind: "projectGlossary" };
 
 export type SourceEditorInbound =
   | { type: "init"; path: string; projectId: string; language: "latex" | "typst"; text: string; lineBreak: "\n" | "\r\n"; version: number; readOnly: boolean; dirty: boolean; review?: { mode: ReviewMode; author: string }; mathPreview?: boolean; spelling?: boolean; typing?: TypingHelpers; selectionPopup?: SelectionPopupPrefs }
@@ -54,7 +59,9 @@ export type SourceEditorInbound =
   // The typing helpers changed in editor-prefs.json (here or in the other app): every open editor applies them.
   | { type: "typing"; typing: TypingHelpers }
   // The selection popup's settings changed in editor-prefs.json: every open editor applies them.
-  | { type: "selectionPopup"; selectionPopup: SelectionPopupPrefs };
+  | { type: "selectionPopup"; selectionPopup: SelectionPopupPrefs }
+  // The project's .labshelf/glossary.json or one of its papers' glossaries changed: the editor reads its glossary panel, hover and symbol table again.
+  | { type: "glossaryChanged" };
 
 type SourceEditorRequestMethod =
   | "papers" | "readNote" | "listProjectNotes" | "readProjectNote" | "listCitedPaperIds" | "readPaperNote"
@@ -80,6 +87,9 @@ type SourceEditorRequestMethod =
   | "deckPdf" | "deckBuild" | "deckPickImage" | "deckDropImage" | "deckExportPdf" | "deckStylePreview" | "showProblems"
   // The library's deck Kits: list, save (a kit with an optional logo as base64) and an image pick that gives bytes.
   | "deckKits" | "deckSaveKit" | "deckPickKitImage"
+  // The project glossary: the panel's composed view ({ view, readOnlyReason? }), one panel action ({ action }), the own entries for the hover,
+  // and the symbol table built now ({ text, style } or null). A host without a project glossary answers them with an error.
+  | "projectGlossaryView" | "projectGlossaryAction" | "glossaryEntries" | "symbolTableSource"
   | OutputRequestMethod;
 
 /** The project actions of the editor's toolbar, each run by the host as the command of the same name. */
@@ -189,6 +199,8 @@ export function parseSourceEditorCommand(value: unknown): SourceEditorCommand | 
   if (value.kind === "insertFromNote") { return { kind: "insertFromNote" }; }
   if (value.kind === "consult") { return { kind: "consult" }; }
   if (value.kind === "cycleConsultFocus" && isBoolean(value.backward)) { return { kind: "cycleConsultFocus", backward: value.backward }; }
+  if (value.kind === "insertSymbolTable") { return { kind: "insertSymbolTable" }; }
+  if (value.kind === "projectGlossary") { return { kind: "projectGlossary" }; }
   return undefined;
 }
 
@@ -253,7 +265,7 @@ function parseInboundBody(value: Record<string, unknown>): SourceEditorInbound |
       const suggestions = parseSuggestions(value.suggestions);
       return suggestions && { type: "suggestions", suggestions };
     }
-    case "codeChanged": case "notesChanged": case "outputsChanged":
+    case "codeChanged": case "notesChanged": case "outputsChanged": case "glossaryChanged":
       return { type: value.type };
     case "typing": {
       const typing = parseTypingHelpers(value.typing);
@@ -285,6 +297,47 @@ function parseScopeRecord(value: unknown): CitationScopeRecord | undefined {
   if (!isRecord(value)) { return undefined; }
   const records = parseCitationScopes(formatCitationScopes([value as unknown as CitationScopeRecord]));
   return records.length === 1 ? records[0] : undefined;
+}
+
+/** Longest id, key, term, label or symbol a glossary action carries, and longest definition; a longer one rejects the action. */
+const MAX_GLOSSARY_NAME = 2_000;
+const MAX_GLOSSARY_DEFINITION = 100_000;
+
+const isGlossaryName = (value: unknown): value is string => isString(value) && value.length <= MAX_GLOSSARY_NAME;
+const isGlossaryDefinition = (value: unknown): value is string => isString(value) && value.length <= MAX_GLOSSARY_DEFINITION;
+
+/** The patch of an edit: each field optional, any present one a capped string. */
+function parseGlossaryPatch(value: unknown): Extract<ProjectGlossaryAction, { kind: "edit" }>["patch"] | undefined {
+  if (!isRecord(value)) { return undefined; }
+  if ((value.term !== undefined && !isGlossaryName(value.term)) || (value.symbol !== undefined && !isGlossaryName(value.symbol))
+    || (value.definition !== undefined && !isGlossaryDefinition(value.definition))) { return undefined; }
+  return {
+    ...(value.term !== undefined && { term: value.term }), ...(value.symbol !== undefined && { symbol: value.symbol }),
+    ...(value.definition !== undefined && { definition: value.definition }),
+  };
+}
+
+/** A project Glossary panel action, rebuilt from its fields; an unknown kind, a missing field or an oversized string rejects it. */
+function parseGlossaryAction(value: unknown): ProjectGlossaryAction | undefined {
+  if (!isRecord(value)) { return undefined; }
+  switch (value.kind) {
+    case "adopt":
+      return isGlossaryName(value.sourceId) && isGlossaryName(value.termId) ? { kind: "adopt", sourceId: value.sourceId, termId: value.termId } : undefined;
+    case "hide":
+      return isGlossaryName(value.key) && isGlossaryName(value.label) ? { kind: "hide", key: value.key, label: value.label } : undefined;
+    case "edit": {
+      if (!isGlossaryName(value.termId)) { return undefined; }
+      const patch = parseGlossaryPatch(value.patch);
+      return patch && { kind: "edit", termId: value.termId, patch };
+    }
+    case "add":
+      if (!isGlossaryName(value.term) || !isGlossaryDefinition(value.definition) || (value.symbol !== undefined && !isGlossaryName(value.symbol))) { return undefined; }
+      return { kind: "add", term: value.term, definition: value.definition, ...(value.symbol !== undefined && { symbol: value.symbol }) };
+    case "remove":
+      return isGlossaryName(value.termId) ? { kind: "remove", termId: value.termId } : undefined;
+    default:
+      return undefined;
+  }
 }
 
 /** Params of each request method, validated and rebuilt so unknown keys never pass through. */
@@ -359,6 +412,13 @@ const PARAMS: Record<SourceEditorRequestMethod, Parse<Record<string, unknown>>> 
     return logo && { kit: p.kit, logo };
   },
   deckPickKitImage: (p) => isRecord(p) ? {} : undefined,
+  projectGlossaryView: (p) => isRecord(p) ? {} : undefined,
+  projectGlossaryAction: (p) => {
+    const action = isRecord(p) ? parseGlossaryAction(p.action) : undefined;
+    return action && { action };
+  },
+  glossaryEntries: (p) => isRecord(p) ? {} : undefined,
+  symbolTableSource: (p) => isRecord(p) ? {} : undefined,
   ...OUTPUT_REQUEST_PARAMS,
 };
 

@@ -14,6 +14,10 @@ import {
   type SelectionHub,
   type SpacesHostPort,
   createSpaceProjectList,
+  createPaperFiles,
+  createProjectGlossaryStore,
+  createPaperGlossaryStore,
+  type Glossary,
   projectExcerpt,
   type ProjectRow,
   deriveSpaceChecklistProgress,
@@ -61,6 +65,18 @@ function rowOf(entry: ReadyProject): ProjectRow {
   };
 }
 
+function glossaryFileDeps(fs: LibraryFileSystem) {
+  return {
+    readText: async (path: string) => ((await fs.exists(path)) ? fs.readText(path) : undefined),
+    writeText: (path: string, text: string) => fs.writeText(path, text),
+  };
+}
+
+/** The glossary read through `read`; null when the file at `path` does not exist. */
+async function readGlossaryIfPresent(fs: LibraryFileSystem, path: string, read: () => Promise<{ glossary: Glossary }>): Promise<Glossary | null> {
+  return (await fs.exists(path)) ? (await read()).glossary : null;
+}
+
 function createSpaceProjects(options: SpaceProjectsOptions) {
   const { fs, logger } = options;
   const data = createBrowserProjectContent({ fs, logger });
@@ -76,6 +92,10 @@ function createSpaceProjects(options: SpaceProjectsOptions) {
     async readExcerpt(id: string): Promise<string[] | undefined> {
       const entry = (await entries()).find(project => project.settings.id === id && !project.settings.trashed);
       return entry?.main ? projectExcerpt(await fs.readText(`${entry.folder}/${entry.main}`)) : undefined;
+    },
+    async readGlossary(id: string): Promise<Glossary | null> {
+      const entry = (await entries()).find(project => project.settings.id === id && !project.settings.trashed);
+      return entry ? readGlossaryIfPresent(fs, `${entry.folder}/.labshelf/glossary.json`, () => createProjectGlossaryStore(glossaryFileDeps(fs)).read(entry.folder)) : null;
     },
     async openProject(id: string): Promise<void> {
       const host = options.projects();
@@ -174,6 +194,11 @@ function reloadOnMirrorWrites(reload: () => Promise<void>, logger: ILogger): () 
 function createPort(options: PageSpacesOptions, library: () => LibraryPapers, listeners: Listeners): SpacesHostPort {
   const { transport, selection } = options;
   const projects = createSpaceProjects({ ...options, library, notes: () => options.notes?.() });
+  const paperGlossaryPath = (paperId: string): string | undefined => {
+    const record = library().get(paperId)?.record;
+    return record === undefined ? undefined : createPaperFiles(record.path, posixPathOps.join).glossary;
+  };
+  const paperGlossaries = createPaperGlossaryStore({ ...glossaryFileDeps(options.fs), pathOf: async paperId => paperGlossaryPath(paperId) });
   return {
     library,
     onLibraryChange: listener => listeners.add(listener),
@@ -186,5 +211,10 @@ function createPort(options: PageSpacesOptions, library: () => LibraryPapers, li
     openSpace: async (id, tab = 'overview') => { options.workspace().openTab('space', { id, tab }); },
     openCatalog: async () => { options.workspace().openTab('spaces'); },
     saveFile: (name, text) => downloadTextFile(name, text, 'text/calendar;charset=utf-8'),
+    paperGlossary: async paperId => {
+      const path = paperGlossaryPath(paperId);
+      return path === undefined ? null : readGlossaryIfPresent(options.fs, path, () => paperGlossaries.read(paperId));
+    },
+    projectGlossary: projects.readGlossary,
   };
 }

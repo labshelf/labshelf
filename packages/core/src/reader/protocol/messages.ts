@@ -13,6 +13,7 @@ import type { PdfRegion } from "../geometry.js";
 import type { EquationOutcome } from "../hostPorts.js";
 import type { PaperSourceFacts } from "../../paperSource/types.js";
 import type { ConsultInbound, ConsultOutbound } from "../../writing/protocol.js";
+import type { GlossaryKind, GlossaryTerm } from "../../glossary/entry.js";
 
 // Declares the boot parameters, preferences and shared vocabulary of the reader protocol.
 // DOM-free and vscode-free so both TypeScript programs (and jest) can compile it.
@@ -160,7 +161,15 @@ export type HostToWebview =
   /** Scrolls the reader to where the rail places a source line (1-based, `file` project-relative); a host without SyncTeX sends it for the editor cursor. */
   | { type: "revealSourceLine"; file: string; line: number }
   /** The paper's LaTeX source facts (arXiv e-print), sent after `ready` when the host has them; a reader that ignores it loses nothing. */
-  | { type: "sourceFacts"; facts: PaperSourceFacts };
+  | { type: "sourceFacts"; facts: PaperSourceFacts }
+  /**
+   * The paper's glossary, sent after every `ready` and after every glossary write; replaces the earlier one.
+   * `terms` leaves out the hidden entries. `readOnlyReason` is set when glossary.json must not be written.
+   * `aiAvailable` says whether the host offers the AI refine; `busy` names the job running when the message was sent.
+   */
+  | { type: "glossary"; terms: GlossaryTerm[]; readOnlyReason?: string; aiAvailable: boolean; busy?: "generating" | "refining" }
+  /** Answers `glossarySummarize` for the same `term`; `by` names what wrote the definition ("ai", or the extractive source). */
+  | { type: "glossarySummary"; term: string; definition: string; by: string };
 
 // Declares the messages the reader sends to the host (discriminant: `command`).
 
@@ -247,6 +256,18 @@ export type WebviewToHost =
   | { command: "copyText"; text: string }
   | { command: "exportAnnotations"; target: "clipboard" | "file" }
   | { command: "openExternalLink"; url: string }
+  /** Adds a user entry to the paper's glossary; `page` and `quote` anchor it where the selection was. */
+  | { command: "glossaryAdd"; term: string; definition: string; symbol?: string; kind?: GlossaryKind; page?: number; quote?: string }
+  /** Replaces an entry's term, definition and symbol (an absent or empty `symbol` removes it); an automatic entry is marked edited. */
+  | { command: "glossaryEdit"; termId: string; term: string; definition: string; symbol?: string }
+  /** Hides an automatic entry (kept as a hidden stub so regeneration leaves it out) or removes a user entry. */
+  | { command: "glossaryHide"; termId: string }
+  /** Builds the automatic entries again from the paper, even when its text did not change. */
+  | { command: "glossaryRegenerate" }
+  /** Runs the AI refine of the paper's glossary. */
+  | { command: "glossaryRefine" }
+  /** Asks for a definition of `term`; the host answers with `glossarySummary`. */
+  | { command: "glossarySummarize"; term: string }
   | PreviewRequest;
 
 

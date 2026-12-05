@@ -6,6 +6,7 @@ import { DestPreview } from "./destPreview.js";
 import { HoverPreview } from "./hoverPreview.js";
 import type { PreviewCitations } from "./citations.js";
 import { CitationResolver, FloatResolver, PageTextCache } from "./textLayer.js";
+import type { GlossaryStore } from "./glossaryStore.js";
 
 /**
  * Holds the hover preview, which is built at idle time after the first page renders because reading page one never needs it.
@@ -25,6 +26,8 @@ export class DeferredHover {
     private readonly ctx: ReaderContext,
     private readonly theme: ThemeController,
     private readonly citations: PreviewCitations,
+    /** The paper's glossary, whose terms the preview underlines and explains. */
+    private readonly glossary?: GlossaryStore,
   ) {
     ctx.eventBus.on(DOCUMENT_REPLACED, () => {
       if (!this.preview) { return; }
@@ -46,7 +49,7 @@ export class DeferredHover {
   createWhenIdle(): void {
     requestIdleCallback(() => {
       const text = this.readText();
-      this.preview = new HoverPreview(this.ctx, text.citations, text.floats, new DestPreview(this.ctx, this.theme), this.citations, text.pageText);
+      this.preview = new HoverPreview(this.ctx, text.citations, text.floats, new DestPreview(this.ctx, this.theme), this.citations, text.pageText, this.glossary);
     });
   }
 

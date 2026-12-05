@@ -1,4 +1,4 @@
-/* Styles glossary terms and source drafts with core tokens. */
+/* Styles glossary terms, origin badges, suggestions and source drafts with core tokens. */
 .gl-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--ls-gallery-card-w) * 2); gap: calc(var(--ls-space-7) * 2); align-items: start; }
 .gl-main { display: flex; flex-direction: column; gap: var(--ls-space-6); min-width: 0; }
 .gl-bar, .gl-term-head, .gl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-4); }
@@ -18,7 +18,16 @@
 .gl-flag svg { width: var(--ls-text-md); height: var(--ls-text-md); flex: none; }
 .gl-side { display: flex; flex-direction: column; gap: var(--ls-space-4); min-width: 0; }
 .gl-side-title { margin: var(--ls-space-3) 0 0; font-size: var(--ls-text-md); font-weight: 600; color: var(--ls-desc); }
-.gl-gen-hint { font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.gl-badge { padding: 0 var(--ls-space-3); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-space-4); font-size: var(--ls-text-sm); color: var(--ls-desc); white-space: nowrap; }
+.gl-sug-list, .gl-sug-sources { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
+.gl-sug { padding: var(--ls-space-4) 0; border-top: 1px solid var(--ls-row-rule); min-width: 0; }
+.gl-sug-label { font-weight: 600; overflow-wrap: anywhere; }
+.gl-sug-def { margin-top: var(--ls-space-1); font-size: var(--ls-text-sm); color: var(--ls-desc); overflow-wrap: anywhere; }
+.gl-sug .gl-actions { margin-top: var(--ls-space-2); }
+.gl-sug-more { margin-top: var(--ls-space-2); font-size: var(--ls-text-sm); }
+.gl-sug-more summary { cursor: pointer; color: var(--ls-desc); }
+.gl-sug-source { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-1); padding: var(--ls-space-3) 0 var(--ls-space-3) var(--ls-space-4); }
+.gl-sug-symbol { font: italic var(--ls-text-md) / 1.2 var(--ls-serif); overflow-wrap: anywhere; }
 .gl-fields, .gl-fields label { display: flex; flex-direction: column; gap: var(--ls-space-2); }
 .gl-fields { gap: var(--ls-space-4); }
 .gl-dialog { max-height: calc(100vh - var(--ls-space-7) * 2); overflow: auto; }

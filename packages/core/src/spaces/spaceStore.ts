@@ -7,17 +7,21 @@ import type { PathOps } from "../path/index.js";
 import {
   type Glossary,
   type GlossaryReadResult,
+  type GlossaryTerm,
   type Space,
   type SpaceDeskKind,
   type SpacePaperInfo,
   type SpaceReadResult,
   type SpaceSourceRef,
+  createEntryId,
   deriveSpaceId,
   placeOfSpace,
   parseGlossaryFile,
   serializeSpaceFile,
 } from "./space.js";
-import { parseSpaceFile } from "./parseSpaceFile.js";
+import { parseEntryIds, parseSpaceFile } from "./parseSpaceFile.js";
+import { adoptSuggestion, hideSuggestion, overrideEntry } from "../glossary/inherit/mutations.js";
+import type { TermPatch } from "./spaceMutationParse.js";
 import * as edit from "./spaceMutations.js";
 import { createSpaceNotesStore, runSerially, type SpaceNotesStore, type StoreContext } from "./spaceNotesStore.js";
 import { createSpaceDiscussionsStore, type SpaceDiscussionsStore } from "./spaceDiscussionsStore.js";
@@ -147,6 +151,27 @@ async function requireSpaceId(ctx: StoreContext, id: string, action: string): Pr
 const keep = (space: Space): { space: Space; value: undefined } => ({ space, value: undefined });
 const idOf = (result: SpaceReadResult): string => (result.state === "ready" ? result.space.id : result.id);
 
+/** An id no entry of the glossary uses, readable or not. */
+const newTermId = (glossary: Glossary): string =>
+  createEntryId(new Set([...glossary.terms.map((term) => term.id), ...parseEntryIds(glossary.invalidTerms)]));
+
+/** The updated glossary with the old entry's fields a term draft cannot carry put back; the adopted term id stays while the source paper does. */
+function withEntryFieldsKept(before: Glossary, after: Glossary, termId: string): Glossary {
+  const old = before.terms.find((term) => term.id === termId);
+  if (old === undefined) { return after; }
+  const { kind, aliases, origin, confidence, anchor, overridden, hidden, edited } = old;
+  const adopted = old.source?.termId;
+  const keep = (term: GlossaryTerm): GlossaryTerm => ({
+    ...term,
+    ...(kind === undefined ? {} : { kind }), ...(aliases === undefined ? {} : { aliases }),
+    ...(origin === undefined ? {} : { origin }), ...(confidence === undefined ? {} : { confidence }),
+    ...(anchor === undefined ? {} : { anchor }), ...(overridden === undefined ? {} : { overridden }),
+    ...(hidden === undefined ? {} : { hidden }), ...(edited === undefined ? {} : { edited }),
+    ...(adopted !== undefined && term.source !== undefined && term.source.paperId === old.source?.paperId ? { source: { ...term.source, termId: adopted } } : {}),
+  });
+  return { ...after, terms: after.terms.map((term) => (term.id === termId ? keep(term) : term)) };
+}
+
 export class SpaceStore {
   private readonly ctx: StoreContext;
   /** The notes of each Space: `spaces/<id>/notes/<slug>.qmd`. */
@@ -251,8 +276,28 @@ export class SpaceStore {
   removeAgreement(id: string, agreementId: string) { return this.change(id, "Agreement removed", (s) => keep(edit.withAgreementRemoved(s, agreementId))); }
 
   addTerm(id: string, draft: TermInput) { return this.changeGlossary(id, "Term added", (g) => edit.withTerm(g, draft)); }
+  /** Replaces what the draft carries; the entry fields a draft has no field for (kind, aliases, origin, anchor, the adopted term, ...) stay. */
   updateTerm(id: string, termId: string, draft: TermInput) {
-    return this.changeGlossary(id, "Term updated", (g) => ({ glossary: edit.withUpdatedTerm(g, termId, draft), value: undefined }));
+    return this.changeGlossary(id, "Term updated", (g) => ({ glossary: withEntryFieldsKept(g, edit.withUpdatedTerm(g, termId, draft), termId), value: undefined }));
+  }
+  /** Adopts the source entry as an own entry and resolves to its id; an entry adopted already is kept and its id returned. */
+  adoptTerm(id: string, sourceId: string, entry: GlossaryTerm) {
+    return this.changeGlossary(id, "Term adopted", (g) => {
+      const glossary = adoptSuggestion(g, sourceId, entry, newTermId(g));
+      const own = glossary.terms.find((term) => term.source?.paperId === sourceId && term.source.termId === entry.id);
+      return { glossary, value: own?.id };
+    });
+  }
+  /** Records a hidden stub under the concept key, so its suggestion group stops showing. */
+  hideSuggestion(id: string, key: string, label: string) {
+    return this.changeGlossary(id, "Suggestion hidden", (g) => ({ glossary: hideSuggestion(g, key, label, newTermId(g)), value: undefined }));
+  }
+  /** Sets the patched fields; an adopted entry records them as overridden. */
+  overrideTerm(id: string, termId: string, patch: TermPatch) {
+    return this.changeGlossary(id, "Term overridden", (g) => {
+      if (!g.terms.some((term) => term.id === termId)) { throw new Error(`Term ${termId} is not in this glossary.`); }
+      return { glossary: overrideEntry(g, termId, patch), value: undefined };
+    });
   }
   removeTerm(id: string, termId: string) {
     return this.changeGlossary(id, "Term removed", (g) => ({ glossary: edit.withTermRemoved(g, termId), value: undefined }));

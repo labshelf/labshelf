@@ -2,7 +2,7 @@
 // annotation export and the reader's own contributed keybindings.
 import * as vscode from "vscode";
 
-import { PaperFileService, exportAnnotations, findSimilarPapers, type AiService, type EquationPort, type HostToUi, type ILogger, type LibraryUiHost, type PaperObjectsPort, type PaperSourceFactsPort, type ReaderCommandId, type RunCellPort } from "@labshelf/core";
+import { PaperFileService, exportAnnotations, findSimilarPapers, type AiService, type EquationPort, type HostToUi, type ILogger, type LibraryUiHost, type PaperObjectsPort, type PaperSourceFactsPort, type ReaderCommandId, type ReaderHostPorts, type RunCellPort } from "@labshelf/core";
 import { PdfReaderPanel, ReaderPanel, createVsCodeExportPorts, createVsCodeNoteFileIo, type ReaderCite } from "../reader/index.js";
 import {
   ListWebviewPanel,
@@ -65,6 +65,8 @@ export interface PanelCommandsDeps {
   createEquationPort?: (services: ActiveServices) => EquationPort | undefined;
   /** Builds the reader's source-facts port over the open library; absent where arXiv cannot be fetched locally (the web). */
   createSourceFacts?: (services: ActiveServices) => PaperSourceFactsPort | undefined;
+  /** Builds the reader's glossary port over the open library; absent where the host has no paper glossary. */
+  createGlossary?: (services: ActiveServices) => NonNullable<ReaderHostPorts["glossary"]> | undefined;
   /** The notes' From paper… port over the open library; absent on the web. */
   paperObjects?: PaperObjectsPort;
   /** The writing projects, whose files the LabShelf editor for .tex and .typ reads. */
@@ -139,6 +141,11 @@ function sourceFactsOf(deps: PanelCommandsDeps, services: ActiveServices): { sou
   return port ? { sourceFacts: port } : {};
 }
 
+function glossaryOf(deps: PanelCommandsDeps, services: ActiveServices): { glossary?: NonNullable<ReaderHostPorts["glossary"]> } {
+  const port = deps.createGlossary?.(services);
+  return port ? { glossary: port } : {};
+}
+
 /** The reader panel's dependencies over the open library's services. */
 function readerPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): Parameters<typeof PdfReaderPanel.createOrShow>[0] {
   return {
@@ -155,7 +162,7 @@ function readerPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): Par
     ...(deps.runCell ? { runCell: deps.runCell } : {}), ...(deps.restartCell ? { restartCell: deps.restartCell } : {}),
     ...(deps.installPython ? { installPython: deps.installPython } : {}), ...extractEquationOf(deps, services),
     ...(deps.paperObjects ? { paperObjects: deps.paperObjects } : {}),
-    ...sourceFactsOf(deps, services),
+    ...sourceFactsOf(deps, services), ...glossaryOf(deps, services),
     consult: (post) => readerConsultOf(deps, services, post),
   };
 }

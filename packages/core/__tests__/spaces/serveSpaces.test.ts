@@ -59,7 +59,7 @@ describe("serveSpaces", () => {
     expect(message.space.name).toBe("Thesis");
     expect(message.overview.timeline).toMatchObject([{ kind: "deadline", fromProject: true, date: "2026-11-05" }]);
     expect(message.papers.papers).toMatchObject([{ id: "p1", title: "Attention" }]);
-    expect(message.glossary).toEqual({ terms: [] });
+    expect(message.glossary).toEqual({ terms: [], view: { own: [], suggestions: [] } });
     expect(message.projects).toMatchObject([{ projectId: "proj" }]);
   });
 
@@ -355,5 +355,111 @@ describe("serveSpaces paperObjects", () => {
     ui.post({ type: "space.paperObjects", request });
     await settle();
     expect(posted.at(-1)).toEqual({ type: "paperObjects.reply", requestId: "r1", error: "From paper is not available here." });
+  });
+});
+
+describe("serveSpaces glossary inheritance", () => {
+  const entry = (id: string, term: string, extra: Record<string, unknown> = {}) => ({ id, term, definition: `${term} def`, extra: {}, ...extra });
+  const glossary = (...terms: ReturnType<typeof entry>[]) => ({ terms, invalidTerms: [], extra: {} });
+  const ports: Partial<SpacesHostPort> = {
+    paperGlossary: async (paperId) => paperId === "p1" ? glossary(entry("a", "learning rate", { symbol: "\\eta", kind: "symbol", anchor: { page: 4 } })) : null,
+    projectGlossary: async (projectId) => projectId === "proj" ? glossary(entry("c", "Learning rate"), entry("d", "dropout")) : null,
+  };
+  const own = async (f: Awaited<ReturnType<typeof setup>>["f"]) => (await f.store.readGlossary("thesis")).glossary.terms;
+  const errors = (posted: HostToSpaces[]) => posted.filter((m) => m.type === "error");
+
+  it("carries the terms and the composed view, with suggestions from the papers and linked projects", async () => {
+    const { ui, posted } = await setup(ports);
+    ui.post({ type: "ready", view: "space", id: "thesis" });
+    await settle();
+    const message = posted.find((m) => m.type === "space") as Extract<HostToSpaces, { type: "space" }>;
+    expect(message.glossary.terms).toEqual([]);
+    expect(message.glossary.view?.suggestions.map((g) => g.sources.map((s) => [s.sourceId, s.label]))).toEqual([
+      [["p1", "Attention"], ["proj", "Paper draft"]], [["proj", "Paper draft"]],
+    ]);
+  });
+
+  it("adoptTerm writes an own entry whose source is the paper and its term", async () => {
+    const { f, ui, posted } = await setup(ports);
+    ui.post({ type: "adoptTerm", id: "thesis", sourceId: "p1", termId: "a" });
+    await settle();
+    expect(errors(posted)).toEqual([]);
+    expect(await own(f)).toEqual([expect.objectContaining({ term: "learning rate", symbol: "\\eta", source: expect.objectContaining({ paperId: "p1", termId: "a", page: 4 }) })]);
+  });
+
+  it("refuses to adopt an entry that is not in the composed sources", async () => {
+    const { f, ui, posted } = await setup(ports);
+    ui.post({ type: "adoptTerm", id: "thesis", sourceId: "p1", termId: "zz" });
+    ui.post({ type: "adoptTerm", id: "thesis", sourceId: "p9", termId: "a" });
+    await settle();
+    expect(errors(posted)).toMatchObject([{ action: "Adopt term" }, { action: "Adopt term" }]);
+    expect(await own(f)).toEqual([]);
+  });
+
+  it("refuses to adopt without the ports", async () => {
+    const { f, ui, posted } = await setup();
+    ui.post({ type: "adoptTerm", id: "thesis", sourceId: "p1", termId: "a" });
+    await settle();
+    expect(errors(posted)).toMatchObject([{ action: "Adopt term" }]);
+    expect(await own(f)).toEqual([]);
+  });
+
+  it("hideSuggestion writes a hidden stub, and the suggestion stops showing", async () => {
+    const { f, ui, posted } = await setup(ports);
+    ui.post({ type: "ready", view: "space", id: "thesis" });
+    await settle();
+    ui.post({ type: "hideSuggestion", id: "thesis", key: "dropout", label: "dropout" });
+    await settle();
+    expect(errors(posted)).toEqual([]);
+    expect(await own(f)).toEqual([expect.objectContaining({ term: "dropout", hidden: true, definition: "" })]);
+    const last = posted.filter((m) => m.type === "space").at(-1) as Extract<HostToSpaces, { type: "space" }>;
+    expect(last.glossary.view?.suggestions.map((g) => g.label)).toEqual(["learning rate"]);
+  });
+
+  it("overrideTerm marks the patched field of an adopted entry overridden", async () => {
+    const { f, ui, posted } = await setup(ports);
+    ui.post({ type: "adoptTerm", id: "thesis", sourceId: "p1", termId: "a" });
+    await settle();
+    const [adopted] = await own(f);
+    ui.post({ type: "overrideTerm", id: "thesis", termId: adopted!.id, patch: { definition: "Mine" } });
+    await settle();
+    expect(errors(posted)).toEqual([]);
+    expect(await own(f)).toEqual([expect.objectContaining({ definition: "Mine", overridden: ["definition"] })]);
+  });
+
+  it("refuses to override a term that is not in the glossary", async () => {
+    const { f, ui, posted } = await setup(ports);
+    ui.post({ type: "overrideTerm", id: "thesis", termId: "nope", patch: { definition: "Mine" } });
+    await settle();
+    expect(errors(posted)).toMatchObject([{ action: "Override term" }]);
+    expect(await own(f)).toEqual([]);
+  });
+
+  it("refuses adoptTerm, hideSuggestion and overrideTerm while the glossary is read-only", async () => {
+    const { f, ui, posted } = await setup(ports);
+    const path = "/lib/spaces/thesis/glossary.json";
+    await f.fs.writeText(path, "[1]");
+    ui.post({ type: "adoptTerm", id: "thesis", sourceId: "p1", termId: "a" });
+    ui.post({ type: "hideSuggestion", id: "thesis", key: "dropout", label: "dropout" });
+    ui.post({ type: "overrideTerm", id: "thesis", termId: "t1", patch: { definition: "Mine" } });
+    await settle();
+    expect(errors(posted).map((m) => (m as { action: string }).action).sort()).toEqual(["Adopt term", "Hide suggestion", "Override term"]);
+    expect(await f.fs.readText(path)).toBe("[1]");
+  });
+
+  it("updateTerm keeps the entry fields a term draft does not carry", async () => {
+    const { f, ui, posted } = await setup(ports);
+    await f.putGlossary("thesis", { version: 1, terms: [{
+      id: "t1", term: "lr", definition: "old", kind: "symbol", aliases: ["LR"], origin: "auto", confidence: 0.5,
+      anchor: { page: 2 }, source: { paperId: "p1", termId: "a", page: 2 }, overridden: ["definition"], edited: true,
+    }] });
+    ui.post({ type: "updateTerm", id: "thesis", termId: "t1", term: { term: "lr", definition: "new", source: { paperId: "p1", page: 2 } } });
+    await settle();
+    expect(errors(posted)).toEqual([]);
+    expect(await own(f)).toEqual([expect.objectContaining({
+      definition: "new", kind: "symbol", aliases: ["LR"], origin: "auto", confidence: 0.5,
+      anchor: expect.objectContaining({ page: 2 }), source: expect.objectContaining({ paperId: "p1", termId: "a", page: 2 }),
+      overridden: ["definition"], edited: true,
+    })]);
   });
 });

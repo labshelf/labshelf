@@ -1,4 +1,5 @@
 /** The facts LabShelf reads from a paper's LaTeX source (an arXiv e-print) for the PDF reader: outline, bibliography, citation and reference anchors, labels. */
+import type { SourceGlossaryFacts } from "./glossaryFacts.js";
 
 /** One heading of the document, in document order. Levels follow the source scanner: part -1, chapter 0, section 1, subsection 2, subsubsection 3. */
 export interface SourceSection {
@@ -60,4 +61,6 @@ export interface PaperSourceFacts {
   bibliography: SourceBibEntry[];
   anchors: SourceAnchor[];
   labels: SourceLabel[];
+  /** Glossary facts (macros, glossary commands, defining sentences and formulae); absent in facts of a parser before version 2. */
+  glossary?: SourceGlossaryFacts;
 }

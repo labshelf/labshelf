@@ -12,6 +12,7 @@ import type { LatexEngine } from "../writing/project/index.js";
 import type { BuildSchedule } from "../writing/build/index.js";
 import type { CiteReply, CiteRequest } from "../writing/citations/index.js";
 import type { ConsultOutbound } from "../writing/protocol.js";
+import type { ReaderGlossaryPort } from "./glossaryMessages.js";
 import type {
   CitationEntry, CitationQuery, PagePoint, CheckLimitsChange, CitationFix, ProjectCommandId,
   EffectiveTheme, HostToWebview, ReaderNote, ReaderPrefs, WebviewToHost,
@@ -107,6 +108,8 @@ export interface ReaderHostPorts {
   consult?: ReaderConsultPort;
   /** Reads the paper's LaTeX source facts (arXiv e-print) once the reader is ready; absent means the reader never receives `sourceFacts`. */
   sourceFacts?: PaperSourceFactsPort;
+  /** The paper's glossary.json and its generator; absent means the reader never receives `glossary` and the glossary commands write nothing (a terminal, a build preview). */
+  glossary?: ReaderGlossaryPort;
   /** Present only when the reader previews a build. */
   preview?: PreviewPorts;
   now?: () => number;
@@ -133,6 +136,8 @@ export interface HostState {
   openedAt: number;
   /** The paper's source facts, loaded once on the first `ready` and posted again on every later one. */
   sourceFacts?: Promise<PaperSourceFacts | undefined>;
+  /** Set on the first `ready`, once the reader checked whether the paper has a glossary file to build. */
+  glossaryChecked?: boolean;
 }
 
 /** The fields of `applyTheme` for one theme ref. */

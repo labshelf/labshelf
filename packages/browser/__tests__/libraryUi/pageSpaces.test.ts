@@ -72,3 +72,22 @@ it('updates project reading progress and deadlines from current files and librar
   expect(await spaces.port.projects()).toEqual([expect.objectContaining({ deadline: '2026-11-02', checklist: { done: 1, total: 1 } })]);
   spaces.dispose();
 });
+
+it('reads the paper glossary and the project glossary through the Spaces port, and gives null for a missing file', async () => {
+  const fs = memoryLibraryFs();
+  await fs.writeText('papers/p1/glossary.json', '{"version":1,"terms":[{"id":"t1","term":"Entropy","definition":"Disorder"}]}');
+  await fs.writeText('projects/thesis/labshelf.yaml', 'id: thesis\nformat: latex\nmain: main.tex\n');
+  await fs.writeText('projects/thesis/main.tex', 'Text');
+  await fs.writeText('projects/thesis/.labshelf/glossary.json', '{"version":1,"terms":[{"id":"t2","term":"Lemma","definition":"A claim"}]}');
+  const { ui, host } = createLoopbackTransport();
+  const projects = { onDidChange: () => () => {}, list: async () => [] } as unknown as ProjectLibraryPort;
+  const spaces = createPageSpaces({ fs, logger, transport: ui, workspace: () => ({}) as never, selection: {} as never, projects: () => projects, openProject: jest.fn(async () => {}) });
+  const record = (id: string) => ({ id, citeKey: id, title: id, path: `papers/${id}`, status: 'unread' as const });
+  host.post({ type: 'snapshot', snapshot: { papers: [record('p1'), record('p2')], folders: [], pdfDirs: [], stats: {} } });
+  expect((await spaces.port.paperGlossary!('p1'))?.terms.map(term => term.term)).toEqual(['Entropy']);
+  expect(await spaces.port.paperGlossary!('p2')).toBeNull();
+  expect(await spaces.port.paperGlossary!('unknown')).toBeNull();
+  expect((await spaces.port.projectGlossary!('thesis'))?.terms.map(term => term.term)).toEqual(['Lemma']);
+  expect(await spaces.port.projectGlossary!('other')).toBeNull();
+  spaces.dispose();
+});

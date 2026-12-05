@@ -20,7 +20,7 @@ import {
   type ReaderPrefs,
   type ReaderSidecarStore,
 } from "@labshelf/core";
-import { PDF_FILE, formatError, type AiProvider } from "@labshelf/core";
+import { PDF_FILE, formatError, type AiProvider, type PdfDocumentLike, type PdfOpener } from "@labshelf/core";
 import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
 import { createLazyPaperObjects } from "../../paperObjects/lazy";
 import type { ConsultSetup } from "@labshelf/core/consult";
@@ -36,6 +36,8 @@ import { followLiveNotes } from "../../localSync/liveFiles";
 import { readPageLiveFiles } from "../../storage/libraryFileSystem";
 import { createReaderCite } from "../../writing";
 import { createBrowserConsultSetup } from "../../consult/consultHost";
+import { createBrowserPaperGlossaryPort } from "../../glossary/paperGlossaryHost";
+import { createGlossaryIntentStore } from "../../glossary/glossaryOffer";
 import { installPageGuards, isMacPlatform, sendSidecarChange, attachPreviewPage, findPreviewPaper, createPreviewPorts, createPreviewRailChannel } from "./readerPreview";
 
 // First statement, so scriptStart measures the whole open like in VS Code.
@@ -58,6 +60,29 @@ function createReaderPaperObjects(): PaperObjectsPort {
   })));
 }
 const paperObjects = createReaderPaperObjects();
+
+/** The glossary's PDF opener: the pdf.js module the reader imported, whose worker it has set before the first `ready` asks for text. */
+const glossaryPdfOpener: PdfOpener = {
+  async open(bytes) {
+    const lib = await import(pdfjsAssetUrl("build/pdf.min.mjs")) as typeof import("pdfjs-dist");
+    return await lib.getDocument({ data: bytes }).promise as unknown as PdfDocumentLike;
+  },
+};
+
+/** The reader's glossary port; the popup's pending intent or Automatic mode refines a glossary built on first open. */
+function createReaderGlossary(paper: PaperRecord, sourceFacts: ReturnType<typeof createBrowserSourceFacts>) {
+  return createBrowserPaperGlossaryPort({
+    fs,
+    recordOf: async (paperId) => (paperId === paper.id ? paper : readCachedPaperRecord(paperId)),
+    pdfOpener: glossaryPdfOpener,
+    // INVARIANT: the global fetch is called as a bare function; as a method of another object it throws Illegal invocation.
+    ai: { settings: readAiSettings, credentials: aiCredentials, fetch: (url, init) => fetch(url, init) },
+    sourceFacts,
+    intents: createGlossaryIntentStore(),
+    notify: (message) => { showToast(message, "error"); },
+    logger,
+  });
+}
 
 function showFatal(message: string): void {
   const loading = document.getElementById("loading-msg");
@@ -106,6 +131,12 @@ async function loadOpenablePaper(paperId: string): Promise<{ paper: PaperRecord;
   return { paper, prefs };
 }
 
+/** The ports a library paper's reader has and a build preview has not: themes, source facts and the glossary. */
+function readerOnlyPorts(paper: PaperRecord) {
+  const sourceFacts = createBrowserSourceFacts(fs, logger);
+  return { themes: new ReaderThemeStore(createReaderThemesPort(fs)), sourceFacts, glossary: createReaderGlossary(paper, sourceFacts) };
+}
+
 function createHostWithChannel(
   paper: PaperRecord,
   page: number | undefined,
@@ -136,7 +167,7 @@ function createHostWithChannel(
     extractEquation: createBrowserEquationPort({ fs, paper, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials, aiSettings: readAiSettings }),
     sidecarChanged: (change) => sendSidecarChange(paper.id, change),
     paperObjects,
-    ...(preview ? { preview } : { themes: new ReaderThemeStore(createReaderThemesPort(fs)), sourceFacts: createBrowserSourceFacts(fs, logger) }),
+    ...(preview ? { preview } : readerOnlyPorts(paper)),
     ...(cite ? { cite } : {}),
   }, page !== undefined ? { page } : {});
   const channel = createInPageChannel((msg) => { void host.handle(msg); });

@@ -33,6 +33,7 @@ export * from "./outline/index.js";
 export * from "./documentMap/index.js";
 export * from "./proofing/index.js";
 export * from "./typing/index.js";
+export * from "./glossaryLinks/index.js";
 // collab already exports a TextChange of another shape, so the source editor's goes out as SourceTextChange.
 export { createSourceAuthority } from "./authority.js";
 export type { SourceAuthority, SourceUpdate, TextChange as SourceTextChange } from "./authority.js";

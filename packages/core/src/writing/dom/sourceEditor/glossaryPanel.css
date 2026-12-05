@@ -1,0 +1,18 @@
+/* The project Glossary panel: the Space Glossary tab's terms, badges and suggestions, set in a narrow column beside the source. */
+@import "../../../spaces/dom/glossary.css";
+
+.ls-glossary-panel { display: flex; flex-direction: column; gap: var(--ls-space-6); min-width: 0; padding: var(--ls-space-4) var(--ls-space-5); color: var(--ls-fg); }
+.ls-glossary-panel .gl-bar h2 { font-size: var(--ls-text-sm); font-weight: 600; }
+.gl-readonly { margin: 0; padding: var(--ls-space-3) var(--ls-space-4); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-sm); font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.gl-section { display: flex; flex-direction: column; gap: var(--ls-space-3); min-width: 0; }
+.gl-section h3 { margin: 0; font-size: var(--ls-text-sm); font-weight: 600; color: var(--ls-desc); }
+/* The panel is narrow: a smaller symbol column and the definition at body size. */
+.ls-glossary-panel .gl-term { grid-template-columns: calc(var(--ls-space-7) * 2) minmax(0, 1fr); gap: var(--ls-space-4); padding: var(--ls-space-4) 0; }
+.ls-glossary-panel .gl-term-not { font-size: var(--ls-text-xl); }
+.ls-glossary-panel .gl-def { font-size: var(--ls-text-md); }
+.ls-glossary-panel .gl-term-head, .ls-glossary-panel .gl-actions { gap: var(--ls-space-3); }
+.ls-glossary-panel .gl-actions { margin-top: var(--ls-space-2); }
+.gl-edited { font-style: italic; }
+.gl-stale { margin-top: var(--ls-space-2); font-size: var(--ls-text-sm); color: var(--ls-mark-warn); }
+.gl-remove-hint { font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.ls-glossary-panel :focus-visible { outline: 1px solid var(--ls-focus); outline-offset: var(--ls-space-1); }

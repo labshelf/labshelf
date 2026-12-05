@@ -8,6 +8,7 @@ import { normalizeReadingPosition, compareAnnotations } from "./sidecar/index.js
 import { READER_LOG_MODULE, type HostContext, type MessageAnswers, type ExportAnnotationsPorts } from "./hostPorts.js";
 import { customThemeIdOf, isReaderThemeRef, normalizeReaderView, toCustomThemeRef, type ReaderThemeRef } from "../model/index.js";
 import { loadReaderNotes } from "./noteMessages.js";
+import { postGlossaryAfterReady } from "./glossaryMessages.js";
 import type { CiteReply } from "../writing/citations/index.js";
 
 // Handles the reader messages that write the paper's sidecar: annotation create, update and delete, and the reading position.
@@ -238,6 +239,7 @@ export const sessionHandlers: Pick<
     for (const held of state.held.values()) { ports.post(held); }
     state.held.clear();
     postSourceFacts(ctx);
+    void postGlossaryAfterReady(ctx);
   },
 
   perf: (ctx, msg) => {

@@ -159,6 +159,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/diff-gate/diff-gate.mjs --hook",
             "timeout": 120
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-handoff.mjs",
+            "timeout": 5
           }
         ]
       }

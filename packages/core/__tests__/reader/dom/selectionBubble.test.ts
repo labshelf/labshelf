@@ -7,8 +7,9 @@ import type { ReaderContext } from "../../../src/reader/dom/readerSession";
 import { closePopover } from "../../../src/reader/dom/elements";
 import { Toolbar, type ToolbarActions } from "../../../src/reader/dom/toolbar";
 import { AnnotationsTab } from "../../../src/reader/dom/sidebar";
+import { GlossaryStore, type GlossaryDraft } from "../../../src/reader/dom/glossaryStore";
 
-function setup(commentOn?: () => void, openCite?: (citation: { page: number; quote: string }) => void, addToNote?: () => void, preview = commentOn !== undefined) {
+function setup(commentOn?: () => void, openCite?: (citation: { page: number; quote: string }) => void, addToNote?: () => void, preview = commentOn !== undefined, glossary?: GlossaryStore) {
   document.body.innerHTML = `<div id="selection-toolbar"></div>
     <div id="viewer"><div class="page" data-page-number="3"><div class="textLayer"><span id="s">Chain-of-thought prompting has several</span></div></div></div>`;
   const post = jest.fn();
@@ -19,7 +20,7 @@ function setup(commentOn?: () => void, openCite?: (citation: { page: number; quo
     convertToViewportPoint: (x: number, y: number) => [x * 2, (500 - y) * 2],
   } };
   const ctx = { boot: { isMac: true, preview }, host: { post }, container: document.createElement("div"), pdfViewer: { currentPageNumber: 1, getPageView: () => pageView } } as unknown as ReaderContext;
-  const bubble = new SelectionBubble(ctx, commentOn, addToNote, openCite);
+  const bubble = new SelectionBubble(ctx, commentOn, addToNote, openCite, glossary);
   const text = document.getElementById("s")!.firstChild!;
   const range = document.createRange();
   range.selectNodeContents(text);
@@ -422,4 +423,32 @@ it("places the selection bubble below the selection with a gap", async () => {
   const bubble = document.getElementById("selection-toolbar")!;
   expect(bubble.classList.contains("rd-visible")).toBe(true);
   expect(parseFloat(bubble.style.top)).toBeGreaterThanOrEqual(230 + 6);
+});
+
+describe("SelectionBubble add to glossary", () => {
+  const glossaryButton = () => document.querySelector<HTMLButtonElement>('#selection-toolbar button[aria-label="Add to glossary"]');
+
+  it("follows the quote button when the paper has a glossary, and is absent in a build preview", () => {
+    setup(undefined, jest.fn(), jest.fn(), false, new GlossaryStore());
+    const labels = [...document.querySelectorAll<HTMLButtonElement>("#selection-toolbar button")].filter((b) => !b.classList.contains("rd-color-btn")).map((b) => b.getAttribute("aria-label"));
+    expect(labels).toEqual(["Add to note", "Cite…", "Add to glossary"]);
+    setup(undefined, jest.fn(), jest.fn(), true, new GlossaryStore());
+    expect(glossaryButton()).toBeNull();
+  });
+
+  it("opens the add form with the selected term, its sentence on the page, the page and the quote", () => {
+    const store = new GlossaryStore();
+    const drafts: GlossaryDraft[] = [];
+    store.onAdd((draft) => drafts.push(draft));
+    setup(undefined, undefined, undefined, false, store);
+    const span = document.getElementById("s")!;
+    span.textContent = "We use SGD. The learning rate sets the step size. It decays.";
+    const range = document.createRange();
+    range.setStart(span.firstChild!, 16);
+    range.setEnd(span.firstChild!, 29);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    glossaryButton()!.click();
+    expect(drafts).toEqual([{ term: "learning rate", definition: "The learning rate sets the step size.", page: 3, quote: "The learning rate sets the step size." }]);
+  });
 });

@@ -17,6 +17,8 @@ import { CommentAsk } from "./previewFooter.js";
 import type { ReaderContext } from "./readerSession.js";
 import { DOCUMENT_REPLACED, type PdfReloader } from "./pdfLoader.js";
 import { AnnotationsTab, Sidebar } from "./sidebar.js";
+import { attachGlossary, type GlossaryStore } from "./glossaryStore.js";
+import { GlossaryTab } from "./glossaryTab.js";
 import { NavigationPanel } from "./navigationPanel.js";
 import { NotesTab } from "./notesTab.js";
 import { FloatingNotes } from "./floatingNotes.js";
@@ -54,6 +56,8 @@ export interface ReaderUi {
   equationPopover: EquationPopover;
   highlights: PageHighlights;
   sidebar: Sidebar;
+  /** The paper's glossary as the host last sent it; the hover preview defines its terms from it. */
+  glossary: GlossaryStore;
   /** The outline and page thumbnails, in a popover under the toolbar's navigation button. */
   navigation: NavigationPanel;
   findBar: FindBar;
@@ -90,7 +94,11 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController, logs?:
   const equationTool = new EquationTool(ctx);
   const equationPopover = createReaderEquationPopover(ctx, equationTool);
   boxTool.onCreate = (anchor) => noteBoxes.expectBox(anchor);
-  const sidebar = new Sidebar({ annotations: annotationsTab, notes: notesTab });
+  const glossary = attachGlossary(ctx.host);
+  const glossaryTab = new GlossaryTab(ctx.host, glossary, goToPage);
+  const sidebar = new Sidebar({ annotations: annotationsTab, notes: notesTab, glossary: glossaryTab });
+  glossary.onReveal((termId) => { sidebar.select("glossary"); glossaryTab.reveal(termId); });
+  glossary.onAdd((draft) => { sidebar.select("glossary"); glossaryTab.openAdd(draft); });
   const navigation = new NavigationPanel(ctx, theme, goToPage);
   notesTab.onReveal = () => sidebar.select("notes");
   notesTab.onEditingChange = (bar) => sidebar.lendHeader(bar);
@@ -100,7 +108,7 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController, logs?:
   const reviewNote = ctx.boot.preview ? new CommentAsk(ctx) : null;
   const floatingNotes = new FloatingNotes(ctx, (id, body) => notesTab.reveal(id, body));
   noteBoxes.onOpenFull = (id, body) => notesTab.reveal(id, body);
-  const bubble = new SelectionBubble(ctx, reviewNote ? (selection) => reviewNote.open(selection) : undefined, () => floatingNotes.expectHighlight(), openCite && (({ page, quote }) => openCite(page, quote)));
+  const bubble = new SelectionBubble(ctx, reviewNote ? (selection) => reviewNote.open(selection) : undefined, () => floatingNotes.expectHighlight(), openCite && (({ page, quote }) => openCite(page, quote)), glossary);
   bubble.onPlaceNote = (page, x, y) => floatingNotes.addPoint(page, x, y);
   bubble.highlightAt = (x, y) => highlights.annotationAt(x, y);
   bindProseCopy(ctx.container);
@@ -113,7 +121,7 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController, logs?:
   toolbar.setEquationToolAvailable(false);
   const buildBanner = new BuildBanner();
   const ui: ReaderUi = {
-    history, zoom, goToPage, annotationsTab, notesTab, floatingNotes, noteBoxes, boxTool, equationTool, equationPopover, highlights, sidebar, navigation, findBar, cheatsheet, pill, bubble, reporter, toolbar, viewModes, buildBanner,
+    history, zoom, goToPage, annotationsTab, notesTab, floatingNotes, noteBoxes, boxTool, equationTool, equationPopover, highlights, sidebar, glossary, navigation, findBar, cheatsheet, pill, bubble, reporter, toolbar, viewModes, buildBanner,
     previewChrome: null,
     openLogs: (rootPath) => console.warn(`LabShelf reader: no logs view to open for ${rootPath}`),
     consult,

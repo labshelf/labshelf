@@ -1,10 +1,11 @@
 // Declares the in-memory shape of a Space and its glossary, and reads their ids and writes their files: space.json, glossary.json and id rules.
 // CONTRACT: documents/contracts/spaces.md#layout
-import { fillRandom, randomHex } from "../encoding/index.js";
-import { isNonEmptyString, isOptional, isRecord, isString } from "../guards/index.js";
-import {
-  deriveTopLevelReadOnlyReason, deriveUnknownFields, isPage, readEntries, withUnknownFields,
-} from "./parseSpaceFile.js";
+import { isNonEmptyString, isRecord, isString } from "../guards/index.js";
+import { withUnknownFields } from "./parseSpaceFile.js";
+
+export type { Glossary, GlossaryReadResult, GlossarySource, GlossaryTerm } from "../glossary/entry.js";
+export { createEntryId } from "../glossary/autoId.js";
+export { parseGlossaryFile, serializeGlossaryFile } from "../glossary/glossaryFile.js";
 
 /** The only file version this code writes; a file with a higher version is read-only. */
 export const SPACE_FORMAT_VERSION = 1;
@@ -199,35 +200,6 @@ export type SpaceReadResult<P = string> =
   }
   | { readonly state: "unreadable"; readonly id: string; readonly path: P; readonly reason: string };
 
-export interface GlossarySource {
-  readonly paperId: string;
-  readonly page?: number;
-  readonly extra: UnknownFields;
-}
-
-export interface GlossaryTerm {
-  readonly id: string;
-  readonly term: string;
-  readonly symbol?: string;
-  readonly definition: string;
-  readonly source?: GlossarySource;
-  readonly extra: UnknownFields;
-}
-
-export interface Glossary {
-  readonly terms: readonly GlossaryTerm[];
-  /** Terms this version cannot read, kept unchanged so a write puts them back after the valid terms. */
-  readonly invalidTerms: readonly unknown[];
-  readonly extra: UnknownFields;
-}
-
-export interface GlossaryReadResult {
-  readonly glossary: Glossary;
-  readonly warnings: readonly string[];
-  /** Set when the file must not be written: a higher version, or content that could not be parsed. */
-  readonly readOnlyReason?: string;
-}
-
 // CONTRACT: documents/contracts/spaces.md#ids
 const MAX_SPACE_ID_LENGTH = 48;
 const EMPTY_SPACE_ID = "space";
@@ -246,16 +218,6 @@ export function deriveSpaceId(name: string, existing: ReadonlySet<string>): stri
     const suffix = `-${n}`;
     const candidate = `${base.slice(0, MAX_SPACE_ID_LENGTH - suffix.length).replace(/-+$/, "")}${suffix}`;
     if (!existing.has(candidate)) { return candidate; }
-  }
-}
-
-type FillRandom = (bytes: Uint8Array<ArrayBuffer>) => void;
-
-/** A random 8-hex-character id not in `existing`; `fill` is injectable so tests can force a collision. */
-export function createEntryId(existing: ReadonlySet<string>, fill: FillRandom = fillRandom): string {
-  for (;;) {
-    const id = randomHex(4, (bytes) => { fill(bytes); return bytes; });
-    if (!existing.has(id)) { return id; }
   }
 }
 
@@ -308,58 +270,5 @@ export function serializeSpaceFile(space: Space): string {
     agreements: optionalList(space.agreements, space.invalid.agreements, agreementJson),
     seen: optionalList(space.seen, space.invalid.seen, seenJson),
   }, space.extra);
-  return `${JSON.stringify(doc, null, 2)}\n`;
-}
-
-// CONTRACT: documents/contracts/spaces.md#layout
-const EMPTY: Glossary = { terms: [], invalidTerms: [], extra: {} };
-const GLOSSARY_KEYS = ["version", "terms"];
-const TERM_KEYS = ["id", "term", "symbol", "definition", "source"];
-const SOURCE_KEYS = ["paperId", "page"];
-
-function parseSource(raw: unknown): GlossarySource | undefined {
-  if (!isRecord(raw) || !isNonEmptyString(raw["paperId"]) || !isOptional(raw["page"], isPage)) { return undefined; }
-  const page = raw["page"] as number | undefined;
-  return { paperId: raw["paperId"], ...(page === undefined ? {} : { page }), extra: deriveUnknownFields(raw, SOURCE_KEYS) };
-}
-
-function parseTerm(raw: unknown): GlossaryTerm | string {
-  if (!isRecord(raw) || !isNonEmptyString(raw["id"])) { return "missing id"; }
-  const { id, term, symbol, definition } = raw;
-  if (!isString(term) || !isString(definition) || !isOptional(symbol, isString)) { return "term, definition or symbol is not text"; }
-  const source = raw["source"] === undefined ? undefined : parseSource(raw["source"]);
-  if (raw["source"] !== undefined && source === undefined) { return "source needs a paperId and an optional page number"; }
-  return {
-    id, term, ...(symbol === undefined ? {} : { symbol: symbol as string }), definition,
-    ...(source === undefined ? {} : { source }), extra: deriveUnknownFields(raw, TERM_KEYS),
-  };
-}
-
-/** `text` is undefined when the file does not exist, which is an empty glossary. */
-export function parseGlossaryFile(text: string | undefined): GlossaryReadResult {
-  if (text === undefined) { return { glossary: EMPTY, warnings: [] }; }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (error) {
-    return { glossary: EMPTY, warnings: [], readOnlyReason: `glossary.json is not valid JSON (${(error as Error).message}); fix it to edit the glossary.` };
-  }
-  if (!isRecord(raw)) { return { glossary: EMPTY, warnings: [], readOnlyReason: "glossary.json is not a JSON object; fix it to edit the glossary." }; }
-  const warnings: string[] = [];
-  const terms = readEntries(raw["terms"], "terms", parseTerm, warnings);
-  const glossary = { terms: terms.valid, invalidTerms: terms.raw, extra: deriveUnknownFields(raw, GLOSSARY_KEYS) };
-  const readOnlyReason = deriveTopLevelReadOnlyReason(raw, "glossary.json");
-  return { glossary, warnings, ...(readOnlyReason === undefined ? {} : { readOnlyReason }) };
-}
-
-const sourceJson = (source: GlossarySource) => withUnknownFields({ paperId: source.paperId, page: source.page }, source.extra);
-
-const termJson = (term: GlossaryTerm) => withUnknownFields({
-  id: term.id, term: term.term, symbol: term.symbol, definition: term.definition,
-  source: term.source === undefined ? undefined : sourceJson(term.source),
-}, term.extra);
-
-export function serializeGlossaryFile(glossary: Glossary): string {
-  const doc = withUnknownFields({ version: SPACE_FORMAT_VERSION, terms: [...glossary.terms.map(termJson), ...glossary.invalidTerms] }, glossary.extra);
   return `${JSON.stringify(doc, null, 2)}\n`;
 }

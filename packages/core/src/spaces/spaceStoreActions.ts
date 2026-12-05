@@ -3,12 +3,16 @@
 import type { SpaceMutation } from "./spaceMutationParse.js";
 import type { HostToSpaces, SpaceQmdAction } from "./spacesProtocol.js";
 import type { SpaceStore } from "./spaceStore.js";
+import type { GlossaryTerm } from "./space.js";
+
+/** The entry `termId` of the Space's source `sourceId` (a paper or a linked project), or undefined when the Space offers none. */
+export type FindSourceEntry = (spaceId: string, sourceId: string, termId: string) => Promise<GlossaryTerm | undefined>;
 
 type Post = (message: HostToSpaces) => void;
 type NotesAndThreads = Pick<SpaceStore, "notes" | "discussions" | "list">;
 
-/** Resolves to the new id for the mutations that create something; `author` is who saves and records. */
-export function applySpaceMutation(store: SpaceStore, m: SpaceMutation, author: string): Promise<unknown> {
+/** Resolves to the new id for the mutations that create something; `author` is who saves and records; `findSource` looks up what adoptTerm adopts. */
+export function applySpaceMutation(store: SpaceStore, m: SpaceMutation, author: string, findSource: FindSourceEntry): Promise<unknown> {
   switch (m.type) {
     case "createSpace": return store.createSpace(m.name);
     case "renameSpace": return store.renameSpace(m.id, m.name);
@@ -34,12 +38,22 @@ export function applySpaceMutation(store: SpaceStore, m: SpaceMutation, author: 
     case "addTerm": return store.addTerm(m.id, m.term);
     case "updateTerm": return store.updateTerm(m.id, m.termId, m.term);
     case "removeTerm": return store.removeTerm(m.id, m.termId);
+    case "adoptTerm": return adoptSourceTerm(store, m, findSource);
+    case "hideSuggestion": return store.hideSuggestion(m.id, m.key, m.label);
+    case "overrideTerm": return store.overrideTerm(m.id, m.termId, m.patch);
     case "toggleSaved": return store.toggleSaved(m.id, { path: m.path, itemId: m.itemId }, author);
     case "markSeen": return store.markSeen(m.id, m.path, author);
     case "addAgreement": return store.addAgreement(m.id, m.agreement, author);
     case "updateAgreement": return store.updateAgreement(m.id, m.agreementId, m.text);
     case "removeAgreement": return store.removeAgreement(m.id, m.agreementId);
   }
+}
+
+/** Adopts the entry only when a source of the Space offers it. */
+async function adoptSourceTerm(store: SpaceStore, m: Extract<SpaceMutation, { type: "adoptTerm" }>, findSource: FindSourceEntry): Promise<string | undefined> {
+  const entry = await findSource(m.id, m.sourceId, m.termId);
+  if (entry === undefined) { throw new Error(`Term ${m.termId} of ${m.sourceId} is not suggested in this Space.`); }
+  return store.adoptTerm(m.id, m.sourceId, entry);
 }
 
 export const isThreadPath = (path: string): boolean => path.startsWith("discussions/");

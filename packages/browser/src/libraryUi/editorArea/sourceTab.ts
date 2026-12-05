@@ -1,11 +1,11 @@
 // Shows a project source file in the lazily loaded source editor: a local file on disk, a shared file in its share's text.
 import {
   createLoopbackTransport, formatError, isNotedSource,
-  type HostToSearch, type ProjectEntry, type SearchToHost, type SearchTransport, type SelectionPopupPrefs, type TypingHelpers,
+  type HostToSearch, type ProjectEntry, type ProjectGlossaryAction, type SearchToHost, type SearchTransport, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
-import { mountFloatingSearch, renderElement, runShareProjectDialog, showToast, type FloatingSearch } from "@labshelf/core/dom";
+import { createFloatingWindows, mountFloatingSearch, renderElement, runShareProjectDialog, showToast, type FloatingSearch, type FloatingWindow, type FloatingWindows } from "@labshelf/core/dom";
 import type { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
-import { createDeckToolbarGroups, mountSourceNotesPanel, readDeckKindOf, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, type DeckToolHooks, type SourceEditor, type SourceEditorDeps, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
+import { createDeckToolbarGroups, mountGlossaryPanel, mountSourceNotesPanel, readDeckKindOf, renderSourceMoreEntries, renderSourceToolbar, reviewModeDropdown, type DeckToolHooks, type SourceEditor, type SourceEditorDeps, type SourceNotesPanel, type SourceToolbarButton } from "@labshelf/core/sourceEditor";
 import type { Consult } from "@labshelf/core/consult";
 import { createEditorConsultActions } from "@labshelf/core/consult";
 import { createBrowserConsult, deriveConsultCodePath } from "../../consult/consultHost";
@@ -17,6 +17,8 @@ import {
 } from "../../writing";
 import { editorPrefsOf } from "../../writing/editorPrefs";
 import { followProjectFileChanges, warnFileChangeConflict } from "../../writing/fileChanges";
+import { createBrowserProjectGlossary, type BrowserProjectGlossary } from "../../writing/projectGlossary";
+import { listCachedPaperRecords } from "../../storage";
 import { mountWorkspaceInTab } from "./deckWorkspaceTab";
 import { isArticleSource, mountInlinePreview, type InlinePreview } from "./inlinePreview";
 import { createProjectNotesPort, createReviewModeState, editorDeps, fullPathOf, type ReviewModeState } from "./sourceEditorDeps";
@@ -51,7 +53,7 @@ async function openLiveBinding({ logger }: TabContext, live: LiveFiles, entry: P
 /** Mounts the file's editor in `body`; undefined when the tab closed first or the file could not be opened, which the body then says. */
 async function loadEditor(
   body: HTMLElement, context: TabContext, file: { projectId: string; path: string; retried: boolean; inserts: SourceInserts }, review: ReviewModeState, disposed: () => boolean,
-): Promise<{ editor: SourceEditor; entry: ProjectEntry; mode: SourceFileMode; feed: DeckFeed | undefined; stopTyping: () => void; release: () => Promise<void>; consult: Consult | undefined } | undefined> {
+): Promise<{ editor: SourceEditor; entry: ProjectEntry; mode: SourceFileMode; feed: DeckFeed | undefined; stopTyping: () => void; release: () => Promise<void>; consult: Consult | undefined; glossary: BrowserProjectGlossary | undefined } | undefined> {
   const { fs, logger, project } = context;
   const { projectId, path, retried } = file;
   const { session, sharing } = project();
@@ -86,11 +88,13 @@ async function loadEditor(
     const folder = entry.folder;
     consult = pageLive ? createBrowserConsult({ fs, logger, live: pageLive, projectId, actions: () => mounted && createEditorConsultActions(mounted, (ref) => deriveConsultCodePath(folder, ref)) }) : undefined;
     const collab = mode.kind === "shared" ? mode.collab : live?.collab;
-    const editor = await mountSourceEditor(body, { ...editorDeps(context, entry, { projectId, path }, mode, review, feed, async () => (await mounted?.flush()) ?? false, collab, consult), typing, selectionPopup, inserts: file.inserts });
+    // The project glossary lives in the project folder; a broken project has none.
+    const glossary = entry.kind === "ready" ? createBrowserProjectGlossary({ fs, project: entry, papers: listCachedPaperRecords }) : undefined;
+    const editor = await mountSourceEditor(body, { ...editorDeps(context, entry, { projectId, path }, mode, review, feed, async () => (await mounted?.flush()) ?? false, collab, consult, glossary), typing, selectionPopup, inserts: file.inserts });
     mounted = editor;
     loading.remove();
     if (disposed()) { void editor.dispose().then(release); return undefined; }
-    return { editor, entry, mode, feed, stopTyping: stopFollowingPrefs(prefs, editor), release, consult };
+    return { editor, entry, mode, feed, stopTyping: stopFollowingPrefs(prefs, editor), release, consult, glossary };
   } catch (error) {
     void release();
     loading.textContent = `Could not open ${path}.`;
@@ -140,6 +144,14 @@ interface SourceTabState {
   /** An article's PDF beside its code; undefined for a talk, a poster or any other file. */
   inline?: InlinePreview | undefined;
   searchHost?: { dispose(): void };
+  /** The project glossary behind the editor's hover, its symbol table and the Glossary panel; undefined without a ready project folder. */
+  glossary?: BrowserProjectGlossary | undefined;
+  /** Ends the editor's following of the glossary's changes (its symbol-table marks). */
+  stopGlossary?: (() => void) | undefined;
+  /** The open Glossary panel's window; undefined while closed. */
+  glossaryWindow?: FloatingWindow | undefined;
+  /** The tab's own windows for the Glossary panel when it has no consult windows to open it beside. */
+  ownWindows?: FloatingWindows | undefined;
 }
 
 /** The editor follows the typing helpers and the selection popup of editor-prefs.json; returns the stop function. */
@@ -192,15 +204,62 @@ function createToolbarSlot(groups: ReturnType<typeof splitSourceActions>["toolba
   };
 }
 
-function sourceActionDeps({ fs, logger, workspace }: TabContext, { projectId, path }: { projectId: string; path: string }, state: SourceTabState): Parameters<typeof createSourceActions>[0] {
+function sourceActionDeps(context: TabContext, { projectId, path }: { projectId: string; path: string }, state: SourceTabState): Parameters<typeof createSourceActions>[0] {
+  const { fs, logger, workspace } = context;
   return {
     projectId, path, language: deriveSourceLanguage(path), fs, logger,
     target: () => {
-      const { editor, loaded } = state;
-      return editor && loaded ? { edits: editor, entry: loaded, noteLinks: editor.noteLinks, codeLinks: editor.codeLinks, outputLinks: editor.outputLinks, citeFromLibrary: editor.citeFromLibrary, ...(state.consult ? { consult: state.consult.choose } : {}) } : undefined;
+      const { editor, loaded, glossary } = state;
+      return editor && loaded ? {
+        edits: editor, entry: loaded, noteLinks: editor.noteLinks, codeLinks: editor.codeLinks, outputLinks: editor.outputLinks, citeFromLibrary: editor.citeFromLibrary,
+        symbolTable: editor.symbolTable, ...(glossary ? { openGlossary: () => openGlossaryPanel(context, state, glossary) } : {}),
+        ...(state.consult ? { consult: state.consult.choose } : {}),
+      } : undefined;
     },
     openHistory: () => workspace.openTab("history", { projectId }, 1), openSearch: () => { if (state.search) state.search.toggle(); else workspace.openTab("search", { projectId }, 1); },
   };
+}
+
+/**
+ * Opens the project Glossary panel in a window beside the tab's consult windows (the tab's own windows when it has none), or raises the open one.
+ * The panel shows the project's view, runs its actions on the project file and redraws after any change to the project glossary.
+ */
+function openGlossaryPanel({ logger, workspace }: TabContext, state: SourceTabState, glossary: BrowserProjectGlossary): void {
+  const shown = state.glossaryWindow;
+  if (shown && !shown.closed) { shown.bringIntoView(); return; }
+  const windows = state.consult?.windows ?? (state.ownWindows ??= createFloatingWindows());
+  let stop = (): void => undefined;
+  let destroyed = false;
+  const win = windows.open({
+    kind: "glossary", title: "Project glossary", icon: "book-open",
+    onClose: () => { destroyed = true; stop(); panel.destroy(); if (state.glossaryWindow === win) state.glossaryWindow = undefined; },
+  });
+  state.glossaryWindow = win;
+  const run = (action: ProjectGlossaryAction): void => {
+    glossary.act(action).catch((error: unknown) => {
+      void logger.error(MODULE, error, { action: `glossary.${action.kind}` });
+      showToast(`The project glossary could not be changed: ${formatError(error)}`, "error");
+    });
+  };
+  const panel = mountGlossaryPanel(win.body, {
+    adopt: (sourceId, termId) => run({ kind: "adopt", sourceId, termId }),
+    hide: (key, label) => run({ kind: "hide", key, label }),
+    edit: (termId, patch) => run({ kind: "edit", termId, patch }),
+    add: (input) => run({ kind: "add", ...input }),
+    remove: (termId) => run({ kind: "remove", termId }),
+    openPaper: (paperId) => workspace.openTab("paper", { paperId }),
+  });
+  // Reads may overlap after quick changes: only the latest one is shown.
+  let latest = 0;
+  const reload = (): void => {
+    const asked = ++latest;
+    glossary.view().then(({ view, readOnlyReason }) => {
+      if (!destroyed && asked === latest) panel.update(view, readOnlyReason);
+    }).catch((error: unknown) => void logger.error(MODULE, error, { action: "glossary.view" }));
+  };
+  stop = glossary.onChange(reload);
+  // The file may have changed since the tab last read it (a coauthor, a sync): the open reads it again, and the project's marks follow.
+  glossary.refresh();
 }
 
 /** Mounts the talk's or poster's workspace beside the editor; `onMounted` gets the function that unmounts it. */
@@ -222,6 +281,11 @@ function adoptEditor(state: SourceTabState, opened: OpenedEditor): void {
   state.release = opened.release;
   state.consult = opened.consult;
   state.mode = opened.mode;
+  state.glossary = opened.glossary;
+  state.stopGlossary?.();
+  // An adopt, edit or removal in any tab of the project redraws this editor's symbol-table marks.
+  const editor = opened.editor;
+  state.stopGlossary = opened.glossary?.onChange(() => editor.refreshSymbolTable());
   // INVARIANT: a read-only shared file offers the insert actions no target, so none of them edits it outside the share.
   state.loaded = isReadOnly(opened.mode) ? undefined : opened.entry;
 }
@@ -229,6 +293,9 @@ function adoptEditor(state: SourceTabState, opened: OpenedEditor): void {
 function disposeSourceTab(state: SourceTabState, body: HTMLElement, stops: Array<() => void>): void {
   state.disposed = true;
   state.stopTyping?.();
+  state.stopGlossary?.();
+  void state.glossaryWindow?.close();
+  void state.ownWindows?.closeAll();
   state.search?.dispose();
   state.searchHost?.dispose();
   for (const stop of stops) stop();
@@ -282,6 +349,8 @@ export const mountTab: TabModule["mountTab"] = (host, params, context) => {
     const previous = state.editor;
     state.stopTyping?.();
     state.stopTyping = undefined;
+    state.stopGlossary?.();
+    state.stopGlossary = undefined;
     const release = state.release;
     state.editor = state.loaded = state.mode = state.release = state.consult = undefined;
     await previous?.dispose();

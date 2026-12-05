@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 
 import {
   createNonce, createProjectNotesStore, isConsultOutbound, parseSourceEditorOutbound,
-  type Annotation, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type SourceAuthority, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
+  type Annotation, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type SourceAuthority, type SourceEditorCommand, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
 import { sharingWebviews } from "../../share/index.js";
 import type { EditorPrefsHost } from "./editorPrefsHost.js";
@@ -27,6 +27,7 @@ import type { DiskMerge } from "../../localSync/index.js";
 import { createAutosave } from "../../localSync/index.js";
 import { createConsultFiles, createVscodeConsultIo, showConsultWindowsOpen } from "../../consult/index.js";
 import { createSourcePresence, currentSourcePresence, type PeerSelection } from "./presenceBridge.js";
+import { currentProjectGlossaries } from "../../glossary/projectGlossaryHost.js";
 
 export const SOURCE_EDITOR_VIEW_TYPE = "labshelf.sourceEditor";
 
@@ -163,6 +164,26 @@ function createPage(panel: vscode.WebviewPanel) {
 
 type Page = ReturnType<typeof createPage>;
 
+/** The open panels by document, for a command that only the page runs (Insert Symbol Table, Project Glossary). */
+const openPanels = new Map<string, Set<{ panel: vscode.WebviewPanel; page: Page }>>();
+
+/** Posts a command to the LabShelf editor of the file, the active panel first; false when none is open. */
+export function postSourceEditorCommand(uri: vscode.Uri, command: SourceEditorCommand): boolean {
+  const panels = [...(openPanels.get(uri.toString()) ?? [])];
+  const target = panels.find((open) => open.panel.active) ?? panels.at(-1);
+  target?.page.post({ type: "command", command });
+  return target !== undefined;
+}
+
+function trackPanel(document: vscode.TextDocument, panel: vscode.WebviewPanel, page: Page): vscode.Disposable {
+  const key = document.uri.toString();
+  const entry = { panel, page };
+  const set = openPanels.get(key) ?? new Set();
+  set.add(entry);
+  openPanels.set(key, set);
+  return { dispose: () => { set.delete(entry); if (set.size === 0 && openPanels.get(key) === set) { openPanels.delete(key); } } };
+}
+
 /** The editor takes part in activeSource: its cursor line answers Show in Preview, and the editor title actions and the citation insert reach the page as one command each. */
 function createSourceView(document: vscode.TextDocument, page: Page, cursor: { line: number }, consultWindows: { open: boolean }): SourceView {
   return {
@@ -199,6 +220,7 @@ function createPanelBridges(deps: SourceEditorProviderDeps, document: vscode.Tex
     openNotes: deps.openNotes, ...(deps.highlightsOf && { highlightsOf: deps.highlightsOf }), ...(deps.openPaper && { openPaper: deps.openPaper }), dictionaries: deps.dictionaries, editorPrefs: deps.editorPrefs, logger: deps.logger,
     // Share opens the project's dialog over this editor (attached to the sharing webviews below) rather than in the side bar.
     shareProject: project ? () => sharingWebviews.openIn(webview, { kind: "shareProject", projectId: project.folder }) : undefined,
+    glossary: project ? currentProjectGlossaries()?.forProject(project) : undefined,
   });
 }
 
@@ -469,7 +491,10 @@ export function createSourceEditorProvider(deps: SourceEditorProviderDeps): vsco
         const outputs = openProjectOutputs(deps.outputSources, project, deps.projects.fs, deps.projects.paths.join);
         subscriptions.push(outputs.watch(() => page.post({ type: "outputsChanged" })));
       }
-      subscriptions.push({ dispose: () => session.bridges.dispose() });
+      subscriptions.push({ dispose: () => session.bridges.dispose() }, trackPanel(document, panel, page));
+      // The project's glossary.json or a paper's glossary changed: the page reads its panel, hover and symbol table again.
+      const glossary = project ? currentProjectGlossaries()?.forProject(project) : undefined;
+      if (glossary) { subscriptions.push(glossary.watch(() => page.post({ type: "glossaryChanged" }))); }
       const tracked = deps.diskMerge?.track(document);
       if (tracked) { subscriptions.push(tracked); }
       panel.onDidDispose(() => {

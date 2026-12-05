@@ -1,5 +1,5 @@
 // The AI client: model lists per provider, the vision request formats, embeddings and the connection embedding provider, the key kept out of errors.
-import { askAiVision, createConnectionEmbeddingProvider, embedAiTexts, listAiModels, resolveAiUseWithKeys, type AiFetch } from "../../src/ai/aiClient";
+import { askAiText, askAiVision, createConnectionEmbeddingProvider, embedAiTexts, listAiModels, listKeyedConnections, resolveAiUseWithKeys, type AiFetch } from "../../src/ai/aiClient";
 import { DEFAULT_AI_SETTINGS, type AiConnection } from "../../src/ai/aiSettings";
 
 const KEY = "sk-SECRET-0123456789";
@@ -69,6 +69,46 @@ describe("askAiVision", () => {
   });
 });
 
+describe("askAiText", () => {
+  const ask = { prompt: "define it", system: "be brief", maxTokens: 20 };
+
+  it("posts the Anthropic text body with the system field and joins the text blocks", async () => {
+    const fetch = fakeFetch(() => json({ content: [{ type: "text", text: "a " }, { type: "tool_use" }, { type: "text", text: "b" }] }));
+    expect(await askAiText(anthropic, KEY, "claude-z", ask, fetch)).toBe("a b");
+    const call = fetch.calls[0]!;
+    expect(call.url).toBe("https://api.anthropic.com/v1/messages");
+    expect(call.init).toMatchObject({ method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01" } });
+    expect(JSON.parse(call.init.body!)).toEqual({ model: "claude-z", max_tokens: 20, system: "be brief", messages: [{ role: "user", content: "define it" }] });
+  });
+
+  it("omits the Anthropic system field when there is none", async () => {
+    const fetch = fakeFetch(() => json({ content: [] }));
+    expect(await askAiText(anthropic, KEY, "m", { prompt: "p", maxTokens: 5 }, fetch)).toBe("");
+    expect(JSON.parse(fetch.calls[0]!.init.body!)).toEqual({ model: "m", max_tokens: 5, messages: [{ role: "user", content: "p" }] });
+  });
+
+  it("posts Chat Completions with a system and a user message and returns the first choice", async () => {
+    const fetch = fakeFetch(() => json({ choices: [{ message: { content: "hello" } }] }));
+    expect(await askAiText(openai, KEY, "gpt-z", ask, fetch)).toBe("hello");
+    const call = fetch.calls[0]!;
+    expect(call.url).toBe("https://api.openai.com/v1/chat/completions");
+    expect(call.init.headers["authorization"]).toBe(`Bearer ${KEY}`);
+    expect(JSON.parse(call.init.body!)).toEqual({ model: "gpt-z", max_tokens: 20, messages: [{ role: "system", content: "be brief" }, { role: "user", content: "define it" }] });
+    await askAiText(local, undefined, "m", { prompt: "p", maxTokens: 5 }, fetch);
+    expect(fetch.calls[1]!.url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(fetch.calls[1]!.init.headers["authorization"]).toBeUndefined();
+    expect(JSON.parse(fetch.calls[1]!.init.body!).messages).toEqual([{ role: "user", content: "p" }]);
+  });
+
+  it("rejects an HTTP error with the key redacted", async () => {
+    const error = await askAiText(openai, KEY, "m", ask, fakeFetch(() => new Response(`bad key ${KEY}`, { status: 401 }))).catch((e: Error & { status?: number }) => e);
+    expect(error.name).toBe("AiRequestError");
+    expect(error.status).toBe(401);
+    expect(error.message).toContain("HTTP 401");
+    expect(error.message).not.toContain(KEY);
+  });
+});
+
 describe("embeddings", () => {
   const vectors = (texts: string[]) => json({ data: texts.map((_t, index) => ({ index, embedding: [index, 1, 0] })).reverse() });
 
@@ -100,5 +140,20 @@ describe("resolveAiUseWithKeys", () => {
     const credentials = { get: async (id: string) => (id === "openai" ? KEY : undefined), set: async () => {}, delete: async () => {} };
     expect(await resolveAiUseWithKeys(settings, {}, credentials, { openai: "gpt" })).toEqual({ connection: openai, model: "gpt", key: KEY });
     expect(await resolveAiUseWithKeys(settings, { connectionId: "anthropic" }, credentials, {})).toBe("noKey");
+  });
+});
+
+describe("listKeyedConnections", () => {
+  const credentials = { get: async (id: string) => (id === "openai" || id === "anthropic" || id === "ollama" ? KEY : id === "gemini" ? "  " : undefined), set: async () => {}, delete: async () => {} };
+
+  it("lists only the connections with a key, in settings order", async () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, connections: [openai, gemini, anthropic, { ...local, id: "nokey" }] };
+    expect(await listKeyedConnections(settings, credentials)).toEqual([openai, anthropic]);
+  });
+
+  it("keeps only local connections when local only is on", async () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, localOnly: true, connections: [openai, local] };
+    expect(await listKeyedConnections(settings, credentials)).toEqual([local]);
+    expect(await listKeyedConnections({ ...settings, connections: [openai] }, credentials)).toEqual([]);
   });
 });

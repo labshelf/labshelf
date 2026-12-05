@@ -12,6 +12,7 @@ import type { PdfjsAssets } from "./pdfjsAssets.js";
 import { openSourceAt } from "../openSourceAt.js";
 import { createOutputBridge, stringParam, type OutputBridgeDeps } from "./outputBridge.js";
 import { browseCodeFile, listWorkspaceCodeFiles, openCodeFileAt, readCodeFile, resolveCodeFile } from "../codeSource.js";
+import type { ProjectGlossary } from "../../glossary/projectGlossaryHost.js";
 
 const MODULE = "writing/sourceEditor";
 /** vscode.DiagnosticSeverity.Error and .Warning; everything else (information, hint) is shown as info. */
@@ -66,6 +67,8 @@ export interface SourceBridgeDeps {
   outputs?: OutputBridgeDeps | undefined;
   /** Opens the project's share dialog in this editor; without it, Share runs the toolbar command, which opens it in the side bar. */
   shareProject?: (() => Promise<void>) | undefined;
+  /** The owning project's glossary: the panel, the hover's entries and the symbol table; without it (a file in no project) those requests reject. */
+  glossary?: ProjectGlossary | undefined;
   logger: ILogger;
 }
 
@@ -292,6 +295,22 @@ async function answerSourceNotes(notes: SourceBridgeDeps["projectNotes"], method
   }
 }
 
+function glossaryOf({ glossary }: SourceBridgeDeps): ProjectGlossary {
+  if (!glossary) { throw new Error("This file is in no project, so it has no project glossary."); }
+  return glossary;
+}
+
+/** The project glossary's requests; the protocol has rebuilt the action already. */
+async function answerGlossary(deps: SourceBridgeDeps, method: string, params: unknown): Promise<unknown> {
+  const glossary = glossaryOf(deps);
+  switch (method) {
+    case "projectGlossaryView": return await glossary.view();
+    case "projectGlossaryAction": await glossary.act((params as { action: Parameters<ProjectGlossary["act"]>[0] }).action); return undefined;
+    case "glossaryEntries": return await glossary.ownEntries();
+    default: return await glossary.symbolTable();
+  }
+}
+
 /** Answers one request of the page: the library, the notes, the project's files, comments, actions and the dictionaries. */
 async function answer(deps: SourceBridgeDeps, method: string, params: unknown): Promise<unknown> {
   const { projectRoot, library, notes, openNotes, highlightsOf, openPaper } = deps;
@@ -331,6 +350,7 @@ async function answer(deps: SourceBridgeDeps, method: string, params: unknown): 
     case "dictionaryInstall": await dictionariesOf(deps).install(stringParam(params, "tag")); return undefined;
     case "userWords": return await dictionariesOf(deps).userWords();
     case "addUserWord": await dictionariesOf(deps).addUserWord(stringParam(params, "word")); return undefined;
+    case "projectGlossaryView": case "projectGlossaryAction": case "glossaryEntries": case "symbolTableSource": return await answerGlossary(deps, method, params);
     default: throw new Error(`not available: ${method}`);
   }
 }

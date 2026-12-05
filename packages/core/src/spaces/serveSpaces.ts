@@ -12,7 +12,7 @@ import { createSpaceShareRuns, runShareAction, shareFields, type SpacesHostPort 
 import type { SpaceStore } from "./spaceStore.js";
 import { listDeskItems, SPACE_DESK_LIMIT, type Space } from "./space.js";
 import { buildIcs, buildOverview, type DeskSources } from "./spaceOverview.js";
-import { buildPapersTree, deriveCatalogRows, resolvePaper } from "./spaceViews.js";
+import { buildPapersTree, deriveCatalogRows, resolvePaper, type LibraryPapers, type SpaceProjectEntry } from "./spaceViews.js";
 import { formatError } from "../errors/index.js";
 import { homeMessage, isHomeAction, runHomeAction, HOME_ACTION_LABELS, LOAD_HOME, type ServeHomeOptions } from "./homeView.js";
 import { createCellRuns, type CellLanguage, type CellRuns, type RunCellPort } from "../qmd/compute/index.js";
@@ -21,6 +21,7 @@ import { unsupportedNoteFileReply, type NoteFileReply, type NoteFileRequest } fr
 import { answerPaperObjectsRequest, unsupportedPaperObjectsReply, type PaperObjectsReply, type PaperObjectsRequest } from "../paperObjects/protocol.js";
 import type { PaperObjectsPort } from "../paperObjects/types.js";
 import { createSpaceProjectChats } from "./serveSpaceProjectChat.js";
+import { findSpaceSourceEntry, spaceGlossaryView, type SpaceGlossaryReads } from "./spaceGlossaryView.js";
 import { applySpaceMutation, isThreadPath, postListOf, postQmd, postNotes, postThreads, runQmdAction } from "./spaceStoreActions.js";
 
 const LOAD_CATALOG = "Load Spaces";
@@ -35,7 +36,8 @@ const ACTION_LABELS: Record<Exclude<SpacesToHost["type"], "ready" | "openProject
   deleteFolder: "Delete folder", linkProject: "Link project", unlinkProject: "Unlink project",
   addDate: "Add date", updateDate: "Update date", removeDate: "Remove date",
   setDone: "Mark task done", addTerm: "Add term", updateTerm: "Update term",
-  removeTerm: "Remove term", toggleSaved: "Save message", markSeen: "Mark conversation seen", addAgreement: "Record agreement",
+  removeTerm: "Remove term", adoptTerm: "Adopt term", hideSuggestion: "Hide suggestion", overrideTerm: "Override term",
+  toggleSaved: "Save message", markSeen: "Mark conversation seen", addAgreement: "Record agreement",
   updateAgreement: "Edit agreement", removeAgreement: "Remove agreement", searchDiscussions: "Search discussions",
   createSpaceNote: "Create note", createSpaceThread: "Create thread", readSpaceQmd: "Open note or thread",
   addSpaceItem: "Add item", editSpaceItem: "Edit item", removeSpaceItem: "Remove item",
@@ -161,20 +163,38 @@ async function readDeskSources(store: SpaceStore, space: Space): Promise<DeskSou
   return { notes, threads, files: new Map(files) };
 }
 
+/** How the Space glossary reads its papers' and linked projects' glossaries through the port, labelled by the library and the projects. */
+function glossaryReads(port: SpacesHostPort, library: LibraryPapers, projects: readonly SpaceProjectEntry[]): SpaceGlossaryReads {
+  const paperLabel = (paperId: string): string => { const paper = resolvePaper(paperId, library); return paper.missing ? paperId : paper.title; };
+  const projectLabel = (projectId: string): string => projects.find((project) => project.projectId === projectId)?.title ?? projectId;
+  const { paperGlossary, projectGlossary } = port;
+  return {
+    paperLabel, projectLabel,
+    ...(paperGlossary ? { paperGlossary: (paperId: string) => paperGlossary.call(port, paperId) } : {}),
+    ...(projectGlossary ? { projectGlossary: (projectId: string) => projectGlossary.call(port, projectId) } : {}),
+  };
+}
+
+/** Looks the entry up in the sources of the Space as it is on disk now. */
+async function findSourceEntry({ store, port }: ServeSpacesOptions, spaceId: string, sourceId: string, termId: string) {
+  const [{ space }, projects] = await Promise.all([readReadySpace(store, spaceId), port.projects()]);
+  return findSpaceSourceEntry(space, glossaryReads(port, port.library(), projects), sourceId, termId);
+}
+
 async function spaceMessage(options: ServeSpacesOptions, id: string): Promise<HostToSpaces> {
   const { store, port, today } = options;
   const [{ space, readOnlyReason: fileReason }, read, projects] = await Promise.all([readReadySpace(store, id), store.readGlossary(id), port.projects()]);
   const readOnlyReason = options.readOnlyReason ?? fileReason;
   const glossary = options.readOnlyReason === undefined ? read : { ...read, readOnlyReason: options.readOnlyReason };
   const library = port.library();
-  const sources = await readDeskSources(store, space);
+  const [sources, view] = await Promise.all([readDeskSources(store, space), spaceGlossaryView(space, glossary.glossary, glossaryReads(port, library, projects))]);
   return {
     type: "space",
     space,
     ...(readOnlyReason !== undefined ? { readOnlyReason } : {}),
     overview: buildOverview(space, library, projects, today(), sources),
     papers: buildPapersTree(space, library),
-    glossary: { terms: glossary.glossary.terms, ...(glossary.readOnlyReason !== undefined ? { readOnlyReason: glossary.readOnlyReason } : {}) },
+    glossary: { terms: glossary.glossary.terms, view, ...(glossary.readOnlyReason !== undefined ? { readOnlyReason: glossary.readOnlyReason } : {}) },
     projects,
     ...(options.runCell ? { canRunCells: true } : {}),
     ...(options.paperObjects ? { hasPaperObjects: true } : {}),
@@ -235,7 +255,7 @@ async function runAction(options: ServeSpacesOptions, post: Post, message: Actio
     case "removeSpaceItem": case "setThreadStatus": case "searchDiscussions": return runQmdAction(store, authorOf(options), post, message);
     case "space.noteFile": return answerSpaceNoteFile(options, message, post);
     case "space.paperObjects": return answerSpacePaperObjects(options, message.request, post);
-    default: await applySpaceMutation(store, message, authorOf(options));
+    default: await applySpaceMutation(store, message, authorOf(options), (spaceId, sourceId, termId) => findSourceEntry(options, spaceId, sourceId, termId));
   }
 }
 

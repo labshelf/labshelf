@@ -7,6 +7,7 @@ import { readRequestParams } from "../qmd/item/index.js";
 import { isNoteFileRequest, type NoteFileReply, type NoteFileRequest } from "../qmd/index.js";
 import { isPaperObjectsRequest, type PaperObjectsReply, type PaperObjectsRequest } from "../paperObjects/protocol.js";
 import { type GlossaryTerm, type Space } from "./space.js";
+import type { GlossaryView } from "../glossary/inherit/compose.js";
 import type { DiscussionSearchHit, SpaceThreadEntry, ThreadStatus } from "./spaceDiscussionsStore.js";
 import { isQmdFilePath, type SpaceNoteEntry, type SpaceQmdItem } from "./spaceNotesStore.js";
 import { parseHomeNote, parseHomePin, parseHomeTaskInput, type HomePin, type HomeTaskInput } from "./homeFile.js";
@@ -115,7 +116,8 @@ export type HostToSpaces =
     readOnlyReason?: string;
     overview: SpaceOverview;
     papers: PapersTree;
-    glossary: { terms: readonly GlossaryTerm[]; readOnlyReason?: string };
+    /** `terms` is the stored glossary (older pages read it); `view` composes it with the suggestions of the Space's papers and linked projects. */
+    glossary: { terms: readonly GlossaryTerm[]; view?: GlossaryView; readOnlyReason?: string };
     /** Every project the host reports, linked or not. */
     projects: SpaceProjectEntry[];
     /** True only where the host has a cell runner; absent means false. */

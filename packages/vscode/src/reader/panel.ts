@@ -122,6 +122,8 @@ export interface ReaderPanelDeps {
   paperObjects?: NonNullable<ReaderHostPorts["paperObjects"]>;
   /** Reads the paper's arXiv source facts for the reader; absent where arXiv cannot be fetched (the web). */
   sourceFacts?: NonNullable<ReaderHostPorts["sourceFacts"]>;
+  /** Reads, writes and builds the paper's glossary.json; absent where the host has no glossary, and the reader hides its tab's data. */
+  glossary?: NonNullable<ReaderHostPorts["glossary"]>;
   /** Builds the panel's consult port over the panel's own post; absent where the reader offers no Consult (previews, version compare, the web). The panel disposes it when it closes. */
   consult?: (post: (message: ConsultInbound) => void) => { handle(message: ConsultOutbound): Promise<void>; dispose(): void };
 }
