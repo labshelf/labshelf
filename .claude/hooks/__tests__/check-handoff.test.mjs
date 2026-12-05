@@ -1,4 +1,4 @@
-// Pins the check-handoff hook (PostToolUse on Agent): valid blocks pass silently, bad ones return a notice, the cap and the red-run check hold.
+// Pins the check-handoff hook (PostToolUse on Agent and SubagentStop): valid blocks pass silently and are acted on once, bad ones return a notice or a block, the cap and the red-run check hold.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -202,4 +202,62 @@ test('a synchronous result without a block still returns a notice next to a laun
   const { env } = setup();
   const result = run(env, { prompt: 'Async agent launched successfully', response: reply('no block') });
   assert.match(notice(result).additionalContext, /report\/v1/);
+});
+
+// SubagentStop: the only event that sees the report of a background agent.
+function stop(env, dir, { type = 'implementer', prompt = 'do it', last, message, agentId = 'bg1' }) {
+  const transcript = join(dir, `agent-${agentId}.jsonl`);
+  const lines = [{ type: 'user', message: { role: 'user', content: prompt } }];
+  if (last !== undefined) lines.push({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: { message: last } }] } });
+  writeFileSync(transcript, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
+  const input = { session_id: 's1', cwd: process.cwd(), hook_event_name: 'SubagentStop', stop_hook_active: false, agent_id: agentId, agent_type: type, agent_transcript_path: transcript, ...(message === undefined ? {} : { last_assistant_message: message }) };
+  const result = spawnSync('node', [hook], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, ...env } });
+  assert.equal(result.status, 0);
+  return result;
+}
+
+const FAILED = REPORT.replace('status: done', 'status: failed');
+
+test('SubagentStop saves a valid report under the plan and spec named by a plan.mjs prompt command', () => {
+  const { dir, env } = setup();
+  const prompt = 'Run `node scripts/plans/plan.mjs prompt 1 1.2 --plan glossary` and implement it.';
+  assert.equal(stop(env, dir, { prompt, last: `done\n${fence('report', FAILED)}` }).stdout, '');
+  assert.match(readFileSync(join(dir, 'runs', 'glossary', '1.2.report.yaml'), 'utf8'), /status: failed/);
+  assert.equal(events(dir).filter((event) => event.kind === 'package_report').length, 1);
+});
+
+test('SubagentStop reads last_assistant_message first and the spec block or the plan wording of the prompt', () => {
+  const { dir, env } = setup();
+  writeRuns(dir, 'demo', '3.3', [{ failing: [], exit: 0 }]);
+  assert.equal(stop(env, dir, { prompt: fence('spec', SPEC('node x')), message: fence('report', REPORT) }).stdout, '');
+  assert.match(readFileSync(join(dir, 'runs', 'demo', '3.3.report.yaml'), 'utf8'), /status: done/);
+  assert.equal(stop(env, dir, { agentId: 'bg2', prompt: 'You implement plan glossary, session 2, spec 2.1.', last: fence('report', FAILED) }).stdout, '');
+  assert.equal(existsSync(join(dir, 'runs', 'glossary', '2.1.report.yaml')), true);
+});
+
+test('SubagentStop blocks an invalid report with its errors, twice at most, then emits handoff_invalid once', () => {
+  const { dir, env } = setup();
+  const bad = fence('report', REPORT.replace('status: done', 'status: nope'));
+  const first = JSON.parse(stop(env, dir, { last: bad }).stdout);
+  assert.equal(first.decision, 'block');
+  assert.match(first.reason, /status: expected one of/);
+  assert.equal(JSON.parse(stop(env, dir, { last: bad }).stdout).decision, 'block');
+  assert.equal(stop(env, dir, { last: bad }).stdout, '');
+  assert.equal(stop(env, dir, { last: bad }).stdout, '');
+  assert.equal(events(dir).filter((event) => event.kind === 'handoff_invalid').length, 1);
+  assert.equal(existsSync(join(dir, 'runs')), false);
+});
+
+test('SubagentStop ignores agents without a handoff kind', () => {
+  const { dir, env } = setup();
+  assert.equal(stop(env, dir, { type: 'general-purpose' }).stdout, '');
+});
+
+test('a synchronous agent seen by SubagentStop and then PostToolUse is saved and reported once', () => {
+  const { dir, env } = setup();
+  const block = fence('report', FAILED);
+  assert.equal(stop(env, dir, { agentId: 'agent1', prompt: 'plan glossary, session 1, spec 1.1', last: block }).stdout, '');
+  assert.equal(run(env, { prompt: 'plan glossary, session 1, spec 1.1', response: reply(block) }).stdout, '');
+  assert.equal(events(dir).filter((event) => event.kind === 'package_report').length, 1);
+  assert.equal(existsSync(join(dir, 'runs', 'glossary', '1.1.report.yaml')), true);
 });
