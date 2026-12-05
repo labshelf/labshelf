@@ -52,12 +52,22 @@ export interface SimilarSettings {
   count: number;
 }
 
+export type GlossaryMode = "off" | "demand" | "auto";
+
+/** AI help for the glossary: never, when the user asks, or on its own; an absent connection or model takes the defaults. */
+export interface GlossarySettings {
+  mode: GlossaryMode;
+  connectionId?: string;
+  model?: string;
+}
+
 export interface AiSettings {
   connections: AiConnection[];
   /** When on, no AI request leaves the machine: only connections to local servers stay usable. */
   localOnly: boolean;
   readImages: ReadImagesSettings;
   similar: SimilarSettings;
+  glossary: GlossarySettings;
 }
 
 export const SIMILAR_COUNT_MIN = 1;
@@ -69,6 +79,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = Object.freeze({
   localOnly: false,
   readImages: { arxiv: true, pix2tex: true, ai: true },
   similar: { method: "words", count: SIMILAR_COUNT_DEFAULT },
+  glossary: { mode: "demand" },
 }) as AiSettings;
 
 /** The vision model each preset uses when the user picks none, checked against the providers' model docs on 2026-11-09. */
@@ -105,6 +116,9 @@ export function normalizeAiSettings(raw: unknown): AiSettings {
     .filter((connection): connection is AiConnection => connection !== undefined && !seen.has(connection.id) && Boolean(seen.add(connection.id)));
   const images = isRecord(source["readImages"]) ? source["readImages"] : {};
   const similar = isRecord(source["similar"]) ? source["similar"] : {};
+  const glossary = isRecord(source["glossary"]) ? source["glossary"] : {};
+  const glossaryConnection = text(glossary["connectionId"]);
+  const glossaryModel = text(glossary["model"]);
   const imagesConnection = text(images["connectionId"]);
   const imagesModel = text(images["model"]);
   const similarConnection = text(similar["connectionId"]);
@@ -127,6 +141,11 @@ export function normalizeAiSettings(raw: unknown): AiSettings {
       ...(similarConnection ? { connectionId: similarConnection } : {}),
       ...(similarModel ? { model: similarModel } : {}),
       count,
+    },
+    glossary: {
+      mode: glossary["mode"] === "off" || glossary["mode"] === "auto" ? glossary["mode"] : "demand",
+      ...(glossaryConnection && seen.has(glossaryConnection) ? { connectionId: glossaryConnection } : {}),
+      ...(glossaryModel ? { model: glossaryModel } : {}),
     },
   };
 }

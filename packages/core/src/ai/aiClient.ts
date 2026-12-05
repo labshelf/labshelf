@@ -1,9 +1,9 @@
-// Calls an AI connection: lists its models, asks a vision model about a PNG and embeds texts, in the Anthropic or the OpenAI format; one request, no retry, key redacted.
+// Calls an AI connection: lists its models, asks a text or a vision model (a PNG) and embeds texts, in the Anthropic or the OpenAI format; one request, no retry, key redacted.
 // INVARIANT: the key never reaches a URL, an error message or a log; every error text passes through `redactAiKey`.
 import { bytesToBase64 } from "../encoding/base64.js";
 import type { AiCredentialStore } from "./credentials.js";
 import type { IEmbeddingProvider } from "./embedding.js";
-import { connectionBaseUrl, resolveAiUse, type AiConnection, type AiProviderKind, type AiSettings, type AiUnusableReason, type ResolvedAiUse } from "./aiSettings.js";
+import { connectionBaseUrl, isConnectionAllowed, resolveAiUse, type AiConnection, type AiProviderKind, type AiSettings, type AiUnusableReason, type ResolvedAiUse } from "./aiSettings.js";
 
 /** The fetch an AI call goes through; hosts pass `globalThis.fetch` or a relay that keeps the request out of a page. */
 export type AiFetch = (
@@ -147,6 +147,26 @@ function openaiVision(model: string, data: string, ask: AiAsk): { path: string; 
   };
 }
 
+/** One chat call (a body builder's path, body and reply reader) sent with the connection's auth; the vision and text requests share it. */
+async function sendChatCall(
+  connection: AiConnection,
+  key: string | undefined,
+  what: string,
+  call: { path: string; body: unknown; reply(json: unknown): string },
+  fetch: AiFetch,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<string> {
+  const json = await send(connection, key, {
+    what,
+    url: `${connectionBaseUrl(connection)}${call.path}`,
+    method: "POST",
+    headers: authHeaders(connection, key),
+    body: call.body,
+  }, fetch, signal, timeoutMs);
+  return call.reply(json);
+}
+
 /**
  * Asks a vision model about one PNG: the Anthropic Messages API, or Chat Completions at {base}/chat/completions for every other provider.
  * @returns the reply's text as the model wrote it ("" when it holds none)
@@ -164,14 +184,57 @@ export async function askAiVision(
 ): Promise<string> {
   const data = bytesToBase64(png);
   const call = connection.provider === "anthropic" ? anthropicVision(model, data, ask) : openaiVision(model, data, ask);
-  const json = await send(connection, key, {
-    what: "AI vision request",
-    url: `${connectionBaseUrl(connection)}${call.path}`,
-    method: "POST",
-    headers: authHeaders(connection, key),
-    body: call.body,
-  }, fetch, signal, timeoutMs);
-  return call.reply(json);
+  return sendChatCall(connection, key, "AI vision request", call, fetch, signal, timeoutMs);
+}
+
+// ---- text
+
+/** What a text request asks: the prompt, an optional system instruction and the reply's token budget. */
+export interface AiTextAsk { readonly prompt: string; readonly system?: string; readonly maxTokens: number }
+
+function anthropicText(model: string, ask: AiTextAsk): { path: string; body: unknown; reply(json: unknown): string } {
+  const vision = anthropicVision(model, "", { prompt: ask.prompt, maxTokens: ask.maxTokens });
+  return {
+    path: vision.path,
+    body: {
+      model,
+      max_tokens: ask.maxTokens,
+      ...(ask.system ? { system: ask.system } : {}),
+      messages: [{ role: "user", content: ask.prompt }],
+    },
+    reply: vision.reply,
+  };
+}
+
+function openaiText(model: string, ask: AiTextAsk): { path: string; body: unknown; reply(json: unknown): string } {
+  const vision = openaiVision(model, "", { prompt: ask.prompt, maxTokens: ask.maxTokens });
+  return {
+    path: vision.path,
+    body: {
+      model,
+      max_tokens: ask.maxTokens,
+      messages: [...(ask.system ? [{ role: "system", content: ask.system }] : []), { role: "user", content: ask.prompt }],
+    },
+    reply: vision.reply,
+  };
+}
+
+/**
+ * Asks a model a text question: the Anthropic Messages API, or Chat Completions at {base}/chat/completions for every other provider.
+ * @returns the reply's text as the model wrote it ("" when it holds none)
+ * @throws AiRequestError on a timeout (30 s by default), a network failure or a non-2xx reply; never retries
+ */
+export async function askAiText(
+  connection: AiConnection,
+  key: string | undefined,
+  model: string,
+  ask: AiTextAsk,
+  fetch: AiFetch,
+  signal?: AbortSignal,
+  timeoutMs: number = AI_REQUEST_TIMEOUT_MS,
+): Promise<string> {
+  const call = connection.provider === "anthropic" ? anthropicText(model, ask) : openaiText(model, ask);
+  return sendChatCall(connection, key, "AI text request", call, fetch, signal, timeoutMs);
 }
 
 // ---- embeddings
@@ -282,3 +345,13 @@ export const AI_UNUSABLE_TEXT: Readonly<Record<AiUnusableReason, string>> = {
   localOnly: "Local only is on and this connection is not on this machine",
   noModel: "Pick a model",
 };
+
+/** The connections that have a saved key and may be used under `localOnly`, in settings order; one credential read per connection. */
+export async function listKeyedConnections(settings: AiSettings, credentials: AiCredentialStore): Promise<readonly AiConnection[]> {
+  const keyed: AiConnection[] = [];
+  for (const connection of settings.connections) {
+    if (!isConnectionAllowed(settings, connection)) continue;
+    if ((await credentials.get(connection.id))?.trim()) keyed.push(connection);
+  }
+  return keyed;
+}
