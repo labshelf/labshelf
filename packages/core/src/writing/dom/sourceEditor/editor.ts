@@ -25,13 +25,15 @@ import { createEditorOutputLinks, type OutputLinkActions, type OutputLinkSupport
 import { createEditorLibraryCitation, createEditorScopedCiting, type LibraryCitationDeps } from "./libraryCitation.js";
 import type { CitationScope } from "../../citations/citationScopes.js";
 import type { CodeExcerpt } from "../../codeLinks/index.js";
+import type { GlossaryTerm } from "../../../glossary/entry.js";
+import { createSymbolTableLinks, type SymbolTableActions, type SymbolTableSource } from "./symbolTableLinks.js";
 import { documentSync, type SourceDocument } from "./documentMode.js";
 import { createFolding } from "./folding.js";
 import { createReviewSupport, type EditorReview, type ReviewMode } from "./review.js";
 import type { SourceToolbarDropdown } from "./toolbar.js";
 import { deckFocus } from "./deckFocus.js";
 import { createDeckEditing, type SourceDeckEditing } from "./deckTools.js";
-import { changeListener, closeEditor, createSaver, createSpellingSwitch, documentExtensions, createPopupSetup, hostExtensions, registerEditor, sourceLanguage, startProjectLabels } from "./editorParts.js";
+import { changeListener, closeEditor, createSaver, createSpellingSwitch, documentExtensions, createPopupSetup, glossaryExtensions, hostExtensions, registerEditor, sourceLanguage, startProjectLabels } from "./editorParts.js";
 import { type EditorHelper, type ProblemSource, applyProblems, createHelperUpdates } from "./editorSupport.js";
 
 export interface SourceFileAccess {
@@ -72,6 +74,10 @@ export interface SourceEditorDeps {
   outputLinks?: OutputLinkSupport;
   /** Where Cite from Library saves a citation's scope and refreshes the bibliography; the popup reads `papers`, `pdfOf`, `highlightsOf` and `notes`. Without it the editor offers no Cite from Library. */
   libraryCitation?: Pick<LibraryCitationDeps, "saveScope" | "refreshBibliography">;
+  /** The project's own glossary entries that are not hidden, for the hover over a term or a symbol macro; without it the editor mounts no glossary hover. */
+  glossary?: { entries(): Promise<readonly GlossaryTerm[]> };
+  /** Builds the project's symbol table now, for "Insert symbol table" and the state marks on an inserted table of a LaTeX file; without it the editor offers neither. */
+  symbolTable?: SymbolTableSource;
   /** The file's comment threads; without it the editor shows and adds no comments. */
   comments?: EditorComments;
   /** Builds the comment marks and Add comment panel, so the host can give them its footer and body editor; core's plain ones when absent. */
@@ -111,6 +117,10 @@ export interface SourceEditor extends SourceUpdates {
   noteLinks: NoteLinkActions | undefined;
   /** The code-link commands of this editor; undefined when it was given no code files to read. */
   codeLinks: CodeLinkActions | undefined;
+  /** Insert symbol table, and Update and Show differences on the table under the cursor; undefined without deps.symbolTable or in a Typst file. */
+  symbolTable: SymbolTableActions | undefined;
+  /** Builds the symbol table again and redraws the table's marks, after the host saw the glossary change. */
+  refreshSymbolTable(): void;
   /** Link output…; undefined without deps.outputLinks. */
   outputLinks: OutputLinkActions | undefined;
   /** Cite from Library: the popup, then the citation at the cursor and its scope saved; undefined without deps.libraryCitation. */
@@ -166,6 +176,7 @@ interface MountedEditor {
   noteLinks: ReturnType<typeof createNoteLinks> | undefined;
   codeLinks: ReturnType<typeof createCodeLinks> | undefined;
   outputLinks: ReturnType<typeof createEditorOutputLinks> | undefined;
+  symbolTable: ReturnType<typeof createSymbolTableLinks> | undefined;
   citeFromLibrary: ReturnType<typeof createEditorLibraryCitation>;
   scopedCiting: ReturnType<typeof createEditorScopedCiting>;
   review: ReturnType<typeof createReviewSupport> | undefined;
@@ -178,8 +189,8 @@ interface MountedEditor {
 }
 
 function createEditorHandle(m: MountedEditor): SourceEditor {
-  const { view, kind, deps, save, noteLinks, codeLinks, outputLinks, citeFromLibrary, scopedCiting, review } = m;
-  const closers = [() => m.noteRefresh.close(), () => noteLinks?.close(), () => codeLinks?.close(), () => outputLinks?.close(), m.unregister, ...m.stops, () => m.labels.dispose()];
+  const { view, kind, deps, save, noteLinks, codeLinks, outputLinks, symbolTable, citeFromLibrary, scopedCiting, review } = m;
+  const closers = [() => m.noteRefresh.close(), () => noteLinks?.close(), () => codeLinks?.close(), () => outputLinks?.close(), () => symbolTable?.close(), m.unregister, ...m.stops, () => m.labels.dispose()];
   return {
     ...createSourceUpdates(view, kind),
     noteLinks: noteLinks && noteLinks.actionsFor(view),
@@ -187,6 +198,8 @@ function createEditorHandle(m: MountedEditor): SourceEditor {
     refreshCodeLinks: () => { if (codeLinks) void codeLinks.refresh(view); },
     outputLinks: outputLinks && outputLinks.actionsFor(view),
     refreshOutputLinks: () => { if (outputLinks) void outputLinks.refresh(view); },
+    symbolTable: symbolTable && symbolTable.actionsFor(view),
+    refreshSymbolTable: () => { if (symbolTable) void symbolTable.refresh(view); },
     refreshNoteLinks: () => { if (noteLinks) void noteLinks.refresh(view); },
     citeFromLibrary: citeFromLibrary && (() => citeFromLibrary(view)),
     scopedCiting: scopedCiting && { text: (paperId, scope, quoted) => scopedCiting.text(view, paperId, scope, quoted), cite: (paperId, scope, quoted) => scopedCiting.cite(view, paperId, scope, quoted) },
@@ -244,9 +257,10 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   const scopedCiting = createEditorScopedCiting(deps);
   const codeLinks = deps.codeLinks ? createCodeLinks({ language: kind, source: deps.codeLinks, files: deps.files, logger }) : undefined;
   const outputLinks = deps.outputLinks ? createEditorOutputLinks(deps.outputLinks, { language: kind, path, logger }) : undefined;
+  const symbolTable = deps.symbolTable && kind === "latex" ? createSymbolTableLinks({ language: kind, source: deps.symbolTable, logger }) : undefined;
   const noteGutter = createNoteGutter(deps.openNotes ? { openNotes: deps.openNotes } : {});
   const noteRefresh = createNoteRefresh(noteGutter, { language: kind, path, projectId: deps.projectId, papers: deps.papers, notes: deps.notes, logger, view: () => view, text: currentText });
-  const refreshAll = (): void => { noteRefresh.refresh(); if (noteLinks && view) void noteLinks.refresh(view); if (codeLinks && view) void codeLinks.refresh(view); if (outputLinks && view) void outputLinks.refresh(view); };
+  const refreshAll = (): void => { noteRefresh.refresh(); if (noteLinks && view) void noteLinks.refresh(view); if (codeLinks && view) void codeLinks.refresh(view); if (outputLinks && view) void outputLinks.refresh(view); if (symbolTable && view) void symbolTable.refresh(view); };
   const commentsSupport = deps.comments && (deps.commentSupport ?? createCommentSupport)({ comments: deps.comments, lineBreak, savedText, flush: save.flush, logger });
   const { popup, showPopupSettings } = createPopupSetup(deps, kind, { view: () => view, labels, comment: commentsSupport?.add, citeFromLibrary });
   // Mod-s on a host document asks the host to save; the host reports when it is clean.
@@ -254,7 +268,7 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   const onDocumentDirty = (dirty: boolean): void => { deps.onDirty(dirty); if (!dirty) { refreshAll(); review?.saved(); } };
   const extensions = [
     typing.extension, popup.extension, createShortcuts(kind, review ? { toggleReview: () => review.toggle() } : {}), createFolding(kind), ...(kind === "latex" ? [tableCharts, figureEditButton] : []), ...documentExtensions(deps, language, lineBreak, onSave, noteGutter.extension, onDocumentDirty),
-    ...(noteLinks ? [noteLinks.extension] : []), ...(codeLinks ? [codeLinks.extension] : []), ...(outputLinks ? [outputLinks.extension] : []), ...(deps.codeLinks ? [codeSourceButton(kind, deps.codeLinks, logger)] : []), ...(commentsSupport?.extensions ?? []), ...(review?.extensions ?? []), changeListener({ path, save, helperEdits, labels }), deckFocus, ...hostExtensions(deps),
+    ...(noteLinks ? [noteLinks.extension] : []), ...(codeLinks ? [codeLinks.extension] : []), ...(outputLinks ? [outputLinks.extension] : []), ...(symbolTable ? [symbolTable.extension] : []), ...glossaryExtensions(deps), ...(deps.codeLinks ? [codeSourceButton(kind, deps.codeLinks, logger)] : []), ...(commentsSupport?.extensions ?? []), ...(review?.extensions ?? []), changeListener({ path, save, helperEdits, labels }), deckFocus, ...hostExtensions(deps),
   ];
   view = new EditorView({ parent: host, state: EditorState.create({ doc: text, extensions }) });
   helperEdits.changed(view.state.changes(), view.state.doc);
@@ -266,7 +280,7 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   // A text changed while the page was hidden (an insert from another editor) is measured again, so the line numbers line up with their lines.
   const stopReturn = refreshOnReturn(() => { view?.requestMeasure(); refreshAll(); });
   const stops = [stopProblems, stopComments, stopReview, stopReturn];
-  return createEditorHandle({ deps, view, kind, labels, save, noteRefresh, noteLinks, codeLinks, outputLinks, citeFromLibrary, scopedCiting, review, spelling, typing, popup, showPopupSettings, unregister, stops });
+  return createEditorHandle({ deps, view, kind, labels, save, noteRefresh, noteLinks, codeLinks, outputLinks, symbolTable, citeFromLibrary, scopedCiting, review, spelling, typing, popup, showPopupSettings, unregister, stops });
 }
 
 // ---------- the Customize Shortcuts dialog ----------

@@ -17,6 +17,7 @@ import { openSelectionPopupDialog, type PopupButtonGroup } from "./selectionPopu
 import { fromDisk, loadFromDisk, markOpenEditorFocused, registerOpenEditor, type HelperUpdates, type WriteScheduler } from "./openEditors.js";
 import { createDocumentExtensions, documentDirty, documentSync } from "./documentMode.js";
 import { createSelectionListener } from "./selectionListener.js";
+import { createGlossaryHover } from "./glossaryHover.js";
 import { createEditorExtensions, createWriteScheduler, MODULE, showLine } from "./editorSupport.js";
 import type { SourceEditor, SourceEditorDeps } from "./editor.js";
 
@@ -86,6 +87,11 @@ export function sourceLanguage(deps: SourceEditorDeps, labels: ProjectLabels, pr
   if (!deps.openTab) return [typstLanguage, createWordGhost("typst"), autocompletion({ override: [createWordCompletion("typst")] }), proofing];
   const { projectId, path, files, logger, papers, openTab } = deps;
   return [createTypstSupport({ projectId, path, files, openTab, logger, papers, ...citationSupport(deps) }), proofing];
+}
+
+/** The glossary hover over the project's own terms and symbol macros; none without deps.glossary. */
+export function glossaryExtensions({ glossary, path }: SourceEditorDeps): Extension[] {
+  return glossary ? [createGlossaryHover({ language: path.endsWith(".typ") ? "typst" : "latex", entries: () => glossary.entries() })] : [];
 }
 
 /** Proofing in a compartment, so it can be turned on and off without remounting; undefined control without a setting to proof with. */
