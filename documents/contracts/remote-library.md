@@ -18,6 +18,7 @@ The remote library is a copy of the owner's library that the owner opens, and ed
 - A compiled output is a `.pdf` under `projects/` beside a `.tex` or `.typ` of the same basename.
 - A file is at most 64 MiB, whatever its kind (decks, outputs, assets, paper PDFs too). A larger file, a deck that fails validation, or an unreadable file is skipped and reported to the owner.
 - Skipped: trashed papers, `.labshelf-conflict-*` copies, hidden folders and build output (`build`, `_output`).
+- Not mirrored: the paper glossary (`glossary.json` in a paper's folder) and the project glossary (`.labshelf/glossary.json`, inside a hidden folder); a Space's `glossary.json` is mirrored as listed above.
 - Text kinds (`papers`, `notes`, `source`, `deck`, `space`, `home`) are strings; `output`, `asset` and `pdf` are bytes.
 
 ## Row paths

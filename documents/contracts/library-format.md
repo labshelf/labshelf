@@ -11,6 +11,7 @@ A library is a folder the user owns, moved between devices by their sync tool. E
   papers/<folder>/…/<paper id>/    the user's folders, any depth; a folder holding metadata.yaml is a paper
     metadata.yaml  paper.pdf  bib.bib (generated)  and the user's attachments, kept and moved with the paper
     notes.qmd                      the paper's notes, see qmd-items.md; created empty with the paper
+    glossary.json                  the paper glossary, see Paper glossary below; absent until a term is saved
   projects/<project id>/           a folder holding labshelf.yaml is a project
   templates/<template id>/         My templates, see templates.md
   spaces/<space id>/               see spaces.md
@@ -25,6 +26,8 @@ A library is a folder the user owns, moved between devices by their sync tool. E
 ```
 
 The browser without a folder keeps the same tree in IndexedDB under the same relative paths.
+
+Paper glossary: `glossary.json` in the paper's folder (`PAPER_GLOSSARY_FILE`, the same name as a Space's glossary in another place) holds the paper's terms in the Space glossary format, `{version: 1, terms, generated?}` ([spaces.md](spaces.md)), and moves with the paper. A missing file is an empty glossary that can be written. A file that is not valid JSON, not an object or of a newer version reads as an empty glossary that is read-only, with the reason shown, and is never written. Writes to one file run one at a time, each on the latest file, and a write that would leave the bytes unchanged is skipped. A paper without a folder has an empty glossary that cannot be written.
 
 An empty `notes.qmd` is a paper without notes. Older versions kept the notes at `.research/papers/<paper id>/notes.qmd`; each app, after its first index on library open, moves such a file into the folder of the paper the index holds: as is when the paper folder has no `notes.qmd` or an empty one, deleted when both hold the same text, and otherwise beside the paper folder's file as a `.labshelf-conflict-<UUID>` copy, which the item-file merge folds in ([Conflict copies](#conflict-copies)). A file whose paper the index does not hold is left in place. The same pass gives every indexed paper an empty `notes.qmd` it lacks.
 
@@ -94,6 +97,7 @@ Files that travel with a project.
 - `versions/<slug>/`: a named snapshot (`version.json`, the built `paper.pdf`, `sources/`). The same slug replaces the version. A snapshot is built in a hidden `.<slug>.tmp-*` folder and renamed, so a sync tool never uploads a half snapshot; hidden folders are ignored. `version.json` comes from other machines, so an invalid one skips the folder.
 - `writes/<device id>.json`: each device's record of the versions it wrote, read by every device to find divergent versions. A device writes only its own file, so devices never conflict on it. Timestamps in it are not an order across devices.
 - `outputs.json`: the sources and links of the outputs of code repositories linked into the manuscripts, `{version: 1, sources, links}` ([linked outputs](#linked-outputs)). Their copies are ordinary files under `outputs/<source>/` in the project folder.
+- `glossary.json`: the project glossary, in the same format and with the same reading rules as the paper glossary ([Layout](#layout)). It is shared with coauthors ([collaboration.md](collaboration.md#glossary)).
 - `mirror-lease.json`: see [collaboration.md](collaboration.md#mirror-ownership).
 - `state.json` is per device and is not read.
 
@@ -199,7 +203,7 @@ Resolution by file:
 | `editor-prefs.json` | the newer file is kept without asking |
 | any `.qmd` item file | merged without asking, item by item ([qmd-items.md](qmd-items.md#merge)) |
 | project text file with a base | merged three-way, line by line; overlaps kept between conflict markers |
-| `space.json`, `glossary.json`, `metadata.yaml` | the user keeps mine or keeps the other |
+| `space.json`, a Space's or a paper folder's `glossary.json`, `metadata.yaml` | the user keeps mine or keeps the other |
 | anything else, or a merge that fails | the user keeps mine, keeps the other or keeps both |
 
 - A `.labshelf-conflict-<UUID>` copy is a divergent version another device already failed to merge cleanly: every device leaves it out of automatic merges and asks the user.

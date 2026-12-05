@@ -1,5 +1,5 @@
 // Describes sync-tool conflict copies of library files: their names, the ways to resolve them, the wording to ask about them and device-local dismissals.
-import { METADATA_FILE, PAPER_NOTES_FILE } from "../layout.js";
+import { METADATA_FILE, PAPER_GLOSSARY_FILE, PAPER_NOTES_FILE } from "../layout.js";
 import type { LibraryFileSystem } from "../../ports/index.js";
 
 export type SyncTool = "syncthing" | "nextcloud" | "dropbox" | "rclone" | "app" | "unknown";
@@ -26,11 +26,14 @@ export function formatConflictOwnerLabel(owner: ConflictOwner, paperTitle?: stri
   return (owner.kind === "paper" && paperTitle) || owner.id;
 }
 
-/** The resolutions a copy allows: keepBoth is left out for a paper's metadata.yaml and notes.qmd and for Space files, because a renamed copy of them is read by nothing. */
+/** The ways to resolve a paper folder's copy of these files: keep mine or keep the other, as a Space file; a renamed copy of them is read by nothing. */
+const PAPER_SINGLE_FILES: ReadonlySet<string | undefined> = new Set([PAPER_NOTES_FILE, PAPER_GLOSSARY_FILE]);
+
+/** The resolutions a copy allows: keepBoth is left out for a paper's metadata.yaml, notes.qmd and glossary.json and for Space files, because a renamed copy of them is read by nothing. */
 export function deriveConflictResolutions(conflict: ConflictCopy): ConflictResolution[] {
   if (conflict.match === "record" || conflict.match === "similar") return ["mergeAutomatically", "notAVersion"];
   const fileName = conflict.original.split(/[\\/]/).pop();
-  const single = fileName === METADATA_FILE || (conflict.owner.kind === "paper" && fileName === PAPER_NOTES_FILE) || conflict.owner.kind === "space";
+  const single = fileName === METADATA_FILE || (conflict.owner.kind === "paper" && PAPER_SINGLE_FILES.has(fileName)) || conflict.owner.kind === "space";
   return single ? ["keepMine", "keepOther"] : ["keepMine", "keepOther", "keepBoth"];
 }
 

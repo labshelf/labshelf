@@ -14,6 +14,8 @@ export const BIB_FILE = "bib.bib";
 export const SIDECAR_FILE = "data.json";
 // CONTRACT: documents/contracts/library-format.md#layout
 export const PAPER_NOTES_FILE = "notes.qmd";
+/** The paper glossary, in the paper's own folder; same name as the Space file GLOSSARY_FILE, a different place. */
+export const PAPER_GLOSSARY_FILE = "glossary.json";
 // CONTRACT: documents/contracts/spaces.md#layout
 export const SPACE_FILE = "space.json";
 export const GLOSSARY_FILE = "glossary.json";
@@ -85,11 +87,14 @@ export function createLibraryLayout<T>(root: T, join: Join<T>): LibraryLayout<T>
   };
 }
 
-export interface PaperFiles<T> { pdf: T; metadata: T; bib: T; notes: T }
+export interface PaperFiles<T> { pdf: T; metadata: T; bib: T; notes: T; glossary: T }
 
 /** The files inside one paper folder. */
 export function createPaperFiles<T>(folder: T, join: Join<T>): PaperFiles<T> {
-  return { pdf: join(folder, PDF_FILE), metadata: join(folder, METADATA_FILE), bib: join(folder, BIB_FILE), notes: join(folder, PAPER_NOTES_FILE) };
+  return {
+    pdf: join(folder, PDF_FILE), metadata: join(folder, METADATA_FILE), bib: join(folder, BIB_FILE),
+    notes: join(folder, PAPER_NOTES_FILE), glossary: join(folder, PAPER_GLOSSARY_FILE),
+  };
 }
 
 /**
@@ -101,6 +106,17 @@ export function createPaperNotesLocator<T>(folderOf: (paperId: string) => T | un
   return (paperId) => {
     const folder = folderOf(paperId);
     return folder === undefined ? undefined : join(folder, PAPER_NOTES_FILE);
+  };
+}
+
+/**
+ * Resolves a paper id to its glossary.json in the paper's own folder, like createPaperNotesLocator.
+ * @returns the locator; it gives undefined for a paper the index does not hold
+ */
+export function createPaperGlossaryLocator<T>(folderOf: (paperId: string) => T | undefined, join: Join<T>): (paperId: string) => T | undefined {
+  return (paperId) => {
+    const folder = folderOf(paperId);
+    return folder === undefined ? undefined : join(folder, PAPER_GLOSSARY_FILE);
   };
 }
 
