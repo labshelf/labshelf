@@ -136,7 +136,12 @@ export function initRead(show) {
 
   /** Writes `text` into the open note a letter at a time; the visitor's first key takes over. */
   function typeOut(note, text) {
-    let shown = reducedMotion ? text.length - 1 : 0;
+    if (reducedMotion) {
+      body.value = note.text = text;
+      sync(note);
+      return;
+    }
+    let shown = 0;
     typing = setInterval(() => {
       body.value = note.text = text.slice(0, ++shown);
       sync(note);
@@ -216,7 +221,7 @@ export function initRead(show) {
 
   paper.addEventListener("click", (e) => {
     if (e.target.closest("#rdBubble, #rdFloat") || !getSelection().isCollapsed) return;
-    const span = e.target.closest(".hl, .cue");
+    const span = e.target.closest(".hl, .cue, .sel");
     if (!span) return;
     const note = story.notes.find((other) => other.hl === span);
     if (note) return openNote(note);
@@ -229,7 +234,7 @@ export function initRead(show) {
   });
   // Rows and highlights are not buttons, so they take Enter and Space themselves.
   $(".s-read").addEventListener("keydown", (e) => {
-    if ((e.key !== "Enter" && e.key !== " ") || !e.target.matches(".rd-note, .hl, .cue")) return;
+    if ((e.key !== "Enter" && e.key !== " ") || !e.target.matches(".rd-note, .hl, .cue, .sel")) return;
     e.preventDefault();
     e.target.click();
   });
@@ -237,6 +242,7 @@ export function initRead(show) {
   body.addEventListener("keydown", stopTyping);
   body.addEventListener("input", () => {
     if (!open) return;
+    stopTyping();
     open.text = body.value.trim();
     sync(open);
     status.textContent = "Saving…";

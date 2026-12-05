@@ -29,8 +29,19 @@ kbd{font-size:.78em;padding:.1em .45em;background:var(--kbd-bg);border:1px solid
 .btn.primary:hover{background:var(--hi-hover)}
 .btn.soft{background:var(--soft);color:var(--soft-fg)}
 .btn.soft:hover{background:var(--soft-hover)}
+/* The ink button: the page's text colour as its fill, for the one action an opening leads to. */
+.btn.ink{background:var(--strong);color:var(--ink)}
+.btn.ink:hover{background:var(--tx)}
 .btn svg,.ic{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .tag{font:12.5px var(--mono);color:var(--blue)}
+
+/* A segmented control, as in the product's Appearance popover: a rounded track whose chosen segment is raised. */
+.seg{display:flex;gap:2px;width:max-content;max-width:100%;padding:3px;overflow-x:auto;scrollbar-width:none;background:var(--seg);border:1px solid var(--line2);border-radius:999px}
+.seg::-webkit-scrollbar{display:none}
+.seg>:is(a,button){display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;height:32px;padding:0 15px;border:0;border-radius:999px;background:transparent;color:var(--dim);font:500 13.5px var(--sans);white-space:nowrap;cursor:pointer;transition:background-color .15s,color .15s,box-shadow .15s}
+.seg>:is(a,button):hover{color:var(--strong);text-decoration:none}
+.seg>:is([aria-selected="true"],[aria-current]){background:var(--seg-on);color:var(--strong);box-shadow:0 1px 3px rgba(0,0,0,.22),inset 0 0 0 1px var(--line2)}
+.seg>:is(a,button):focus-visible{outline:2px solid var(--hi);outline-offset:-2px}
 
 footer{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin-top:96px;padding:14px 0 calc(28px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);font-size:12.5px;color:var(--dim)}
 footer a:not(.logo){color:var(--dim)}

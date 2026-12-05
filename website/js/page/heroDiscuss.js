@@ -7,7 +7,7 @@ const REPLY_MS = 1500;
 const QUOTE_CHARS = 60;
 const ICON = { agree: '<svg class="ic"><use href="#i-check"/></svg>', task: '<svg class="ic"><use href="#i-checksq"/></svg>' };
 const DONE = { agree: "Agreement recorded", task: "Task created" };
-const TOOLS = `<span class="ds-msg-actions" role="toolbar" aria-label="Message actions"><button type="button" data-act="quote" data-tip="Reply quoting"><svg class="ic"><use href="#i-quote"/></svg></button><button type="button" data-act="save" data-tip="Save"><svg class="ic"><use href="#i-pin"/></svg></button><button type="button" data-act="agree" data-tip="Record agreement">${ICON.agree}</button><button type="button" data-act="task" data-tip="Create task">${ICON.task}</button></span>`;
+const TOOLS = `<span class="ds-msg-actions" role="toolbar" aria-label="Message actions"><button type="button" data-act="quote" data-tip="Reply quoting" aria-label="Reply quoting"><svg class="ic"><use href="#i-quote"/></svg></button><button type="button" data-act="save" data-tip="Save" aria-label="Save"><svg class="ic"><use href="#i-pin"/></svg></button><button type="button" data-act="agree" data-tip="Record agreement" aria-label="Record agreement">${ICON.agree}</button><button type="button" data-act="task" data-tip="Create task" aria-label="Create task">${ICON.task}</button></span>`;
 const DRAFTS = {
   true: "Checked it in the note: dividing by √d_k keeps the variance at 1 for every d_k.",
   false: "Checked it in the note: without the scaling the variance reaches 1024 at d_k = 1024.",

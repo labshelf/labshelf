@@ -1,131 +1,131 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="landing-page">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LabShelf</title>
-<meta name="description" content="LabShelf is a local-first workspace for scientific research in VS Code and the browser: a library of papers, a reader, notes that compute, Spaces for a question and its group, and the manuscript and talk that come out of it.">
+<title>LabShelf — Research workspace</title>
+<meta name="description" content="Organize research papers, annotate PDFs, and work with your notes and references in LabShelf.">
 <link rel="icon" href="media/logo/labshelf-mark-dark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/page/topbar.css">
+<link rel="stylesheet" href="css/page/landing.css">
+<link rel="stylesheet" href="css/page/intro.css">
 <link rel="stylesheet" href="css/page/sidebar.css">
 <link rel="stylesheet" href="css/page/hero.css">
-<link rel="stylesheet" href="css/page/support.css">
-<link rel="stylesheet" href="css/page/sections.css">
-<link rel="stylesheet" href="css/page/install.css">
 <link rel="stylesheet" href="css/page/features.css">
+<link rel="stylesheet" href="css/page/install.css">
 <link rel="stylesheet" href="css/manual/reader.css">
 <link rel="stylesheet" href="css/manual/article.css">
 <link rel="stylesheet" href="css/manual/blocks.css">
 <link rel="stylesheet" href="css/overlays.css">
+<noscript><style>
+  .workspace-example .hero-show, .example-heading .live-example { display: none; }
+  .example-heading .recorded-title { display: inline; }
+</style></noscript>
 <script type="module" src="js/main.js"></script>
 </head>
-<body>
-<script>/* Applies the saved sidebar state before the page paints; js/page/sideToggle.js keeps it. */try{localStorage.getItem("labshelf.side")==="off"&&document.documentElement.classList.add("side-off")}catch{}</script>
-<aside class="side" id="side" aria-label="Site">
-  <div class="side-head">
-    <a class="logo" href="#home" aria-label="LabShelf home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg> LabShelf</a>
+<body class="landing">
+<a class="skip-content" href="#home">Skip to content</a>
+<header class="site-rail" id="top">
+  <div class="rail-head">
+    <a class="rail-brand" href="#home" aria-label="LabShelf home" title="LabShelf home">
+      <img width="30" height="30" src="media/logo/labshelf-mark-transparent.svg" alt="">
+      <span>LabShelf</span>
+    </a>
+    <button id="rail-toggle" type="button" aria-controls="rail-menu" aria-expanded="true" aria-label="Collapse navigation" hidden>
+      <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 3v10"/></svg>
+      <span>Menu</span>
+    </button>
   </div>
-  <div class="side-search"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="sideQ" type="search" placeholder="Search" aria-label="Search the site and the manual" aria-controls="tree" autocomplete="off" spellcheck="false"><kbd id="kk">⌘K</kbd></div>
-  <nav class="tree-sec" id="tree" aria-label="Sections">
-    <a class="tree-h" href="#home" data-spy="home" data-crumb="Overview">Overview</a>
-    <a class="row" href="#install" data-spy="install" data-crumb="Install"><span class="no">01</span><span class="t">Install</span></a>
-    <a class="row" href="#library" data-spy="library" data-crumb="Library"><span class="no">02</span><span class="t">Library</span></a>
-    <a class="row" href="#read" data-spy="read" data-crumb="Reading"><span class="no">03</span><span class="t">Reading</span></a>
-    <a class="row" href="#notes" data-spy="notes" data-crumb="Notes &amp; Computation"><span class="no">04</span><span class="t">Notes &amp; Computation</span></a>
-    <a class="row" href="#spaces" data-spy="spaces" data-crumb="Spaces"><span class="no">05</span><span class="t">Spaces</span></a>
-    <a class="row" href="#write" data-spy="write" data-crumb="Writing"><span class="no">06</span><span class="t">Writing</span></a>
-    <a class="row" href="#talks" data-spy="talks" data-crumb="Talks &amp; Posters"><span class="no">07</span><span class="t">Talks &amp; Posters</span></a>
-    <a class="row" href="#man" data-spy="man-head man s1 s1-1 s1-2 s2 s2-1 s2-2 s2-3 s2-4 s2-5 s3 s3-1 s3-2 s3-3 s3-4 s4 s4-1 s4-2 s4-3 s4-4 s4-5 s5 s5-1 s5-2 s5-3 s5-4 s5-5 s5-6 s5-7 s5-8 s5-9 helper-macos helper-unsigned helper-uninstall s6 s7 s7-1 s7-2 s7-3 s7-4 s8 s9 s10" data-crumb="Manual"><span class="no">08</span><span class="t">Manual</span></a>
-    <a class="tree-h in-man" href="#man" data-crumb="Manual">Manual</a>
-    <details class="ch in-man"><summary><a class="row" href="#s1" data-spy="man s1 s1-1 s1-2" data-crumb="Manual"><span class="no">1</span><span class="t">Getting started</span></a><svg class="tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></summary>
-      <a class="sub" href="#s1-1" data-spy="s1-1" data-crumb="Manual"><span class="t">Build the apps</span></a>
-      <a class="sub" href="#s1-2" data-spy="s1-2" data-crumb="Manual"><span class="t">Choose a library folder</span></a>
-    </details>
-    <details class="ch in-man"><summary><a class="row" href="#s2" data-spy="s2 s2-1 s2-2 s2-3 s2-4 s2-5" data-crumb="Manual"><span class="no">2</span><span class="t">Adding papers</span></a><svg class="tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></summary>
-      <a class="sub" href="#s2-1" data-spy="s2-1" data-crumb="Manual"><span class="t">Add a paper by DOI, arXiv id, PMID or link</span></a>
-      <a class="sub" href="#s2-2" data-spy="s2-2" data-crumb="Manual"><span class="t">Drag a PDF into the library</span></a>
-      <a class="sub" href="#s2-3" data-spy="s2-3" data-crumb="Manual"><span class="t">Save a paper from the browser</span></a>
-      <a class="sub" href="#s2-4" data-spy="s2-4" data-crumb="Manual"><span class="t">Add papers from the terminal</span></a>
-      <a class="sub" href="#s2-5" data-spy="s2-5" data-crumb="Manual"><span class="t">Make a scanned paper searchable</span></a>
-    </details>
-    <details class="ch in-man"><summary><a class="row" href="#s3" data-spy="s3 s3-1 s3-2 s3-3 s3-4" data-crumb="Manual"><span class="no">3</span><span class="t">Organizing</span></a><svg class="tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></summary>
-      <a class="sub" href="#s3-1" data-spy="s3-1" data-crumb="Manual"><span class="t">Sort papers into folders</span></a>
-      <a class="sub" href="#s3-2" data-spy="s3-2" data-crumb="Manual"><span class="t">Mark the status and add tags</span></a>
-      <a class="sub" href="#s3-3" data-spy="s3-3" data-crumb="Manual"><span class="t">Search the library</span></a>
-      <a class="sub" href="#s3-4" data-spy="s3-4" data-crumb="Manual"><span class="t">Find what the library is missing</span></a>
-    </details>
-    <details class="ch in-man"><summary><a class="row" href="#s4" data-spy="s4 s4-1 s4-2 s4-3 s4-4 s4-5" data-crumb="Manual"><span class="no">4</span><span class="t">Reading</span></a><svg class="tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></summary>
-      <a class="sub" href="#s4-1" data-spy="s4-1" data-crumb="Manual"><span class="t">Highlight a passage</span></a>
-      <a class="sub" href="#s4-2" data-spy="s4-2" data-crumb="Manual"><span class="t">Copy a quote with its citation</span></a>
-      <a class="sub" href="#s4-3" data-spy="s4-3" data-crumb="Manual"><span class="t">Preview a reference</span></a>
-      <a class="sub" href="#s4-4" data-spy="s4-4" data-crumb="Manual"><span class="t">Keep notes and export highlights</span></a>
-      <a class="sub" href="#s4-5" data-spy="s4-5" data-crumb="Manual"><span class="t">Reader keys</span></a>
-    </details>
-    <details class="ch in-man"><summary><a class="row" href="#s5" data-spy="s5 s5-1 s5-2 s5-3 s5-4 s5-5 s5-6 s5-7 s5-8 s5-9 helper-macos helper-unsigned helper-uninstall" data-crumb="Manual"><span class="no">5</span><span class="t">Writing</span></a><svg class="tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></summary>
-      <a class="sub" href="#s5-1" data-spy="s5-1" data-crumb="Manual"><span class="t">Start a project</span></a>
-      <a class="sub" href="#s5-2" data-spy="s5-2" data-crumb="Manual"><span class="t">Build and preview</span></a>
-      <a class="sub" href="#s5-3" data-spy="s5-3" data-crumb="Manual"><span class="t">Cite from your highlights</span></a>
-      <a class="sub" href="#s5-4" data-spy="s5-4" data-crumb="Manual"><span class="t">Fix citations</span></a>
-      <a class="sub" href="#s5-5" data-spy="s5-5" data-crumb="Manual"><span class="t">Set page and word limits</span></a>
-      <a class="sub" href="#s5-6" data-spy="s5-6" data-crumb="Manual"><span class="t">Link to a page of a paper</span></a>
-      <a class="sub" href="#s5-7" data-spy="s5-7" data-crumb="Manual"><span class="t">Build one chapter</span></a>
-      <a class="sub" href="#s5-8" data-spy="s5-8" data-crumb="Manual"><span class="t">Check before submitting</span></a>
-      <a class="sub" href="#s5-9" data-spy="s5-9" data-crumb="Manual"><span class="t">Bundle for arXiv</span></a>
-      <a class="sub" href="#helper-macos" data-spy="helper-macos" data-crumb="Manual"><span class="t">Install LabShelf Helper on macOS</span></a>
-      <a class="sub" href="#helper-unsigned" data-spy="helper-unsigned" data-crumb="Manual"><span class="t">Why the macOS helper is unsigned</span></a>
-      <a class="sub" href="#helper-uninstall" data-spy="helper-uninstall" data-crumb="Manual"><span class="t">Uninstall LabShelf Helper on macOS</span></a>
-    </details>
-    <a class="row in-man" href="#s6" data-spy="s6" data-crumb="Manual"><span class="no">6</span><span class="t">Sync across devices</span></a>
-    <details class="ch in-man"><summary><a class="row" href="#s7" data-spy="s7 s7-1 s7-2 s7-3 s7-4" data-crumb="Manual"><span class="no">7</span><span class="t">Terminal</span></a><svg class="tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></summary>
-      <a class="sub" href="#s7-1" data-spy="s7-1" data-crumb="Manual"><span class="t">Browse in the TUI</span></a>
-      <a class="sub" href="#s7-2" data-spy="s7-2" data-crumb="Manual"><span class="t">Run a command</span></a>
-      <a class="sub" href="#s7-3" data-spy="s7-3" data-crumb="Manual"><span class="t">Read the output</span></a>
-      <a class="sub" href="#s7-4" data-spy="s7-4" data-crumb="Manual"><span class="t">Set environment variables</span></a>
-    </details>
-    <a class="row in-man" href="#s8" data-spy="s8" data-crumb="Manual"><span class="no">8</span><span class="t">Settings</span></a>
-    <a class="row in-man" href="#s9" data-spy="s9" data-crumb="Manual"><span class="no">9</span><span class="t">Privacy</span></a>
-    <a class="row in-man" href="#s10" data-spy="s10" data-crumb="Manual"><span class="no">10</span><span class="t">Citing LabShelf</span></a>
-    <p class="tree-none" id="treeNone" hidden>Nothing matches. Try “cite”, “bib” or “limit”.</p>
+  <nav class="rail-menu" id="rail-menu" aria-label="Site">
+    <div class="rail-links">
+      <a href="#home" title="Overview" aria-current="location">
+        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="m2.5 9 7.5-6.5L17.5 9M4.5 8v9h4v-5h3v5h4V8"/></svg><span>Overview</span>
+      </a>
+      <a href="#tour" title="Interactive example">
+        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 7h16m-9 2.5 4 2.5-4 2.5z"/></svg><span>Interactive example</span>
+      </a>
+      <a href="#features" title="Features">
+        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="3.5" height="14" rx=".5"/><path d="M8.5 3v14m2.5-13 3.5-.8 3 13.3-3.5.8z"/></svg><span>Features</span>
+      </a>
+    </div>
+    <div class="rail-links">
+      <a href="#install" title="Installation">
+        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v9m-4-4 4 4 4-4M3 12v4h14v-4"/></svg><span>Installation</span>
+      </a>
+      <a href="#man-head" title="User manual">
+        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5c-2-1.5-5-2-8-1v12c3-1 6-.5 8 1 2-1.5 5-2 8-1V4c-3-1-6-.5-8 1Zm0 0v12"/></svg><span>User manual</span>
+      </a>
+    </div>
+    <a class="rail-beta" href="beta.html" title="Join the beta">
+      <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 2.5h5M8.5 2.5v5.2l-4.7 7.9a1.3 1.3 0 0 0 1.1 1.9h10.2a1.3 1.3 0 0 0 1.1-1.9l-4.7-7.9V2.5M6 12.5h8"/></svg><span>Join the beta</span>
+    </a>
+    <a class="rail-repo" href="https://github.com/labshelf/labshelf" title="Source on GitHub">
+      <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="6" r="2"/><path d="M5 6v8m10-6c0 5-10 2-10 6"/></svg><span>GitHub</span>
+    </a>
   </nav>
-  <div class="side-foot">
-    <a href="https://github.com/sponsors/lucaanasser"><svg class="ic heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg> Sponsor LabShelf</a>
-  </div>
-</aside>
-
-<div class="shell">
-<header class="top app" id="top">
-  <div class="wrap">
-    <a class="logo" href="#home" aria-label="LabShelf home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg> LabShelf</a>
-    <button type="button" class="side-tg" id="sideToggle" aria-controls="side" aria-expanded="true" aria-label="Toggle sidebar" title="Toggle sidebar (⌘B)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg></button>
-    <span class="crumb" id="crumb" aria-hidden="true">Overview</span>
-    <nav class="lsnav" aria-label="Sections">
-      <a href="#read" class="opt" data-spy="read">Read</a><a href="#notes" class="opt" data-spy="notes">Notes</a><a href="#spaces" class="opt" data-spy="spaces">Spaces</a><a href="#write" class="opt" data-spy="write">Write</a>
-      <a class="hb" href="#man" data-spy="man s1 s2 s3 s4 s5 s6 s7 s8 s9 s10"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.5C6.8 3.4 5 3 2.5 3v9.5c2.5 0 4.3.4 5.5 1.5 1.2-1.1 3-1.5 5.5-1.5V3C11 3 9.2 3.4 8 4.5zM8 4.5V14"/></svg>Manual</a>
-      <a class="hb" href="https://github.com/labshelf/labshelf"><svg class="ic fill" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
-      <a class="hb" href="https://discord.gg/TE8nbeZdxf"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>Discord</a>
-    </nav>
-  </div>
 </header>
 
-<main class="wrap" id="home">
-  <section class="hero">
-    <p class="kick hero-kick">00<i>/</i>A workspace for scientific research</p>
-    <h1>Keep your reading, thinking and writing <em>connected.</em></h1>
-    <div class="hero-row">
-      <div class="hero-side">
-        <ol class="hero-steps">
-          <li data-m="yellow"><button type="button" class="hero-step on" data-open-tab="0"><span class="num">01</span><span class="ttl">Read papers with a <u>question in mind.</u></span><span class="d">Highlight a passage and Add to note; the note stays on the page.</span></button></li>
-          <li data-m="green"><button type="button" class="hero-step" data-open-tab="1"><span class="num">02</span><span class="ttl">Work through it with <u>equations and code.</u></span><span class="d">The quote lands in a .qmd note with a link back to p. 4; cells run beside it.</span></button></li>
-          <li data-m="pink"><button type="button" class="hero-step" data-open-tab="2"><span class="num">03</span><span class="ttl">Organize and discuss it <u>with your group.</u></span><span class="d">A Space gathers the papers, notes and projects; a message becomes an agreement or a task.</span></button></li>
-          <li data-m="blue"><button type="button" class="hero-step" data-open-tab="3"><span class="num">04</span><span class="ttl">Bring what you find <u>into your writing.</u></span><span class="d">Cite the page and insert the note's equation; LabShelf says when the note changes.</span></button></li>
-        </ol>
+<div class="site-body">
+<main id="home" tabindex="-1">
+  <section class="wrap intro" aria-labelledby="intro-title">
+    <div class="intro-copy">
+      <p class="kick">Research workspace<i>/</i>VS Code and browser</p>
+      <h1 id="intro-title"><span>Read closely.</span> <span>Work it out.</span> <span>Cite the <em>page.</em></span></h1>
+      <p class="intro-lede">LabShelf keeps your papers, notes and manuscripts together. A passage you highlight goes into your note and your draft with a link back to its page.</p>
+      <div class="intro-actions">
+        <a class="btn ink" href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf">Get the VS Code extension<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></a>
+        <a class="intro-link" href="beta.html">Join the beta<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg></a>
       </div>
-      <figure class="hero-show" id="show">
+      <p class="intro-note">Free and open source. Your library is a folder on your computer.</p>
+    </div>
+    <!-- The same passage, note and citation as the interactive example below. -->
+    <figure class="intro-art">
+      <div class="art" id="introArt" role="img" aria-label="A highlighted passage on page 4 of Attention Is All You Need, the note that quotes it with a link to page 4, and the manuscript line that cites page 4.">
+        <div class="art-card art-paper">
+          <p class="art-run">Paper · Page 4</p>
+          <h3><span>3.2.1</span>Scaled Dot-Product Attention</h3>
+          <p>While for small values of <i>d</i><sub><i>k</i></sub> the two mechanisms perform similarly, additive attention outperforms dot product attention without scaling for larger values of <i>d</i><sub><i>k</i></sub> [3]. We suspect that for large values of <i>d</i><sub><i>k</i></sub>, <mark id="artFrom">the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.</mark></p>
+        </div>
+        <div class="art-card art-note">
+          <p class="art-bar">notes<svg class="ic" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></svg><b>attention.qmd</b><span class="more">···</span></p>
+          <div class="art-head"><p class="art-kick">Note</p><p class="art-title">Why scale attention scores?</p></div>
+          <div class="art-body">
+            <p class="art-quote"><mark>“the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.”</mark></p>
+            <p class="art-cite"><span id="artCite"><svg class="ic" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1a2.5 2.5 0 0 1-3.5-3.5l1-1"/></svg>vaswani2017attention, p. 4</span></p>
+            <p>Dividing by <span class="rt">√<span><i>d</i><sub><i>k</i></sub></span></span> keeps the variance of <i>q</i> · <i>k</i> at 1:</p>
+            <p class="art-eq"><span></span><span>Var<span class="bp">(</span><i>q</i> · <i>k</i> / <span class="rt">√<span><i>d</i><sub><i>k</i></sub></span></span><span class="bp">)</span> = 1</span><span>(1)</span></p>
+          </div>
+        </div>
+        <div class="art-card art-tex">
+          <p class="art-bar"><b>main.tex</b></p>
+          <ol class="art-code" start="20">
+            <li class="lens"><span id="artLens">1 note on p. 4</span></li>
+            <li>softmax~<span class="cm">\cite</span><span class="br">[</span>p.~4<span class="br">]{</span><span class="key">vaswani2017attention</span><span class="br">}</span>.</li>
+            <li>With unit-variance components the score</li>
+          </ol>
+        </div>
+        <svg class="art-thread" id="artThread" aria-hidden="true"></svg>
+      </div>
+      <figcaption>Every quote keeps its page.</figcaption>
+    </figure>
+    <nav class="intro-strip" aria-label="What LabShelf does">
+      <a href="#read">Papers you can annotate</a>
+      <a href="#notes">Notes that run code</a>
+      <a href="#write">Manuscripts in LaTeX or Typst</a>
+      <a class="intro-down" href="#tour">Try the example below <span aria-hidden="true">↓</span></a>
+    </nav>
+  </section>
+
+  <div class="wrap">
+    <section class="workspace-example" id="tour" aria-labelledby="tour-title">
+      <div class="example-heading">
+        <h2 id="tour-title"><span class="live-example">Interactive example</span><span class="recorded-title">Workspace recording</span></h2>
+        <p class="live-example"><cite>Attention Is All You Need</cite> <span>·</span> Vaswani et al., 2017</p>
+      </div>
+      <figure class="hero-show" id="show" aria-label="Interactive research workspace">
         <svg class="sprite" aria-hidden="true">
-          <symbol id="i-files" viewBox="0 0 16 16"><path d="M4 1.5h5l3.5 3.5v8.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM9 1.5V5h3.5"/></symbol>
           <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
           <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 3-7 2-7 4"/></symbol>
           <symbol id="i-ext" viewBox="0 0 16 16"><path d="M2.5 6.5h4v4h-4zM6.5 10.5h4v4h-4zM2.5 10.5h4v4h-4zM9 2l3.5 3.5L9 9 5.5 5.5z"/></symbol>
@@ -163,18 +163,24 @@
           <symbol id="i-send" viewBox="0 0 16 16"><path d="M14 2 7.2 8.8M14 2 9.8 14l-2.6-5.2L2 6.2z"/></symbol>
           <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></symbol>
         </svg>
-        <div class="hero-tabrow">
-          <div class="hero-tabs" role="tablist" aria-label="One research question, from the paper to the manuscript">
-            <button type="button" role="tab" aria-selected="true">Read<i></i></button>
-            <button type="button" role="tab" aria-selected="false">Explore<i></i></button>
-            <button type="button" role="tab" aria-selected="false">Discuss<i></i></button>
-            <button type="button" role="tab" aria-selected="false">Write<i></i></button></div>
-          <div class="hero-caps" aria-live="polite"><p class="hero-cap on">Select a passage, then <svg class="ic"><use href="#i-note"/></svg> <b>Add to note</b>.</p><p class="hero-cap">Change <code>scale</code>, then <b>Run</b> the cell.</p><p class="hero-cap">Send what you found to the group.</p><p class="hero-cap">Pick the highlight to cite.</p></div>
+        <div class="hero-bar">
+          <div class="hero-tabs seg" role="tablist" aria-label="Interactive tour">
+            <button type="button" role="tab" id="tour-tab-read" aria-selected="true" aria-controls="tour-scene-read" tabindex="0"><span class="n" aria-hidden="true">1</span>Read</button>
+            <button type="button" role="tab" id="tour-tab-explore" aria-selected="false" aria-controls="tour-scene-explore" tabindex="-1"><span class="n" aria-hidden="true">2</span>Explore</button>
+            <button type="button" role="tab" id="tour-tab-discuss" aria-selected="false" aria-controls="tour-scene-discuss" tabindex="-1"><span class="n" aria-hidden="true">3</span>Discuss</button>
+            <button type="button" role="tab" id="tour-tab-write" aria-selected="false" aria-controls="tour-scene-write" tabindex="-1"><span class="n" aria-hidden="true">4</span>Write</button>
+          </div>
+          <div class="hero-caps" aria-live="polite">
+            <p class="hero-cap on">Select a passage and choose <b>Add to note</b>.</p>
+            <p class="hero-cap">Change <code>scale</code>, then run the Python cell.</p>
+            <p class="hero-cap">Send the result to the reading group.</p>
+            <p class="hero-cap">Choose a passage to cite in the manuscript.</p>
+          </div>
         </div>
         <div class="hero-stage">
 
           <!-- Read: the LabShelf reader on page 4 of the paper, with its Notes tab, the selection bubble and the floating note. -->
-          <div class="hero-slide s-read on" role="tabpanel" aria-label="Read">
+          <div class="hero-slide s-read on" role="tabpanel" id="tour-scene-read" aria-labelledby="tour-tab-read">
             <div class="vw">
               <div class="vw-main">
                 <div class="rd">
@@ -182,7 +188,6 @@
                     <div class="rd-tabs" aria-hidden="true"><svg class="ic"><use href="#i-grid"/></svg><svg class="ic"><use href="#i-list"/></svg><svg class="ic"><use href="#i-edit"/></svg><svg class="ic on"><use href="#i-note"/></svg></div>
                     <p class="rd-doc">Attention Is All You Need<span>Vaswani et al. · 2017</span></p>
                     <p class="rd-ph">Notes<span id="rdCount">1</span></p>
-                    <div class="rd-find" aria-hidden="true"><svg class="ic"><use href="#i-search"/></svg>Search notes</div>
                     <p class="rd-grp">Page 4</p>
                     <div class="rd-notes" id="rdNotes">
                       <div class="rd-note" data-note="grow" data-m="green" role="button" tabindex="0"><i class="acc"></i><p class="q">the dot products grow large in magnitude, pushing the softmax…</p><p class="t">Large scores stall training. How fast do they grow with the dimension?</p></div>
@@ -195,9 +200,8 @@
                       <span class="g e"><svg class="ic"><use href="#i-search"/></svg><svg class="ic"><use href="#i-quote"/></svg><svg class="ic"><use href="#i-textsize"/></svg><svg class="ic"><use href="#i-help"/></svg><svg class="ic"><use href="#i-panel-right"/></svg></span>
                     </div>
                     <div class="rd-page" id="rdPage"><div class="paper pg" id="rdPaper">
-                      <p>of the values, where the weight assigned to each value is computed by a compatibility function of the query with the corresponding key.</p>
                       <h4><span>3.2.1</span>Scaled Dot-Product Attention</h4>
-                      <p>We call our particular attention “Scaled Dot-Product Attention” (Figure 2). The input consists of queries and keys of dimension <i>d</i><sub><i>k</i></sub>, and values of dimension <i>d</i><sub><i>v</i></sub>. We compute the dot products of the query with all keys, <span class="sel" id="rdCue">divide each by <span class="rt">√<span><i>d</i><sub><i>k</i></sub></span></span></span>, and apply a softmax function to obtain the weights on the values.</p>
+                      <p>We call our particular attention “Scaled Dot-Product Attention” (Figure 2). The input consists of queries and keys of dimension <i>d</i><sub><i>k</i></sub>, and values of dimension <i>d</i><sub><i>v</i></sub>. We compute the dot products of the query with all keys, <span class="sel" id="rdCue" role="button" tabindex="0">divide each by <span class="rt">√<span><i>d</i><sub><i>k</i></sub></span></span></span>, and apply a softmax function to obtain the weights on the values.</p>
                       <p>In practice, we compute the attention function on a set of queries simultaneously, packed together into a matrix <i>Q</i>. The keys and values are also packed together into matrices <i>K</i> and <i>V</i>. We compute the matrix of outputs as:</p>
                       <p class="eq num"><span></span><span>Attention(<i>Q</i>, <i>K</i>, <i>V</i>) = softmax<span class="bp">(</span><span class="fr"><span><i>QK</i><sup><i>T</i></sup></span><span><span class="rt">√<span><i>d</i><sub><i>k</i></sub></span></span></span></span><span class="bp">)</span><i>V</i></span><span class="eqn">(1)</span></p>
                       <p>The two most commonly used attention functions are additive attention [2], and dot-product (multiplicative) attention. Dot-product attention is identical to our algorithm, except for the scaling factor of 1/<span class="rt">√<span><i>d</i><sub><i>k</i></sub></span></span>.</p>
@@ -207,7 +211,7 @@
                       <span class="ls-pill" id="rdBubble" role="toolbar" aria-label="Selection" hidden>
                         <button type="button" class="dot" data-color="yellow" data-m="yellow" aria-label="Highlight yellow"></button><button type="button" class="dot" data-color="green" data-m="green" aria-label="Highlight green"></button><button type="button" class="dot" data-color="blue" data-m="blue" aria-label="Highlight blue"></button><button type="button" class="dot" data-color="red" data-m="red" aria-label="Highlight red"></button><button type="button" class="dot" data-color="pink" data-m="pink" aria-label="Highlight pink"></button>
                         <i class="sep"></i>
-                        <button type="button" class="pb hint" id="rdAdd" aria-label="Add to note"><svg class="ic"><use href="#i-note"/></svg><span class="tip">Add to note</span></button>
+                        <button type="button" class="pb hint" id="rdAdd" aria-label="Add to note"><svg class="ic"><use href="#i-note"/></svg><span>Add to note</span></button>
                         <button type="button" class="pb" id="rdCite" aria-label="Cite…" aria-haspopup="menu"><svg class="ic"><use href="#i-quote"/></svg><span class="tip">Cite…</span></button>
                         <span class="rd-menu" id="rdMenu" role="menu" hidden><button type="button" role="menuitem" id="rdCopy"><svg class="ic"><use href="#i-copy"/></svg>Copy with citation</button><button type="button" role="menuitem" data-open-tab="3"><svg class="ic"><use href="#i-book-plus"/></svg>Cite in a project…</button></span>
                       </span>
@@ -226,7 +230,7 @@
           </div>
 
           <!-- Explore: the project's .qmd note, with the quotes added from the reader, its equation and a Python cell. -->
-          <div class="hero-slide s-explore" role="tabpanel" aria-label="Explore">
+          <div class="hero-slide s-explore" role="tabpanel" id="tour-scene-explore" aria-labelledby="tour-tab-explore" hidden>
             <div class="vw">
               <div class="vw-main">
                 <div class="vw-crumbs">attention-scaling<svg class="ic"><use href="#i-chev"/></svg>notes<svg class="ic"><use href="#i-chev"/></svg>attention.qmd
@@ -260,7 +264,7 @@
           </div>
 
           <!-- Discuss: a Space that gathers the paper, the note and the project; you send the result, a member answers, and a message becomes an agreement or a task. -->
-          <div class="hero-slide s-space" role="tabpanel" aria-label="Discuss">
+          <div class="hero-slide s-space" role="tabpanel" id="tour-scene-discuss" aria-labelledby="tour-tab-discuss" hidden>
             <div class="vw">
               <div class="vw-main">
                 <div class="sp">
@@ -308,7 +312,7 @@
           </div>
 
           <!-- Write: the manuscript's source beside its compiled PDF; you cite a highlight, insert the note's equation, and both say where they come from. -->
-          <div class="hero-slide s-write" role="tabpanel" aria-label="Write">
+          <div class="hero-slide s-write" role="tabpanel" id="tour-scene-write" aria-labelledby="tour-tab-write" hidden>
             <div class="vw">
               <div class="vw-main">
                 <div class="vw-split">
@@ -367,20 +371,89 @@
           </div>
 
         </div>
-        <ol class="hero-path" aria-label="Where the question is now">
-          <li class="on"><button type="button" data-open-tab="0">Library</button></li>
-          <li><button type="button" data-open-tab="1">Notes</button></li>
-          <li><button type="button" data-open-tab="2">Discussion</button></li>
-          <li><button type="button" data-open-tab="3">Manuscript</button></li>
-        </ol>
       </figure>
-    </div>
+      <noscript>
+        <video class="example-recording" controls playsinline preload="none" width="1280" height="800"
+          poster="media/beta/paper-to-manuscript.jpg" aria-label="A paper and a manuscript in LabShelf">
+          <source src="media/beta/paper-to-manuscript.webm" type="video/webm">
+          <source src="media/beta/paper-to-manuscript.mp4" type="video/mp4">
+        </video>
+      </noscript>
+    </section>
+  </div>
+
+  <section class="wrap feature-browser" id="features" aria-labelledby="features-title">
+    <h2 id="features-title">Features</h2>
+    <nav class="feature-topics seg" aria-label="Browse features">
+      <a href="#library">Library</a>
+      <a href="#read">Reading</a>
+      <a href="#notes">Notes</a>
+      <a href="#spaces">Spaces</a>
+      <a href="#write">Writing</a>
+      <a href="#talks">Talks &amp; posters</a>
+    </nav>
+
+    <section class="feature-panel" id="library" aria-labelledby="library-title">
+      <h3 id="library-title">A library of papers</h3>
+      <p>Save a paper from arXiv or add it by DOI, then file it by topic and find it again by author, tag, or reading status.</p>
+      <div class="feature-recordings" aria-label="Library recordings">
+        <a href="media/library/capture.mp4">Save from arXiv</a>
+        <a href="media/library/organize.mp4">Organize papers</a>
+        <a href="media/library/find.mp4">Search the library</a>
+      </div>
+    </section>
+
+    <section class="feature-panel" id="read" aria-labelledby="read-title">
+      <h3 id="read-title">Notes in the margin</h3>
+      <p>Attach a thought to a passage in the PDF, or hover over a citation to see which paper it refers to.</p>
+      <div class="feature-recordings" aria-label="Reading recordings">
+        <a href="media/reading/note.mp4">Annotate a passage</a>
+        <a href="media/reading/reference.mp4">Preview a reference</a>
+      </div>
+    </section>
+
+    <section class="feature-panel" id="notes" aria-labelledby="notes-title">
+      <h3 id="notes-title">A notebook with code</h3>
+      <p>Keep a quote, an equation, and a plot on the same page, then rerun the code when a parameter changes.</p>
+      <div class="feature-recordings" aria-label="Notebook recordings">
+        <a href="media/notes/note.mp4">Follow a quote</a>
+        <a href="media/notes/run.mp4">Run a cell</a>
+      </div>
+    </section>
+
+    <section class="feature-panel" id="spaces" aria-labelledby="spaces-title">
+      <h3 id="spaces-title">A space for a research question</h3>
+      <p>Gather papers, notes, and drafts around a question, and turn a group discussion into a decision or a task.</p>
+      <div class="feature-recordings" aria-label="Spaces recordings">
+        <a href="media/spaces/gather.mp4">Gather material</a>
+        <a href="media/spaces/discuss.mp4">Discuss a paper</a>
+      </div>
+    </section>
+
+    <section class="feature-panel" id="write" aria-labelledby="write-title">
+      <h3 id="write-title">The manuscript and its sources</h3>
+      <p>Draft in LaTeX or Typst, cite a passage from your library, and check the compiled PDF before submitting it.</p>
+      <div class="feature-recordings" aria-label="Writing recordings">
+        <a href="media/writing/manuscript.mp4">Cite a passage</a>
+        <a href="media/writing/references.mp4">Fix a citation</a>
+        <a href="media/writing/check.mp4">Check the PDF</a>
+      </div>
+    </section>
+
+    <section class="feature-panel" id="talks" aria-labelledby="talks-title">
+      <h3 id="talks-title">Slides and posters</h3>
+      <p>Take a figure from your project, arrange it on a slide, or lay out a conference poster for print.</p>
+      <div class="feature-recordings" aria-label="Talk and poster recordings">
+        <a href="media/talks/slide.mp4">Arrange a slide</a>
+        <a href="media/talks/poster.mp4">Lay out a poster</a>
+      </div>
+    </section>
   </section>
 
-
-  <section class="sec" id="install">
-    <p class="kick">01<i>/</i>Install</p>
-    <h2 class="sec-title inst-title">Your library. <em>Always yours.</em></h2>
+  <div class="wrap">
+  <section class="install" id="install" aria-labelledby="install-title">
+    <p class="kick">Install</p>
+    <h2 class="sec-title inst-title" id="install-title">Your library. <em>Always yours.</em></h2>
     <div class="inst-promise">
       <!-- Promise icons from Lucide (ISC). -->
       <ul class="inst-points">
@@ -406,166 +479,23 @@
     <p class="inst-lead">Install it where you already work.</p>
     <!-- Host marks: Visual Studio Code from Devicon (MIT), Chrome and Firefox from Simple Icons (CC0). -->
     <ul class="inst-cards">
-      <li><a class="inst-card" data-app="vscode" href="https://marketplace.visualstudio.com/search?term=LabShelf&amp;target=VSCode"><svg class="inst-logo" viewBox="0 0 128 128" aria-hidden="true"><path fill-rule="evenodd" d="M90.767 127.126a7.968 7.968 0 0 0 6.35-.244l26.353-12.681a8 8 0 0 0 4.53-7.209V21.009a8 8 0 0 0-4.53-7.21L97.117 1.12a7.97 7.97 0 0 0-9.093 1.548l-50.45 46.026L15.6 32.013a5.328 5.328 0 0 0-6.807.302l-7.048 6.411a5.335 5.335 0 0 0-.006 7.888L20.796 64 1.74 81.387a5.336 5.336 0 0 0 .006 7.887l7.048 6.411a5.327 5.327 0 0 0 6.807.303l21.974-16.68 50.45 46.025a7.96 7.96 0 0 0 2.743 1.793Zm5.252-92.183L57.74 64l38.28 29.058V34.943Z" clip-rule="evenodd"/></svg><span class="inst-name">VS Code</span><span class="inst-go">Install<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></span></a></li>
+      <li><a class="inst-card" data-app="vscode" href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf"><svg class="inst-logo" viewBox="0 0 128 128" aria-hidden="true"><path fill-rule="evenodd" d="M90.767 127.126a7.968 7.968 0 0 0 6.35-.244l26.353-12.681a8 8 0 0 0 4.53-7.209V21.009a8 8 0 0 0-4.53-7.21L97.117 1.12a7.97 7.97 0 0 0-9.093 1.548l-50.45 46.026L15.6 32.013a5.328 5.328 0 0 0-6.807.302l-7.048 6.411a5.335 5.335 0 0 0-.006 7.888L20.796 64 1.74 81.387a5.336 5.336 0 0 0 .006 7.887l7.048 6.411a5.327 5.327 0 0 0 6.807.303l21.974-16.68 50.45 46.025a7.96 7.96 0 0 0 2.743 1.793Zm5.252-92.183L57.74 64l38.28 29.058V34.943Z" clip-rule="evenodd"/></svg><span class="inst-name">VS Code</span><span class="inst-go">Install<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></span></a></li>
       <li><a class="inst-card" data-app="chromium" href="https://chromewebstore.google.com/search/LabShelf"><svg class="inst-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z"/></svg><span class="inst-name">Chrome<small>Also Edge, Brave and Arc</small></span><span class="inst-go">Install<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></span></a></li>
       <li><a class="inst-card" data-app="firefox" href="https://addons.mozilla.org/firefox/search/?q=LabShelf"><svg class="inst-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.824 7.287c.008 0 .004 0 0 0zm-2.8-1.4c.006 0 .003 0 0 0zm16.754 2.161c-.505-1.215-1.53-2.528-2.333-2.943.654 1.283 1.033 2.57 1.177 3.53l.002.02c-1.314-3.278-3.544-4.6-5.366-7.477-.091-.147-.184-.292-.273-.446a3.545 3.545 0 01-.13-.24 2.118 2.118 0 01-.172-.46.03.03 0 00-.027-.03.038.038 0 00-.021 0l-.006.001a.037.037 0 00-.01.005L15.624 0c-2.585 1.515-3.657 4.168-3.932 5.856a6.197 6.197 0 00-2.305.587.297.297 0 00-.147.37c.057.162.24.24.396.17a5.622 5.622 0 012.008-.523l.067-.005a5.847 5.847 0 011.957.222l.095.03a5.816 5.816 0 01.616.228c.08.036.16.073.238.112l.107.055a5.835 5.835 0 01.368.211 5.953 5.953 0 012.034 2.104c-.62-.437-1.733-.868-2.803-.681 4.183 2.09 3.06 9.292-2.737 9.02a5.164 5.164 0 01-1.513-.292 4.42 4.42 0 01-.538-.232c-1.42-.735-2.593-2.121-2.74-3.806 0 0 .537-2 3.845-2 .357 0 1.38-.998 1.398-1.287-.005-.095-2.029-.9-2.817-1.677-.422-.416-.622-.616-.8-.767a3.47 3.47 0 00-.301-.227 5.388 5.388 0 01-.032-2.842c-1.195.544-2.124 1.403-2.8 2.163h-.006c-.46-.584-.428-2.51-.402-2.913-.006-.025-.343.176-.389.206-.406.29-.787.616-1.136.974-.397.403-.76.839-1.085 1.303a9.816 9.816 0 00-1.562 3.52c-.003.013-.11.487-.19 1.073-.013.09-.026.181-.037.272a7.8 7.8 0 00-.069.667l-.002.034-.023.387-.001.06C.386 18.795 5.593 24 12.016 24c5.752 0 10.527-4.176 11.463-9.661.02-.149.035-.298.052-.448.232-1.994-.025-4.09-.753-5.844z"/></svg><span class="inst-name">Firefox</span><span class="inst-go">Install<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></span></a></li>
     </ul>
     <p class="inst-foot"><a href="#s1-1">Manual installation <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg></a></p>
   </section>
 
-  <!-- The six sections follow one question from the paper to the talk. Every clip is recorded from the real apps by website/tools/record/. -->
-  <section class="sec feat" id="library">
-    <p class="kick">02<i>/</i>Library</p>
-    <h2 class="sec-title">Find the paper <em>when you need it again.</em></h2>
-    <p class="sec-lede">Save a paper from the page you found it on, file it where it belongs, and get it back months later with a few words of search.</p>
-    <figure class="feat-main">
-      <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/library/capture.jpg" aria-label="Recording of saving a paper from its arXiv page with the browser extension"><source src="media/library/capture.webm" type="video/webm"><source src="media/library/capture.mp4" type="video/mp4"></video></div>
-      <figcaption><b>Add.</b> The browser extension reads the paper you are looking at, finds its PDF and saves both to your library.</figcaption>
-    </figure>
-    <div class="feat-pair">
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/library/organize.jpg" aria-label="Recording of filing a paper into a folder, marking it Reading and tagging it"><source src="media/library/organize.webm" type="video/webm"><source src="media/library/organize.mp4" type="video/mp4"></video></div>
-        <figcaption><b>Organize.</b> Mark where you are with a paper, give it a tag and move it into its folder.</figcaption>
-      </figure>
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/library/find.jpg" aria-label="Recording of searching the library by author, status and tag"><source src="media/library/find.webm" type="video/webm"><source src="media/library/find.mp4" type="video/mp4"></video></div>
-        <figcaption><b>Find.</b> Search by words, author, year, tag or reading status, then open the PDF from the result.</figcaption>
-      </figure>
-    </div>
-    <dl class="feat-facts">
-      <div><dt>Save from</dt><dd>arXiv, publisher pages, DOIs and PubMed, in Chrome and Firefox</dd></div>
-      <div><dt>Or paste</dt><dd>A DOI, an arXiv id or a link, straight into VS Code</dd></div>
-      <div><dt>Search</dt><dd><span class="tag">author:wei</span> <span class="tag">status:reading</span> <span class="tag">year:&gt;2021</span> <span class="tag">has:note</span></dd></div>
-    </dl>
+  <section class="landing-manual-heading" id="man-head" aria-labelledby="manual-title">
+    <h2 id="manual-title">Manual</h2>
+    <p>Find a command, look up a setting, or follow a task step by step.</p>
   </section>
-
-  <section class="sec feat" id="read">
-    <p class="kick">03<i>/</i>Reading</p>
-    <h2 class="sec-title">Read with a question, <em>and keep the answer on the page.</em></h2>
-    <div class="feat-split">
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/reading/note.jpg" aria-label="Recording of selecting a passage in the reader and adding a note to it"><source src="media/reading/note.webm" type="video/webm"><source src="media/reading/note.mp4" type="video/mp4"></video></div>
-        <figcaption><b>Figure 1.</b> Select a passage, <b>Add to note</b>, write the thought. The note stays pinned where you had it.</figcaption>
-      </figure>
-      <ol class="feat-steps">
-        <li><b>Highlight in five colours</b><span>Select any passage of the PDF and give it the colour your reading method uses.</span></li>
-        <li><b>Note it where it happened</b><span>A note keeps its passage and its page. Open the paper next year and it is still there, beside the sentence that prompted it.</span></li>
-        <li><b>Check a reference in place</b><span>Hover a citation to see the paper it points to. You never lose your page.</span></li>
-      </ol>
-    </div>
-    <figure class="feat-side">
-      <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/reading/reference.jpg" aria-label="Recording of hovering a citation in the reader to preview the referenced paper"><source src="media/reading/reference.webm" type="video/webm"><source src="media/reading/reference.mp4" type="video/mp4"></video></div>
-      <figcaption><b>Figure 2.</b> A reference opens as a card over the page, so following an argument does not mean leaving it.</figcaption>
-    </figure>
-  </section>
-
-  <section class="sec feat" id="notes">
-    <p class="kick">04<i>/</i>Notes &amp; Computation</p>
-    <h2 class="sec-title">Work an idea out <em>in the note itself.</em></h2>
-    <p class="sec-lede">A note reads like a page of your notebook: what you quoted, what you think, the equation behind it. When the idea needs checking, the same note holds the code and its results.</p>
-    <ol class="feat-flow">
-      <li>
-        <p class="feat-flow-h"><span>1</span>Read it as a note</p>
-        <figure>
-          <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/notes/note.jpg" aria-label="Recording of a research note with a quote, an equation and a figure, and its link back to the paper"><source src="media/notes/note.webm" type="video/webm"><source src="media/notes/note.mp4" type="video/mp4"></video></div>
-          <figcaption>A quote keeps its link to the page it came from; one click opens the paper there.</figcaption>
-        </figure>
-      </li>
-      <li>
-        <p class="feat-flow-h"><span>2</span>Open the computation</p>
-        <figure>
-          <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/notes/run.jpg" aria-label="Recording of changing a parameter in a note's code cell and running it"><source src="media/notes/run.webm" type="video/webm"><source src="media/notes/run.mp4" type="video/mp4"></video></div>
-          <figcaption>Show the code, change a parameter, run it: the result in the note changes with it.</figcaption>
-        </figure>
-      </li>
-    </ol>
-    <dl class="feat-facts">
-      <div><dt>Text and equations</dt><dd>Markdown with numbered equations you can cite later</dd></div>
-      <div><dt>Code and results</dt><dd>Python and R cells, with plots kept in the note</dd></div>
-      <div><dt>An open format</dt><dd>Notes are .qmd files; <a href="#man">the manual</a> covers engines and options</dd></div>
-    </dl>
-  </section>
-
-  <section class="sec feat" id="spaces">
-    <p class="kick">05<i>/</i>Spaces</p>
-    <h2 class="sec-title">Keep the context of your research <em>together.</em></h2>
-    <p class="sec-lede">A question gathers papers, notes, drafts and decisions. A Space keeps them in one place, and it is worth having before you invite anyone: alone, it is where the question lives.</p>
-    <ul class="feat-cards">
-      <li><svg class="feat-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg><b>Organize the topic</b><span>Name the question, add the papers that bear on it, keep its notes and link the projects that grow out of it.</span></li>
-      <li><svg class="feat-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><b>Discuss it</b><span>Talk it through beside the material. A message that settles something becomes an agreement, a task or a meeting.</span></li>
-      <li><svg class="feat-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><b>Work on it with your group</b><span>Share the Space when the question becomes a shared one; everyone sees the same papers, notes and follow-ups.</span></li>
-    </ul>
-    <div class="feat-pair">
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/spaces/gather.jpg" aria-label="Recording of a Space gathering papers, notes and a project around one question"><source src="media/spaces/gather.webm" type="video/webm"><source src="media/spaces/gather.mp4" type="video/mp4"></video></div>
-        <figcaption><b>One question, everything around it.</b> Papers, notes and the project, gathered in a Space.</figcaption>
-      </figure>
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/spaces/discuss.jpg" aria-label="Recording of turning a message in a Space discussion into a task"><source src="media/spaces/discuss.webm" type="video/webm"><source src="media/spaces/discuss.mp4" type="video/mp4"></video></div>
-        <figcaption><b>From a message to a decision.</b> The outcome lands in Follow up, next to the thread it came from.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="sec feat" id="write">
-    <p class="kick">06<i>/</i>Writing</p>
-    <h2 class="sec-title">Write the manuscript <em>with your sources at hand.</em></h2>
-    <p class="sec-lede">Cite the passage you highlighted, not just the paper. Bring an equation or a result in from your notes, and keep the way back to where it came from.</p>
-    <figure class="feat-main">
-      <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/writing/manuscript.jpg" aria-label="Recording of citing a highlighted passage in a LaTeX manuscript beside its PDF preview"><source src="media/writing/manuscript.webm" type="video/webm"><source src="media/writing/manuscript.mp4" type="video/mp4"></video></div>
-      <figcaption><b>Figure 3.</b> Type the key and pick the highlight: the quote and its page go into the text, and the preview rebuilds with them.</figcaption>
-    </figure>
-    <p class="feat-sub">Before you send it</p>
-    <div class="feat-pair">
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/writing/references.jpg" aria-label="Recording of fixing a mistyped citation key while the preview counts the problems"><source src="media/writing/references.webm" type="video/webm"><source src="media/writing/references.mp4" type="video/mp4"></video></div>
-        <figcaption><b>Reference problems.</b> The preview checks every citation against your library and counts what is left to fix.</figcaption>
-      </figure>
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/writing/check.jpg" aria-label="Recording of Check Before Submitting listing problems in the built PDF"><source src="media/writing/check.webm" type="video/webm"><source src="media/writing/check.mp4" type="video/mp4"></video></div>
-        <figcaption><b>Check before submitting.</b> Page limit, missing references, fonts and images a venue would reject.</figcaption>
-      </figure>
-    </div>
-    <dl class="feat-facts">
-      <div><dt>Compile</dt><dd>LaTeX or Typst, with the PDF beside the source</dd></div>
-      <div><dt>Review with coauthors</dt><dd>Comments and suggested edits in the shared project</dd></div>
-      <div><dt>Submit</dt><dd>Page and word limits, an arXiv bundle, Word export</dd></div>
-    </dl>
-  </section>
-
-  <section class="sec feat" id="talks">
-    <p class="kick">07<i>/</i>Talks &amp; Posters</p>
-    <h2 class="sec-title">Then show it.</h2>
-    <p class="sec-lede">Take a figure from the work into a slide or a poster, arrange it by eye, and present or print the result.</p>
-    <div class="feat-pair">
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/talks/slide.jpg" aria-label="Recording of placing a figure on a slide and adjusting it"><source src="media/talks/slide.webm" type="video/webm"><source src="media/talks/slide.mp4" type="video/mp4"></video></div>
-        <figcaption><b>A talk.</b> The result goes on a slide; move it, resize it and say what it shows.</figcaption>
-      </figure>
-      <figure>
-        <div class="fig"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/talks/poster.jpg" aria-label="Recording of a conference poster built from the same work"><source src="media/talks/poster.webm" type="video/webm"><source src="media/talks/poster.mp4" type="video/mp4"></video></div>
-        <figcaption><b>A poster.</b> The same work at A0, checked for print before it goes out.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="sec" id="support">
-    <p class="crumbs">Support<i></i>Sponsor</p>
-    <div class="support">
-      <p>LabShelf is free, open source and built by one person. Funding pays for the hours that go into it and keeps it free for everyone who reads papers for a living.</p>
-      <a class="btn primary" href="https://github.com/sponsors/lucaanasser"><svg class="ic heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg> Sponsor LabShelf</a>
-    </div>
-  </section>
-
-  <section class="sec" id="man-head">
-    <p class="crumbs">Manual<i></i>Open in the reader</p>
-    <h2 class="sec-h">The docs are a paper. <em>Read them like one.</em></h2>
-  </section>
-
   <section class="rdr" id="man" aria-label="Manual, open in the LabShelf reader">
     <script>/* Applies the saved page appearance before the sheet paints; js/manual/appearance.js validates it. */try{const a=JSON.parse(localStorage.getItem("labshelf.manual.appearance"))||{},m=document.getElementById("man");for(const k of ["theme","size","width"])if(typeof a[k]==="string"&&a[k]!=="auto")m.setAttribute("data-page-"+k,a[k])}catch{}</script>
-    <div class="rtb"><b>labshelf-manual.pdf</b><span>LabShelf Reader</span><span class="sp"></span>
-      <span class="sw" title="Highlight colours"><i data-m="yellow"></i>yellow<i data-m="green"></i>green<i data-m="blue"></i>blue<i data-m="red"></i>red<i data-m="pink"></i>pink</span>
+    <div class="rtb"><b>LabShelf Reader</b><span class="sp"></span>
+      <button class="landing-manual-search" id="openPal" type="button" aria-haspopup="dialog" aria-controls="pal">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>Search manual
+      </button>
       <span class="pg" id="pgind">§1</span>
       <button class="aa" id="aaBtn" type="button" aria-label="Appearance" title="Appearance" aria-haspopup="dialog" aria-expanded="false" aria-controls="aaPop"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.9699 2.32913C10.8981 2.13153 10.7103 2 10.5 2C10.2898 2 10.102 2.13153 10.0301 2.32913L6.46834 12.124L6.13267 11.3184C6.12991 11.3113 6.12699 11.3043 6.12391 11.2974L4.46155 7.30769C4.38391 7.12137 4.20186 7 4.00001 7C3.79816 7 3.6161 7.12137 3.53847 7.30769L1.8761 11.2974C1.87303 11.3043 1.87011 11.3113 1.86735 11.3184L1.03847 13.3077C0.932261 13.5626 1.0528 13.8553 1.3077 13.9615C1.5626 14.0677 1.85534 13.9472 1.96155 13.6923L2.66667 12H5.33334L6.03776 13.6906C6.03897 13.6935 6.04021 13.6965 6.04148 13.6994C6.06887 13.7624 6.10777 13.817 6.15467 13.8618C6.20148 13.9065 6.25776 13.9428 6.32193 13.9672C6.33406 13.9718 6.34638 13.976 6.35885 13.9797C6.46237 14.0102 6.56886 14.0056 6.66467 13.9721C6.67641 13.968 6.688 13.9635 6.69939 13.9585C6.76233 13.9312 6.81686 13.8924 6.86155 13.8456C6.90638 13.7987 6.94275 13.7423 6.96722 13.6781C6.96834 13.6751 6.96944 13.6722 6.9705 13.6692L8.30477 10H12.6952L14.0301 13.6709C14.1245 13.9304 14.4114 14.0643 14.6709 13.9699C14.9304 13.8755 15.0643 13.5886 14.9699 13.3291L10.9699 2.32913ZM10.5 3.96309L12.3316 9H8.6684L10.5 3.96309ZM4.00001 8.8L4.91668 11H3.08334L4.00001 8.8Z"/></svg></button></div>
     <div class="aapop" id="aaPop" role="dialog" aria-label="Appearance" hidden></div>
@@ -576,13 +506,13 @@
       </div></aside>
       <div class="rdesk">
       <article class="man mdoc" id="doc">
-        <h1 class="atitle">LabShelf: a local-first reference manager for reading and writing</h1>
+        <h2 class="atitle">LabShelf User Manual</h2>
         <p class="aauth">L. Nasser</p>
         <p class="aaff">User manual · labshelf 0.x · October 2026</p>
-        <div class="aabs"><b>Abstract</b>This manual describes LabShelf, a reference manager that keeps <mark class="h" data-m="yellow" title="yellow">your library as a folder of plain files</mark> and works inside VS Code, a terminal and the browser. Each section is a set of tasks: numbered steps, the result to expect after each one, and what to check if it goes wrong. Select any passage to highlight it, as you would in the reader.</div>
+        <div class="aabs"><b>Abstract</b>This manual covers how to set up your library, annotate papers, and use your references in a manuscript. Select a passage to <mark class="h" data-m="yellow" title="yellow">highlight it in the manual</mark>, as you would in the LabShelf reader.</div>
 
 <section id="s1"><h2><span class="n">1</span>Getting started</h2>
-  <p>LabShelf is three apps over one library: a VS Code extension, a terminal app and a browser extension. None of them is published yet, so you build them from the repository. <mark class="h" data-m="blue" title="blue">VS Code and the terminal read the same folder on your disk; the browser keeps its own copy in IndexedDB</mark>. To use the library on several computers, sync the folder with your own sync tool; LabShelf calls no cloud service.</p>
+  <p>Install the VS Code extension from the <a href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf">VS Code Marketplace</a>. To use LabShelf in a browser or terminal, follow the build instructions below. <mark class="h" data-m="blue" title="blue">VS Code and the terminal read the same folder on your disk. The browser keeps its own copy in IndexedDB.</mark> To use the folder on several computers, sync it with a tool of your choice.</p>
     <h3 id="s1-1"><span class="n">1.1</span>Build the apps</h3>
   <p>Each app builds from a clone of <a href="https://github.com/labshelf/labshelf">github.com/labshelf/labshelf</a> with pnpm. Build only the apps you use; Table 1 lists the command and how to load each one.</p>
   <ol class="steps">
@@ -1010,17 +940,17 @@ exists vaswani2017attention  (1706.03762)</pre></div>
     </div>
   </section>
 
-  <footer>
-    <a class="logo" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg> LabShelf</a>
-    <span>Free and open source</span>
-    <a href="#man">Manual</a>
-    <a href="https://github.com/labshelf/labshelf">GitHub</a>
-    <a href="https://discord.gg/TE8nbeZdxf">Discord</a>
-    <a href="thanks.html">Thanks to our testers</a>
-    <a href="code-signing-policy.html">Code signing policy</a>
-    <span class="sp">For people who read papers and write them</span>
-  </footer>
+  </div>
 </main>
+
+<footer class="wrap" id="support">
+  <a class="logo" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg>LabShelf</a>
+  <a href="https://github.com/labshelf/labshelf">GitHub</a>
+  <a href="https://discord.gg/TE8nbeZdxf">Discord</a>
+  <a href="https://github.com/sponsors/lucaanasser">Sponsor</a>
+  <a href="thanks.html">Thanks to our testers</a>
+  <a href="code-signing-policy.html">Code signing policy</a>
+</footer>
 </div>
 
 <div class="pop" id="pop" hidden></div>

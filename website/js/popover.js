@@ -48,6 +48,9 @@ export function initPopover() {
   document.addEventListener("mousedown", (e) => {
     if (!e.target.closest("#pop, .cit, .xref")) hidePopover();
   });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest('a[href^="#"]')) hidePopover();
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") hidePopover();
   });

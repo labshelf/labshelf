@@ -1,68 +1,112 @@
-/* The beta page: a serif headline with both Discord links up front, a short recording of LabShelf, two cards that explain the tester and community paths, and a short FAQ. Colours come from css/tokens.css, so both colour schemes follow the site. */
+/* Lays out the beta page like the homepage (rail, wide column, the opening of intro.css): a test request in the Discord channel beside the headline, then the purpose, the steps, two equally accessible ways in and the questions. */
 
-.bpage{max-width:760px;margin:0 auto;padding:clamp(40px,8vh,88px) max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px))}
-.bfoot{max-width:760px;margin:72px auto 0;padding-inline:20px}
+.kick{display:flex;align-items:center;gap:.55em;margin:0 0 12px;font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft-fg)}
+.kick i{font-style:normal;font-weight:400;color:var(--faint)}
+.beta .intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:clamp(8px,2vw,24px)}
+.beta .intro h1{font-size:clamp(40px,4.2vw,64px);line-height:1.02}
+.beta .intro-lede{max-width:46ch}
 
-/* Header, aligned left like the home hero: the kicker, the large serif headline with the blue italic accent, a lede and both links. */
-.bhead .kick{margin-bottom:18px}
-.bhead h1{margin:0;max-width:20ch;font:500 clamp(38px,6.4vw,64px)/1.06 var(--serif);letter-spacing:-.025em;color:var(--strong);text-wrap:balance;font-variation-settings:"opsz" 60}
-.bhead h1 em{font-style:italic;color:var(--soft-fg);letter-spacing:-.015em}
-.blede{margin:22px 0 0;max-width:58ch;font:400 18px/1.55 var(--sans);color:var(--tx)}
-.ctas{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
-.ctas .go{padding:0 20px}
-.ctanote{margin:12px 0 0;font:13.5px/1.5 var(--sans);color:var(--faint)}
-.ctanote a{color:var(--dim);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:.2em}
-.ctanote a:hover{color:var(--tx)}
+/* The channel: a test request and a reply with its screenshot, in the colours of the site's widgets. */
+.chan-art{margin:0;min-width:0}
+.chan{overflow:hidden;border:1px solid var(--line2);border-radius:8px;background:var(--ink2);box-shadow:var(--sheet-shadow);font:14px/1.55 var(--sans);color:var(--tx)}
+.chan-bar{display:flex;align-items:center;gap:8px;height:44px;margin:0;padding:0 18px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.chan-bar .hash{color:var(--faint);font-size:18px;line-height:1}
+.chan-bar b{color:var(--strong);font-weight:600}
+.chan-bar .topic{min-width:0;margin-left:6px;padding-left:12px;border-left:1px solid var(--line2);color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.chan-msgs{display:grid;gap:20px;padding:20px 18px 16px}
+.msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}
+.av{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--green) 28%,var(--ink3));color:var(--strong);font:600 14px var(--sans)}
+.av.ls{background:var(--ink3)}
+.av img{width:20px;height:20px}
+.msg-main{min-width:0}
+.msg-main p{margin:0}
+.msg-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-bottom:2px!important}
+.msg-head strong{color:var(--strong);font-weight:600}
+.msg-head .time{color:var(--faint);font-size:12px}
+.tag-req{padding:1px 7px;border-radius:4px;background:var(--soft);color:var(--soft-fg);font:600 11px/1.6 var(--sans)}
+/* The screenshot: page 4 with a dashed box where the highlight should have been. */
+.shot{max-width:360px;margin-top:10px;padding:12px 14px 10px;border-radius:4px;background:var(--sheet);color:var(--sheet-ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.shot-page{font:12.5px/1.5 "Times New Roman",Times,"Nimbus Roman","Liberation Serif",serif;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.shot-page i{font-style:italic}
+.shot-page sub{font-size:.7em;line-height:0}
+.miss{outline:1.5px dashed var(--red);outline-offset:1px;border-radius:2px}
+.shot-cap{margin-top:6px!important;color:color-mix(in srgb,var(--sheet-ink) 55%,var(--sheet));font:11px var(--sans);text-align:right}
+.msg-react{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px!important}
+.msg-react span{padding:1px 8px;border:1px solid var(--line2);border-radius:999px;background:var(--ink3);font-size:12px;color:var(--tx)}
+.msg-react .thread{border-color:transparent;background:none;color:var(--blue);font-weight:500}
+.chan-input{margin:0 18px 18px;padding:10px 14px;border-radius:6px;background:var(--ink3);color:var(--faint);font-size:13.5px}
+.chan-art figcaption{margin-top:14px;color:var(--dim);font:italic 400 17px/1.4 var(--serif);text-align:center}
 
-/* The recording, framed like the home page's demo window. */
-.demo{margin:clamp(36px,6vh,56px) 0 0}
-.demo video{display:block;width:100%;height:auto;border:1px solid var(--line2);border-radius:10px;background:var(--widget);box-shadow:0 24px 60px -28px rgba(0,0,0,.6)}
-.demo figcaption{margin:12px 0 0;text-align:center;font:13.5px/1.5 var(--sans);color:var(--faint)}
+/* The sections: the title on the left, what it means on the right, the content across the full width below. */
+.bsec{padding-top:clamp(56px,7vw,104px)}
+.bsec-head{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px clamp(28px,4.5vw,72px);align-items:end;margin-bottom:clamp(26px,3vw,40px)}
+.beta h2{margin:0;color:var(--strong);font:500 clamp(30px,3.4vw,46px)/1.1 var(--serif);letter-spacing:-.03em;text-wrap:balance}
+.bsec-head>p{max-width:54ch;margin:0;color:var(--dim);font:16px/1.65 var(--sans);text-wrap:pretty}
+.bsec-head>p strong{color:var(--strong);font-weight:600}
 
-/* Sections: a serif heading over their content, divided by a hairline. */
-.bsec{padding:clamp(28px,4.5vh,40px) 0 0;margin-top:clamp(36px,6vh,56px);border-top:1px solid var(--line)}
-.bsec h2{margin:0 0 18px;font:500 clamp(26px,3.4vw,32px)/1.15 var(--serif);letter-spacing:-.015em;color:var(--strong)}
+.contributions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.6vw,24px);margin:0;padding:0;list-style:none}
+.contributions li{padding:22px 22px 24px;border:1px solid var(--line2);border-radius:8px;background:var(--ink2)}
+.contributions svg{display:block;width:24px;height:24px;margin-bottom:16px;fill:none;stroke:var(--soft-fg);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.contributions strong{color:var(--strong);font:500 21px/1.25 var(--serif)}
+.contributions p{margin:8px 0 0;color:var(--dim);font:15px/1.6 var(--sans)}
 
-/* Two ways to join: the tester card carries the blue rule and the filled button. */
-.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.way{display:flex;flex-direction:column;padding:22px 22px 20px;border:1px solid var(--widget-line);border-radius:10px;background:var(--widget)}
-.way.tester{border-color:color-mix(in srgb,var(--hi) 55%,var(--widget-line));border-top:2px solid var(--soft-fg)}
-.way h3{margin:0;font:500 22px/1.2 var(--serif);color:var(--strong)}
-.way .for{margin:6px 0 16px;font:14px/1.5 var(--sans);color:var(--dim)}
-.way ul{display:grid;gap:9px;margin:0 0 16px;padding:0;list-style:none}
-.way li{position:relative;padding-left:18px;font:14.5px/1.5 var(--sans);color:var(--tx)}
-.way li::before{content:"";position:absolute;left:2px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--faint)}
-.way.tester li::before{background:var(--soft-fg)}
-.way .note{margin:0 0 20px;padding-top:14px;border-top:1px solid var(--line);font:13px/1.55 var(--sans);color:var(--faint)}
-.way .note b{color:var(--tx);font-weight:600}
-.way .go{margin-top:auto}
+/* The steps, side by side on one rule; each number sits on the rule. */
+.test-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2.4vw,36px);margin:0;padding:0;list-style:none;counter-reset:step}
+.test-steps li{position:relative;counter-increment:step;padding-top:30px;border-top:1px solid var(--line2)}
+.test-steps li::before{content:"0" counter(step);position:absolute;top:-13px;left:0;display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line2);border-radius:50%;background:var(--ink);color:var(--soft-fg);font:600 11px var(--mono)}
+.test-steps h3{margin:0;color:var(--strong);font:600 17px/1.4 var(--sans)}
+.test-steps p{max-width:34ch;margin:6px 0 0;color:var(--dim);font:15px/1.6 var(--sans)}
 
-.go{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:46px;border:1px solid var(--widget-line);border-radius:8px;color:var(--strong);font:600 15px var(--sans);text-decoration:none;transition:border-color .15s,background .15s}
-.go:hover{border-color:var(--dim);text-decoration:none}
-.go.primary{border-color:var(--hi);background:var(--hi);color:#fff}
-.go.primary:hover{background:var(--hi-hover);border-color:var(--hi-hover)}
-.go svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
-.go:hover svg{transform:translateX(2px)}
-.go:focus-visible{outline:2px solid color-mix(in srgb,var(--hi) 45%,transparent);outline-offset:3px}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,1.6vw,24px)}
+.way{min-width:0;display:flex;flex-direction:column;padding:28px 28px 20px;border:1px solid var(--line2);border-radius:8px;background:var(--ink2)}
+.way.tester{border-color:color-mix(in srgb,var(--hi) 50%,var(--line2))}
+.way h3{margin:0;color:var(--strong);font:500 clamp(22px,2vw,27px)/1.2 var(--serif)}
+.way ul{display:grid;gap:10px;margin:18px 0 28px;padding-left:18px;color:var(--dim);font:15px/1.6 var(--sans)}
+.way li::marker{color:var(--soft-fg)}
+.way .btn{justify-content:center;height:46px;margin-top:auto;font-size:15px}
+.way .btn:not(.primary){background:transparent;border:1px solid var(--line2);color:var(--strong)}
+.way .btn:not(.primary):hover{background:var(--hover)}
+.destination{margin-top:9px;text-align:center;font:12px/1.5 var(--sans);color:var(--dim)}
+.join-note{margin:18px 0 0;font:14px/1.6 var(--sans);color:var(--dim)}
 
-/* FAQ: native details rows with a drawn plus that turns into a minus. */
-.faq{border-top:1px solid var(--line)}
-.faq details{border-bottom:1px solid var(--line)}
-.faq summary{position:relative;padding:16px 36px 16px 0;font:500 16px/1.4 var(--sans);color:var(--strong);cursor:pointer;list-style:none}
+/* The survey: the Tally form on its own white sheet across the column, under the section's title. */
+.bsec-head>div>p:not(.kick){max-width:54ch;margin:0;color:var(--dim);font:16px/1.65 var(--sans);text-wrap:pretty}
+.bsec-head .intro-link{margin-top:14px}
+.survey-form{min-width:0;padding:12px clamp(8px,2vw,24px);border:1px solid var(--line2);border-radius:8px;background:#fff;color-scheme:light;box-shadow:var(--sheet-shadow)}
+.survey-form iframe{display:block;width:100%;min-height:320px;border:0}
+
+/* Questions: the title on the left, the answers beside it. */
+.bsec-faq{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px clamp(28px,4.5vw,72px);align-items:start}
+.faq-more{margin:14px 0 0;color:var(--dim);font:15px/1.6 var(--sans)}
+.faq{display:grid;gap:10px}
+.faq details{min-width:0;border:1px solid var(--line2);border-radius:8px;background:var(--ink2);transition:border-color .2s,background .2s}
+.faq details[open]{border-color:color-mix(in srgb,var(--soft-fg) 32%,var(--line2));background:color-mix(in srgb,var(--soft) 25%,var(--ink2))}
+.faq summary{display:grid;grid-template-columns:22px minmax(0,1fr) 16px;align-items:center;gap:14px;padding:20px 22px;font:600 17px/1.4 var(--sans);color:var(--strong);cursor:pointer;list-style:none}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::before,.faq summary::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:1.6px;margin-top:-.8px;border-radius:1px;background:var(--dim);transition:transform .2s}
-.faq summary::after{transform:rotate(90deg)}
-.faq details[open] summary::after{transform:rotate(0)}
+.faq-number{align-self:start;padding-top:4px;font:12px/1.5 var(--mono);color:var(--soft-fg)}
+.faq-toggle{position:relative;width:16px;height:16px;color:var(--dim)}
+.faq-toggle::before,.faq-toggle::after{content:"";position:absolute;left:2px;top:7px;width:12px;height:1.5px;border-radius:1px;background:currentColor;transition:transform .2s}
+.faq-toggle::after{transform:rotate(90deg)}
+.faq details[open] .faq-toggle{color:var(--soft-fg)}
+.faq details[open] .faq-toggle::after{transform:rotate(0)}
 .faq summary:hover{color:var(--soft-fg)}
-.faq summary:focus-visible{outline:2px solid color-mix(in srgb,var(--hi) 45%,transparent);outline-offset:2px;border-radius:4px}
-.faq details p{margin:-4px 0 18px;max-width:62ch;font:15px/1.6 var(--sans);color:var(--dim)}
-.faq a{color:var(--soft-fg)}
+.faq summary:focus-visible{outline:2px solid var(--hi);outline-offset:3px;border-radius:7px}
+.faq details p{max-width:62ch;margin:0 22px 22px 58px;font:15px/1.7 var(--sans);color:var(--dim)}
+.faq a,.faq-more a{color:var(--soft-fg);text-decoration:underline;text-underline-offset:.18em}
 
-.thanks{margin:clamp(40px,7vh,64px) 0 0;text-align:center;font:italic 19px var(--serif);color:var(--dim)}
-
-@media (prefers-reduced-motion:reduce){.go svg,.faq summary::after{transition:none}.go:hover svg{transform:none}}
-@media (max-width:640px){
-  .ways{grid-template-columns:minmax(0,1fr)}
-  .ctas .go{flex:1}
-  .blede{font-size:16px}
+@media (max-width:1020px){
+  .beta .intro{grid-template-columns:minmax(0,1fr)}
+  .chan-art{width:min(100%,620px);justify-self:center}
 }
+@media (max-width:880px){
+  .bsec-head,.bsec-faq{grid-template-columns:minmax(0,1fr);align-items:start}
+  .contributions,.test-steps,.ways{grid-template-columns:minmax(0,1fr)}
+  .test-steps{gap:34px}
+}
+@media (max-width:480px){
+  .chan-bar .topic{display:none}
+  .faq summary{grid-template-columns:20px minmax(0,1fr) 16px;gap:10px;padding:18px 16px;font-size:16px}
+  .faq-number{padding-top:3px}
+  .faq details p{margin:0 16px 20px 46px}
+}
+@media (prefers-reduced-motion:reduce){.faq details,.faq-toggle::before,.faq-toggle::after{transition:none}}

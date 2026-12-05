@@ -1,0 +1,112 @@
+/* Sets the homepage column and the headings of the interactive example and the manual; the opening is in intro.css. */
+
+.landing-page {
+  --top-h: 0px;
+  --side-w: 198px;
+}
+
+.landing .wrap {
+  max-width: 1240px;
+  padding-inline: clamp(18px, 4vw, 60px);
+}
+
+.workspace-example {
+  min-width: 0;
+  margin-bottom: clamp(40px, 5vw, 70px);
+}
+
+.example-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+
+.example-heading h2 {
+  margin: 0;
+  color: var(--strong);
+  font: 500 clamp(20px, 2vw, 26px)/1.25 var(--serif);
+  letter-spacing: -.02em;
+}
+
+.example-heading p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.example-heading p span {
+  margin: 0 3px;
+}
+
+.recorded-title { display: none; }
+
+.example-recording {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.landing-manual-heading h2 {
+  margin: 0;
+  color: var(--strong);
+  font: 500 clamp(29px, 3.2vw, 43px)/1.1 var(--serif);
+  letter-spacing: -.035em;
+}
+
+.landing-manual-heading p {
+  max-width: 45ch;
+  margin: 9px 0 0;
+  color: var(--dim);
+  font-size: 15px;
+}
+
+.landing-manual-heading {
+  margin-block: clamp(42px, 6vw, 82px) 22px;
+}
+
+.landing-manual-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding-inline: 8px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tx);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.landing-manual-search:hover {
+  background: var(--hover);
+}
+
+.landing #doc :is(section[id], h3[id]) {
+  scroll-margin-top: 24px;
+}
+
+.landing footer {
+  margin-top: clamp(36px, 5vw, 70px);
+  padding-top: 18px;
+}
+
+@media (min-width: 880px) and (max-width: 1150px) {
+  .landing .rgrid { grid-template-columns: minmax(0, 1fr); }
+  .landing .rside { display: none; }
+}
+
+@media (max-width: 879px) {
+  .landing-page { --top-h: 49px; }
+}
+
+@media (max-width: 560px) {
+  .example-heading { display: grid; }
+  .landing #doc :is(.aabs, p:not(.aauth, .aaff)) { text-align: start; }
+  .landing .rtb { gap: 7px; padding-inline: 8px; }
+}

@@ -4,8 +4,6 @@
 .rtb{position:sticky;top:calc(var(--top-h) + env(safe-area-inset-top,0px));z-index:4;display:flex;align-items:center;gap:14px;height:40px;padding:0 14px;background:var(--ink2);border-bottom:1px solid var(--line);font-size:12.5px;color:var(--dim)}
 .rtb b{font-weight:600;color:var(--tx)}
 .rtb .sp{flex:1}
-.rtb .sw{display:inline-flex;gap:6px;align-items:center}
-.rtb .sw i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .rtb .pg{padding:2px 8px;background:var(--btn2);border:1px solid var(--line2);border-radius:4px;color:var(--tx);font:12px var(--mono)}
 /* The Aa button and its Appearance popover, as in the product reader: text size, width and page theme; only the sheet changes. */
 .aa{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;margin-right:-6px;border-radius:4px;color:var(--tx)}
@@ -47,5 +45,5 @@
 #hls button:hover{background:var(--ink3)}
 .rdesk{background:var(--desk);padding:clamp(16px,4vw,56px) clamp(10px,3vw,48px);min-width:0}
 
-@media (max-width:900px){.rgrid{grid-template-columns:minmax(0,1fr)}.rside{display:none}.rtb .sw{display:none}}
-@media (max-width:560px){.rtb>span:nth-child(2){display:none}.rtb b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}}
+@media (max-width:900px){.rgrid{grid-template-columns:minmax(0,1fr)}.rside{display:none}}
+@media (max-width:560px){.rtb b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}}

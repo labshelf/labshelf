@@ -1,9 +1,12 @@
-// Starts the site: the overlays and links shared by every section, the page demos, then the manual in its reader.
+// Starts the site's links, overlays, and manual reader.
 
-import { initAnchorScroll } from "./anchorScroll.js";
 import { initCopyButtons } from "./copyButtons.js";
 import { initPopover } from "./popover.js";
-import { initClips, initHeroTour, initNav, initSideSearch, initSideToggle } from "./page/index.js";
+import { initClips } from "./page/clips.js";
+import { initFeatures } from "./page/features.js";
+import { initHeroTour } from "./page/heroTour.js";
+import { initIntroThread } from "./page/introThread.js";
+import { initSiteRail } from "./page/siteRail.js";
 import {
   initAppearance,
   initHighlightsList,
@@ -15,14 +18,13 @@ import {
 } from "./manual/index.js";
 
 initPopover();
-initAnchorScroll();
 initCopyButtons();
 
-initNav();
-initSideToggle();
-initSideSearch();
-initClips();
+initSiteRail();
+initIntroThread();
 initHeroTour();
+initFeatures();
+initClips();
 
 initAppearance();
 initOutline();

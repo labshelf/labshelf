@@ -52,3 +52,6 @@
 
 @media (max-width:980px){.inst-promise,.inst-cards{grid-template-columns:minmax(0,1fr)}.inst-cards{max-width:560px}}
 @media (prefers-reduced-motion:reduce){.inst-card,.inst-go,.inst-go .ic{transition:none}}
+
+/* On the homepage the section follows the feature player; it keeps its own top space now that the page has no section rules. */
+.install{padding-top:clamp(24px,4vw,56px)}
