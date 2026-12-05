@@ -50,12 +50,12 @@ test('edits a term with its source and opens that paper', () => {
   c.dispose();
 });
 
-test('flags every term sharing a normalized symbol and keeps planned controls inert', () => {
+test('flags every term sharing a normalized symbol and has no planned placeholder', () => {
   const c = mount(); expect(c.root.querySelectorAll('.gl-term.conflict')).toHaveLength(2);
   for (const row of c.root.querySelectorAll('.gl-term')) expect(row.textContent).toContain('symbol');
-  const positioned = [...c.root.querySelectorAll<HTMLElement>('[aria-disabled="true"]')];
-  expect(positioned.length).toBeGreaterThanOrEqual(2);
-  for (const control of positioned) { expect(control.title).not.toBe(''); control.click(); }
+  expect(c.root.querySelectorAll('[aria-disabled="true"]')).toHaveLength(0);
+  expect(c.root.textContent).not.toContain('Find suggestions');
+  expect(c.root.textContent).not.toContain('Generate labshelf-glossary.tex');
   expect(c.sent).toEqual([{ type: 'listPapers' }]); c.dispose();
 });
 
@@ -125,4 +125,78 @@ test('resolves sources across the Library without treating papers outside the Sp
   c.receive({ type: 'papers', items: [] });
   expect(c.root.textContent).toContain('Not in your Library'); c.dispose();
   c.receive({ type: 'papers', items: [] }); expect(c.root.childElementCount).toBe(0);
+});
+
+function viewSnapshot(): SpaceSnapshot {
+  const data = snapshot();
+  data.space.papers = [{ id: 'p1' } as never, { id: 'p2' } as never];
+  data.space.projects = ['proj'] as never;
+  data.projects = [{ projectId: 'proj', title: 'Thesis' } as never];
+  const adopted = { id: 'own', term: 'Momentum', definition: 'Live meaning', symbol: '\\beta', origin: 'auto' as const,
+    source: { paperId: 'p1', page: 2, termId: 'm1', extra: {} }, extra: {} };
+  const lrA = { id: 'lr1', term: 'learning rate', definition: 'Step size', symbol: '\\eta', origin: 'auto' as const, extra: {} };
+  const lrB = { id: 'lr2', term: 'Learning rate', definition: 'Step', symbol: '\\eta', origin: 'ai' as const, extra: {} };
+  const lrC = { id: 'lr3', term: 'learning rate', definition: 'Size', symbol: '\\alpha', extra: {} };
+  const loss = { id: 'l1', term: 'loss', definition: 'Objective', extra: {} };
+  data.glossary = { terms: [...data.glossary.terms, adopted], view: {
+    own: [...data.glossary.terms.map(entry => ({ entry, live: false })), { entry: adopted, live: true }],
+    suggestions: [
+      { key: 'learning rate', label: 'learning rate', sources: [
+        { sourceId: 'p1', label: 'Paper One', entry: lrA }, { sourceId: 'p2', label: 'Paper Two', entry: lrB }, { sourceId: 'proj', label: 'Thesis', entry: lrC }],
+        symbols: [{ symbol: '\\eta', count: 2 }, { symbol: '\\alpha', count: 1 }] },
+      { key: 'loss', label: 'loss', sources: [{ sourceId: 'p2', label: 'Paper Two', entry: loss }], symbols: [] }] } };
+  return data;
+}
+
+test('lists suggestion groups with counts; Adopt posts adoptTerm and Hide posts hideSuggestion', () => {
+  const c = mount(viewSnapshot());
+  const section = c.root.querySelector<HTMLElement>('[aria-label="Suggestions from papers and projects"]')!;
+  expect(section).not.toBeNull();
+  expect(section.textContent).toContain('Suggestions from papers and projects');
+  const groups = [...section.querySelectorAll<HTMLElement>('.gl-sug')];
+  expect(groups).toHaveLength(2);
+  expect(groups[0]!.querySelector('.gl-sug-label')!.textContent).toBe('learning rate — \\eta in 2 sources, \\alpha in 1');
+  expect(groups[1]!.querySelector('.gl-sug-label')!.textContent).toBe('loss — in 1 paper');
+  click('Adopt', groups[0]!);
+  expect(c.sent).toContainEqual({ type: 'adoptTerm', id: 'study', sourceId: 'p1', termId: 'lr1' });
+  click('Adopt this', groups[0]!.querySelectorAll('.gl-sug-source')[1]!);
+  expect(c.sent).toContainEqual({ type: 'adoptTerm', id: 'study', sourceId: 'p2', termId: 'lr2' });
+  click('Hide', groups[1]!);
+  expect(c.sent).toContainEqual({ type: 'hideSuggestion', id: 'study', key: 'loss', label: 'loss' });
+  click('Paper Two', groups[1]!);
+  expect(c.sent).toContainEqual({ type: 'openPaper', paperId: 'p2' });
+  click('Thesis', groups[0]!);
+  expect(c.sent).toContainEqual({ type: 'openProject', projectId: 'proj' });
+  expect(groups[0]!.textContent).toContain('AI');
+  c.dispose();
+});
+
+test('an adopted term links its source and edits post overrideTerm; others still post updateTerm', () => {
+  const c = mount(viewSnapshot());
+  c.receive({ type: 'papers', items: [{ id: 'p1', title: 'Paper One', authors: [], status: 'unread', missing: false }] });
+  const rows = [...c.root.querySelectorAll<HTMLElement>('.gl-term')];
+  const own = rows.find(row => row.textContent!.includes('Momentum'))!;
+  expect(own.querySelector('.gl-badge')?.textContent).toBe('Auto');
+  click('From Paper One, p. 2', own);
+  expect(c.sent).toContainEqual({ type: 'openPaper', paperId: 'p1' });
+  expect(rows.find(row => row.textContent!.includes('Second'))!.querySelector('.gl-badge')?.textContent).toBe('Yours');
+  click('Edit', own);
+  expect(document.querySelector('[name="paperId"]')).toBeNull();
+  field('definition', 'My meaning'); submit();
+  expect(c.sent).toContainEqual({ type: 'overrideTerm', id: 'study', termId: 'own', patch: { definition: 'My meaning' } });
+  expect(c.sent.some(m => m.type === 'updateTerm')).toBe(false);
+  click('Edit', rows.find(row => row.textContent!.includes('Second'))!);
+  field('definition', 'Changed'); submit();
+  expect(c.sent).toContainEqual({ type: 'updateTerm', id: 'study', termId: 'two', term: { term: 'Second', definition: 'Changed', symbol: 'x' } });
+  c.dispose();
+});
+
+test('blocks adopt and hide while read-only and says when there are no suggestions', () => {
+  const data = viewSnapshot(); data.readOnlyReason = 'Read only';
+  const c = mount(data);
+  click('Adopt', c.root.querySelector('.gl-sug')!); click('Hide', c.root.querySelector('.gl-sug')!);
+  expect(c.sent.some(m => m.type === 'adoptTerm' || m.type === 'hideSuggestion')).toBe(false);
+  c.update(snapshot());
+  expect(c.root.textContent).toContain('No suggestions yet.');
+  c.dispose();
 });

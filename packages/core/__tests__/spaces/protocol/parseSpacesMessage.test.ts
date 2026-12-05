@@ -28,6 +28,10 @@ describe("parseSpacesMessage", () => {
     [{ type: "exportIcs", id: "thesis" }],
     [{ type: "listPapers" }],
     [{ type: "listProjects" }],
+    [{ type: "adoptTerm", id: "thesis", sourceId: "p1", termId: "t1" }],
+    [{ type: "hideSuggestion", id: "thesis", key: "learning rate", label: "Learning rate" }],
+    [{ type: "overrideTerm", id: "thesis", termId: "t1", patch: { definition: "Mine" } }],
+    [{ type: "overrideTerm", id: "thesis", termId: "t1", patch: { term: "LR", symbol: "\\eta", definition: "" } }],
   ])("accepts %j", (raw) => {
     expect(parseSpacesMessage(raw)).toEqual(raw);
   });
@@ -35,6 +39,11 @@ describe("parseSpacesMessage", () => {
   it("keeps only the known fields of a date draft", () => {
     const raw = { type: "addDate", id: "s", date: { kind: "deadline", title: "Due", date: "2026-11-02", evil: 1 }, extra: true };
     expect(parseSpacesMessage(raw)).toEqual({ type: "addDate", id: "s", date: { kind: "deadline", title: "Due", date: "2026-11-02" } });
+  });
+
+  it("keeps only the known fields of an override patch", () => {
+    const raw = { type: "overrideTerm", id: "s", termId: "t1", patch: { definition: "D", hidden: true } };
+    expect(parseSpacesMessage(raw)).toEqual({ type: "overrideTerm", id: "s", termId: "t1", patch: { definition: "D" } });
   });
 
   it.each([
@@ -72,6 +81,14 @@ describe("parseSpacesMessage", () => {
     ["a null icon", { type: "setIcon", id: "s", icon: null }],
     ["an unknown tab", { type: "openSpace", id: "s", tab: "settings" }],
     ["an openPaper without a paper id", { type: "openPaper" }],
+    ["an adoptTerm without a source id", { type: "adoptTerm", id: "s", termId: "t1" }],
+    ["an adoptTerm with an empty term id", { type: "adoptTerm", id: "s", sourceId: "p1", termId: "" }],
+    ["a hideSuggestion without a key", { type: "hideSuggestion", id: "s", label: "L" }],
+    ["a hideSuggestion with a blank label", { type: "hideSuggestion", id: "s", key: "k", label: " " }],
+    ["an overrideTerm without a patch", { type: "overrideTerm", id: "s", termId: "t1" }],
+    ["an overrideTerm with an empty patch", { type: "overrideTerm", id: "s", termId: "t1", patch: {} }],
+    ["an overrideTerm with a non-text field", { type: "overrideTerm", id: "s", termId: "t1", patch: { term: 3 } }],
+    ["an overrideTerm with a blank term", { type: "overrideTerm", id: "s", termId: "t1", patch: { term: "  " } }],
   ])("rejects %s", (_name, raw) => {
     expect(parseSpacesMessage(raw)).toBeUndefined();
   });
