@@ -1,0 +1,25 @@
+/* The reader's Glossary tab (glossaryTab.ts). */
+.rd-glossary { display: flex; flex-direction: column; gap: var(--ls-space-2); padding: var(--ls-space-2); overflow-y: auto; }
+.rd-glossary-notice,
+.rd-glossary-status { margin: 0; color: var(--ls-reader-desc); font-size: var(--ls-text-sm); }
+.rd-glossary-status:empty { display: none; }
+.rd-glossary-list { display: flex; flex-direction: column; gap: var(--ls-space-1); }
+.rd-glossary-row { display: flex; flex-direction: column; gap: var(--ls-space-1); padding: var(--ls-space-2); border-radius: var(--ls-radius-sm); }
+.rd-glossary-row:hover { background: var(--ls-reader-hover); }
+.rd-glossary-row-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ls-space-2); }
+.rd-glossary-term { font-weight: 600; }
+.rd-glossary-badge { padding: 0 var(--ls-space-1); border: 1px solid var(--ls-reader-border); border-radius: var(--ls-radius-sm); color: var(--ls-reader-desc); font-size: var(--ls-text-xs); }
+.rd-glossary-definition { margin: 0; overflow-wrap: anywhere; }
+.rd-glossary-definition.is-empty { color: var(--ls-reader-desc); font-style: italic; }
+.rd-glossary-row-meta { display: flex; gap: var(--ls-space-2); }
+.rd-glossary-page,
+.rd-glossary-action { padding: 0; border: 0; background: none; color: var(--ls-link); font: inherit; font-size: var(--ls-text-sm); cursor: pointer; }
+.rd-glossary-page:hover,
+.rd-glossary-action:hover { text-decoration: underline; }
+.rd-glossary-row:not(:hover):not(:focus-within) .rd-glossary-action { opacity: 0.6; }
+.rd-glossary-form { display: flex; flex-direction: column; gap: var(--ls-space-2); padding: var(--ls-space-2); border: 1px solid var(--ls-reader-border); border-radius: var(--ls-radius-sm); }
+.rd-glossary-field { display: flex; flex-direction: column; gap: var(--ls-space-1); }
+.rd-glossary-field-label { color: var(--ls-reader-desc); font-size: var(--ls-text-sm); }
+.rd-glossary-definition-input { resize: vertical; }
+.rd-glossary-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ls-space-2); }
+.rd-glossary-form-actions > :first-child { margin-right: auto; }

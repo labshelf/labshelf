@@ -204,7 +204,7 @@ function wireReader(
   const ui = buildReaderUi(ctx, theme, logs);
   attachSourceOutline(ctx.sourceFacts, ui.navigation);
   const citations = new PreviewCitations(ctx);
-  const hover = new DeferredHover(ctx, theme, citations);
+  const hover = new DeferredHover(ctx, theme, citations, ui.glossary);
   const keyboard = new Keyboard(ctx, createActionRunner({ ctx, ui, hover }));
   attachReaderHostMessages({ ctx, ui, keyboard, hover, reloader, sourceSync: new SourceSync(ctx), changeMarks: new ChangeMarks(ctx), citations });
   attachExternalUrls(findElement("viewer"), ctx.host);

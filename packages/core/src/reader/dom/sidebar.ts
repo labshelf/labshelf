@@ -12,7 +12,7 @@ import { readerRoot } from "./scope.js";
 
 /**
  * Renders the reader's single left sidebar, which holds what the reader wrote about the paper: one header row on the toolbar's surface
- * (the Highlights and Notes tabs, the shown tab's own actions, the paper button; the outline and the page thumbnails are in the
+ * (the Highlights, Notes and Glossary tabs, the shown tab's own actions, the paper button; the outline and the page thumbnails are in the
  * toolbar's navigation popover, navigationPanel.ts), a drag-resizable width with no
  * fixed maximum, and open/tab/width state reported for persistence. Dragging until the paper is narrower than PAPER_HIDE_AT hides the
  * paper so the sidebar fills the reader; dragging back, a double-click on the resizer or the strip's paper button shows it again.
@@ -34,6 +34,7 @@ const PAPER_HIDE_AT = 160;
 const TAB_META: Record<SidebarTab, { label: string; icon: IconName }> = {
   annotations: { label: "Highlights", icon: "highlighter" },
   notes: { label: `${QMD_VOCABULARY.item.charAt(0).toUpperCase()}${QMD_VOCABULARY.item.slice(1)}s`, icon: "note" },
+  glossary: { label: "Glossary", icon: "book" },
 };
 
 export class Sidebar {
