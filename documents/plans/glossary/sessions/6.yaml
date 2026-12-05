@@ -9,6 +9,9 @@ owns:
   - packages/vscode/src/glossary/
   - packages/vscode/__tests__/glossary/
   - packages/vscode/src/reader/endpoint.ts
+  - packages/vscode/src/reader/panel.ts
+  - packages/vscode/src/activation/registerPanelCommands.ts
+  - packages/vscode/src/activation/startExtension.ts
   - packages/vscode/src/command/importProgress.ts
   - packages/vscode/src/command/importCommands.ts
   - packages/vscode/__tests__/reader/
@@ -28,6 +31,9 @@ packages:
     level: behaviour
     runner: {agent: implementer, model: sonnet}
     edit:
+      - {path: packages/vscode/src/reader/panel.ts, lines: "100-130", why: "ReaderPanelDeps gains glossary?: NonNullable<ReaderHostPorts['glossary']>"}
+      - {path: packages/vscode/src/activation/registerPanelCommands.ts, lines: "60-160", why: "PanelCommandsDeps gains createGlossary?: (services) => ReaderGlossaryPort | undefined, spread into readerPanelDeps like createSourceFacts"}
+      - {path: packages/vscode/src/activation/startExtension.ts, lines: "70-120", why: "builds the paper glossary host per active services (aiStore, postFetch, adapters.pdfOpener, sourceFactsOf, ai.current()) and registers it"}
       - {path: packages/vscode/src/reader/endpoint.ts, lines: "50-65", why: "spread the glossary port into ReaderHostPorts like notes/sourceFacts"}
       - {path: packages/vscode/src/command/importProgress.ts, lines: "61-103", why: "after addTextLayersOfAdded settles, generate each added paper's glossary (background, never blocks the import)"}
     create:
@@ -38,6 +44,8 @@ packages:
       - {path: packages/vscode/src/equations/equationPort.ts, lines: "71-95", why: "createVsCodeSourceFacts and postFetch"}
       - {path: packages/core/src/reader/glossaryMessages.ts, lines: "1-60", why: "ReaderGlossaryPort (session 5)"}
     decided:
+      - "Host shape (approved): packages/vscode/src/glossary/paperGlossaryHost.ts exports createPaperGlossaryHost({ services, fs, join, pdfOpener, ai: { settings, credentials, fetch }, sourceFacts, search }) returning { port: ReaderGlossaryPort, generateForAdded(records): Promise<void> }, built from createPaperGlossaryStore, createGlossaryGenerator, refineGlossary, summarizeTerm, listKeyedConnections, PdfTextExtractor, deriveSha256Hex and createPaperFiles/createPaperGlossaryLocator. search maps AiService.searchByText VectorMatch to {paperId, page?, text}; with no AI service it returns []."
+      - "importProgress.ts reaches the host through a module-level registry in paperGlossaryHost.ts (a WeakMap keyed by the active services object: registerPaperGlossaryHost(services, host) / paperGlossaryHostOf(services)), filled in startExtension.ts; no change to ImportServices, ActiveServices or other callers. Only failed generator results are logged (the generator has no logger hook)."
       - "One paper glossary host per active services: createPaperGlossaryStore over the library fs with pathOf from the paper notes locator pattern (layout PaperFiles), createGlossaryGenerator with pdfText = PdfTextExtractor pages plus the sha256 of the PDF bytes, sourceFacts = the facts' glossary when the paper has an arXiv id; refine/summarize use the VS Code AI store (settings, secrets credentials, postFetch, AiService.searchByText for summaries)."
       - "aiAvailable is true when listKeyedConnections is non-empty and glossary.mode is not off. Refine failure shows a VS Code error message with the reason; never another connection."
       - "The import hook generates sequentially after the text layer, logs failures, and is not tied to events.paperAdded."
@@ -104,6 +112,7 @@ packages:
       - {path: packages/browser/src/capture/pdfFinding.ts, lines: "125-156", why: "saveDraft in the service worker"}
       - {path: packages/core/src/glossary/ai/offer.ts, lines: "1-60", why: "decideGlossaryOffer (6.2)"}
     decided:
+      - "OVERRIDES any earlier decided item about a glossary.refine runtime message or background refinement (orchestrator decision after the first attempt returned missing): there is no background message and no PDF work in the service worker. The capture popup's offer (Use AI / Not now / Don't ask again, connection pick by name when several keyed connections) records the choice in a small pending-intent store in packages/browser/src/glossary/ (bx.storage.local key, map paperId -> {connectionId, at}); Don't ask again sets glossary.mode to off through the existing AI settings writer. The browser reader host (readerPage.ts glossary port) generates the glossary lazily on first open as today and then, when a pending intent exists for that paper or glossary.mode is auto, runs refineGlossary with that connection (auto: the picked or first keyed one), clears the intent, and posts the result; failures are shown once through the reader notice. Messages.ts and background/entry.ts are not edited."
       - "Read `node scripts/docs/doc.mjs ui` first. The popup's saved view shows, when decideGlossaryOffer gives ask, a line 'Generate this paper's glossary with AI?' with Use AI / Not now / Don't ask again and, with several connections, a select of connection names; Use AI sends a runtime message {type:'glossary.refine', paperId, connectionId} to the background, which generates locally first then refines; mode auto sends it without asking. Don't ask again saves glossary.mode 'off' through the AI settings."
       - "The AI call runs in extension context (background), never a content script; fetch called as a bare function. No helper gating: a text request needs no LabShelf Helper."
       - "The first request shows in the popup what is sent (sentences and symbols, to which connection) once, remembered in storage.local."

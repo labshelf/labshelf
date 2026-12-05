@@ -5,12 +5,10 @@ import type { PaperPickItem } from "../spacesProtocol.js";
 import { parseTermDraft } from "../parseSpaceDrafts.js";
 import type { TermPatch } from "../spaceMutationParse.js";
 import type { SuggestionGroup } from "../../glossary/inherit/compose.js";
+import { formatSuggestionLabel, isAdoptedTerm, preferredSuggestionSource, renderOriginBadge } from "../../glossary/dom/glossaryParts.js";
 import { renderOverviewAction, type OverviewContext, type SpaceBody } from "./mountOverview.js";
 import type { PapersTree } from "../spaceViews.js";
 
-const ORIGIN_LABEL = { auto: "Auto", ai: "AI", user: "Yours" } as const;
-const originBadge = (term: GlossaryTerm): HTMLElement => renderElement("span", { class: "gl-badge", text: ORIGIN_LABEL[term.origin ?? "user"] });
-const isAdopted = (term: GlossaryTerm): boolean => term.source?.termId !== undefined;
 const isProject = (ctx: OverviewContext, id: string): boolean => ctx.data.space.projects.includes(id);
 /** Opens a glossary source: a linked project or a paper. */
 function openSource(ctx: OverviewContext, id: string): void {
@@ -30,7 +28,7 @@ function termSource(ctx: OverviewContext, term: GlossaryTerm, papers?: readonly 
   if (!source) return null;
   const project = isProject(ctx, source.paperId) ? ctx.data.projects.find(item => item.projectId === source.paperId)?.title : undefined;
   const title = project ?? (papers ? papers.find(paper => paper.id === source.paperId)?.title : paperTitle(ctx.data.papers, source.paperId));
-  const label = `${isAdopted(term) ? "From " : ""}${title ?? source.paperId}${source.page === undefined ? "" : `, p. ${source.page}`}`;
+  const label = `${isAdoptedTerm(term) ? "From " : ""}${title ?? source.paperId}${source.page === undefined ? "" : `, p. ${source.page}`}`;
   const missing = papers && !title && !isProject(ctx, source.paperId);
   return renderElement("div", { class: "gl-src" }, sourceLink(ctx, label, source.paperId), missing ? renderElement("span", { text: "Not in your Library" }) : null);
 }
@@ -43,7 +41,7 @@ function termList(ctx: OverviewContext, terms: readonly GlossaryTerm[], edit: (t
     const conflict = (counts.get(symbolKey(term)) ?? 0) > 1;
     const body = renderElement("div", { class: "gl-term-body" },
       conflict ? renderElement("div", { class: "gl-flag" }, renderElement("span", { html: renderIcon("warning") }), "Another term uses this symbol.") : null,
-      renderElement("div", { class: "gl-term-head" }, renderElement("span", { class: "gl-term-name", text: term.term }), originBadge(term)),
+      renderElement("div", { class: "gl-term-head" }, renderElement("span", { class: "gl-term-name", text: term.term }), renderOriginBadge(term)),
       renderElement("div", { class: "gl-def", text: term.definition }),
       termSource(ctx, term, papers));
     body.append(renderElement("div", { class: "gl-actions" }, renderOverviewAction("Edit", () => edit(term), ctx.readOnly),
@@ -80,8 +78,8 @@ function termFields(term?: GlossaryTerm) {
   paper.addEventListener("change", () => { page.disabled = !paper.value; if (!paper.value) page.value = ""; });
   const body = renderElement("div", { class: "gl-fields" },
     renderElement("label", {}, "Term", name), renderElement("label", {}, "Definition", definition), renderElement("label", {}, "Symbol (optional)", symbol),
-    term && isAdopted(term) ? null : renderElement("label", {}, "Source paper (optional)", paper),
-    term && isAdopted(term) ? null : renderElement("label", {}, "Page (optional)", page));
+    term && isAdoptedTerm(term) ? null : renderElement("label", {}, "Source paper (optional)", paper),
+    term && isAdoptedTerm(term) ? null : renderElement("label", {}, "Page (optional)", page));
   paintPapers([], false);
   return { body, name, definition, symbol, paper, page, paintPapers };
 }
@@ -97,7 +95,7 @@ function termDialog(ctx: OverviewContext, term?: GlossaryTerm): () => void {
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (ctx.readOnly || ctx.signal?.aborted) return;
-    if (term && isAdopted(term)) {
+    if (term && isAdoptedTerm(term)) {
       const patch = readPatch(fields, error, term);
       if (!patch) return;
       if (Object.keys(patch).length) ctx.end.post({ type: "overrideTerm", id: ctx.data.space.id, termId: term.id, patch });
@@ -194,30 +192,19 @@ function locked(ctx: OverviewContext): boolean {
   return ctx.readOnly || !!ctx.data.readOnlyReason || !!ctx.data.glossary.readOnlyReason;
 }
 const SUGGESTIONS_TITLE = "Suggestions from papers and projects";
-/** "learning rate — η in 12 papers, α in 3": the symbols with the number of sources using each; "sources" once a linked project is among them. */
-function groupLabel(ctx: OverviewContext, group: SuggestionGroup): string {
-  const ids = new Set(group.sources.map(source => source.sourceId));
-  const papersOnly = [...ids].every(id => !isProject(ctx, id));
-  const noun = (count: number): string => papersOnly ? (count === 1 ? "paper" : "papers") : (count === 1 ? "source" : "sources");
-  const parts = group.symbols.length ? group.symbols.map(({ symbol, count }, index) => `${symbol} in ${count}${index === 0 ? ` ${noun(count)}` : ""}`)
-    : [`in ${ids.size} ${noun(ids.size)}`];
-  return `${group.label} — ${parts.join(", ")}`;
-}
-/** The entry Adopt takes: the first one using the most common symbol, else the first. */
-function preferredSource(group: SuggestionGroup): SuggestionGroup["sources"][number] | undefined {
-  const top = group.symbols[0]?.symbol;
-  return group.sources.find(source => top !== undefined && source.entry.symbol === top) ?? group.sources[0];
-}
+/** The group's label; "sources" once a linked project is among them. */
+const groupLabel = (ctx: OverviewContext, group: SuggestionGroup): string =>
+  formatSuggestionLabel(group, group.sources.every(source => !isProject(ctx, source.sourceId)));
 function suggestionGroup(ctx: OverviewContext, group: SuggestionGroup): HTMLElement {
   const id = ctx.data.space.id;
   const adopt = (source: SuggestionGroup["sources"][number]): void => {
     if (!ctx.readOnly && !ctx.signal?.aborted) ctx.end.post({ type: "adoptTerm", id, sourceId: source.sourceId, termId: source.entry.id });
   };
-  const preferred = preferredSource(group);
+  const preferred = preferredSuggestionSource(group);
   const sources = renderElement("ul", { class: "gl-sug-sources" });
   for (const source of group.sources) {
     sources.append(renderElement("li", { class: "gl-sug-source" },
-      renderElement("div", { class: "gl-term-head" }, sourceLink(ctx, source.label, source.sourceId), originBadge(source.entry),
+      renderElement("div", { class: "gl-term-head" }, sourceLink(ctx, source.label, source.sourceId), renderOriginBadge(source.entry),
         source.entry.symbol ? renderElement("span", { class: "gl-sug-symbol", text: source.entry.symbol }) : null),
       renderElement("div", { class: "gl-sug-def", text: source.entry.definition }),
       renderOverviewAction("Adopt this", () => adopt(source), ctx.readOnly)));

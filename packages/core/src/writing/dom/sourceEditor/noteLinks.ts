@@ -7,7 +7,7 @@ import {
   type ILogger, type ManuscriptOrigin, type NoteInsertSource, type NoteInsertable, type OriginState, type PaperRecord,
 } from "../../../index.js";
 import { pickQuickEntry, showToast, type QuickPickEntry } from "../../../ui/dom/index.js";
-import { applyRangeEdit, createLinkController, insertBlock, openDiffDialog, toOffset, type LinkActions, type LinkButton, type LinkController, type LinkMark, type LinkRuntime as SharedRuntime } from "./linkMarks.js";
+import { applyLinkUpdate, applyRangeEdit, createLinkController, insertBlock, openDiffDialog, toOffset, type LinkActions, type LinkButton, type LinkController, type LinkMark, type LinkRuntime as SharedRuntime } from "./linkMarks.js";
 
 const MODULE = "editor.noteLinks";
 const PAPER_NOTE = /^paper:(.+)\/notes\.qmd$/;
@@ -163,9 +163,7 @@ async function applyUpdate(rt: LinkRuntime, view: EditorView, line: number): Pro
     showToast(formatError(error), "info");
     return;
   }
-  if (!update || view.state.doc !== doc) { void rt.refresh(view); return; }
-  applyRangeEdit(view, doc, update);
-  await rt.refresh(view);
+  await applyLinkUpdate(view, doc, rt.refresh, update && (() => applyRangeEdit(view, doc, update)));
 }
 
 async function showDiff(rt: LinkRuntime, view: EditorView, line: number): Promise<void> {
