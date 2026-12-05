@@ -8,8 +8,8 @@ import type { PaperSourceFacts } from "./types.js";
 
 const MODULE = "paperSource/load";
 
-/** Bumped when the parser's output changes, so cached facts of an older parser are parsed again (from the cached e-print, without a download). */
-export const SOURCE_FACTS_VERSION = 1;
+/** Bumped when the parser's output changes, so cached facts of an older parser are parsed again (from the cached e-print, without a download). 2: facts carry `glossary`. */
+export const SOURCE_FACTS_VERSION = 2;
 /** How long a paper without readable source (or a failed download) is not tried again. */
 export const SOURCE_FACTS_RETRY_MS = 24 * 60 * 60 * 1000;
 /** The file suffix of cached facts beside the cached e-prints. */
@@ -43,7 +43,8 @@ export function arxivSourceIdOf(record: Pick<PaperRecord, "doi" | "url">): strin
 }
 
 const isEmpty = (facts: PaperSourceFacts): boolean =>
-  facts.sections.length + facts.bibliography.length + facts.anchors.length + facts.labels.length === 0 && facts.abstract === undefined;
+  facts.sections.length + facts.bibliography.length + facts.anchors.length + facts.labels.length === 0 && facts.abstract === undefined
+  && (facts.glossary === undefined || facts.glossary.entries.length + facts.glossary.macros.length === 0);
 
 function readCached(bytes: Uint8Array | undefined): CachedFacts | undefined {
   if (bytes === undefined) { return undefined; }

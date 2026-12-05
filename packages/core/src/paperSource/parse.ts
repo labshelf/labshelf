@@ -3,6 +3,7 @@ import { findMainFile, flattenSource } from "../equations/flatten.js";
 import { removeComments } from "../latex/source.js";
 import { findSpaceEnd, readDelimited } from "../latex/sourceCommands.js";
 import { readBodyFacts } from "./bodyFacts.js";
+import { collectGlossaryFacts } from "./glossaryFacts.js";
 import { mergeBibEntries, readBibFile, readBibitems, readBiblatexBbl } from "./bibliography.js";
 import type { PaperSourceFacts, SourceBibEntry } from "./types.js";
 
@@ -85,7 +86,7 @@ export function parsePaperSource(input: ReadonlyMap<string, string>): PaperSourc
     const start = begin >= 0 ? begin + "\\begin{document}".length : 0;
     const endAt = flat.indexOf("\\end{document}", start);
     const body = flat.slice(start, endAt >= 0 ? endAt : flat.length);
-    return { ...readBodyFacts(body), bibliography: readBibliography(files, flat, body, main) };
+    return { ...readBodyFacts(body), bibliography: readBibliography(files, flat, body, main), glossary: collectGlossaryFacts(flat) };
   } catch {
     return { ...EMPTY };
   }
