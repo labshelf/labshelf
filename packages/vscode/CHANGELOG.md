@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.6
+
+- **Paper glossaries**: every paper gets a glossary of its terms, symbols and abbreviations, built on your computer from the PDF text (and an arXiv paper's source), with no model and no upload. The reader shows it in a Glossary tab and as hovers on the page; terms can be added, edited, hidden and regenerated, and **Add to glossary** sits in the selection bubble.
+- **Project glossaries**: a project keeps its own notation, with suggestions from the papers it cites grouped by concept, to adopt or hide in the Glossary panel. Hovering a term or a symbol macro such as `\eta` in the LabShelf editor or the VS Code text editor shows its definition.
+- **Insert Symbol Table** (LaTeX) writes a table of the glossary symbols the project uses, as a `tabular` or `nomencl` / `glossaries` entries, and marks it out of date when the glossary changes.
+- A Space's Glossary tab suggests terms from its papers and linked projects, grouped by concept.
+- **Settings > AI > Glossary**: Off, On demand or Automatic, with its own connection and model. Refine with AI sends only candidate sentences and symbols, never the PDF; after papers are added, LabShelf asks once per batch.
+- A rewritten Marketplace page.
+
 ## 0.0.5
 
 - **Settings > Tools** manages every program LabShelf runs: which copy is in use, a System or LabShelf choice per tool, install, test and remove, libraries, a portable R, a guided Wolfram Engine install and caches.
