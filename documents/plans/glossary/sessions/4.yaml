@@ -13,6 +13,10 @@ owns:
   - packages/core/__tests__/glossary/ai/
   - packages/vscode/src/activation/settingsPanel.ts
   - packages/browser/src/options/aiSettingsPort.ts
+  - packages/vscode/src/ai/aiSettingsHost.ts
+  - packages/core/src/ai/aiTests.ts
+  - packages/vscode/__tests__/ai/
+  - packages/browser/__tests__/options/settingsPort.test.ts
 status: pending
 packages:
   - id: "4.1"
@@ -51,6 +55,8 @@ packages:
     runner: {agent: implementer, model: opus}
     depends_on: ["4.1"]
     edit:
+      - {path: packages/vscode/src/ai/aiSettingsHost.ts, lines: "76-110", why: "the VS Code snapshot functions literal (line 85) and runTest live here: add functions.glossary and answer a glossary test target"}
+      - {path: packages/core/src/ai/aiTests.ts, lines: "1-120", why: "add testGlossaryAi beside testReadImagesAi, over askAiText (a tiny JSON prompt), shared by both hosts; AiTestTarget gains glossary"}
       - {path: packages/core/src/settingsTab/catalog.ts, lines: "283-298", why: "aiCard items: add 'glossary' after readImages"}
       - {path: packages/core/src/settingsTab/aiSettingsTab.ts, lines: "19-40", why: "AiSettingsSnapshot.functions gains glossary"}
       - {path: packages/core/src/settingsTab/dom/aiFunctionCards.ts, lines: "25-165", why: "Read images card and readAiUsePicker: the pattern for the Glossary card plus a segmented mode control"}
@@ -58,6 +64,7 @@ packages:
       - {path: packages/vscode/src/activation/settingsPanel.ts, lines: "260-293", why: "aiSettingsHostOf: include the glossary function in the snapshot and apply its ops, if not derived generically"}
       - {path: packages/browser/src/options/aiSettingsPort.ts, lines: "1-60", why: "same for the browser"}
     decided:
+      - "The glossary picker keeps the Test button: AiTestTarget gains 'glossary', answered in both hosts by a shared core testGlossaryAi (askAiText with a tiny prompt expecting JSON). Browser removeConnection also clears glossary.connectionId (orchestrator decision after the first implementer's missing report)."
       - "Read `node scripts/docs/doc.mjs ui` first. Card title 'Glossary'; description 'Generate or refine paper glossaries with AI. Glossaries are always built locally first.'; a segmented control 'Glossary with AI': Off | On demand | Automatic (On demand selected for a new install); under it the same connection and model picker as Read images, disabled when mode is Off."
       - "No new catalog field and no package.json configuration: the mode lives in AiSettings.glossary (decision of design.md AI section)."
       - "The implementer adds failing cases to packages/core/__tests__/settingsTab/dom/settingsTabView.test.ts first."
