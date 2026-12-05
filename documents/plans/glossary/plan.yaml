@@ -1,7 +1,7 @@
 schema: plan/v1
 slug: glossary
 title: Glossaries for papers, projects and Spaces
-status: approved
+status: done
 level: N3
 goal: "Every paper, writing project and Space has a glossary, and the three talk to each other. A paper's glossary is built locally (heuristics on the PDF text and the arXiv source) when it is added or first opened; the user edits it and adds terms. Projects and Spaces show suggestions from their papers (and a Space from its linked projects) to adopt or hide. Terms hover in the reader and in the LaTeX source editor; a project inserts a linked symbol table. With the user's own AI key the paper glossary can be refined, on demand or automatically. VS Code and browser; terminal out of scope."
 decisions:

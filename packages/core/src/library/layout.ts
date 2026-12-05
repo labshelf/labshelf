@@ -109,17 +109,6 @@ export function createPaperNotesLocator<T>(folderOf: (paperId: string) => T | un
   };
 }
 
-/**
- * Resolves a paper id to its glossary.json in the paper's own folder, like createPaperNotesLocator.
- * @returns the locator; it gives undefined for a paper the index does not hold
- */
-export function createPaperGlossaryLocator<T>(folderOf: (paperId: string) => T | undefined, join: Join<T>): (paperId: string) => T | undefined {
-  return (paperId) => {
-    const folder = folderOf(paperId);
-    return folder === undefined ? undefined : join(folder, PAPER_GLOSSARY_FILE);
-  };
-}
-
 export const SHARED_CONFIG_VERSION = 1;
 
 /** Every app owns its own namespace key (e.g. "terminal") and keeps the keys it does not know. */
