@@ -12,6 +12,7 @@ import { addProjectUpdateEvent, createLibraryCitationWiring, type LibraryCitatio
 import { bx, createPdfWorker, extensionPdfAssets } from "../../platform";
 import { getBrowserCellPorts } from "../../helper";
 import { createBrowserOutputSources, createLibraryOutputFiles } from "../../writing/outputSources";
+import type { BrowserProjectGlossary } from "../../writing/projectGlossary";
 import type { TabContext } from "./tabKinds";
 
 type DeckFeed = ReturnType<typeof createDeckWorkspaceFeed>;
@@ -169,9 +170,10 @@ function reviewDeps({ workspace, project }: TabContext, { projectId, path }: Edi
 /**
  * What the editor of a project file gets; a shared file this tab does not run opens read-only and takes no comments, which would land in comments.qmd and never reach the share.
  * @param consult the tab's consult windows, whose chips the editor's footer shows (its Consult button is in the toolbar); none without the page's live files
+ * @param glossary the project glossary behind the editor's hover and symbol table; none for a project without a ready folder
  */
 export function editorDeps(context: TabContext, entry: ProjectEntry, file: EditorFile, mode: SourceFileMode, review: ReviewModeState, feed: DeckFeed | undefined,
-  flush: () => Promise<boolean>, collab: SourceEditorDeps["collab"], consult: Consult | undefined,
+  flush: () => Promise<boolean>, collab: SourceEditorDeps["collab"], consult: Consult | undefined, glossary: BrowserProjectGlossary | undefined,
 ): SourceEditorDeps {
   const { fs, logger, tab, workspace, project } = context;
   const { projectId, path } = file;
@@ -187,6 +189,9 @@ export function editorDeps(context: TabContext, entry: ProjectEntry, file: Edito
     ...(citations ? { scopesOf: citations.scopesOf } : {}),
     ...(!readOnly && citations ? { libraryCitation: citations.libraryCitation } : {}),
     ...(collab ? { collab } : {}),
+    // The hover shows in any file; the symbol table is written only into a writable one.
+    ...(glossary ? { glossary: { entries: glossary.entries } } : {}),
+    ...(glossary && !readOnly ? { symbolTable: glossary.symbolTable } : {}),
     ...(!readOnly && entry.kind === "ready" ? { noteLinks: noteLinkSource(fs, logger, entry), codeLinks: codeLinkSource(fs, entry), outputLinks: outputLinkDeps(context, entry, projectId) } : {}),
     ...(readOnly ? { readOnly: true } : reviewDeps(context, file, review)),
     onSaved: () => void addProjectUpdateEvent({ fs, logger }, { id: projectId, folder: entry.folder }),
