@@ -19,6 +19,27 @@ Hidden entries in `spaces/` and folders without `space.json` are not Spaces.
 
 `space.json` holds folders, paper references, project ids, dates and the [desk](#desk). Papers are referenced by paper id and projects by project id ([library-format.md](library-format.md#labshelfyaml)); the paper or project stays where it is. `glossary.json` holds terms with an optional symbol and source paper.
 
+### Glossary terms
+
+`glossary.json` has the same shape for a paper, a project and a Space, and stays at version 1. The top level holds `version`, `terms` and an optional `generated`: `{heuristics, contentHash?, ai?: {provider, model, at}}`, which records what last made the automatic entries and is written after `terms`. A term is written with its known keys in this order, each optional key only when set, then its unknown keys:
+
+| Key | Type | Missing means |
+|---|---|---|
+| `id` | non-empty text; `auto-` and 12 hex characters for an automatic entry, the same on every device | the term is kept unread |
+| `term` | text | the term is kept unread |
+| `symbol` | LaTeX text | no symbol |
+| `kind` | `term`, `symbol` or `abbreviation` | `term` |
+| `definition` | text, may be empty | the term is kept unread |
+| `aliases` | list of text | none |
+| `origin` | `auto`, `ai` or `user` | `user`, so every older term is the user's |
+| `confidence` | number from 0 to 1 | none |
+| `anchor` | `{page?, quote?}` | none |
+| `source` | `{paperId, page?, termId?}`, `termId` naming the entry it was copied from | no source |
+| `overridden` | list of `term`, `symbol`, `definition` | none |
+| `hidden`, `edited` | `true` | false |
+
+A wrong-typed `id`, `term`, `definition`, `symbol` or `source` keeps the whole term unread and writes it back after the valid terms. A wrong-typed newer key (`kind` to `edited`, `generated`, `source.termId`) is ignored on read and written back unchanged, so the term still reads. Unknown keys at every level are kept, and a file written by an older LabShelf reads and writes back byte for byte.
+
 `space.json` may hold an optional top-level `icon`, the name of an icon of the Tabler library LabShelf ships (`packages/core/src/ui/icons/tabler/`). The Space shows it on its catalog card, its sidebar row and its page header in place of the layers icon. Changing the icon writes the key, and choosing Default removes it. An unknown name or a value of the wrong type is ignored on read and dropped on the next write; it never makes the Space read-only.
 
 A Space sits in one of three places, set by two optional top-level keys of `space.json`, written after `createdAt`:
