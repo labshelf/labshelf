@@ -2,31 +2,10 @@
 import type { PaperSourceFacts } from "../../paperSource/types.js";
 import type { HostBridge } from "./readerSession.js";
 import type { OutlineSourceEntry } from "../textOutline.js";
-
-export type SourceFactsListener = (facts: PaperSourceFacts) => void;
+import { ValueStore } from "./valueStore.js";
 
 /** The source facts of the open paper: undefined until the host sends them, which may be never (no arXiv source). */
-export class SourceFactsStore {
-  private value: PaperSourceFacts | undefined;
-  private readonly listeners = new Set<SourceFactsListener>();
-
-  get current(): PaperSourceFacts | undefined { return this.value; }
-
-  /** Calls `listener` with the facts now when they are known, and again each time the host sends them; returns the unsubscribe. */
-  subscribe(listener: SourceFactsListener): () => void {
-    this.listeners.add(listener);
-    if (this.value) { listener(this.value); }
-    return () => { this.listeners.delete(listener); };
-  }
-
-  set(facts: PaperSourceFacts): void {
-    this.value = facts;
-    for (const listener of [...this.listeners]) {
-      // One failing consumer must not keep the others from the facts.
-      try { listener(facts); } catch { /* the consumer logs its own failures */ }
-    }
-  }
-}
+export class SourceFactsStore extends ValueStore<PaperSourceFacts> {}
 
 /** A store fed by the host's `sourceFacts` messages. */
 export function attachSourceFacts(host: HostBridge): SourceFactsStore {
