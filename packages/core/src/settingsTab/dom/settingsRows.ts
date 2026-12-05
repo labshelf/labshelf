@@ -7,7 +7,7 @@ import {
 import type { SettingsTabEntry, SettingsTabPort, SettingsTabState, SettingsTabValue } from "../settingsTab.js";
 import { aiSender } from "./aiCardParts.js";
 import { renderAiConnectionsCard, type AiCardView } from "./aiConnectionsCard.js";
-import { renderReadImagesCard, renderSimilarCard } from "./aiFunctionCards.js";
+import { renderGlossaryCard, renderReadImagesCard, renderSimilarCard } from "./aiFunctionCards.js";
 import { renderControl } from "./settingsControls.js";
 import { describe, PREVIEW_DONE, renderPreviewBadge, renderStatusLine } from "./settingsText.js";
 
@@ -166,7 +166,8 @@ function renderPanelRow(item: SettingsPanelItem, mount: SettingsPanelMount): Row
 /** An AI card, drawn from the host's `state.ai` each time a state arrives. */
 function renderAiCardRow(context: RowContext, item: SettingsAiCardItem): RowView {
   const send = aiSender(context.port);
-  const card: AiCardView = item.card === "connections" ? renderAiConnectionsCard(send) : item.card === "readImages" ? renderReadImagesCard(send) : renderSimilarCard(send);
+  const card: AiCardView = item.card === "connections" ? renderAiConnectionsCard(send) : item.card === "readImages" ? renderReadImagesCard(send)
+    : item.card === "glossary" ? renderGlossaryCard(send) : renderSimilarCard(send);
   const element = renderElement("div", { class: "setting-panel", "data-setting": item.id }, card.element);
   return { element, item, searchText: searchTextOf(item), show(state) { if (state.ai) card.show(state.ai); }, dispose() {} };
 }
@@ -197,5 +198,6 @@ function isAiCardProvided(item: SettingsAiCardItem, state: SettingsTabState): bo
   if (item.card === "connections") return true;
   if (!ai.available) return false;
   if (item.card === "readImages") return ai.functions.readImages;
+  if (item.card === "glossary") return ai.functions.glossary === true;
   return ai.functions.similar && ai.index !== undefined;
 }

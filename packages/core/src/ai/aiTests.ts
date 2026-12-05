@@ -1,9 +1,10 @@
-// The AI settings' Test buttons: check a connection, read the sample equation with the Read images AI method or pix2tex, embed two texts.
+// The AI settings' Test buttons: check a connection, read the sample equation with the Read images AI method or pix2tex, ask the glossary's model
+// for a tiny JSON answer, embed two texts.
 // Each returns a status in plain words for the card; none throws, and no message carries a key.
 import { cleanLatexReply, EQUATION_ASK } from "../equations/aiVisionSource.js";
 import { base64ToBytes } from "../encoding/base64.js";
 import type { SettingsTabStatus } from "../settingsTab/settingsTab.js";
-import { AI_UNUSABLE_TEXT, AiRequestError, askAiVision, embedAiTexts, listAiModels, redactAiKey, resolveAiUseWithKeys, type AiFetch } from "./aiClient.js";
+import { AI_UNUSABLE_TEXT, AiRequestError, askAiText, askAiVision, embedAiTexts, listAiModels, redactAiKey, resolveAiUseWithKeys, type AiFetch } from "./aiClient.js";
 import { isPlausibleSampleLatex, SAMPLE_EQUATION_PNG_BASE64 } from "./aiSamples.js";
 import { AI_DEFAULT_EMBEDDING_MODELS, AI_DEFAULT_VISION_MODELS, isLocalConnection, type AiConnection, type AiSettings } from "./aiSettings.js";
 import type { AiCredentialStore } from "./credentials.js";
@@ -52,6 +53,37 @@ export async function testReadImagesAi(settings: AiSettings, credentials: AiCred
   try {
     const latex = cleanLatexReply(await askAiVision(use.connection, use.key, use.model, sampleEquationPng(), EQUATION_ASK, fetch));
     return isPlausibleSampleLatex(latex) ? ok(`Read the sample: ${shorten(latex)}`) : failed(`The model answered, but not with the sample's LaTeX: ${shorten(latex)}`);
+  } catch (error) {
+    return describeFailure(error, use.key);
+  }
+}
+
+const GLOSSARY_ASK = {
+  system: "You answer with JSON only, without any other text.",
+  prompt: 'Reply with this JSON object and nothing else: {"term":"glossary","ok":true}',
+  maxTokens: 40,
+};
+
+/** The reply's JSON object, also when the model wraps it in a code fence or words; undefined when it holds none. */
+function replyObject(reply: string): Record<string, unknown> | undefined {
+  const start = reply.indexOf("{");
+  const end = reply.lastIndexOf("}");
+  if (start === -1 || end < start) return undefined;
+  try {
+    const value: unknown = JSON.parse(reply.slice(start, end + 1));
+    return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Test of the glossary's AI: the connection and model it would use answer a tiny prompt with JSON (even while its mode is Off). */
+export async function testGlossaryAi(settings: AiSettings, credentials: AiCredentialStore, fetch: AiFetch): Promise<SettingsTabStatus> {
+  const use = await resolveAiUseWithKeys(settings, settings.glossary, credentials, AI_DEFAULT_VISION_MODELS);
+  if (typeof use === "string") return failed(AI_UNUSABLE_TEXT[use]);
+  try {
+    const reply = await askAiText(use.connection, use.key, use.model, GLOSSARY_ASK, fetch);
+    return replyObject(reply)?.["ok"] === true ? ok(`Works · ${use.model}`) : failed(`The model answered, but not with the JSON asked for: ${shorten(reply)}`);
   } catch (error) {
     return describeFailure(error, use.key);
   }

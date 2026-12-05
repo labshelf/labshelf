@@ -1,7 +1,7 @@
 // The AI category of Settings in VS Code: builds its snapshot (connections, keys, notices, pix2tex, the Similar papers index, the last tests)
 // and runs its operations over the AI settings store, the Similar papers service, pix2tex and the machine's key records.
 import {
-  deriveAiKeyNotices, hideAiKeyNotice, recordAiKeyAdded, testAiConnection, testEmbedding, testPix2texReply, testReadImagesAi,
+  deriveAiKeyNotices, hideAiKeyNotice, recordAiKeyAdded, testAiConnection, testEmbedding, testGlossaryAi, testPix2texReply, testReadImagesAi,
   type AiFetch, type AiIndexInfo, type AiKeyRecords, type AiSettings, type AiSettingsOp, type AiSettingsSnapshot, type AiTestTarget, type Pix2texState,
   type SettingsTabStatus,
 } from "@labshelf/core";
@@ -82,7 +82,7 @@ export function createAiSettingsHost(deps: AiSettingsHostDeps): AiSettingsHost {
     ]);
     return {
       settings, keys, notices: file ? deriveAiKeyNotices(file, "vscode", keyed) : [], available: true,
-      functions: { readImages: true, similar: true },
+      functions: { readImages: true, similar: true, glossary: true },
       ...(pix ? { pix2tex: pix } : {}),
       index: { enabled: deps.indexEnabled(), ...(info ? { info } : {}), rebuilding: deps.service.rebuilding() },
       models: { ...models },
@@ -99,6 +99,7 @@ export function createAiSettingsHost(deps: AiSettingsHostDeps): AiSettingsHost {
     const settings = await deps.store.read();
     if (target === "readImages.ai") return testReadImagesAi(settings, deps.store.credentials, deps.fetch);
     if (target === "similar") return testEmbedding(settings, deps.store.credentials, deps.fetch);
+    if (target === "glossary") return testGlossaryAi(settings, deps.store.credentials, deps.fetch);
     if (target === "readImages.pix2tex") {
       const host = pix2tex();
       return host ? testPix2texReply((png) => host.read(png)) : { text: "pix2tex is not available before a library is open", tone: "error" };
@@ -138,6 +139,7 @@ export function createAiSettingsHost(deps: AiSettingsHostDeps): AiSettingsHost {
     };
     await writeSettings((settings) => ({
       ...settings, connections: settings.connections.filter((c) => c.id !== id), readImages: unpick(settings.readImages), similar: unpick(settings.similar),
+      glossary: unpick(settings.glossary),
     }))();
     await deps.store.credentials.delete(id);
     delete models[id];

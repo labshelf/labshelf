@@ -2,7 +2,7 @@
 // keys added in another app (records read through LabShelf Helper), pix2tex through the helper, and the Test results kept in memory.
 // Without a ready helper the browser offers no AI feature, and the snapshot says so.
 import {
-  deriveAiKeyNotices, formatError, hideAiKeyNotice, recordAiKeyAdded, testAiConnection, testPix2texReply, testReadImagesAi,
+  deriveAiKeyNotices, formatError, hideAiKeyNotice, recordAiKeyAdded, testAiConnection, testGlossaryAi, testPix2texReply, testReadImagesAi,
   type AiFetch, type AiProviderKind, type AiSettingsOp, type AiSettingsSnapshot, type ILogger, type Pix2texState, type SettingsTabStatus,
 } from "@labshelf/core";
 import { helperCanOcr, type HelperState, type ILatexHelper } from "@labshelf/core/helper";
@@ -68,6 +68,7 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
       return result.status;
     }
     if (target === "readImages.ai") return testReadImagesAi(settings, credentials, aiFetch);
+    if (target === "glossary") return testGlossaryAi(settings, credentials, aiFetch);
     if (target === "readImages.pix2tex") {
       const helper = await readyHelper();
       if (!helper || !helperCanOcr(helper.status())) return { text: "pix2tex needs LabShelf Helper", tone: "error" };
@@ -102,7 +103,7 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
         keys: keyed.map((c) => c.id),
         notices: records ? deriveAiKeyNotices(records, "browser", new Set(keyed.map((c) => c.provider))) : [],
         available: ready !== undefined,
-        functions: { readImages: true, similar: false },
+        functions: { readImages: true, similar: false, glossary: true },
         ...(canOcr ? { pix2tex: { state: pix2tex ?? "installed" } } : {}),
         models: { ...models },
         tests: { ...tests },
@@ -126,11 +127,13 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
           const settings = await readAiSettings();
           const { connectionId: _images, ...readImages } = settings.readImages;
           const { connectionId: _similar, ...similar } = settings.similar;
+          const { connectionId: _glossary, ...glossary } = settings.glossary;
           await writeAiSettings({
             ...settings,
             connections: settings.connections.filter((c) => c.id !== op.id),
             readImages: settings.readImages.connectionId === op.id ? readImages : settings.readImages,
             similar: settings.similar.connectionId === op.id ? similar : settings.similar,
+            glossary: settings.glossary.connectionId === op.id ? glossary : settings.glossary,
           });
           await credentials.delete(op.id);
           delete models[op.id];
