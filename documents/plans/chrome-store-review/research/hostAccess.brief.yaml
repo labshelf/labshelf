@@ -1,0 +1,84 @@
+schema: brief/v1
+area: Chrome extension host access (packages/browser) for Web Store review without broad host permissions
+question: "which extension code makes cross-origin requests or touches tabs, from which context, on which hosts, with or without a gesture, and does any of it load remote code"
+sha: bf16adfc9
+reuse:
+- {symbol: requestLoopbackAccess, path: packages/browser/src/relay/account.ts, lines: "66-75", why: "the only permissions.request in the extension; asks for http://127.0.0.1/* and throws a user-facing refusal; keeps the gesture because it runs first after the click (INVARIANT at connect(), line ~147); the template for any optional-host request"}
+- {symbol: readScriptingApi, path: packages/browser/src/capture/tabFetch.ts, lines: "6-12", why: "single place that finds chrome.scripting (webextension-polyfill omits it); every executeScript call goes through it"}
+- {symbol: fetchText, path: packages/core/src/import/registries/http.ts, lines: "30-48", why: "one choke point for every registry GET (crossref, openalex, semantic scholar, datacite, ncbi, europepmc, dblp, openlibrary, google books, arxiv); sends Accept and User-Agent, no credentials; fixed host list can be derived from the URLs built in registries/*.ts"}
+- {symbol: fetchOnce, path: packages/core/src/import/pdfFinder/client.ts, lines: "206-240", why: "the single fetch of every PDF and landing candidate, redirect follow, credentials passed through; target hosts are arbitrary (Unpaywall/OpenAlex/S2/publisher rules/custom resolvers/library proxies)"}
+- {symbol: createPacedFetch, path: packages/core/src/import/pdfFinder/engine.ts, lines: "130-190", why: "wraps env.fetch for the finder; a place to detect a missing host grant per origin"}
+- {symbol: PUBLISHER_RULES, path: packages/core/src/import/pdfFinder/platforms.ts, lines: "79-370", why: "the closed list of about 30 publisher hosts the finder builds PDF URLs for, useful as an optional-host candidate list"}
+- {symbol: DICTIONARY_CATALOG, path: packages/core/src/writing/proofing/catalog.ts, lines: "85-127", why: "jsdelivr dictionary and frequency-list URLs (data only)"}
+- {symbol: createObservedConnection, path: packages/core/src/collab/relays/relayWatch.ts, lines: "126-140", why: "wraps relay fetch and WebSocket factory; relay URLs are arbitrary workers.dev but the Worker sends CORS * (relay/worker/relayAnswers.ts:24-27)"}
+edit:
+- {path: packages/browser/manifest.chrome.json, lines: "14-37", why: "permissions, host_permissions list (crossref, unpaywall, ncbi eutils, export.arxiv, arxiv plus https://*/* and http://*/*); content_scripts matches https://*/* with include_globs (still counts as broad); web_accessible_resources matches <all_urls>"}
+- {path: packages/browser/manifest.firefox.json, lines: "30-48", why: "same catch-all host_permissions and content_scripts; keep in step or decide per browser"}
+- {path: packages/browser/src/background/entry.ts, lines: "122-137", why: "tabs.onUpdated handler reads tab.url for onTabLoaded (sign-in watch) and onPdfTabLoaded (PDF offers); tab.url is undefined for tabs with no host grant or activeTab"}
+- {path: packages/browser/src/capture/tabFetch.ts, lines: "24-60,80-162", why: "fetchInTab and the helper-tab path (executeScript on arbitrary publisher tabs, from a background run, no activeTab); fetchFromTab falls back to SW fetchPdf"}
+- {path: packages/browser/src/capture/pageProbe.ts, lines: "80-108", why: "readTabPage executeScript on the active tab (needs activeTab or host); fetchLandingFacts SW fetch with credentials to arbitrary page URLs"}
+- {path: packages/browser/src/capture/accessWatches.ts, lines: "60-133", why: "per-tab watch after the user opens a publisher page: needs tab.url, executeScript, fetchPdf on arbitrary origins, no gesture"}
+- {path: packages/browser/src/background/offers.ts, lines: "185-253", why: "automatic PDF offers from downloads.onChanged and tabs.onUpdated; refetch via fetchInTab or fetchPdf"}
+- {path: packages/browser/src/background/copyRequest.ts, lines: "27-50", why: "findAuthorContacts SW fetch with credentials to the article page or doi.org"}
+- {path: packages/browser/src/background/handlers.ts, lines: "68-75,334-340", why: "tabUrl() uses tabs.get().url; answerListTabs filters on t.url and returns nothing without host permission"}
+- {path: packages/browser/src/relay/account.ts, lines: "66-75,118-152", why: "existing runtime permission request; api.cloudflare.com calls follow from the same dialogs"}
+read:
+- {path: packages/browser/src/popup/entry.ts, lines: "30-90", why: "reads the active tab's url with tabs.query under the action-click activeTab grant; shows 'This page can't be saved' for non-http pages"}
+- {path: packages/browser/src/relay/signIn.ts, lines: "20-80", why: "needs tab.url of the loopback redirect via tabs.onUpdated; why 127.0.0.1 is granted at runtime"}
+- {path: packages/browser/src/libraryUi/libraryPage.ts, lines: "300-312,355-362", why: "startMirrorTriggers: automatic run and setInterval pull for the remote library mirror, no gesture"}
+- {path: packages/browser/src/libraryUi/mountProjectWiring.ts, lines: "136-145", why: "updateOwnRelayOnStart and retireOwnRelayIfDue on every library page mount, plus the hourly startRelayChecks; automatic api.cloudflare.com calls"}
+- {path: packages/core/src/relay/relayClient.ts, lines: "37-60,148-160", why: "api.cloudflare.com/client/v4 requests (bearer) and relay /version"}
+- {path: packages/core/src/relay/relayOAuth.ts, lines: "9-20,100-125", why: "dash.cloudflare.com oauth2 auth and token endpoints, loopback redirect 127.0.0.1:<port>/callback"}
+- {path: packages/core/src/import/pdfFinder/openAccess.ts, lines: "25-60,90-100,165-175", why: "unpaywall, pmc S3, europe pmc, openalex resolvers; PDF URLs from their payloads are arbitrary hosts"}
+- {path: packages/core/src/import/pdfFinder/engine.ts, lines: "55-75,185-190,290-360", why: "doi.org landing fetch with cookies; helper-tab and library-proxy retry stages"}
+- {path: packages/core/src/import/pdfFinder/finder.ts, lines: "130-145,205-230", why: "bare-fetch wiring, credentials, viaHelperTab, proxies options"}
+- {path: packages/core/src/ai/aiSettings.ts, lines: "10-30", why: "fixed AI provider bases plus user-entered base URL (including localhost Ollama); fetched from options, reader and paperObjects pages"}
+- {path: packages/core/src/relay/worker/relayAnswers.ts, lines: "20-30", why: "relay Worker CORS headers: Allow-Origin *, so relay fetches from extension pages need no host permission"}
+- {path: packages/core/src/templates/templateCatalog.ts, lines: "120-165", why: "data.jsdelivr.com stats fetch; with communitySource.ts:154 (cdn.jsdelivr.net) and universeSource.ts:12,102 (packages.typst.org)"}
+- {path: packages/browser/manifest.chrome.json, lines: "56-70", why: "content_scripts match https://*/* with globs for Scholar and Google, plus web_accessible_resources <all_urls>"}
+callers:
+- {symbol: readTabPage, path: packages/browser/src/capture/pdfFinding.ts, lines: "70-74"}
+- {symbol: readTabPage, path: packages/browser/src/capture/accessWatches.ts, lines: "77"}
+- {symbol: fetchInTab, path: packages/browser/src/capture/pdfFinding.ts, lines: "72"}
+- {symbol: fetchInTab, path: packages/browser/src/background/offers.ts, lines: "195"}
+- {symbol: fetchInTab, path: packages/browser/src/capture/accessWatches.ts, lines: "66,81"}
+- {symbol: fetchViaHelperTab, path: packages/browser/src/capture/pdfFinding.ts, lines: "99"}
+- {symbol: fetchLandingFacts, path: packages/browser/src/capture/pdfFinding.ts, lines: "122,159"}
+- {symbol: onTabLoaded, path: packages/browser/src/background/entry.ts, lines: "126"}
+- {symbol: onPdfTabLoaded, path: packages/browser/src/background/entry.ts, lines: "127"}
+- {symbol: onDownloadChanged, path: packages/browser/src/background/entry.ts, lines: "131"}
+- {symbol: createPageRemoteAccess, path: packages/browser/src/libraryUi/libraryPage.ts, lines: "359"}
+- {symbol: updateOwnRelayOnStart, path: packages/browser/src/libraryUi/mountProjectWiring.ts, lines: "139"}
+- {symbol: requestLoopbackAccess, path: packages/browser/src/relay/account.ts, lines: "127,149"}
+- {symbol: findPaperPdf, path: packages/browser/src/capture/pdfFinding.ts, lines: "76"}
+- {symbol: findAuthorContacts, path: packages/browser/src/background/copyRequest.ts, lines: "31"}
+tests:
+- {path: packages/browser/__tests__/capture/tabFetch.test.ts, covers: "fetchInTab and helper-tab flow"}
+- {path: packages/browser/__tests__/capture/pageProbe.test.ts, covers: "readTabPage executeScript probe and landing fetch"}
+- {path: packages/browser/__tests__/capture/accessWatches.test.ts, covers: "sign-in watch via tabs.onUpdated"}
+- {path: packages/browser/__tests__/capture/pdfFinding.test.ts, covers: "draft, findPdf and save"}
+- {path: packages/browser/__tests__/background/offers.test.ts, covers: "download and tab PDF offers"}
+- {path: packages/browser/__tests__/background/handlers.test.ts, covers: "capture handlers, tabs.list"}
+- {path: packages/browser/__tests__/background/copyRequest.test.ts, covers: "ask-the-author fetch and mailto"}
+- {path: packages/browser/__tests__/relay/account.test.ts, covers: "permissions.request for loopback, connect gesture"}
+- {path: packages/browser/__tests__/relay/signIn.test.ts, covers: "loopback redirect via tabs.onUpdated"}
+- {path: packages/browser/__tests__/relay/rotate.test.ts, covers: "hourly relay check and retirement"}
+- {path: packages/browser/__tests__/remoteLibrary, covers: "mirror access and triggers"}
+contracts: ["code#placement", "contracts/relay", "contracts/remote-library", "contracts/directory", "contracts/templates"]
+commands:
+- "node scripts/agents/run.mjs test browser -- packages/browser/__tests__/capture"
+- "node scripts/agents/run.mjs test browser -- packages/browser/__tests__/relay/account.test.ts"
+- "node scripts/agents/run.mjs test browser -- packages/browser/__tests__/background"
+risks:
+- "No code uses permissions.contains, onAdded or onRemoved; only relay/account.ts:72 uses permissions.request. No optional-host machinery exists to reuse beyond requestLoopbackAccess."
+- "activeTab is declared but never relied on by name; today the catch-all grants everything. tabs.onUpdated handlers (entry.ts:124) read tab.url, which Chrome hides for tabs without host permission or the tabs permission, so the sign-in watch and the automatic PDF offers would go silent, not throw."
+- "answerListTabs (handlers.ts:334) returns an empty list without host permission, since it filters on t.url."
+- "The finder's targets are arbitrary (Unpaywall/OpenAlex/S2/publisher rules/custom resolvers/library proxies/doi.org redirects) and are fetched from the SW with credentials:include; CORS cannot cover those. PDF capture from a background fetch needs host permission per origin, at request time, after awaits that lose the gesture."
+- "Fixed API hosts in registries beyond the 5 in the manifest: api.openalex.org, api.semanticscholar.org, api.datacite.org, www.ebi.ac.uk, www.ncbi.nlm.nih.gov, dblp.org, openlibrary.org, www.googleapis.com, pmc-oa-opendata.s3.amazonaws.com, doi.org. They currently work only through https://*/*. registries/http.ts sends Accept and User-Agent headers, so cross-origin they would need a CORS preflight; I did not test CORS of any third-party host."
+- "Cloudflare API (api.cloudflare.com, dash.cloudflare.com) is called automatically at every library page mount (mountProjectWiring.ts:139), hourly (relay/rotate.ts), and on the mirror timers. CORS for bearer-token requests was not verified; I assumed host permission is needed."
+- "Relay Worker sends Access-Control-Allow-Origin * so workers.dev relay fetches need no host permission; WebSockets (relay, helper ws://127.0.0.1) need none either. labshelf.org/api/directory CORS not checked."
+- "content_scripts matches https://*/* (with include_globs) and web_accessible_resources <all_urls> are also broad host access in review, independent of host_permissions. Scholar and Google ccTLD hosts do not fit a short static match list."
+- "Search hits saved from the Scholar content script are not an extension gesture, so activeTab is not granted for those; the landing fetch and PDF find go to arbitrary hosts."
+- "Not checked: localSync and consult for any tab or network use (grep found no fetch, tabs or scripting there); Firefox-specific behaviour of optional hosts; bundled Wasm provenance in build/*.mjs."
+- "doi.org: fetched from core engine.ts:64 with credentials and cookies, followed by redirects to the publisher; also used by copyRequest.ts:29. A grant for doi.org alone does not cover the redirect target when CORS is missing."
+- "User-Agent in registries/http.ts:35 is a forbidden header in browsers and is silently dropped, so the polite-pool mailto only reaches servers via the Accept header path and the email query param (unpaywall, openalex)."

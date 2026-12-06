@@ -3,7 +3,9 @@ const session: Record<string, unknown> = {};
 const create = jest.fn();
 const update = jest.fn();
 const get = jest.fn();
+const hasSiteAccess = jest.fn();
 jest.mock("../../src/platform", () => ({
+  hasSiteAccess: () => hasSiteAccess(),
   bx: {
     tabs: { create: (o: unknown) => create(o), update: (id: number, o: unknown) => update(id, o), get: (id: number) => get(id) },
     storage: { session: {
@@ -32,6 +34,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   create.mockResolvedValue({ id: 5 });
   get.mockResolvedValue({ id: 5, status: "loading" });
+  hasSiteAccess.mockResolvedValue(true);
 });
 
 describe("the watched access tab", () => {
@@ -97,6 +100,20 @@ describe("the watched access tab", () => {
     await onTabLoaded(d, 5, ACCESS.url);
     expect(d.attach).not.toHaveBeenCalled();
     jest.restoreAllMocks();
+  });
+
+  it("opens the page without a watch when the all-sites grant is missing, saying so once in the log", async () => {
+    hasSiteAccess.mockResolvedValue(false);
+    get.mockResolvedValue({ id: 5, status: "complete", url: ACCESS.url });
+    fetchInTab.mockResolvedValue({ finalUrl: ACCESS.url, pdf: { bytes: PDF, url: ACCESS.url } });
+    const d = deps();
+    await openAccessTab(d, PAPER, ACCESS);
+    expect(create).toHaveBeenCalledWith({ url: ACCESS.url, active: true });
+    expect(fetchInTab).not.toHaveBeenCalled();
+    await onTabLoaded(d, 5, ACCESS.url);
+    expect(d.attach).not.toHaveBeenCalled();
+    expect(d.log.log).toHaveBeenCalledTimes(1);
+    expect(d.log.log).toHaveBeenCalledWith("INFO", "capture", expect.stringContaining("no site access"), expect.anything());
   });
 
   it("ignores tabs it does not watch", async () => {

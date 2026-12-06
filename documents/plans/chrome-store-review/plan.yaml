@@ -1,0 +1,85 @@
+schema: plan/v1
+slug: chrome-store-review
+title: Chrome Web Store review without broad host permissions
+status: approved
+level: N2
+goal: >-
+  The Chrome build of the browser extension passes Chrome Web Store review without the broad-host-permission in-depth
+  review: access to all sites becomes an optional permission the user grants on first use, the install-time host list
+  is the fixed set of APIs the app calls on its own, and the store justifications and privacy policy are written.
+decisions:
+  - id: D1
+    text: >-
+      manifest.chrome.json moves "https://*/*" and "http://*/*" from host_permissions to optional_host_permissions.
+      Required host_permissions become the fixed hosts the app calls without a user gesture: api.crossref.org,
+      api.unpaywall.org, api.openalex.org, api.semanticscholar.org, api.datacite.org, www.ebi.ac.uk,
+      eutils.ncbi.nlm.nih.gov, www.ncbi.nlm.nih.gov, dblp.org, openlibrary.org, www.googleapis.com, export.arxiv.org,
+      arxiv.org, pmc-oa-opendata.s3.amazonaws.com, api.cloudflare.com, dash.cloudflare.com, labshelf.org (all as
+      "https://<host>/*"). permissions stay as they are; activeTab becomes load-bearing for the popup capture. `key`
+      is not touched. manifest.firefox.json is not changed in this plan.
+    why: >-
+      host_permissions and content_scripts matches of https://*/* trigger the in-depth review. The listed hosts are
+      the registries (core/src/import/registries, pdfFinder/openAccess.ts), Cloudflare (relay, called at every library
+      page mount and hourly) and labshelf.org (directory), see research/hostAccess.brief.yaml.
+  - id: D2
+    text: >-
+      The user grants access to all sites on first use (user decision, 2026-12-06). New module
+      packages/browser/src/platform/siteAccess.ts: hasSiteAccess(), requestSiteAccess() and onSiteAccessChanged(),
+      over bx.permissions with origins ["https://*/*", "http://*/*"]. requestSiteAccess is called first in a click
+      handler, before any await, like requestLoopbackAccess in relay/account.ts.
+    why: Chrome needs a user gesture for permissions.request, and Firefox drops it after an await.
+  - id: D3
+    text: >-
+      Without the grant, saving the current tab still works through activeTab and the fixed APIs. The PDF find does
+      not start its arbitrary-host stages; it reports a distinct "needs site access" state, not "no PDF found", with
+      an Allow button in the popup and wherever the library page shows the Find PDF result. A Settings card in
+      category "papers" (Finding papers, core/src/settingsTab/catalog.ts, mounted in
+      browser/src/options/settingsPanels.ts) shows the state and offers Allow. Automatic flows (sign-in watch
+      accessWatches.ts, PDF offers offers.ts, tabs.list in handlers.ts) return early without the grant and stay
+      silent. Ask-the-author (copyRequest.ts) reports the same "needs site access" state.
+    why: Without the grant, those fetches fail on CORS and would look like a missing PDF.
+  - id: D4
+    text: >-
+      Google results content script: the manifest matches only "https://scholar.google.com/scholar*" and
+      "https://www.google.com/search*". With the grant, the background registers the same script with
+      scripting.registerContentScripts for every Google domain (scholar.google.<tld>/scholar*,
+      www.google.<tld>/search*), on startup, onInstalled and permissions.onAdded, and unregisters it on onRemoved.
+      Registration is skipped when the manifest's static content script already matches https://*/* (the Firefox
+      manifest). chrome.scripting is reached through readScriptingApi (capture/tabFetch.ts).
+    why: >-
+      Match patterns allow no wildcard TLD, and Scholar redirects many countries to a country domain.
+      registerContentScripts has no include_globs, so the domain list is explicit.
+  - id: D5
+    text: >-
+      AI provider connection: the Settings click that saves or tests a provider requests that provider's origin
+      (permissions.request of "<origin>/*") before its first fetch, when it is not already granted.
+    why: Provider CORS is unverified, and asking for one origin is a smaller prompt than all sites.
+  - id: D6
+    text: >-
+      Store documents: documents/release/chrome-web-store.md (single purpose, one justification per permission and
+      per host, Privacy tab data-type answers, remote code "No", reviewer notes including that the native LaTeX helper
+      is optional). The privacy policy already exists (website/privacy.html, live at https://labshelf.org/privacy, written by the user); this plan only adds Google Books (www.googleapis.com, core/src/import/registries/books.ts), the one service it does not name.
+    why: The Privacy tab needs a policy URL, and the checkboxes must match the policy.
+  - id: D7
+    text: >-
+      Out of scope: web_accessible_resources (libraryPage stays exposed to <all_urls> for the web+labshelf protocol
+      handler), the Firefox manifest, a package:chrome zip script, source maps and the Plotly chunk size.
+    why: The user asked to focus on the review first; the store zip comes after.
+acceptance:
+  - {id: A1, check: "dist/chrome/manifest.json has no https://*/*, http://*/* or <all_urls> in host_permissions or content_scripts matches; optional_host_permissions holds https://*/* and http://*/*"}
+  - {id: A2, check: "A manifest test pins A1 and the D1 host list"}
+  - {id: A3, check: "siteAccess unit tests: has/request/onChanged over a fake bx.permissions; request is called before any await in its click handlers"}
+  - {id: A4, check: "Without the grant, findPdf returns the needs-site-access state and makes no fetch to a host outside D1 (unit test with a fake fetch)"}
+  - {id: A5, check: "Content script registration: registers the Google domain list when granted, unregisters on removal, skips when the manifest already matches https://*/* (unit test)"}
+  - {id: A6, check: "Manual: unpacked Chrome build on a fresh profile shows no 'all websites' install warning; popup on a paper page saves metadata and shows Allow; after Allow the PDF find runs; Scholar on scholar.google.com.br shows Save buttons after the grant"}
+  - {id: A7, check: "typecheck browser and core, build chrome and firefox through node scripts/agents/run.mjs"}
+  - {id: A8, check: "documents/release/chrome-web-store.md exists and names every D1 host and every permission; website/privacy.html names every service in research/hostAccess.brief.yaml, Google Books included"}
+sessions:
+  - id: "1"
+    file: sessions/1.yaml
+    depends_on: []
+    owns: [packages/browser/manifest.chrome.json, packages/browser/src/platform/siteAccess.ts, packages/browser/src/platform/index.ts, packages/browser/src/platform/messages.ts, packages/browser/src/background, packages/browser/src/capture, packages/browser/src/popup, packages/browser/src/libraryUi/host/handlers.ts, packages/browser/src/libraryUi/libraryPage.ts, packages/core/src/libraryUi/protocol/messages.ts, packages/core/src/libraryUi/copy.ts, packages/core/src/libraryUi/dom/flows/pdfFlows.ts, packages/browser/__tests__/platform/siteAccess.test.ts, packages/browser/__tests__/background, packages/browser/__tests__/capture, packages/browser/__tests__/popup, packages/browser/__tests__/libraryUi/host, packages/core/__tests__/libraryUi/dom/flows/pdfFlows.test.ts]
+  - id: "2"
+    file: sessions/2.yaml
+    depends_on: ["1"]
+    owns: [packages/browser/src/options, packages/core/src/settingsTab/catalog.ts, packages/browser/__tests__/options, documents/release/chrome-web-store.md, website/privacy.html]

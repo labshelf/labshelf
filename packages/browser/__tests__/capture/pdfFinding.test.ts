@@ -1,7 +1,7 @@
 /** The popup note becomes the first item of the captured paper's notes.qmd, written through the notes store after the paper exists. */
 import type { ILogger, ImportedPaper, PaperRecord, PdfFetchOptions, PdfSearch, ResolvedPdf } from "@labshelf/core";
 
-jest.mock("webextension-polyfill", () => ({ storage: { local: { get: async () => ({}), set: async () => undefined } } }));
+jest.mock("webextension-polyfill", () => ({ permissions: { contains: jest.fn(async () => true) }, storage: { local: { get: async () => ({}), set: async () => undefined } } }));
 jest.mock("../../src/storage/records", () => ({ ...jest.requireActual("../../src/storage/records"), listCachedPaperRecords: async () => [], writeCachedPaperRecord: async () => undefined }));
 
 const mockSettings = { customResolvers: [], contactEmail: "me@uni.edu", lastFolder: "papers/Thesis" };

@@ -1,7 +1,7 @@
 /** What the browser hands the core PDF search: the draft's record, the user's custom resolvers, cookies and the tab. */
 import type { CustomResolver, Doi, ILogger, PdfFetchOptions, PdfSearch } from "@labshelf/core";
 
-jest.mock("webextension-polyfill", () => ({ storage: { local: { get: async () => ({}), set: async () => undefined } } }));
+jest.mock("webextension-polyfill", () => ({ permissions: { contains: jest.fn(async () => true) }, storage: { local: { get: async () => ({}), set: async () => undefined } } }));
 jest.mock("../../src/storage/records", () => ({ ...jest.requireActual("../../src/storage/records"), listCachedPaperRecords: async () => [], writeCachedPaperRecord: async () => undefined }));
 
 const mockSettings = {

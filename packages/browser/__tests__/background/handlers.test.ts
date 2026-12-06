@@ -7,9 +7,15 @@ const mockDraftFromRecord = jest.fn();
 const mockAttach = jest.fn(async () => ({ record: {}, written: true }));
 const mockPublishedDoiOf = jest.fn();
 const mockBroadcast = jest.fn();
+const mockHasSiteAccess = jest.fn();
+const mockQueryTabs = jest.fn();
+const mockReadTabDraft = jest.fn();
+const mockRefreshPdfSearch = jest.fn();
 
 jest.mock("../../src/platform", () => ({
-  bx: {}, readSettings: async () => ({ contactEmail: "me@uni.edu" }),
+  bx: { tabs: { query: (q: unknown) => mockQueryTabs(q), get: async () => ({ url: "https://x.org/a" }) } },
+  readSettings: async () => ({ contactEmail: "me@uni.edu" }),
+  hasSiteAccess: () => mockHasSiteAccess(),
 }));
 jest.mock("../../src/storage", () => ({
   listCachedPaperRecords: async () => mockRecords, buildFolderTree: () => [], pdfDirs: () => new Set(),
@@ -20,15 +26,19 @@ jest.mock("../../src/capture/index", () => ({
   findPdf: (...a: unknown[]) => mockFindPdf(...a),
   normalizeFolder: (f: string) => f,
   derivePdfMiss: () => ({ reason: "miss-summary" }),
+  refreshPdfSearch: (...a: unknown[]) => mockRefreshPdfSearch(...a),
 }));
-jest.mock("../../src/background/drafts", () => ({ removePaperDrafts: jest.fn() }));
+jest.mock("../../src/background/drafts", () => ({
+  removePaperDrafts: jest.fn(),
+  readTabDraft: (...a: unknown[]) => mockReadTabDraft(...a),
+}));
 jest.mock("../../src/background/broadcast", () => ({ sendLibraryChanged: (...a: unknown[]) => mockBroadcast(...a) }));
 jest.mock("@labshelf/core", () => ({
   ...jest.requireActual("@labshelf/core"),
   findPublishedDoi: (...a: unknown[]) => mockPublishedDoiOf(...a),
 }));
 
-import { answerFindBetterPdf } from "../../src/background/handlers";
+import { answerCaptureFindPdf, answerFindBetterPdf, answerListTabs } from "../../src/background/handlers";
 
 const log: ILogger = { log: async () => undefined, error: async () => undefined };
 const mutations = {} as never;
@@ -45,6 +55,27 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRecords = [record()];
   mockPublishedDoiOf.mockResolvedValue(undefined);
+  mockHasSiteAccess.mockResolvedValue(true);
+});
+
+describe("answerListTabs", () => {
+  it("lists the current window's web tabs when the all-sites grant is held", async () => {
+    mockQueryTabs.mockResolvedValue([
+      { id: 1, title: "Paper", url: "https://x.org/a" },
+      { id: 2, title: "Settings", url: "chrome://settings" },
+    ]);
+    await expect(answerListTabs(log)).resolves.toEqual([{ id: 1, title: "Paper", url: "https://x.org/a" }]);
+    expect(mockQueryTabs).toHaveBeenCalledWith({ currentWindow: true });
+  });
+
+  it("lists nothing, without asking for the tabs, when the grant is missing, saying so once in the log", async () => {
+    mockHasSiteAccess.mockResolvedValue(false);
+    const logged = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };
+    await expect(answerListTabs(logged)).resolves.toEqual([]);
+    expect(mockQueryTabs).not.toHaveBeenCalled();
+    expect(logged.log).toHaveBeenCalledTimes(1);
+    expect(logged.log).toHaveBeenCalledWith("INFO", "background", expect.stringContaining("no site access"));
+  });
 });
 
 describe("answerFindBetterPdf", () => {
@@ -92,5 +123,48 @@ describe("answerFindBetterPdf", () => {
   it("throws for a paper that left the library", async () => {
     mockRecords = [];
     await expect(answerFindBetterPdf(log, mutations, "p1")).rejects.toThrow("no longer in your library");
+  });
+});
+
+describe("answerCaptureFindPdf after the site access grant", () => {
+  const msg = { type: "capture.findPdf", tabId: 7 } as const;
+  const stuckDraft = () => ({ needsSiteAccess: true as boolean | undefined, pdfAttempts: [] as unknown[] });
+
+  beforeEach(() => {
+    mockRefreshPdfSearch.mockImplementation((d: { needsSiteAccess?: boolean }) => { delete d.needsSiteAccess; });
+  });
+
+  it("runs a new search when the draft needed site access and the grant is now held", async () => {
+    const d = stuckDraft();
+    mockReadTabDraft.mockResolvedValue(d);
+    mockHasSiteAccess.mockResolvedValue(true);
+    mockFindPdf.mockResolvedValue({ bytes, version: "published", source: "unpaywall", url: "https://x/a.pdf" });
+
+    const reply = await answerCaptureFindPdf(log, msg);
+
+    expect(mockRefreshPdfSearch).toHaveBeenCalledWith(d);
+    expect(reply).toEqual({ found: true, source: "unpaywall" });
+    expect(reply).not.toHaveProperty("needsSiteAccess");
+  });
+
+  it("keeps the cached search while the grant is still missing", async () => {
+    mockReadTabDraft.mockResolvedValue(stuckDraft());
+    mockHasSiteAccess.mockResolvedValue(false);
+    mockFindPdf.mockResolvedValue(undefined);
+
+    const reply = await answerCaptureFindPdf(log, msg);
+
+    expect(mockRefreshPdfSearch).not.toHaveBeenCalled();
+    expect(reply).toMatchObject({ found: false, needsSiteAccess: true });
+  });
+
+  it("restarts the search once when two calls arrive together", async () => {
+    mockReadTabDraft.mockResolvedValue(stuckDraft());
+    mockHasSiteAccess.mockResolvedValue(true);
+    mockFindPdf.mockResolvedValue(undefined);
+
+    await Promise.all([answerCaptureFindPdf(log, msg), answerCaptureFindPdf(log, msg)]);
+
+    expect(mockRefreshPdfSearch).toHaveBeenCalledTimes(1);
   });
 });

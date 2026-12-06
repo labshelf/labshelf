@@ -6,7 +6,7 @@ import { askFindBetterPdf, findPdf } from "../../../../src/libraryUi/dom/flows";
 import type { UiContext } from "../../../../src/libraryUi/dom/uiContext";
 import type { UiToHost } from "@labshelf/core";
 import { mountForTest, paper } from "../mountHarness";
-import { askNoPdf } from "../../../../src/libraryUi/dom/flows/pdfFlows";
+import { askNoPdf, onAddNoPdf, onFindMiss } from "../../../../src/libraryUi/dom/flows/pdfFlows";
 import type { PdfMiss } from "../../../../src/libraryUi/protocol";
 
 function setup(annotations = 0, version: "preprint" | "published" | undefined = "preprint") {
@@ -164,5 +164,65 @@ describe("capture without a PDF from the library page", () => {
     press("Ask the author");
     await Promise.resolve();
     expect(t.sent.at(-1)).toEqual({ type: "paper.addFrom", folder: "papers", sourceId: "t1", ifNoPdf: "author", retryPdf: false });
+  });
+});
+
+describe("a PDF search that needs access to publisher sites", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+
+  const needs = (): PdfMiss => miss({ tried: 1, sources: ["unpaywall"], needsLogin: false, needsSiteAccess: true });
+  /** A host whose access request records each call and resolves when the test answers. */
+  function siteAccessHost() {
+    const calls: number[] = [];
+    let answer: (granted: boolean) => void = () => undefined;
+    const request = (): Promise<boolean> => { calls.push(calls.length); return new Promise<boolean>((resolve) => { answer = resolve; }); };
+    const { ctx, posted } = setup();
+    return { ctx: { ...ctx, requestSiteAccess: request } as UiContext, posted, calls, answer: (granted: boolean) => answer(granted) };
+  }
+
+  it("offers Allow, asks for access inside the click, and finds the PDF again once allowed", async () => {
+    const host = siteAccessHost();
+    const done = onFindMiss(host.ctx, "a", needs());
+    expect(document.querySelector(".ls-dialog-title")?.textContent).toBe("Allow access to publisher sites");
+    expect(document.querySelector(".ls-dialog-msg")?.textContent).toContain("only in open APIs");
+    press("Allow");
+    // Nothing was awaited since the click: the request is already made.
+    expect(host.calls).toHaveLength(1);
+    host.answer(true);
+    await done;
+    expect(host.posted).toEqual([{ type: "paper.findPdf", id: "a" }]);
+  });
+
+  it("finds nothing again when access is refused", async () => {
+    const host = siteAccessHost();
+    const done = onFindMiss(host.ctx, "a", needs());
+    press("Allow");
+    host.answer(false);
+    await done;
+    expect(host.posted).toEqual([]);
+  });
+
+  it("shows no Allow to a host that cannot ask for access", async () => {
+    const { ctx } = setup();
+    const done = onFindMiss(ctx, "a", needs());
+    expect(labels()).not.toContain("Allow");
+    expect(document.querySelector(".ls-dialog-title")?.textContent).toBe("No PDF found");
+    press("Cancel");
+    await done;
+  });
+
+  it("adds the paper with a fresh search once allowed, from Add a paper", async () => {
+    const host = siteAccessHost();
+    const done = onAddNoPdf(host.ctx, "papers", "t1", "X", needs());
+    press("Allow");
+    expect(host.calls).toHaveLength(1);
+    host.answer(true);
+    await done;
+    expect(host.posted).toEqual([{ type: "paper.addFrom", folder: "papers", sourceId: "t1", ifNoPdf: "ask", retryPdf: true }]);
+  });
+
+  it("offers neither Ask the author nor the access page in the capture dialog, which need publisher sites", () => {
+    void askNoPdf("X", { ...needs(), access: ACCESS });
+    expect(labels()).toEqual(["Cancel", "Search again", "Save without PDF"]);
   });
 });

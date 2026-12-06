@@ -7,6 +7,7 @@ const mockUpdate = jest.fn(async () => undefined);
 const mockBroadcast = jest.fn();
 
 jest.mock("../../src/platform", () => ({
+  hasSiteAccess: async () => true,
   bx: { tabs: { create: (...a: unknown[]) => (mockCreate as (...x: unknown[]) => unknown)(...a), update: (...a: unknown[]) => (mockUpdate as (...x: unknown[]) => unknown)(...a) } },
   readSettings: async () => ({ contactEmail: "me@uni.edu", requesterName: "Ada Requester", requesterAffiliation: "Uni", requestLanguage: "en" }),
 }));

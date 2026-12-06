@@ -3,7 +3,9 @@ const session: Record<string, unknown> = {};
 const action = { setBadgeText: jest.fn(), setBadgeBackgroundColor: jest.fn(), setTitle: jest.fn() };
 const search = jest.fn();
 const query = jest.fn();
+const hasSiteAccess = jest.fn();
 jest.mock("../../src/platform", () => ({
+  hasSiteAccess: () => hasSiteAccess(),
   bx: {
     action: {
       setBadgeText: async (d: unknown) => action.setBadgeText(d),
@@ -59,6 +61,7 @@ beforeEach(() => {
   fetchPdf.mockImplementation(async (url: string) => ({ bytes: PDF, url }));
   fetchInTab.mockResolvedValue(undefined);
   watchOfTab.mockResolvedValue(undefined);
+  hasSiteAccess.mockResolvedValue(true);
 });
 
 describe("a finished download", () => {
@@ -115,6 +118,16 @@ describe("a finished download", () => {
     await download({ url: DOI_PDF });
     expect(fetchPdf).toHaveBeenCalledTimes(1);
   });
+
+  it("offers nothing and fetches nothing without the all-sites grant, saying so once in the log", async () => {
+    hasSiteAccess.mockResolvedValue(false);
+    await download({ url: DOI_PDF });
+    expect(await offerForTab(7)).toBeUndefined();
+    expect(fetchPdf).not.toHaveBeenCalled();
+    expect(action.setBadgeText).not.toHaveBeenCalled();
+    expect(log.log).toHaveBeenCalledTimes(1);
+    expect(log.log).toHaveBeenCalledWith("INFO", "pdf-offer", expect.stringContaining("no site access"), { url: DOI_PDF });
+  });
 });
 
 describe("a tab showing a PDF", () => {
@@ -140,6 +153,16 @@ describe("a tab showing a PDF", () => {
     expect(await offerForTab(3)).toBeUndefined();
     expect(staged.has(offer!.id)).toBe(false);
     expect(action.setBadgeText).toHaveBeenLastCalledWith({ tabId: 3, text: null });
+  });
+
+  it("offers nothing and fetches nothing without the all-sites grant, saying so once in the log", async () => {
+    hasSiteAccess.mockResolvedValue(false);
+    await onPdfTabLoaded(log, 3, DOI_PDF);
+    expect(await offerForTab(3)).toBeUndefined();
+    expect(fetchInTab).not.toHaveBeenCalled();
+    expect(fetchPdf).not.toHaveBeenCalled();
+    expect(log.log).toHaveBeenCalledTimes(1);
+    expect(log.log).toHaveBeenCalledWith("INFO", "pdf-offer", expect.stringContaining("no site access"), { tabId: 3, url: DOI_PDF });
   });
 
   it("is not fetched when the page does not look like a PDF", async () => {

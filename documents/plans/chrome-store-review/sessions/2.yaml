@@ -1,0 +1,93 @@
+schema: session/v1
+id: "2"
+goal: >-
+  Implement the Settings part of D3, D5 and D6 of plan.yaml: a Finding papers card that shows and grants access to
+  publisher sites, the AI provider origin request before the first fetch, the Chrome Web Store document, Google Books in
+  the privacy policy, and the final typecheck and builds (A7).
+depends_on: ["1"]
+owns:
+  - packages/browser/src/options
+  - packages/core/src/settingsTab/catalog.ts
+  - packages/browser/__tests__/options
+  - documents/release/chrome-web-store.md
+  - website/privacy.html
+status: pending
+packages:
+  - id: site-access-settings
+    plan: chrome-store-review
+    goal: >-
+      A Settings card in Finding papers shows whether LabShelf may read publisher sites and offers Allow, and saving or
+      testing an AI provider asks for that provider's origin before its first fetch.
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    sha: bf16adfc9
+    depends_on: [site-access-core]
+    create:
+      - packages/browser/src/options/siteAccessSection.ts
+    edit:
+      - {path: packages/core/src/settingsTab/catalog.ts, lines: "85-100", why: "SettingsActionItem (85) and SettingsPanelItem (93) shapes, and how an item is limited to one host"}
+      - {path: packages/core/src/settingsTab/catalog.ts, lines: "260-280", why: "panel item siteAccess in category papers, before proxies and resolvers (271-272)"}
+      - {path: packages/browser/src/options/settingsPanels.ts, lines: "105-135", why: "mount siteAccess in createOptionsPanels (112-133) and add it to OPTIONS_PANEL_IDS (135)"}
+      - {path: packages/browser/src/options/aiSettingsPort.ts, lines: "17-175", why: "createBrowserAiSettings (30): the provider save and test paths request the origin first"}
+    read:
+      - {path: packages/browser/src/options/shareSection.ts, lines: "40-55", why: "a browser-only section built with renderSettingRow and renderActionButton"}
+      - {path: packages/browser/src/platform/siteAccess.ts, lines: "1-80", why: "hasSiteAccess, requestSiteAccess, onSiteAccessChanged, isFixedApiUrl"}
+      - {path: packages/browser/src/relay/account.ts, lines: "63-76", why: "requestLoopbackAccess: the one-origin request template"}
+      - {path: packages/core/src/ai/aiSettings.ts, lines: "10-30", why: "fixed provider bases and the user-entered base URL (Ollama on localhost)"}
+    seams:
+      - {path: packages/browser/src/options/siteAccessSection.ts, signature: "export function mountSiteAccessSection(host: HTMLElement): () => void"}
+      - {path: packages/browser/src/options/aiSettingsPort.ts, signature: "export function requestProviderAccess(baseUrl: string): Promise<boolean>"}
+    decided:
+      - 'Card: panel item id "siteAccess" in category "papers" (Finding papers), placed before proxies and resolvers, shown only in the browser Settings (follow the host limit the catalog already uses; VS Code must not show it). Title "Publisher sites". Not granted: "LabShelf looks for PDFs only in open APIs until you allow it to read publisher sites." and a button "Allow". Granted: "LabShelf can read publisher sites to find PDFs and adds Save to Google results in every country." with no button (the browser extension settings remove it). Built with the core renderSettingRow and renderActionButton like shareSection.ts.'
+      - 'mountSiteAccessSection renders the current state from hasSiteAccess(), re-renders on onSiteAccessChanged without a reload, and returns the disposer of that listener. The Allow click calls requestSiteAccess() as its first statement.'
+      - 'D5: requestProviderAccess(baseUrl) computes "<new URL(baseUrl).origin>/*"; when isFixedApiUrl(baseUrl) it resolves true without a request; otherwise its first statement calls bx.permissions.request({origins: [that pattern]}) (no contains check first: request on a granted origin resolves true without a prompt) and maps refusal or rejection to false. Works for http://localhost:11434 (Ollama).'
+      - 'The provider save and test click paths call requestProviderAccess before any await on the way from the click. The implementer traces the click from the core AI settings UI to createBrowserAiSettings; if the core click awaits before it reaches the port, add an optional synchronous port hook that the core click calls first. On false the save or test reports "LabShelf needs access to <origin> to reach this provider." and makes no fetch.'
+    acceptance:
+      - {id: A3, check: "the Settings card Allow click calls requestSiteAccess synchronously inside the click dispatch"}
+      - {id: set.a, check: "mountSiteAccessSection shows the not-granted text and Allow when hasSiteAccess is false, switches to the granted text without Allow when the onSiteAccessChanged listener fires true, and its disposer removes the listener"}
+      - {id: set.b, check: "requestProviderAccess('https://api.example.com/v1') calls permissions.request with ['https://api.example.com/*'] before the returned promise is awaited and resolves false on refusal; 'http://localhost:11434' requests ['http://localhost:11434/*']"}
+      - {id: set.c, check: "a provider test whose origin request is refused makes no fetch and reports the needs-access message"}
+    tests:
+      hidden:
+        - documents/plans/chrome-store-review/tests/site-access-settings/packages/browser/__tests__/options/siteAccessSection.test.ts
+        - documents/plans/chrome-store-review/tests/site-access-settings/packages/browser/__tests__/options/aiSettingsPort.test.ts
+      command: "node scripts/agents/run.mjs test browser --spec site-access-settings --plan chrome-store-review -- packages/browser/__tests__/options/siteAccessSection.test.ts packages/browser/__tests__/options/aiSettingsPort.test.ts"
+    commands:
+      - "node scripts/agents/run.mjs typecheck browser"
+      - "node scripts/agents/run.mjs typecheck core"
+      - "node scripts/agents/run.mjs test browser -- packages/browser/__tests__/options"
+    do_not_touch:
+      - packages/browser/src/platform/siteAccess.ts
+      - packages/browser/manifest.chrome.json
+  - id: store-docs
+    plan: chrome-store-review
+    goal: >-
+      documents/release/chrome-web-store.md holds every answer the Chrome Web Store review asks for, website/privacy.html
+      names Google Books, and the final typecheck and builds pass.
+    level: task
+    runner: {agent: implementer, model: sonnet}
+    sha: bf16adfc9
+    depends_on: [site-access-core, site-access-settings]
+    create:
+      - documents/release/chrome-web-store.md
+    edit:
+      - {path: website/privacy.html, lines: "1-400", why: "add Google Books (www.googleapis.com) beside the other metadata services, in the same entry form"}
+    read:
+      - {path: packages/browser/manifest.chrome.json, lines: "1-75", why: "the final permissions, host_permissions and optional_host_permissions to justify"}
+      - {path: documents/plans/chrome-store-review/research/hostAccess.brief.yaml, lines: "1-80", why: "what each host is called for, from which context, with or without a gesture; remote code: none"}
+      - {path: packages/core/src/import/registries/books.ts, lines: "1-80", why: "what the Google Books lookup sends (ISBN or title)"}
+      - {path: packages/browser/src/platform/siteAccess.ts, lines: "1-80", why: "when all-sites access is requested"}
+    decided:
+      - 'chrome-web-store.md sections: Single purpose (one paragraph: save research papers from the web into a local library and read, annotate and cite them). Permission justifications, one line each for storage, activeTab, scripting, downloads, offscreen, nativeMessaging. Host permissions, one line per D1 host naming the service and the feature (registries for metadata; Unpaywall, OpenAlex, Semantic Scholar, PMC S3 and arXiv for open-access PDFs; api.cloudflare.com and dash.cloudflare.com for the user''s own relay and its sign-in; labshelf.org for the directory). Optional host permissions https://*/* and http://*/*: asked on first use from the popup, the library Find PDF or Settings; used to download PDFs from publisher sites through the user''s session and to show Save on Google results in every country. Content script: scholar.google.com and www.google.com results only, other Google domains after the grant. Remote code: No (all code is bundled; jsdelivr and packages.typst.org serve data only: dictionaries, templates, Typst packages). Privacy tab answers per data type, consistent with website/privacy.html. Privacy policy URL https://labshelf.org/privacy. Reviewer notes: how to test (open a paper page, click the toolbar icon, Save; Allow for PDF finding), the native LaTeX helper is optional and the extension works without it, no account is needed.'
+      - 'website/privacy.html: only add Google Books (www.googleapis.com, book metadata by ISBN or title, core/src/import/registries/books.ts), worded like the existing service entries. Do not rewrite the user''s policy; the contact line stays as written (privacy contact still pending, see log.md).'
+      - 'A7 runs here because this is the last package of the plan; a failure is reported, not fixed in code by this package.'
+    acceptance:
+      - {id: A8, check: "documents/release/chrome-web-store.md exists and names every D1 host and every permission in manifest.chrome.json; website/privacy.html names every service in research/hostAccess.brief.yaml, Google Books (www.googleapis.com) included"}
+      - {id: A7, check: "node scripts/agents/run.mjs typecheck browser and typecheck core pass, and the chrome and firefox builds through node scripts/agents/run.mjs pass"}
+    tests:
+      none: "documents and policy copy; A8 is checked by reading the two files against the manifest and the brief, A7 by the commands"
+    commands:
+      - "node scripts/agents/run.mjs typecheck browser"
+      - "node scripts/agents/run.mjs typecheck core"
+    do_not_touch:
+      - packages
