@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>User manual · LabShelf</title>
-<meta name="description" content="How to use LabShelf: the library, the PDF reader, notes, LaTeX and Typst projects, talks and posters, Spaces, sharing, the browser extension and the terminal app.">
+<meta name="description" content="How to use LabShelf: the library, the PDF reader, notes, LaTeX and Typst projects, talks and posters, Spaces, sharing and the browser extension.">
 <link rel="icon" href="media/logo/labshelf-mark-dark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap">
 <link rel="stylesheet" href="css/tokens.css">
@@ -45,48 +45,48 @@
         <h1 class="atitle">LabShelf User Manual</h1>
         <p class="aauth">L. Nasser</p>
         <p class="aaff">User manual · VS Code extension 0.0.6 · December 2026</p>
-        <div class="aabs"><b>Abstract</b>This manual explains each part of LabShelf: the library of papers, the PDF reader, notes with code cells, LaTeX and Typst projects, talks and posters, Spaces, sharing, the browser extension and the terminal app. Each task lists its steps and the result to expect. Select a passage to <mark class="h" data-m="yellow" title="yellow">highlight it in the manual</mark>, as you would in the LabShelf reader.</div>
+        <div class="aabs"><b>Abstract</b>This manual explains each part of LabShelf: the library of papers, the PDF reader, notes with code cells, LaTeX and Typst projects, talks and posters, Spaces, sharing and the browser extension.<!-- terminal app (not released yet): sharing, the browser extension and the terminal app. --> Each task lists its steps and the result to expect. Select a passage to <mark class="h" data-m="yellow" title="yellow">highlight it in the manual</mark>, as you would in the LabShelf reader.</div>
 
 <section id="s1"><h2><span class="n">1</span>Getting started</h2>
-  <p>LabShelf keeps papers, notes and manuscripts as plain files in one folder on your computer, called the library. Three apps work on the same folder (Table 1). The VS Code extension has every feature; this manual describes it unless a section names another app.</p>
+  <p>LabShelf keeps papers, notes and manuscripts as plain files in one folder on your computer, called the library. Two apps work on the same folder (Table 1).<!-- terminal app (not released yet): Three apps work on the same folder (Table 1). --> The VS Code extension has every feature; this manual describes it unless a section names another app.</p>
   <div class="tbl"><p class="tcap"><b>Table 1.</b> The LabShelf apps.</p><table><thead><tr><th>App</th><th>Requires</th><th>Install</th><th>Use it for</th></tr></thead><tbody>
     <tr><td>VS Code extension</td><td>VS Code 1.106 or later</td><td><a href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf">VS Code Marketplace</a></td><td>Everything in this manual</td></tr>
     <tr><td>Browser extension</td><td>Chrome 125 or Firefox 128 or later</td><td>Build from source (<a class="xref" href="#s1-1">§1.1</a>)</td><td>Saving papers from web pages, the library, reader, notes, projects and Spaces in a browser tab. LaTeX builds, code cells and AI need LabShelf Helper (<a class="xref" href="#s11">§11</a>).</td></tr>
-    <tr><td>Terminal app</td><td>Node 22.6 or later</td><td>Build from source (<a class="xref" href="#s1-1">§1.1</a>)</td><td>Browsing the library from a shell, scripts, building and checking projects (<a class="xref" href="#s12">§12</a>)</td></tr>
+    <!-- terminal app (not released yet): <tr><td>Terminal app</td><td>Node 22.6 or later</td><td>Build from source (<a class="xref" href="#s1-1">§1.1</a>)</td><td>Browsing the library from a shell, scripts, building and checking projects (<a class="xref" href="#s12">§12</a>)</td></tr> -->
   </tbody></table></div>
   <p>Conventions: <kbd>Mod</kbd> means <kbd>Cmd</kbd> on macOS and <kbd>Ctrl</kbd> elsewhere. Commands are written as they appear in the VS Code Command Palette (<kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd>), where each starts with <b>LabShelf:</b>. A label in bold is the exact text of a button, menu entry or message.</p>
 
   <h3 id="s1-1"><span class="n">1.1</span>Install the apps</h3>
   <p>Install the VS Code extension from the Marketplace: in VS Code, open the Extensions view, search for <b>LabShelf</b> and choose <b>Install</b>. The LabShelf icon appears in the activity bar.</p>
-  <p>The browser extension and the terminal app are built from a clone of <a href="https://github.com/labshelf/labshelf">github.com/labshelf/labshelf</a> with pnpm (Listing 1, Table 2).</p>
-  <div class="pre"><span class="lab">Listing 1. Building the apps from source.</span><pre><span class="pk">git clone</span> https://github.com/labshelf/labshelf && cd labshelf
+  <p>The browser extension is built from<!-- terminal app (not released yet): The browser extension and the terminal app are built from --> a clone of <a href="https://github.com/labshelf/labshelf">github.com/labshelf/labshelf</a> with pnpm (Listing 1, Table 2).</p>
+  <div class="pre"><span class="lab">Listing 1. Building the browser extension from source.</span><pre><span class="pk">git clone</span> https://github.com/labshelf/labshelf && cd labshelf
 <span class="pk">pnpm install</span>
-<span class="pk">pnpm</span> --filter @labshelf/browser build    <span class="c"># packages/browser/dist/chrome and dist/firefox</span>
+<span class="pk">pnpm</span> --filter @labshelf/browser build    <span class="c"># packages/browser/dist/chrome and dist/firefox</span><!-- terminal app (not released yet): 
 <span class="pk">pnpm</span> --filter @labshelf/terminal build   <span class="c"># packages/terminal/dist/labshelf.mjs</span>
 <span class="pk">ln</span> -s "$PWD/packages/terminal/dist/labshelf.mjs" /usr/local/bin/labshelf
-<span class="pk">labshelf doctor</span>                          <span class="c"># checks Node, the library, thumbnails and the clipboard</span></pre><button class="cp">copy</button></div>
+<span class="pk">labshelf doctor</span>                          <span class="c"># checks Node, the library, thumbnails and the clipboard</span> --></pre><button class="cp">copy</button></div>
   <div class="tbl"><p class="tcap"><b>Table 2.</b> Loading a build.</p><table><thead><tr><th>App</th><th>Load</th></tr></thead><tbody>
     <tr><td>Chrome</td><td><code>chrome://extensions</code>, turn on <b>Developer mode</b>, <b>Load unpacked</b>, choose <code>packages/browser/dist/chrome</code></td></tr>
     <tr><td>Firefox</td><td><code>about:debugging</code>, <b>This Firefox</b>, <b>Load Temporary Add-on</b>, choose <code>packages/browser/dist/firefox/manifest.json</code></td></tr>
-    <tr><td>Terminal</td><td>Link <code>dist/labshelf.mjs</code> onto your <code>PATH</code> as <code>labshelf</code> (Listing 1)</td></tr>
+    <!-- terminal app (not released yet): <tr><td>Terminal</td><td>Link <code>dist/labshelf.mjs</code> onto your <code>PATH</code> as <code>labshelf</code> (Listing 1)</td></tr> -->
     <tr><td>VS Code (development)</td><td><code>pnpm --filter @labshelf/vscode build</code>, open the repository in VS Code and press <kbd>F5</kbd></td></tr>
   </tbody></table></div>
-  <div class="fix"><b>If it goes wrong</b><code>labshelf: command not found</code> means the link is not in a folder that <code>echo $PATH</code> lists. For anything else, <code>labshelf doctor</code> names the part that fails.</div>
+  <!-- terminal app (not released yet): <div class="fix"><b>If it goes wrong</b><code>labshelf: command not found</code> means the link is not in a folder that <code>echo $PATH</code> lists. For anything else, <code>labshelf doctor</code> names the part that fails.</div> -->
 
   <h3 id="s1-2"><span class="n">1.2</span>Choose the library folder</h3>
-  <p>The library is a folder you choose, empty or not. VS Code and the terminal app share the choice through <code>~/.config/labshelf/config.json</code>, so setting it in one app sets it for the other.</p>
+  <p>The library is a folder you choose, empty or not.<!-- terminal app (not released yet):  VS Code and the terminal app share the choice through <code>~/.config/labshelf/config.json</code>, so setting it in one app sets it for the other. --></p>
   <ol class="steps">
     <li>In VS Code, click the LabShelf icon in the activity bar.<span class="res">The Library section reads <b>Pick a folder for your LabShelf.</b> It lists the iCloud, Google Drive and Dropbox folders it finds, a local folder, and a link to browse for another.</span></li>
     <li>Pick a folder.<span class="res">LabShelf creates the layout of Listing 2 in it, and the Library, Projects and Spaces sections fill in.</span></li>
-    <li>In a terminal, run <code>labshelf where</code>.<span class="res">It prints the same library folder, where the setting came from, and the config and log paths.</span></li>
+    <!-- terminal app (not released yet): <li>In a terminal, run <code>labshelf where</code>.<span class="res">It prints the same library folder, where the setting came from, and the config and log paths.</span></li> -->
   </ol>
-  <p>A folder inside a cloud drive is the simplest way to use the library on several computers (<a class="xref" href="#s9">§9</a>). To move the library later, run <b>LabShelf: Move Library…</b> or <code>labshelf move &lt;path&gt;</code>. Without VS Code, <code>labshelf init &lt;path&gt;</code> creates a library and remembers it. The browser extension asks for the folder the first time it opens (<a class="xref" href="#s11-1">§11.1</a>).</p>
+  <p>A folder inside a cloud drive is the simplest way to use the library on several computers (<a class="xref" href="#s9">§9</a>). To move the library later, run <b>LabShelf: Move Library…</b>.<!-- terminal app (not released yet):  or <code>labshelf move &lt;path&gt;</code>. Without VS Code, <code>labshelf init &lt;path&gt;</code> creates a library and remembers it. --> The browser extension asks for the folder the first time it opens (<a class="xref" href="#s11-1">§11.1</a>).</p>
   <div class="pre"><span class="lab">Listing 2. What the library folder holds.</span><pre>papers/&lt;folders&gt;/&lt;paper id&gt;/   <span class="c"># paper.pdf, metadata.yaml, bib.bib, notes.qmd, glossary.json</span>
 projects/&lt;project id&gt;/       <span class="c"># a LaTeX or Typst project, with labshelf.yaml</span>
 spaces/&lt;space id&gt;/           <span class="c"># space.json, notes/, discussions/</span>
 kits/  templates/  home.json  <span class="c"># deck kits, your templates, the Home desk</span>
 .research/                   <span class="c"># highlights, reading positions, reader themes, editor preferences, caches</span></pre></div>
-  <div class="fix"><b>If it goes wrong</b>When VS Code and the terminal list different papers, they read different folders: compare <code>labshelf where</code> with VS Code, and check that <code>LABSHELF_LIBRARY</code> is not set in your shell.</div>
+  <!-- terminal app (not released yet): <div class="fix"><b>If it goes wrong</b>When VS Code and the terminal list different papers, they read different folders: compare <code>labshelf where</code> with VS Code, and check that <code>LABSHELF_LIBRARY</code> is not set in your shell.</div> -->
 
   <h3 id="s1-3"><span class="n">1.3</span>The LabShelf view</h3>
   <p>The LabShelf view in the activity bar is the starting point for every part of the app (Figure 1). The browser extension shows the same view as the sidebar of its library page.</p>
@@ -102,7 +102,7 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
 </section>
 
 <section id="s2"><h2><span class="n">2</span>Library</h2>
-  <p>A paper enters the library from an identifier, a PDF, a web page or the terminal. Its folder is named by its cite key, such as <code>vaswani2017attention</code>. A paper can be added before its PDF is available. Metadata comes from Crossref, arXiv, OpenAlex, Semantic Scholar, PubMed, DataCite and DBLP, depending on the identifier.</p>
+  <p>A paper enters the library from an identifier, a PDF or a web page.<!-- terminal app (not released yet): from an identifier, a PDF, a web page or the terminal. --> Its folder is named by its cite key, such as <code>vaswani2017attention</code>. A paper can be added before its PDF is available. Metadata comes from Crossref, arXiv, OpenAlex, Semantic Scholar, PubMed, DataCite and DBLP, depending on the identifier.</p>
 
   <h3 id="s2-1"><span class="n">2.1</span>Add a paper by DOI, arXiv id or link</h3>
   <p>An identifier is a DOI, an arXiv id, a PMID written as <code>PMID: 12345678</code>, a PMCID such as <code>PMC1234567</code>, or a link to an article page or a PDF.</p>
@@ -112,7 +112,7 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
     <li>Paste the same identifier again.<span class="res">Nothing is added; the message reads <b>Already in the library as vaswani2017attention</b>, and the paper is selected.</span></li>
   </ol>
   <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/vscode/add-paper.jpg" aria-label="Recording of adding a paper by its arXiv id in VS Code"><source src="media/vscode/add-paper.webm" type="video/webm"><source src="media/vscode/add-paper.mp4" type="video/mp4"></video></div><figcaption><b>Figure 2.</b> Adding a paper by its arXiv id.</figcaption></figure>
-  <p>In the browser, use <b>Add</b> in the header of the library page. In the terminal, use <code>labshelf add</code> (<a class="xref" href="#s12-2">§12.2</a>). Every app refuses a paper with a DOI the library already has.</p>
+  <p>In the browser, use <b>Add</b> in the header of the library page.<!-- terminal app (not released yet):  In the terminal, use <code>labshelf add</code> (<a class="xref" href="#s12-2">§12.2</a>). --> Every app refuses a paper with a DOI the library already has.</p>
 
   <h3 id="s2-2"><span class="n">2.2</span>Add PDFs from your disk</h3>
   <ol class="steps">
@@ -151,13 +151,13 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
 
   <h3 id="s2-6"><span class="n">2.6</span>Organize: folders, status, tags and trash</h3>
   <p>Folders are real folders under <code>papers/</code>, so a paper has one place in every app. Each paper is <b>Unread</b>, <b>Reading</b> or <b>Done</b>, and carries any number of tags. Table 3 lists where each action is.</p>
-  <div class="tbl"><p class="tcap"><b>Table 3.</b> Organizing papers.</p><table><thead><tr><th>Action</th><th>Paper list (VS Code, browser)</th><th>Terminal</th></tr></thead><tbody>
-    <tr><td>New folder</td><td><b>New folder in the selected folder</b> in the Folders group, or a folder's <b>New Subfolder…</b></td><td><code>:mkdir</code> in the TUI</td></tr>
-    <tr><td>Rename, delete</td><td>Folder menu <b>Rename…</b> (<kbd>F2</kbd>), <b>Delete Folder…</b></td><td><code>r</code> in the TUI</td></tr>
-    <tr><td>Move papers</td><td>Drag them onto a folder, or <b>Move to…</b></td><td><code>labshelf mv</code>, <code>x</code> <code>p</code> or <code>M</code></td></tr>
-    <tr><td>Status</td><td>Click the status mark (it cycles), <kbd>Alt</kbd> <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd>, or the Status menu</td><td><code>labshelf status</code>, <code>mu</code> <code>mr</code> <code>md</code></td></tr>
-    <tr><td>Tags</td><td><b>Add tag</b> in the detail pane (<kbd>Enter</kbd> or a comma adds), or <b>Add Tag…</b> for several papers</td><td><code>labshelf tag id +nlp -todo</code>, <code>t</code></td></tr>
-    <tr><td>Trash</td><td><b>Move to Trash</b> (<kbd>Delete</kbd>); the <b>Trash</b> place has <b>Restore</b> and <b>Delete Forever…</b></td><td><code>d</code> in the TUI</td></tr>
+  <div class="tbl"><p class="tcap"><b>Table 3.</b> Organizing papers.</p><table><thead><tr><th>Action</th><th>Where</th></tr><!-- terminal app (not released yet): <th>Terminal</th> --></thead><tbody>
+    <tr><td>New folder</td><td><b>New folder in the selected folder</b> in the Folders group, or a folder's <b>New Subfolder…</b></td><!-- terminal app (not released yet): <td><code>:mkdir</code> in the TUI</td> --></tr>
+    <tr><td>Rename, delete</td><td>Folder menu <b>Rename…</b> (<kbd>F2</kbd>), <b>Delete Folder…</b></td><!-- terminal app (not released yet): <td><code>r</code> in the TUI</td> --></tr>
+    <tr><td>Move papers</td><td>Drag them onto a folder, or <b>Move to…</b></td><!-- terminal app (not released yet): <td><code>labshelf mv</code>, <code>x</code> <code>p</code> or <code>M</code></td> --></tr>
+    <tr><td>Status</td><td>Click the status mark (it cycles), <kbd>Alt</kbd> <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd>, or the Status menu</td><!-- terminal app (not released yet): <td><code>labshelf status</code>, <code>mu</code> <code>mr</code> <code>md</code></td> --></tr>
+    <tr><td>Tags</td><td><b>Add tag</b> in the detail pane (<kbd>Enter</kbd> or a comma adds), or <b>Add Tag…</b> for several papers</td><!-- terminal app (not released yet): <td><code>labshelf tag id +nlp -todo</code>, <code>t</code></td> --></tr>
+    <tr><td>Trash</td><td><b>Move to Trash</b> (<kbd>Delete</kbd>); the <b>Trash</b> place has <b>Restore</b> and <b>Delete Forever…</b></td><!-- terminal app (not released yet): <td><code>d</code> in the TUI</td> --></tr>
   </tbody></table></div>
   <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/library/organize.jpg" aria-label="Recording of moving a paper to a folder, marking it Reading and adding a tag"><source src="media/library/organize.webm" type="video/webm"><source src="media/library/organize.mp4" type="video/mp4"></video></div><figcaption><b>Figure 4.</b> A new paper moved into a folder, marked Reading and tagged.</figcaption></figure>
   <p>Select several papers with <kbd>Shift</kbd> or <kbd>Mod</kbd> click, or <kbd>Mod</kbd> <kbd>A</kbd>; the detail pane then acts on all of them. Dragging papers onto a Space in the sidebar adds them to it.</p>
@@ -174,7 +174,7 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
   </dl>
 
   <h3 id="s2-8"><span class="n">2.8</span>Search the library</h3>
-  <p>The <b>Search papers</b> box in the list header (<kbd>/</kbd> or <kbd>Mod</kbd> <kbd>F</kbd>) searches titles, authors, abstracts, notes, keywords and tags. The same query language works in the TUI (<code>f</code> and <code>s</code>) and in <code>labshelf search</code>. Every term must match; Table 4 lists the filters. Case and accents are ignored.</p>
+  <p>The <b>Search papers</b> box in the list header (<kbd>/</kbd> or <kbd>Mod</kbd> <kbd>F</kbd>) searches titles, authors, abstracts, notes, keywords and tags.<!-- terminal app (not released yet):  The same query language works in the TUI (<code>f</code> and <code>s</code>) and in <code>labshelf search</code>. --> Every term must match; Table 4 lists the filters. Case and accents are ignored.</p>
   <div class="tbl"><p class="tcap"><b>Table 4.</b> Search syntax.</p><table><thead><tr><th>Query</th><th>Finds papers that</th></tr></thead><tbody>
     <tr><td>word "a phrase"</td><td>contain every word and the whole phrase</td></tr>
     <tr><td>-word</td><td>do not contain the word</td></tr>
@@ -199,22 +199,22 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
     <li>Click <b>Import</b>.<span class="res">A progress dialog runs; it can be cancelled. When papers arrived without a PDF, the summary offers <b>Find open-access PDFs</b>.</span></li>
   </ol>
   <div class="tbl"><p class="tcap"><b>Table 5.</b> What each source brings.</p><table><thead><tr><th>Source</th><th>Read from</th><th>Comes along</th></tr></thead><tbody>
-    <tr><td>Zotero</td><td>Its data folder (VS Code, terminal) or a Zotero RDF export</td><td>Metadata, tags, notes, PDFs and other files, collections; highlights and their comments become LabShelf highlights and notes</td></tr>
+    <tr><td>Zotero</td><td>Its data folder (VS Code) or<!-- terminal app (not released yet): Its data folder (VS Code, terminal) or --> a Zotero RDF export</td><td>Metadata, tags, notes, PDFs and other files, collections; highlights and their comments become LabShelf highlights and notes</td></tr>
     <tr><td>Mendeley</td><td>A BibTeX, RIS or JSON export</td><td>Metadata and folders; no PDFs or highlights (import into Zotero first to keep them)</td></tr>
     <tr><td>Paperpile</td><td>A BibTeX export</td><td>Metadata and labels; in VS Code, PDFs from the Google Drive folder beside the export when their names match</td></tr>
     <tr><td>BibTeX, RIS, CSL-JSON</td><td>The file</td><td>Metadata, and linked files the entries name</td></tr>
   </tbody></table></div>
-  <p>A paper already in the library (same DOI, arXiv id, or title, year and first author) is not duplicated; it only gains a PDF it lacked. A paper in several collections goes into the first and carries the others as tags. Zotero ink annotations and group libraries are not imported. In the browser, pick the folder (Chrome) or a zip or single file; the Zotero database itself is not read there. In the terminal, run <code>labshelf import-library &lt;path&gt; --dry-run</code> to see the preview, then without <code>--dry-run</code>.</p>
+  <p>A paper already in the library (same DOI, arXiv id, or title, year and first author) is not duplicated; it only gains a PDF it lacked. A paper in several collections goes into the first and carries the others as tags. Zotero ink annotations and group libraries are not imported. In the browser, pick the folder (Chrome) or a zip or single file; the Zotero database itself is not read there.<!-- terminal app (not released yet):  In the terminal, run <code>labshelf import-library &lt;path&gt; --dry-run</code> to see the preview, then without <code>--dry-run</code>. --></p>
 
   <h3 id="s2-11"><span class="n">2.11</span>Export the library</h3>
-  <p><b>Export library…</b> (Library menu), a folder's <b>Export folder…</b> and <code>labshelf export-library -o &lt;file.zip&gt;</code> write one zip, <code>LabShelf library &lt;date&gt;.zip</code>. It holds the library as Zotero RDF, BibTeX (folders as groups), RIS and CSL-JSON, each PDF in a folder named <i>Author Year - Title</i> with its notes and highlights as Markdown beside it, and a README with the import steps for Zotero, Mendeley and Paperpile. <b>Put highlights into the exported PDFs</b> (on by default) writes the highlights into the copies; the PDFs in the library are never changed.</p>
+  <p><b>Export library…</b> (Library menu) and a folder's <b>Export folder…</b> write one zip<!-- terminal app (not released yet): <b>Export library…</b> (Library menu), a folder's <b>Export folder…</b> and <code>labshelf export-library -o &lt;file.zip&gt;</code> write one zip -->, <code>LabShelf library &lt;date&gt;.zip</code>. It holds the library as Zotero RDF, BibTeX (folders as groups), RIS and CSL-JSON, each PDF in a folder named <i>Author Year - Title</i> with its notes and highlights as Markdown beside it, and a README with the import steps for Zotero, Mendeley and Paperpile. <b>Put highlights into the exported PDFs</b> (on by default) writes the highlights into the copies; the PDFs in the library are never changed.</p>
 </section>
 <section id="s3"><h2><span class="n">3</span>Reading</h2>
   <p>Every paper opens in the LabShelf reader, in VS Code and in the browser. The reader keeps highlights, notes and a glossary for each paper, and cites a passage into a manuscript.</p>
 
   <h3 id="s3-1"><span class="n">3.1</span>Open a paper</h3>
   <p>Double-click a paper in the list, press <kbd>Enter</kbd> on it, or run <b>LabShelf: Open Paper</b> and pick it. A paper you have read reopens at the page, zoom and sidebar state you left (<code>labshelf.reader.restorePosition</code>); otherwise it opens at <code>labshelf.reader.defaultZoom</code>. In VS Code the reader opens full width; <code>labshelf.reader.openBeside</code> opens it beside the current editor. In the browser it opens as a tab of the library page.</p>
-  <p>A link of the form <code>labshelf:vaswani2017attention#p5</code>, in a note, a source file or <code>labshelf open</code>, opens the paper at page 5. Without <code>#p</code> it opens at the saved position.</p>
+  <p>A link of the form <code>labshelf:vaswani2017attention#p5</code>, in a note or a source file, opens<!-- terminal app (not released yet): , in a note, a source file or <code>labshelf open</code>, opens --> the paper at page 5. Without <code>#p</code> it opens at the saved position.</p>
 
   <h3 id="s3-2"><span class="n">3.2</span>The reader</h3>
   <figure class="afig"><div class="box"><img src="media/manual/reader.webp" alt="A paper in the reader, with the toolbar, the sidebar and a highlighted passage" loading="lazy"></div><figcaption><b>Figure 7.</b> The reader with its sidebar open on the Highlights tab.</figcaption></figure>
@@ -455,7 +455,7 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
   <p><b>Save a version…</b> in the project panel (<b>LabShelf: Mark Version</b>) records the project as it is, for example the submitted manuscript. <b>Compare versions…</b> builds two versions and shows them side by side. <b>Show Project History</b> in the toolbar lists the project's earlier states.</p>
 
   <h3 id="s5-11"><span class="n">5.11</span>Check before submitting</h3>
-  <p><b>Check before submitting</b> (project panel or row menu, <b>LabShelf: Check Before Submitting</b>, or <code>labshelf check</code>) saves every file, builds the project and reads the PDF and the sources for what venues reject (Table 11). Each finding appears in the Problems panel, on its source line or with its PDF page.</p>
+  <p><b>Check before submitting</b> (project panel or row menu, <b>LabShelf: Check Before Submitting</b>)<!-- terminal app (not released yet): , or <code>labshelf check</code>) --> saves every file, builds the project and reads the PDF and the sources for what venues reject (Table 11). Each finding appears in the Problems panel, on its source line or with its PDF page.</p>
   <div class="tbl"><p class="tcap"><b>Table 11.</b> What the check looks for.</p><table><thead><tr><th>Check</th><th>Reports</th></tr></thead><tbody>
     <tr><td>Length</td><td>More pages or words than <code>check.pages</code> or <code>check.words</code> allow</td></tr>
     <tr><td>Anonymity</td><td>An author named in the PDF's properties, a name from <code>check.authors</code> or your git user name on a page (errors); phrases such as "our previous work" and personal links to GitHub, GitLab or Hugging Face (warnings). Off with <code>check.anonymous: false</code>.</td></tr>
@@ -523,8 +523,8 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
     <li><b>Export Deck as PDF</b> prints the deck at its page size through Chrome or Chromium; when none is found, LabShelf offers <b>Install Chromium</b> or opens the HTML to print by hand. A talk asks for <b>PDF</b>, <b>Handout</b> (2, 3, 4 or 6 slides per A4 page) or <b>Notes pages</b> (each slide above its notes); a poster for <b>PDF</b>, <b>PDF with 3 mm bleed</b> or <b>PDF with 3 mm bleed and crop marks</b>.</li>
     <li><b>Share Deck as Link…</b> uploads the deck, encrypted, to your Cloudflare relay (<a class="xref" href="#s8">§8</a>) and copies a link that opens it in a viewer that presents it. <b>Insert QR Code</b> puts the link on a slide. <b>Manage Shared Links…</b> revokes it.</li>
   </ul>
-  <p>In the browser, PDF export and LaTeX builds go through LabShelf Helper. In the terminal, <code>labshelf deck export &lt;deck&gt; --pdf</code> or <code>--html</code> does the same.</p>
-  <p>An AI assistant that supports the Model Context Protocol can write Visual decks through <code>labshelf mcp --project &lt;folder&gt;</code>. It reads the project's outline, sections, figures and references, and can only write inside <code>talks/</code> and <code>posters/</code>; a write that breaks the deck's rules is refused.</p>
+  <p>In the browser, PDF export and LaTeX builds go through LabShelf Helper.<!-- terminal app (not released yet):  In the terminal, <code>labshelf deck export &lt;deck&gt; --pdf</code> or <code>--html</code> does the same. --></p>
+  <!-- terminal app (not released yet): <p>An AI assistant that supports the Model Context Protocol can write Visual decks through <code>labshelf mcp --project &lt;folder&gt;</code>. It reads the project's outline, sections, figures and references, and can only write inside <code>talks/</code> and <code>posters/</code>; a write that breaks the deck's rules is refused.</p> -->
 </section>
 
 <section id="s7"><h2><span class="n">7</span>Spaces and Home</h2>
@@ -608,8 +608,8 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
 </section>
 
 <section id="s9"><h2><span class="n">9</span>Use the library on several computers</h2>
-  <p>LabShelf does not sync the library itself. Keep the library folder in a sync tool you already use (iCloud Drive, Dropbox, Google Drive for desktop, OneDrive, Syncthing, Nextcloud) and choose the same synced folder on each computer (<a class="xref" href="#s1-2">§1.2</a>). <b>LabShelf: How to Sync Between Computers</b> (or <code>labshelf sync-help</code>) walks through each tool. Settings that belong to one computer, such as keys and caches, are kept outside the library so they do not conflict.</p>
-  <p>When two computers change the same file before syncing, the sync tool leaves a conflict copy. LabShelf finds them and shows a notice with <b>Resolve</b> (also <b>LabShelf: Resolve Conflicting Copies</b> and <code>labshelf conflicts</code>).</p>
+  <p>LabShelf does not sync the library itself. Keep the library folder in a sync tool you already use (iCloud Drive, Dropbox, Google Drive for desktop, OneDrive, Syncthing, Nextcloud) and choose the same synced folder on each computer (<a class="xref" href="#s1-2">§1.2</a>). <b>LabShelf: How to Sync Between Computers</b><!-- terminal app (not released yet):  (or <code>labshelf sync-help</code>) --> walks through each tool. Settings that belong to one computer, such as keys and caches, are kept outside the library so they do not conflict.</p>
+  <p>When two computers change the same file before syncing, the sync tool leaves a conflict copy. LabShelf finds them and shows a notice with <b>Resolve</b> (also <b>LabShelf: Resolve Conflicting Copies</b><!-- terminal app (not released yet):  and <code>labshelf conflicts</code> -->).</p>
   <ul>
     <li>Notes, reading data and project text files are merged on their own. In a project file, lines changed on both sides are kept between conflict markers for you to choose.</li>
     <li>For other files, such as a paper's metadata or a Space, you choose <b>Keep mine</b>, <b>Keep the other</b> or <b>Keep both</b>.</li>
@@ -635,13 +635,13 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
   <p>The library always lives in a folder on your computer, never in the browser. The first time, the library page shows <b>Choose a folder for your library</b>.</p>
   <ul>
     <li><b>Chrome and other Chromium browsers</b>: click <b>Choose a folder</b> and pick the library folder. After a browser restart, a banner may ask to <b>Allow access</b> again.</li>
-    <li><b>Firefox</b> cannot open folders by itself. In VS Code, run <b>LabShelf: Connect the Browser</b> (or <code>labshelf bridge install</code> in a terminal), restart the browser and choose <b>Check again</b>; or install LabShelf Helper (<a class="xref" href="#helper-macos">§11.3</a>). The browser then uses the folder VS Code uses.</li>
+    <li><b>Firefox</b> cannot open folders by itself. In VS Code, run <b>LabShelf: Connect the Browser</b><!-- terminal app (not released yet):  (or <code>labshelf bridge install</code> in a terminal) -->, restart the browser and choose <b>Check again</b>; or install LabShelf Helper (<a class="xref" href="#helper-macos">§11.3</a>). The browser then uses the folder VS Code uses.</li>
   </ul>
   <p>Papers an earlier version kept inside the browser are offered to move into the folder once it is chosen.</p>
 
   <h3 id="s11-2"><span class="n">11.2</span>What needs LabShelf Helper</h3>
   <p>The helper builds LaTeX projects (with the TeX on your computer, or one it installs), runs code cells, prints decks to PDF, reads equations with pix2tex, sends AI requests, and gives Firefox access to the library folder. It runs as you, needs no administrator rights and writes only to its own folder. Typst projects compile in the page and need no helper.</p>
-  <p>If you use LabShelf in VS Code or the terminal, either can do the helper's LaTeX work instead of installing it: run <b>LabShelf: Build LaTeX for the Browser</b> in VS Code, or <code>labshelf helper install</code>. A standalone helper, when installed, takes precedence; <code>labshelf helper install --replace</code> switches to the terminal app.</p>
+  <p>If you use LabShelf in VS Code, it can do the helper's LaTeX work instead of installing it: run <b>LabShelf: Build LaTeX for the Browser</b>. A standalone helper, when installed, takes precedence.</p><!-- terminal app (not released yet): <p>If you use LabShelf in VS Code or the terminal, either can do the helper's LaTeX work instead of installing it: run <b>LabShelf: Build LaTeX for the Browser</b> in VS Code, or <code>labshelf helper install</code>. A standalone helper, when installed, takes precedence; <code>labshelf helper install --replace</code> switches to the terminal app.</p> -->
   <p>The browser's setup card notices the helper by itself. When the computer has no TeX, it asks you to choose <b>Light: TinyTeX, ~100 MB</b> or <b>Full: TeX Live, ~5 GB</b>, then reads <b>Ready</b> with the TeX it found. <b>Python for calculations</b> installs a Python for code cells.</p>
 
   <h3 id="helper-macos"><span class="n">11.3</span>Install LabShelf Helper</h3>
@@ -676,10 +676,11 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
   <div class="pre"><span class="lab">Listing 5. Uninstalling the helper on macOS.</span><pre>"$HOME/Library/Application Support/LabShelf Helper/bin/<span class="pk">labshelf-helper</span>" --uninstall</pre><button class="cp">copy</button></div>
 </section>
 
-<section id="s12"><h2><span class="n">12</span>Terminal app</h2>
+<!-- terminal app (not released yet): section 12, restore when the terminal app ships.
+<section id="terminal"><h2><span class="n">12</span>Terminal app</h2>
   <p>The terminal app reads and writes the same library as VS Code; a change made in one shows in the other. <code>labshelf</code> alone opens the explorer (TUI); with a command, it runs the command and exits.</p>
 
-  <h3 id="s12-1"><span class="n">12.1</span>Browse in the TUI</h3>
+  <h3 id="terminal-1"><span class="n">12.1</span>Browse in the TUI</h3>
   <p>The TUI shows folders, papers and a preview with the tabs Info, Abstract, Notes and BibTeX (Figure 31); <code>gw</code> switches to your writing projects. <kbd>?</kbd> lists every key; Table 15 lists the common ones.</p>
   <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="736" poster="media/terminal/tui.jpg" aria-label="Recording of the terminal explorer"><source src="media/terminal/tui.webm" type="video/webm"><source src="media/terminal/tui.mp4" type="video/mp4"></video></div><figcaption><b>Figure 31.</b> The terminal explorer with folders, papers and the preview.</figcaption></figure>
   <div class="tbl"><p class="tcap"><b>Table 15.</b> TUI keys.</p><table><thead><tr><th>Key</th><th>Does</th></tr></thead><tbody>
@@ -704,7 +705,7 @@ kits/  templates/  home.json  <span class="c"># deck kits, your templates, the H
   </tbody></table></div>
   <div class="fix"><b>If it goes wrong</b>No thumbnails in the preview means the terminal cannot draw images: kitty, Ghostty, iTerm2 and WezTerm can; inside tmux, set <code>LABSHELF_IMAGES</code>. Installing <code>pdftoppm</code> (Poppler) makes thumbnails faster.</div>
 
-  <h3 id="s12-2"><span class="n">12.2</span>Commands</h3>
+  <h3 id="terminal-2"><span class="n">12.2</span>Commands</h3>
   <p>Each command works on the library and exits, so it fits in scripts (Table 16). <code>--json</code> prints machine-readable output for <code>ls</code>, <code>search</code>, <code>show</code>, <code>projects</code> and <code>check</code>. <code>-L &lt;path&gt;</code> uses another library.</p>
   <div class="tbl"><p class="tcap"><b>Table 16.</b> Terminal commands.</p><table><thead><tr><th>Command</th><th>Does</th></tr></thead><tbody>
     <tr><td>labshelf add &lt;input&gt;… [--to &lt;folder&gt;]</td><td>Add PDFs, folders, links, DOIs, arXiv ids, <code>PMID: …</code> or PMCIDs</td></tr>
@@ -735,7 +736,7 @@ added  vaswani2017attention  Attention Is All You Need
 $ labshelf search attention year:2017
 ◐ 2017  vaswani2017attention  Attention Is All You Need</pre></div>
 
-  <h3 id="s12-3"><span class="n">12.3</span>Environment variables</h3>
+  <h3 id="terminal-3"><span class="n">12.3</span>Environment variables</h3>
   <div class="tbl"><p class="tcap"><b>Table 17.</b> Environment variables.</p><table><thead><tr><th>Variable</th><th>Does</th></tr></thead><tbody>
     <tr><td>LABSHELF_LIBRARY</td><td>Use this library folder (<code>-L</code> wins over it)</td></tr>
     <tr><td>LABSHELF_PDF_VIEWER</td><td>Open PDFs with this program; <code>{page}</code> in it receives the page</td></tr>
@@ -743,12 +744,13 @@ $ labshelf search attention year:2017
     <tr><td>EDITOR</td><td>The editor <code>e</code> opens notes in</td></tr>
   </tbody></table></div>
 </section>
+-->
 
-<section id="s13"><h2><span class="n">13</span>Reference</h2>
+<section id="s12"><h2><span class="n">12</span>Reference</h2>
 
-  <h3 id="s13-1"><span class="n">13.1</span>Settings</h3>
-  <p><b>LabShelf: Settings</b> (the gear in the LabShelf view) opens the settings page, with the categories General, Account, Library, Finding papers, Reader, Writing, AI, Tools and Advanced and a search box. Rows marked <b>Preview</b> show planned options and do not change anything yet. Tools sets where LabShelf finds Python, R, Mathematica, TeX, Pandoc and Chromium: <b>Automatic</b> (your own copy first), <b>System</b> or <b>LabShelf</b>. The settings in Table 18 are also VS Code settings (<b>LabShelf: Open Settings</b>), with the usual User and Workspace scopes. Writing limits are not settings: they live in each project's <code>labshelf.yaml</code> (<a class="xref" href="#s5-11">§5.11</a>).</p>
-  <div class="tbl"><p class="tcap"><b>Table 18.</b> VS Code settings.</p><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+  <h3 id="s12-1"><span class="n">12.1</span>Settings</h3>
+  <p><b>LabShelf: Settings</b> (the gear in the LabShelf view) opens the settings page, with the categories General, Account, Library, Finding papers, Reader, Writing, AI, Tools and Advanced and a search box. Rows marked <b>Preview</b> show planned options and do not change anything yet. Tools sets where LabShelf finds Python, R, Mathematica, TeX, Pandoc and Chromium: <b>Automatic</b> (your own copy first), <b>System</b> or <b>LabShelf</b>. The settings in Table 15 are also VS Code settings (<b>LabShelf: Open Settings</b>), with the usual User and Workspace scopes. Writing limits are not settings: they live in each project's <code>labshelf.yaml</code> (<a class="xref" href="#s5-11">§5.11</a>).</p>
+  <div class="tbl"><p class="tcap"><b>Table 15.</b> VS Code settings.</p><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
     <tr><td>labshelf.reader.defaultZoom</td><td class="m">page-width</td><td>Zoom of a paper with no saved position: page-width, page-fit, page-actual or auto</td></tr>
     <tr><td>labshelf.reader.restorePosition</td><td class="m">true</td><td>Reopen a paper where you left it</td></tr>
     <tr><td>labshelf.reader.openBeside</td><td class="m">false</td><td>Open the reader beside the current editor</td></tr>
@@ -777,9 +779,9 @@ $ labshelf search attention year:2017
     <tr><td>labshelf.ocr.languages</td><td class="m">["eng"]</td><td>Tesseract languages OCR reads</td></tr>
   </tbody></table></div>
 
-  <h3 id="s13-2"><span class="n">13.2</span>Privacy and network use</h3>
-  <p>LabShelf has no account of its own. Your library stays on your disk and in the sync tool you choose. Table 19 lists the hosts the apps contact and when. A lookup by identifier sends only the identifier; a search by title sends the title.</p>
-  <div class="tbl"><p class="tcap"><b>Table 19.</b> Network hosts.</p><table><thead><tr><th>Host</th><th>When</th></tr></thead><tbody>
+  <h3 id="s12-2"><span class="n">12.2</span>Privacy and network use</h3>
+  <p>LabShelf has no account of its own. Your library stays on your disk and in the sync tool you choose. Table 16 lists the hosts the apps contact and when. A lookup by identifier sends only the identifier; a search by title sends the title.</p>
+  <div class="tbl"><p class="tcap"><b>Table 16.</b> Network hosts.</p><table><thead><tr><th>Host</th><th>When</th></tr></thead><tbody>
     <tr><td>api.crossref.org, export.arxiv.org, api.openalex.org, api.semanticscholar.org, api.datacite.org, dblp.org, openlibrary.org</td><td>Looking up metadata, and the citations behind the Citation Map</td></tr>
     <tr><td>www.ebi.ac.uk, eutils.ncbi.nlm.nih.gov, www.ncbi.nlm.nih.gov</td><td>Looking up a PMID or PMCID</td></tr>
     <tr><td>doi.org, api.unpaywall.org, arxiv.org, and the publisher and repository sites they point to</td><td>Finding a PDF</td></tr>
@@ -793,9 +795,9 @@ $ labshelf search attention year:2017
   </tbody></table></div>
 </section>
 
-<section id="s14"><h2><span class="n">14</span>Citing LabShelf</h2>
-  <p>To cite LabShelf in your work, use the entry in Listing 7.</p>
-  <div class="pre"><span class="lab">Listing 7. BibTeX entry.</span><pre><span class="pk">@software</span>{labshelf,
+<section id="s13"><h2><span class="n">13</span>Citing LabShelf</h2>
+  <p>To cite LabShelf in your work, use the entry in Listing 6.</p>
+  <div class="pre"><span class="lab">Listing 6. BibTeX entry.</span><pre><span class="pk">@software</span>{labshelf,
   title   = {LabShelf: a local-first research paper manager},
   author  = {Nasser, Luca Marinho},
   year    = {2026},
