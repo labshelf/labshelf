@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Privacy policy · LabShelf</title>
+<meta name="description" content="What LabShelf keeps on your device, what it sends to which services and why, and how to delete it.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/page/topbar.css">
+<link rel="stylesheet" href="css/manual/article.css">
+<link rel="stylesheet" href="css/manual/blocks.css">
+</head>
+<body>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="logo" href="index.html" aria-label="LabShelf home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg> LabShelf</a>
+    <nav class="lsnav" aria-label="Site"><a href="manual.html">Manual</a></nav>
+  </div>
+</header>
+
+<main class="wrap" style="padding-top:32px">
+<article class="man mdoc">
+  <h1 class="atitle">Privacy policy</h1>
+  <p class="aaff">LabShelf VS Code extension, browser extension, LabShelf Helper and labshelf.org · Last updated 6 December 2026</p>
+
+<section>
+  <p>LabShelf is a free, open-source research paper manager. It has no account of its own, collects no analytics or telemetry, shows no ads and sells no data. Your library stays on your device. The apps contact other services only to do something you asked for, and this page lists each one.</p>
+
+  <h2 id="device">What stays on your device</h2>
+  <p>Your papers, PDFs, notes, annotations, projects and settings are kept in the library folder you choose and in the app's local storage on your computer or in your browser. They are never sent to the maintainer or to a LabShelf server. LabShelf does not sync the library itself: if you keep the folder in a sync tool such as iCloud Drive, Dropbox or Syncthing, that tool's own policy applies.</p>
+  <p>The LaTeX helper (LabShelf Helper) compiles your documents on your computer.</p>
+
+  <h2 id="sent">What the apps send, and to whom</h2>
+  <p>Each service below sees your IP address and the request it receives. None of them receives your library.</p>
+  <div class="tbl"><table><thead><tr><th>Service</th><th>What it receives</th><th>When</th></tr></thead><tbody>
+    <tr><td>CrossRef, OpenAlex, Semantic Scholar, arXiv, DataCite, dblp, Open Library, PubMed (NCBI) and Europe PMC (EBI)</td><td>The DOI, arXiv ID, PMID or title of the paper being looked up</td><td>When you save or import a paper, refresh its details, or open its Citation Map</td></tr>
+    <tr><td>Unpaywall, doi.org, arXiv, and the publisher and repository sites they point to</td><td>The DOI, and an ordinary request for the PDF</td><td>When LabShelf looks for a paper's PDF</td></tr>
+    <tr><td>Unpaywall and CrossRef</td><td>The contact email in Settings, if you fill it in; both services ask for one</td><td>With the lookups above</td></tr>
+    <tr><td>The AI providers you add</td><td>The text a feature needs, such as passages of a paper and your question</td><td>Only when you use an AI feature with a connection you added; that provider's own policy applies</td></tr>
+    <tr><td>jsDelivr, Typst package registry, GitHub</td><td>Only the request for the file</td><td>Downloading spelling dictionaries, templates and Typst packages, and checking for a newer helper</td></tr>
+    <tr><td>TeX, Python, R, Pandoc and Chromium download sites</td><td>Only the request for the file</td><td>Installing a tool you accepted</td></tr>
+    <tr><td>GitHub (api.github.com)</td><td>The template you publish</td><td>Only when you publish a template</td></tr>
+    <tr><td>Cloudflare (your account)</td><td>What you share, end-to-end encrypted where sharing is encrypted</td><td>Connecting Cloudflare, and using shared projects, Spaces, share links and the remote library (see below)</td></tr>
+  </tbody></table></div>
+  <p>The <a href="manual.html#s12-2">manual's network table</a> lists the exact host names.</p>
+
+  <h2 id="cloudflare">Sharing through your own Cloudflare account</h2>
+  <p>Sharing, the relay and the remote library run on a Cloudflare Worker that LabShelf installs in <em>your own</em> Cloudflare account, not on a LabShelf server. The access token that lets LabShelf manage that Worker is stored locally on your device. What you share is stored in your account and is subject to <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>. The <a href="manual.html#s8-6">manual explains how sharing protects your data</a>.</p>
+
+  <h2 id="labshelf-org">What labshelf.org receives</h2>
+  <ul>
+    <li><b>Invitation directory.</b> When <b>Receive invitations by email</b> is on, collaborators can find you through the directory. It stores a keyed hash of your Cloudflare account's email (never the email itself), the address of your relay's inbox and the token to deliver invitations to it, your public encryption and signing keys, and the time of your last registration. To check who you are, it sends your Cloudflare token once to Cloudflare and then discards it; the token is never stored or logged. Turning the switch off deletes your row.</li>
+    <li><b>Cloudflare sign-in.</b> Connecting Cloudflare passes through a small proxy on labshelf.org that exchanges the sign-in code for a token. It stores and logs nothing.</li>
+    <li><b>Share link and remote library pages.</b> These pages are served from labshelf.org. The shared content stays in the link (after the <code>#</code>, which browsers do not send to the server) or in the sharer's own Cloudflare account.</li>
+    <li><b>Browser LaTeX engine.</b> Compiling LaTeX in the browser downloads the engine's files from labshelf.org. Your document stays in the browser.</li>
+  </ul>
+  <p>labshelf.org is hosted on Cloudflare, which processes visitors' IP addresses to serve and protect the site.</p>
+
+  <h2 id="extension">Browser extension permissions</h2>
+  <div class="tbl"><table><thead><tr><th>Permission</th><th>Why</th></tr></thead><tbody>
+    <tr><td>activeTab, scripting</td><td>When you save a paper, read the title, DOI and links of the page you have open. Nothing is read from pages you do not save.</td></tr>
+    <tr><td>Access to websites</td><td>Fetch metadata and PDFs from the services and publisher sites above, and add a save button to Google Scholar and Google Search results. Search results are read on the page and are not sent anywhere.</td></tr>
+    <tr><td>storage</td><td>Keep your library, settings and Cloudflare token in the browser.</td></tr>
+    <tr><td>downloads</td><td>Save the PDFs and files you export.</td></tr>
+    <tr><td>offscreen</td><td>Read the first page of a PDF on your device to identify the paper.</td></tr>
+    <tr><td>nativeMessaging</td><td>Talk to LabShelf Helper on your computer, if you installed it, to compile LaTeX.</td></tr>
+  </tbody></table></div>
+
+  <h2 id="website">This website</h2>
+  <p>labshelf.org uses no analytics or advertising trackers. Its pages load fonts from Google Fonts, so Google sees your IP address (<a href="https://policies.google.com/privacy">Google's privacy policy</a>). The <a href="beta.html">beta survey</a> is a Tally form; your answers go to Tally and the maintainer, under <a href="https://tally.so/help/privacy-policy">Tally's privacy policy</a>.</p>
+
+  <h2 id="delete">Deleting your data</h2>
+  <ul>
+    <li>Delete the library folder, or uninstall the extension to clear the browser's storage.</li>
+    <li>Turn off <b>Receive invitations by email</b> in the Account tab to leave the invitation directory.</li>
+    <li>Remove the LabShelf Worker from your Cloudflare dashboard to delete what you shared.</li>
+  </ul>
+
+  <h2 id="changes">Changes and contact</h2>
+  <p>Changes to this policy are published on this page with a new date, and its history is public in the <a href="https://github.com/labshelf/labshelf/commits/main/website/privacy.html">LabShelf repository</a>. For questions, <a href="https://github.com/labshelf/labshelf/issues">open an issue on GitHub</a>.</p>
+</section>
+</article>
+
+<footer>
+  <a class="logo" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg> LabShelf</a>
+  <span>Free and open source</span>
+  <a href="manual.html">Manual</a>
+  <a href="code-signing-policy.html">Code signing policy</a>
+</footer>
+</main>
+</body>
+</html>
