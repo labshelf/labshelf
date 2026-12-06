@@ -82,4 +82,4 @@ sessions:
   - id: "2"
     file: sessions/2.yaml
     depends_on: ["1"]
-    owns: [packages/browser/src/options, packages/core/src/settingsTab/catalog.ts, packages/browser/__tests__/options, documents/release/chrome-web-store.md, website/privacy.html]
+    owns: [packages/browser/src/options, packages/core/src/settingsTab/catalog.ts, packages/browser/__tests__/options, documents/release/chrome-web-store.md, website/privacy.html, packages/browser/src/content/entry.ts, packages/browser/src/background, packages/browser/src/platform/messages.ts, packages/browser/src/popup/captureFlow.ts, packages/browser/src/libraryUi/host/handlers.ts, packages/core/src/libraryUi/protocol/messages.ts, packages/core/src/libraryUi/dom/hostMessages.ts, packages/core/src/libraryUi/dom/flows/pdfFlows.ts, packages/core/src/libraryUi/dom/flows/index.ts, packages/core/src/libraryUi/copy.ts, packages/browser/__tests__/content/entry.test.ts, packages/browser/__tests__/background/entry.test.ts, packages/browser/__tests__/popup/entry.test.ts, packages/browser/__tests__/libraryUi/host/handlers.test.ts, packages/core/__tests__/libraryUi/dom/hostMessages.test.ts, documents/code.md]
