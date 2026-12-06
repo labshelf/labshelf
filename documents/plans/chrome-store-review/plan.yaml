@@ -1,7 +1,7 @@
 schema: plan/v1
 slug: chrome-store-review
 title: Chrome Web Store review without broad host permissions
-status: approved
+status: done
 level: N2
 goal: >-
   The Chrome build of the browser extension passes Chrome Web Store review without the broad-host-permission in-depth
