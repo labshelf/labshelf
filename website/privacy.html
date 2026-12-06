@@ -35,8 +35,8 @@
   <h2 id="sent">What the apps send, and to whom</h2>
   <p>Each service below sees your IP address and the request it receives. None of them receives your library.</p>
   <div class="tbl prose"><table><thead><tr><th>Service</th><th>What it receives</th><th>When</th></tr></thead><tbody>
-    <tr><td>CrossRef, OpenAlex, Semantic Scholar, arXiv, DataCite, dblp, Open Library, PubMed (NCBI) and Europe PMC (EBI)</td><td>The DOI, arXiv ID, PMID or title of the paper being looked up</td><td>When you save or import a paper, refresh its details, or open its Citation Map</td></tr>
-    <tr><td>Unpaywall, doi.org, arXiv, and the publisher and repository sites they point to</td><td>The DOI, and an ordinary request for the PDF</td><td>When LabShelf looks for a paper's PDF</td></tr>
+    <tr><td>CrossRef, OpenAlex, Semantic Scholar, arXiv, DataCite, dblp, Open Library, Google Books (www.googleapis.com), PubMed (NCBI) and Europe PMC (EBI)</td><td>The DOI, arXiv ID, PMID, ISBN or title of the paper or book being looked up</td><td>When you save or import a paper, refresh its details, or open its Citation Map</td></tr>
+    <tr><td>Unpaywall, doi.org, arXiv, PubMed Central's open-access bucket (Amazon S3), and the publisher and repository sites they point to</td><td>The DOI, and an ordinary request for the PDF</td><td>When LabShelf looks for a paper's PDF</td></tr>
     <tr><td>Unpaywall and CrossRef</td><td>The contact email in Settings, if you fill it in; both services ask for one</td><td>With the lookups above</td></tr>
     <tr><td>The AI providers you add</td><td>The text a feature needs, such as passages of a paper and your question</td><td>Only when you use an AI feature with a connection you added; that provider's own policy applies</td></tr>
     <tr><td>jsDelivr, Typst package registry, GitHub</td><td>Only the request for the file</td><td>Downloading spelling dictionaries, templates and Typst packages, and checking for a newer helper</td></tr>
@@ -61,7 +61,7 @@
   <h2 id="extension">Browser extension permissions</h2>
   <div class="tbl prose"><table><thead><tr><th>Permission</th><th>Why</th></tr></thead><tbody>
     <tr><td>activeTab, scripting</td><td>When you save a paper, read the title, DOI and links of the page you have open. Nothing is read from pages you do not save.</td></tr>
-    <tr><td>Access to websites</td><td>Fetch metadata and PDFs from the services and publisher sites above, and add a save button to Google Scholar and Google Search results. Search results are read on the page and are not sent anywhere.</td></tr>
+    <tr><td>Access to websites</td><td>Chrome grants only the fixed API hosts at install. Access to all sites is an optional permission that LabShelf asks for on first use, from a click: the Allow button on the popup's PDF line, the library's Find PDF and Ask the author dialogs, or the Publisher sites card in Settings. With it, LabShelf fetches metadata and PDFs from the publisher sites above and adds a save button to Google Scholar and Google Search results. Search results are read on the page and are not sent anywhere. AI providers are asked for one origin each.</td></tr>
     <tr><td>storage</td><td>Keep your library, settings and Cloudflare token in the browser.</td></tr>
     <tr><td>downloads</td><td>Save the PDFs and files you export.</td></tr>
     <tr><td>offscreen</td><td>Read the first page of a PDF on your device to identify the paper.</td></tr>
