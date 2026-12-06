@@ -1,112 +1,98 @@
-/* Lays out the beta page like the homepage (rail, wide column, the opening of intro.css): a test request in the Discord channel beside the headline, then the purpose, the steps, two equally accessible ways in and the questions. */
+/* The beta page on the homepage's header, column and rows (home.css): the opening with the two Discord links, how testing works, the survey and the questions. */
 
-.kick{display:flex;align-items:center;gap:.55em;margin:0 0 12px;font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft-fg)}
-.kick i{font-style:normal;font-weight:400;color:var(--faint)}
-.beta .intro{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:clamp(8px,2vw,24px)}
-.beta .intro h1{font-size:clamp(40px,4.2vw,64px);line-height:1.02}
-.beta .intro-lede{max-width:46ch}
-
-/* The channel: a test request and a reply with its screenshot, in the colours of the site's widgets. */
-.chan-art{margin:0;min-width:0}
-.chan{overflow:hidden;border:1px solid var(--line2);border-radius:8px;background:var(--ink2);box-shadow:var(--sheet-shadow);font:14px/1.55 var(--sans);color:var(--tx)}
-.chan-bar{display:flex;align-items:center;gap:8px;height:44px;margin:0;padding:0 18px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
-.chan-bar .hash{color:var(--faint);font-size:18px;line-height:1}
-.chan-bar b{color:var(--strong);font-weight:600}
-.chan-bar .topic{min-width:0;margin-left:6px;padding-left:12px;border-left:1px solid var(--line2);color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis}
-.chan-msgs{display:grid;gap:20px;padding:20px 18px 16px}
-.msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}
-.av{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--green) 28%,var(--ink3));color:var(--strong);font:600 14px var(--sans)}
-.av.ls{background:var(--ink3)}
-.av img{width:20px;height:20px}
-.msg-main{min-width:0}
-.msg-main p{margin:0}
-.msg-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-bottom:2px!important}
-.msg-head strong{color:var(--strong);font-weight:600}
-.msg-head .time{color:var(--faint);font-size:12px}
-.tag-req{padding:1px 7px;border-radius:4px;background:var(--soft);color:var(--soft-fg);font:600 11px/1.6 var(--sans)}
-/* The screenshot: page 4 with a dashed box where the highlight should have been. */
-.shot{max-width:360px;margin-top:10px;padding:12px 14px 10px;border-radius:4px;background:var(--sheet);color:var(--sheet-ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.shot-page{font:12.5px/1.5 "Times New Roman",Times,"Nimbus Roman","Liberation Serif",serif;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
-.shot-page i{font-style:italic}
-.shot-page sub{font-size:.7em;line-height:0}
-.miss{outline:1.5px dashed var(--red);outline-offset:1px;border-radius:2px}
-.shot-cap{margin-top:6px!important;color:color-mix(in srgb,var(--sheet-ink) 55%,var(--sheet));font:11px var(--sans);text-align:right}
-.msg-react{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px!important}
-.msg-react span{padding:1px 8px;border:1px solid var(--line2);border-radius:999px;background:var(--ink3);font-size:12px;color:var(--tx)}
-.msg-react .thread{border-color:transparent;background:none;color:var(--blue);font-weight:500}
-.chan-input{margin:0 18px 18px;padding:10px 14px;border-radius:6px;background:var(--ink3);color:var(--faint);font-size:13.5px}
-.chan-art figcaption{margin-top:14px;color:var(--dim);font:italic 400 17px/1.4 var(--serif);text-align:center}
-
-/* The sections: the title on the left, what it means on the right, the content across the full width below. */
-.bsec{padding-top:clamp(56px,7vw,104px)}
-.bsec-head{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px clamp(28px,4.5vw,72px);align-items:end;margin-bottom:clamp(26px,3vw,40px)}
-.beta h2{margin:0;color:var(--strong);font:500 clamp(30px,3.4vw,46px)/1.1 var(--serif);letter-spacing:-.03em;text-wrap:balance}
-.bsec-head>p{max-width:54ch;margin:0;color:var(--dim);font:16px/1.65 var(--sans);text-wrap:pretty}
-.bsec-head>p strong{color:var(--strong);font-weight:600}
-
-.contributions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.6vw,24px);margin:0;padding:0;list-style:none}
-.contributions li{padding:22px 22px 24px;border:1px solid var(--line2);border-radius:8px;background:var(--ink2)}
-.contributions svg{display:block;width:24px;height:24px;margin-bottom:16px;fill:none;stroke:var(--soft-fg);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.contributions strong{color:var(--strong);font:500 21px/1.25 var(--serif)}
-.contributions p{margin:8px 0 0;color:var(--dim);font:15px/1.6 var(--sans)}
-
-/* The steps, side by side on one rule; each number sits on the rule. */
-.test-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2.4vw,36px);margin:0;padding:0;list-style:none;counter-reset:step}
-.test-steps li{position:relative;counter-increment:step;padding-top:30px;border-top:1px solid var(--line2)}
-.test-steps li::before{content:"0" counter(step);position:absolute;top:-13px;left:0;display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line2);border-radius:50%;background:var(--ink);color:var(--soft-fg);font:600 11px var(--mono)}
-.test-steps h3{margin:0;color:var(--strong);font:600 17px/1.4 var(--sans)}
-.test-steps p{max-width:34ch;margin:6px 0 0;color:var(--dim);font:15px/1.6 var(--sans)}
-
-.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,1.6vw,24px)}
-.way{min-width:0;display:flex;flex-direction:column;padding:28px 28px 20px;border:1px solid var(--line2);border-radius:8px;background:var(--ink2)}
-.way.tester{border-color:color-mix(in srgb,var(--hi) 50%,var(--line2))}
-.way h3{margin:0;color:var(--strong);font:500 clamp(22px,2vw,27px)/1.2 var(--serif)}
-.way ul{display:grid;gap:10px;margin:18px 0 28px;padding-left:18px;color:var(--dim);font:15px/1.6 var(--sans)}
-.way li::marker{color:var(--soft-fg)}
-.way .btn{justify-content:center;height:46px;margin-top:auto;font-size:15px}
-.way .btn:not(.primary){background:transparent;border:1px solid var(--line2);color:var(--strong)}
-.way .btn:not(.primary):hover{background:var(--hover)}
-.destination{margin-top:9px;text-align:center;font:12px/1.5 var(--sans);color:var(--dim)}
-.join-note{margin:18px 0 0;font:14px/1.6 var(--sans);color:var(--dim)}
-
-/* The survey: the Tally form on its own white sheet across the column, under the section's title. */
-.bsec-head>div>p:not(.kick){max-width:54ch;margin:0;color:var(--dim);font:16px/1.65 var(--sans);text-wrap:pretty}
-.bsec-head .intro-link{margin-top:14px}
-.survey-form{min-width:0;padding:12px clamp(8px,2vw,24px);border:1px solid var(--line2);border-radius:8px;background:#fff;color-scheme:light;box-shadow:var(--sheet-shadow)}
-.survey-form iframe{display:block;width:100%;min-height:320px;border:0}
-
-/* Questions: the title on the left, the answers beside it. */
-.bsec-faq{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px clamp(28px,4.5vw,72px);align-items:start}
-.faq-more{margin:14px 0 0;color:var(--dim);font:15px/1.6 var(--sans)}
-.faq{display:grid;gap:10px}
-.faq details{min-width:0;border:1px solid var(--line2);border-radius:8px;background:var(--ink2);transition:border-color .2s,background .2s}
-.faq details[open]{border-color:color-mix(in srgb,var(--soft-fg) 32%,var(--line2));background:color-mix(in srgb,var(--soft) 25%,var(--ink2))}
-.faq summary{display:grid;grid-template-columns:22px minmax(0,1fr) 16px;align-items:center;gap:14px;padding:20px 22px;font:600 17px/1.4 var(--sans);color:var(--strong);cursor:pointer;list-style:none}
-.faq summary::-webkit-details-marker{display:none}
-.faq-number{align-self:start;padding-top:4px;font:12px/1.5 var(--mono);color:var(--soft-fg)}
-.faq-toggle{position:relative;width:16px;height:16px;color:var(--dim)}
-.faq-toggle::before,.faq-toggle::after{content:"";position:absolute;left:2px;top:7px;width:12px;height:1.5px;border-radius:1px;background:currentColor;transition:transform .2s}
-.faq-toggle::after{transform:rotate(90deg)}
-.faq details[open] .faq-toggle{color:var(--soft-fg)}
-.faq details[open] .faq-toggle::after{transform:rotate(0)}
-.faq summary:hover{color:var(--soft-fg)}
-.faq summary:focus-visible{outline:2px solid var(--hi);outline-offset:3px;border-radius:7px}
-.faq details p{max-width:62ch;margin:0 22px 22px 58px;font:15px/1.7 var(--sans);color:var(--dim)}
-.faq a,.faq-more a{color:var(--soft-fg);text-decoration:underline;text-underline-offset:.18em}
-
-@media (max-width:1020px){
-  .beta .intro{grid-template-columns:minmax(0,1fr)}
-  .chan-art{width:min(100%,620px);justify-self:center}
+.beta-intro {
+  max-width: 62ch;
+  padding-block: clamp(42px, 6.5vw, 88px) clamp(30px, 4vw, 52px);
 }
-@media (max-width:880px){
-  .bsec-head,.bsec-faq{grid-template-columns:minmax(0,1fr);align-items:start}
-  .contributions,.test-steps,.ways{grid-template-columns:minmax(0,1fr)}
-  .test-steps{gap:34px}
+.beta-intro h1 {
+  margin: 0 0 20px;
+  color: var(--strong);
+  font: 500 clamp(40px, 4.4vw, 60px)/1.05 var(--serif);
+  letter-spacing: -.045em;
 }
-@media (max-width:480px){
-  .chan-bar .topic{display:none}
-  .faq summary{grid-template-columns:20px minmax(0,1fr) 16px;gap:10px;padding:18px 16px;font-size:16px}
-  .faq-number{padding-top:3px}
-  .faq details p{margin:0 16px 20px 46px}
+.beta-intro em {
+  color: var(--soft-fg);
+  font-style: italic;
 }
-@media (prefers-reduced-motion:reduce){.faq details,.faq-toggle::before,.faq-toggle::after{transition:none}}
+.beta-intro p {
+  margin: 0 0 12px;
+  font-size: clamp(16px, 1.4vw, 18px);
+  text-wrap: pretty;
+}
+.beta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+.beta-actions .btn { height: 44px; padding-inline: 18px; font-size: 14.5px; }
+/* The community route: an outlined button beside the blue one, so both ways in read as equal choices. */
+.beta-actions .btn:not(.primary) {
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--strong);
+}
+.beta-actions .btn:not(.primary):hover { background: var(--hover); }
+.beta-intro .beta-note {
+  margin-top: 6px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.beta-steps {
+  margin: 0 0 22px;
+  padding-left: 20px;
+  color: var(--tx);
+  font-size: 15px;
+}
+.beta-steps li + li { margin-top: 6px; }
+.beta-steps li::marker { color: var(--dim); }
+
+/* One test request and a reply to it, set off by a rule rather than a box. */
+.beta-example {
+  margin: 0 0 22px;
+  padding-left: 16px;
+  border-left: 2px solid var(--line2);
+}
+.beta-example figcaption {
+  color: var(--dim);
+  font-size: 13px;
+}
+.beta-example blockquote {
+  margin: 4px 0 6px;
+  color: var(--strong);
+  font: italic 400 18px/1.45 var(--serif);
+}
+.home-row .beta-example p { margin: 0; }
+
+/* The Tally form on a white sheet, across both columns. */
+.beta-form {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: 12px;
+  padding: 12px clamp(8px, 2vw, 24px);
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: #fff;
+  color-scheme: light;
+}
+.beta-form iframe {
+  display: block;
+  width: 100%;
+  min-height: 320px;
+  border: 0;
+}
+
+.beta-faq { margin: 0; }
+.beta-faq dt {
+  color: var(--strong);
+  font: 500 19px/1.3 var(--serif);
+}
+.beta-faq dt:not(:first-child) { margin-top: 20px; }
+.beta-faq dd {
+  max-width: 60ch;
+  margin: 4px 0 0;
+  color: var(--dim);
+  font-size: 15px;
+}

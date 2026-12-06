@@ -65,7 +65,7 @@ async function openList(page, { library: root }) {
   if (!showing) await icon.click();
   await pause(600);
   const sidebar = await webviewFrame(page, ".tree-row");
-  await runCommand(page, "Research: Open List Tab", { typeDelay: 0 });
+  await runCommand(page, "LabShelf: Open List Tab", { typeDelay: 0 });
   const list = await webviewFrame(page, ".ls-library-search");
   await list.locator(".ls-library-search").fill("");
   await sidebar.locator(".tree-row", { hasText: "All papers" }).first().click();
@@ -78,7 +78,7 @@ const organize = {
   setup: openList,
   async take(page, pointer, { list }) {
     await beat(1000);
-    await runCommand(page, "Research: Add Paper by DOI or Link");
+    await runCommand(page, "LabShelf: Add Paper by DOI or Link");
     await beat(800);
     await page.keyboard.type(ARXIV_ID, { delay: 65 });
     await beat(700);

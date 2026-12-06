@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>User manual · LabShelf</title>
+<meta name="description" content="How to use LabShelf: the library, the PDF reader, notes, LaTeX and Typst projects, talks and posters, Spaces, sharing, the browser extension and the terminal app.">
+<link rel="icon" href="media/logo/labshelf-mark-dark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/page/topbar.css">
+<link rel="stylesheet" href="css/manual/reader.css">
+<link rel="stylesheet" href="css/manual/article.css">
+<link rel="stylesheet" href="css/manual/blocks.css">
+<link rel="stylesheet" href="css/manual/page.css">
+<link rel="stylesheet" href="css/overlays.css">
+<script type="module" src="js/manualPage.js"></script>
+</head>
+<body class="manual-page">
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="logo" href="index.html" aria-label="LabShelf home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg> LabShelf</a>
+    <nav class="lsnav" aria-label="Site"><a href="index.html">Home</a><a href="https://github.com/labshelf/labshelf">GitHub</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="rdr" id="man" aria-label="Manual, open in the LabShelf reader">
+    <script>/* Applies the saved page appearance before the sheet paints; js/manual/appearance.js validates it. */try{const a=JSON.parse(localStorage.getItem("labshelf.manual.appearance"))||{},m=document.getElementById("man");for(const k of ["theme","size","width"])if(typeof a[k]==="string"&&a[k]!=="auto")m.setAttribute("data-page-"+k,a[k])}catch{}</script>
+    <div class="rtb"><b>LabShelf Reader</b><span class="sp"></span>
+      <button class="landing-manual-search" id="openPal" type="button" aria-haspopup="dialog" aria-controls="pal">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>Search manual
+      </button>
+      <span class="pg" id="pgind">§1</span>
+      <button class="aa" id="aaBtn" type="button" aria-label="Appearance" title="Appearance" aria-haspopup="dialog" aria-expanded="false" aria-controls="aaPop"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.9699 2.32913C10.8981 2.13153 10.7103 2 10.5 2C10.2898 2 10.102 2.13153 10.0301 2.32913L6.46834 12.124L6.13267 11.3184C6.12991 11.3113 6.12699 11.3043 6.12391 11.2974L4.46155 7.30769C4.38391 7.12137 4.20186 7 4.00001 7C3.79816 7 3.6161 7.12137 3.53847 7.30769L1.8761 11.2974C1.87303 11.3043 1.87011 11.3113 1.86735 11.3184L1.03847 13.3077C0.932261 13.5626 1.0528 13.8553 1.3077 13.9615C1.5626 14.0677 1.85534 13.9472 1.96155 13.6923L2.66667 12H5.33334L6.03776 13.6906C6.03897 13.6935 6.04021 13.6965 6.04148 13.6994C6.06887 13.7624 6.10777 13.817 6.15467 13.8618C6.20148 13.9065 6.25776 13.9428 6.32193 13.9672C6.33406 13.9718 6.34638 13.976 6.35885 13.9797C6.46237 14.0102 6.56886 14.0056 6.66467 13.9721C6.67641 13.968 6.688 13.9635 6.69939 13.9585C6.76233 13.9312 6.81686 13.8924 6.86155 13.8456C6.90638 13.7987 6.94275 13.7423 6.96722 13.6781C6.96834 13.6751 6.96944 13.6722 6.9705 13.6692L8.30477 10H12.6952L14.0301 13.6709C14.1245 13.9304 14.4114 14.0643 14.6709 13.9699C14.9304 13.8755 15.0643 13.5886 14.9699 13.3291L10.9699 2.32913ZM10.5 3.96309L12.3316 9H8.6684L10.5 3.96309ZM4.00001 8.8L4.91668 11H3.08334L4.00001 8.8Z"/></svg></button></div>
+    <div class="aapop" id="aaPop" role="dialog" aria-label="Appearance" hidden></div>
+    <div class="rgrid">
+      <aside class="rside"><div class="in">
+        <div class="rtabs" role="tablist"><button role="tab" aria-selected="true" data-tab="toc">Outline</button><button role="tab" aria-selected="false" data-tab="hls">Highlights<span id="hlc"></span></button></div>
+        <nav id="toc" aria-label="Outline"></nav><div id="hls" hidden></div>
+      </div></aside>
+      <div class="rdesk">
+      <article class="man mdoc" id="doc">
+        <h1 class="atitle">LabShelf User Manual</h1>
+        <p class="aauth">L. Nasser</p>
+        <p class="aaff">User manual · VS Code extension 0.0.6 · December 2026</p>
+        <div class="aabs"><b>Abstract</b>This manual explains each part of LabShelf: the library of papers, the PDF reader, notes with code cells, LaTeX and Typst projects, talks and posters, Spaces, sharing, the browser extension and the terminal app. Each task lists its steps and the result to expect. Select a passage to <mark class="h" data-m="yellow" title="yellow">highlight it in the manual</mark>, as you would in the LabShelf reader.</div>
+
+<section id="s1"><h2><span class="n">1</span>Getting started</h2>
+  <p>LabShelf keeps papers, notes and manuscripts as plain files in one folder on your computer, called the library. Three apps work on the same folder (Table 1). The VS Code extension has every feature; this manual describes it unless a section names another app.</p>
+  <div class="tbl"><p class="tcap"><b>Table 1.</b> The LabShelf apps.</p><table><thead><tr><th>App</th><th>Requires</th><th>Install</th><th>Use it for</th></tr></thead><tbody>
+    <tr><td>VS Code extension</td><td>VS Code 1.106 or later</td><td><a href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf">VS Code Marketplace</a></td><td>Everything in this manual</td></tr>
+    <tr><td>Browser extension</td><td>Chrome 125 or Firefox 128 or later</td><td>Build from source (<a class="xref" href="#s1-1">§1.1</a>)</td><td>Saving papers from web pages, the library, reader, notes, projects and Spaces in a browser tab. LaTeX builds, code cells and AI need LabShelf Helper (<a class="xref" href="#s11">§11</a>).</td></tr>
+    <tr><td>Terminal app</td><td>Node 22.6 or later</td><td>Build from source (<a class="xref" href="#s1-1">§1.1</a>)</td><td>Browsing the library from a shell, scripts, building and checking projects (<a class="xref" href="#s12">§12</a>)</td></tr>
+  </tbody></table></div>
+  <p>Conventions: <kbd>Mod</kbd> means <kbd>Cmd</kbd> on macOS and <kbd>Ctrl</kbd> elsewhere. Commands are written as they appear in the VS Code Command Palette (<kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>P</kbd>), where each starts with <b>LabShelf:</b>. A label in bold is the exact text of a button, menu entry or message.</p>
+
+  <h3 id="s1-1"><span class="n">1.1</span>Install the apps</h3>
+  <p>Install the VS Code extension from the Marketplace: in VS Code, open the Extensions view, search for <b>LabShelf</b> and choose <b>Install</b>. The LabShelf icon appears in the activity bar.</p>
+  <p>The browser extension and the terminal app are built from a clone of <a href="https://github.com/labshelf/labshelf">github.com/labshelf/labshelf</a> with pnpm (Listing 1, Table 2).</p>
+  <div class="pre"><span class="lab">Listing 1. Building the apps from source.</span><pre><span class="pk">git clone</span> https://github.com/labshelf/labshelf && cd labshelf
+<span class="pk">pnpm install</span>
+<span class="pk">pnpm</span> --filter @labshelf/browser build    <span class="c"># packages/browser/dist/chrome and dist/firefox</span>
+<span class="pk">pnpm</span> --filter @labshelf/terminal build   <span class="c"># packages/terminal/dist/labshelf.mjs</span>
+<span class="pk">ln</span> -s "$PWD/packages/terminal/dist/labshelf.mjs" /usr/local/bin/labshelf
+<span class="pk">labshelf doctor</span>                          <span class="c"># checks Node, the library, thumbnails and the clipboard</span></pre><button class="cp">copy</button></div>
+  <div class="tbl"><p class="tcap"><b>Table 2.</b> Loading a build.</p><table><thead><tr><th>App</th><th>Load</th></tr></thead><tbody>
+    <tr><td>Chrome</td><td><code>chrome://extensions</code>, turn on <b>Developer mode</b>, <b>Load unpacked</b>, choose <code>packages/browser/dist/chrome</code></td></tr>
+    <tr><td>Firefox</td><td><code>about:debugging</code>, <b>This Firefox</b>, <b>Load Temporary Add-on</b>, choose <code>packages/browser/dist/firefox/manifest.json</code></td></tr>
+    <tr><td>Terminal</td><td>Link <code>dist/labshelf.mjs</code> onto your <code>PATH</code> as <code>labshelf</code> (Listing 1)</td></tr>
+    <tr><td>VS Code (development)</td><td><code>pnpm --filter @labshelf/vscode build</code>, open the repository in VS Code and press <kbd>F5</kbd></td></tr>
+  </tbody></table></div>
+  <div class="fix"><b>If it goes wrong</b><code>labshelf: command not found</code> means the link is not in a folder that <code>echo $PATH</code> lists. For anything else, <code>labshelf doctor</code> names the part that fails.</div>
+
+  <h3 id="s1-2"><span class="n">1.2</span>Choose the library folder</h3>
+  <p>The library is a folder you choose, empty or not. VS Code and the terminal app share the choice through <code>~/.config/labshelf/config.json</code>, so setting it in one app sets it for the other.</p>
+  <ol class="steps">
+    <li>In VS Code, click the LabShelf icon in the activity bar.<span class="res">The Library section reads <b>Pick a folder for your LabShelf.</b> It lists the iCloud, Google Drive and Dropbox folders it finds, a local folder, and a link to browse for another.</span></li>
+    <li>Pick a folder.<span class="res">LabShelf creates the layout of Listing 2 in it, and the Library, Projects and Spaces sections fill in.</span></li>
+    <li>In a terminal, run <code>labshelf where</code>.<span class="res">It prints the same library folder, where the setting came from, and the config and log paths.</span></li>
+  </ol>
+  <p>A folder inside a cloud drive is the simplest way to use the library on several computers (<a class="xref" href="#s9">§9</a>). To move the library later, run <b>LabShelf: Move Library…</b> or <code>labshelf move &lt;path&gt;</code>. Without VS Code, <code>labshelf init &lt;path&gt;</code> creates a library and remembers it. The browser extension asks for the folder the first time it opens (<a class="xref" href="#s11-1">§11.1</a>).</p>
+  <div class="pre"><span class="lab">Listing 2. What the library folder holds.</span><pre>papers/&lt;folders&gt;/&lt;paper id&gt;/   <span class="c"># paper.pdf, metadata.yaml, bib.bib, notes.qmd, glossary.json</span>
+projects/&lt;project id&gt;/       <span class="c"># a LaTeX or Typst project, with labshelf.yaml</span>
+spaces/&lt;space id&gt;/           <span class="c"># space.json, notes/, discussions/</span>
+kits/  templates/  home.json  <span class="c"># deck kits, your templates, the Home desk</span>
+.research/                   <span class="c"># highlights, reading positions, reader themes, editor preferences, caches</span></pre></div>
+  <div class="fix"><b>If it goes wrong</b>When VS Code and the terminal list different papers, they read different folders: compare <code>labshelf where</code> with VS Code, and check that <code>LABSHELF_LIBRARY</code> is not set in your shell.</div>
+
+  <h3 id="s1-3"><span class="n">1.3</span>The LabShelf view</h3>
+  <p>The LabShelf view in the activity bar is the starting point for every part of the app (Figure 1). The browser extension shows the same view as the sidebar of its library page.</p>
+  <figure class="afig"><div class="box slim"><img src="media/manual/sidebar.webp" alt="The LabShelf view with the Library, Projects and Spaces sections" loading="lazy"></div><figcaption><b>Figure 1.</b> The LabShelf view.</figcaption></figure>
+  <dl class="terms">
+    <dt>Home</dt><dd>The house icon in the title bar opens a start page with your pinned items, tasks and dates (<a class="xref" href="#s7-4">§7.4</a>).</dd>
+    <dt>Library</dt><dd><b>All papers</b>, the <b>Folders</b> tree and, once papers have tags, a <b>Tags</b> group. A folder opens the paper list (<a class="xref" href="#s2-7">§2.7</a>); a tag filters it.</dd>
+    <dt>Projects</dt><dd><b>Explore templates</b>, <b>All projects</b> and <b>My projects</b>, your LaTeX and Typst manuscripts (<a class="xref" href="#s5">§5</a>).</dd>
+    <dt>Spaces</dt><dd>Topics that gather papers, projects, notes and discussions (<a class="xref" href="#s7">§7</a>).</dd>
+    <dt>Title bar</dt><dd>Home, Account and Settings icons, plus buttons to add papers, create a folder, import or export the library and show the Citation Map.</dd>
+  </dl>
+  <p>The library, projects and Spaces are separate. A paper lives once in the library; a project cites it and a Space refers to it, without copies. Removing a paper from a Space or a project leaves it in the library.</p>
+</section>
+
+<section id="s2"><h2><span class="n">2</span>Library</h2>
+  <p>A paper enters the library from an identifier, a PDF, a web page or the terminal. Its folder is named by its cite key, such as <code>vaswani2017attention</code>. A paper can be added before its PDF is available. Metadata comes from Crossref, arXiv, OpenAlex, Semantic Scholar, PubMed, DataCite and DBLP, depending on the identifier.</p>
+
+  <h3 id="s2-1"><span class="n">2.1</span>Add a paper by DOI, arXiv id or link</h3>
+  <p>An identifier is a DOI, an arXiv id, a PMID written as <code>PMID: 12345678</code>, a PMCID such as <code>PMC1234567</code>, or a link to an article page or a PDF.</p>
+  <ol class="steps">
+    <li>Run <b>LabShelf: Add Paper by DOI or Link…</b>, or click its button in the title bar of the LabShelf view.<span class="res">An input asks for a <b>DOI, arXiv id, PubMed id, or a link to an article or a PDF</b>.</span></li>
+    <li>Paste <code>1706.03762</code> and press <kbd>Enter</kbd>.<span class="res">The progress reads <b>Looking the paper up and downloading its PDF…</b>, then <b>LabShelf: Added "Attention Is All You Need"</b>.</span></li>
+    <li>Paste the same identifier again.<span class="res">Nothing is added; the message reads <b>Already in the library as vaswani2017attention</b>, and the paper is selected.</span></li>
+  </ol>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/vscode/add-paper.jpg" aria-label="Recording of adding a paper by its arXiv id in VS Code"><source src="media/vscode/add-paper.webm" type="video/webm"><source src="media/vscode/add-paper.mp4" type="video/mp4"></video></div><figcaption><b>Figure 2.</b> Adding a paper by its arXiv id.</figcaption></figure>
+  <p>In the browser, use <b>Add</b> in the header of the library page. In the terminal, use <code>labshelf add</code> (<a class="xref" href="#s12-2">§12.2</a>). Every app refuses a paper with a DOI the library already has.</p>
+
+  <h3 id="s2-2"><span class="n">2.2</span>Add PDFs from your disk</h3>
+  <ol class="steps">
+    <li>Drag one or more PDFs from Finder or Explorer onto a folder in the Library section.<span class="res">Each PDF becomes a paper in that folder.</span></li>
+    <li>Or run <b>LabShelf: Add Paper</b> and choose files or folders; folders are searched for PDFs.<span class="res">The progress names each file; the result counts them, for example <b>3 added, 1 already in the library, 2 skipped</b>.</span></li>
+  </ol>
+  <p>After an import, LabShelf offers to look up metadata that no registry confirmed, adds a text layer to scans (<a class="xref" href="#s2-5">§2.5</a>) and builds the paper's glossary (<a class="xref" href="#s3-7">§3.7</a>) in the background.</p>
+
+  <h3 id="s2-3"><span class="n">2.3</span>Save a paper from a web page</h3>
+  <div class="hosts"><span>Browser</span></div>
+  <ol class="steps">
+    <li>On an article page or a PDF, click the LabShelf button in the browser toolbar.<span class="res">The popup shows the paper it found, a <b>Folder</b> menu, a <b>Tags, separated by commas</b> field, an <b>Add a note</b> field and <b>Save to LabShelf</b>. For a paper you have, it reads <b>Already in your library</b>.</span></li>
+    <li>Click <b>Save to LabShelf</b>.<span class="res">The popup reads <b>Looking for the PDF…</b>, then <b>Saved to &lt;folder&gt;</b> with the PDF's source, or <b>Saved without a PDF</b>. <b>Open in library</b> opens it; the undo button removes it again.</span></li>
+    <li>On Google Scholar or a Google search, click <b>Save to LabShelf</b> under a result; its arrow offers <b>Save to a folder…</b>.<span class="res">The button reads <b>Finding PDF…</b>, then <b>In LabShelf</b>. Clicking it again opens the paper.</span></li>
+  </ol>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/library/capture.jpg" aria-label="Recording of saving an arXiv paper with the browser popup"><source src="media/library/capture.webm" type="video/webm"><source src="media/library/capture.mp4" type="video/mp4"></video></div><figcaption><b>Figure 3.</b> Saving a paper from its arXiv page with the browser popup.</figcaption></figure>
+  <div class="fix"><b>If it goes wrong</b><b>No paper detected on this page</b> means the page has no metadata LabShelf can read: open the article's own page or its PDF, or choose <b>Try anyway</b>. When the PDF sits behind a login or a bot check, the <b>No PDF found</b> dialog offers <b>Open to sign in</b> or <b>Open to pass the check</b>; after that, <b>Search again</b>.</div>
+
+  <h3 id="s2-4"><span class="n">2.4</span>Fix metadata and find PDFs</h3>
+  <p>A paper whose title, authors and year no registry confirmed is marked <b>metadata unconfirmed</b>. Every field can also be edited by hand in the Details tab (<a class="xref" href="#s2-7">§2.7</a>): click it, type, and press <kbd>Enter</kbd>.</p>
+  <ol class="steps">
+    <li>Right-click the paper and choose <b>Fetch Metadata Online</b>, or run <b>LabShelf: Fetch Metadata for Paper</b>.<span class="res">An input accepts a DOI, an arXiv id, a PMID, a publisher link or the title. With several matches, you pick one; the message reads <b>updated "&lt;title&gt;"</b>.</span></li>
+    <li>For every unconfirmed paper at once, run <b>LabShelf: Resolve Missing Metadata</b>.<span class="res">LabShelf reads each paper again and offers a manual lookup for the ones it still cannot match.</span></li>
+    <li>For a paper without a PDF, click <b>Find PDF</b> in the detail pane.<span class="res">LabShelf tries the publisher, arXiv, Crossref, Unpaywall, PubMed and Google Scholar. When none works, the <b>No PDF found</b> dialog offers <b>Attach PDF…</b> for a file you have and <b>Search again</b>.</span></li>
+    <li>For a preprint, choose <b>Find Published Version…</b> in its menu.<span class="res">When a published version exists, <b>Find and Replace</b> swaps the record and the PDF.</span></li>
+  </ol>
+  <p>Changing a cite key asks whether to rename only the key or update every project that cites it (<b>Only rename the key</b>, <b>Update all</b>).</p>
+
+  <h3 id="s2-5"><span class="n">2.5</span>Make a scanned paper searchable</h3>
+  <p>A scan holds pictures of pages, so its text cannot be found, selected or quoted until OCR adds an invisible text layer. OCR runs on your computer and does not change how the pages look. A scan shows a no-text icon in the list and the banner <b>No text layer</b> in the detail pane.</p>
+  <ol class="steps">
+    <li>Click <b>Make searchable</b> in the banner, or run <b>LabShelf: Make Scanned Paper Searchable (OCR)</b>.<span class="res">A spinner shows in the list while it runs. Afterwards, find (<kbd>Mod</kbd> <kbd>F</kbd>) in the reader matches words on the scanned pages.</span></li>
+    <li>For every scan at once, run <b>LabShelf: Make All Scanned Papers Searchable (OCR)</b>.</li>
+  </ol>
+  <div class="fix"><b>If it goes wrong</b>OCR reads English by default and skips scans longer than 150 pages. Set <code>labshelf.ocr.languages</code> (for example <code>["eng", "por"]</code>; each language downloads once) and <code>labshelf.ocr.maxPages</code>.</div>
+
+  <h3 id="s2-6"><span class="n">2.6</span>Organize: folders, status, tags and trash</h3>
+  <p>Folders are real folders under <code>papers/</code>, so a paper has one place in every app. Each paper is <b>Unread</b>, <b>Reading</b> or <b>Done</b>, and carries any number of tags. Table 3 lists where each action is.</p>
+  <div class="tbl"><p class="tcap"><b>Table 3.</b> Organizing papers.</p><table><thead><tr><th>Action</th><th>Paper list (VS Code, browser)</th><th>Terminal</th></tr></thead><tbody>
+    <tr><td>New folder</td><td><b>New folder in the selected folder</b> in the Folders group, or a folder's <b>New Subfolder…</b></td><td><code>:mkdir</code> in the TUI</td></tr>
+    <tr><td>Rename, delete</td><td>Folder menu <b>Rename…</b> (<kbd>F2</kbd>), <b>Delete Folder…</b></td><td><code>r</code> in the TUI</td></tr>
+    <tr><td>Move papers</td><td>Drag them onto a folder, or <b>Move to…</b></td><td><code>labshelf mv</code>, <code>x</code> <code>p</code> or <code>M</code></td></tr>
+    <tr><td>Status</td><td>Click the status mark (it cycles), <kbd>Alt</kbd> <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd>, or the Status menu</td><td><code>labshelf status</code>, <code>mu</code> <code>mr</code> <code>md</code></td></tr>
+    <tr><td>Tags</td><td><b>Add tag</b> in the detail pane (<kbd>Enter</kbd> or a comma adds), or <b>Add Tag…</b> for several papers</td><td><code>labshelf tag id +nlp -todo</code>, <code>t</code></td></tr>
+    <tr><td>Trash</td><td><b>Move to Trash</b> (<kbd>Delete</kbd>); the <b>Trash</b> place has <b>Restore</b> and <b>Delete Forever…</b></td><td><code>d</code> in the TUI</td></tr>
+  </tbody></table></div>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/library/organize.jpg" aria-label="Recording of moving a paper to a folder, marking it Reading and adding a tag"><source src="media/library/organize.webm" type="video/webm"><source src="media/library/organize.mp4" type="video/mp4"></video></div><figcaption><b>Figure 4.</b> A new paper moved into a folder, marked Reading and tagged.</figcaption></figure>
+  <p>Select several papers with <kbd>Shift</kbd> or <kbd>Mod</kbd> click, or <kbd>Mod</kbd> <kbd>A</kbd>; the detail pane then acts on all of them. Dragging papers onto a Space in the sidebar adds them to it.</p>
+
+  <h3 id="s2-7"><span class="n">2.7</span>The paper list and the detail pane</h3>
+  <p>Clicking a folder or <b>All papers</b> opens the list in an editor tab (Figure 5). <b>Columns</b> (or a right-click on the header) chooses among Authors, Venue, Year, Last read and Status; clicking a header sorts by it. The default order and columns are the settings <code>labshelf.library.defaultSort</code>, <code>sortDirection</code> and <code>columns</code>. A right-click on a paper lists every action on it, from <b>Open PDF</b> and <b>Copy BibTeX</b> to <b>Export Annotations…</b>.</p>
+  <figure class="afig"><div class="box"><img src="media/manual/library-list.webp" alt="The paper list with its columns, and the detail pane of a selected paper" loading="lazy"></div><figcaption><b>Figure 5.</b> The paper list and the detail pane.</figcaption></figure>
+  <p>The detail pane at the right shows the selected paper: <b>Open PDF</b> (or <b>Continue · p. N</b>), a <b>Cite</b> menu (BibTeX, APA, MLA, Chicago, in-text), the status, the tags and four tabs.</p>
+  <dl class="terms">
+    <dt>Details</dt><dd>Abstract, publication fields, identifiers and attached files, all editable in place.</dd>
+    <dt>Annotations</dt><dd>The paper's highlights by page, with copy and export to Markdown, and its notes with <b>New note</b>.</dd>
+    <dt>Used in</dt><dd>The projects, notes and Spaces that use the paper.</dd>
+    <dt>Related</dt><dd>Papers with similar content (<a class="xref" href="#s10">§10</a>), the same authors, shared tags and keywords, or the same venue.</dd>
+  </dl>
+
+  <h3 id="s2-8"><span class="n">2.8</span>Search the library</h3>
+  <p>The <b>Search papers</b> box in the list header (<kbd>/</kbd> or <kbd>Mod</kbd> <kbd>F</kbd>) searches titles, authors, abstracts, notes, keywords and tags. The same query language works in the TUI (<code>f</code> and <code>s</code>) and in <code>labshelf search</code>. Every term must match; Table 4 lists the filters. Case and accents are ignored.</p>
+  <div class="tbl"><p class="tcap"><b>Table 4.</b> Search syntax.</p><table><thead><tr><th>Query</th><th>Finds papers that</th></tr></thead><tbody>
+    <tr><td>word "a phrase"</td><td>contain every word and the whole phrase</td></tr>
+    <tr><td>-word</td><td>do not contain the word</td></tr>
+    <tr><td>tag:nlp  #nlp</td><td>have the tag</td></tr>
+    <tr><td>status:reading  is:r</td><td>have the status: unread (u), reading (r) or done (d)</td></tr>
+    <tr><td>year:2015..2020</td><td>were published in the range; also year:2017, year:&gt;2018, year:&lt;=2000, year:2015..</td></tr>
+    <tr><td>author:vaswani</td><td>have a matching author (also au:, a:)</td></tr>
+    <tr><td>venue: kw: key: note: abstract:</td><td>match in the venue, keywords, cite key, notes or abstract</td></tr>
+    <tr><td>has:pdf  no:pdf</td><td>have or lack a PDF; also note, doi, tags, abstract</td></tr>
+  </tbody></table></div>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/library/find.jpg" aria-label="Recording of a search with a status filter"><source src="media/library/find.webm" type="video/webm"><source src="media/library/find.mp4" type="video/mp4"></video></div><figcaption><b>Figure 6.</b> A search narrowed with a status filter.</figcaption></figure>
+  <div class="fix"><b>If it goes wrong</b>Every term must match, so one wrong year or tag empties the result. Remove terms one at a time to find the one that excludes the paper.</div>
+
+  <h3 id="s2-9"><span class="n">2.9</span>Find what the library is missing</h3>
+  <p>The Citation Map lists works that at least three of your papers cite and that the library lacks. Run <b>LabShelf: Show Citation Map</b> (in the browser, open it from the library page) and click <b>Import</b> on a work to add it. Only papers with a DOI are looked up, so an empty map can mean few DOIs.</p>
+  <p>The Related tab of the detail pane lists papers close to the selected one. Its <b>Similar content</b> group needs the text index, which is on by default (<code>labshelf.ai.enabled</code>) and uses no network unless you choose an embedding model (<a class="xref" href="#s10">§10</a>).</p>
+
+  <h3 id="s2-10"><span class="n">2.10</span>Import a library from Zotero, Mendeley or Paperpile</h3>
+  <p>An import copies papers, metadata, tags, notes, PDFs and collections into one new folder named <b>From &lt;source&gt;</b>, with collections as subfolders. It is a one-time copy; nothing stays linked to the other tool. Deleting the From folder undoes it.</p>
+  <ol class="steps">
+    <li>Choose <b>Import library…</b> in the list's Library menu, or run <b>LabShelf: Import Library from Zotero, Mendeley or Paperpile…</b>, and pick the source.<span class="res">A preview reads <b>Import from &lt;source&gt;</b> and counts the new papers, those already in your library, PDFs that would be added to papers you have, papers without a PDF and papers with problems.</span></li>
+    <li>Click <b>Import</b>.<span class="res">A progress dialog runs; it can be cancelled. When papers arrived without a PDF, the summary offers <b>Find open-access PDFs</b>.</span></li>
+  </ol>
+  <div class="tbl"><p class="tcap"><b>Table 5.</b> What each source brings.</p><table><thead><tr><th>Source</th><th>Read from</th><th>Comes along</th></tr></thead><tbody>
+    <tr><td>Zotero</td><td>Its data folder (VS Code, terminal) or a Zotero RDF export</td><td>Metadata, tags, notes, PDFs and other files, collections; highlights and their comments become LabShelf highlights and notes</td></tr>
+    <tr><td>Mendeley</td><td>A BibTeX, RIS or JSON export</td><td>Metadata and folders; no PDFs or highlights (import into Zotero first to keep them)</td></tr>
+    <tr><td>Paperpile</td><td>A BibTeX export</td><td>Metadata and labels; in VS Code, PDFs from the Google Drive folder beside the export when their names match</td></tr>
+    <tr><td>BibTeX, RIS, CSL-JSON</td><td>The file</td><td>Metadata, and linked files the entries name</td></tr>
+  </tbody></table></div>
+  <p>A paper already in the library (same DOI, arXiv id, or title, year and first author) is not duplicated; it only gains a PDF it lacked. A paper in several collections goes into the first and carries the others as tags. Zotero ink annotations and group libraries are not imported. In the browser, pick the folder (Chrome) or a zip or single file; the Zotero database itself is not read there. In the terminal, run <code>labshelf import-library &lt;path&gt; --dry-run</code> to see the preview, then without <code>--dry-run</code>.</p>
+
+  <h3 id="s2-11"><span class="n">2.11</span>Export the library</h3>
+  <p><b>Export library…</b> (Library menu), a folder's <b>Export folder…</b> and <code>labshelf export-library -o &lt;file.zip&gt;</code> write one zip, <code>LabShelf library &lt;date&gt;.zip</code>. It holds the library as Zotero RDF, BibTeX (folders as groups), RIS and CSL-JSON, each PDF in a folder named <i>Author Year - Title</i> with its notes and highlights as Markdown beside it, and a README with the import steps for Zotero, Mendeley and Paperpile. <b>Put highlights into the exported PDFs</b> (on by default) writes the highlights into the copies; the PDFs in the library are never changed.</p>
+</section>
+<section id="s3"><h2><span class="n">3</span>Reading</h2>
+  <p>Every paper opens in the LabShelf reader, in VS Code and in the browser. The reader keeps highlights, notes and a glossary for each paper, and cites a passage into a manuscript.</p>
+
+  <h3 id="s3-1"><span class="n">3.1</span>Open a paper</h3>
+  <p>Double-click a paper in the list, press <kbd>Enter</kbd> on it, or run <b>LabShelf: Open Paper</b> and pick it. A paper you have read reopens at the page, zoom and sidebar state you left (<code>labshelf.reader.restorePosition</code>); otherwise it opens at <code>labshelf.reader.defaultZoom</code>. In VS Code the reader opens full width; <code>labshelf.reader.openBeside</code> opens it beside the current editor. In the browser it opens as a tab of the library page.</p>
+  <p>A link of the form <code>labshelf:vaswani2017attention#p5</code>, in a note, a source file or <code>labshelf open</code>, opens the paper at page 5. Without <code>#p</code> it opens at the saved position.</p>
+
+  <h3 id="s3-2"><span class="n">3.2</span>The reader</h3>
+  <figure class="afig"><div class="box"><img src="media/manual/reader.webp" alt="A paper in the reader, with the toolbar, the sidebar and a highlighted passage" loading="lazy"></div><figcaption><b>Figure 7.</b> The reader with its sidebar open on the Highlights tab.</figcaption></figure>
+  <p>The toolbar hides while you scroll down and returns when you scroll up or move the pointer to the top (<code>labshelf.reader.toolbarAutoHide</code>). Resting on a button shows its name and shortcut.</p>
+  <dl class="terms">
+    <dt>Navigation</dt><dd><b>Annotations and notes</b> (<kbd>F4</kbd>) shows the sidebar. <b>Outline and pages</b> (<kbd>Mod</kbd> <kbd>Alt</kbd> <kbd>O</kbd>) opens the outline and the page thumbnails; for a PDF without an outline, LabShelf builds one from its headings.</dd>
+    <dt>Tools</dt><dd><b>Highlight</b>, <b>Underline</b>, <b>Add note</b>, <b>Text box</b> and <b>Extract equation</b>. An armed tool applies to every selection or click until you press <kbd>Esc</kbd>.</dd>
+    <dt>End of the bar</dt><dd><b>Consult</b>, <b>Find</b> (<kbd>Mod</kbd> <kbd>F</kbd>), <b>Cite…</b>, <b>Appearance</b> and <b>Keyboard shortcuts</b> (<kbd>?</kbd>).</dd>
+    <dt>Page pill</dt><dd>At the bottom right: the page number (type one to jump), zoom buttons and <b>Zoom options</b> (Fit width, Fit page, Actual size, Automatic, 50 to 400%).</dd>
+    <dt>Sidebar</dt><dd>Three tabs: <b>Highlights</b>, <b>Notes</b> and <b>Glossary</b>. Drag its edge to resize it; dragging it across the page hides the paper so the sidebar fills the reader.</dd>
+  </dl>
+
+  <h3 id="s3-3"><span class="n">3.3</span>Highlight and mark a passage</h3>
+  <p>Selecting text opens a bubble with five colours (yellow, green, blue, red, pink), <b>Add to note</b>, <b>Cite…</b> and <b>Add to glossary</b> (Figure 8). What each colour means is up to you. A selection across pages makes one highlight per page.</p>
+  <figure class="afig"><div class="box mid"><img src="media/manual/reader-bubble.webp" alt="The selection bubble over a selected passage in the reader" loading="lazy"></div><figcaption><b>Figure 8.</b> The selection bubble.</figcaption></figure>
+  <ol class="steps">
+    <li>Select a passage and click a colour.<span class="res">The passage keeps that colour and appears in the Highlights tab under its page.</span></li>
+    <li>Click the highlight, or right-click it.<span class="res">A menu offers the five colours (to recolour), <b>Copy</b>, <b>Copy with citation</b>, <b>Cite in a project…</b> and <b>Delete highlight</b>.</span></li>
+    <li>For many passages in a row, arm <b>Highlight</b> or <b>Underline</b> in the toolbar and pick a colour.<span class="res">Each new selection is marked at once, until you press <kbd>Esc</kbd>.</span></li>
+  </ol>
+  <p>Two more marks attach to a place on the page rather than to text. <b>Add note</b> in the toolbar, or <b>Add note here</b> in the right-click menu of a page, pins a note where you click. <b>Text box</b> (<kbd>Mod</kbd> <kbd>Alt</kbd> <kbd>B</kbd>) writes text or math on the page: a click fits a box into the empty space around it, a drag draws one.</p>
+  <div class="fix"><b>If it goes wrong</b>No bubble on a scanned paper means the PDF has no text layer; make it searchable first (<a class="xref" href="#s2-5">§2.5</a>).</div>
+
+  <h3 id="s3-4"><span class="n">3.4</span>Keep notes on a paper</h3>
+  <p>A paper's notes are stored in <code>notes.qmd</code> in its folder and listed in the reader's Notes tab, grouped by page. <b>Add to note</b> in the bubble highlights the passage and quotes it in a note. The Notes tab has a search field, a <b>Show</b> filter (All, This page, Highlights, Text boxes, Unanchored) and <b>New note</b>; clicking a note opens it in the same editor as other notes (<a class="xref" href="#s4">§4</a>), with <b>All notes</b> to go back.</p>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/reading/note.jpg" aria-label="Recording of a note added to a sentence in the reader"><source src="media/reading/note.webm" type="video/webm"><source src="media/reading/note.mp4" type="video/mp4"></video></div><figcaption><b>Figure 9.</b> A note added to a sentence while reading.</figcaption></figure>
+
+  <h3 id="s3-5"><span class="n">3.5</span>Cite while reading</h3>
+  <p><b>Copy with citation</b> (<kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>C</kbd>) copies the selected text with the paper's cite key and page, in the format of <code>labshelf.reader.citationStyle</code> (Table 6).</p>
+  <div class="tbl"><p class="tcap"><b>Table 6.</b> What Copy with citation writes.</p><table><thead><tr><th>citationStyle</th><th>Copied text</th></tr></thead><tbody>
+    <tr><td>pandoc (default)</td><td><code>&gt; quote</code>, a blank line, then <code>[@key, p. 4]</code></td></tr>
+    <tr><td>latex</td><td><code>``quote'' \cite[p.~4]{key}</code></td></tr>
+    <tr><td>author-year</td><td><code>"quote" (Vaswani 2017, p. 4)</code></td></tr>
+    <tr><td>citekey</td><td><code>quote @key</code></td></tr>
+  </tbody></table></div>
+  <p><b>Cite in a project…</b> (in the <b>Cite…</b> menu of the bubble, the toolbar or a highlight) writes the citation straight into a manuscript (Figure 10).</p>
+  <ol class="steps">
+    <li>Select a passage, click <b>Cite…</b> and choose <b>Cite in a project…</b>.<span class="res">A dialog titled <b>Cite &lt;key&gt;</b> shows a project's source file.</span></li>
+    <li>Pick the project and the file, then click in the text where the citation goes.<span class="res">The citation appears there with the page. <b>With the quotation</b> adds the passage before it.</span></li>
+    <li>Click <b>Insert</b>.<span class="res">The citation is written into the file with the project's own cite command, and the paper is added to the project's <code>labshelf.bib</code>. <b>Only add to labshelf.bib</b> adds the paper without citing it.</span></li>
+  </ol>
+  <figure class="afig"><div class="box"><img src="media/manual/reader-cite.webp" alt="The Cite in a project dialog showing a manuscript source and the insertion point" loading="lazy"></div><figcaption><b>Figure 10.</b> Choosing where a citation goes in a manuscript.</figcaption></figure>
+
+  <h3 id="s3-6"><span class="n">3.6</span>Preview references, figures and equations</h3>
+  <p>Resting the pointer on a citation, a figure, table or equation reference, or a section reference shows a card after 250 ms, without leaving the page. A citation shows the entry from the paper's reference list (title, authors, year, venue and a DOI or arXiv link); a figure, table or equation shows a picture of it. The arrow in the card jumps there; <kbd>Alt</kbd> <kbd>←</kbd> comes back.</p>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1002" poster="media/reading/reference.jpg" aria-label="Recording of a reference previewed by hovering a citation"><source src="media/reading/reference.webm" type="video/webm"><source src="media/reading/reference.mp4" type="video/mp4"></video></div><figcaption><b>Figure 11.</b> A reference previewed from its citation.</figcaption></figure>
+  <p>Turn the cards off with <code>labshelf.reader.hoverPreviews</code>, or change the wait with <code>labshelf.reader.hoverDelayMs</code>.</p>
+
+  <h3 id="s3-7"><span class="n">3.7</span>The paper glossary</h3>
+  <p>Each paper has a glossary of its terms, symbols and abbreviations, each with a definition and the page it is defined on. LabShelf builds it on your computer from the paper's text, without AI and without uploading anything, and for an arXiv paper also from its LaTeX source. Terms are underlined with dots on the page; resting on one shows the definition as of the page you are reading.</p>
+  <figure class="afig"><div class="box mid"><img src="media/manual/reader-glossary.webp" alt="The Glossary tab of the reader sidebar" loading="lazy"></div><figcaption><b>Figure 12.</b> The Glossary tab.</figcaption></figure>
+  <ul>
+    <li><b>Add term</b> adds a term (Term, Symbol in LaTeX, Definition); <b>Suggest definition</b> proposes sentences from the paper. Selecting a word and choosing <b>Add to glossary</b> in the bubble fills the form.</li>
+    <li><b>Edit</b> and <b>Hide</b> act on one term. Terms you wrote, edited or hid survive <b>Regenerate</b>, which finds the terms again.</li>
+    <li><b>Refine with AI</b> improves definitions with your own AI key (<a class="xref" href="#s10">§10</a>). Only candidate sentences and symbols are sent, never the PDF.</li>
+  </ul>
+
+  <h3 id="s3-8"><span class="n">3.8</span>Copy an equation as LaTeX</h3>
+  <ol class="steps">
+    <li>Click <b>Extract equation</b> (<kbd>Mod</kbd> <kbd>Alt</kbd> <kbd>E</kbd>) and drag a box over an equation.<span class="res">A popover reads <b>Reading the equation…</b>, then shows the rendered equation with its LaTeX in an editable field.</span></li>
+    <li>Correct the LaTeX if needed and click <b>Copy LaTeX</b>.</li>
+  </ol>
+  <p>For an arXiv paper the LaTeX comes from the paper's source (<b>From the arXiv source</b>). Otherwise it is read from the image with pix2tex on your computer or with your AI provider; the methods are set in Settings, AI (<a class="xref" href="#s10">§10</a>). A result read from an image can contain errors. To copy an equation, figure or table into a note with a link back to the page, use <b>From paper…</b> in the note instead (<a class="xref" href="#s4-6">§4.6</a>).</p>
+
+  <h3 id="s3-9"><span class="n">3.9</span>Export highlights</h3>
+  <p>The Highlights tab has <b>Copy as Markdown</b> and <b>Export to a Markdown file</b>. <b>LabShelf: Export Annotations to Markdown</b> does the same from the Command Palette, with <b>Copy to clipboard</b> or <b>Save as file...</b>. The browser downloads <code>&lt;key&gt;-annotations.md</code>. The export lists the highlights and notes by page.</p>
+
+  <h3 id="s3-10"><span class="n">3.10</span>Appearance and keys</h3>
+  <p><b>Appearance</b> in the toolbar sets the scrolling (vertical, horizontal, wrapped), spreads (none, odd, even) and the page theme: Auto, Light, Dark, Sepia, High contrast, or a theme of your own with <b>New theme</b> (a page colour and a text colour). Scrolling and spreads are kept per paper; custom themes are shared by every paper and app. Figures keep their colours on a dark page. Table 7 lists the keys; <kbd>?</kbd> shows them in the reader.</p>
+  <div class="tbl"><p class="tcap"><b>Table 7.</b> Reader keys.</p><table><thead><tr><th>Key</th><th>Does</th></tr></thead><tbody>
+    <tr><td>← →  Home End</td><td>previous or next page, first or last page</td></tr>
+    <tr><td>Space  Shift+Space</td><td>one screen down or up (also PgDn, PgUp)</td></tr>
+    <tr><td>Mod+Alt+G</td><td>go to a page</td></tr>
+    <tr><td>Mod+Alt+O</td><td>outline and pages</td></tr>
+    <tr><td>Alt+← Alt+→</td><td>back and forward after following a link (Cmd+[ and Cmd+] on a Mac)</td></tr>
+    <tr><td>Mod+F  F3  Shift+F3</td><td>find, next match, previous match (also Mod+G, Mod+Shift+G)</td></tr>
+    <tr><td>Mod+= Mod+- Mod+0</td><td>zoom in, zoom out, default zoom</td></tr>
+    <tr><td>Mod+Alt+B  Mod+Alt+E</td><td>text box, extract equation</td></tr>
+    <tr><td>Mod+Shift+C</td><td>copy the selection with its citation</td></tr>
+    <tr><td>F4</td><td>show or hide the sidebar</td></tr>
+    <tr><td>?  Esc</td><td>list the keys, close find and popups</td></tr>
+  </tbody></table></div>
+  <p>With <code>labshelf.reader.vimKeys</code>, single keys also work: <code>h j k l</code> scroll, <code>d</code> <code>u</code> half a screen, <code>J</code> <code>K</code> next and previous page, <code>gg</code> <code>G</code> first and last page, <code>:</code> go to a page, <code>H</code> <code>L</code> back and forward, <code>/</code> <code>n</code> <code>N</code> find, <code>w</code> <code>e</code> fit width and page, <code>t</code> sidebar, <code>o</code> outline.</p>
+</section>
+
+<section id="s4"><h2><span class="n">4</span>Notes</h2>
+  <p>A note is a Quarto file (<code>.qmd</code>): Markdown with LaTeX math and code cells. It stays readable and renderable outside LabShelf. One file can hold several notes, shown one after another.</p>
+
+  <h3 id="s4-1"><span class="n">4.1</span>Where notes live</h3>
+  <div class="tbl"><p class="tcap"><b>Table 8.</b> Kinds of notes.</p><table><thead><tr><th>Note</th><th>File</th><th>Open it from</th></tr></thead><tbody>
+    <tr><td>Paper note</td><td><code>papers/…/&lt;id&gt;/notes.qmd</code></td><td>The reader's Notes tab, the detail pane's Annotations tab</td></tr>
+    <tr><td>Project note</td><td><code>&lt;project&gt;/notes/&lt;name&gt;.qmd</code></td><td><b>LabShelf: New Note</b>, <b>Open Note…</b>, the project panel's <b>New note…</b></td></tr>
+    <tr><td>Source note</td><td>One <code>.qmd</code> per LaTeX or Typst file</td><td>The Notes panel of the source editor (<a class="xref" href="#s5-2">§5.2</a>)</td></tr>
+    <tr><td>Space note</td><td><code>spaces/&lt;id&gt;/notes/&lt;name&gt;.qmd</code></td><td>The Notes tab of a Space (<a class="xref" href="#s7-2">§7.2</a>)</td></tr>
+  </tbody></table></div>
+  <p>In VS Code these files open in the LabShelf Notes editor. Any other <code>.qmd</code> opens as text; <b>LabShelf: Reopen with LabShelf Notes</b> switches it, and <b>Reopen as Text</b> switches back. A note's title is its first <code>#</code> heading.</p>
+
+  <h3 id="s4-2"><span class="n">4.2</span>Write a note</h3>
+  <p>A note reads like a document: math is typeset, a cell shows its result, and its code opens on request. The <b>Advanced</b> switch in the note bar shows every cell's code, line numbers and, for the block being edited, its Markdown source (Figure 13). The choice is kept per note on this device and never written to the file.</p>
+  <figure class="afig two"><div class="box"><img src="media/manual/note-clean.webp" alt="A note in the default view" loading="lazy"></div><div class="box"><img src="media/manual/note-advanced.webp" alt="The same note with Advanced on" loading="lazy"></div><figcaption><b>Figure 13.</b> The same note in the default view (left) and with <b>Advanced</b> on (right).</figcaption></figure>
+  <p>The plus that appears between blocks (<b>Insert here</b>) opens the Insert panel: headings, lists (bullets, numbered, tasks), a code cell in each language, <b>Equation</b>, <b>Figure</b>, <b>Table</b>, <b>From paper…</b>, inline math and links. Selecting text opens a bubble with formatting; a right-click or a press held in place offers insertions that fit the spot. Table 9 lists the keys.</p>
+  <figure class="afig"><div class="box mid"><img src="media/manual/note-insert.webp" alt="The Insert panel opened from the plus between two blocks" loading="lazy"></div><figcaption><b>Figure 14.</b> The Insert panel.</figcaption></figure>
+  <div class="tbl"><p class="tcap"><b>Table 9.</b> Notes editor keys.</p><table><thead><tr><th>Key</th><th>Does</th></tr></thead><tbody>
+    <tr><td>Mod+B  Mod+I  Mod+E</td><td>bold, italic, inline code</td></tr>
+    <tr><td>Mod+M  Mod+Shift+M</td><td>inline math, display math</td></tr>
+    <tr><td>Mod+K</td><td>link</td></tr>
+    <tr><td>Mod+Alt+0 … 3</td><td>paragraph, heading 1 to 3</td></tr>
+    <tr><td>Mod+Shift+8 / 7 / 9</td><td>bullets, numbered list, tasks</td></tr>
+    <tr><td>Mod+Alt+C  Mod+Alt+G  Mod+Alt+T</td><td>code cell, figure, table</td></tr>
+    <tr><td>Mod+Alt+P</td><td>from paper…</td></tr>
+    <tr><td>Mod+Shift+Enter</td><td>run all cells</td></tr>
+    <tr><td>Alt+↑  Alt+↓</td><td>move a block, cell or section</td></tr>
+    <tr><td>F8  Shift+F8</td><td>next or previous problem</td></tr>
+    <tr><td>Enter</td><td>on a selected equation, cell or figure, open its editor</td></tr>
+  </tbody></table></div>
+  <p>A <code>labshelf:</code> link in a note opens the paper at its page. A passage quoted from a paper keeps a link back to it (<b>Open in PDF</b> in its bubble).</p>
+
+  <h3 id="s4-3"><span class="n">4.3</span>Run code cells</h3>
+  <p>Cells run Python, R or Mathematica. Each language keeps one session per note, so a variable defined in one cell is available in the next. Table 10 lists how each language is found.</p>
+  <div class="tbl"><p class="tcap"><b>Table 10.</b> Cell languages.</p><table><thead><tr><th>Language</th><th>Runs with</th><th>Setting</th></tr></thead><tbody>
+    <tr><td>Python</td><td><code>python3</code> or <code>python</code> on PATH, else a Python LabShelf installs on request</td><td><code>labshelf.cells.pythonPath</code></td></tr>
+    <tr><td>R</td><td><code>Rscript</code> on PATH or in the usual places, else an R LabShelf installs on request</td><td><code>labshelf.cells.rscriptPath</code></td></tr>
+    <tr><td>Mathematica</td><td><code>wolframscript</code> with a Wolfram licence</td><td><code>labshelf.cells.wolframscriptPath</code></td></tr>
+  </tbody></table></div>
+  <ol class="steps">
+    <li>Insert a code cell, write code and run it with its run button.<span class="res">The result appears under the cell, with any warnings on a line under it and the time the computation took.</span></li>
+    <li>Use <b>Run all</b> in the note bar, or a cell's menu for <b>Run above</b> and <b>Run below</b>.<span class="res">Cells run one at a time in note order; waiting cells read <b>Queued</b> and the bar shows the progress. The run stops at the first error, and the cells after it say they were not run.</span></li>
+    <li>Edit a cell and run it again.<span class="res">Later cells of the same language that ran before it say they may be out of date and offer <b>Run below</b>.</span></li>
+  </ol>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/notes/run.jpg" aria-label="Recording of running a computation in a note"><source src="media/notes/run.webm" type="video/webm"><source src="media/notes/run.mp4" type="video/mp4"></video></div><figcaption><b>Figure 15.</b> Running a computation in a project note.</figcaption></figure>
+  <p>In VS Code a cell runs in the note's folder, so <code>read_csv("data.csv")</code> reads a file beside the note. A cell is stopped after <code>labshelf.cells.timeoutSeconds</code> (300 s by default). A stop, a timeout, <b>Restart</b> or ten minutes without a run end the session, and the note says that earlier definitions are gone. Only results are written to the file. In the browser, cells run through LabShelf Helper (<a class="xref" href="#s11">§11</a>).</p>
+  <p>The cell menu also has <b>Duplicate</b> (without output), <b>Change language</b>, <b>Move up</b>, <b>Move down</b>, <b>Collapse cell</b> and <b>Delete</b>. The note bar's ⋯ menu has <b>Restart and run all</b>, <b>Collapse all</b>, <b>Expand all</b> and <b>Outline</b>, a list of headings, cells and figures with their problems.</p>
+
+  <h3 id="s4-4"><span class="n">4.4</span>Console and formatting tools</h3>
+  <p><b>Tools</b> in the note bar opens a column beside the note with two tabs.</p>
+  <dl class="terms">
+    <dt>Console</dt><dd>Runs code in the note's own session without adding a cell: it sees the cells' variables, and they see what it defines. The variables are listed under it; clicking one writes its name in the input. <b>Add as cell</b> puts the code into the note. <kbd>↑</kbd> <kbd>↓</kbd> recall earlier input; <b>Restart</b> and <b>Clear</b> act on the session and the transcript.</dd>
+    <dt>Format</dt><dd>A style for the whole note (<b>Clean</b>, <b>Article</b> with serif type and numbered headings, <b>Compact</b>); <b>Review</b>, which lists untidy spots, such as headings that skip a level, math typed as text or equations without a label, and fixes them; <b>Structure</b>, a tree of headings to reorder, promote or demote sections; and <b>Blocks</b>: callouts, numbered definitions, theorems and examples, proofs and two columns.</dd>
+  </dl>
+  <figure class="afig"><div class="box mid"><img src="media/manual/note-console.webp" alt="The Console tab of the notes Tools column with its variables list" loading="lazy"></div><figcaption><b>Figure 16.</b> The Console tab.</figcaption></figure>
+
+  <h3 id="s4-5"><span class="n">4.5</span>Figures and charts</h3>
+  <p><b>Figure</b> (<kbd>Mod</kbd> <kbd>Alt</kbd> <kbd>G</kbd>) opens a full-screen figure editor with three modes:</p>
+  <dl class="terms">
+    <dt>Drawing</dt><dd>Points, segments, arrows, polygons, angles, nodes, free strokes and labels, written as TikZ.</dd>
+    <dt>Functions</dt><dd>2D plots (<i>y = f(x)</i>, <i>x = f(y)</i>, parametric, polar, implicit) and 3D plots (<i>z = f(x, y)</i>, parametric surfaces, 3D curves), with parameters that have sliders, in one or more panels.</dd>
+    <dt>Data</dt><dd>Series from a table or a CSV file: lines, scatter, area, bars, histogram, box and pie charts, with error bars, legends and axes.</dd>
+  </dl>
+  <p><b>Insert figure</b> or <b>Done</b> writes the figure and closes the editor; <kbd>Mod</kbd> <kbd>S</kbd> applies without closing. The note stores the figure's definition and a picture of it, so the note shows the figure wherever it is opened. In a PDF built through LaTeX with <code>\usepackage{pgfplots}</code>, plots that pgfplots can draw come out as vector graphics.</p>
+  <p>A table in a note or a LaTeX source shows a <b>Chart</b> button at its top right. It offers the charts the table can make; the chart goes after the table and is redrawn whenever the table changes.</p>
+
+  <h3 id="s4-6"><span class="n">4.6</span>Copy from a paper into a note</h3>
+  <p><b>From paper…</b> (<kbd>Mod</kbd> <kbd>Alt</kbd> <kbd>P</kbd>) copies a numbered equation, figure or table of a library paper into the note, followed by a link back to the paper and page. It starts on the note's own paper. Exact sources (the arXiv source, the PDF's text) come first; content read from an image is marked for checking, and anything that cannot be read is inserted as an image.</p>
+
+  <h3 id="s4-7"><span class="n">4.7</span>Compute in the math you write</h3>
+  <div class="hosts"><span>Requires Mathematica</span></div>
+  <p>With Mathematica available, a note reads the LaTeX math you write. An inline equation ending in <code>=</code> gets its simplified result after it when you leave it; ending in <code>\approx</code> gives the numeric value; an equation with derivatives offers <b>Solve</b>. Each <code>=</code> of a derivation you edit is checked in the background: ✓ proved, ≈ agrees at sampled points, ✗ differs (with a counterexample), ⚠ true only under a condition, ? could not be read. The marks are never written to the file. A result is stored in the note and marked out of date, with <b>Recompute</b>, when the expression or the cells above it change. Each mark shows how Mathematica read the math, so a misreading is visible.</p>
+</section>
+<section id="s5"><h2><span class="n">5</span>Writing</h2>
+  <p>A project is a folder with a LaTeX or Typst manuscript and its files, kept in <code>projects/</code> or anywhere you add it from. LabShelf edits its sources beside the built PDF, cites papers from the library, and checks the PDF before you submit it.</p>
+
+  <h3 id="s5-1"><span class="n">5.1</span>Create or add a project</h3>
+  <ol class="steps">
+    <li>Click <b>Explore templates</b> in the Projects section (or run <b>LabShelf: Browse Templates…</b>), pick a template and give the project a name.<span class="res">The project opens and is listed under <b>My projects</b>.</span></li>
+    <li>For an empty project, run <b>LabShelf: New Blank Project…</b> and choose LaTeX or Typst.</li>
+    <li>For a folder you already have, run <b>LabShelf: Add Existing Folder as Project…</b>.<span class="res">The folder stays where it is and joins <b>My projects</b>. <b>Remove from LabShelf</b> later unregisters it without deleting files.</span></li>
+  </ol>
+  <p>Clicking the open project's title row in the sidebar opens its panel: <b>Create</b> (a note, a presentation, a poster), <b>Download</b> and <b>Export</b> (<a class="xref" href="#s5-12">§5.12</a>), <b>References</b> (<a class="xref" href="#s5-4">§5.4</a>), <b>Versions</b> (<a class="xref" href="#s5-10">§5.10</a>) and <b>Project</b> (<b>Check before submitting</b>, <b>Make a copy…</b>, <b>Save as template…</b>, <b>Publish as template…</b>). Below it, the sidebar shows the project's <b>Files</b>, <b>Outline</b> and <b>Checklist</b>. In Files, a source's menu has <b>Set as Main File</b>; a file dragged from Files into the editor is inserted.</p>
+  <figure class="afig two"><div class="box slim"><img src="media/manual/project-sidebar.webp" alt="An open project in the sidebar with its Files, Outline and Checklist" loading="lazy"></div><div class="box slim"><img src="media/manual/project-menu.webp" alt="The project panel with its Create, Download, Export, References, Versions and Project sections" loading="lazy"></div><figcaption><b>Figure 17.</b> An open project in the sidebar (left) and its panel (right).</figcaption></figure>
+  <p>A project's papers are listed in its <code>labshelf.yaml</code>. When you receive a project that lists papers you do not have, its row menu's <b>Install Project Papers</b> adds them to your library.</p>
+
+  <h3 id="s5-2"><span class="n">5.2</span>The editor and the PDF beside it</h3>
+  <p>In VS Code a <code>.tex</code> or <code>.typ</code> file of a project opens in the LabShelf editor, with the built PDF beside the code in the same tab (Figure 18). <b>Reopen in Text Editor</b> in the title bar switches to VS Code's text editor, where LaTeX Workshop, Vim and other extensions work; <b>Reopen with LabShelf Editor</b> switches back. Both edit the same document.</p>
+  <figure class="afig"><div class="box"><img src="media/manual/editor.webp" alt="A LaTeX manuscript in the LabShelf editor with the PDF beside it and the two bubbles on the divider" loading="lazy"></div><figcaption><b>Figure 18.</b> The LabShelf editor. The bubbles on the divider are the document map (lower) and the sync arrows (upper).</figcaption></figure>
+  <dl class="terms">
+    <dt>Toolbar</dt><dd><b>Notes</b> (the source notes panel), undo and redo, bold and italic, <b>Insert Symbol</b>, <b>Insert Table</b>, <b>Insert Image</b>, <b>Insert Figure</b> and <b>Consult</b>. At the right: <b>Search in Project</b>, <b>Show Project History</b>, <b>Share</b>, the eye that shows or hides the PDF, and ⋯ with <b>Cite from Library</b>, <b>Insert Code</b>, <b>Link Output…</b>, <b>Insert from Note…</b>, <b>Project Glossary</b>, the spelling switch and the customization dialogs.</dd>
+    <dt>Sync arrows</dt><dd>One arrow scrolls the PDF to the cursor; the other opens the source behind the text selected in the PDF. <kbd>Ctrl</kbd> <kbd>→</kbd> and <kbd>Ctrl</kbd> <kbd>←</kbd> do the same. For LaTeX in VS Code the places are exact (SyncTeX); for Typst and in the browser they are close, from the PDF's outline.</dd>
+    <dt>Document map</dt><dd>A dash for each heading of the root file and the files it includes, and a dot for each comment and suggested edit. Resting on it opens the outline with the equations, figures and tables under each heading; a click scrolls the PDF there and opens the file at that line.</dd>
+    <dt>Notes panel</dt><dd>The first toolbar button opens the project's notes at the left of the editor: the notes of each source file, grouped by file with the one in view first, and the open comment threads. <b>+</b> adds a note to this file.</dd>
+  </dl>
+  <figure class="afig"><div class="box mid"><img src="media/manual/editor-map.webp" alt="The document map's outline panel open beside the divider" loading="lazy"></div><figcaption><b>Figure 19.</b> The outline opened from the document map.</figcaption></figure>
+
+  <h3 id="s5-3"><span class="n">5.3</span>Build the PDF</h3>
+  <p>The PDF rebuilds when you stop typing. <code>labshelf.writing.autoCompile</code> changes that to <code>save</code> (on save only) or <code>off</code> (only with <b>LabShelf: Build Project</b>, <kbd>Mod</kbd> <kbd>Enter</kbd> in the text editor). Build problems appear as squiggles in the source and in the Problems panel.</p>
+  <ul>
+    <li><b>Typst</b> compiles inside LabShelf; there is nothing to install.</li>
+    <li><b>LaTeX</b> uses the TeX on your computer. When there is none, the first build asks: <b>Install Light</b> (TinyTeX, about 100 MB, adds packages when a project needs them) or <b>Install Full</b> (TeX Live, about 5 GB, works offline). The installed TeX serves every LabShelf app; a TeX you installed yourself is never modified.</li>
+    <li>The engine is pdfLaTeX unless the project names another. <b>LabShelf: Choose LaTeX Compiler</b> (also the compiler item in the status bar) switches to XeLaTeX or LuaLaTeX and saves the choice in <code>labshelf.yaml</code>; <code>labshelf.writing.defaultEngine</code> sets it for projects that name none. <code>labshelf.writing.haltOnError</code> stops a build at the first error.</li>
+  </ul>
+  <div class="fix"><b>If it goes wrong</b>A LaTeX build that fails at once often needs another engine: <code>fontspec</code> needs XeLaTeX or LuaLaTeX. If Settings, Tools is set to use the system TeX and none is installed, the build says so instead of offering an install. A project with several <code>.tex</code> files may need <b>Set as Main File</b> on the right one.</div>
+
+  <h3 id="s5-4"><span class="n">5.4</span>Cite papers</h3>
+  <p>The project's bibliography is <code>labshelf.bib</code>, which LabShelf keeps up to date: it holds every paper the project cites, the papers you add to its reading list, and every paper of the library folders linked to it.</p>
+  <ol class="steps">
+    <li>Type a cite command and the start of a cite key, title or author, for example <code>\cite{vasw</code>.<span class="res">Completion lists library papers. After a key, it offers the whole paper, a page, one of your highlights (with or without the quotation) or one of your notes on the paper.</span></li>
+    <li>Pick an entry.<span class="res">The citation is written with the project's own command (<code>\citep</code> with natbib, <code>\autocite</code> with biblatex, <code>@key</code> in Typst), and the paper joins <code>labshelf.bib</code>.</span></li>
+    <li>Rest the pointer on a cited key, in the source or on the PDF.<span class="res">A card shows the paper, its status and abstract, and the highlights and notes of the cited page, with buttons to open the paper there.</span></li>
+  </ol>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/writing/manuscript.jpg" aria-label="Recording of citing a highlighted passage and inserting an equation in a manuscript"><source src="media/writing/manuscript.webm" type="video/webm"><source src="media/writing/manuscript.mp4" type="video/mp4"></video></div><figcaption><b>Figure 20.</b> Citing a highlighted passage from the completion list.</figcaption></figure>
+  <p><b>Cite from Library</b> (in ⋯) opens the cite popup the other way round: type a title, key or year, browse the paper's pages with your highlights and note pins, then click a highlight or note, select a passage, or cite the page in view. The footer shows the exact citation; <b>Insert</b> writes it at the cursor (Figure 21). Each citation remembers what it cites, so its card shows that passage or note first.</p>
+  <figure class="afig"><div class="box"><img src="media/manual/cite-library.webp" alt="The Cite from Library popup listing the library's papers" loading="lazy"></div><figcaption><b>Figure 21.</b> Cite from Library: choosing the paper. The tabs switch to notes, manuscripts and code files.</figcaption></figure>
+  <p>The project panel's <b>References</b> section has <b>Add a library folder…</b> (every paper in that folder and its subfolders goes into <code>labshelf.bib</code>, now and as the folder changes; the × unlinks it) and <b>Import a .bib file…</b> (adds the entries the library lacks as papers in a new folder, and links it). <b>Add Paper to Reading List…</b> in the project's row menu lists a paper without citing it.</p>
+  <p>Every citation in the build is checked against the library. On the PDF, <kbd>F8</kbd> and <kbd>Shift</kbd> <kbd>F8</kbd> go to the next and previous problem, and the card offers a fix: <b>Replace with &lt;key&gt;</b> for a key that is not in the bibliography, <b>Update to &lt;venue&gt;</b> for a preprint since published, and <b>Add to library</b> for a cited work you lack.</p>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/writing/references.jpg" aria-label="Recording of fixing citation problems from the PDF"><source src="media/writing/references.webm" type="video/webm"><source src="media/writing/references.mp4" type="video/mp4"></video></div><figcaption><b>Figure 22.</b> Fixing citations from their cards on the PDF.</figcaption></figure>
+
+  <h3 id="s5-5"><span class="n">5.5</span>Consult a source while writing</h3>
+  <p><b>Consult</b> in the toolbar (<kbd>Mod</kbd> <kbd>Alt</kbd> <kbd>K</kbd>) opens a paper, a note, another manuscript or a code file in a floating window over the editor, so the paragraph you are writing stays in view. Selecting in the window cites the passage, inserts the code as a listing or links an output at the cursor. Several windows can be open; <kbd>F6</kbd> and <kbd>Shift</kbd> <kbd>F6</kbd> move between them.</p>
+
+  <h3 id="s5-6"><span class="n">5.6</span>Bring in notes, code and results</h3>
+  <p>Content brought into a manuscript stays linked to where it came from. When the origin changes, the copy is marked and offers to update; a copy you edited in the manuscript is never overwritten.</p>
+  <dl class="terms">
+    <dt>From a note</dt><dd><b>Insert from Note…</b> (LaTeX) lists the labelled equations and outputs of your notes. When the note changes, the copy reads <b>the note changed since it was inserted</b>, with <b>Update from note</b> and <b>Show differences</b>.</dd>
+    <dt>Code</dt><dd>In a code file, <b>Insert into Manuscript…</b> (right-click) takes the selection, or the function under the cursor, and asks where it goes in which manuscript. From the manuscript, <b>Insert Code</b> picks a file and lines. The listing uses <code>minted</code> when the project loads it, <code>listings</code> otherwise, and a raw block in Typst. It follows its function by name; when the code changes it offers <b>Update from code</b> and <b>Show differences</b>, and <b>Open source</b> opens the code.</dd>
+    <dt>Results</dt><dd><b>Link Output…</b> links a figure, a table or values from the files a separate code repository writes, and inserts them. Resting on the reference shows a preview and its state (up to date, out of date, not generated yet); <b>Run</b> runs the repository's command and updates, <b>Update</b> copies again. A collaborator chooses <b>Link to code</b> once to point at their own copy of the repository. A command never runs on a computer until its user confirms it there.</dd>
+  </dl>
+
+  <h3 id="s5-7"><span class="n">5.7</span>Editing aids</h3>
+  <p>The source editor has one bubble for actions on the text (Figure 23). It opens after a mouse selection, after a press held in place for about half a second, or with <kbd>Mod</kbd> <kbd>.</kbd> at any time.</p>
+  <figure class="afig"><div class="box mid"><img src="media/manual/source-bubble.webp" alt="The selection bubble's menu with its Format submenu open" loading="lazy"></div><figcaption><b>Figure 23.</b> The selection bubble's ⋯ menu in a LaTeX source, with <b>Format</b> open.</figcaption></figure>
+  <ul>
+    <li><b>On a selection</b>: <b>Comment</b>, <b>View in PDF</b> (LaTeX), and actions for what is selected: <b>Open paper</b> and <b>Paper notes</b> on a cite key, <b>Go to label</b> and <b>Rename label</b> on a reference, <b>To display</b> on inline math, <b>Extract to file…</b> and <b>Wrap in environment…</b> on several lines. Its ⋯ has <b>Format</b> (emphasis, bold, math, code, footnote, quotes, small caps, sized parentheses) and <b>Cite…</b>.</li>
+    <li><b>On a press held in place</b>: insertions that fit the spot, such as math, a citation, a reference, a section, a figure or a table in prose; a fraction, sum or integral in math; an item in a list; a row in a table.</li>
+    <li><b>Between two blocks</b>, a <code>——— + ———</code> line under the pointer offers the same insertions and a comment on the block above.</li>
+    <li><b>Typing helpers</b> close <code>$</code>, brackets, quotes, <code>\left</code>/<code>\right</code> and <code>\begin</code>/<code>\end</code>, wrap a selection in what you type over it, and continue math on <kbd>Enter</kbd>. <b>Customize Shortcuts…</b> (⋯) turns each one on or off; <b>Customize Selection Popup…</b> sets when the bubble opens and which buttons it shows. Both choices are kept in the library, so VS Code and the browser behave alike.</li>
+    <li><b>Spelling</b> checks the prose, not the markup, math or code, in the document's language (English and Portuguese included; other dictionaries download on request). While you type, the likely end of a word shows dimmed: <kbd>Tab</kbd> or <kbd>→</kbd> accepts it. <kbd>Ctrl</kbd> <kbd>Space</kbd> lists corrections. Turn it off in ⋯ or with <code>labshelf.writing.spelling</code>.</li>
+    <li><b>Math preview</b> typesets the math under the cursor or the pointer above it (<code>labshelf.writing.mathPreview</code>).</li>
+  </ul>
+  <p>A right-click opens LabShelf's own menu with Cut, Copy, Paste, the bubble's actions, <b>Format</b> and <b>Insert</b>. Other editor keys: <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>M</kbd> inline math, <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>E</kbd> wrap in an environment, <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>L</kbd> go to a line, <kbd>F2</kbd> fold, <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>F</kbd> search the project, <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>/</kbd> list every key.</p>
+
+  <h3 id="s5-8"><span class="n">5.8</span>Comments and suggested edits</h3>
+  <p>Select text and choose <b>Comment</b> in the bubble, or press <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>C</kbd> or <kbd>Mod</kbd> <kbd>Alt</kbd> <kbd>M</kbd>. A thread can be answered, resolved and reopened; open threads are listed in the Notes panel and as dots on the document map.</p>
+  <p>While a project is shared with at least one person (<a class="xref" href="#s8-2">§8.2</a>), the toolbar has an <b>Editing</b> / <b>Reviewing</b> switch. In <b>Reviewing</b>, your edits stay in the file, so the PDF shows them, but each is a suggestion: insertions are highlighted and deletions struck through, with author and time. Anyone who can edit the file chooses <b>Accept</b> or <b>Reject</b> on each, or <b>Accept all</b> and <b>Reject all</b>. <kbd>Mod</kbd> <kbd>Shift</kbd> <kbd>A</kbd> switches the mode, which is kept per person and project.</p>
+
+  <h3 id="s5-9"><span class="n">5.9</span>Project glossary and symbol table</h3>
+  <p><b>Project Glossary</b> (⋯) lists the project's own notation. It starts empty and suggests terms from the glossaries of the papers in <code>labshelf.bib</code>, grouped by concept, so that a learning rate written η in one paper and α in another is one suggestion. <b>Adopt</b> copies a term into the project; <b>Hide</b> keeps a suggestion from coming back. Resting on a term or on a macro such as <code>\eta</code> in the source shows its definition. <b>Insert Symbol Table</b> (LaTeX) writes a table of the symbols the sources use, as a <code>tabular</code> or as <code>nomencl</code> or <code>glossaries</code> entries; it is marked out of date when the glossary changes and offers <b>Update</b>.</p>
+
+  <h3 id="s5-10"><span class="n">5.10</span>Versions</h3>
+  <p><b>Save a version…</b> in the project panel (<b>LabShelf: Mark Version</b>) records the project as it is, for example the submitted manuscript. <b>Compare versions…</b> builds two versions and shows them side by side. <b>Show Project History</b> in the toolbar lists the project's earlier states.</p>
+
+  <h3 id="s5-11"><span class="n">5.11</span>Check before submitting</h3>
+  <p><b>Check before submitting</b> (project panel or row menu, <b>LabShelf: Check Before Submitting</b>, or <code>labshelf check</code>) saves every file, builds the project and reads the PDF and the sources for what venues reject (Table 11). Each finding appears in the Problems panel, on its source line or with its PDF page.</p>
+  <div class="tbl"><p class="tcap"><b>Table 11.</b> What the check looks for.</p><table><thead><tr><th>Check</th><th>Reports</th></tr></thead><tbody>
+    <tr><td>Length</td><td>More pages or words than <code>check.pages</code> or <code>check.words</code> allow</td></tr>
+    <tr><td>Anonymity</td><td>An author named in the PDF's properties, a name from <code>check.authors</code> or your git user name on a page (errors); phrases such as "our previous work" and personal links to GitHub, GitLab or Hugging Face (warnings). Off with <code>check.anonymous: false</code>.</td></tr>
+    <tr><td>Fonts</td><td>Type 3 fonts; for Matplotlib figures, set <code>pdf.fonttype</code> to 42</td></tr>
+    <tr><td>Images</td><td>Images under 300 dpi at their printed size</td></tr>
+    <tr><td>References</td><td>Unresolved references and citations (<code>??</code>, <code>[?]</code>)</td></tr>
+  </tbody></table></div>
+  <div class="pre"><span class="lab">Listing 3. Limits in the project's labshelf.yaml.</span><pre><span class="pk">check</span>:
+  pages: 8
+  words: 6000
+  countUpTo: references   <span class="c"># or end: count the bibliography too</span>
+  authors: [Ada Lovelace]
+  anonymous: true</pre></div>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/writing/check.jpg" aria-label="Recording of Check Before Submitting listing problems"><source src="media/writing/check.webm" type="video/webm"><source src="media/writing/check.mp4" type="video/mp4"></video></div><figcaption><b>Figure 24.</b> Check before submitting lists its findings in Problems.</figcaption></figure>
+  <div class="fix"><b>If it goes wrong</b>The check needs a successful build. When the build fails, the message says so and the build problems are listed in Problems.</div>
+  <p>The <b>Checklist</b> in the sidebar collects the tasks of the project's notes and items you add with <b>LabShelf: Add Checklist Item</b>.</p>
+
+  <h3 id="s5-12"><span class="n">5.12</span>Download and export</h3>
+  <div class="tbl"><p class="tcap"><b>Table 12.</b> Project panel downloads and exports.</p><table><thead><tr><th>Entry</th><th>Writes</th></tr></thead><tbody>
+    <tr><td>Download: PDF</td><td>The built PDF (<b>Open PDF in System Viewer</b> opens it instead)</td></tr>
+    <tr><td>Download: Source</td><td>A .zip of the project's files without build output</td></tr>
+    <tr><td>Download: arXiv</td><td>A .zip with the files arXiv needs, each <code>.bib</code> cut down to the cited entries</td></tr>
+    <tr><td>Export: Word, Markdown, HTML</td><td>A <code>.docx</code>, <code>.md</code> or <code>.html</code> converted with Pandoc, which LabShelf downloads the first time after asking</td></tr>
+  </tbody></table></div>
+  <p><b>Save as template…</b> keeps the project as a template of your own in the gallery; <b>Publish as template…</b> proposes it to the public template list on GitHub.</p>
+</section>
+<section id="s6"><h2><span class="n">6</span>Talks and posters</h2>
+  <p>Talks and posters live inside a writing project, so they can use its figures, equations and references. A deck is either an HTML file edited on the slide (<b>Visual</b>) or a LaTeX source (beamer, tikzposter and similar classes). Each sits in its own folder under <code>talks/</code> or <code>posters/</code>, and the Files tree marks it <b>Talk</b> or <b>Poster</b>.</p>
+
+  <h3 id="s6-1"><span class="n">6.1</span>Create a talk or poster</h3>
+  <ol class="steps">
+    <li>In the project panel, choose <b>New presentation…</b> or <b>New poster…</b> (or run <b>LabShelf: New Talk or Poster…</b>).<span class="res">A gallery opens.</span></li>
+    <li>Choose the format (<b>Visual</b> or <b>LaTeX</b>; LaTeX only in a LaTeX project), a <b>Template</b>, a <b>Size</b>, a <b>Palette</b>, and type a <b>Title</b>.<span class="res"><b>Create</b> writes the deck and opens it.</span></li>
+  </ol>
+  <div class="tbl"><p class="tcap"><b>Table 13.</b> Templates and sizes.</p><table><thead><tr><th>Kind</th><th>Templates</th><th>Sizes</th></tr></thead><tbody>
+    <tr><td>Talk</td><td>Blank (a title slide); Generic (title, Motivation, Results, Conclusion)</td><td>16:9, 4:3; Visual also 16:10</td></tr>
+    <tr><td>Poster</td><td>Blank (one column); Generic (three columns); Better Poster (1:2:1, a main finding in the centre); Billboard (2:1, a large main finding over a key figure)</td><td>A0, A1, A2 portrait or landscape; Visual also ARCH E, 36×48 in, 48×36 in and custom sizes</td></tr>
+  </tbody></table></div>
+
+  <h3 id="s6-2"><span class="n">6.2</span>Edit a Visual deck</h3>
+  <p>A Visual deck opens in the deck editor (Figure 25). <b>Visual</b> and <b>Code</b> at the top switch between the slide and the HTML source. Only what you change is rewritten; the rest of the file stays as it was, and each change is one undo step.</p>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/talks/slide.jpg" aria-label="Recording of placing and resizing a figure on a slide"><source src="media/talks/slide.webm" type="video/webm"><source src="media/talks/slide.mp4" type="video/mp4"></video></div><figcaption><b>Figure 25.</b> A figure placed and resized on a slide, then the talk presented.</figcaption></figure>
+  <ul>
+    <li>The insert bar adds <b>Text</b>, <b>Image</b>, <b>Equation</b>, <b>Chart</b> and <b>Shapes</b> (rectangle, ellipse, line), and for a talk <b>New slide</b> by layout.</li>
+    <li>Click a block to select it, drag to move, drag its handles to resize; blocks snap to a grid. Double-click or <kbd>Enter</kbd> edits text, and a selection of text can be made bold, italic, underlined, struck through, coloured or linked (<kbd>Mod</kbd> <kbd>K</kbd>).</li>
+    <li>A drag on empty space selects several blocks, which then <b>Align</b>, <b>Distribute</b>, <b>Group</b> (<kbd>Mod</kbd> <kbd>G</kbd>) and move together. The properties panel sets typography, fill and stroke (<b>Style</b>) and exact position and size (<b>Arrange</b>).</li>
+    <li>The <b>Slides</b> panel adds, duplicates (<kbd>Mod</kbd> <kbd>D</kbd>), deletes and reorders slides by drag. Under the slide, <b>Speaker notes</b> holds the notes for the presenter view.</li>
+  </ul>
+  <p><b>Style</b> (the droplet) sets the deck's look as one set of choices: five colours, heading, body and code fonts, and a text scale; applying it is one undo step. A <b>Kit</b> is a saved Style kept in the library for any deck; one can also be made from a logo's colours.</p>
+
+  <h3 id="s6-3"><span class="n">6.3</span>Lay out a poster</h3>
+  <p>A Visual poster is a header and sections (Introduction, Methods, Results, Main finding, Key figure and others) placed in columns. Drag a section to move it between columns; drag the gap between two boxes to resize both. A section whose content overflows shows <b>Overflow</b>. <b>Poster</b> (the gear) holds the size, orientation, columns, margins, header height and text size. On a large poster, the minimap and <b>Zoom to section</b> (<kbd>Z</kbd>) help to move around.</p>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/talks/poster.jpg" aria-label="Recording of moving a poster section and previewing the poster at real size"><source src="media/talks/poster.webm" type="video/webm"><source src="media/talks/poster.mp4" type="video/mp4"></video></div><figcaption><b>Figure 26.</b> A section moved to another column, then the poster previewed at real size.</figcaption></figure>
+  <p><b>Preview</b> (VS Code: <b>Poster Preview</b>) shows the poster at real size with rulers. <b>Calibrate</b> matches the ruler to your screen: drag the line to the width of a bank card (85.6 mm). The print check lists text too small to read, images under 150 dpi at print size, items within 10 mm of an edge and unused space.</p>
+
+  <h3 id="s6-4"><span class="n">6.4</span>LaTeX talks and posters</h3>
+  <p>A beamer, tikzposter or similar source opens in the LabShelf editor in <b>Split</b>: the code beside the built pages, with the cursor and the page following each other (<b>Sync</b>). For a talk, <b>Grid</b> shows every slide as a thumbnail to reorder (drag, or <kbd>Alt</kbd> with the arrows), duplicate or delete. <b>New slide</b> inserts a frame by layout, speaker notes are the frames' <code>\note{}</code>, and an image dragged from the Files tree onto a slide inserts a figure. A slide or block that overflows is marked. For a poster, <b>Real size</b>, column ratios and <b>Poster</b> settings work as in a Visual poster. While a build runs or fails, the last good pages stay visible.</p>
+
+  <h3 id="s6-5"><span class="n">6.5</span>Present a talk</h3>
+  <p><b>Present</b> opens two views: the slides for the audience (in VS Code, in a window of their own) and the presenter view with the current slide, the next slide, the notes, a clock and the elapsed time. <kbd>→</kbd>, <kbd>Space</kbd> or <kbd>PgDn</kbd> advance; <kbd>←</kbd> or <kbd>PgUp</kbd> go back; <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last slide; <kbd>B</kbd> blacks the screen; <kbd>Esc</kbd> ends. A LaTeX talk advances one PDF page at a time, so overlays appear in order.</p>
+
+  <h3 id="s6-6"><span class="n">6.6</span>Export and share a deck</h3>
+  <ul>
+    <li><b>Export Deck as HTML</b> writes one file that works offline, with its images and math inside it.</li>
+    <li><b>Export Deck as PDF</b> prints the deck at its page size through Chrome or Chromium; when none is found, LabShelf offers <b>Install Chromium</b> or opens the HTML to print by hand. A talk asks for <b>PDF</b>, <b>Handout</b> (2, 3, 4 or 6 slides per A4 page) or <b>Notes pages</b> (each slide above its notes); a poster for <b>PDF</b>, <b>PDF with 3 mm bleed</b> or <b>PDF with 3 mm bleed and crop marks</b>.</li>
+    <li><b>Share Deck as Link…</b> uploads the deck, encrypted, to your Cloudflare relay (<a class="xref" href="#s8">§8</a>) and copies a link that opens it in a viewer that presents it. <b>Insert QR Code</b> puts the link on a slide. <b>Manage Shared Links…</b> revokes it.</li>
+  </ul>
+  <p>In the browser, PDF export and LaTeX builds go through LabShelf Helper. In the terminal, <code>labshelf deck export &lt;deck&gt; --pdf</code> or <code>--html</code> does the same.</p>
+  <p>An AI assistant that supports the Model Context Protocol can write Visual decks through <code>labshelf mcp --project &lt;folder&gt;</code>. It reads the project's outline, sections, figures and references, and can only write inside <code>talks/</code> and <code>posters/</code>; a write that breaks the deck's rules is refused.</p>
+</section>
+
+<section id="s7"><h2><span class="n">7</span>Spaces and Home</h2>
+  <p>A Space gathers what belongs to one topic, course or research question: papers, linked projects, notes, discussions, dates and a glossary. Spaces are optional. Papers and projects are referenced, not copied; removing one from a Space leaves it in the library.</p>
+
+  <h3 id="s7-1"><span class="n">7.1</span>Create a Space</h3>
+  <ol class="steps">
+    <li>Click <b>+</b> in the Spaces section, or run <b>LabShelf: New Space…</b>, and type a name.<span class="res">The Space opens with the tabs <b>Overview</b>, <b>Papers</b>, <b>Notes</b>, <b>Discussions</b> and <b>Glossary</b>.</span></li>
+    <li>In the paper list, right-click papers and choose <b>Add to Space…</b>, or drag them onto the Space in the sidebar.<span class="res">The message reads <b>Added to Space</b>.</span></li>
+  </ol>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/spaces/gather.jpg" aria-label="Recording of a Space gathering papers, notes and a project"><source src="media/spaces/gather.webm" type="video/webm"><source src="media/spaces/gather.mp4" type="video/mp4"></video></div><figcaption><b>Figure 27.</b> A Space for a research question, with its papers, notes and linked project.</figcaption></figure>
+  <p><b>LabShelf: All Spaces</b> lists every Space with its next date and reading progress. A Space's menu has <b>Change icon…</b>, <b>Archive</b> and <b>Move to Trash</b>; <b>Delete forever…</b> in the Trash moves its folder to the system trash and leaves papers and projects in place.</p>
+
+  <h3 id="s7-2"><span class="n">7.2</span>The Space tabs</h3>
+  <figure class="afig"><div class="box"><img src="media/manual/space.webp" alt="A Space on its Overview tab with two pinned cards" loading="lazy"></div><figcaption><b>Figure 28.</b> A Space on its Overview tab.</figcaption></figure>
+  <dl class="terms">
+    <dt>Overview</dt><dd><b>Your desk</b> (up to three pinned papers, notes, topics or projects), <b>Up next</b> (tasks, deadlines, meetings, reading goals and project goals, added with <b>Add date</b> and exported with <b>Export .ics</b>), and <b>Linked projects</b> with their checklist progress and due date (<b>Link</b>, <b>Unlink</b>).</dd>
+    <dt>Papers</dt><dd><b>Add papers</b> picks papers from the library. Space folders organise them independently of library folders; <b>Remove</b> takes a paper out of the Space only.</dd>
+    <dt>Notes</dt><dd>Notes of the Space, in the notes editor (<a class="xref" href="#s4">§4</a>).</dd>
+    <dt>Discussions</dt><dd>The <b>Space chat</b> and topics started with <b>New topic</b>, each open or resolved. A message can be edited, deleted, saved, or turned into an agreement, a task or a meeting. The chats of shared projects linked to the Space are listed here too.</dd>
+    <dt>Glossary</dt><dd>The Space's own terms (<b>Add term</b>) and, beside them, suggestions from its papers and linked projects, grouped by concept and ranked by the number of sources. <b>Adopt</b> adds a term with a link to its source; <b>Hide</b> removes a suggestion.</dd>
+  </dl>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="1000" poster="media/spaces/discuss.jpg" aria-label="Recording of a discussion message turned into a task"><source src="media/spaces/discuss.webm" type="video/webm"><source src="media/spaces/discuss.mp4" type="video/mp4"></video></div><figcaption><b>Figure 29.</b> A discussion in a Space, with a message turned into a task.</figcaption></figure>
+
+  <h3 id="s7-3"><span class="n">7.3</span>Share a Space</h3>
+  <p><b>Share</b> in the Space header works as for a project (<a class="xref" href="#s8-2">§8.2</a>): members edit the Space's notes, discussions, papers, glossary, dates and linked projects together, and see who is online and typing. A paper another member added appears as <b>Not in your Library</b>, with <b>Download</b>; its PDF comes from a member who is online.</p>
+
+  <h3 id="s7-4"><span class="n">7.4</span>Home</h3>
+  <p>Home (<b>LabShelf: Home</b>, or the house icon in the title bar of the LabShelf view) brings the library, projects and Spaces together.</p>
+  <dl class="terms">
+    <dt>On your desk</dt><dd>Up to eight cards you choose with <b>Pin item</b>: papers, projects, Spaces and personal tasks (<b>New task…</b>, with an optional date and link). Checking a task removes it. The desk is yours and never shared.</dd>
+    <dt>Needs you</dt><dd>Overdue tasks and today's dates from your Spaces, and desk tasks due today or late.</dd>
+    <dt>Recent in your Spaces</dt><dd>The last two weeks of updated notes, new topics and replies, and added papers.</dd>
+    <dt>Up next</dt><dd>A calendar and list of the coming dates from every Space and your dated tasks.</dd>
+  </dl>
+  <figure class="afig"><div class="box"><img src="media/manual/home.webp" alt="The Home page with the desk, Needs you, Recent and Up next" loading="lazy"></div><figcaption><b>Figure 30.</b> Home.</figcaption></figure>
+</section>
+<section id="s8"><h2><span class="n">8</span>Sharing and collaboration</h2>
+  <p>LabShelf has no server for your content. Shared projects, shared Spaces, links to papers and decks, and the remote library all go through a small relay that LabShelf installs in your own Cloudflare account, on Cloudflare's free plan. Sharing is optional; everything else works without it.</p>
+
+  <h3 id="s8-1"><span class="n">8.1</span>Connect Cloudflare</h3>
+  <ol class="steps">
+    <li>Open <b>Account</b> in the LabShelf view's title bar and click <b>Connect</b> next to Cloudflare (or run <b>LabShelf: Connect Cloudflare…</b>), then <b>Sign In with Cloudflare</b>.<span class="res">A browser opens on Cloudflare's sign-in. Create a free account there if you have none.</span></li>
+    <li>Allow LabShelf to manage Workers in the account.<span class="res">LabShelf deploys its two Workers and the Account tab reads <b>Connected as &lt;email&gt;, with your relay at &lt;host&gt;</b>.</span></li>
+  </ol>
+  <p>Where sign-in cannot reach your computer (a remote or SSH window, or a busy port), choose <b>Paste an API token</b> and create a custom token with <i>Workers Scripts: Edit</i>, <i>Workers KV Storage: Edit</i> and <i>Account Settings: Read</i>. The remote library (<a class="xref" href="#s8-5">§8.5</a>) needs sign-in, not a token.</p>
+  <p>The relay carries encrypted edits between collaborators and keeps them, so members who were offline catch up. Cloudflare's free plan allows 100,000 requests a day; near that limit, LabShelf moves your shared projects to a new relay on its own. <b>LabShelf: Rotate Relay</b> does that on request. <b>Disconnect</b> deletes both Workers: every share link and the remote library end, and shared projects that list no other member's relay stop syncing until someone offers one (<b>LabShelf: Offer My Relay to This Project</b>).</p>
+
+  <h3 id="s8-2"><span class="n">8.2</span>Share a project</h3>
+  <ol class="steps">
+    <li>In the editor, click <b>Share</b> (or run <b>LabShelf: Share Project…</b>).<span class="res">A dialog titled <b>Share "&lt;project&gt;"</b> opens.</span></li>
+    <li>Under <b>Invite people</b>, type a collaborator's email and click <b>Invite</b>; or under <b>General access</b>, click <b>Turn on</b>, then <b>Copy link</b> and send the link yourself.<span class="res">An email invitation reaches collaborators who turned on <b>Receive invitations by email</b> in their Account tab; otherwise the dialog says to copy the invite link instead.</span></li>
+    <li>The collaborator runs <b>LabShelf: Join Shared Project…</b> and pastes the link, or accepts the invitation shown above their <b>All projects</b> list.<span class="res">The project opens on their computer once a member is online or the relay holds it.</span></li>
+  </ol>
+  <p>Members edit the same files at the same time and see each other's cursors. <kbd>Mod</kbd> <kbd>Z</kbd> undoes only your own edits. Edits made offline merge when you reconnect; when two people changed the same lines offline, a notice names the files and lines to check. The status bar shows how many members are online.</p>
+  <p>What is shared: the project's files, its <code>labshelf.bib</code>, comments, suggested edits, checklist, glossary and chat. What is not: your library, your reading status and notes on papers, and the paths of code on your computer. Everyone with the link can read, edit and pass it on; there are no read-only members, and a member cannot be removed from a share, so send the link only to collaborators. <b>Stop sharing on this device…</b> disconnects your copy; the files stay, and the others keep working.</p>
+
+  <h3 id="s8-3"><span class="n">8.3</span>Project chat</h3>
+  <p>A shared project has a chat. The chat icon beside <b>Share</b> opens it (in VS Code, in the secondary side bar). <kbd>Enter</kbd> sends and <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line; a message can hold inline math and quote another. Only a message's author edits or deletes it, and others see <b>&lt;name&gt; is typing…</b>. The chat is stored in the project as <code>.labshelf/chat.qmd</code> and stays out of builds and exports.</p>
+
+  <h3 id="s8-4"><span class="n">8.4</span>Share papers as a link</h3>
+  <ol class="steps">
+    <li>Right-click a library folder and choose <b>Share as Link…</b>, then <b>Create link</b>. <b>Include my annotations</b> adds your highlights.<span class="res">The link is copied. It reads <code>https://labshelf.org/s/#…</code>.</span></li>
+    <li>Anyone with the link opens it in a browser.<span class="res">The page lists the papers, read-only, with their PDFs to download, until you revoke the link.</span></li>
+    <li>A LabShelf user can bring the papers into their library with <b>LabShelf: Import Papers from Share Link…</b>, or <b>Open in LabShelf</b> on the page.</li>
+  </ol>
+  <p>The link holds the papers' metadata, BibTeX and PDFs, and never your reading status, tags or notes. <b>LabShelf: Manage Shared Links…</b> lists the links made on this device, with <b>Copy Link</b>, <b>Open Link</b> and <b>Revoke Link…</b>; a revoked link stops working within about a minute. You are responsible for having the right to share what you share.</p>
+
+  <h3 id="s8-5"><span class="n">8.5</span>Open your library from any browser</h3>
+  <p>The remote library is a copy of your library that you open at <a href="https://labshelf.org/open/">labshelf.org/open/</a> from any computer, by signing in with the same Cloudflare account. It is off by default.</p>
+  <ol class="steps">
+    <li>In the Account tab, turn on <b>Remote access</b>.<span class="res">LabShelf copies the library to your Cloudflare account and shows the storage used. A large first copy finishes over several runs.</span></li>
+    <li>On another computer, open labshelf.org/open/ and sign in with Cloudflare.<span class="res">The library, projects, Spaces and Home open in the page.</span></li>
+  </ol>
+  <p>The copy holds paper metadata and notes, project sources, images, notes and built PDFs, decks, Spaces and Home. Paper PDFs are copied only with <b>Include paper PDFs</b>, which shows the space they will use first. On the page you can edit notes, LaTeX, Typst and BibTeX sources, Space notes, tasks and discussions, and Home; each change reaches your computer within about a minute, while VS Code or the browser extension is running. The page cannot change paper metadata, add papers, or move, rename or delete folders and Spaces. A file changed in both places keeps your computer's version and saves the page's as a conflict copy. Typst compiles in the page; Python and R cells run in a reduced in-browser version, without your computer's packages or files.</p>
+  <p>The copy is stored unencrypted in your Cloudflare account, free up to 5 GB (or in R2, which needs a card on the account). Anyone who can sign in to that Cloudflare account can read and edit it, so turn on Cloudflare's two-factor authentication. Turning <b>Remote access</b> off deletes the copy, including edits not yet applied.</p>
+
+  <h3 id="s8-6"><span class="n">8.6</span>How sharing protects your data</h3>
+  <p>The relay and the share links live in your own Cloudflare account, never in one LabShelf runs. Everything they store or carry is encrypted on your device first: files, edits, comments, cursors, paper metadata and PDFs. The key travels only inside the invite or share link, after the <code>#</code>, which a browser never sends to a server. The account owner and Cloudflare see identifiers, sizes and times, not content. The remote library is the exception: it is a plain copy, protected by your Cloudflare sign-in (<a class="xref" href="#s8-5">§8.5</a>).</p>
+  <p>For email invitations only, LabShelf runs a small directory at labshelf.org. It stores a keyed hash of your email address, the address of your invitation inbox on your relay, and your public keys; never the email itself or your Cloudflare credentials. An unknown address and one that turned invitations off look the same to a sender.</p>
+</section>
+
+<section id="s9"><h2><span class="n">9</span>Use the library on several computers</h2>
+  <p>LabShelf does not sync the library itself. Keep the library folder in a sync tool you already use (iCloud Drive, Dropbox, Google Drive for desktop, OneDrive, Syncthing, Nextcloud) and choose the same synced folder on each computer (<a class="xref" href="#s1-2">§1.2</a>). <b>LabShelf: How to Sync Between Computers</b> (or <code>labshelf sync-help</code>) walks through each tool. Settings that belong to one computer, such as keys and caches, are kept outside the library so they do not conflict.</p>
+  <p>When two computers change the same file before syncing, the sync tool leaves a conflict copy. LabShelf finds them and shows a notice with <b>Resolve</b> (also <b>LabShelf: Resolve Conflicting Copies</b> and <code>labshelf conflicts</code>).</p>
+  <ul>
+    <li>Notes, reading data and project text files are merged on their own. In a project file, lines changed on both sides are kept between conflict markers for you to choose.</li>
+    <li>For other files, such as a paper's metadata or a Space, you choose <b>Keep mine</b>, <b>Keep the other</b> or <b>Keep both</b>.</li>
+  </ul>
+  <p>Conflict copies from Syncthing, Nextcloud, Dropbox and rclone are recognised everywhere; those of Google Drive, OneDrive and iCloud only inside projects. A shared project (<a class="xref" href="#s8-2">§8.2</a>) syncs through its relay and needs no sync tool. The same file open in several VS Code windows, browser tabs or both stays in step on one computer.</p>
+</section>
+
+<section id="s10"><h2><span class="n">10</span>AI features</h2>
+  <p>AI is optional. Without it, the glossary, similar papers and equation reading use local methods. With it, LabShelf sends only what a feature needs to the provider you choose, with your own key. AI is set in <b>Settings</b>, <b>AI</b> (<b>LabShelf: AI: Open Settings</b>).</p>
+  <dl class="terms">
+    <dt>Connections</dt><dd><b>Add connection</b> for Anthropic, OpenAI, Gemini or a <b>Custom (OpenAI-compatible)</b> server, such as a local model at <code>http://localhost:11434/v1</code> (key optional). <b>Test</b> checks the key and address without cost. A key stays in the app where you added it; another app shows a notice with <b>Add key</b> and <b>Don't use here</b>.</dd>
+    <dt>Local only</dt><dd>No AI request leaves the computer; only connections to a local server stay usable.</dd>
+    <dt>Read equations and tables from images</dt><dd>Methods tried in order, each with a switch: the paper's arXiv source, pix2tex on this computer (<b>Install</b> and <b>Test</b>), and your AI connection.</dd>
+    <dt>Glossary</dt><dd><b>Glossary with AI</b>: <b>Off</b>, <b>On demand</b> (the default; <b>Refine with AI</b> in the reader, and an offer after you add papers) or <b>Automatic</b>. Glossaries are built locally first; AI receives candidate sentences and symbols, never the PDF.</dd>
+    <dt>Similar papers</dt><dd>Matches papers by shared words (built in, nothing sent) or by an embedding model from a connection, which sends the text of each paper to the provider; the card says so before the first run. <b>Rebuild</b> recreates the index.</dd>
+  </dl>
+  <p>In the browser, AI works only through LabShelf Helper, so keys and requests stay on your computer.</p>
+</section>
+<section id="s11"><h2><span class="n">11</span>Browser extension and LabShelf Helper</h2>
+  <p>The browser extension opens the library in a browser tab, with the same list, reader, notes, projects and Spaces as VS Code, and saves papers from web pages (<a class="xref" href="#s2-3">§2.3</a>). A browser cannot run TeX, Python or other programs, so those tasks go to LabShelf Helper, a small program on your computer.</p>
+
+  <h3 id="s11-1"><span class="n">11.1</span>Connect the library folder</h3>
+  <p>The library always lives in a folder on your computer, never in the browser. The first time, the library page shows <b>Choose a folder for your library</b>.</p>
+  <ul>
+    <li><b>Chrome and other Chromium browsers</b>: click <b>Choose a folder</b> and pick the library folder. After a browser restart, a banner may ask to <b>Allow access</b> again.</li>
+    <li><b>Firefox</b> cannot open folders by itself. In VS Code, run <b>LabShelf: Connect the Browser</b> (or <code>labshelf bridge install</code> in a terminal), restart the browser and choose <b>Check again</b>; or install LabShelf Helper (<a class="xref" href="#helper-macos">§11.3</a>). The browser then uses the folder VS Code uses.</li>
+  </ul>
+  <p>Papers an earlier version kept inside the browser are offered to move into the folder once it is chosen.</p>
+
+  <h3 id="s11-2"><span class="n">11.2</span>What needs LabShelf Helper</h3>
+  <p>The helper builds LaTeX projects (with the TeX on your computer, or one it installs), runs code cells, prints decks to PDF, reads equations with pix2tex, sends AI requests, and gives Firefox access to the library folder. It runs as you, needs no administrator rights and writes only to its own folder. Typst projects compile in the page and need no helper.</p>
+  <p>If you use LabShelf in VS Code or the terminal, either can do the helper's LaTeX work instead of installing it: run <b>LabShelf: Build LaTeX for the Browser</b> in VS Code, or <code>labshelf helper install</code>. A standalone helper, when installed, takes precedence; <code>labshelf helper install --replace</code> switches to the terminal app.</p>
+  <p>The browser's setup card notices the helper by itself. When the computer has no TeX, it asks you to choose <b>Light: TinyTeX, ~100 MB</b> or <b>Full: TeX Live, ~5 GB</b>, then reads <b>Ready</b> with the TeX it found. <b>Python for calculations</b> installs a Python for code cells.</p>
+
+  <h3 id="helper-macos"><span class="n">11.3</span>Install LabShelf Helper</h3>
+  <p>Downloads are on the <a href="https://github.com/labshelf/releases/releases/latest">releases page</a>; the setup card's <b>Download LabShelf Helper</b> picks the file for your system (Table 14).</p>
+  <div class="tbl"><p class="tcap"><b>Table 14.</b> Helper downloads.</p><table><thead><tr><th>System</th><th>File</th><th>Signed</th></tr></thead><tbody>
+    <tr><td>macOS, Apple silicon</td><td>labshelf-helper-macos.pkg</td><td>No (<a class="xref" href="#helper-unsigned">§11.4</a>)</td></tr>
+    <tr><td>macOS, Intel</td><td>labshelf-helper-macos-x64.pkg</td><td>No</td></tr>
+    <tr><td>Windows</td><td>labshelf-helper-windows-setup.exe</td><td>Yes, through the SignPath Foundation (<a href="code-signing-policy.html">policy</a>)</td></tr>
+    <tr><td>Linux, Debian and Ubuntu</td><td>labshelf-helper-linux.deb, labshelf-helper-linux-arm64.deb</td><td>No</td></tr>
+    <tr><td>Linux, other</td><td>labshelf-helper-linux-x64.tar.gz, labshelf-helper-linux-arm64.tar.gz (run <code>./install.sh</code>)</td><td>No</td></tr>
+  </tbody></table></div>
+  <p>On macOS 15 or later, the installer is blocked the first time because Apple has not signed it:</p>
+  <ol class="steps">
+    <li>Open the <code>.pkg</code>.<span class="res">macOS says it cannot check the installer for malicious software. Click <b>Done</b>; do not move it to the Bin.</span></li>
+    <li>Open <b>System Settings</b>, <b>Privacy &amp; Security</b>.<span class="res">Under <b>Security</b>, a line says the installer was blocked.</span></li>
+    <li>Click <b>Open Anyway</b> and confirm with your password or Touch ID, then <b>Open Anyway</b> again.<span class="res">The installer opens. <b>Continue</b> and <b>Install</b> end with <b>The installation was successful</b>.</span></li>
+    <li>Return to the browser.<span class="res">The setup card finds the helper. The first LaTeX build may ask to install a TeX.</span></li>
+  </ol>
+  <div class="fix"><b>If it goes wrong</b>When Privacy &amp; Security shows no <b>Open Anyway</b>, open the <code>.pkg</code> again; the button stays for about an hour after the block. When the extension still does not find the helper, quit the browser completely and open it again. Browsers installed as Flatpak or Snap on Linux cannot start the helper.</div>
+
+  <h3 id="helper-unsigned"><span class="n">11.4</span>Why the macOS helper is unsigned</h3>
+  <p>An Apple Developer ID certificate costs US$ 99 a year, so the macOS and Linux helpers are not signed. What you can check instead is where a file came from: the public <a href="https://github.com/labshelf/labshelf/blob/main/.github/workflows/helper-release.yml">release workflow</a> builds every installer from the repository, attaches a build attestation tying each file to that run, and publishes each file's SHA-256 in <code>SHA256SUMS</code>.</p>
+  <ol class="steps">
+    <li>With the <a href="https://cli.github.com">GitHub CLI</a>, run the command in Listing 4 on the downloaded file.<span class="res">It prints <code>Verification succeeded!</code> with the workflow that built the file.</span></li>
+    <li>Run <code>shasum -a 256 labshelf-helper-macos.pkg</code> and compare with <code>SHA256SUMS</code> on the release.<span class="res">The two values are equal.</span></li>
+  </ol>
+  <div class="pre"><span class="lab">Listing 4. Verifying a downloaded installer.</span><pre><span class="pk">gh attestation verify</span> labshelf-helper-macos.pkg --repo labshelf/labshelf</pre><button class="cp">copy</button></div>
+  <div class="fix"><b>If it goes wrong</b>When verification fails or the SHA-256 differs, do not open the file. Download it again, and report it in an issue if it fails again.</div>
+
+  <h3 id="helper-uninstall"><span class="n">11.5</span>Uninstall LabShelf Helper</h3>
+  <p>Run the command in Listing 5. It removes the helper and its registration with every browser, and keeps the TeX and Python it installed, which other LabShelf apps share. The helper's folder is <code>~/Library/Application Support/LabShelf Helper</code> on macOS, <code>%LOCALAPPDATA%\LabShelf Helper</code> on Windows and <code>~/.local/share/labshelf-helper</code> on Linux; move it to the trash to remove its build copies and logs too. Your library and projects are elsewhere and stay.</p>
+  <div class="pre"><span class="lab">Listing 5. Uninstalling the helper on macOS.</span><pre>"$HOME/Library/Application Support/LabShelf Helper/bin/<span class="pk">labshelf-helper</span>" --uninstall</pre><button class="cp">copy</button></div>
+</section>
+
+<section id="s12"><h2><span class="n">12</span>Terminal app</h2>
+  <p>The terminal app reads and writes the same library as VS Code; a change made in one shows in the other. <code>labshelf</code> alone opens the explorer (TUI); with a command, it runs the command and exits.</p>
+
+  <h3 id="s12-1"><span class="n">12.1</span>Browse in the TUI</h3>
+  <p>The TUI shows folders, papers and a preview with the tabs Info, Abstract, Notes and BibTeX (Figure 31); <code>gw</code> switches to your writing projects. <kbd>?</kbd> lists every key; Table 15 lists the common ones.</p>
+  <figure class="afig"><div class="box"><video class="clip" autoplay muted loop playsinline preload="metadata" width="1600" height="736" poster="media/terminal/tui.jpg" aria-label="Recording of the terminal explorer"><source src="media/terminal/tui.webm" type="video/webm"><source src="media/terminal/tui.mp4" type="video/mp4"></video></div><figcaption><b>Figure 31.</b> The terminal explorer with folders, papers and the preview.</figcaption></figure>
+  <div class="tbl"><p class="tcap"><b>Table 15.</b> TUI keys.</p><table><thead><tr><th>Key</th><th>Does</th></tr></thead><tbody>
+    <tr><td>j k h l</td><td>move down and up, out of and into a folder (also the arrows; Enter on a paper opens its PDF)</td></tr>
+    <tr><td>gg G  Ctrl-d Ctrl-u</td><td>first or last item, half a page down or up</td></tr>
+    <tr><td>H L</td><td>back and forward</td></tr>
+    <tr><td>ga gw .</td><td>all papers, writing projects, include subfolders</td></tr>
+    <tr><td>Tab  J K</td><td>next preview tab, scroll the preview</td></tr>
+    <tr><td>f / n N</td><td>filter with the search syntax, find in the list, next and previous match</td></tr>
+    <tr><td>s</td><td>search the whole library</td></tr>
+    <tr><td>z Z</td><td>jump to a folder, jump to a paper</td></tr>
+    <tr><td>Space v Ctrl-a</td><td>select a paper, select a range, select all</td></tr>
+    <tr><td>o O</td><td>open the PDF, reveal the paper's folder</td></tr>
+    <tr><td>mu mr md</td><td>mark Unread, Reading or Done</td></tr>
+    <tr><td>a t e</td><td>add a paper (a folder, in the folders pane), edit tags, edit the note in <code>$EDITOR</code></td></tr>
+    <tr><td>x p M r d</td><td>cut, paste into this folder, move to a folder, rename a folder, move to trash</td></tr>
+    <tr><td>yk yc yb yd yt yp ym</td><td>copy the key, <code>\cite{}</code>, BibTeX, DOI, title, PDF path, or the highlights as Markdown</td></tr>
+    <tr><td>,t ,y ,a ,s ,m</td><td>sort by title, year, author, status or last modified; a capital letter reverses</td></tr>
+    <tr><td>B</td><td>export the list as .bib</td></tr>
+    <tr><td>:</td><td>command line: <code>:mkdir</code>, <code>:cd</code>, <code>:add</code>, <code>:export</code>, <code>:import-library</code>, <code>:conflicts</code>, <code>:where</code></td></tr>
+    <tr><td>R  ?  q</td><td>reload from disk, help, quit</td></tr>
+  </tbody></table></div>
+  <div class="fix"><b>If it goes wrong</b>No thumbnails in the preview means the terminal cannot draw images: kitty, Ghostty, iTerm2 and WezTerm can; inside tmux, set <code>LABSHELF_IMAGES</code>. Installing <code>pdftoppm</code> (Poppler) makes thumbnails faster.</div>
+
+  <h3 id="s12-2"><span class="n">12.2</span>Commands</h3>
+  <p>Each command works on the library and exits, so it fits in scripts (Table 16). <code>--json</code> prints machine-readable output for <code>ls</code>, <code>search</code>, <code>show</code>, <code>projects</code> and <code>check</code>. <code>-L &lt;path&gt;</code> uses another library.</p>
+  <div class="tbl"><p class="tcap"><b>Table 16.</b> Terminal commands.</p><table><thead><tr><th>Command</th><th>Does</th></tr></thead><tbody>
+    <tr><td>labshelf add &lt;input&gt;… [--to &lt;folder&gt;]</td><td>Add PDFs, folders, links, DOIs, arXiv ids, <code>PMID: …</code> or PMCIDs</td></tr>
+    <tr><td>labshelf ls [folder] [-r] [--sort key[!]]</td><td>List a folder; <code>-r</code> includes subfolders; <code>!</code> reverses (title, year, author, status, modified)</td></tr>
+    <tr><td>labshelf search &lt;query…&gt;</td><td>Search with the syntax of <a class="xref" href="#s2-8">§2.8</a></td></tr>
+    <tr><td>labshelf show &lt;id&gt;</td><td>A paper's details, highlight count and reading position</td></tr>
+    <tr><td>labshelf open &lt;id|labshelf:key#pN&gt;</td><td>Open the PDF, at a page if the viewer accepts one</td></tr>
+    <tr><td>labshelf status &lt;id…&gt; unread|reading|done</td><td>Set the status</td></tr>
+    <tr><td>labshelf tag &lt;id…&gt; +tag -tag</td><td>Add and remove tags</td></tr>
+    <tr><td>labshelf mv &lt;id…&gt; &lt;folder&gt;</td><td>Move papers</td></tr>
+    <tr><td>labshelf bib [id…] [-c folder] [-o file.bib]</td><td>Print or write BibTeX</td></tr>
+    <tr><td>labshelf import-library &lt;path&gt; [--dry-run]</td><td>Import from Zotero, Mendeley, Paperpile, BibTeX, RIS or CSL-JSON (<a class="xref" href="#s2-10">§2.10</a>)</td></tr>
+    <tr><td>labshelf export-library -o &lt;file.zip&gt;</td><td>Export the library, or a folder with <code>--folder</code> (<a class="xref" href="#s2-11">§2.11</a>)</td></tr>
+    <tr><td>labshelf projects</td><td>List the writing projects</td></tr>
+    <tr><td>labshelf build [project] [--watch]</td><td>Build a project's PDF; <code>--watch</code> rebuilds on changes</td></tr>
+    <tr><td>labshelf cite [project]</td><td>Pick a paper, print its citation and add it to <code>labshelf.bib</code></td></tr>
+    <tr><td>labshelf check [project]</td><td>Check the built PDF before submitting (<a class="xref" href="#s5-11">§5.11</a>)</td></tr>
+    <tr><td>labshelf install [project-dir]</td><td>Add the papers a project lists that the library lacks</td></tr>
+    <tr><td>labshelf deck export &lt;deck&gt; --pdf|--html</td><td>Export a talk or poster</td></tr>
+    <tr><td>labshelf mcp [--project &lt;folder&gt;]</td><td>Serve a project's decks to an AI assistant (<a class="xref" href="#s6-6">§6.6</a>)</td></tr>
+    <tr><td>labshelf init [path]  move &lt;path&gt;  where</td><td>Create or adopt a library, move it, print its paths</td></tr>
+    <tr><td>labshelf doctor  sync-help  conflicts</td><td>Check the setup, explain syncing, resolve conflict copies (<a class="xref" href="#s9">§9</a>)</td></tr>
+    <tr><td>labshelf bridge|helper install|status|uninstall</td><td>Connect the browser extension (<a class="xref" href="#s11">§11</a>)</td></tr>
+  </tbody></table></div>
+  <p><code>add</code> prints one line per input: <code>added</code> with the new key and title, or <code>exists</code> with the key the library already has; <code>(metadata unconfirmed)</code> marks a record to check (<a class="xref" href="#s2-4">§2.4</a>). <code>search</code> and <code>ls</code> print one paper per line with a status mark (○ Unread, ◐ Reading, ● Done), the year, the key and the title (Listing 6).</p>
+  <div class="pre"><span class="lab">Listing 6. Adding and finding a paper.</span><pre>$ labshelf add 1706.03762
+added  vaswani2017attention  Attention Is All You Need
+$ labshelf search attention year:2017
+◐ 2017  vaswani2017attention  Attention Is All You Need</pre></div>
+
+  <h3 id="s12-3"><span class="n">12.3</span>Environment variables</h3>
+  <div class="tbl"><p class="tcap"><b>Table 17.</b> Environment variables.</p><table><thead><tr><th>Variable</th><th>Does</th></tr></thead><tbody>
+    <tr><td>LABSHELF_LIBRARY</td><td>Use this library folder (<code>-L</code> wins over it)</td></tr>
+    <tr><td>LABSHELF_PDF_VIEWER</td><td>Open PDFs with this program; <code>{page}</code> in it receives the page</td></tr>
+    <tr><td>LABSHELF_IMAGES</td><td>Image protocol for thumbnails: <code>kitty</code>, <code>iterm</code> or <code>off</code></td></tr>
+    <tr><td>EDITOR</td><td>The editor <code>e</code> opens notes in</td></tr>
+  </tbody></table></div>
+</section>
+
+<section id="s13"><h2><span class="n">13</span>Reference</h2>
+
+  <h3 id="s13-1"><span class="n">13.1</span>Settings</h3>
+  <p><b>LabShelf: Settings</b> (the gear in the LabShelf view) opens the settings page, with the categories General, Account, Library, Finding papers, Reader, Writing, AI, Tools and Advanced and a search box. Rows marked <b>Preview</b> show planned options and do not change anything yet. Tools sets where LabShelf finds Python, R, Mathematica, TeX, Pandoc and Chromium: <b>Automatic</b> (your own copy first), <b>System</b> or <b>LabShelf</b>. The settings in Table 18 are also VS Code settings (<b>LabShelf: Open Settings</b>), with the usual User and Workspace scopes. Writing limits are not settings: they live in each project's <code>labshelf.yaml</code> (<a class="xref" href="#s5-11">§5.11</a>).</p>
+  <div class="tbl"><p class="tcap"><b>Table 18.</b> VS Code settings.</p><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td>labshelf.reader.defaultZoom</td><td class="m">page-width</td><td>Zoom of a paper with no saved position: page-width, page-fit, page-actual or auto</td></tr>
+    <tr><td>labshelf.reader.restorePosition</td><td class="m">true</td><td>Reopen a paper where you left it</td></tr>
+    <tr><td>labshelf.reader.openBeside</td><td class="m">false</td><td>Open the reader beside the current editor</td></tr>
+    <tr><td>labshelf.reader.toolbarAutoHide</td><td class="m">true</td><td>Hide the reader toolbar while scrolling down</td></tr>
+    <tr><td>labshelf.reader.hoverPreviews</td><td class="m">true</td><td>Cards on citations, figures, equations, tables and sections</td></tr>
+    <tr><td>labshelf.reader.hoverDelayMs</td><td class="m">250</td><td>Milliseconds before a card shows</td></tr>
+    <tr><td>labshelf.reader.citationStyle</td><td class="m">pandoc</td><td>Format of Copy with citation: pandoc, latex, author-year or citekey</td></tr>
+    <tr><td>labshelf.reader.vimKeys</td><td class="m">false</td><td>Single-key vim navigation in the reader</td></tr>
+    <tr><td>labshelf.writing.autoCompile</td><td class="m">typing</td><td>When the PDF rebuilds: typing, save or off</td></tr>
+    <tr><td>labshelf.writing.haltOnError</td><td class="m">false</td><td>Stop a LaTeX build at the first error</td></tr>
+    <tr><td>labshelf.writing.defaultEngine</td><td class="m">pdflatex</td><td>LaTeX engine of projects that name none: pdflatex, xelatex or lualatex</td></tr>
+    <tr><td>labshelf.writing.spelling</td><td class="m">true</td><td>Spelling and style checks in the LabShelf editor</td></tr>
+    <tr><td>labshelf.writing.mathPreview</td><td class="m">true</td><td>Typeset the math under the cursor or pointer</td></tr>
+    <tr><td>labshelf.cells.pythonPath</td><td class="m">""</td><td>Python for cells; empty finds one</td></tr>
+    <tr><td>labshelf.cells.rscriptPath</td><td class="m">""</td><td>Rscript for cells; empty finds one</td></tr>
+    <tr><td>labshelf.cells.wolframscriptPath</td><td class="m">""</td><td>wolframscript for cells; empty finds one</td></tr>
+    <tr><td>labshelf.cells.timeoutSeconds</td><td class="m">300</td><td>Seconds a cell may run before it is stopped</td></tr>
+    <tr><td>labshelf.equations.pix2texPython</td><td class="m">""</td><td>A Python with pix2tex for reading equations; empty uses LabShelf's</td></tr>
+    <tr><td>labshelf.library.defaultSort</td><td class="m">title</td><td>Order of a new list: title, creator, venue, year, lastRead or status</td></tr>
+    <tr><td>labshelf.library.sortDirection</td><td class="m">asc</td><td>asc or desc</td></tr>
+    <tr><td>labshelf.library.columns</td><td class="m">creator, year, status</td><td>Columns of a new list beside the title</td></tr>
+    <tr><td>labshelf.ai.enabled</td><td class="m">true</td><td>Index paper text for the Related tab</td></tr>
+    <tr><td>labshelf.ocr.enabled</td><td class="m">true</td><td>Read a PDF optically when its text layer is missing or unreadable</td></tr>
+    <tr><td>labshelf.ocr.makeSearchable</td><td class="m">true</td><td>Add a text layer to scans after import</td></tr>
+    <tr><td>labshelf.ocr.maxPages</td><td class="m">150</td><td>Longer scans get no automatic text layer</td></tr>
+    <tr><td>labshelf.ocr.languages</td><td class="m">["eng"]</td><td>Tesseract languages OCR reads</td></tr>
+  </tbody></table></div>
+
+  <h3 id="s13-2"><span class="n">13.2</span>Privacy and network use</h3>
+  <p>LabShelf has no account of its own. Your library stays on your disk and in the sync tool you choose. Table 19 lists the hosts the apps contact and when. A lookup by identifier sends only the identifier; a search by title sends the title.</p>
+  <div class="tbl"><p class="tcap"><b>Table 19.</b> Network hosts.</p><table><thead><tr><th>Host</th><th>When</th></tr></thead><tbody>
+    <tr><td>api.crossref.org, export.arxiv.org, api.openalex.org, api.semanticscholar.org, api.datacite.org, dblp.org, openlibrary.org</td><td>Looking up metadata, and the citations behind the Citation Map</td></tr>
+    <tr><td>www.ebi.ac.uk, eutils.ncbi.nlm.nih.gov, www.ncbi.nlm.nih.gov</td><td>Looking up a PMID or PMCID</td></tr>
+    <tr><td>doi.org, api.unpaywall.org, arxiv.org, and the publisher and repository sites they point to</td><td>Finding a PDF</td></tr>
+    <tr><td>packages.typst.org, cdn.jsdelivr.net, raw.githubusercontent.com, github.com</td><td>Templates, Typst packages and tool downloads</td></tr>
+    <tr><td>TeX, Python, R, Pandoc and Chromium download sites (including pypi.org, files.pythonhosted.org, download.pytorch.org, cloud.r-project.org)</td><td>Installing a tool you accepted</td></tr>
+    <tr><td>api.github.com</td><td>Publishing a template, only when you do</td></tr>
+    <tr><td>The AI providers you add</td><td>AI features, only with a connection you added (<a class="xref" href="#s10">§10</a>)</td></tr>
+    <tr><td>dash.cloudflare.com, api.cloudflare.com</td><td>Connecting Cloudflare and installing or updating your relay</td></tr>
+    <tr><td>&lt;name&gt;.&lt;your subdomain&gt;.workers.dev</td><td>Your relay and share Worker: shared projects and Spaces, share links, the remote library</td></tr>
+    <tr><td>labshelf.org</td><td>Share link pages, the remote library page, Cloudflare sign-in, and the invitation directory (<a class="xref" href="#s8-6">§8.6</a>)</td></tr>
+  </tbody></table></div>
+</section>
+
+<section id="s14"><h2><span class="n">14</span>Citing LabShelf</h2>
+  <p>To cite LabShelf in your work, use the entry in Listing 7.</p>
+  <div class="pre"><span class="lab">Listing 7. BibTeX entry.</span><pre><span class="pk">@software</span>{labshelf,
+  title   = {LabShelf: a local-first research paper manager},
+  author  = {Nasser, Luca Marinho},
+  year    = {2026},
+  url     = {https://github.com/labshelf/labshelf}
+}</pre><button class="cp">copy</button></div>
+</section>
+        <div class="mfoot"><span>labshelf-manual.pdf</span><span>December 2026</span></div>
+      </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap" id="support">
+  <a class="logo" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l10 7-10 7"/></svg>LabShelf</a>
+  <a href="https://github.com/labshelf/labshelf">GitHub</a>
+  <a href="https://discord.gg/TE8nbeZdxf">Discord</a>
+  <a href="thanks.html">Thanks to our testers</a>
+  <a href="code-signing-policy.html">Code signing policy</a>
+</footer>
+
+<div class="pop" id="pop" hidden></div>
+<div class="pal" id="pal" role="dialog" aria-label="Search the manual" hidden><div><label><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="palIn" placeholder="cite, bib, limit…" aria-label="Search the manual" autocomplete="off"></label><ul id="palList" role="listbox"></ul></div></div>
+<div class="selbar" id="selbar" hidden><button data-m="yellow" title="Highlight yellow"><i></i>yellow</button><button data-m="green" title="Highlight green"><i></i>green</button><button data-m="blue" title="Highlight blue"><i></i>blue</button><button data-m="red" title="Highlight red"><i></i>red</button><button data-m="pink" title="Highlight pink"><i></i>pink</button></div>
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

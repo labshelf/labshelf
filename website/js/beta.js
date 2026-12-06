@@ -1,6 +1,4 @@
-// Starts the beta page: the navigation rail the homepage uses, and the survey form embedded from Tally.
-
-import { initSiteRail } from "./page/siteRail.js";
+// Starts the beta page: the survey form embedded from Tally.
 
 /** Loads Tally's embed script, which sets each form's address and keeps its height to its content; without the script, the forms still open at their fixed height. */
 function loadSurvey() {
@@ -16,5 +14,4 @@ function loadSurvey() {
   document.body.append(script);
 }
 
-initSiteRail();
 loadSurvey();

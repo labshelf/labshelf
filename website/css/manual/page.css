@@ -1,0 +1,31 @@
+/* Sets the manual's own page: the reader under the top bar, screenshots in figures, the apps a section applies to, and side-by-side figures. */
+
+.manual-page main{padding:24px 0 48px}
+.manual-page .rdr{border-radius:0;border-inline:0}
+@media (min-width:1100px){.manual-page .rdr{border-radius:8px;border-inline:1px solid var(--line2)}}
+
+/* Screenshots sit in the same box as the recordings. */
+.afig img{display:block;width:100%;height:auto}
+.afig .box.narrow{max-width:420px;margin-inline:auto}
+.afig .box.mid{max-width:620px;margin-inline:auto}
+/* Two figures side by side on a wide sheet, stacked on a narrow one. */
+.afig.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.afig.two figcaption{grid-column:1/-1}
+@media (max-width:640px){.afig.two{grid-template-columns:minmax(0,1fr)}}
+
+/* The apps a section applies to, under its heading. */
+.hosts{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+.hosts span{font:calc(11px*var(--ps,1))/1 var(--mono);padding:4px 7px;border:1px solid var(--pg-line);border-radius:3px;color:var(--pg-dim)}
+
+/* A short definition list for terms, panels and buttons. */
+.mdoc dl.terms{display:grid;grid-template-columns:minmax(8em,max-content) 1fr;gap:6px 18px;margin:0 0 20px;font-size:.94em;line-height:1.55}
+.mdoc dl.terms dt{font-weight:600}
+.mdoc dl.terms dd{margin:0}
+@media (max-width:560px){.mdoc dl.terms{grid-template-columns:minmax(0,1fr)}.mdoc dl.terms dd{margin-bottom:6px}}
+
+/* The search button of the reader's toolbar; landing.css styles it on the homepage, which this page does not load. */
+.manual-page .landing-manual-search{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding-inline:8px;border:1px solid var(--line2);border-radius:4px;background:transparent;color:var(--tx);font:inherit;cursor:pointer;white-space:nowrap}
+.manual-page .landing-manual-search:hover{background:var(--hover)}
+.manual-page .landing-manual-search .ic{width:14px;height:14px}
+.manual-page footer{margin-top:clamp(36px,5vw,70px)}
+.afig .box.slim{max-width:300px;margin-inline:auto}

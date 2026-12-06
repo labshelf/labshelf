@@ -1,0 +1,184 @@
+/* Presents the research workflows alongside their VS Code recordings, the shorter list of other features and the installation links; beta.html uses the same header, column and rows. */
+
+html.landing-page { --top-h: 0px; }
+
+.skip-content {
+  position: absolute;
+  inset: 8px auto auto 8px;
+  transform: translateY(-180%);
+  background: var(--ink);
+  padding: 8px 12px;
+  z-index: 1;
+}
+.skip-content:focus { transform: none; }
+
+.home-header, .home-content {
+  width: min(1100px, calc(100% - clamp(36px, 9vw, 112px)));
+  margin-inline: auto;
+}
+.home-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 66px;
+  border-bottom: 1px solid var(--line);
+}
+.home-brand, .home-header nav, .home-install nav {
+  display: flex;
+  align-items: center;
+}
+.home-brand {
+  color: var(--strong);
+  font: 600 19px/1 var(--sans);
+  letter-spacing: -.045em;
+}
+.home-brand:hover { text-decoration: none; }
+.home-header nav, .home-install nav {
+  flex-wrap: wrap;
+  gap: 0 clamp(16px, 2.5vw, 28px);
+}
+.home-header nav a, .home-install a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--dim);
+}
+.home-header nav a[aria-current] { color: var(--strong); }
+.home-intro {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 68px);
+  padding-block: clamp(42px, 6.5vw, 88px);
+}
+.home-copy h1 {
+  margin: 0;
+  color: var(--strong);
+  font: 500 clamp(44px, 4.8vw, 68px)/1.03 var(--serif);
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.home-copy em {
+  color: var(--soft-fg);
+  font-style: italic;
+  white-space: nowrap;
+}
+.home-copy p, .home-flow p {
+  max-width: 54ch;
+  margin: 12px 0 0;
+  text-wrap: pretty;
+}
+.home-copy p {
+  margin-block: 20px 23px;
+  font-size: clamp(16px, 1.4vw, 18px);
+}
+.home-copy .btn { height: 44px; padding-inline: 18px; }
+.home-flow { min-width: 0; margin: 0; }
+.home-flow :is(video, img) {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--well);
+}
+.home-flow figcaption {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.home-workflows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 5vw, 64px);
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4vw, 52px);
+}
+.home-workflows .home-flow {
+  display: flex;
+  flex-direction: column;
+}
+.home-flow h2, .home-install h2, .home-more h2, .home-row h2 {
+  margin: 0;
+  color: var(--strong);
+  font: 500 clamp(25px, 2.6vw, 34px)/1.15 var(--serif);
+  letter-spacing: -.025em;
+}
+.home-workflows p, .home-wide p {
+  flex: 1;
+  margin-block: 10px 20px;
+  color: var(--dim);
+  font-size: 15px;
+}
+.home-install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-block: 22px;
+  border-block: 1px solid var(--line);
+}
+.home-install h2 { font-size: 22px; }
+
+/* A recording wider than the others: the text in the narrow column, the recording across the rest. */
+.home-wide {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4vw, 52px);
+}
+.home-wide p { margin-bottom: 0; }
+
+/* Features without a recording: a name and one sentence each, three to a row. */
+.home-more {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4vw, 52px);
+}
+.home-more dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px clamp(24px, 4vw, 48px);
+  margin: 26px 0 0;
+}
+.home-more dt {
+  color: var(--strong);
+  font: 500 19px/1.3 var(--serif);
+}
+.home-more dd {
+  margin: 6px 0 0;
+  color: var(--dim);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+/* A title in the narrow column and its text beside it. */
+.home-row {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 12px clamp(24px, 5vw, 64px);
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4vw, 52px);
+}
+.home-row h2 { text-wrap: balance; }
+.home-row p {
+  max-width: 60ch;
+  margin: 0 0 12px;
+  color: var(--dim);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+.home-row p:last-child { margin-bottom: 0; }
+
+@media (max-width: 900px) {
+  .home-more dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 740px) {
+  .home-intro, .home-workflows, .home-wide, .home-row, .home-more dl { grid-template-columns: 1fr; }
+  .home-intro { gap: 26px; }
+  .home-copy { max-width: 56ch; }
+  .home-workflows { gap: 36px; }
+}

@@ -27,7 +27,7 @@ function openManuscript({ preview = true, textEditor = false } = {}) {
     await pause(1500);
     let previewFrame;
     if (preview) {
-      await runCommand(page, "Research: Show Preview");
+      await runCommand(page, "LabShelf: Show Preview");
       previewFrame = await webviewFrame(page, ".rd-preview-cites", 120_000);
       await previewFrame.getByText("Recompile").first().click();
       for (let i = 0; i < 60; i += 1) {
@@ -134,7 +134,7 @@ const check = {
     await pause(1500);
     await pointer.clickOn(page.locator(".monaco-editor .view-line").nth(8), 600, 200);
     await pause(1200);
-    await runCommand(page, "Research: Check Before Submitting", { typeDelay: 45 });
+    await runCommand(page, "LabShelf: Check Before Submitting", { typeDelay: 45 });
     await pause(4500);
     const row = page.locator(".part.panel .monaco-list-row", { hasText: "is not in any bibliography" }).first();
     await pointer.clickOn(row, 900, 300);

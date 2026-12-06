@@ -32,7 +32,7 @@ async function openPaper(page, { library }) {
   await silenceNotifications(page);
   await restoreFile(library, SIDECAR);
   await rm(join(library, PAPER_DIR, "notes.qmd"), { force: true });
-  await runCommand(page, "Research: Open Paper PDF", { typeDelay: 0 });
+  await runCommand(page, "LabShelf: Open Paper PDF", { typeDelay: 0 });
   await pause(700);
   await page.keyboard.type("Chain-of-Thought");
   await pause(500);

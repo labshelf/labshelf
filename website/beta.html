@@ -3,184 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Join the beta · LabShelf</title>
-<meta name="description" content="The LabShelf beta is open on Discord. Help test a free, open-source research workspace, or join the community with the same app, builds and features.">
+<title>Beta · LabShelf</title>
+<meta name="description" content="The LabShelf beta runs on Discord. Testers answer test requests; everyone uses the same app and builds.">
 <link rel="icon" href="media/logo/labshelf-mark-dark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/page/landing.css">
-<link rel="stylesheet" href="css/page/intro.css">
-<link rel="stylesheet" href="css/page/sidebar.css">
+<link rel="stylesheet" href="css/page/home.css">
 <link rel="stylesheet" href="css/page/beta.css">
 <script type="module" src="js/beta.js"></script>
 </head>
-<body class="landing beta">
+<body class="landing">
 <a class="skip-content" href="#main">Skip to content</a>
-<header class="site-rail" id="top">
-  <div class="rail-head">
-    <a class="rail-brand" href="index.html#home" aria-label="LabShelf home" title="LabShelf home">
-      <img width="30" height="30" src="media/logo/labshelf-mark-transparent.svg" alt="">
-      <span>LabShelf</span>
-    </a>
-    <button id="rail-toggle" type="button" aria-controls="rail-menu" aria-expanded="true" aria-label="Collapse navigation" hidden>
-      <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 3v10"/></svg>
-      <span>Menu</span>
-    </button>
-  </div>
-  <nav class="rail-menu" id="rail-menu" aria-label="Site">
-    <div class="rail-links">
-      <a href="index.html#home" title="Overview">
-        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="m2.5 9 7.5-6.5L17.5 9M4.5 8v9h4v-5h3v5h4V8"/></svg><span>Overview</span>
-      </a>
-      <a href="index.html#tour" title="Interactive example">
-        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 7h16m-9 2.5 4 2.5-4 2.5z"/></svg><span>Interactive example</span>
-      </a>
-      <a href="index.html#features" title="Features">
-        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="3.5" height="14" rx=".5"/><path d="M8.5 3v14m2.5-13 3.5-.8 3 13.3-3.5.8z"/></svg><span>Features</span>
-      </a>
-    </div>
-    <div class="rail-links">
-      <a href="index.html#install" title="Installation">
-        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v9m-4-4 4 4 4-4M3 12v4h14v-4"/></svg><span>Installation</span>
-      </a>
-      <a href="index.html#man-head" title="User manual">
-        <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5c-2-1.5-5-2-8-1v12c3-1 6-.5 8 1 2-1.5 5-2 8-1V4c-3-1-6-.5-8 1Zm0 0v12"/></svg><span>User manual</span>
-      </a>
-    </div>
-    <a class="rail-beta" href="beta.html" title="Join the beta" aria-current="page">
-      <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 2.5h5M8.5 2.5v5.2l-4.7 7.9a1.3 1.3 0 0 0 1.1 1.9h10.2a1.3 1.3 0 0 0 1.1-1.9l-4.7-7.9V2.5M6 12.5h8"/></svg><span>Join the beta</span>
-    </a>
-    <a class="rail-repo" href="https://github.com/labshelf/labshelf" title="Source on GitHub">
-      <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="4" r="2"/><circle cx="5" cy="16" r="2"/><circle cx="15" cy="6" r="2"/><path d="M5 6v8m10-6c0 5-10 2-10 6"/></svg><span>GitHub</span>
-    </a>
+<header class="home-header" id="top">
+  <a class="home-brand" href="index.html" aria-label="LabShelf home">
+    <img width="34" height="34" src="media/logo/labshelf-mark-transparent.svg" alt="">
+    LabShelf
+  </a>
+  <nav aria-label="Site">
+    <a href="manual.html">Manual</a>
+    <a href="beta.html" aria-current="page">Join the beta</a>
+    <a href="https://github.com/labshelf/labshelf">GitHub</a>
   </nav>
 </header>
 
-<div class="site-body">
+<div>
 <main id="main" tabindex="-1">
-  <section class="wrap intro" aria-labelledby="beta-h">
-    <div class="intro-copy">
-      <p class="kick">Open beta<i>/</i>On Discord</p>
-      <h1 id="beta-h"><span>Let's build a better</span> <span>place for research.</span> <span><em>Together.</em></span></h1>
-      <p class="intro-lede">LabShelf is a free, open-source workspace in VS Code for reading papers, keeping connected notes and writing in LaTeX or Typst. The beta is open: try it with your own work, discuss what could be better and help shape it.</p>
-      <div class="intro-actions">
-        <a class="btn ink" href="#ways">How to take part<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg></a>
-        <a class="intro-link" href="https://discord.gg/TE8nbeZdxf" target="_blank" rel="noopener">Join the community<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg></a>
+  <div class="home-content">
+    <section class="beta-intro" aria-labelledby="beta-title">
+      <h1 id="beta-title">Help test <em>LabShelf.</em></h1>
+      <p>LabShelf is in early development and built by one person. The beta runs on Discord: test requests are posted there, and anyone can report a bug or suggest a change.</p>
+      <p>Join as a tester to get the channel with the test requests, or join the community to follow and discuss without them. The app and its builds are the same for everyone.</p>
+      <div class="beta-actions">
+        <a class="btn primary" href="https://discord.gg/MCV9jReNqf" target="_blank" rel="noopener">Join as a tester</a>
+        <a class="btn" href="https://discord.gg/TE8nbeZdxf" target="_blank" rel="noopener">Join the community</a>
       </div>
-      <p class="intro-note">The beta and its discussions happen on Discord.</p>
-    </div>
-    <!-- The example test and the useful reply, as they would appear in the testing-request channel. -->
-    <figure class="chan-art">
-      <div class="chan" role="img" aria-label="A test request in the testing-request channel: highlight a passage, cite it in a draft, and check that the citation opens the right passage. A tester replies that the right page opened but the highlighted passage was missing, with a screenshot of page 4.">
-        <p class="chan-bar"><span class="hash">#</span><b>testing-requests</b><span class="topic">What to check this week</span></p>
-        <div class="chan-msgs">
-          <div class="msg">
-            <span class="av ls"><img src="media/logo/labshelf-mark-transparent.svg" alt=""></span>
-            <div class="msg-main">
-              <p class="msg-head"><strong>LabShelf</strong><span class="tag-req">Test request</span><span class="time">Mon 09:30</span></p>
-              <p>Highlight a passage, cite it in a draft, and check that the citation opens the right passage.</p>
-            </div>
-          </div>
-          <div class="msg">
-            <span class="av">A</span>
-            <div class="msg-main">
-              <p class="msg-head"><strong>Ana</strong><span class="time">Mon 11:04</span></p>
-              <p>It opened the right page, but the highlighted passage was missing.</p>
-              <div class="shot">
-                <p class="shot-page">We suspect that for large values of <i>d</i><sub><i>k</i></sub>, <span class="miss">the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients</span>. To counteract this effect, we scale the dot products.</p>
-                <p class="shot-cap">screenshot · p. 4</p>
-              </div>
-              <p class="msg-react"><span>👀 2</span><span>✅ 1</span><span class="thread">3 replies</span></p>
-            </div>
-          </div>
-        </div>
-        <p class="chan-input">Message #testing-requests</p>
-      </div>
-      <figcaption>A test request and a useful reply.</figcaption>
-    </figure>
-  </section>
+      <p class="beta-note">Both links open Discord.</p>
+    </section>
 
-  <section class="wrap bsec" aria-labelledby="purpose-h">
-    <div class="bsec-head">
-      <div><p class="kick">Why</p><h2 id="purpose-h">What the beta is for</h2></div>
-      <p>LabShelf is still being developed. Trying it with different papers and projects helps uncover bugs, question awkward steps and decide what needs attention.</p>
-    </div>
-    <ul class="contributions">
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><strong>Find bugs</strong><p>Spot a citation that opens the wrong passage, a missing note or a file that won't open.</p></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a4 4 0 0 0 0 8h8"/></svg><strong>Question the workflow</strong><p>Point out a step that's unclear or makes a simple task needlessly complicated.</p></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4V4Z"/><path d="M8 8h8m-8 4h5"/></svg><strong>Propose changes</strong><p>Discuss ideas with others, based on what people need in their research.</p></li>
-    </ul>
-  </section>
-
-  <section class="wrap bsec" id="ways" aria-labelledby="testing-h">
-    <div class="bsec-head">
-      <div><p class="kick">How</p><h2 id="testing-h">Testing on Discord</h2></div>
-      <p>Choose testing if you intend to answer requests, rather than just follow the channel. You don't need technical experience or to answer every request.</p>
-    </div>
-    <ol class="test-steps">
-      <li><h3>Read a test request.</h3><p>Specific things to check are posted in the testing-request channel.</p></li>
-      <li><h3>Try it.</h3><p>Test the requested behavior with your papers or projects.</p></li>
-      <li><h3>Share the result.</h3><p>Describe what happened, including anything that worked differently than expected.</p></li>
-    </ol>
-  </section>
-
-  <section class="wrap bsec" id="join" aria-labelledby="join-h">
-    <div class="bsec-head">
-      <div><p class="kick">Join</p><h2 id="join-h">Join the Discord</h2></div>
-      <p>Everyone gets the <strong>same app, builds and features.</strong> The only difference is access to the testing-request channel.</p>
-    </div>
-    <div class="ways">
-      <article class="way tester">
-        <h3>Take part in testing</h3>
-        <ul><li>Receive and respond to test requests.</li><li>Discuss results and possible improvements.</li></ul>
-        <a class="btn primary" href="https://discord.gg/MCV9jReNqf" target="_blank" rel="noopener">Join as a tester<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></a>
-        <span class="destination">Opens Discord</span>
-      </article>
-      <article class="way">
-        <h3>Use LabShelf and join the conversation</h3>
-        <ul><li>Use the same app, builds and features.</li><li>Share ideas without joining the testing-request channel.</li></ul>
-        <a class="btn" href="https://discord.gg/TE8nbeZdxf" target="_blank" rel="noopener">Join the community<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></a>
-        <span class="destination">Opens Discord</span>
-      </article>
-    </div>
-    <p class="join-note">Little time for testing? Choose the community route. Feedback is welcome whenever you have it.</p>
-  </section>
-
-  <section class="wrap bsec" id="survey" aria-labelledby="survey-h">
-    <div class="bsec-head">
-      <div><p class="kick">Survey</p><h2 id="survey-h">How do you use LabShelf?</h2></div>
+    <section class="home-row" id="testing" aria-labelledby="testing-title">
+      <h2 id="testing-title">How testing works</h2>
       <div>
-        <p>Tell us about your research, the tools you already use and what you would want from AI. The answers help decide what to build and what to test next. A short, concrete answer is enough, and you don't need to share private material.</p>
-        <a class="intro-link" href="https://tally.so/r/kbyaEM" target="_blank" rel="noopener">Open the form in a new tab<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg></a>
+        <ol class="beta-steps">
+          <li>A request in the testing channel describes one thing to check.</li>
+          <li>You try it with your own papers or projects.</li>
+          <li>You reply with what happened, including anything that behaved differently than you expected.</li>
+        </ol>
+        <figure class="beta-example">
+          <figcaption>An example</figcaption>
+          <blockquote>Highlight a passage, cite it in a draft, and check that the citation opens the right passage.</blockquote>
+          <p>A useful reply: “It opened the right page, but the highlighted passage was missing,” with a screenshot of the page.</p>
+        </figure>
+        <p>You don't need technical experience, and you don't need to answer every request.</p>
       </div>
-    </div>
-    <div class="survey-form">
-      <iframe data-tally-src="https://tally.so/embed/kbyaEM?hideTitle=1&amp;dynamicHeight=1" loading="lazy" width="100%" height="640" title="How do you use LabShelf?"></iframe>
-    </div>
-  </section>
+    </section>
 
-  <section class="wrap bsec bsec-faq" id="faq" aria-labelledby="faq-h">
-    <div><p class="kick">Questions</p><h2 id="faq-h">Before you join</h2><p class="faq-more">Something else? Ask in the <a href="https://discord.gg/TE8nbeZdxf" target="_blank" rel="noopener">community</a>.</p></div>
-    <div class="faq">
-    <details open>
-      <summary><span class="faq-number" aria-hidden="true">01</span><span>Do testers get more features?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
-      <p>No. Both routes offer the same app and builds. Testing adds only the channel for test requests.</p>
-    </details>
-    <details>
-      <summary><span class="faq-number" aria-hidden="true">02</span><span>Who can take part?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
-      <p>Anyone who reads papers or writes in LaTeX or Typst, including students. No programming experience is required.</p>
-    </details>
-    <details>
-      <summary><span class="faq-number" aria-hidden="true">03</span><span>Is a Discord account required?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
-      <p>Yes, to join the community and testing discussions. You can <a href="https://discord.com/register" target="_blank" rel="noopener">create one here</a>.</p>
-    </details>
-    <details>
-      <summary><span class="faq-number" aria-hidden="true">04</span><span>Where can LabShelf be installed?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
-      <p>Find it in the <a href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf" target="_blank" rel="noopener">VS Code Marketplace</a>, or search for LabShelf in VS Code's Extensions view.</p>
-    </details>
+    <section class="home-row" id="community" aria-labelledby="community-title">
+      <h2 id="community-title">The community</h2>
+      <div>
+        <p>The community server is open to everyone who uses LabShelf, testers or not. Ask a question, report a bug, share an idea or follow what is being worked on.</p>
+        <div class="beta-actions">
+          <a class="btn primary" href="https://discord.gg/TE8nbeZdxf" target="_blank" rel="noopener">Join the community</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-row" id="survey" aria-labelledby="survey-title">
+      <h2 id="survey-title">How do you use LabShelf?</h2>
+      <div>
+        <p>A short form about your research, the tools you use and what you would want from AI. The answers help decide what to build and test next. You don't need to share private material.</p>
+        <p><a href="https://tally.so/r/kbyaEM" target="_blank" rel="noopener">Open the form in a new tab</a></p>
+      </div>
+      <div class="beta-form">
+        <iframe data-tally-src="https://tally.so/embed/kbyaEM?hideTitle=1&amp;dynamicHeight=1" loading="lazy" width="100%" height="640" title="How do you use LabShelf?"></iframe>
+      </div>
+    </section>
+
+    <section class="home-row" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <dl class="beta-faq">
+        <dt>Do testers get more features?</dt>
+        <dd>No. Testers get the channel with the test requests. The app and builds are the same for everyone.</dd>
+        <dt>Who can take part?</dt>
+        <dd>Anyone who reads papers or writes in LaTeX or Typst, including students. No programming experience is needed.</dd>
+        <dt>Do I need a Discord account?</dt>
+        <dd>Yes. You can <a href="https://discord.com/register" target="_blank" rel="noopener">create one on Discord</a>.</dd>
+        <dt>Where do I install LabShelf?</dt>
+        <dd>From the <a href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf" target="_blank" rel="noopener">VS Code Marketplace</a>, or search for LabShelf in the Extensions view of VS Code.</dd>
+        <dt>Anything else?</dt>
+        <dd>Ask in the <a href="https://discord.gg/TE8nbeZdxf" target="_blank" rel="noopener">community</a>.</dd>
+      </dl>
+    </section>
   </div>
-  </section>
 </main>
 
 <footer class="wrap">
