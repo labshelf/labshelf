@@ -10,10 +10,11 @@ import type {
   PaperNotesStore, PdfMiss, PdfVersion, RawPage, ResolvedMetadata, ResolvedPdf,
 } from "@labshelf/core";
 import { extractIdentifiersFromHit } from "../content";
-import { bx, readSettings, updateSettings, type SearchHit } from "../platform";
+import { bx, hasSiteAccess, readSettings, updateSettings, type SearchHit } from "../platform";
 import { listCachedPaperRecords, type LibraryMutations } from "../storage";
 import type { FirstPageTextReply, FirstPageTextRequest } from "./attach";
 import { fetchLandingFacts, readTabPage } from "./pageProbe";
+import { restrictToFixedHosts } from "./siteGate";
 import { fetchInTab, fetchViaHelperTab } from "./tabFetch";
 
 const MODULE = "capture";
@@ -38,6 +39,8 @@ export interface CaptureDraft {
   betterThan?: PdfVersion;
   /** The probed tab's page, kept for the author addresses it shows; absent for papers captured without a tab. */
   page?: RawPage;
+  /** The last search found nothing while it could reach only the fixed API hosts: the all-sites grant may find the PDF. */
+  needsSiteAccess?: boolean;
 }
 
 export interface SaveOptions {
@@ -102,13 +105,18 @@ async function createDraftFromFacts(
 }
 
 /**
- * Starts (once) and returns the PDF search for a draft.
+ * Starts (once) and returns the PDF search for a draft. Without the all-sites grant the extension's own requests reach
+ * only the fixed API hosts, without cookies, proxies, custom resolvers or a helper tab; the draft tab still downloads
+ * inside the page the user opened (activeTab). A miss there marks the draft needsSiteAccess.
  */
 export function findPdf(log: ILogger, draft: CaptureDraft): Promise<ResolvedPdf | undefined> {
   draft.pdf ??= (async () => {
-    const settings = await readSettings();
-    return findPaperPdf(
-      { ...draft.fetchOpts, credentials: "include", logger: log, proxies: settings.proxies, viaHelperTab: (urls, signal) => fetchViaHelperTab(log, urls, signal) },
+    const [settings, granted] = await Promise.all([readSettings(), hasSiteAccess()]);
+    const fetchOpts: PdfFetchOptions = granted
+      ? { ...draft.fetchOpts, credentials: "include", logger: log, proxies: settings.proxies, viaHelperTab: (urls, signal) => fetchViaHelperTab(log, urls, signal) }
+      : { ...draft.fetchOpts, fetch: restrictToFixedHosts(fetch), credentials: "omit", logger: log };
+    const pdf = await findPaperPdf(
+      fetchOpts,
       {
         ids: draft.ids,
         metadata: draft.metadata,
@@ -116,11 +124,13 @@ export function findPdf(log: ILogger, draft: CaptureDraft): Promise<ResolvedPdf 
         pageCandidates: draft.pdfCandidates,
         input: draft.pageUrl,
         contactEmail: settings.contactEmail,
-        customResolvers: settings.customResolvers,
+        customResolvers: granted ? settings.customResolvers : [],
         betterThan: draft.betterThan,
       },
       draft.pdfAttempts,
     );
+    if (!pdf && !granted) draft.needsSiteAccess = true;
+    return pdf;
   })().catch((err: unknown) => {
     void log.error(MODULE, err, { op: "findPdf", page: draft.pageUrl });
     return undefined;
@@ -165,7 +175,7 @@ async function saveDraft(log: ILogger, mutations: LibraryMutations, draft: Captu
  * sign-in page when a proxy redirected to one, because signing in there grants access to every publisher; otherwise
  * the best-ranked candidate that answered a sign-in or a bot check, as attempts arrive in rank order.
  */
-export function derivePdfMiss(attempts: PdfAttempt[]): PdfMiss {
+export function derivePdfMiss(attempts: PdfAttempt[], needsSiteAccess?: boolean): PdfMiss {
   const wall = attempts.find((a) => a.outcome === "login" && a.proxy !== undefined)
     ?? attempts.find((a) => a.outcome === "login" || a.outcome === "bot");
   return {
@@ -174,12 +184,14 @@ export function derivePdfMiss(attempts: PdfAttempt[]): PdfMiss {
     sources: [...new Set(attempts.map((a) => a.source))],
     blocked: attempts.some((a) => a.outcome === "bot"),
     needsLogin: attempts.some((a) => a.outcome === "login"),
+    ...(needsSiteAccess ? { needsSiteAccess: true } : {}),
   };
 }
 
-/** Forgets a finished search so the next findPdf runs the chain again ("Search again"). */
+/** Forgets a finished search so the next findPdf runs the chain again ("Search again", or after the grant is allowed). */
 export function refreshPdfSearch(draft: CaptureDraft): void {
   delete draft.pdf;
+  delete draft.needsSiteAccess;
   draft.pdfAttempts = [];
 }
 
@@ -201,7 +213,7 @@ export async function writeOrAsk(
 ): Promise<WriteDecision> {
   if (ifNoPdf === "ask" && draft.isPaper && !(await findPdf(log, draft))) {
     void log.log("INFO", MODULE, "no pdf: asking before saving", { page: draft.pageUrl, tried: draft.pdfAttempts.length });
-    return { kind: "no-pdf", miss: derivePdfMiss(draft.pdfAttempts) };
+    return { kind: "no-pdf", miss: derivePdfMiss(draft.pdfAttempts, draft.needsSiteAccess) };
   }
   if (ifNoPdf !== "ask" && draft.isPaper && !(await findPdf(log, draft))) {
     void log.log("INFO", MODULE, "saved without pdf (confirmed)", { page: draft.pageUrl, tried: draft.pdfAttempts.length, ifNoPdf });
@@ -232,13 +244,13 @@ export function normalizeFolder(folder: string | undefined): string {
 }
 
 // Turns a paper already in the library into a capture draft, so "Find PDF" runs the resolver chain without a tab.
-// Identifiers and title, authors and year come from the stored record; the landing page is read once.
+// Identifiers and title, authors and year come from the stored record; the landing page is read once, with the all-sites grant.
 /**
  * Builds the PDF-search draft for a saved paper. The record's own identifiers
  * win over whatever the landing page states.
  */
 export async function createDraftFromPaper(log: ILogger, r: PaperRecord): Promise<CaptureDraft> {
-  const landing = r.url ? await fetchLandingFacts(log, r.url) : undefined;
+  const landing = r.url && (await hasSiteAccess()) ? await fetchLandingFacts(log, r.url) : undefined;
   return {
     pageUrl: r.url ?? "",
     ids: { ...(landing?.ids ?? {}), ...extractPaperIdentifiers(r) },
@@ -271,11 +283,12 @@ export function deriveMetadataFromHit(hit: SearchHit): ResolvedMetadata {
 }
 
 /**
- * Builds the draft for a search result.
+ * Builds the draft for a search result. Without the all-sites grant the landing page is not read (saving a hit is not
+ * a gesture on that page, so activeTab does not cover it): the draft rests on the hit's ids, its line and the title search.
  */
 export async function createDraftFromSearchHit(log: ILogger, hit: SearchHit): Promise<CaptureDraft> {
   const ids = extractIdentifiersFromHit(hit);
-  const landing = !ids.doi && !ids.arxivId && hit.url ? await fetchLandingFacts(log, hit.url) : undefined;
+  const landing = !ids.doi && !ids.arxivId && hit.url && (await hasSiteAccess()) ? await fetchLandingFacts(log, hit.url) : undefined;
 
   const scholarPdf: PdfCandidate[] = hit.pdfUrl ? [{ url: hit.pdfUrl, source: "scholar" }] : [];
   const facts: PageFacts = landing

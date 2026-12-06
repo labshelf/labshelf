@@ -196,6 +196,8 @@ export interface PdfMiss {
   needsLogin: boolean;
   /** The best-ranked page that asked for a sign-in or a bot check, for the user to open; set only by a host with a browser session. */
   access?: PdfAccess;
+  /** The search reached only the fixed API hosts because the browser extension lacks the all-sites grant; VS Code never sets it. */
+  needsSiteAccess?: boolean;
 }
 
 /** A page that stood between LabShelf and a PDF: a sign-in or paywall page, or a bot check the user can pass. */

@@ -48,6 +48,8 @@ export interface FindPdfReply {
   source?: string;
   /** Present when found is false: lets the popup open the dialog instantly, with no round trip. */
   miss?: PdfMiss;
+  /** The search reached only the fixed API hosts for want of the all-sites grant; granting it may find the PDF. */
+  needsSiteAccess?: boolean;
 }
 
 export interface WrittenPaperReply extends LibraryReference {
@@ -90,6 +92,8 @@ export interface AttachPdfReply {
 export interface CopyRequestReply {
   id: string;
   opened: "mail" | "article" | "none";
+  /** Nothing was fetched or opened: finding the authors' addresses needs the all-sites grant. */
+  needsSiteAccess?: boolean;
 }
 
 /** Reply to pdfOffer.get: a PDF the user opened or downloaded that matched a paper without a PDF. */

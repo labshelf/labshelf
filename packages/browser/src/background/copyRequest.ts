@@ -1,7 +1,8 @@
 // Asks a paper's authors for a copy: finds their address, opens the request email in the user's mail client and
 // records the day on the paper. Without an address it opens the article page, where the user can look further.
+// Without the all-sites grant it fetches nothing (the article page and doi.org are arbitrary hosts) and says so.
 import { findAuthorContacts, createCopyRequestMailto, type ILogger, type PaperRecord, type RawPage } from "@labshelf/core";
-import { bx, readSettings, type CopyRequestReply } from "../platform";
+import { bx, hasSiteAccess, readSettings, type CopyRequestReply } from "../platform";
 import { listCachedPaperRecords, type LibraryMutations } from "../storage";
 import { sendLibraryChanged } from "./broadcast";
 
@@ -26,6 +27,10 @@ interface CopyRequestSource {
 }
 
 export async function sendCopyRequest(deps: CopyRequestDeps, paper: PaperRecord, source: CopyRequestSource = {}): Promise<CopyRequestReply> {
+  if (!(await hasSiteAccess())) {
+    void deps.log.log("INFO", MODULE, "no site access: request not sent", { paperId: paper.id });
+    return { id: paper.id, opened: "none", needsSiteAccess: true };
+  }
   const settings = await readSettings();
   const articleUrl = source.articleUrl || paper.url || (paper.doi ? `https://doi.org/${paper.doi}` : undefined);
   const contacts = await findAuthorContacts(
