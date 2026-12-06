@@ -4,5 +4,5 @@ export {
   setReadingStatus, splitTags, askAddTags, CITE_LABEL, copyCitation, copyText, askRemove, askEmptyTrash, trashPapers, restorePapers, pickMoveFolder, showPaper,
   askRemoveFolder, askCreateFolder, askRenameFolder,
 } from "./paperFlows.js";
-export { askNoPdf, askFindBetterPdf, onFindMiss, onPdfMissing, onAddNoPdf, onAddSources, sendAddPaperRequest, type MissingPdfChoice } from "./pdfFlows.js";
+export { askNoPdf, askFindBetterPdf, onFindMiss, onPdfMissing, onAddNoPdf, onAddSources, onAuthorNeedsAccess, sendAddPaperRequest, type MissingPdfChoice } from "./pdfFlows.js";
 export { exportLibrary, sendImportLibraryRequest, onImportPreview, createLibraryTasks } from "./importLibrary.js";

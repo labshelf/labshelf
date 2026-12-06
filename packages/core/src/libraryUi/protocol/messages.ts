@@ -120,6 +120,8 @@ export type HostToUi =
   | { type: "pdf.busy"; id: string; busy: boolean }
   | { type: "pdf.missing"; id: string }
   | { type: "pdf.findResult"; id: string; miss: PdfMiss }
+  /** Ask the author sent nothing: the authors' address is looked up on publisher sites, and the host has no access to them. */
+  | { type: "author.needsSiteAccess"; id: string }
   | { type: "add.sources"; folder: string; sources: AddSource[] }
   | { type: "add.noPdf"; folder: string; sourceId: string; title: string; miss: PdfMiss }
   /** Opens the citation map view, or updates it while it is open. */

@@ -17,11 +17,17 @@ function showPdf(status: FindPdfReply | "searching"): void {
   renderPdf(status, allowSiteAccess);
 }
 
+/** The library copy the popup shows, so Allow searches again for that copy rather than for a new capture. */
+let shownCopy: LibraryReference | undefined;
+
 // TRAP: requestSiteAccess is the first call of the Allow click; an await before it loses the person's gesture and the
 // browser refuses the request. Refused, the Allow state stays as it is.
 function allowSiteAccess(): void {
   const granted = requestSiteAccess();
-  void granted.then((ok) => (ok ? searchPdf() : undefined));
+  void granted.then((ok) => {
+    if (!ok) return undefined;
+    return shownCopy ? showExisting(shownCopy) : searchPdf();
+  });
 }
 
 /** Searches the PDF for this tab, again after Allow; the background reruns a search that lacked access once it is given. */
@@ -37,18 +43,19 @@ async function searchPdf(): Promise<void> {
 }
 
 // A paper already saved without its PDF: a PDF this tab showed or the user downloaded for it is attached in one click;
-// otherwise the background searches this very page for one, and the popup offers to attach it when found.
+// otherwise the background searches this very page for one, and the popup offers to attach it when found. A search that
+// needs publisher sites keeps its Allow line, and the notice does not say the page has no PDF.
 async function showExisting(existing: LibraryReference): Promise<void> {
+  shownCopy = existing;
   showLibraryCopy(existing);
   if (existing.hasPdf) return;
   const found = popupState.offer?.hasBytes ? true : await pagePdfFound();
   if (found === undefined) return;
-  showNotice(found
-    ? { glyph: "warning", tone: "warn", title: "In your library — without its PDF", detail: formatFolderName(existing.folder), open: "Open in library", attach: "Attach PDF" }
-    : {
-      glyph: "warning", tone: "warn", title: "In your library — without its PDF",
-      detail: "No PDF on this page either — attach a file from the library.", open: "Open in library",
-    });
+  const title = "In your library — without its PDF";
+  const detail = found || needsSiteAccess(popupState.pdfStatus)
+    ? formatFolderName(existing.folder)
+    : "No PDF on this page either — attach a file from the library.";
+  showNotice({ glyph: "warning", tone: "warn", title, detail, open: "Open in library", ...(found ? { attach: "Attach PDF" } : {}) });
   findElement("open").dataset["folder"] = existing.folder;
   findElement("open").dataset["paper"] = existing.id;
 }
@@ -62,7 +69,7 @@ async function pagePdfFound(): Promise<boolean | undefined> {
     findElement("pdf").hidden = true;
     return undefined;
   }
-  if (popupState.pdfStatus.found) showPdf(popupState.pdfStatus);
+  if (popupState.pdfStatus.found || needsSiteAccess(popupState.pdfStatus)) showPdf(popupState.pdfStatus);
   else findElement("pdf").hidden = true;
   return popupState.pdfStatus.found;
 }

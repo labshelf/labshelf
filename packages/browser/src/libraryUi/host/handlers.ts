@@ -360,8 +360,9 @@ export function createPdfHandlers(ctx: HostContext, openPaper: (id: string) => P
       ctx.endpoint.post({ type: "progress", key: `author:${id}`, text: "Looking for the author's address…" });
       try {
         const { opened, needsSiteAccess } = await sendRuntime<CopyRequestReply>({ type: "paper.askAuthor", id });
+        // The page explains and offers Allow, which asks the author again once the access is given.
         if (needsSiteAccess) {
-          ctx.notice("info", "Nothing was sent: LabShelf looks up the authors' address on publisher sites, and it has no access to them yet.");
+          ctx.endpoint.post({ type: "author.needsSiteAccess", id });
           return;
         }
         if (opened === "mail") await ctx.snapshots.refresh();

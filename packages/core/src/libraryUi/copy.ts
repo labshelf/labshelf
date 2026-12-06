@@ -70,6 +70,14 @@ export function createNoPdfDialogCopy(title: string, miss: PdfMiss): { title: st
   return { title: "No PDF found", message: message + missHint(miss) };
 }
 
+/** The dialog shown when Ask the author sent nothing because the authors' address is looked up on publisher sites, with no access to them. */
+export function createAuthorNeedsAccessCopy(title: string): { title: string; message: string } {
+  return {
+    title: "Allow access to publisher sites",
+    message: `LabShelf looks up the authors' address for "${title}" on publisher sites, and it has no access to them yet. Nothing was sent.`,
+  };
+}
+
 /** The "No PDF found" message for a paper already in the library, after Find PDF came back empty. */
 export function findMissMessage(title: string, miss: PdfMiss): string {
   const head = miss.tried > 0

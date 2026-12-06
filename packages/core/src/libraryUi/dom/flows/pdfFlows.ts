@@ -1,10 +1,10 @@
 /**
  * The PDF flows: the dialogs around a missing PDF (opening a paper that has none, a search that came back empty, a capture
- * that found no PDF) and adding a paper from the sources the host offers.
+ * that found no PDF), the Allow for an Ask the author that lacked site access, and adding a paper from the sources the host offers.
  */
 import { PDF_VERSION_LABEL, isPrePublication } from "../../../model/index.js";
 import { showDialog, type DialogButton, pickQuickEntry } from "../../../ui/dom/index.js";
-import { ASK_AUTHOR_LABEL, findMissMessage, createNoPdfDialogCopy, formatPdfAccessLabel } from "../../copy.js";
+import { ASK_AUTHOR_LABEL, findMissMessage, createAuthorNeedsAccessCopy, createNoPdfDialogCopy, formatPdfAccessLabel } from "../../copy.js";
 import type { PdfMiss, AddSource } from "../../protocol/index.js";
 import type { UiContext } from "../uiContext.js";
 import { sendCopyRequest, attachPdf, findPdf } from "./paperFlows.js";
@@ -64,6 +64,21 @@ export async function onFindMiss(ctx: UiContext, id: string, miss: PdfMiss): Pro
   else if (choice === "attach") attachPdf(ctx, id);
   else if (choice === "retry") findPdf(ctx, id);
   else if (choice === "open" && access) ctx.transport.post({ type: "paper.openForPdf", id, access });
+}
+
+/**
+ * Ask the author sent nothing for lack of access to publisher sites: Allow asks for it and, once given, asks the author again.
+ * A host that cannot ask for the access (no `requestSiteAccess`) only explains.
+ */
+export async function onAuthorNeedsAccess(ctx: UiContext, id: string): Promise<void> {
+  const title = ctx.store.get().papers.find((p) => p.id === id)?.title ?? id;
+  const copy = createAuthorNeedsAccessCopy(title);
+  if (!ctx.requestSiteAccess) {
+    await showDialog({ ...copy, severity: "info", buttons: [] });
+    return;
+  }
+  const { granted } = await askSiteAccess(copy, [], ctx.requestSiteAccess);
+  if (granted) sendCopyRequest(ctx, id);
 }
 
 /** Asks before looking for the published version of a paper whose PDF is a preprint or an accepted manuscript. */
