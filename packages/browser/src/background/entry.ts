@@ -1,7 +1,7 @@
 // The worker's composition root: wires capture and the PDF watcher into the runtime message channel the UI pages use.
 // Runs as an MV3 service worker in Chrome and a non-persistent background script in Firefox.
 import { formatError, type ILogger } from "@labshelf/core";
-import { bx, createBrowserLogger, hasSiteAccess, onSiteAccessChanged } from "../platform";
+import { bx, createBrowserLogger, hasSiteAccess } from "../platform";
 import type { LibraryChangedEvent, RuntimeMessage, RuntimeResponse } from "../platform";
 import { isSearchPageUrl } from "../content";
 import { createLibraryMutations, readLibraryLocation, onPaperRecordsRebuilt, onLibraryFilesChanged, refreshFromFiles } from "../storage";
@@ -16,7 +16,6 @@ import {
 } from "./handlers";
 import { answerCopyRequest } from "./copyRequest";
 import { answerPdfOfferMessage, isPdfOfferMessage, onDownloadChanged, onPdfTabLoaded, closeTabOffer } from "./offers";
-import { syncSearchScripts } from "./searchScripts";
 
 // Web pages reach the background only through the search page content script (Scholar and Google),
 // and only for what its buttons need; everything else is for extension pages.
@@ -116,13 +115,8 @@ onPaperRecordsRebuilt(() => sendLibraryChanged("folder"));
 // PLATFORM: a woken service worker has no native port until something opens the link, and changed events need one.
 void readLibraryLocation().catch((error: unknown) => log.error(MODULE, error, { op: "openLibraryLink" }));
 
-// PLATFORM: the Google results script on the country domains is registered at run time, once the all-sites grant is held.
-void syncSearchScripts();
-onSiteAccessChanged(() => void syncSearchScripts());
-
 bx.runtime.onInstalled.addListener((details) => {
   void log.log("INFO", MODULE, "extension installed", { reason: details.reason });
-  void syncSearchScripts();
 });
 
 bx.runtime.onStartup.addListener(() => {

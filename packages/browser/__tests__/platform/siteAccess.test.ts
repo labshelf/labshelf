@@ -75,9 +75,22 @@ describe("manifest.chrome.json", () => {
     expect(hosts).toEqual(D1_PERMISSIONS);
   });
 
-  it("A2 matches the Google results script on the two google.com patterns only, keeping js and run_at", () => {
+  it("A2 matches the Google results script on Scholar and Search of every Google domain, google.com first, keeping js and run_at", () => {
     const [script] = readManifest("manifest.chrome.json").content_scripts;
-    expect(script.matches).toEqual(["https://scholar.google.com/scholar*", "https://www.google.com/search*"]);
+    expect(script.matches).toHaveLength(374);
+    expect(script.matches.slice(0, 2)).toEqual(["https://scholar.google.com/scholar*", "https://www.google.com/search*"]);
+    expect(script.matches).toEqual(expect.arrayContaining([
+      "https://scholar.google.com.br/scholar*",
+      "https://www.google.co.uk/search*",
+    ]));
+    expect(new Set(script.matches).size).toBe(script.matches.length);
+    expect(script.matches.filter((m) => /^https:\/\/\*\/|<all_urls>|^http:/.test(m))).toEqual([]);
+    expect(script.matches.filter((m) => /\.google\.vg\//.test(m))).toEqual([]);
+    for (let i = 0; i < script.matches.length; i += 2) {
+      const domain = /^https:\/\/scholar\.google\.(.+)\/scholar\*$/.exec(script.matches[i])?.[1];
+      expect(domain).toBeDefined();
+      expect(script.matches[i + 1]).toBe(`https://www.google.${domain}/search*`);
+    }
     expect(script.js).toEqual(["content/searchResults.js"]);
     expect(script.run_at).toBe("document_idle");
   });

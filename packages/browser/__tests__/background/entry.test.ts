@@ -1,6 +1,5 @@
-// Spec site-access-gaps, gaps.a2, gaps.a3, gaps.d and gaps.e: the background routes settings.openSiteAccess from search pages only, searches
-// again a cached hit whose miss was for want of site access once the grant exists, says so when the "author" choice sent nothing, and
-// registers the Google results script on the live list of Google domains.
+// Spec site-access-gaps, gaps.a2, gaps.a3 and gaps.d: the background routes settings.openSiteAccess from search pages only, searches
+// again a cached hit whose miss was for want of site access once the grant exists, and says so when the "author" choice sent nothing.
 import type { ILogger } from "@labshelf/core";
 
 type MessageListener = (message: unknown, sender: { url?: string; tab?: { id?: number } }) => Promise<unknown>;
@@ -77,7 +76,6 @@ jest.mock("../../src/background/offers", () => ({
   onPdfTabLoaded: async () => undefined,
   closeTabOffer: async () => undefined,
 }));
-jest.mock("../../src/background/searchScripts", () => ({ syncSearchScripts: async () => undefined }));
 
 import "../../src/background/entry";
 import { answerCaptureWrite, answerSearchHitWrite } from "../../src/background/handlers";
@@ -218,28 +216,5 @@ describe("a save whose author choice sent nothing", () => {
     const reply = await answerCaptureWrite(log, mutations, { type: "capture.save", tabId: 3, ifNoPdf: "save" });
     expect(reply).toMatchObject({ status: "saved" });
     expect(reply).not.toHaveProperty("needsSiteAccess");
-  });
-});
-
-describe("googleResultsMatches", () => {
-  const matches = (): string[] => (jest.requireActual("../../src/background/searchScripts") as { googleResultsMatches(): string[] }).googleResultsMatches();
-
-  it("gaps.e has no pattern for google.vg, which Google no longer lists", () => {
-    expect(matches().filter((m) => /\.google\.vg\//.test(m))).toEqual([]);
-  });
-
-  it("gaps.e has no pattern for google.com, which the static manifest entry covers", () => {
-    expect(matches().filter((m) => /\.google\.com\//.test(m))).toEqual([]);
-  });
-
-  it("gaps.e has the Scholar and Search patterns of Brazil and the United Kingdom", () => {
-    expect(matches()).toEqual(expect.arrayContaining([
-      "https://scholar.google.com.br/scholar*",
-      "https://www.google.co.uk/search*",
-    ]));
-  });
-
-  it("gaps.e has 2 patterns per domain of the live list checked on 2026-12-06 (372)", () => {
-    expect(matches()).toHaveLength(372);
   });
 });
