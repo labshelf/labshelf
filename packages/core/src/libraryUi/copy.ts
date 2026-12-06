@@ -58,6 +58,12 @@ function joinLabels(sources: string[]): string {
 /** The "No PDF found" dialog shown before a capture saves a reference without its PDF. */
 export function createNoPdfDialogCopy(title: string, miss: PdfMiss): { title: string; message: string } {
   const quoted = `"${title}"`;
+  if (miss.needsSiteAccess) {
+    return {
+      title: "Allow access to publisher sites",
+      message: `LabShelf looked for ${quoted} only in open APIs, not on publisher sites. It needs access to publisher sites to find this PDF on the article's page and the links it gives.`,
+    };
+  }
   const message = miss.tried === 0
     ? `No PDF link, DOI or arXiv id was found for ${quoted}. Save the reference without a PDF? You can attach one later from the library.`
     : `Tried ${miss.tried} ${miss.tried === 1 ? "link" : "links"} from ${joinLabels(miss.sources)}. Save ${quoted} without its PDF? You can attach one later from the library.`;

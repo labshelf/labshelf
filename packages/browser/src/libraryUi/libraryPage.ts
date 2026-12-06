@@ -6,7 +6,7 @@ import {
 import { renderElement, mountLibraryUi } from "@labshelf/core/dom";
 import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
 import { createLazyPaperObjects } from "../paperObjects/lazy";
-import { applyTheme, bx, createBrowserLogger, readSettings, watchVisibility } from "../platform";
+import { applyTheme, bx, createBrowserLogger, readSettings, requestSiteAccess, watchVisibility } from "../platform";
 import { createAiCredentialStore } from "../platform/settings";
 import { readAiSettings } from "../platform/aiSettings";
 import { getBrowserCellPorts } from "../helper";
@@ -310,13 +310,13 @@ function startMirrorTriggers(remote: PageRemoteAccess): void {
   run();
 }
 
-/** Mounts the library view without its sidebar, which the page hosts itself. */
+/** Mounts the library view without its sidebar, which the page hosts itself; Allow on a Find PDF that needs publisher sites asks for them. */
 function mountLibrary(parts: {
   transport: Awaited<ReturnType<typeof preparePage>>["transport"]; prefs: Awaited<ReturnType<typeof preparePage>>["prefs"];
   sharing: ReturnType<typeof attachLibraryHost>["sharing"]; viewState: ReturnType<typeof createLocalNoteViewStore>;
 }): { libraryView: HTMLElement; ui: ReturnType<typeof mountLibraryUi> } {
   const libraryView = renderElement("div", { class: "ls-workspace-fill" });
-  const ui = mountLibraryUi(libraryView, { ...parts, withSidebar: false, capabilities: PAGE_CAPABILITIES, labels: PAGE_LABELS });
+  const ui = mountLibraryUi(libraryView, { ...parts, withSidebar: false, capabilities: PAGE_CAPABILITIES, labels: PAGE_LABELS, requestSiteAccess });
   return { libraryView, ui };
 }
 

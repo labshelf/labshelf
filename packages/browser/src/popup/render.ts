@@ -32,10 +32,25 @@ export function renderPaper(d: DraftView): void {
   findElement("meta").textContent = formatMetaLine(d);
 }
 
-export function renderPdf(status: FindPdfReply | "searching"): void {
+/** @returns whether the search ended empty having looked only in open APIs, so access to publisher sites may still find the PDF */
+export function needsSiteAccess(status: FindPdfReply | undefined): boolean {
+  return status !== undefined && !status.found && (status.needsSiteAccess === true || status.miss?.needsSiteAccess === true);
+}
+
+/** Shows the PDF line; `onAllow` is the click handler of the Allow button a search that needs publisher sites gets. */
+export function renderPdf(status: FindPdfReply | "searching", onAllow: () => void): void {
   const el = findElement("pdf");
   el.hidden = false;
-  if (status === "searching") {
+  if (status !== "searching" && needsSiteAccess(status)) {
+    el.dataset["tone"] = "warn";
+    el.innerHTML = `${renderIcon("globe")}<span>${escapeHtml(describePdfLine(status))}</span>`;
+    const allow = document.createElement("button");
+    allow.type = "button";
+    allow.className = "ls-btn";
+    allow.textContent = "Allow";
+    allow.addEventListener("click", onAllow);
+    el.append(allow);
+  } else if (status === "searching") {
     el.dataset["tone"] = "muted";
     el.innerHTML = `<span class="spin">${renderIcon("refresh")}</span><span>${escapeHtml(describePdfLine("searching"))}</span>`;
   } else if (status.found) {
@@ -127,10 +142,14 @@ export function formatFolderName(path: string): string {
   return formatFolderPathLabel(PAPERS_DIR, path, "/");
 }
 
-/** The status line while searching, when found, and when the search ended empty (the user is asked before saving). */
+/**
+ * The status line while searching, when found, when only open APIs could be searched, and when the search ended empty
+ * (the user is asked before saving).
+ */
 export function describePdfLine(status: FindPdfReply | "searching"): string {
   if (status === "searching") return "Looking for the PDF…";
   if (status.found) return `PDF found · ${formatPdfSourceLabel(status.source)}`;
+  if (needsSiteAccess(status)) return "Finding the PDF needs access to publisher sites.";
   const tried = status.miss?.tried ?? 0;
   if (tried > 0) {
     const links = tried === 1 ? "link" : "links";

@@ -1,16 +1,40 @@
-// Runs the capture, save and undo flow: inspecting the current tab, the shared "No PDF found" dialog, saving the
-// draft, attaching a PDF to an already-saved copy, and undoing a save.
+// Runs the capture, save and undo flow: inspecting the current tab, the shared "No PDF found" dialog or the Allow that a
+// search limited to open APIs offers, saving the draft, attaching a PDF to an already-saved copy, and undoing a save.
 import { findElement, askNoPdf, type MissingPdfChoice } from "@labshelf/core/dom";
 import { formatError, formatPdfSourceLabel, type MissingPdfAction, type PdfMiss } from "@labshelf/core";
 
 import {
-  sendRuntime, type AttachPdfReply, type DraftView, type LibraryReference, type PdfOfferView, type FindPdfReply, type WriteOutcome,
+  requestSiteAccess, sendRuntime, type AttachPdfReply, type DraftView, type LibraryReference, type PdfOfferView, type FindPdfReply, type WriteOutcome,
 } from "../platform";
-import { formatFolderName, parseTags, renderPaper, renderPdf, showError, showLibraryCopy, showNotice, popupState, showPopupView } from "./render";
+import { formatFolderName, needsSiteAccess, parseTags, renderPaper, renderPdf, showError, showLibraryCopy, showNotice, popupState, showPopupView } from "./render";
 import { attachOffered, offerFits, attachOffer, showOffer } from "./offerCard";
 import { offerGlossaryAiInPopup } from "../glossary/glossaryOffer";
 import { readAiSettings, writeAiSettings } from "../platform/aiSettings";
 import { createAiCredentialStore } from "../platform/settings";
+
+/** Shows the PDF line, whose Allow (when the search needs publisher sites) asks for them. */
+function showPdf(status: FindPdfReply | "searching"): void {
+  renderPdf(status, allowSiteAccess);
+}
+
+// TRAP: requestSiteAccess is the first call of the Allow click; an await before it loses the person's gesture and the
+// browser refuses the request. Refused, the Allow state stays as it is.
+function allowSiteAccess(): void {
+  const granted = requestSiteAccess();
+  void granted.then((ok) => (ok ? searchPdf() : undefined));
+}
+
+/** Searches the PDF for this tab, again after Allow; the background reruns a search that lacked access once it is given. */
+async function searchPdf(): Promise<void> {
+  popupState.pdfStatus = undefined;
+  showPdf("searching");
+  try {
+    popupState.pdfStatus = await sendRuntime<FindPdfReply>({ type: "capture.findPdf", tabId: popupState.tabId });
+    showPdf(popupState.pdfStatus);
+  } catch {
+    findElement("pdf").hidden = true;
+  }
+}
 
 // A paper already saved without its PDF: a PDF this tab showed or the user downloaded for it is attached in one click;
 // otherwise the background searches this very page for one, and the popup offers to attach it when found.
@@ -31,14 +55,14 @@ async function showExisting(existing: LibraryReference): Promise<void> {
 
 /** @returns whether the page offers a PDF, or undefined when the search failed */
 async function pagePdfFound(): Promise<boolean | undefined> {
-  renderPdf("searching");
+  showPdf("searching");
   try {
     popupState.pdfStatus = await sendRuntime<FindPdfReply>({ type: "capture.findPdf", tabId: popupState.tabId });
   } catch {
     findElement("pdf").hidden = true;
     return undefined;
   }
-  if (popupState.pdfStatus.found) renderPdf(popupState.pdfStatus);
+  if (popupState.pdfStatus.found) showPdf(popupState.pdfStatus);
   else findElement("pdf").hidden = true;
   return popupState.pdfStatus.found;
 }
@@ -69,13 +93,7 @@ export async function detectCapture(offerReady: Promise<PdfOfferView | null>): P
   }
   showPopupView("form");
   findElement("save").focus();
-  renderPdf("searching");
-  try {
-    popupState.pdfStatus = await sendRuntime<FindPdfReply>({ type: "capture.findPdf", tabId: popupState.tabId });
-    renderPdf(popupState.pdfStatus);
-  } catch {
-    findElement("pdf").hidden = true;
-  }
+  await searchPdf();
 }
 
 // The shared "No PDF found" dialog. Returns the chosen action, or undefined on
@@ -95,15 +113,17 @@ async function confirmThen(title: string, miss: PdfMiss, from: string | undefine
   if (choice === "retry") {
     popupState.pdfStatus = undefined;
     if (from !== "empty") showPopupView("form");
-    renderPdf("searching");
+    showPdf("searching");
     return writeCapture("ask", true);
   }
   // "open" and "author" save too; the background then opens the page in the way or the request email, which closes the popup.
   return writeCapture(choice);
 }
 
-export async function writeCapture(ifNoPdf: MissingPdfAction = "ask", retryPdf = false): Promise<void> {
+export async function writeCapture(choice: MissingPdfAction = "ask", retryPdf = false): Promise<void> {
   const from = findElement("popup").dataset["state"];
+  // The Allow state already tells why there is no PDF: Save then saves the metadata without asking.
+  const ifNoPdf = choice === "ask" && !retryPdf && needsSiteAccess(popupState.pdfStatus) ? "save" : choice;
 
   // Case A: the search already ended with no PDF before Save was pressed — ask
   // instantly, with no round trip, and let Cancel keep the form as it is. The
@@ -127,7 +147,9 @@ export async function writeCapture(ifNoPdf: MissingPdfAction = "ask", retryPdf =
       // ended empty. Nothing was written — ask before anything is.
       popupState.pdfStatus = { found: false, miss: r.miss };
       showPopupView(from === "empty" ? "empty" : "form");
-      renderPdf(popupState.pdfStatus);
+      showPdf(popupState.pdfStatus);
+      // A search limited to open APIs gets the Allow state instead of the dialog.
+      if (r.miss.needsSiteAccess) return;
       return confirmThen(r.title, r.miss, from);
     }
     popupState.saved = r;
@@ -188,7 +210,7 @@ export async function removeCapture(): Promise<void> {
     await sendRuntime({ type: "paper.remove", id: popupState.saved.id });
     popupState.saved = undefined;
     showPopupView("form");
-    if (popupState.pdfStatus) renderPdf(popupState.pdfStatus);
+    if (popupState.pdfStatus) showPdf(popupState.pdfStatus);
   } catch (err) {
     showNotice({ glyph: "warning", tone: "muted", title: "Could not remove the paper", detail: formatError(err), open: "Open in library" });
   } finally {

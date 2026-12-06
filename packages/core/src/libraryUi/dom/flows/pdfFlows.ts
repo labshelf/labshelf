@@ -20,8 +20,34 @@ export async function onPdfMissing(ctx: UiContext, id: string): Promise<void> {
   else if (choice === "attach") attachPdf(ctx, id);
 }
 
+const ALLOW_LABEL = "Allow";
+
+/**
+ * Shows the needs-access dialog: `buttons`, then Allow. TRAP: browsers grant the access only inside the person's click, and
+ * the dialog's answer arrives a microtask later, so Allow's own click listener asks for it before anything is awaited.
+ * @returns the pressed button and, for Allow, whether access was given
+ */
+async function askSiteAccess<T extends string>(
+  copy: { title: string; message: string }, buttons: Array<DialogButton<T>>, request: () => Promise<boolean>,
+): Promise<{ choice: T | "allow" | undefined; granted: boolean }> {
+  const answer = showDialog<T | "allow">({ ...copy, severity: "info", buttons: [...buttons, { id: "allow", label: ALLOW_LABEL, primary: true }] });
+  // showDialog mounts the dialog synchronously, so the newest one is this dialog.
+  const dialog = [...document.querySelectorAll<HTMLElement>(".ls-dialog")].at(-1);
+  const allow = [...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((b) => b.textContent === ALLOW_LABEL);
+  let granted: Promise<boolean> = Promise.resolve(false);
+  allow?.addEventListener("click", () => { granted = request().catch(() => false); });
+  const choice = await answer;
+  return { choice, granted: choice === "allow" && await granted };
+}
+
 export async function onFindMiss(ctx: UiContext, id: string, miss: PdfMiss): Promise<void> {
   const title = ctx.store.get().papers.find((p) => p.id === id)?.title ?? id;
+  if (miss.needsSiteAccess && ctx.requestSiteAccess) {
+    const { choice, granted } = await askSiteAccess(createNoPdfDialogCopy(title, miss), [{ id: "attach", label: "Attach PDF…" }], ctx.requestSiteAccess);
+    if (granted) findPdf(ctx, id);
+    else if (choice === "attach") attachPdf(ctx, id);
+    return;
+  }
   const { access } = miss;
   const choice = await showDialog({
     title: "No PDF found",
@@ -66,11 +92,14 @@ export type MissingPdfChoice = "save" | "open" | "author" | "retry";
  * dialog inside a content script's shadow root.
  */
 export function askNoPdf(title: string, miss: PdfMiss, root?: ShadowRoot): Promise<MissingPdfChoice | undefined> {
+  // Without access to publisher sites, neither the request email (its address is looked up there) nor a watched sign-in works.
+  const reachable = !miss.needsSiteAccess;
+  const access = reachable ? miss.access : undefined;
   const buttons: Array<DialogButton<MissingPdfChoice>> = [
     { id: "retry", label: "Search again" },
-    { id: "author", label: ASK_AUTHOR_LABEL },
-    { id: "save", label: "Save without PDF", primary: !miss.access },
-    ...(miss.access ? [{ id: "open" as const, label: formatPdfAccessLabel(miss.access), primary: true }] : []),
+    ...(reachable ? [{ id: "author" as const, label: ASK_AUTHOR_LABEL }] : []),
+    { id: "save", label: "Save without PDF", primary: !access },
+    ...(access ? [{ id: "open" as const, label: formatPdfAccessLabel(access), primary: true }] : []),
   ];
   return showDialog({ ...createNoPdfDialogCopy(title, miss), severity: "warning", buttons, ...(root ? { root } : {}) });
 }
@@ -87,6 +116,12 @@ export async function onAddSources(ctx: UiContext, folder: string, sources: AddS
 }
 
 export async function onAddNoPdf(ctx: UiContext, folder: string, sourceId: string, title: string, miss: PdfMiss): Promise<void> {
+  if (miss.needsSiteAccess && ctx.requestSiteAccess) {
+    const { choice, granted } = await askSiteAccess(createNoPdfDialogCopy(title, miss), [{ id: "save", label: "Save without PDF" }], ctx.requestSiteAccess);
+    if (granted) ctx.transport.post({ type: "paper.addFrom", folder, sourceId, ifNoPdf: "ask", retryPdf: true });
+    else if (choice === "save") ctx.transport.post({ type: "paper.addFrom", folder, sourceId, ifNoPdf: "save", retryPdf: false });
+    return;
+  }
   const choice = await askNoPdf(title, miss);
   if (choice === "save" || choice === "open" || choice === "author") ctx.transport.post({ type: "paper.addFrom", folder, sourceId, ifNoPdf: choice, retryPdf: false });
   else if (choice === "retry") ctx.transport.post({ type: "paper.addFrom", folder, sourceId, ifNoPdf: "ask", retryPdf: true });

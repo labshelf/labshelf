@@ -359,7 +359,11 @@ export function createPdfHandlers(ctx: HostContext, openPaper: (id: string) => P
     async askAuthor(id) {
       ctx.endpoint.post({ type: "progress", key: `author:${id}`, text: "Looking for the author's address…" });
       try {
-        const { opened } = await sendRuntime<CopyRequestReply>({ type: "paper.askAuthor", id });
+        const { opened, needsSiteAccess } = await sendRuntime<CopyRequestReply>({ type: "paper.askAuthor", id });
+        if (needsSiteAccess) {
+          ctx.notice("info", "Nothing was sent: LabShelf looks up the authors' address on publisher sites, and it has no access to them yet.");
+          return;
+        }
         if (opened === "mail") await ctx.snapshots.refresh();
         ctx.notice(...ASK_AUTHOR_NOTICE[opened]);
       } finally {
