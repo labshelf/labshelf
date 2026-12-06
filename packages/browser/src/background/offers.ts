@@ -5,7 +5,7 @@ import {
   COLOR_TOKENS, deriveParentDir, fetchPdf, formatError, isPreprintServerUrl, matchPdfToPaper,
   type FetchedPdf, type ILogger, type PaperRecord, type PdfVersion,
 } from "@labshelf/core";
-import { bx } from "../platform";
+import { bx, hasSiteAccess } from "../platform";
 import type { AttachPdfReply, PdfOfferView, RuntimeMessage } from "../platform";
 import { attachPdfToPaper, fetchInTab, readFirstPageText, watchOfTab } from "../capture/index";
 import {
@@ -230,6 +230,11 @@ export async function onDownloadChanged(log: ILogger, delta: { id: number; state
   const [item] = (await bx.downloads.search({ id: delta.id })) as FinishedDownload[];
   if (!item || !isPdfDownload(item)) return;
   const url = item.finalUrl || item.url;
+  // Matching fetches the PDF again from its site, which takes the all-sites grant.
+  if (!(await hasSiteAccess())) {
+    void log.log("INFO", MODULE, "PDF download not offered: no site access", { url });
+    return;
+  }
   if (!(await isFirstSighting(url))) return;
   const [tab] = await bx.tabs.query({ active: true, lastFocusedWindow: true });
   if (tab?.id === undefined) {
@@ -249,6 +254,10 @@ export async function onPdfTabLoaded(log: ILogger, tabId: number, url: string): 
   }
   if (offer?.source === "tab") await closeTabOffer(log, tabId);
   if (!isPdfUrl(url) || (await watchOfTab(tabId))) return;
+  if (!(await hasSiteAccess())) {
+    void log.log("INFO", MODULE, "PDF tab not offered: no site access", { tabId, url });
+    return;
+  }
   if (!(await isFirstSighting(url))) return;
   await offerPdf(log, { source: "tab", url, tabId });
 }

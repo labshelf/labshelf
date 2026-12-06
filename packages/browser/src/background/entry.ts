@@ -1,7 +1,7 @@
 // The worker's composition root: wires capture and the PDF watcher into the runtime message channel the UI pages use.
 // Runs as an MV3 service worker in Chrome and a non-persistent background script in Firefox.
 import { formatError, type ILogger } from "@labshelf/core";
-import { bx, createBrowserLogger } from "../platform";
+import { bx, createBrowserLogger, hasSiteAccess, onSiteAccessChanged } from "../platform";
 import type { LibraryChangedEvent, RuntimeMessage, RuntimeResponse } from "../platform";
 import { isSearchPageUrl } from "../content";
 import { createLibraryMutations, readLibraryLocation, onPaperRecordsRebuilt, onLibraryFilesChanged, refreshFromFiles } from "../storage";
@@ -16,6 +16,7 @@ import {
 } from "./handlers";
 import { answerCopyRequest } from "./copyRequest";
 import { answerPdfOfferMessage, isPdfOfferMessage, onDownloadChanged, onPdfTabLoaded, closeTabOffer } from "./offers";
+import { syncSearchScripts } from "./searchScripts";
 
 // Web pages reach the background only through the search page content script (Scholar and Google),
 // and only for what its buttons need; everything else is for extension pages.
@@ -85,7 +86,7 @@ async function handle(msg: RuntimeMessage, deps: HandlersDeps, senderTabId: numb
     case "library.open":
       return answerLibraryOpen(msg);
     case "tabs.list":
-      return answerListTabs();
+      return answerListTabs(log);
     default: {
       const exhaustive: never = msg;
       throw new Error(`Unhandled message type: ${JSON.stringify(exhaustive)}`);
@@ -111,8 +112,13 @@ onPaperRecordsRebuilt(() => sendLibraryChanged("folder"));
 // PLATFORM: a woken service worker has no native port until something opens the link, and changed events need one.
 void readLibraryLocation().catch((error: unknown) => log.error(MODULE, error, { op: "openLibraryLink" }));
 
+// PLATFORM: the Google results script on the country domains is registered at run time, once the all-sites grant is held.
+void syncSearchScripts();
+onSiteAccessChanged(() => void syncSearchScripts());
+
 bx.runtime.onInstalled.addListener((details) => {
   void log.log("INFO", MODULE, "extension installed", { reason: details.reason });
+  void syncSearchScripts();
 });
 
 bx.runtime.onStartup.addListener(() => {
@@ -121,10 +127,18 @@ bx.runtime.onStartup.addListener(() => {
 
 // PLATFORM: registered at the top level, so a service worker that slept while the user signed in wakes for the load.
 const accessDeps = createAccessTabDeps(log, mutations);
+async function onTabComplete(tabId: number, url: string): Promise<void> {
+  if (!(await hasSiteAccess())) {
+    void log.log("INFO", MODULE, "loaded tab not checked: no site access", { tabId });
+    return;
+  }
+  void onTabLoaded(accessDeps, tabId, url).catch((error: unknown) => log.error(MODULE, error, { op: "onTabLoaded", tabId }));
+  void onPdfTabLoaded(log, tabId, url).catch((error: unknown) => log.error(MODULE, error, { op: "onPdfTabLoaded", tabId }));
+}
+
 bx.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.status !== "complete" || !tab.url) return;
-  void onTabLoaded(accessDeps, tabId, tab.url).catch((error: unknown) => log.error(MODULE, error, { op: "onTabLoaded", tabId }));
-  void onPdfTabLoaded(log, tabId, tab.url).catch((error: unknown) => log.error(MODULE, error, { op: "onPdfTabLoaded", tabId }));
+  void onTabComplete(tabId, tab.url).catch((error: unknown) => log.error(MODULE, error, { op: "onTabComplete", tabId }));
 });
 
 bx.downloads.onChanged.addListener((delta) => {

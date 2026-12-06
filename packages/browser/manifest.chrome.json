@@ -22,9 +22,23 @@
   "host_permissions": [
     "https://api.crossref.org/*",
     "https://api.unpaywall.org/*",
+    "https://api.openalex.org/*",
+    "https://api.semanticscholar.org/*",
+    "https://api.datacite.org/*",
+    "https://www.ebi.ac.uk/*",
     "https://eutils.ncbi.nlm.nih.gov/*",
+    "https://www.ncbi.nlm.nih.gov/*",
+    "https://dblp.org/*",
+    "https://openlibrary.org/*",
+    "https://www.googleapis.com/*",
     "https://export.arxiv.org/*",
     "https://arxiv.org/*",
+    "https://pmc-oa-opendata.s3.amazonaws.com/*",
+    "https://api.cloudflare.com/*",
+    "https://dash.cloudflare.com/*",
+    "https://labshelf.org/*"
+  ],
+  "optional_host_permissions": [
     "https://*/*",
     "http://*/*"
   ],
@@ -35,11 +49,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://*/*"
-      ],
-      "include_globs": [
-        "https://scholar.google.*/scholar*",
-        "https://www.google.*/search*"
+        "https://scholar.google.com/scholar*",
+        "https://www.google.com/search*"
       ],
       "js": [
         "content/searchResults.js"

@@ -5,7 +5,7 @@ import {
   PAPERS_DIR, PDF_FILE, PaperNotesStore, createFolderHash, deriveParentDir, findInLibrary, findPublishedDoi, isPrePublication,
   type FolderTreeNode, type ILogger, type MissingPdfAction, type PdfAccess,
 } from "@labshelf/core";
-import { bx, readSettings } from "../platform";
+import { bx, hasSiteAccess, readSettings } from "../platform";
 import type {
   AttachPdfReply, BrowserTab, DraftView, FindPdfReply, FolderOption, FoldersReply, LibraryFindItem, LibraryFindReply,
   LibraryReference, RuntimeMessage, WriteOutcome, WrittenPaperReply,
@@ -130,10 +130,12 @@ export async function answerCaptureInspect(log: ILogger, msg: Extract<RuntimeMes
 
 export async function answerCaptureFindPdf(log: ILogger, msg: Extract<RuntimeMessage, { type: "capture.findPdf" }>): Promise<FindPdfReply> {
   const draft = await readTabDraft(log, msg.tabId, await tabUrl(msg.tabId));
+  // The cached draft keeps its finished miss; once the user has allowed site access, that miss is stale.
+  // Checked again after the await so two concurrent calls restart the search once.
+  if (draft.needsSiteAccess && (await hasSiteAccess()) && draft.needsSiteAccess) refreshPdfSearch(draft);
   const pdf = await findPdf(log, draft);
-  return pdf
-    ? { found: true, source: pdf.source }
-    : { found: false, miss: derivePdfMiss(draft.pdfAttempts) };
+  if (pdf) return { found: true, source: pdf.source };
+  return { found: false, ...(draft.needsSiteAccess ? { needsSiteAccess: true } : {}), miss: derivePdfMiss(draft.pdfAttempts, draft.needsSiteAccess) };
 }
 
 export async function answerCaptureWrite(
@@ -220,7 +222,7 @@ async function attachFoundPdf(
   id: string,
 ): Promise<AttachPdfReply> {
   const pdf = await findPdf(log, draft);
-  if (!pdf) return { id, attached: false, miss: derivePdfMiss(draft.pdfAttempts) };
+  if (!pdf) return { id, attached: false, miss: derivePdfMiss(draft.pdfAttempts, draft.needsSiteAccess) };
   const { written } = await attachPdfToPaper(mutations, id, pdf.bytes, { version: pdf.version });
   if (written) {
     sendLibraryChanged("attach", id);
@@ -280,7 +282,7 @@ export function answerFindBetterPdf(log: ILogger, mutations: LibraryMutations, i
     if (doi) draft.ids = { ...draft.ids, doi };
     draft.betterThan = record.pdfVersion;
     const pdf = await findPdf(log, draft);
-    if (!pdf) return { id, attached: false, miss: derivePdfMiss(draft.pdfAttempts) };
+    if (!pdf) return { id, attached: false, miss: derivePdfMiss(draft.pdfAttempts, draft.needsSiteAccess) };
     await attachPdfToPaper(mutations, id, pdf.bytes, { version: pdf.version, replace: true });
     void log.log("INFO", "library", "PDF replaced by a better version", { id, from: record.pdfVersion, to: pdf.version ?? null, url: pdf.url, publishedDoi: doi ?? null });
     sendLibraryChanged("attach", id);
@@ -332,7 +334,12 @@ export async function answerLibraryOpen(msg: Extract<RuntimeMessage, { type: "li
   return { opened: true };
 }
 
-export async function answerListTabs(): Promise<BrowserTab[]> {
+/** @returns the current window's web tabs, or none without the all-sites grant (their addresses are not readable then) */
+export async function answerListTabs(log: ILogger): Promise<BrowserTab[]> {
+  if (!(await hasSiteAccess())) {
+    void log.log("INFO", "background", "tabs not listed: no site access");
+    return [];
+  }
   const tabs = await bx.tabs.query({ currentWindow: true });
   return tabs
     .filter((t) => t.id !== undefined && /^https?:/.test(t.url ?? ""))

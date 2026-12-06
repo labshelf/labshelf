@@ -10,7 +10,7 @@ import {
   isSameWork,
   type FetchedPdf,
 } from "@labshelf/core";
-import { bx } from "../platform";
+import { bx, hasSiteAccess } from "../platform";
 import { fetchInTab } from "./tabFetch";
 import { readTabPage } from "./pageProbe";
 
@@ -97,6 +97,11 @@ export async function openAccessTab(deps: AccessTabDeps, paper: { id: string; ti
   }
   const tab = await bx.tabs.create({ url: access.url, active: true });
   if (tab.id === undefined) throw new Error("The browser did not open a tab for the publisher's page.");
+  // The tab's pages can be read only with the all-sites grant, so without it the user gets the page and no watch.
+  if (!(await hasSiteAccess())) {
+    void deps.log.log("INFO", MODULE, "publisher's page opened without a watch: no site access", { paperId: paper.id, kind: access.kind });
+    return;
+  }
   await writeWatch({ tabId: tab.id, paperId: paper.id, title: paper.title, until: Date.now() + WATCH_MS });
   void deps.log.log("INFO", MODULE, "watching a tab for the PDF", { paperId: paper.id, kind: access.kind, url: access.url });
   // The page may have finished loading before the watch was stored, as it does when the user is already signed in.

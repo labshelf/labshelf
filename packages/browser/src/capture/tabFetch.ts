@@ -2,13 +2,29 @@
 import { sleep, formatError, fetchPdf, originOf, isWallPage, extractNextHopsFromHtml, base64ToBytes, isPdfBytes, type FetchedPdf, type ILogger, type InTabAnswer } from "@labshelf/core";
 import { bx } from "../platform";
 
+/** A content script registered at run time, as the scripting API takes and returns it. */
+export interface RegisteredContentScript {
+  id: string;
+  matches?: string[];
+  js?: string[];
+  runAt?: "document_start" | "document_end" | "document_idle";
+  persistAcrossSessions?: boolean;
+}
+
+/** The part of the browser's scripting API LabShelf calls; the registration calls are missing from older browsers. */
+export interface ScriptingApi {
+  executeScript(injection: { target: { tabId: number }; func: (...args: never[]) => unknown; args?: unknown[] }): Promise<Array<{ result?: unknown }>>;
+  registerContentScripts?(scripts: RegisteredContentScript[]): Promise<void>;
+  updateContentScripts?(scripts: RegisteredContentScript[]): Promise<void>;
+  unregisterContentScripts?(filter: { ids: string[] }): Promise<void>;
+  getRegisteredContentScripts?(filter: { ids: string[] }): Promise<RegisteredContentScript[]>;
+}
+
 /** Finds the browser's scripting API on whichever global exposes it. */
 // PLATFORM: webextension-polyfill omits the scripting API.
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function readScriptingApi(): any {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (globalThis as any).chrome?.scripting ?? (globalThis as any).browser?.scripting;
+export function readScriptingApi(): ScriptingApi | undefined {
+  const globals = globalThis as unknown as { chrome?: { scripting?: ScriptingApi }; browser?: { scripting?: ScriptingApi } };
+  return globals.chrome?.scripting ?? globals.browser?.scripting;
 }
 
 /*
