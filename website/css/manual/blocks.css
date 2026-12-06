@@ -16,6 +16,8 @@
 .tbl th{text-align:left;font:600 calc(14px*var(--ps,1)) var(--serif);padding:8px 20px 8px 0}
 .tbl td{padding:7px 20px 7px 0;vertical-align:top}
 .tbl td:first-child{font:calc(12.5px*var(--ps,1)) var(--mono);white-space:nowrap}
+/* Prose tables (the privacy policy): every column is sentences, so the first one wraps in the body font. */
+.tbl.prose td:first-child{font:inherit;white-space:normal;width:28%}
 .tbl td.m{font:calc(12px*var(--ps,1)) var(--mono);color:var(--pg-dim);white-space:nowrap}
 .tbl .sw{display:inline-block;width:26px;height:11px;border-radius:2px;background:var(--c);vertical-align:-1px;margin-right:8px}
 /* Task steps: each step states its action, then the result to expect. */
