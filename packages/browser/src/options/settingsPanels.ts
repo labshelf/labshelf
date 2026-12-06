@@ -1,4 +1,4 @@
-// The browser's own cards in Settings: where the library is read from, the proxy and resolver lists, LabShelf Helper with the Tools and Caches cards it serves, the recent log, and the Sharing card the options page shows in place of Account.
+// The browser's own cards in Settings: where the library is read from, whether LabShelf may read publisher sites, the proxy and resolver lists, LabShelf Helper with the Tools and Caches cards it serves, the recent log, and the Sharing card the options page shows in place of Account.
 import { createDebouncer, formatError, type ILogger } from "@labshelf/core";
 import {
   createToneLine, renderActionButton, renderElement, renderInlineCode, renderSettingRow, renderSettingsSection, type SettingsPanelMount,
@@ -9,6 +9,7 @@ import { createProxySection, createResolverSection, type EditableListSection } f
 import { canPickFolder, describeSourceReason, pickLibraryFolder, refreshLibraryLocation, renderFolderPathForm } from "../storage/library";
 import { readLibraryLocation, type LibraryLocation } from "../storage";
 import { createShareSection } from "./shareSection";
+import { mountSiteAccessSection } from "./siteAccessSection";
 import { createToolsPanels, helperCardPanel } from "./toolsPanels";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -117,6 +118,7 @@ export function createOptionsPanels(deps: OptionsPanelDeps): Record<string, Sett
   const helper = (): ReturnType<typeof createBrowserLatexHelper> => (client ??= createBrowserLatexHelper(logger));
   return {
     libraryLocation: (container) => { container.append(createLibraryLocationSection(logger)); },
+    siteAccess: (container) => ({ dispose: mountSiteAccessSection(container) }),
     proxies: listPanel(deps, "proxies", createProxySection),
     resolvers: listPanel(deps, "customResolvers", createResolverSection),
     ...createToolsPanels(helper, logger),
@@ -132,4 +134,4 @@ export function createOptionsPanels(deps: OptionsPanelDeps): Record<string, Sett
 }
 
 /** The panels of `createOptionsPanels`, for the port's state. */
-export const OPTIONS_PANEL_IDS = ["libraryLocation", "proxies", "resolvers", "tools.managed", "advanced.caches", "tools.helperManager", "helperSetup", "log"] as const;
+export const OPTIONS_PANEL_IDS = ["libraryLocation", "siteAccess", "proxies", "resolvers", "tools.managed", "advanced.caches", "tools.helperManager", "helperSetup", "log"] as const;

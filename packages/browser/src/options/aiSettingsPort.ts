@@ -1,18 +1,49 @@
 // The AI category of the browser's Settings: the connections and function settings in storage.local, the keys by connection id, the notices of
 // keys added in another app (records read through LabShelf Helper), pix2tex through the helper, and the Test results kept in memory.
-// Without a ready helper the browser offers no AI feature, and the snapshot says so.
+// Without a ready helper the browser offers no AI feature, and the snapshot says so. A save or test asks for the provider's origin before it.
 import {
-  deriveAiKeyNotices, formatError, hideAiKeyNotice, recordAiKeyAdded, testAiConnection, testGlossaryAi, testPix2texReply, testReadImagesAi,
-  type AiFetch, type AiProviderKind, type AiSettingsOp, type AiSettingsSnapshot, type ILogger, type Pix2texState, type SettingsTabStatus,
+  AI_DEFAULT_VISION_MODELS, connectionBaseUrl, deriveAiKeyNotices, formatError, hideAiKeyNotice, recordAiKeyAdded, resolveAiUse, resolveAiUseWithKeys,
+  testAiConnection, testGlossaryAi, testPix2texReply, testReadImagesAi,
+  type AiConnection, type AiFetch, type AiProviderKind, type AiSettings, type AiSettingsOp, type AiSettingsSnapshot, type ILogger, type Pix2texState,
+  type SettingsTabStatus,
 } from "@labshelf/core";
 import { helperCanOcr, type HelperState, type ILatexHelper } from "@labshelf/core/helper";
-import { createAiCredentialStore, readAiKeyRecords, readAiSettings, todayIso, updateAiKeyRecords, writeAiSettings } from "../platform";
+import {
+  bx, createAiCredentialStore, isFixedApiUrl, readAiKeyRecords, readAiSettings, todayIso, updateAiKeyRecords, writeAiSettings,
+} from "../platform";
 import { readAiKeys } from "../platform/settings";
 
 const MODULE = "options.ai";
 const TESTING: SettingsTabStatus = { text: "Testing…", tone: "idle" };
 // INVARIANT: the global fetch is called as a bare function; as a method of another object it throws Illegal invocation.
 const aiFetch: AiFetch = (url, init) => fetch(url, init);
+const NEEDS_ACCESS = "LabShelf needs access to ";
+
+/** The origin a base URL is reached at, e.g. `http://localhost:11434`; undefined when it is no web address. */
+function originOf(baseUrl: string): string | undefined {
+  try {
+    const url = new URL(baseUrl);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const needsAccess = (origin: string): SettingsTabStatus => ({ text: `${NEEDS_ACCESS}${origin} to reach this provider.`, tone: "error" });
+
+/** The connection a test target reaches: the named one, or the one a feature would use (resolveAiUse) with the keys `hasKey` reports. */
+function testedConnection(settings: AiSettings, target: string, hasKey: (connectionId: string) => boolean): AiConnection | undefined {
+  if (target.startsWith("connection:")) return settings.connections.find((c) => c.id === target.slice("connection:".length));
+  const pick = target === "readImages.ai" ? settings.readImages : target === "glossary" ? settings.glossary : undefined;
+  const use = pick ? resolveAiUse(settings, pick, hasKey, AI_DEFAULT_VISION_MODELS) : undefined;
+  return typeof use === "object" ? use.connection : undefined;
+}
+
+/** A provider's origin and the browser's answer to the request for it. */
+interface AskedAccess {
+  origin: string;
+  granted: Promise<boolean>;
+}
 
 export interface BrowserAiSettingsOptions {
   logger: ILogger;
@@ -24,6 +55,13 @@ export interface BrowserAiSettingsOptions {
 
 export interface BrowserAiSettings {
   snapshot(): Promise<AiSettingsSnapshot>;
+  /**
+   * Asks for the origin of the provider `op` saves or tests and keeps the answer for run(op), so that run asks nothing again.
+   * TRAP: call it inside the click, before anything that can wait (a write queue), as the browser grants an origin only from
+   * the user gesture of the click.
+   */
+  prepare(op: AiSettingsOp): void;
+  /** Runs `op`; without prepare(op) before, it asks for the provider's origin first itself. */
   run(op: AiSettingsOp): Promise<void>;
 }
 
@@ -35,6 +73,10 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
   // pix2tex as the last test, install or ocr left it; undefined means installed and not tested.
   let pix2tex: Exclude<Pix2texState, "installed" | "unsupported"> | undefined;
   let connectTried = false;
+  // The settings and keyed connections of the last snapshot, which the view shows, so a click finds the provider it reaches without a read.
+  let shown: { settings: AiSettings; keyed: ReadonlySet<string> } | undefined;
+  // The answer prepare(op) got at the click, by op, until run(op) takes it.
+  const prepared = new WeakMap<AiSettingsOp, AskedAccess | undefined>();
 
   const helperOf = (): ILatexHelper | undefined => options.helper?.();
   /** The helper's status, connecting once when it is not known yet; a rejected connect counts as no helper. */
@@ -57,18 +99,49 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
     await updateAiKeyRecords(await readyHelper(), (records) => recordAiKeyAdded(records, provider, "browser", todayIso()));
   };
 
-  const testTarget = async (target: string): Promise<SettingsTabStatus> => {
+  /**
+   * Asks for the origin of the provider `op` saves or tests; undefined when it reaches none, or none the last snapshot names.
+   * TRAP: prepare (or run, for an op not prepared) calls it before any await, as the browser grants an origin only from the
+   * user gesture of the click.
+   */
+  const askFirst = (op: AiSettingsOp): AskedAccess | undefined => {
+    const view = shown;
+    // Removing a key reaches no provider, so it asks for nothing.
+    const connection = op.op === "saveConnection" ? (op.key === "" ? undefined : op.connection)
+      : op.op === "test" && view ? testedConnection(view.settings, op.target, (id) => view.keyed.has(id)) : undefined;
+    if (!connection) return undefined;
+    const baseUrl = connectionBaseUrl(connection);
+    const origin = originOf(baseUrl);
+    return origin === undefined ? undefined : { origin, granted: requestProviderAccess(baseUrl) };
+  };
+  /** The needs-access status when the browser refuses the connection's origin; the answer `asked` at the click is reused, not asked again. */
+  const deniedAccess = async (connection: AiConnection, asked: AskedAccess | undefined): Promise<SettingsTabStatus | undefined> => {
+    const baseUrl = connectionBaseUrl(connection);
+    const origin = originOf(baseUrl);
+    // A base URL that is no web address is left to the test, which reports it.
+    if (origin === undefined) return undefined;
+    const granted = asked?.origin === origin ? asked.granted : requestProviderAccess(baseUrl);
+    return (await granted) ? undefined : needsAccess(origin);
+  };
+
+  const testTarget = async (target: string, asked: AskedAccess | undefined): Promise<SettingsTabStatus> => {
     const settings = await readAiSettings();
     if (target.startsWith("connection:")) {
       const id = target.slice("connection:".length);
       const connection = settings.connections.find((c) => c.id === id);
       if (!connection) return { text: "This connection no longer exists", tone: "error" };
+      const denied = await deniedAccess(connection, asked);
+      if (denied) return denied;
       const result = await testAiConnection(connection, await credentials.get(id), aiFetch);
       if (result.status.tone === "ok") models[id] = result.models;
       return result.status;
     }
-    if (target === "readImages.ai") return testReadImagesAi(settings, credentials, aiFetch);
-    if (target === "glossary") return testGlossaryAi(settings, credentials, aiFetch);
+    if (target === "readImages.ai" || target === "glossary") {
+      const use = await resolveAiUseWithKeys(settings, target === "glossary" ? settings.glossary : settings.readImages, credentials, AI_DEFAULT_VISION_MODELS);
+      const denied = typeof use === "object" ? await deniedAccess(use.connection, asked) : undefined;
+      if (denied) return denied;
+      return target === "glossary" ? testGlossaryAi(settings, credentials, aiFetch) : testReadImagesAi(settings, credentials, aiFetch);
+    }
     if (target === "readImages.pix2tex") {
       const helper = await readyHelper();
       if (!helper || !helperCanOcr(helper.status())) return { text: "pix2tex needs LabShelf Helper", tone: "error" };
@@ -98,6 +171,7 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
         return undefined;
       }) : undefined;
       const canOcr = helperCanOcr(state);
+      shown = { settings, keyed: new Set(keyed.map((c) => c.id)) };
       return {
         settings,
         keys: keyed.map((c) => c.id),
@@ -109,7 +183,12 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
         tests: { ...tests },
       };
     },
+    prepare(op) {
+      prepared.set(op, askFirst(op));
+    },
     async run(op) {
+      const asked = prepared.has(op) ? prepared.get(op) : askFirst(op);
+      prepared.delete(op);
       switch (op.op) {
         case "saveConnection": {
           const settings = await readAiSettings();
@@ -121,6 +200,12 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
             await credentials.set(op.connection.id, op.key.trim());
             await recordKeyAdded(op.connection.provider);
           }
+          if (!asked) return;
+          // The connection is kept either way; its row says what is missing until a save or test is granted the origin.
+          const target = `connection:${op.connection.id}`;
+          const denied = await deniedAccess(op.connection, asked);
+          if (denied) tests[target] = denied;
+          else if (tests[target]?.text.startsWith(NEEDS_ACCESS)) delete tests[target];
           return;
         }
         case "removeConnection": {
@@ -144,7 +229,7 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
         case "test": {
           tests[op.target] = TESTING;
           options.changed();
-          tests[op.target] = await testTarget(op.target).catch((error: unknown): SettingsTabStatus => ({ text: `Did not work · ${formatError(error)}`, tone: "error" }));
+          tests[op.target] = await testTarget(op.target, asked).catch((error: unknown): SettingsTabStatus => ({ text: `Did not work · ${formatError(error)}`, tone: "error" }));
           return;
         }
         case "installPix2tex": {
@@ -172,4 +257,20 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
       }
     },
   };
+}
+
+/**
+ * @public aiSettingsPort.test.ts calls it directly; the save and test paths of createBrowserAiSettings call it here.
+ * Asks the browser for the origin of an AI provider's base URL ("<origin>/*"); a host the manifest grants at install resolves true without a
+ * request. A refusal, a failed request or a base URL that is no address resolves false, never a throw.
+ * TRAP: call it before any await after the click, as requestSiteAccess; it never checks contains first, since a request for a granted origin
+ * resolves true without a prompt and an await before it would lose the user gesture.
+ */
+export function requestProviderAccess(baseUrl: string): Promise<boolean> {
+  try {
+    if (isFixedApiUrl(baseUrl)) return Promise.resolve(true);
+    return bx.permissions.request({ origins: [`${new URL(baseUrl).origin}/*`] }).then((granted) => granted === true, () => false);
+  } catch {
+    return Promise.resolve(false);
+  }
 }
