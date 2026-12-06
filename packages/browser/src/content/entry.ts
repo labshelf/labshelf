@@ -2,7 +2,7 @@
 import {
   isGoogleSearchUrl, findGoogleHits, isPaperHit, readGoogleHit, isScholarUrl, readScholarHit, createLibraryFindItem,
 } from "./identifiers";
-import { closeMenu, askNoPdf, showMenu } from "@labshelf/core/dom";
+import { closeMenu, askNoPdf, showDialog, showMenu } from "@labshelf/core/dom";
 import {
   sendRuntime,
   type FoldersReply,
@@ -13,7 +13,9 @@ import {
 } from "../platform";
 import {
   type MissingPdfAction,
+  type PdfMiss,
   PAPERS_DIR,
+  createNoPdfDialogCopy,
   formatError,
   formatFolderPathLabel,
   renderIcon,
@@ -125,6 +127,21 @@ function markSaved(m: ResultButton, ref: Pick<LibraryReference, "folder" | "id" 
   if (!ref.hasPdf) m.main.querySelector("span:last-child")!.textContent = "In LabShelf · no PDF";
 }
 
+const NOT_SAVED = "Not saved — no PDF was found. Click to try again.";
+
+/**
+ * The dialog of a miss for want of the all-sites grant. A content script cannot ask for the grant, so it leads to the
+ * Publisher sites card in Settings; searching again or asking the author would end the same without it.
+ */
+function askSiteAccessSettings(title: string, miss: PdfMiss): Promise<"save" | "settings" | undefined> {
+  return showDialog<"save" | "settings">({
+    ...createNoPdfDialogCopy(title, miss),
+    severity: "info",
+    buttons: [{ id: "save", label: "Save without PDF" }, { id: "settings", label: "Open Settings", primary: true }],
+    root: overlayRoot(),
+  });
+}
+
 async function save(m: ResultButton, folder?: string, ifNoPdf: MissingPdfAction = "ask", retryPdf = false): Promise<void> {
   const state = m.box.dataset["state"];
   if (state === "saving" || state === "confirm") return;
@@ -135,12 +152,23 @@ async function save(m: ResultButton, folder?: string, ifNoPdf: MissingPdfAction 
       ...(folder ? { folder } : {}), ifNoPdf, ...(retryPdf ? { retryPdf } : {}),
     });
     if (r.status === "no-pdf") {
-      // Nothing was written: ask before saving the reference without its PDF.
+      // Nothing was written: ask before saving the reference without its PDF. "confirm" holds off other clicks while
+      // the dialog is open; the button leaves it before an answer saves again, or that save would return at once.
       setState(m, "confirm", "No PDF found — choose whether to save the reference without it.");
+      if (r.miss.needsSiteAccess) {
+        const choice = await askSiteAccessSettings(m.hit.title, r.miss);
+        setState(m, "idle", NOT_SAVED);
+        if (choice === "save") return save(m, folder, "save");
+        if (choice === "settings") {
+          await sendRuntime({ type: "settings.openSiteAccess" });
+          setState(m, "idle", "Not saved. Allow access to publisher sites in LabShelf Settings, then click to save.");
+        }
+        return;
+      }
       const choice = await askNoPdf(m.hit.title, r.miss, overlayRoot());
+      setState(m, "idle", NOT_SAVED);
       if (choice === "save" || choice === "open" || choice === "author") return save(m, folder, choice);
       if (choice === "retry") return save(m, folder, "ask", true);
-      setState(m, "idle", "Not saved — no PDF was found. Click to try again.");
       return;
     }
     const detail = r.alreadyInLibrary ? "it was already there" : r.pdfSource ? `PDF via ${formatPdfSourceLabel(r.pdfSource)}` : "saved without a PDF";

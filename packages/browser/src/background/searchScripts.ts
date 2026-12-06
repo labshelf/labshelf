@@ -6,8 +6,8 @@ import { readScriptingApi, type RegisteredContentScript, type ScriptingApi } fro
 const MODULE = "searchScripts";
 const SCRIPT_ID = "labshelf-search-results";
 
-// Google's country domains after "google.", from www.google.com/supported_domains, without "com": the static manifest entry
-// covers google.com, and registering it again would inject the script twice.
+// Google's country domains after "google.", from www.google.com/supported_domains (checked 2026-12-06), without "com": the
+// static manifest entry covers google.com, and registering it again would inject the script twice.
 const GOOGLE_COUNTRY_DOMAINS = [
   "ad", "ae", "com.af", "com.ag", "al", "am", "co.ao", "com.ar", "as", "at", "com.au", "az", "ba", "com.bd", "be", "bf", "bg",
   "com.bh", "bi", "bj", "com.bn", "com.bo", "com.br", "bs", "bt", "co.bw", "by", "com.bz", "ca", "cat", "cd", "cf", "cg", "ch",
@@ -19,7 +19,7 @@ const GOOGLE_COUNTRY_DOMAINS = [
   "com.na", "com.ng", "com.ni", "ne", "nl", "no", "com.np", "nr", "nu", "co.nz", "com.om", "com.pa", "com.pe", "com.pg",
   "com.ph", "com.pk", "pl", "pn", "com.pr", "ps", "pt", "com.py", "com.qa", "ro", "ru", "rw", "com.sa", "com.sb", "sc", "se",
   "com.sg", "sh", "si", "sk", "com.sl", "sn", "so", "sm", "sr", "st", "com.sv", "td", "tg", "co.th", "com.tj", "tl", "tm", "tn",
-  "to", "com.tr", "tt", "com.tw", "co.tz", "com.ua", "co.ug", "co.uk", "com.uy", "co.uz", "com.vc", "co.ve", "vg", "co.vi",
+  "to", "com.tr", "tt", "com.tw", "co.tz", "com.ua", "co.ug", "co.uk", "com.uy", "co.uz", "com.vc", "co.ve", "co.vi",
   "com.vn", "vu", "ws", "rs", "co.za", "co.zm", "co.zw",
 ] as const;
 

@@ -88,8 +88,12 @@ export function createBrowserSettingsPort(options: BrowserSettingsPortOptions): 
       await binding.write(value, writes, await snapshot());
       await options.logger.log("INFO", "options", "setting saved", { id });
     }),
-    // The catalog has no secret field left: the AI keys come in with saveConnection.
-    ai: (op) => run(`ai ${op.op}`, () => ai.run(op)),
+    // The catalog has no secret field left: the AI keys come in with saveConnection. The provider's origin is asked for
+    // before the queue, which may hold the op past the click whose gesture the browser grants it from.
+    ai: (op) => {
+      ai.prepare(op);
+      return run(`ai ${op.op}`, () => ai.run(op));
+    },
     runAction: (id) => run(id, async () => { if (id === RESET_CALIBRATION) await bx.storage.local.remove(CALIBRATION_KEY); }),
     browse: async () => undefined,
     saveSettings: async (patch) => { await enqueue(() => updateSettings(patch)); void notify(); },

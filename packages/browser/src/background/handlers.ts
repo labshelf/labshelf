@@ -1,14 +1,14 @@
 // Answers the runtime messages the extension pages and the search page buttons send: capturing a tab or search hit,
-// finding and attaching a PDF, opening the page that stood in the way of one, and the library folders, lookup, open and
-// remove requests.
+// finding and attaching a PDF, opening the page that stood in the way of one, the library folders, lookup, open and
+// remove requests, and opening Settings where the all-sites grant is asked for.
 import {
   PAPERS_DIR, PDF_FILE, PaperNotesStore, createFolderHash, deriveParentDir, findInLibrary, findPublishedDoi, isPrePublication,
   type FolderTreeNode, type ILogger, type MissingPdfAction, type PdfAccess,
 } from "@labshelf/core";
 import { bx, hasSiteAccess, readSettings } from "../platform";
 import type {
-  AttachPdfReply, BrowserTab, DraftView, FindPdfReply, FolderOption, FoldersReply, LibraryFindItem, LibraryFindReply,
-  LibraryReference, RuntimeMessage, WriteOutcome, WrittenPaperReply,
+  AttachPdfReply, BrowserTab, CopyRequestReply, DraftView, FindPdfReply, FolderOption, FoldersReply, LibraryFindItem,
+  LibraryFindReply, LibraryReference, RuntimeMessage, WriteOutcome, WrittenPaperReply,
 } from "../platform";
 import {
   attachPdfToPaper, createDraftFromPaper, derivePdfMiss, findPdf, normalizeFolder, openAccessTab, refreshExisting,
@@ -152,18 +152,26 @@ export async function answerCaptureWrite(
     ...(msg.note ? { note: msg.note, notes: new PaperNotesStore(createPaperNotesPort(createLibraryFileSystem()), { logger: log }) } : {}),
   }, ifNoPdf);
   const reply = outcome(draft, decision);
-  await afterSave({ log, mutations }, draft, reply, ifNoPdf, msg.tabId);
-  return reply;
+  return withCopyRequest(reply, await afterSave({ log, mutations }, draft, reply, ifNoPdf, msg.tabId));
 }
 
-// The "open" and "author" choices: the reference is saved (or was already there) without a PDF, so the page in the way
-// or the request email opens. The email opens in the captured tab.
+/**
+ * The "open" and "author" choices: the reference is saved (or was already there) without a PDF, so the page in the way
+ * or the request email opens. The email opens in the captured tab.
+ * @returns the request email's reply of the "author" choice, undefined otherwise
+ */
 async function afterSave(
   deps: CopyRequestDeps, draft: CaptureDraft, reply: WriteOutcome | WrittenPaperReply, ifNoPdf: MissingPdfAction, tabId: number | undefined,
-): Promise<void> {
-  if (reply.status !== "saved" || reply.hasPdf || !draft.existing) return;
+): Promise<CopyRequestReply | undefined> {
+  if (reply.status !== "saved" || reply.hasPdf || !draft.existing) return undefined;
   if (ifNoPdf === "open") await openAccessAfterCapture(createAccessTabDeps(deps.log, deps.mutations), draft, { id: reply.id, title: reply.title });
-  if (ifNoPdf === "author") await sendCopyRequest(deps, draft.existing, { tabId, page: draft.page, articleUrl: draft.pageUrl });
+  if (ifNoPdf === "author") return sendCopyRequest(deps, draft.existing, { tabId, page: draft.page, articleUrl: draft.pageUrl });
+  return undefined;
+}
+
+/** The save's reply, saying so when its "author" choice sent nothing for want of the all-sites grant. */
+function withCopyRequest<R extends WriteOutcome | WrittenPaperReply>(reply: R, copy: CopyRequestReply | undefined): R {
+  return copy?.needsSiteAccess ? { ...reply, needsSiteAccess: true } : reply;
 }
 
 interface UnlessSaved {
@@ -181,14 +189,14 @@ async function saveUnlessInLibrary(
   draft: CaptureDraft,
   request: UnlessSaved,
 ): Promise<WriteOutcome | WrittenPaperReply> {
-  if (request.retryPdf) refreshPdfSearch(draft);
+  // As in answerCaptureFindPdf: a cached miss for want of site access is stale once the grant exists.
+  if (request.retryPdf || (draft.needsSiteAccess && (await hasSiteAccess()) && draft.needsSiteAccess)) refreshPdfSearch(draft);
   await refreshExisting(draft);
   const ifNoPdf = request.ifNoPdf ?? "ask";
   const reply = draft.existing
     ? await libraryCopy(draft)
     : outcome(draft, await writeOrAsk(log, mutations, draft, request.folder ? { folder: request.folder } : {}, ifNoPdf));
-  await afterSave({ log, mutations }, draft, reply, ifNoPdf, request.tabId);
-  return reply;
+  return withCopyRequest(reply, await afterSave({ log, mutations }, draft, reply, ifNoPdf, request.tabId));
 }
 
 export async function answerCaptureTab(
@@ -331,6 +339,16 @@ export async function answerLibraryOpen(msg: Extract<RuntimeMessage, { type: "li
   const folder = normalizeFolder(msg.folder);
   const query = msg.paperId ? `?paper=${encodeURIComponent(msg.paperId)}` : "";
   await bx.tabs.create({ url: `${bx.runtime.getURL("libraryPage/index.html")}${query}${createFolderHash(folder)}` });
+  return { opened: true };
+}
+
+/**
+ * Opens Settings on the papers category, which holds the Publisher sites card. A search page's button sends the person
+ * there: a content script cannot ask for the all-sites grant, and its message carries no click to the background.
+ * Not runtime.openOptionsPage, which cannot name the category.
+ */
+export async function answerOpenSiteAccessSettings(): Promise<{ opened: true }> {
+  await bx.tabs.create({ url: `${bx.runtime.getURL("options/index.html")}#papers` });
   return { opened: true };
 }
 

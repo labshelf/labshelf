@@ -12,7 +12,7 @@ import { removeTabDraft } from "./drafts";
 import {
   answerCaptureAttachPdf, answerCaptureFindPdf, answerCaptureInspect, answerCaptureWrite, answerCaptureTab,
   answerFindBetterPdf, answerFindPdfForPaper, answerLibraryFolders, answerLibraryFind, answerLibraryOpen, answerListTabs,
-  answerOpenForPdf, answerRemovePaper, answerSearchHitWrite, createAccessTabDeps,
+  answerOpenForPdf, answerOpenSiteAccessSettings, answerRemovePaper, answerSearchHitWrite, createAccessTabDeps,
 } from "./handlers";
 import { answerCopyRequest } from "./copyRequest";
 import { answerPdfOfferMessage, isPdfOfferMessage, onDownloadChanged, onPdfTabLoaded, closeTabOffer } from "./offers";
@@ -20,7 +20,9 @@ import { syncSearchScripts } from "./searchScripts";
 
 // Web pages reach the background only through the search page content script (Scholar and Google),
 // and only for what its buttons need; everything else is for extension pages.
-const PAGE_MESSAGES: ReadonlySet<RuntimeMessage["type"]> = new Set(["searchHit.save", "library.lookup", "library.folders", "library.open"]);
+const PAGE_MESSAGES: ReadonlySet<RuntimeMessage["type"]> = new Set([
+  "searchHit.save", "library.lookup", "library.folders", "library.open", "settings.openSiteAccess",
+]);
 
 function allowedFrom(msg: RuntimeMessage, sender: { url?: string }): boolean {
   if (sender.url?.startsWith(bx.runtime.getURL(""))) return true;
@@ -87,6 +89,8 @@ async function handle(msg: RuntimeMessage, deps: HandlersDeps, senderTabId: numb
       return answerLibraryOpen(msg);
     case "tabs.list":
       return answerListTabs(log);
+    case "settings.openSiteAccess":
+      return answerOpenSiteAccessSettings();
     default: {
       const exhaustive: never = msg;
       throw new Error(`Unhandled message type: ${JSON.stringify(exhaustive)}`);

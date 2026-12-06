@@ -59,6 +59,8 @@ export interface WrittenPaperReply extends LibraryReference {
   pdfSource: string | null;
   /** True when nothing was written because the library already had it. */
   alreadyInLibrary?: boolean;
+  /** The author choice sent nothing: finding the authors' addresses needs the all-sites grant. */
+  needsSiteAccess?: boolean;
 }
 
 /** A save sent with ifNoPdf "ask" found no PDF: NOTHING was written. Re-send with ifNoPdf "save" to confirm. */
@@ -135,7 +137,9 @@ type LibraryMessage =
   /** Opens the library page on a collection, optionally selecting a paper. */
   | { type: "library.open"; folder?: string; paperId?: string }
   /** Lists the current window's http(s) tabs, excluding extension pages. */
-  | { type: "tabs.list" };
+  | { type: "tabs.list" }
+  /** Opens Settings on the papers category, where the Publisher sites card asks for the all-sites grant. */
+  | { type: "settings.openSiteAccess" };
 
 /** The library's copy of a paper. */
 export interface LibraryReference {
