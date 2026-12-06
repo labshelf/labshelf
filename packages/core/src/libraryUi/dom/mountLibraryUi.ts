@@ -42,6 +42,8 @@ export interface LibraryUiOptions {
   sharing?: ShareHost;
   /** Where the note editors keep collapsed cells and sections and the Advanced switch; absent keeps nothing. */
   viewState?: QmdViewStatePort;
+  /** Asks for access to publisher sites inside a click; given, a Find PDF that needs it offers Allow. VS Code passes none. */
+  requestSiteAccess?: () => Promise<boolean>;
 }
 
 /** What a host's own glue (such as a sidebar folder tree) can use. */
@@ -88,7 +90,7 @@ export function mountLibraryUi(host: HTMLElement, options: LibraryUiOptions): Li
   const store = new LibraryViewStore({ sortKey: saved.sortKey, sortDir: saved.sortDir, columns: saved.columns });
   const { transport, prefs, capabilities: caps, labels } = options;
   const frame = buildFrame(host, prefs, { withSidebar: options.withSidebar ?? false, withCitationMap: true, withDetail: options.withDetail ?? false, title: "Library" });
-  const ctx = createUiCompositionRoot(frame.root, { store, transport, prefs, caps, labels, readOnly: options.readOnly ?? false, sharing: options.sharing, viewState: options.viewState });
+  const ctx = createUiCompositionRoot(frame.root, { store, transport, prefs, caps, labels, readOnly: options.readOnly ?? false, sharing: options.sharing, viewState: options.viewState, requestSiteAccess: options.requestSiteAccess });
   const offs = [
     attachHostMessages(ctx),
     mountListHeader(ctx, frame.header, frame.heading, frame.detail ? [renderDetailToggle(frame.root, prefs)] : []),

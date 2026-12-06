@@ -37,7 +37,7 @@ interface PaperDetailsRequests {
   invalidate(id: string | null): void;
 }
 
-export interface UiContext {
+export interface UiCompositionDeps {
   store: LibraryViewStore;
   transport: LibraryTransport;
   prefs: PrefsPort;
@@ -49,6 +49,14 @@ export interface UiContext {
   sharing?: ShareHost | undefined;
   /** The host's store of note view state (collapsed cells, the Advanced switch); absent, the note editors keep none. */
   viewState?: QmdViewStatePort | undefined;
+  /**
+   * Asks the person to let the host reach publisher sites; resolves whether they allowed it. Call it first in the click,
+   * before any await, or the browser refuses it. Absent when the host never lacks that access (VS Code).
+   */
+  requestSiteAccess?: (() => Promise<boolean>) | undefined;
+}
+
+export interface UiContext extends UiCompositionDeps {
   /** The `.ls-library` element. */
   root: HTMLElement;
   /** Set by the paper list when it mounts. */
@@ -59,17 +67,6 @@ export interface UiContext {
   focusSearch(selectText?: boolean): void;
   /** Focuses the paper list so the list keys apply. */
   focusList(): void;
-}
-
-export interface UiCompositionDeps {
-  store: LibraryViewStore;
-  transport: LibraryTransport;
-  prefs: PrefsPort;
-  caps: LibraryUiCapabilities;
-  labels: LibraryUiLabels;
-  readOnly: boolean;
-  sharing?: ShareHost | undefined;
-  viewState?: QmdViewStatePort | undefined;
 }
 
 export function createUiCompositionRoot(root: HTMLElement, parts: UiCompositionDeps): UiContext {
