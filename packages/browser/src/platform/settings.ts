@@ -133,15 +133,15 @@ const AI_KEYS_STORAGE_KEY = "labshelf.aiKeys";
 
 /** The stored AI keys by connection id; the ids `anthropic` and `openai` hold the keys stored before connections existed. */
 export async function readAiKeys(): Promise<Record<string, string>> {
-  const raw = ((await bx.storage.local.get(AI_KEYS_STORAGE_KEY)) as Record<string, unknown>)[AI_KEYS_STORAGE_KEY];
+  const raw = await bx.secrets.read(AI_KEYS_STORAGE_KEY);
   if (typeof raw !== "object" || raw === null) return {};
   return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== ""));
 }
 
-/** The browser's AI keys by connection id, in this browser's extension storage (bx.storage.local), never in the synced library. */
+/** The browser's AI keys by connection id, through bx.secrets (encrypted on the website), never in the synced library. */
 export function createAiCredentialStore(): AiCredentialStore {
   const write = async (next: Record<string, string>): Promise<void> => {
-    await bx.storage.local.set({ [AI_KEYS_STORAGE_KEY]: next });
+    await bx.secrets.write(AI_KEYS_STORAGE_KEY, next);
   };
   return {
     async get(connectionId) { return (await readAiKeys())[connectionId]; },

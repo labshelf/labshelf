@@ -1,4 +1,4 @@
-// Keeps the key and relay list of each share per library, and the member's display name, in extension storage.
+// Keeps the key and relay list of each share per library, and the member's display name, through bx.secrets (encrypted on the website).
 import { base64UrlToBytes, bytesToBase64Url, isRelayUrl, isRecord, type ILogger, type InviteRelay, type ShareKeyStore, type StoredInvite } from "@labshelf/core";
 import { bx } from "../platform";
 
@@ -62,11 +62,11 @@ export function parseStoredShare(value: unknown): { key: string; relays: InviteR
  * INVARIANT: writes change only the entries they touch, so an entry of the wrong shape is skipped on read but never destroyed.
  */
 export async function readStoredShares(): Promise<Record<string, unknown>> {
-  const raw = ((await bx.storage.local.get(SHARES_STORAGE_KEY)) as Record<string, unknown>)[SHARES_STORAGE_KEY];
+  const raw = await bx.secrets.read(SHARES_STORAGE_KEY);
   return isRecord(raw) ? raw : {};
 }
 
-const writeStoredShares = (record: Record<string, unknown>): Promise<void> => bx.storage.local.set({ [SHARES_STORAGE_KEY]: record });
+const writeStoredShares = (record: Record<string, unknown>): Promise<void> => bx.secrets.write(SHARES_STORAGE_KEY, record);
 
 /** The shares of one library as stored, entries of the wrong shape included. */
 export function readLibraryShares(record: Record<string, unknown>, libraryId: string): Record<string, unknown> {
@@ -106,19 +106,24 @@ export async function updateUnscopedShares(libraryId: string, shareIds: Iterable
 
 /** Calls `onName` with the stored display name, then again each time the stored one changes; undefined or "" when none is stored. Returns what stops following. */
 export function followMemberName(onName: (name: string | undefined) => void, logger: ILogger): () => void {
-  let changed = false;
-  const listener = (changes: Record<string, { newValue?: unknown }>, area: string): void => {
-    if (area !== "local" || !(SHARES_STORAGE_KEY in changes)) { return; }
-    changed = true;
-    const record = changes[SHARES_STORAGE_KEY]?.newValue;
-    const name = record !== null && typeof record === "object" ? (record as Record<string, unknown>)["displayName"] : undefined;
-    onName(typeof name === "string" ? name : undefined);
+  // Each read is numbered and only the latest one reports, so a slow read never overwrites the name a later change brought.
+  let latest = 0;
+  let stopped = false;
+  const read = (): void => {
+    const ticket = ++latest;
+    void readMemberName().then(
+      (stored) => { if (ticket === latest && !stopped) { onName(stored); } },
+      (error: unknown) => logger.error("collab.shares", error, { action: "read display name" }),
+    );
+  };
+  // The record is a secret (encrypted on the website), so a change is re-read through bx.secrets instead of taken from newValue.
+  const listener = (changes: Record<string, unknown>, area: string): void => {
+    if (area === "local" && SHARES_STORAGE_KEY in changes) { read(); }
   };
   bx.storage.onChanged.addListener(listener);
-  void readMemberName().then(
-    // A change seen while the read ran is newer than the read.
-    (stored) => { if (!changed) { onName(stored); } },
-    (error: unknown) => logger.error("collab.shares", error, { action: "read display name" }),
-  );
-  return () => bx.storage.onChanged.removeListener(listener);
+  read();
+  return () => {
+    stopped = true;
+    bx.storage.onChanged.removeListener(listener);
+  };
 }
