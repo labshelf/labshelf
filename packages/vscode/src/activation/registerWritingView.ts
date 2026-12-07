@@ -9,7 +9,7 @@ import {
   registerProjectItemCommands, registerReadingListCommands, ProjectBacklinks, ProjectReadingLists, type WritingHost,
 } from "../writing/index.js";
 import {
-  BuildProblems, BuildOutcomes, IncludeOnlyState, createAutoCompileGate, registerBuildCommand, registerCompilerStatusBar, registerLatexWorkshopNotice, registerPickCompiler,
+  BuildProblems, BuildOutcomes, countSuccessfulBuild, IncludeOnlyState, createAutoCompileGate, registerBuildCommand, registerCompilerStatusBar, registerLatexWorkshopNotice, registerPickCompiler,
   setEngine, type FindIncludeOnly, type ProjectBuilders,
 } from "../writing/build/index.js";
 import { registerInstallCommand } from "../writing/index.js";
@@ -192,7 +192,11 @@ function registerBuildAndPreviewCommands(
   context.subscriptions.push(diagnostics);
   const builds = {
     building: (...args: Parameters<BuildPreviews["building"]>) => { previews.building(...args); outcomes.building(...args); deckWorkspaceBuilds.building(...args); },
-    finished: (...args: Parameters<BuildPreviews["finished"]>) => { previews.finished(...args); outcomes.finished(...args); deckWorkspaceBuilds.finished(args[0], args[1], args[2]); },
+    // Every build of either format, from any trigger, ends here, so this is the one place that counts the successes.
+    finished: (...args: Parameters<BuildPreviews["finished"]>) => {
+      previews.finished(...args); outcomes.finished(...args); deckWorkspaceBuilds.finished(args[0], args[1], args[2]);
+      if (args[2].status === "succeeded") { void countSuccessfulBuild(context.globalState); }
+    },
     hasPreview: (folder: string) => previews.hasPreview(folder),
     couldNotBuild: (folder: string, detail: string) => previews.couldNotBuild(folder, detail),
   };

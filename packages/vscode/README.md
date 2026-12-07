@@ -88,7 +88,7 @@ Questions, bug reports and ideas are welcome on the [LabShelf Discord](https://d
 
 ## Also available
 
-LabShelf also comes as a browser extension and a terminal app, working on the same library folder. See [labshelf.org](https://labshelf.org).
+LabShelf also comes as a browser extension, working on the same library folder. See [labshelf.org](https://labshelf.org).
 
 ## License
 

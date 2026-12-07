@@ -1,9 +1,10 @@
 {
   "name": "@labshelf/vscode",
-  "displayName": "LabShelf",
-  "description": "Read papers, keep notes and write in LaTeX or Typst, in one local-first research workspace.",
+  "displayName": "LabShelf: LaTeX & Typst with Your Papers",
+  "description": "Write LaTeX and Typst with your papers, notes and code in one place. Cite the exact passage, not just the paper. Local-first.",
   "version": "0.0.7",
   "publisher": "LabShelf",
+  "author": "Luca Nasser",
   "icon": "media/icon.png",
   "license": "AGPL-3.0-only",
   "homepage": "https://labshelf.org",
@@ -28,7 +29,23 @@
     "bibtex",
     "citations",
     "reference manager",
-    "academic"
+    "academic",
+    "zotero",
+    "mendeley",
+    "overleaf",
+    "pdf annotation",
+    "pdf viewer",
+    "quarto",
+    "jupyter",
+    "notes",
+    "scientific writing",
+    "thesis",
+    "phd",
+    "literature review",
+    "biblatex",
+    "tikz",
+    "local-first",
+    "arxiv"
   ],
   "engines": {
     "vscode": "^1.106.0"
@@ -36,7 +53,7 @@
   "categories": [
     "Education",
     "Notebooks",
-    "Other"
+    "Data Science"
   ],
   "main": "./out/extension.js",
   "activationEvents": [
@@ -46,6 +63,110 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "walkthroughs": [
+      {
+        "id": "getStarted",
+        "title": "Get Started with LabShelf",
+        "description": "From your first paper to a cited, built manuscript in a few minutes.",
+        "featuredFor": [
+          "**/*.tex",
+          "**/*.typ",
+          "**/*.bib",
+          "**/labshelf.yaml"
+        ],
+        "steps": [
+          {
+            "id": "library",
+            "title": "Choose where your library lives",
+            "description": "Your papers live in a folder you pick. Keep it local, or put it in Dropbox, iCloud or Google Drive to use it on every computer.\n[Open LabShelf](command:labshelf.openSidebar)",
+            "media": {
+              "image": "media/walkthrough/overview.jpg",
+              "altText": "The LabShelf sidebar with the library, projects and spaces, beside a LaTeX manuscript and its PDF"
+            },
+            "completionEvents": [
+              "onView:labshelf.library"
+            ]
+          },
+          {
+            "id": "papers",
+            "title": "Add your papers",
+            "description": "Paste a DOI or an arXiv link, add PDFs, or bring your whole library from Zotero, Mendeley or Paperpile.\n[Add by DOI or Link](command:labshelf.addPaperByIdentifier)\nOr [add a PDF](command:labshelf.addPaper) · [import a library](command:labshelf.importLibrary)",
+            "media": {
+              "image": "media/walkthrough/overview.jpg",
+              "altText": "The LabShelf library in the sidebar"
+            },
+            "completionEvents": [
+              "onCommand:labshelf.addPaperByIdentifier",
+              "onCommand:labshelf.addPaper",
+              "onCommand:labshelf.importLibrary"
+            ]
+          },
+          {
+            "id": "project",
+            "title": "Start a writing project",
+            "description": "Pick a LaTeX or Typst template, start blank, or add a folder you already have. Build with **Ctrl+Enter** (**Cmd+Enter** on Mac) and the PDF opens beside the source.\nTypst works out of the box. For LaTeX, LabShelf uses your TeX installation or installs TinyTeX for you.\n[Browse Templates](command:labshelf.templates.open)\nOr [start blank](command:labshelf.writing.newBlankProject) · [add an existing folder](command:labshelf.writing.addExistingFolder)",
+            "media": {
+              "image": "media/walkthrough/build.jpg",
+              "altText": "A Typst manuscript with its PDF preview beside the source"
+            },
+            "completionEvents": [
+              "onContext:labshelf.writing.hasProject"
+            ]
+          },
+          {
+            "id": "cite",
+            "title": "Cite the exact passage",
+            "description": "Highlight a passage in a paper, then cite the highlight from your manuscript. Months later, hover the citation to see why you cited it. LabShelf keeps the project's `labshelf.bib` in sync.\n[Cite from Library](command:labshelf.writing.citeFromLibrary)",
+            "media": {
+              "image": "media/walkthrough/cite.gif",
+              "altText": "Highlighting a passage in a paper, citing the highlight and hovering the citation"
+            },
+            "completionEvents": [
+              "onCommand:labshelf.writing.citeFromLibrary"
+            ]
+          },
+          {
+            "id": "consult",
+            "title": "Consult without leaving your draft",
+            "description": "Open a paper, another `.tex` file or your code in a floating window over the manuscript, and cite or insert from it. Press **Ctrl+Alt+K** (**Cmd+Alt+K** on Mac) in any manuscript.\n[Consult…](command:labshelf.writing.consult)",
+            "media": {
+              "image": "media/walkthrough/consult.gif",
+              "altText": "Consulting a paper, a .tex file and code in floating windows over the manuscript"
+            },
+            "completionEvents": [
+              "onCommand:labshelf.writing.consult"
+            ]
+          },
+          {
+            "id": "notes",
+            "title": "Work it out in a note",
+            "description": "Notes mix rendered math with Python, R or Mathematica cells. Insert an equation or a result into the manuscript, linked to its note, and update it when the note changes.\n[New Note](command:labshelf.projects.newNote)",
+            "media": {
+              "image": "media/walkthrough/notes.gif",
+              "altText": "An equation from a paper, computed in a note and inserted into the manuscript"
+            },
+            "completionEvents": [
+              "onCommand:labshelf.projects.newNote"
+            ]
+          },
+          {
+            "id": "more",
+            "title": "Write together and go further",
+            "description": "Share a project to edit live with coauthors, turn it into slides or a poster, or open your library from the browser.\n[Share Project…](command:labshelf.collab.share)\nOr [make a talk or poster](command:labshelf.decks.new) · [connect the browser](command:labshelf.connectBrowser) · [ask on Discord](https://discord.gg/TE8nbeZdxf)",
+            "media": {
+              "image": "media/walkthrough/together.gif",
+              "altText": "Two coauthors editing the same manuscript live"
+            },
+            "completionEvents": [
+              "onCommand:labshelf.collab.share",
+              "onCommand:labshelf.decks.new",
+              "onCommand:labshelf.connectBrowser",
+              "onLink:https://discord.gg/TE8nbeZdxf"
+            ]
+          }
+        ]
+      }
+    ],
     "configurationDefaults": {
       "[latex]": {
         "editor.wordWrap": "on"
