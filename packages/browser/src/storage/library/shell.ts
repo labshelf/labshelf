@@ -22,3 +22,11 @@ export function setButton(button: HTMLButtonElement, glyph: IconName, label: str
     renderElement("span", { text: label }),
   );
 }
+
+/** Makes a banner the modal gate the page shows instead of the library. */
+export function markGate(root: HTMLElement, label: string): void {
+  root.classList.add("lsrc-gate");
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-label", label);
+}

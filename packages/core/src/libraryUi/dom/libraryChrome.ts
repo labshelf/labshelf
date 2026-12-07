@@ -1,7 +1,7 @@
 /**
  * The library UI's chrome: the frame with its sash, the list header with its places, Share and Library menus, and the column and paper menus.
  */
-import { renderElement, renderPageHeading, showMenu, showToast, mountPlaceHeader, type MenuAnchor, type MenuEntry } from "../../ui/dom/index.js";
+import { askInputBox, renderElement, renderPageHeading, showMenu, showToast, mountPlaceHeader, type MenuAnchor, type MenuEntry } from "../../ui/dom/index.js";
 import { DEFAULT_PREFS, PANE_LIMITS, type PanePrefsPort, COLUMN_KEYS, type ListColumn, type LibraryPlace, listPlacePapers } from "../store/index.js";
 import { renderIcon, escapeHtml } from "../../ui/index.js";
 import { SYNTAX_HELP, LIBRARY_LABEL, PAPERS_DIR, deriveBreadcrumb, isUnderDir, PAPER_STATUSES, STATUS_LABEL } from "../../library/index.js";
@@ -220,6 +220,25 @@ function showShareMenu(ctx: UiContext, sharing: ShareHost, anchor: HTMLElement):
   ]);
 }
 
+/** Asks for an identifier and has the host import it into the folder in view. */
+async function askImportIdentifier(ctx: UiContext): Promise<void> {
+  const input = await askInputBox({
+    title: "Import by Identifier", placeholder: "arXiv id, DOI, dblp key, PMC id or PMID",
+    validate: (value) => value.trim() ? null : "Enter an identifier",
+  });
+  if (input === undefined) return;
+  ctx.transport.post({ type: "paper.importIdentifier", input: input.trim(), folder: ctx.store.get().folder });
+}
+
+/** The Add button: straight to the open tabs on a host without identifier import, else a menu of the ways the host adds papers. */
+function onAddPaper(ctx: UiContext, anchor: HTMLElement): void {
+  if (!ctx.caps.importIdentifier) { sendAddPaperRequest(ctx); return; }
+  const entries: MenuEntry[] = [];
+  if (ctx.caps.addFromTabs !== false) entries.push({ icon: "plus", label: "Add from Open Tab…", onSelect: () => sendAddPaperRequest(ctx) });
+  entries.push({ icon: "search", label: "Import by Identifier…", onSelect: () => { void askImportIdentifier(ctx); } });
+  showMenu(anchor, entries);
+}
+
 /** The Library menu button beside Share: import from another tool, or export the library. */
 function libraryMenuButton(ctx: UiContext): HTMLButtonElement {
   const button = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button", "data-act": "library", title: "Import or export the library", html: `${renderIcon("package")}<span>Library</span>` });
@@ -236,13 +255,13 @@ export function mountListHeader(ctx: UiContext, container: HTMLElement, heading:
   const header = mountPlaceHeader<LibraryPlace>(container, {
     places: PLACES, ariaLabel: "Library places", placeholder: "Search papers", inputClass: "ls-library-search",
     newLabel: "Add", newTitle: ctx.labels.addTooltip, emptyTrashTitle: "Delete every paper in the trash",
-    leading: [sidebarToggle(ctx)], trailing, searchTitle: SEARCH_SYNTAX_TIP, withNew: !ctx.readOnly, withShare: !!sharing,
+    leading: [sidebarToggle(ctx)], trailing, searchTitle: SEARCH_SYNTAX_TIP, withNew: !ctx.readOnly && (ctx.caps.addFromTabs !== false || !!ctx.caps.importIdentifier), withShare: !!sharing,
     // The list's own shortcuts bind "/" and select the query text.
     slashKey: false,
   }, {
     onPlace: (place) => ctx.store.setPlace(place),
     onQuery: (query) => ctx.store.set({ query }),
-    onNew: () => sendAddPaperRequest(ctx),
+    onNew: (anchor) => onAddPaper(ctx, anchor),
     onEmptyTrash: () => { void askEmptyTrash(ctx); },
     onLeaveSearch: (key) => {
       ctx.focusList();

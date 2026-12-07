@@ -6,17 +6,22 @@
  * INVARIANT: PDF bytes never cross runtime messaging; the page and the background write the library files themselves.
  */
 import {
-  PAPERS_DIR, PDF_FILE, PaperSidecarStore, deriveBaseName, deriveParentDir, formatAnnotationsMarkdown, formatError, formatKeptFieldNotice, formatPdfSourceLabel,
-  hostOf, isPdfBytes, isUnderDir, type DirectoryHandleLike, type LibraryFileSystem, type LibraryUiHost, type MissingPdfAction, type PaperRecord, type PdfAccess, type ReadingStatus, type Reference,
+  COMPANION_FETCH_HOSTS, CORS_METADATA_HOSTS, PAPERS_DIR, PDF_FILE, PaperSidecarStore, arxivIdOfRecord, findInLibrary, deriveBaseName, deriveParentDir, formatAnnotationsMarkdown, formatError, formatKeptFieldNotice, formatPdfSourceLabel,
+  createDoiFinder, createPaperFinder, extractIdentifiersFromInput, importNetworkInput, isPdfBytes, isUnderDir, type DirectoryHandleLike, type ImportDeps, type MutationContext, type LibraryFileSystem, type LibraryUiHost, type MissingPdfAction, type PaperRecord, type PdfAccess, type ReadingStatus, type Reference,
 } from "@labshelf/core";
 import { pickQuickEntry } from "@labshelf/core/dom";
 import { attachPdfToPaper } from "../../capture";
 import {
-  bx, downloadBytes, downloadTextFile, sendRuntime, type AttachPdfReply, type BrowserTab, type CopyRequestReply, type WriteOutcome,
+  bx, downloadBytes, downloadTextFile, type AttachPdfReply, type CopyRequestReply,
 } from "../../platform";
+import { getExtensionPort, runsOnSite, type ExtensionPort } from "../../platform/extensionPort";
+import type { InboxItem, SiteIndex } from "../../platform/messages";
+import { decodeBase64, deriveIndexKeys } from "../../platform/siteIndex";
 import { openReader } from "../reader";
 import { canPickFolder } from "../../storage/library/location";
-import { createLibraryFileSystem, createLibraryMutationContext, createSidecarPort, refreshFromFiles } from "../../storage";
+import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, createSidecarPort, refreshFromFiles } from "../../storage";
+import { CompanionNeeded, createFetchBroker } from "../../platform/fetchBroker";
+import { readSiteHelper } from "../../helper/client";
 import type { BrowserMigrationDeps } from "./migration";
 import { getBrowserCellPorts } from "../../helper";
 import type { HostContext } from "./context";
@@ -111,30 +116,174 @@ export async function removeFolder(ctx: HostContext, path: string): Promise<void
 
 // ---- Add from an open tab
 
-export async function offerOpenTabs(ctx: HostContext, folder: string): Promise<void> {
-  const tabs = await sendRuntime<BrowserTab[]>({ type: "tabs.list" });
-  if (tabs.length === 0) { ctx.notice("info", "Open the paper's page in another tab first, then click Add again."); return; }
-  const sources = tabs.map((t) => ({ id: String(t.id), label: t.title || t.url, description: hostOf(t.url) }));
-  ctx.endpoint.post({ type: "add.sources", folder, sources });
+/** Without the extension (the site) the page cannot reach the background: nothing is asked of it and a notice says why. */
+function requireExtension(ctx: HostContext, what: string): boolean {
+  if (getExtensionPort().available()) return true;
+  ctx.notice("info", `${what} needs the LabShelf browser extension.`);
+  return false;
 }
 
-export async function addTabPaper(ctx: HostContext, folder: string, sourceId: string, ifNoPdf: MissingPdfAction, retryPdf: boolean): Promise<void> {
-  const key = `add:${sourceId}`;
-  ctx.endpoint.post({ type: "progress", key, text: retryPdf ? "Searching for the PDF…" : "Capturing paper…" });
-  let result: WriteOutcome;
+/** The extension only captures, from its toolbar popup and the search pages: the site never lists or captures tabs, and a capture arrives through the bridge. */
+function tellCapturesComeFromExtension(ctx: HostContext): void {
+  ctx.notice("info", "Papers are added from the LabShelf browser extension: open the paper's page and use its toolbar button.");
+}
+
+export async function offerOpenTabs(ctx: HostContext, _folder: string): Promise<void> {
+  tellCapturesComeFromExtension(ctx);
+}
+
+export async function addTabPaper(ctx: HostContext, _folder: string, _sourceId: string, _ifNoPdf: MissingPdfAction, _retryPdf: boolean): Promise<void> {
+  tellCapturesComeFromExtension(ctx);
+}
+
+// ---- Import by identifier (the site)
+
+export interface IdentifierImportDeps {
+  /** The site's fetch broker: CORS hosts direct, the others through the extension or the Helper, else CompanionNeeded. */
+  fetch: typeof fetch;
+  context(): MutationContext;
+  /** Caches the records the import wrote, so the library lists them. */
+  cache(records: PaperRecord[]): Promise<void>;
+}
+
+function createSiteImportDeps(ctx: HostContext): IdentifierImportDeps {
+  return {
+    fetch: createFetchBroker({
+      fetch: (...args) => fetch(...args), extension: getExtensionPort(), helper: readSiteHelper(), corsHosts: CORS_METADATA_HOSTS, proxiedHosts: COMPANION_FETCH_HOSTS,
+    }),
+    context: () => createLibraryMutationContext(ctx.log),
+    cache: cachePaperRecords,
+  };
+}
+
+/** The parts of a paper's import that need no PDF parse: only identifiers reach core's import here, never a link to a PDF. */
+function refusePdfParse(): never {
+  throw new Error("This page imports papers by identifier only");
+}
+
+/**
+ * Imports the paper `input` names through core's identifier import, its fetch the broker. A source the broker could not reach for
+ * want of a companion turns a failure into the notice that says so, and adds it to the notice of a paper added without that source.
+ */
+export async function importByIdentifier(ctx: HostContext, input: string, folder: string, deps: IdentifierImportDeps = createSiteImportDeps(ctx)): Promise<void> {
+  if (extractIdentifiersFromInput(input).length === 0) { ctx.notice("error", "No arXiv id, DOI, dblp key, PMC id or PMID found"); return; }
+  let companionNeeded: CompanionNeeded | undefined;
+  const watched: typeof fetch = async (request, init) => {
+    try {
+      return await deps.fetch(request, init);
+    } catch (error) {
+      if (error instanceof CompanionNeeded) companionNeeded ??= error;
+      throw error;
+    }
+  };
+  const papers = ctx.snapshots.current().papers;
+  const importDeps: ImportDeps = { parse: refusePdfParse, findByDoi: createDoiFinder(papers), findPaper: createPaperFinder(papers), takenIds: () => papers.map((p) => p.id) };
+  const target = isUnderDir(folder, PAPERS_DIR, "/") ? folder : PAPERS_DIR;
+  const outcome = await importNetworkInput(
+    { ctx: deps.context(), tmpDir: "", download: { fetch: watched }, importDeps: () => importDeps, records: () => papers },
+    input, target,
+  );
+  const notice = companionNeeded?.message;
+  switch (outcome.status) {
+    case "added": {
+      await deps.cache([outcome.record]);
+      await ctx.snapshots.refresh();
+      const added = `Added "${outcome.record.title}"`;
+      ctx.notice(notice ? "info" : "ok", notice ? `${added}. ${notice}.` : added);
+      return;
+    }
+    case "duplicate": {
+      const [existing] = ctx.papers([outcome.existingId]);
+      ctx.notice("info", existing ? `"${existing.title}" is already in your library` : "That paper is already in your library");
+      return;
+    }
+    case "failed": ctx.notice("error", notice ?? outcome.error); return;
+    case "skipped": return;
+  }
+}
+
+// ---- Captures from the extension (the site)
+
+/** How long the index waits after a library change before it is pushed, so a burst of changes sends it once. */
+const INDEX_PUSH_DELAY_MS = 2000;
+
+/**
+ * Writes one capture through the normal add path: a paper the library already holds (same DOI, arXiv id or title) gets the
+ * PDF when it has none, any other is imported with its tags and note. Acked only once written; a failure leaves it in the
+ * extension's inbox for the next handshake.
+ */
+async function importCapture(ctx: HostContext, port: ExtensionPort, item: InboxItem): Promise<void> {
+  const { metadata } = item;
   try {
-    result = await sendRuntime<WriteOutcome>({ type: "capture.tab", tabId: Number(sourceId), targetFolder: folder, ifNoPdf, ...(retryPdf ? { retryPdf } : {}) });
-  } finally {
-    ctx.endpoint.post({ type: "progress", key, text: null });
+    const pdf = item.pdf ? decodeBase64(item.pdf) : undefined;
+    const existing = findInLibrary(ctx.snapshots.current().papers, { doi: metadata.doi, url: metadata.url, title: metadata.title, year: metadata.year });
+    if (existing) {
+      if (pdf) await attachPdfToPaper(ctx.mutations, existing.id, pdf, { version: item.pdfVersion });
+    } else {
+      const folder = isUnderDir(item.folder, PAPERS_DIR, "/") ? item.folder : PAPERS_DIR;
+      const paper = await ctx.mutations.importPaper(folder, {
+        metadata, pdf, pdfVersion: item.pdfVersion,
+        extra: item.tags?.length ? { tags: item.tags } : {},
+        log: { message: "Paper captured", context: { via: "extension", capture: item.id } },
+      });
+      if (item.note) await ctx.notes.addItem(paper.id, { body: item.note });
+    }
+    await ctx.snapshots.refresh();
+    port.ack([item.id]);
+    ctx.notice("ok", existing ? `"${metadata.title}" is already in your library` : `Added "${metadata.title}"`);
+  } catch (err) {
+    void ctx.log.error("libraryUi", err, { action: "importCapture", capture: item.id });
+    ctx.notice("error", `Could not add "${metadata.title}" — ${formatError(err)}`);
   }
-  if (result.status === "no-pdf") {
-    ctx.endpoint.post({ type: "add.noPdf", folder, sourceId, title: result.title, miss: result.miss });
-    return;
-  }
-  await ctx.snapshots.refresh();
-  ctx.endpoint.post({ type: "select", id: result.id });
-  if (result.alreadyInLibrary) ctx.notice("info", `Already in your library — "${result.title}"`);
-  else ctx.notice("ok", result.pdfSource ? `Added "${result.title}" (PDF via ${formatPdfSourceLabel(result.pdfSource)})` : `Added "${result.title}" — saved without a PDF`);
+}
+
+/** The whole library as the extension's index: hashed identity keys per paper, trashed papers left out. */
+async function buildSiteIndex(papers: readonly PaperRecord[], pdfDirs: ReadonlySet<string>, version: number): Promise<SiteIndex> {
+  const kept = papers.filter((p) => !p.trashedAt);
+  return {
+    v: 1,
+    version,
+    papers: await Promise.all(kept.map(async (p) => ({
+      id: p.id, path: p.path, pdf: pdfDirs.has(p.path),
+      keys: await deriveIndexKeys({ doi: p.doi, arxivId: arxivIdOfRecord(p), url: p.url, title: p.title }),
+    }))),
+  };
+}
+
+export interface ExtensionCaptures {
+  /** The library changed: the index is pushed again after a pause. */
+  libraryChanged(): void;
+  stop(): void;
+}
+
+/**
+ * On the site: imports the captures the extension hands over (one at a time, after the first load) and keeps the extension's
+ * index current, pushed on open and after each library change. Off the site it does nothing.
+ */
+export function connectExtensionCaptures(ctx: HostContext, loaded: () => Promise<void>, port: ExtensionPort = getExtensionPort()): ExtensionCaptures {
+  if (!runsOnSite()) return { libraryChanged: () => undefined, stop: () => undefined };
+  let queue = Promise.resolve();
+  const unsubscribe = port.onCapture((item) => {
+    queue = queue.then(loaded).then(() => importCapture(ctx, port, item));
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const push = async (): Promise<void> => {
+    await loaded();
+    const snapshot = ctx.snapshots.current();
+    port.pushIndex(await buildSiteIndex(snapshot.papers, new Set(snapshot.pdfDirs), Date.now()));
+  };
+  const schedule = (): void => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void push().catch((err: unknown) => ctx.log.error("libraryUi", err, { action: "pushIndex" }));
+    }, INDEX_PUSH_DELAY_MS);
+  };
+  schedule();
+  return {
+    libraryChanged: schedule,
+    stop: () => { unsubscribe(); if (timer) clearTimeout(timer); },
+  };
 }
 
 // ---- File tray
@@ -198,7 +347,8 @@ async function openFile(ctx: HostContext, fs: LibraryFileSystem, openPdf: (id: s
   }
   // PLATFORM: the blob URL lives as long as this page, which the new tab needs while it loads.
   const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
-  await bx.tabs.create({ url });
+  if (runsOnSite()) window.open(url, "_blank");
+  else await bx.tabs.create({ url });
 }
 
 /** `openPdf` is the reader route paper.pdf takes, the same one the paper's Open uses. */
@@ -278,12 +428,13 @@ async function openPdf(ctx: HostContext, fs: LibraryFileSystem, openPaper: (id: 
 
 async function findPdfOnline(ctx: HostContext, searching: Set<string>, id: string, replace: boolean): Promise<void> {
   if (searching.has(id) || ctx.papers([id]).length === 0) return;
+  if (!requireExtension(ctx, "Finding a PDF online")) return;
   searching.add(id);
   ctx.endpoint.post({ type: "pdf.busy", id, busy: true });
   ctx.endpoint.post({ type: "progress", key: `find:${id}`, text: replace ? "Looking for the published version…" : "Looking for the PDF…" });
   let result: AttachPdfReply;
   try {
-    result = await sendRuntime<AttachPdfReply>(replace ? { type: "paper.findPdf", id, replace } : { type: "paper.findPdf", id });
+    result = await getExtensionPort().request<AttachPdfReply>(replace ? { type: "paper.findPdf", id, replace } : { type: "paper.findPdf", id });
   } finally {
     searching.delete(id);
     ctx.endpoint.post({ type: "progress", key: `find:${id}`, text: null });
@@ -351,15 +502,16 @@ export function createPdfHandlers(ctx: HostContext, openPaper: (id: string) => P
     open: (id) => openPdf(ctx, fs, openPaper, id),
     find: (id, replace) => findPdfOnline(ctx, searching, id, replace),
     attach: (id) => pickLocalPdf(ctx, id),
-    async openForPdf(id, access) {
-      await sendRuntime<{ opened: true }>({ type: "paper.openForPdf", id, access });
+    // The extension no longer opens the publisher's page and watches it, so the person gets the PDF there and attaches it here.
+    async openForPdf(_id, access) {
       const step = access.kind === "login" ? "sign in" : "pass the check";
-      ctx.notice("info", `When you ${step} in the new tab, LabShelf attaches the PDF on its own.`);
+      ctx.notice("info", `Open the paper's page, ${step} there, then attach the PDF you download with Attach PDF.`);
     },
     async askAuthor(id) {
+      if (!requireExtension(ctx, "Asking the author")) return;
       ctx.endpoint.post({ type: "progress", key: `author:${id}`, text: "Looking for the author's address…" });
       try {
-        const { opened, needsSiteAccess } = await sendRuntime<CopyRequestReply>({ type: "paper.askAuthor", id });
+        const { opened, needsSiteAccess } = await getExtensionPort().request<CopyRequestReply>({ type: "paper.askAuthor", id });
         // The page explains and offers Allow, which asks the author again once the access is given.
         if (needsSiteAccess) {
           ctx.endpoint.post({ type: "author.needsSiteAccess", id });

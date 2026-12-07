@@ -2,8 +2,8 @@ schema: session/v1
 id: "3"
 goal: "The Helper serves library folders to a paired site: folders are added through a Helper-native folder dialog and named by id only, file operations reuse the bridge's confined LibraryFiles, a watch subscription pushes changed paths, and core gets a site Helper client plus a Helper-backed LibraryFileSystem (D6)."
 depends_on: ["2"]
-owns: [documents/plans/website-app/, packages/core/src/helper/, packages/core/__tests__/helper/, packages/core/src/bridge/node/, packages/core/__tests__/bridge/node/, documents/contracts/helper.md]
-status: pending
+owns: [documents/plans/website-app/, packages/core/src/helper/, packages/core/__tests__/helper/, packages/core/src/bridge/node/, packages/core/__tests__/bridge/node/, packages/core/__tests__/support/fakeSiteHelper.ts, packages/core/src/async/, packages/core/src/writing/proofing/checker.ts, documents/contracts/helper.md]
+status: done
 packages:
   - id: "3.1"
     plan: website-app

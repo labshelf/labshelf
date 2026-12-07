@@ -31,7 +31,7 @@ const ALL_SITES = ["https://*/*", "http://*/*"];
 const D1_HOSTS = [
   "api.crossref.org", "api.unpaywall.org", "api.openalex.org", "api.semanticscholar.org", "api.datacite.org", "www.ebi.ac.uk",
   "eutils.ncbi.nlm.nih.gov", "www.ncbi.nlm.nih.gov", "dblp.org", "openlibrary.org", "www.googleapis.com", "export.arxiv.org",
-  "arxiv.org", "pmc-oa-opendata.s3.amazonaws.com", "api.cloudflare.com", "dash.cloudflare.com", "labshelf.org",
+  "arxiv.org", "pmc-oa-opendata.s3.amazonaws.com", "pmc.ncbi.nlm.nih.gov",
 ];
 const D1_PERMISSIONS = D1_HOSTS.map((host) => `https://${host}/*`);
 
@@ -69,9 +69,9 @@ describe("manifest.chrome.json", () => {
     expect(readManifest("manifest.chrome.json").optional_host_permissions).toEqual(ALL_SITES);
   });
 
-  it("A2 lists the 17 fixed API hosts in the decided order", () => {
+  it("A2 lists the 15 fixed API hosts in the decided order", () => {
     const hosts = readManifest("manifest.chrome.json").host_permissions;
-    expect(hosts).toHaveLength(17);
+    expect(hosts).toHaveLength(15);
     expect(hosts).toEqual(D1_PERMISSIONS);
   });
 
@@ -97,7 +97,7 @@ describe("manifest.chrome.json", () => {
 
   it("A2 leaves permissions unchanged", () => {
     expect(readManifest("manifest.chrome.json").permissions).toEqual(
-      ["storage", "activeTab", "scripting", "downloads", "offscreen", "nativeMessaging"],
+      ["storage", "activeTab", "scripting", "downloads", "offscreen"],
     );
   });
 

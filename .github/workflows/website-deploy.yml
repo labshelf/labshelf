@@ -1,4 +1,6 @@
-# Deploys labshelf.org (the website Worker and its static assets) when the website, or the core package its demos bundle, changes on main.
+# Deploys labshelf.org (the website Worker and its static assets) when the website, the core package its demos bundle, or the browser package its /app/ build bundles changes on main.
+# A test job (website and browser typecheck and tests) must pass first; the deploy jobs need it. Make that job a required status check in main's branch protection.
+# workflow_dispatch deploys to the staging Worker labshelf-website-staging (workers.dev, no custom domain) by default; choose `production` on main to redeploy labshelf.org by hand.
 # Secrets: CLOUDFLARE_API_TOKEN (Edit Cloudflare Workers template, scoped to the LabShelf account and the labshelf.org zone), CLOUDFLARE_ACCOUNT_ID.
 # D1 migrations are not applied here; documents/contracts/directory.md#deploy.
 name: Website deploy
@@ -9,11 +11,22 @@ on:
     paths:
       - "website/**"
       - "packages/core/**"
+      - "packages/browser/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/website-deploy.yml"
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to deploy"
+        type: choice
+        options: [staging, production]
+        default: staging
 
 permissions: {}
+
+env:
+  # An exact version: a new wrangler release never changes what a deploy does until this line is edited.
+  WRANGLER_VERSION: "4.171.1"
 
 # A newer push waits for the running deploy instead of cancelling it half way through an asset upload.
 concurrency:
@@ -21,7 +34,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  test:
+    name: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -29,16 +43,62 @@ jobs:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # `build.command` in wrangler.jsonc runs `pnpm run build` first, so dist/ is always published.
+      - run: pnpm --filter @labshelf/website typecheck
+      - run: pnpm --filter @labshelf/browser typecheck
+      - run: pnpm --filter @labshelf/website test
+      - run: pnpm --filter @labshelf/browser test
+
+  deploy:
+    name: deploy production
+    needs: test
+    if: github.event_name == 'push' || (inputs.target == 'production' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # `build.command` in wrangler.jsonc runs `pnpm run build` first (the share page, the demos, pdf.js and the /app/ site build), so dist/ is always published.
       - name: Deploy
         working-directory: website
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4 deploy
+        run: npx --yes wrangler@${{ env.WRANGLER_VERSION }} deploy
+
+  deploy-staging:
+    name: deploy staging
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'staging'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Deploy to labshelf-website-staging
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@${{ env.WRANGLER_VERSION }} deploy --env staging

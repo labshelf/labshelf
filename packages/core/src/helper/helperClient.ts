@@ -1,4 +1,4 @@
-// The LaTeX helper client of a page: ILatexHelper and its session over a native port and a socket transport the app opens.
+// The LaTeX helper client of a page: ILatexHelper and its session over the authenticated socket an app opens.
 import { formatError } from "../errors/index.js";
 import type { ILogger } from "../ports/index.js";
 import type { AiKeyRecords } from "../ai/aiSettings.js";
@@ -11,19 +11,16 @@ import {
   type HelperSourcePick, type HelperSourceRunRequest, type HelperSourceRunResult, type HelperMathRequest, type HelperCellRequest, type HelperCompileRequest, type HelperChange, type HelperOcrResult, type HelperPrintRequest, type HelperPrintResult, type HelperState, type ILatexHelper, type OnHelperProgress,
 } from "./helperPaths.js";
 import {
-  deriveHelperStatus, runHandshake, type HelperConnection, type HelperPortFactory, type HelperSocketOpener, type RequestBody,
+  deriveHelperStatus, type ConnectionHooks, type Handshake, type HelperConnection, type RequestBody,
 } from "./helperClientConnection.js";
 import { createCompileStep, deriveProgress, UpdateTracker } from "./updateTracker.js";
 
-export interface NativeHelperSessionDeps {
-  logger: ILogger;
-  extensionVersion: string;
-  origin: string;
-  connectNative: HelperPortFactory;
-  openSocket: HelperSocketOpener;
-}
+/** Opens the helper's authenticated socket, such as the site's socket to a paired Helper. */
+type HelperSessionOpener = (hooks: ConnectionHooks & Required<Pick<ConnectionHooks, "onClose">>) => Promise<Handshake>;
 
-interface Session { native: HelperConnection; socket: HelperConnection }
+export interface NativeHelperSessionDeps { logger: ILogger; openSession: HelperSessionOpener }
+
+interface Session { socket: HelperConnection }
 
 const PRINT_CANCELLED: HelperPrintResult = { ok: false, reason: "cancelled", message: "Cancelled." };
 const OCR_CANCELLED: HelperOcrResult = { ok: false, reason: "cancelled", message: "Cancelled." };
@@ -43,7 +40,6 @@ export class NativeHelperSession {
     const dropped = this.session;
     this.session = undefined;
     this.status = undefined;
-    dropped?.native.disconnect();
     dropped?.socket.disconnect();
     void this.deps.logger.log("INFO", "browser.helper", "LabShelf Helper connection closed", { reason });
   }
@@ -71,19 +67,19 @@ export class NativeHelperSession {
     const mine = ++this.generation;
     const previous = this.session;
     this.session = undefined;
-    previous?.native.disconnect();
     previous?.socket.disconnect();
-    const outcome = await runHandshake(this.deps, {
-      onUnmatchedError: (message) => this.resendStale(message), onClose: (reason) => this.drop(reason, mine),
-      onUnmatched: (message) => { if (message.type === "toolsReply") for (const listener of [...this.toolsListeners]) listener(message.message); },
-    });
+    const hooks = {
+      onUnmatchedError: (message: Parameters<NonNullable<ConnectionHooks["onUnmatchedError"]>>[0]) => this.resendStale(message), onClose: (reason: string | undefined) => this.drop(reason, mine),
+      onUnmatched: (message: Parameters<NonNullable<ConnectionHooks["onUnmatched"]>>[0]) => { if (message.type === "toolsReply") for (const listener of [...this.toolsListeners]) listener(message.message); },
+    };
+    const outcome = await this.deps.openSession(hooks);
     if (mine !== this.generation) {
-      outcome.native?.disconnect(); outcome.socket?.disconnect();
+      outcome.socket?.disconnect();
       throw new Error("LabShelf Helper connection was cancelled");
     }
     this.edits.forgetAll();
     this.status = outcome.status;
-    this.session = outcome.native && outcome.socket ? { native: outcome.native, socket: outcome.socket } : undefined;
+    this.session = outcome.socket ? { socket: outcome.socket } : undefined;
     return this.status;
   }
 

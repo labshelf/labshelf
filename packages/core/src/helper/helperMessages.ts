@@ -9,6 +9,7 @@ import type { CellParamValue } from "../qmd/item/index.js";
 import type { HostToGallery, PublishDraft, PublishFromHost } from "../templates/index.js";
 import type { HostToTools, ToolsToHost } from "../tools/toolsModel.js";
 import type { LatexEngine } from "../writing/project/index.js";
+import type { FsReply, FsRequest } from "./fsMessages.js";
 import type { PairResult } from "./siteMessages.js";
 
 export const HELPER_HOST_NAME = "dev.labshelf.helper";
@@ -104,7 +105,11 @@ export type ToHelperMessage =
   | Envelope<"siteHello">
   | Envelope<"pairRequest"> & { label: string }
   | Envelope<"siteAuth"> & { pairingId: string; secret: string }
-  | Envelope<"unpair">;
+  | Envelope<"unpair">
+  // The site socket's no-CORS fetch (helper.md#messages), answered by node/fetchHandlers.ts.
+  | Envelope<"fetchUrl"> & { url: string; method?: string }
+  // The site socket's library folder and file messages (helper.md#messages), read by fsMessages.ts.
+  | FsRequest;
 
 export type ToPageMessage =
   | TemplatePublishReply
@@ -134,6 +139,9 @@ export type ToPageMessage =
   | Envelope<"siteHelloReply"> & { helperId: string; version: string }
   | Envelope<"pairResult"> & PairResult
   | Envelope<"siteAuthResult"> & { ok: true }
+  // One part of a fetchUrl answer: the body arrives as payloads of `bytes` each, the last with `done`.
+  | Envelope<"fetchUrlResult"> & { status: number; url: string; contentType?: string; bytes: number; done: boolean }
+  | FsReply
   | (Omit<Envelope<"error">, "id"> & { id?: string | undefined; code: string; message: string });
 
 export const PRINT_FAILURES = ["noChromium", "limit", "failed"] as const;
@@ -169,6 +177,15 @@ export const AI_KEY_RECORDS_CAPABILITY = "aiKeyRecords";
 export const MAX_AI_KEY_RECORDS = 64;
 /** The capability a ready announces when the Helper runs the site server for https://labshelf.org (helper.md#transport). */
 export const SITE_CAPABILITY = "site";
+/** The capability the `ready` of an authenticated site socket announces when it answers the library folder and fs messages (never on the extension socket). */
+export const FILE_SYSTEM_CAPABILITY = "fileSystem";
+/** The `code` of an fs `error` reply: an unregistered folder id, a missing entry, an existing rename target, an unreachable folder, a file over the socket message, a failed op. */
+const FS_ERROR_CODES = ["unknownFolder", "notFound", "exists", "folderUnavailable", "tooLarge", "io"] as const;
+/** The capability the `ready` of an authenticated site socket announces when it answers fetchUrl (never on the extension socket). */
+export const FETCH_CAPABILITY = "fetch";
+/** The longest URL a fetchUrl may name. */
+export const MAX_FETCH_URL_LENGTH = 4096;
+export type FsErrorCode = (typeof FS_ERROR_CODES)[number];
 
 export type HelperDirection = "toHelper" | "toPage";
 

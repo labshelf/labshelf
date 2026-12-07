@@ -13,10 +13,12 @@ type Msg = { type: string; [key: string]: unknown };
 
 const mockBx: {
   sent: Msg[];
+  created: string[];
+  optionsPageOpened: boolean;
   requests: unknown[];
   requestAnswer: Promise<boolean>;
   replies: Record<string, (msg: Msg, nth: number) => unknown>;
-} = { sent: [], requests: [], requestAnswer: Promise.resolve(true), replies: {} };
+} = { sent: [], created: [], optionsPageOpened: false, requests: [], requestAnswer: Promise.resolve(true), replies: {} };
 
 jest.mock("webextension-polyfill", () => ({
   runtime: {
@@ -26,11 +28,14 @@ jest.mock("webextension-polyfill", () => ({
       const reply = mockBx.replies[msg.type];
       return { ok: true, data: reply ? reply(msg, nth) : null };
     },
-    openOptionsPage: async () => undefined,
+    openOptionsPage: async () => { mockBx.optionsPageOpened = true; },
     onMessage: { addListener: () => undefined, removeListener: () => undefined },
     lastError: undefined,
   },
-  tabs: { query: async () => [{ id: 7, url: "https://publisher.example/article/1", title: "A paper" }] },
+  tabs: {
+    query: async () => [{ id: 7, url: "https://publisher.example/article/1", title: "A paper" }],
+    create: async (props: { url: string }) => { mockBx.created.push(props.url); return { id: 99 }; },
+  },
   permissions: {
     request: (req: unknown) => { mockBx.requests.push(req); return mockBx.requestAnswer; },
     contains: async () => false,
@@ -96,6 +101,17 @@ async function openOnLibraryCopy(firstFind: unknown, secondFind: unknown = { fou
 }
 
 beforeEach(() => { jest.resetModules(); });
+
+describe("popup Settings button", () => {
+  it("8.4 opens the site's options page in a tab and never the extension's options page", async () => {
+    await openOnLibraryCopy({ found: true, source: "publisher" });
+    mockBx.created = [];
+    document.querySelector<HTMLButtonElement>("#settings")!.click();
+    await flush();
+    expect(mockBx.created).toEqual(["https://labshelf.org/app/options/"]);
+    expect(mockBx.optionsPageOpened).toBe(false);
+  });
+});
 
 describe("popup on a library copy without its PDF, when the PDF search needs site access", () => {
   it("allow.b shows the PDF line with the needs-access text and an Allow button", async () => {

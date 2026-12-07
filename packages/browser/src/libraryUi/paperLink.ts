@@ -1,8 +1,7 @@
 // Handles web+labshelf: links on the library page: resolves a link's text to a paper and page, opens a `?link=` target and registers the page as the scheme's handler.
 import { derivePapersByCiteKey, formatError, parsePaperLink, type ILogger, type PaperRecord } from "@labshelf/core";
 import { showToast } from "@labshelf/core/dom";
-import { bx } from "../platform";
-import { openInOtherLibrary, openReader } from "./reader";
+import { appPageUrl, focusOpenReader, openReaderHere } from "./reader/readerTabs";
 import { listCachedPaperRecords } from "../storage";
 
 // ---- Resolving
@@ -21,7 +20,7 @@ export function resolvePaperLink(text: string, papers: readonly PaperRecord[]): 
 // ---- Opening
 export interface OpenPaperLinkDeps {
   readonly listRecords: () => Promise<PaperRecord[]>;
-  /** Opens the paper as a tab of the library workspace, so following a link leaves no extra browser tab. */
+  /** Opens the paper as a tab of the library workspace. */
   readonly openPaper: (paperId: string, page?: number) => void;
   readonly notifyError: (message: string) => void;
   readonly log: ILogger;
@@ -48,8 +47,6 @@ export async function openPaperLinkParam(search: string, deps: OpenPaperLinkDeps
 const LINK_SCHEME = "web+labshelf";
 
 interface ProtocolRegistration {
-  /** True when the manifest declares the handler itself (Firefox `protocol_handlers`). */
-  readonly declaredInManifest: boolean;
   readonly handlerUrl: string;
   readonly register: (scheme: string, url: string) => void;
   readonly log: ILogger;
@@ -57,7 +54,6 @@ interface ProtocolRegistration {
 
 /** Never throws: a browser that refuses the registration only loses the click-through. */
 export function registerPaperLinkHandler(reg: ProtocolRegistration): void {
-  if (reg.declaredInManifest) return;
   try {
     reg.register(LINK_SCHEME, reg.handlerUrl);
   } catch (err) {
@@ -69,19 +65,17 @@ export function registerPaperLinkHandler(reg: ProtocolRegistration): void {
 
 /** Opens the page's `?link=` target, then makes sure the browser sends web+labshelf: links here. */
 export function attachPaperLinkHandling(log: ILogger): void {
-  const handlerUrl = `${bx.runtime.getURL("libraryPage/index.html")}?link=%s`;
   registerPaperLinkHandler({
-    declaredInManifest: Boolean((bx.runtime.getManifest() as { protocol_handlers?: unknown }).protocol_handlers),
-    handlerUrl,
+    handlerUrl: appPageUrl("library", "?link=%s"),
     register: (scheme, url) => navigator.registerProtocolHandler(scheme, url),
     log,
   });
   void openPaperLinkParam(location.search, {
     listRecords: listCachedPaperRecords,
-    // The browser opens a new library tab per link: an already open library takes the paper and this tab closes.
+    // The browser opens a new library tab per link: a reader tab already open on the paper comes forward and this tab closes.
     openPaper: (paperId, page) => {
-      void openInOtherLibrary(paperId, page)
-        .then((handed) => handed ? window.close() : openReader(paperId, page))
+      void focusOpenReader(paperId)
+        .then((focused) => focused ? window.close() : openReaderHere(paperId, page))
         .catch((err: unknown) => void log.error("library-link", err));
     },
     notifyError: (message) => { showToast(message, "error"); },

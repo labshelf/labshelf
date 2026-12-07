@@ -1,19 +1,21 @@
-// Wires the LaTeX helper client of an extension page to the browser's native messaging and to a WebSocket transport
-// to LabShelf Helper's session port: binary frames in the connection message format.
+// Wires the LaTeX helper client of a page to LabShelf Helper over the paired Helper's authenticated loopback socket, and opens a WebSocket
+// transport to it (binary frames in the connection message format).
 import {
-  createNativeLatexHelper, decodeConnectionMessage, encodeConnectionMessage, HELPER_HOST_NAME, type HelperTransport, type IHelperTools, type ILatexHelper,
+  createNativeLatexHelper, decodeConnectionMessage, encodeConnectionMessage, type HelperTransport, type IHelperTools, type ILatexHelper,
 } from "@labshelf/core/helper";
 import { formatError, type ILogger } from "@labshelf/core";
-import { bx, connectBrowserNative } from "../platform";
+import { createSiteHelper, type SiteHelper } from "./siteHelper";
 
+let siteHelper: SiteHelper | undefined;
+
+/** The page's one site Helper: its pairing, remembered folder and connection, shared by the library location and the LaTeX helper. */
+export function readSiteHelper(): SiteHelper {
+  return (siteHelper ??= createSiteHelper());
+}
+
+/** The LaTeX helper of a page: its builds, cells and projects belong to a socket of their own on the paired Helper (the extension has no Helper path). */
 export function createBrowserLatexHelper(logger: ILogger): ILatexHelper & IHelperTools {
-  return createNativeLatexHelper({
-    logger,
-    extensionVersion: bx.runtime.getManifest().version,
-    origin: location.origin,
-    connectNative: () => connectBrowserNative(HELPER_HOST_NAME),
-    openSocket: (url) => openHelperSocket(url),
-  });
+  return createNativeLatexHelper({ logger, openSession: (hooks) => readSiteHelper().client.openSession(hooks) });
 }
 
 export type HelperConnectionConstructor = new (url: string) => Pick<

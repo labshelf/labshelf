@@ -1,7 +1,7 @@
 /** Verifies that every helper protocol message survives a JSON round trip and that malformed, unknown, oversized or wrong-version frames are rejected. */
 import { HELPER_HOST_NAME, PROTOCOL_VERSION, parseHelperMessage, type ToHelperMessage, type ToPageMessage, createNativeLatexHelper } from "../../src/helper/index";
 import { createHelperAnswerer, type HelperHandler, type HelperHandlers } from "../../src/helper/node/helperHandlers";
-import { createCellHandlers } from "../../src/helper/node/runHelperHost";
+import { createCellHandlers } from "../../src/helper/node/cellHandlers";
 import { type CellResult, type ICellRunner } from "../../src/qmd/compute/cellRunner";
 import { type ILogger } from "../../src/ports/index";
 import { fakeLogger, FakeHelper } from "./fakeHelperClient";
@@ -245,7 +245,7 @@ async function until(condition: () => boolean): Promise<void> {
 describe("helperClient cellResult warnings", () => {
   async function runWith(reply: Record<string, unknown>): Promise<CellResult> {
     const fake = new FakeHelper();
-    const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+    const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
     await helper.connect();
     const pending = helper.runCell({ code: "1/0", cwd: "paper:p1", timeoutMs: 1000, language: "mathematica", noteKey: "paper:p1" } as never, new AbortController().signal);
     await until(() => fake.receivedOfType("runCell").length === 1);

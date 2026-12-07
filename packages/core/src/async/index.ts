@@ -4,3 +4,4 @@ export * from "./debounce.js";
 export * from "./keyedQueue.js";
 export * from "./sleep.js";
 export * from "./replyClient.js";
+export * from "./withTimeout.js";

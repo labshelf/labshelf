@@ -6,7 +6,8 @@ import { join } from "node:path";
 
 import { PROTOCOL_VERSION, createNativeLatexHelper, deriveHelperStatus, parseHelperMessage, type ToHelperMessage, type ToPageMessage } from "../../src/helper/index";
 import { createHelperAnswerer, type HelperHandler, type HelperHandlers } from "../../src/helper/node/helperHandlers";
-import { createCellHandlers, runHelperHost } from "../../src/helper/node/runHelperHost";
+import { createCellHandlers } from "../../src/helper/node/cellHandlers";
+import { runHelperHost } from "../../src/helper/node/runHelperHost";
 import * as nodeCellRunner from "../../src/qmd/compute/node/nodeCellRunner";
 import * as locateToolModule from "../../src/qmd/compute/node/locateTool";
 import type { CellResult, ICellRunner } from "../../src/qmd/compute/cellRunner";
@@ -189,7 +190,7 @@ describe("3.1a runCell and restartCell guards", () => {
 
   it("3.1a sends the language and note key of a run through the client and returns the result's language and restarted flag", async () => protocol8(async () => {
     const fake = new FakeHelper();
-    const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+    const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
     await helper.connect();
     const pending = helper.runCell({ code: "1+1", cwd: "paper:p1", timeoutMs: 1000, language: "r", noteKey: "paper:p1" } as never, new AbortController().signal);
     await until(() => fake.receivedOfType("runCell").length === 1);
@@ -201,7 +202,7 @@ describe("3.1a runCell and restartCell guards", () => {
 
   it("3.1a posts a restartCell with the note key and language through the client", async () => protocol8(async () => {
     const fake = new FakeHelper();
-    const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+    const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
     await helper.connect();
     void (helper as unknown as { restartCell(noteKey: string, language: string): Promise<void> }).restartCell("paper:p1", "mathematica");
     await until(() => fake.receivedOfType("restartCell").length === 1);
@@ -380,7 +381,7 @@ describe("2.1a listVariables", () => {
 
   it("2.1a has the client send listVariables and resolve the reply's result", async () => {
     const fake = new FakeHelper();
-    const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+    const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
     await helper.connect();
     const pending = helper.listVariables("paper:p1", "r");
     await until(() => fake.receivedOfType("listVariables").length === 1);

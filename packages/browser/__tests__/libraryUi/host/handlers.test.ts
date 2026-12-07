@@ -1,14 +1,16 @@
 /** Spec site-access-allow, browser host half: Ask the author when the background could not look the address up for lack of site access. */
 const mockSendRuntime = jest.fn();
-jest.mock("../../../src/platform", () => ({ sendRuntime: (...a: unknown[]) => mockSendRuntime(...a) }));
+const mockPort = { available: jest.fn(() => true), request: (...a: unknown[]) => mockSendRuntime(...a) };
+jest.mock("../../../src/platform", () => ({}));
+jest.mock("../../../src/platform/extensionPort", () => ({ getExtensionPort: () => mockPort }));
 jest.mock("../../../src/capture", () => ({ attachPdfToPaper: jest.fn() }));
 jest.mock("../../../src/libraryUi/reader/readerTabs", () => ({ openReader: jest.fn() }));
 jest.mock("../../../src/storage", () => ({ createLibraryFileSystem: () => ({}) }));
 
-import { createPdfHandlers } from "../../../src/libraryUi/host/handlers";
+import { addTabPaper, createPdfHandlers, offerOpenTabs } from "../../../src/libraryUi/host/handlers";
 import type { HostContext } from "../../../src/libraryUi/host/context";
 
-function setup() {
+function setupCtx() {
   const posted: Array<{ type: string; [key: string]: unknown }> = [];
   const notices: Array<[string, string]> = [];
   const ctx = {
@@ -18,10 +20,18 @@ function setup() {
     notice: (kind: string, text: string) => notices.push([kind, text]),
     log: { log: async () => undefined, error: async () => undefined },
   } as unknown as HostContext;
-  return { handlers: createPdfHandlers(ctx), posted, notices, refresh: ctx.snapshots.refresh as jest.Mock };
+  return { ctx, posted, notices, refresh: ctx.snapshots.refresh as jest.Mock };
 }
 
-beforeEach(() => mockSendRuntime.mockReset());
+function setup() {
+  const parts = setupCtx();
+  return { ...parts, handlers: createPdfHandlers(parts.ctx) };
+}
+
+beforeEach(() => {
+  mockSendRuntime.mockReset();
+  mockPort.available.mockReset().mockReturnValue(true);
+});
 
 describe("askAuthor", () => {
   it("allow.c3 posts author.needsSiteAccess for a reply that needs site access", async () => {
@@ -82,5 +92,74 @@ describe("askAuthor", () => {
 
     expect(notices).toEqual([["error", "No author address or article page is known for this paper."]]);
     expect(posted.some((m) => m.type === "author.needsSiteAccess")).toBe(false);
+  });
+});
+
+describe("extension port", () => {
+  const noExtension = (): void => { mockPort.available.mockReturnValue(false); };
+
+  it("6.2a offerOpenTabs with the null port sends no tabs.list and offers no tab sources", async () => {
+    noExtension();
+    const { posted, ctx } = setupCtx();
+
+    await offerOpenTabs(ctx, "/");
+
+    expect(mockSendRuntime).not.toHaveBeenCalled();
+    expect(posted.some((m) => m.type === "add.sources")).toBe(false);
+  });
+
+  it("6.2a addTabPaper with the null port sends no capture.tab and posts no progress", async () => {
+    noExtension();
+    const { posted, ctx } = setupCtx();
+
+    await addTabPaper(ctx, "/", "7", "ask", false);
+
+    expect(mockSendRuntime).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+  });
+
+  it("6.2a findPdf and askAuthor with the null port send nothing and tell the person the extension is needed", async () => {
+    noExtension();
+    const { handlers, posted, notices } = setup();
+
+    await handlers.find("p1", false);
+    await handlers.askAuthor("p1");
+
+    expect(mockSendRuntime).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+    expect(notices.map(([kind]) => kind)).toEqual(["info", "info"]);
+    expect(notices.every(([, text]) => text.includes("extension"))).toBe(true);
+  });
+
+  it("6.2b findPdf with an available port sends the same paper.findPdf messages as before", async () => {
+    mockSendRuntime.mockResolvedValue({ id: "p1", attached: true, source: "unpaywall" });
+    const { handlers } = setup();
+
+    await handlers.find("p1", false);
+    await handlers.find("p1", true);
+
+    expect(mockSendRuntime.mock.calls).toEqual([[{ type: "paper.findPdf", id: "p1" }], [{ type: "paper.findPdf", id: "p1", replace: true }]]);
+  });
+
+  it("8.4 askAuthor with an available port sends paper.askAuthor", async () => {
+    mockSendRuntime.mockResolvedValue({ opened: "mail" });
+    const { handlers } = setup();
+
+    await handlers.askAuthor("p1");
+
+    expect(mockSendRuntime.mock.calls).toEqual([[{ type: "paper.askAuthor", id: "p1" }]]);
+  });
+
+  it("8.4 openForPdf, offerOpenTabs and addTabPaper never send tabs.list, capture.tab or paper.openForPdf, even with the extension", async () => {
+    const { handlers, posted, notices, ctx } = setup();
+    const access = { kind: "login", url: "https://x.test/" } as never;
+
+    await handlers.openForPdf("p1", access);
+    await offerOpenTabs(ctx, "/");
+    await addTabPaper(ctx, "/", "7", "ask", false);
+
+    expect(mockSendRuntime).not.toHaveBeenCalled();
+    expect(posted.some((m) => m.type === "add.sources" || m.type === "progress")).toBe(false);
+    expect(notices.length).toBeGreaterThan(0);
   });
 });

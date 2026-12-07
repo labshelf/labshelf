@@ -1,5 +1,5 @@
 /*
- * Styles the storage banner and the move offer shown above the library and in the popup.
+ * Styles the storage banners (the location gate, the trial banner and the move offer) shown above the library and in the popup.
  * Requires core tokens.css and base.css.
  */
 .lsrc-banner {
@@ -39,3 +39,13 @@
 .lsrc-alt strong { color: var(--ls-fg); font-weight: 600; }
 .lsrc-check { display: inline-flex; align-items: center; gap: var(--ls-space-2); margin-left: calc(-1 * var(--ls-space-3)); }
 .lsrc-check svg { width: 12px; height: 12px; }
+/* The trial banner: one persistent warning line with its Move action beside the text. */
+.lsrc-banner.lsrc-trial { align-items: center; }
+.lsrc-trial .lsrc-actions { margin-top: 0; flex-shrink: 0; }
+.lsrc-trial-text { font-weight: 600; }
+/* The Helper's steps in the gate, numbered in order. */
+.lsrc-steps { margin: var(--ls-space-5) 0 0; padding-left: var(--ls-space-6); display: flex; flex-direction: column; gap: var(--ls-space-4); }
+.lsrc-step-title { font-weight: 600; }
+.lsrc-steps .lsrc-actions { margin-top: var(--ls-space-3); }
+.lsrc-steps .lsrc-actions .ls-btn-primary { width: auto; }
+.lsrc-steps a.ls-btn { display: inline-flex; align-items: center; gap: var(--ls-space-2); text-decoration: none; }

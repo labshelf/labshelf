@@ -19,16 +19,6 @@ export function createBridgeShim(helperExecutableName: string): string {
   return `@echo off\r\n"%~dp0${helperExecutableName}" ${BRIDGE_HOST_FLAG} %*\r\n`;
 }
 
-export async function createBridgeAlias(binaryPath: string, platform: NodeJS.Platform): Promise<string> {
-  const alias = createBridgeAliasPath(binaryPath, platform);
-  await fs.rm(alias, { force: true });
-  const binaryName = pathApi(platform).basename(binaryPath);
-  // A relative target keeps the link valid when the folder is moved.
-  if (platform === "win32") await fs.writeFile(alias, createBridgeShim(binaryName));
-  else await fs.symlink(binaryName, alias);
-  return alias;
-}
-
 export async function removeBridgeAlias(binaryPath: string, platform: NodeJS.Platform): Promise<void> {
   await fs.rm(createBridgeAliasPath(binaryPath, platform), { force: true });
 }

@@ -5,10 +5,11 @@ import {
 } from "@labshelf/core";
 import { askInputBox, pickQuickEntry } from "@labshelf/core/dom";
 import { bx, type LibraryChangedEvent } from "../../platform";
+import { runsOnSite } from "../../platform/extensionPort";
 import { createBrowserNoteFileIo, createLibraryFileSystem, createLibraryMutations, createPaperNotesPort, type LibraryMutations } from "../../storage";
 import {
-  addTabPaper, createFolder, createLibraryUiHost, createMigrationDeps, createPaperFileHandlers, createPdfHandlers, exportAnnotations, offerOpenTabs, removeFolder,
-  renameFolder, setReadingStatus, writeClipboard, type PaperFileHandlers, type PdfHandlers,
+  addTabPaper, connectExtensionCaptures, importByIdentifier, createFolder, createLibraryUiHost, createMigrationDeps, createPaperFileHandlers, createPdfHandlers, exportAnnotations, offerOpenTabs, removeFolder,
+  renameFolder, setReadingStatus, writeClipboard, type ExtensionCaptures, type PaperFileHandlers, type PdfHandlers,
 } from "./handlers";
 import { createBrowserMigration, type BrowserMigration } from "./migration";
 import { createBrowserShareHost, type ShareLinkRelay } from "./browserShareHost";
@@ -53,6 +54,8 @@ function createHostCompositionRoot(endpoint: HostEndpoint, log: ILogger): HostCo
 
 /** @returns a function that stops listening */
 function watchChangeNotices(ctx: HostContext): () => void {
+  // The background's notices come through runtime messages, which the website does not have (its pages talk over BroadcastChannel, see watchLibraryChanges).
+  if (runsOnSite()) return () => undefined;
   // Must stay synchronous and return nothing: a listener returning a Promise would answer popup requests with undefined.
   const onRuntime = (msg: unknown): void => {
     const change = msg as LibraryChangedEvent | undefined;
@@ -146,6 +149,7 @@ function dispatch(ctx: HostContext, { ui, pdf, files, migration }: Handlers, loa
     case "paper.trash": run(ctx, () => setPapersInTrash(ui, m.ids, true)); return;
     case "paper.restore": run(ctx, () => setPapersInTrash(ui, m.ids, false)); return;
     case "paper.add": run(ctx, () => offerOpenTabs(ctx, m.folder)); return;
+    case "paper.importIdentifier": run(ctx, () => importByIdentifier(ctx, m.input, m.folder)); return;
     case "paper.addFrom": run(ctx, () => addTabPaper(ctx, m.folder, m.sourceId, m.ifNoPdf, m.retryPdf)); return;
     case "project.openSource": options.usedIn?.openProjectFile(m.project, m.file, m.line); return;
     case "note.open": openNoteRef(options, m.ref); return;
@@ -197,7 +201,14 @@ export async function addToSpace(
 export function attachLibraryHost(
   endpoint: HostEndpoint, options: LibraryHostOptions,
 ): { reloadSnapshots(): Promise<void>; libraryFolders(): Array<{ label: string; path: string }>; paperIdAtPath(path: string): Promise<string | null>; paperTabName(id: string): string | undefined; papers(): Promise<PaperRecord[]>; sharing: ShareHost; addProjectSharing(deps: ProjectShareDeps): void } {
-  const ctx = createHostCompositionRoot(endpoint, options.log);
+  // Every snapshot posted means the library may have changed: the extension's index follows it.
+  let captures: ExtensionCaptures | undefined;
+  const tapped: HostEndpoint = {
+    ...endpoint,
+    subscribe: (listener) => endpoint.subscribe(listener),
+    post: (m) => { endpoint.post(m); if (m.type === "snapshot") captures?.libraryChanged(); },
+  };
+  const ctx = createHostCompositionRoot(tapped, options.log);
   // The pane shows Used in only where all three open messages are answered: Spaces open in a tab and the page can open projects.
   if (options.usedIn?.citeKeyRename) ctx.citeKeyRename = options.usedIn.citeKeyRename;
   if (options.usedIn && options.spaces?.port) ctx.usedIn = createUsedIn(options.usedIn, options.log, () => endpoint.post({ type: "sidecarChanged", id: null }));
@@ -222,6 +233,7 @@ export function attachLibraryHost(
   });
   watchLibraryChanges(ctx.snapshots, ctx.log);
   watchChangeNotices(ctx);
+  captures = connectExtensionCaptures(ctx, loaded);
   return {
     reloadSnapshots: () => ctx.snapshots.reload(),
     libraryFolders: () => listFolderPaths(ctx.snapshots.current().folders),

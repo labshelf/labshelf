@@ -204,6 +204,35 @@ export class LibraryFileOperations {
     await fs.rename(entryPath(source), entryPath(target));
   }
 
+  /** rename that refuses an existing destination with EEXIST, except the source itself (a case-only rename on a case-insensitive disk). */
+  async renameNoReplace(from: string, to: string): Promise<void> {
+    const target = await this.parentOf(to);
+    const existing = await fs.lstat(entryPath(target)).catch(() => undefined);
+    if (existing) {
+      const source = await fs.lstat(entryPath(await this.parentOf(from)));
+      if (source.ino !== existing.ino || source.dev !== existing.dev) {
+        throw Object.assign(new Error(`Cannot rename "${from}": "${to}" already exists`), { code: "EEXIST" });
+      }
+    }
+    await this.rename(from, to);
+  }
+
+  /** Deletes a file or a folder tree; a missing entry is already removed. Symlinks are removed, never followed. */
+  async removeTree(relative: string): Promise<void> {
+    const parent = await this.parentOf(relative);
+    await assertInLibrary(parent.realRoot, parent.realParent);
+    await fs.rm(entryPath(parent), { recursive: true, force: true });
+  }
+
+  /** Hands the confined absolute path of the entry to `moveToTrash`. */
+  async trash(relative: string, moveToTrash: (target: string) => Promise<void>): Promise<void> {
+    const parent = await this.parentOf(relative);
+    const target = entryPath(parent);
+    await fs.lstat(target);
+    await assertInLibrary(parent.realRoot, parent.realParent);
+    await moveToTrash(target);
+  }
+
   /** Paper folders at any depth under papers/: a folder holding a metadata file is a paper and is not descended into. */
   async paperCount(): Promise<number> {
     return countPaperFolders(path.join(this.root, "papers"));

@@ -70,7 +70,7 @@ afterEach(() => {
 
 describe("exports", () => {
   it("5.1c exports the same helpers as bx.ts", () => {
-    for (const name of ["bx", "sendRuntime", "downloadBytes", "downloadTextFile", "openBlobTab", "watchVisibility", "connectBrowserNative"]) {
+    for (const name of ["bx", "sendRuntime", "downloadBytes", "downloadTextFile", "openBlobTab", "watchVisibility"]) {
       expect((web as unknown as Record<string, unknown>)[name]).toBeDefined();
     }
   });
@@ -122,12 +122,6 @@ describe("sendRuntime", () => {
     expect(error).toBeInstanceOf(Error);
     const named = error as Error;
     expect([named.name, named.constructor.name]).toContain("ExtensionUnavailable");
-  });
-});
-
-describe("connectBrowserNative", () => {
-  it("5.1c throws because there is no native host on the site", () => {
-    expect(() => web.connectBrowserNative("labshelf_host")).toThrow();
   });
 });
 

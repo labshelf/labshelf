@@ -6,6 +6,7 @@ import {
   type D1Database, type DirectoryDeps, type DirectoryEnv, type Row,
 } from "./common";
 import { BUSYTEX_PREFIX, handleBusytexRequest, type AssetBucket } from "./busytexAssets";
+import { handleRuntimeRequest, RUNTIME_PREFIX } from "./runtimeAssets";
 import { proxyOauthToken } from "./oauthToken";
 import { self } from "./self";
 
@@ -190,19 +191,21 @@ export async function handleDirectoryRequest(request: Request, env: DirectoryEnv
   }
 }
 
-/** The website Worker's bindings: the directory's, plus the R2 bucket holding the browser LaTeX engine. */
+/** The website Worker's bindings: the directory's, plus the R2 bucket holding the browser LaTeX engine and the self-hosted runtimes. */
 interface WebsiteEnv extends DirectoryEnv { ASSETS_BUCKET: AssetBucket }
 
 /**
- * The website Worker entry named by wrangler.jsonc `main`: /busytex/* from R2, every other routed path (/api/*) to the directory.
+ * The website Worker entry named by wrangler.jsonc `main`: /busytex/* and /runtimes/* from R2, every other routed path (/api/*) to the directory.
  * @public
  */
 export default {
   fetch: (request: Request, env: WebsiteEnv, ctx: { waitUntil(promise: Promise<unknown>): void }) => {
-    if (new URL(request.url).pathname.startsWith(BUSYTEX_PREFIX)) {
+    const { pathname } = new URL(request.url);
+    const fromBucket = pathname.startsWith(BUSYTEX_PREFIX) ? handleBusytexRequest : pathname.startsWith(RUNTIME_PREFIX) ? handleRuntimeRequest : undefined;
+    if (fromBucket) {
       // caches.default is the Workers runtime's edge cache; the DOM typings do not declare it.
       const cache = (caches as unknown as { default: Cache }).default;
-      return handleBusytexRequest(request, { bucket: env.ASSETS_BUCKET, cache, waitUntil: (promise) => ctx.waitUntil(promise) });
+      return fromBucket(request, { bucket: env.ASSETS_BUCKET, cache, waitUntil: (promise) => ctx.waitUntil(promise) });
     }
     return handleDirectoryRequest(request, env);
   },

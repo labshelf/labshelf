@@ -27,11 +27,11 @@ import type { ConsultSetup } from "@labshelf/core/consult";
 import { createInPageChannel, startReader, PerfMarks, resolveTheme, showToast } from "@labshelf/core/dom";
 import { createAiCredentialStore } from "../../platform/settings";
 import { readAiSettings, saveProviderKey } from "../../platform/aiSettings";
-import { bx, createBrowserLogger, createPdfWorker, extensionPdfAssets, pdfjsAssetUrl, downloadTextFile, readThemePref, onThemeChange, type ReaderThemesChangedEvent } from "../../platform";
+import { createBrowserLogger, createPdfWorker, extensionPdfAssets, pdfjsAssetUrl, downloadTextFile, readThemePref, onThemeChange, type ReaderThemesChangedEvent } from "../../platform";
 import { getBrowserCellPorts } from "../../helper";
 import { createBrowserEquationPort, createBrowserSourceFacts } from "../../equations/equationPort";
 import { createBrowserNoteFileIo, createLibraryFileSystem, createPaperNotesPort, createReaderThemesPort, createSidecarPort, readCachedPaperRecord } from "../../storage";
-import { loadReaderPrefs, moveReaderIntoLibrary, onReaderPrefsChange, toggleLibraryDetails, parseReaderQuery } from "./readerTabs";
+import { answerReaderFocus, appPageUrl, loadReaderPrefs, onReaderPrefsChange, onReaderThemesChanged, toggleLibraryDetails, parseReaderQuery } from "./readerTabs";
 import { followLiveNotes } from "../../localSync/liveFiles";
 import { readPageLiveFiles } from "../../storage/libraryFileSystem";
 import { createReaderCite } from "../../writing";
@@ -55,7 +55,7 @@ const saveAiKey = async (provider: AiProvider, key: string): Promise<void> => { 
  */
 function createReaderPaperObjects(): PaperObjectsPort {
   return createLazyPaperObjects(() => import("../../paperObjects/index.js").then(({ createBrowserPaperObjects }) => createBrowserPaperObjects({
-    fs, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials, aiSettings: readAiSettings,
+    fs, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { location.assign(appPageUrl("options")); }, credentials: aiCredentials, aiSettings: readAiSettings,
     loadPdfjs: () => import(pdfjsAssetUrl("build/pdf.min.mjs")),
   })));
 }
@@ -100,13 +100,7 @@ async function writeClipboard(text: string): Promise<void> {
 }
 
 async function openExternal(url: string): Promise<void> {
-  const current = await bx.tabs.getCurrent().catch(() => undefined);
-  await bx.tabs.create({
-    url,
-    active: true,
-    ...(current?.index !== undefined ? { index: current.index + 1 } : {}),
-    ...(current?.id !== undefined ? { openerTabId: current.id } : {}),
-  });
+  window.open(url, "_blank", "noopener");
 }
 
 async function readPdfBytes(paper: PaperRecord): Promise<ArrayBuffer> {
@@ -164,7 +158,7 @@ function createHostWithChannel(
     restartCell: getBrowserCellPorts(logger).restartCell,
     installPython: getBrowserCellPorts(logger).installPython,
     noteFiles: (request) => answerNoteFileRequest(noteFileIo, paper.path, request),
-    extractEquation: createBrowserEquationPort({ fs, paper, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: aiCredentials, aiSettings: readAiSettings }),
+    extractEquation: createBrowserEquationPort({ fs, paper, logger, helper: getBrowserCellPorts(logger).helper, openHelperSetup: () => { location.assign(appPageUrl("options")); }, credentials: aiCredentials, aiSettings: readAiSettings }),
     sidecarChanged: (change) => sendSidecarChange(paper.id, change),
     paperObjects,
     ...(preview ? { preview } : readerOnlyPorts(paper)),
@@ -198,10 +192,7 @@ function bootParams(paper: PaperRecord, prefs: ReaderPrefs, preview: boolean): R
 function forwardChangesToHost(host: ReaderHostController, setPrefs: (prefs: ReaderPrefs) => void): void {
   onThemeChange((theme) => host.onAutoThemeChange(theme));
   onReaderPrefsChange((next) => { setPrefs(next); host.onPrefsChange(); });
-  bx.runtime.onMessage.addListener((message: unknown) => {
-    const event = message as Partial<ReaderThemesChangedEvent> | null;
-    if (event?.type === "reader.themesChanged" && Array.isArray(event.themes)) { host.onCustomThemesChange(event.themes); }
-  });
+  onReaderThemesChanged((themes) => host.onCustomThemesChange(themes as ReaderThemesChangedEvent["themes"]));
   // Annotations may have changed while this tab was in the background.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void host.refreshAnnotations().catch(() => undefined);
@@ -246,11 +237,8 @@ async function main(): Promise<void> {
   if (preview) { await openPreview(preview); return; }
   const { paperId, page } = parseReaderQuery(location.search);
   if (!paperId) { showFatal("No paper was given to open. Open a paper from the LabShelf library."); return; }
-  // Papers are read in the library's workspace; only the workspace's frame runs the reader here.
-  if (window.top === window) {
-    if (await moveReaderIntoLibrary(paperId, page) === "moved") showFatal("This paper is open in the LabShelf library tab.");
-    return;
-  }
+  // A reader tab of its own comes forward when the library or a link asks for its paper; the workspace's frame leaves that to its library.
+  if (window.top === window) answerReaderFocus(paperId);
 
   const opened = await loadOpenablePaper(paperId);
   if (!opened) return;

@@ -49,25 +49,26 @@ describe("folderTreeStore", () => {
   });
 });
 
-// Pins the library id of each library source: fixed for browser storage, derived from the root for the bridge, the stored id for a picked folder.
+// Pins the library id of each library location: fixed for the trial store (and none, which reaches it), the Helper's folder id, the stored id for a picked folder.
 describe("deriveLibraryId", () => {
-  it("names browser storage `browser`", async () => {
-    expect(await deriveLibraryId({ kind: "browser", reason: "not-installed" }, undefined)).toBe("browser");
+  it("names the trial store and no location `trial`", async () => {
+    expect(await deriveLibraryId({ kind: "trial" }, undefined)).toBe("trial");
+    expect(await deriveLibraryId({ kind: "none", reason: "not-chosen" }, undefined)).toBe("trial");
   });
 
-  it("derives a stable bridge id from the root the helper reports", async () => {
-    const id = await deriveLibraryId({ kind: "folder", root: "/home/ada/Papers", via: "bridge" }, undefined);
-    expect(id).toMatch(/^bridge:[0-9a-f]{16}$/);
-    expect(await deriveLibraryId({ kind: "folder", root: "/home/ada/Papers", via: "bridge" }, "picked-id")).toBe(id);
-    expect(await deriveLibraryId({ kind: "folder", root: "/home/ada/Other", via: "bridge" }, undefined)).not.toBe(id);
+  it("derives a stable Helper id from the folder id the Helper reports", async () => {
+    const id = await deriveLibraryId({ kind: "folder", via: "helper", folderId: "f1", name: "Papers" }, undefined);
+    expect(id).toBe("helper:f1");
+    expect(await deriveLibraryId({ kind: "folder", via: "helper", folderId: "f1", name: "Renamed" }, "picked-id")).toBe(id);
+    expect(await deriveLibraryId({ kind: "folder", via: "helper", folderId: "f2", name: "Papers" }, undefined)).not.toBe(id);
   });
 
   it("uses the id stored with the picked folder", async () => {
-    expect(await deriveLibraryId({ kind: "folder", root: "Papers", via: "picked" }, "abc")).toBe("abc");
+    expect(await deriveLibraryId({ kind: "folder", via: "picked", name: "Papers" }, "abc")).toBe("abc");
   });
 
   it("refuses a picked folder without a stored id", async () => {
-    await expect(deriveLibraryId({ kind: "folder", root: "Papers", via: "picked" }, undefined)).rejects.toThrow(/Papers/);
+    await expect(deriveLibraryId({ kind: "folder", via: "picked", name: "Papers" }, undefined)).rejects.toThrow(/Papers/);
   });
 });
 

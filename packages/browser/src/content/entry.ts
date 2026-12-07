@@ -2,6 +2,7 @@
 import {
   isGoogleSearchUrl, findGoogleHits, isPaperHit, readGoogleHit, isScholarUrl, readScholarHit, createLibraryFindItem,
 } from "./identifiers";
+import { SITE_OPTIONS_URL } from "../platform/siteUrl";
 import { closeMenu, askNoPdf, showDialog, showMenu } from "@labshelf/core/dom";
 import {
   sendRuntime,
@@ -160,7 +161,7 @@ async function save(m: ResultButton, folder?: string, ifNoPdf: MissingPdfAction 
         setState(m, "idle", NOT_SAVED);
         if (choice === "save") return save(m, folder, "save");
         if (choice === "settings") {
-          await sendRuntime({ type: "settings.openSiteAccess" });
+          window.open(SITE_OPTIONS_URL, "_blank", "noopener");
           setState(m, "idle", "Not saved. Allow access to publisher sites in LabShelf Settings, then click to save.");
         }
         return;

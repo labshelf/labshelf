@@ -34,12 +34,21 @@ Name: "installpython"; Description: "Install Python for calculations in notes"; 
 Source: "{#SourceBinary}"; DestDir: "{app}"; DestName: "labshelf-helper.exe"; Flags: ignoreversion
 
 [Run]
+; --register writes the HKCU Run value and the HKCU\Software\Classes\labshelf handler; the last entry starts the Helper now.
 Filename: "{app}\labshelf-helper.exe"; Parameters: "--register"; Flags: runhidden waituntilterminated
 ; A failed Python install never fails the helper install: the exit code is ignored, and the browser offers the install again.
 Filename: "{app}\labshelf-helper.exe"; Parameters: "--install-python"; Tasks: installpython; StatusMsg: "Installing Python..."; Flags: runhidden waituntilterminated
+Filename: "{app}\labshelf-helper.exe"; Parameters: "--serve"; Flags: runhidden nowait
 
 [UninstallRun]
 Filename: "{app}\labshelf-helper.exe"; Parameters: "--unregister"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterHelper"
+; The running Helper holds its executable open; stop it so the uninstaller can delete it.
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM labshelf-helper.exe"; Flags: runhidden waituntilterminated; RunOnceId: "StopHelper"
+
+; What --register writes, removed on uninstall even when --unregister failed; never created here.
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "LabShelf Helper"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Classes\labshelf"; Flags: uninsdeletekey dontcreatekey
 
 ; The helper replaces its own executable on update and leaves these behind.
 [UninstallDelete]

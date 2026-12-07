@@ -1,0 +1,23 @@
+# Notes for the final finish pass (sessions not closed one by one, by the user's request)
+
+- helper.md: page side of the site client (ports probed with siteHello, secret stored as pairingId.secret, pairing only on request, 4401 clears it, backoff 1/2/5/10 s while visible, capabilities from siteReady only); CLI flags --pairings, --revoke, --folders, --forget-folder, --uninstall --remove-site-data.
+- code.md: core helper/node cellHandlers.ts, webSocketFrames.ts, siteHelperClient.ts, helperLibraryFileSystem.ts; nativeHost runSystemCommand; terminal loginItem.ts, urlScheme.ts, pairingsCommand.ts; browser storage/trialFileSystem.ts, helper/siteHelper.ts, platform/secretStore.ts, bxShared.ts, extensionPort.ts, bx.site, caps.addFromTabs, appPageUrl + BroadcastChannel reader focus.
+- directory.md: /api/oauth/token accepts refresh_token (6.6).
+- uninstallStandaloneHelper.test.ts first case still named "removes both manifests" though registration writes none.
+- Windows: SEA exe is a console binary; the Run value and labshelf:// open may flash a console window (check by hand).
+- core helper/node/index.ts exports createFolderRegistry (4.2, outside its paths).
+- code.md placement: packages/browser/src/remoteLibrary/mirrorClient.ts and mirrorFileSystem.ts are the one Mirror client (app and /open/); storage/library trialBanner.ts, platform/platformInfo.ts, moveTrialLibrary deferred deletes; gate per-browser steps in ui.md.
+- research briefs local-sync/research/open-cloud.brief.yaml and website-app/research/website.brief.yaml point to old website/src/open/remoteClient.ts.
+- relay/signIn.ts: narrow SignInInTabOptions.store to Pick<RelayAccountStore,'tokens'> to drop the cast in banner.ts.
+- native-host.md: the extension has no nativeMessaging (8.1).
+- remote-library.md: /open/ -> /app/ handoff (sessionStorage key labshelf.open.mirrorToken, ?source=mirror); key duplicated in website/src/open/forward.ts and packages/browser/src/storage/library/banner.ts.
+- core helperClient.ts/helperClientConnection.ts native handshake (connectNative, HandshakeDeps, createNativeTransport) has no production caller after 8.4; remove with its tests if VS Code/terminal don't use it.
+- code.md/website doc: website/src/app/serviceWorker.ts, app/sw.js + manifest.webmanifest from the website build; PWA icons lack 192/512 PNG (check install prompt in A10); skipWaiting may strand an open tab's lazy chunks.
+- directory.md#deploy and code.md: website/_headers (CSP, baseline headers), app/registerWorker.js; style-src 'unsafe-inline' decision (D11 revised); openStyles.ts dead (10.2 deletes /open/ modules).
+- 10.2: website/src/open/runtimes is self-hosted but has no importer (app cells run via the Helper); openStyles.ts + its headers.test block can go; runtimeAssets.ts repeats ~30 lines of busytexAssets.ts. USER must run: cd website && npx wrangler login; cd .. && node website/tools/uploadRuntimes.mjs (R2 upload, ~152 objects), then deploy.
+- directory.md#deploy: deploy triggers on packages/browser/**, test job gate, wrangler pinned 4.171.1, staging env (labshelf-website-staging, workers.dev, own D1 labshelf-directory-staging with placeholder id).
+- USER setup (10.3): d1 create labshelf-directory-staging and paste its id; d1 migrations apply --env staging; wrangler secret put DIRECTORY_SECRET/DIRECTORY_SIGNING_KEY --env staging; token needs account-level Workers perms; branch protection requires check `test`; consider pull_request trigger.
+- code.md: platform/fetchBroker.ts, platform/siteIndex.ts, core helper/node/fetchHandlers.ts (fetchUrl in 8 MiB parts); no test for draftView reading the site index.
+- code.md: platform/fetchBroker.ts, platform/siteIndex.ts, core helper/node/fetchHandlers.ts (fetchUrl in 8 MiB parts); no test for draftView reading the site index.
+- KNOWN LIMITS on the site: pdfFinder follows doi.org redirects to publisher hosts (blocked by CSP/CORS, not brokered); GitHub device-flow login for template publishing has no CORS (fails on the site unless brokered). code.md: CSP rule connect-src = fixed origins the code fetches, checked by headers.test.ts.
+- code.md/helper.md: core metadata/companionHosts.ts is the one host list; library UI host contract: importIdentifier capability, onChange hook, paper.importIdentifier message. Old alias names FETCH_URL_HOSTS/NO_CORS_FETCH_HOSTS/SITE_PROXIED_HOSTS/SITE_CORS_HOSTS remain.

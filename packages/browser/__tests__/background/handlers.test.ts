@@ -8,12 +8,12 @@ const mockAttach = jest.fn(async () => ({ record: {}, written: true }));
 const mockPublishedDoiOf = jest.fn();
 const mockBroadcast = jest.fn();
 const mockHasSiteAccess = jest.fn();
-const mockQueryTabs = jest.fn();
+const mockCreateTab = jest.fn(async (_props: unknown) => ({ id: 9 }));
 const mockReadTabDraft = jest.fn();
 const mockRefreshPdfSearch = jest.fn();
 
 jest.mock("../../src/platform", () => ({
-  bx: { tabs: { query: (q: unknown) => mockQueryTabs(q), get: async () => ({ url: "https://x.org/a" }) } },
+  bx: { tabs: { create: (props: unknown) => mockCreateTab(props), get: async () => ({ url: "https://x.org/a" }) } },
   readSettings: async () => ({ contactEmail: "me@uni.edu" }),
   hasSiteAccess: () => mockHasSiteAccess(),
 }));
@@ -24,7 +24,7 @@ jest.mock("../../src/capture/index", () => ({
   attachPdfToPaper: (...a: unknown[]) => (mockAttach as (...x: unknown[]) => unknown)(...a),
   createDraftFromPaper: (...a: unknown[]) => mockDraftFromRecord(...a),
   findPdf: (...a: unknown[]) => mockFindPdf(...a),
-  normalizeFolder: (f: string) => f,
+  normalizeFolder: (folder?: string) => folder ?? "papers",
   derivePdfMiss: () => ({ reason: "miss-summary" }),
   refreshPdfSearch: (...a: unknown[]) => mockRefreshPdfSearch(...a),
 }));
@@ -38,7 +38,7 @@ jest.mock("@labshelf/core", () => ({
   findPublishedDoi: (...a: unknown[]) => mockPublishedDoiOf(...a),
 }));
 
-import { answerCaptureFindPdf, answerFindBetterPdf, answerListTabs } from "../../src/background/handlers";
+import { answerCaptureFindPdf, answerFetch, answerFindBetterPdf, answerLibraryOpen } from "../../src/background/handlers";
 
 const log: ILogger = { log: async () => undefined, error: async () => undefined };
 const mutations = {} as never;
@@ -58,23 +58,79 @@ beforeEach(() => {
   mockHasSiteAccess.mockResolvedValue(true);
 });
 
-describe("answerListTabs", () => {
-  it("lists the current window's web tabs when the all-sites grant is held", async () => {
-    mockQueryTabs.mockResolvedValue([
-      { id: 1, title: "Paper", url: "https://x.org/a" },
-      { id: 2, title: "Settings", url: "chrome://settings" },
-    ]);
-    await expect(answerListTabs(log)).resolves.toEqual([{ id: 1, title: "Paper", url: "https://x.org/a" }]);
-    expect(mockQueryTabs).toHaveBeenCalledWith({ currentWindow: true });
+describe("answerFetch", () => {
+  const okResponse = (url: string, body = "hello") =>
+    Object.assign(new Response(body, { status: 200, headers: { "content-type": "text/xml" } }), {}) as Response & { url: string };
+  const fetchFn = jest.fn(async (input: string) => {
+    const res = okResponse(input);
+    Object.defineProperty(res, "url", { value: input });
+    return res;
   });
 
-  it("lists nothing, without asking for the tabs, when the grant is missing, saying so once in the log", async () => {
-    mockHasSiteAccess.mockResolvedValue(false);
-    const logged = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };
-    await expect(answerListTabs(logged)).resolves.toEqual([]);
-    expect(mockQueryTabs).not.toHaveBeenCalled();
-    expect(logged.log).toHaveBeenCalledTimes(1);
-    expect(logged.log).toHaveBeenCalledWith("INFO", "background", expect.stringContaining("no site access"));
+  beforeEach(() => fetchFn.mockClear());
+
+  it.each([
+    "https://export.arxiv.org/api/query?id_list=2101.00001",
+    "https://dblp.org/search/publ/api?q=x",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC1/",
+    "https://pmc-oa-opendata.s3.amazonaws.com/oa_comm/x.pdf",
+  ])("8.1c answers a GET to the listed host %s with its status, type and base64 body", async (url) => {
+    const reply = await answerFetch({ type: "fetch", url }, fetchFn as unknown as typeof fetch);
+    expect(reply).toEqual({ ok: true, status: 200, url, contentType: "text/xml", body: btoa("hello") });
+    expect(fetchFn).toHaveBeenCalledWith(url, expect.objectContaining({ method: "GET", credentials: "omit" }));
+  });
+
+  it("8.1c answers an explicit GET", async () => {
+    await expect(answerFetch({ type: "fetch", url: "https://dblp.org/x", method: "GET" }, fetchFn as unknown as typeof fetch)).resolves.toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["another host", "https://example.org/x"],
+    ["a subdomain of a listed host", "https://evil.dblp.org/x"],
+    ["a host that ends like a listed one", "https://notdblp.org/x"],
+    ["plain http", "http://dblp.org/x"],
+    ["a port", "https://dblp.org:8443/x"],
+    ["credentials in the URL", "https://user:pw@dblp.org/x"],
+    ["not a URL", "dblp.org/x"],
+  ])("8.1c refuses %s without fetching", async (_what, url) => {
+    await expect(answerFetch({ type: "fetch", url }, fetchFn as unknown as typeof fetch)).rejects.toThrow(/not allowed/i);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it.each(["POST", "PUT", "DELETE", "HEAD", "get"])("8.1c refuses method %s without fetching", async (method) => {
+    await expect(answerFetch({ type: "fetch", url: "https://dblp.org/x", method }, fetchFn as unknown as typeof fetch)).rejects.toThrow(/not allowed/i);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("8.1c refuses a response that was redirected off the list", async () => {
+    const redirected = jest.fn(async () => {
+      const res = okResponse("https://example.org/landing");
+      Object.defineProperty(res, "url", { value: "https://example.org/landing" });
+      return res;
+    });
+    await expect(answerFetch({ type: "fetch", url: "https://dblp.org/x" }, redirected as unknown as typeof fetch)).rejects.toThrow(/not allowed/i);
+  });
+});
+
+describe("answerLibraryOpen", () => {
+  it("8.1c opens the app on the site, not an extension page", async () => {
+    await expect(answerLibraryOpen({ type: "library.open" })).resolves.toEqual({ opened: true });
+    expect(mockCreateTab).toHaveBeenCalledWith({ url: "https://labshelf.org/app/#/papers" });
+  });
+
+  it("8.1c names the paper and the folder in the app URL", async () => {
+    await answerLibraryOpen({ type: "library.open", folder: "papers/ml", paperId: "p 1" });
+    const { url } = mockCreateTab.mock.calls[0]![0] as { url: string };
+    expect(url.startsWith("https://labshelf.org/app/?paper=p%201#/papers/ml")).toBe(true);
+  });
+});
+
+describe("removed app-page handlers", () => {
+  it("8.1c are no longer exported", async () => {
+    const handlers = (await import("../../src/background/handlers")) as Record<string, unknown>;
+    for (const name of ["answerListTabs", "answerCaptureTab", "answerOpenForPdf", "answerOpenSiteAccessSettings"]) {
+      expect(handlers[name]).toBeUndefined();
+    }
   });
 });
 

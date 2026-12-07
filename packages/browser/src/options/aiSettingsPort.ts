@@ -2,7 +2,7 @@
 // keys added in another app (records read through LabShelf Helper), pix2tex through the helper, and the Test results kept in memory.
 // Without a ready helper the browser offers no AI feature, and the snapshot says so. A save or test asks for the provider's origin before it.
 import {
-  AI_DEFAULT_VISION_MODELS, connectionBaseUrl, deriveAiKeyNotices, formatError, hideAiKeyNotice, recordAiKeyAdded, resolveAiUse, resolveAiUseWithKeys,
+  AI_DEFAULT_VISION_MODELS, AI_PRESET_BASE_URLS, connectionBaseUrl, deriveAiKeyNotices, formatError, hideAiKeyNotice, recordAiKeyAdded, resolveAiUse, resolveAiUseWithKeys,
   testAiConnection, testGlossaryAi, testPix2texReply, testReadImagesAi,
   type AiConnection, type AiFetch, type AiProviderKind, type AiSettings, type AiSettingsOp, type AiSettingsSnapshot, type ILogger, type Pix2texState,
   type SettingsTabStatus,
@@ -11,6 +11,7 @@ import { helperCanOcr, type HelperState, type ILatexHelper } from "@labshelf/cor
 import {
   bx, createAiCredentialStore, isFixedApiUrl, readAiKeyRecords, readAiSettings, todayIso, updateAiKeyRecords, writeAiSettings,
 } from "../platform";
+import { runsOnSite } from "../platform/extensionPort";
 import { readAiKeys } from "../platform/settings";
 
 const MODULE = "options.ai";
@@ -27,6 +28,17 @@ function originOf(baseUrl: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The origins of the AI presets: the only providers the site's CSP lets the page reach. */
+const PRESET_ORIGINS: ReadonlySet<string> = new Set(Object.values(AI_PRESET_BASE_URLS).map((url) => new URL(url).origin));
+const CUSTOM_ON_SITE: SettingsTabStatus = { text: "Custom endpoints need the LabShelf extension or the Helper on labshelf.org.", tone: "error" };
+
+/** Whether `connection` is one the website cannot reach: a base URL (custom connection) whose origin is no AI preset's, which the CSP blocks. */
+function blockedOnSite(connection: AiConnection): boolean {
+  if (!runsOnSite()) return false;
+  const origin = originOf(connectionBaseUrl(connection));
+  return origin !== undefined && !PRESET_ORIGINS.has(origin);
 }
 
 const needsAccess = (origin: string): SettingsTabStatus => ({ text: `${NEEDS_ACCESS}${origin} to reach this provider.`, tone: "error" });
@@ -120,6 +132,7 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
     const origin = originOf(baseUrl);
     // A base URL that is no web address is left to the test, which reports it.
     if (origin === undefined) return undefined;
+    if (blockedOnSite(connection)) return CUSTOM_ON_SITE;
     const granted = asked?.origin === origin ? asked.granted : requestProviderAccess(baseUrl);
     return (await granted) ? undefined : needsAccess(origin);
   };
@@ -180,7 +193,8 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
         functions: { readImages: true, similar: false, glossary: true },
         ...(canOcr ? { pix2tex: { state: pix2tex ?? "installed" } } : {}),
         models: { ...models },
-        tests: { ...tests },
+        // On the site a custom endpoint says what it needs without a test, as the CSP would make the test fail.
+        tests: { ...tests, ...Object.fromEntries(settings.connections.filter(blockedOnSite).map((c) => [`connection:${c.id}`, CUSTOM_ON_SITE])) },
       };
     },
     prepare(op) {
@@ -205,7 +219,7 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
           const target = `connection:${op.connection.id}`;
           const denied = await deniedAccess(op.connection, asked);
           if (denied) tests[target] = denied;
-          else if (tests[target]?.text.startsWith(NEEDS_ACCESS)) delete tests[target];
+          else if (tests[target]?.text.startsWith(NEEDS_ACCESS) || tests[target] === CUSTOM_ON_SITE) delete tests[target];
           return;
         }
         case "removeConnection": {
@@ -267,6 +281,8 @@ export function createBrowserAiSettings(options: BrowserAiSettingsOptions): Brow
  * resolves true without a prompt and an await before it would lose the user gesture.
  */
 export function requestProviderAccess(baseUrl: string): Promise<boolean> {
+  // The website reaches any provider with a plain fetch, so there is nothing to ask the browser for.
+  if (runsOnSite()) return Promise.resolve(true);
   try {
     if (isFixedApiUrl(baseUrl)) return Promise.resolve(true);
     return bx.permissions.request({ origins: [`${new URL(baseUrl).origin}/*`] }).then((granted) => granted === true, () => false);

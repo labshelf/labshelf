@@ -2,8 +2,8 @@ schema: session/v1
 id: "7"
 goal: "The library location gate on the site: a paired Helper folder or a picked folder (Chromium), else a gate; 'Try without installing' opens a capped trial store with a persistent Test mode banner and a Move action that copies, verifies and clears; the native bridge location and the unlimited browser library go (D5)."
 depends_on: ["3", "5"]
-owns: [documents/plans/website-app/, packages/browser/src/storage/, packages/browser/__tests__/storage/, packages/browser/src/helper/, packages/browser/__tests__/helper/]
-status: pending
+owns: [documents/plans/website-app/, packages/browser/src/storage/, packages/browser/__tests__/storage/, packages/browser/src/helper/, packages/browser/__tests__/helper/, packages/browser/src/writing/templates.ts, packages/browser/src/platform/, packages/browser/src/options/settingsPanels.ts, packages/browser/src/libraryUi/editorArea/previewTab.ts, packages/browser/src/libraryUi/mountProjectWiring.ts, packages/browser/src/libraryUi/editorArea/templatesTab.ts, packages/browser/src/options/, packages/core/src/helper/, packages/core/__tests__/helper/, packages/browser/src/collab/mirror.ts, packages/browser/__tests__/collab/]
+status: done
 packages:
   - id: "7.1"
     plan: website-app
@@ -43,13 +43,49 @@ packages:
     commands:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/storage packages/browser/__tests__/helper
+  - id: "7.3"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Finish 7.1 (7.1a, 7.1c): rewrite the LibraryLocation union and probe order (helper folder, picked folder on Chromium, trial, none; no 'browser' kind, no 'bridge' via) with every caller updated so typecheck passes, remove the bridge and the native Helper port from the site path, and give the LaTeX helper a site transport."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    depends_on: ["7.1"]
+    edit:
+      - {path: packages/browser/src/storage/libraryFileSystem.ts, lines: "1-400", why: "new union and probe order per the 7.1 spec; no connectBrowserNative"}
+      - {path: packages/browser/src/storage/library/location.ts, lines: "1-200", why: "canUseHelper and trial capability on the new union"}
+      - {path: packages/browser/src/storage/records.ts, lines: "100-130", why: "deriveLibraryId for helper (by folderId) and trial sources"}
+      - {path: packages/browser/src/options/settingsPanels.ts, lines: "1-140", why: "location display for the new union; drop the folder path form (setLibraryFolder) and the 'browser' reason"}
+      - {path: packages/browser/src/storage/library/banner.ts, lines: "1-164", why: "minimal type fixes only (7.2 rewrites the UI)"}
+      - {path: packages/browser/src/storage/library/moveOffer.ts, lines: "1-87", why: "minimal type fixes only (7.2 rewrites it)"}
+      - {path: packages/browser/src/helper/client.ts, lines: "1-200", why: "createBrowserLatexHelper: on the site (runsOnSite()) it runs core's helper over the authenticated site socket from helper/siteHelper.ts (the Helper answers the same handlers there, sessions 2-3); in the extension build it keeps the native port until session 8 removes the extension pages"}
+      - {path: packages/browser/src/libraryUi/mountProjectWiring.ts, lines: "1-200", why: "caller of createBrowserLatexHelper, adapt only if its signature changes"}
+      - {path: packages/browser/src/libraryUi/editorArea/templatesTab.ts, lines: "1-200", why: "same"}
+      - {path: packages/core/src/helper/siteHelperClient.ts, lines: "200-260", why: "find(): no open timeout on a pending socket (spike: an unanswered Local Network Access prompt keeps it pending); refused ports still fail at once. Expose a way to build a HelperTransport/answer-side connection from the authenticated socket if client.ts needs it"}
+      - {path: packages/browser/src/storage/pickedDir.ts, lines: "1-60", why: "export segments() so trialFileSystem.ts reuses it"}
+      - {path: packages/browser/__tests__/storage/libraryFileSystem.test.ts, lines: "1-600", why: "rewritten cases: helper, picked, trial, none; no bridge"}
+    create: []
+    read:
+      - {path: packages/browser/src/helper/siteHelper.ts, lines: "1-250", why: "7.1's site Helper wiring"}
+      - {path: packages/browser/src/storage/trialFileSystem.ts, lines: "1-250", why: "7.1's trial store"}
+    decided:
+      - "The LaTeX helper decision: site = paired Helper over loopback (no native messaging); extension = native port as today until session 8."
+      - "If core's createNativeLatexHelper cannot take a non-native transport, add the smallest core seam (a transport parameter) rather than duplicating the client."
+      - "Tests (written first, seen failing, then made to pass): the rewritten libraryFileSystem.test.ts; a siteHelperClient.test.ts case that a pending socket is not timed out; a client.ts site-transport case."
+    acceptance:
+      - {id: "7.1a", check: "the location probe picks a remembered Helper folder, else a picked folder (Chromium), else the trial store when chosen, else none; no 'browser' kind or 'bridge' via remains"}
+      - {id: "7.1c", check: "no site code path calls connectBrowserNative; the LaTeX helper on the site talks to the paired Helper"}
+      - {id: "7.3a", check: "typecheck browser and core pass, build:site passes, and packages/browser/__tests__/storage, helper, options and core helper tests pass by path"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 7.3 --plan website-app -- packages/browser/__tests__/storage packages/browser/__tests__/helper packages/browser/__tests__/options
+    do_not_touch: [packages/terminal/, website/]
   - id: "7.2"
     plan: website-app
     sha: f5eef2adc
     goal: "Gate and trial UI (read documents/ui.md first): the gate explains the requirement per browser (Chromium: Choose a folder; Firefox: Install the Helper with a labshelf:// launch and download link, then Pair, then Choose a folder in the Helper dialog) and offers 'Try without installing'; in trial a persistent banner says 'Test mode — data lives in the browser and can disappear' with 'Move to a folder' (Chromium) or 'Move to the Helper' (Firefox); the move copies every file, verifies sizes, switches the location and then clears the trial store; a TrialLimit error shows the limit and the Move action."
     level: behaviour
     runner: {agent: implementer, model: opus}
-    depends_on: ["7.1"]
+    depends_on: ["7.3"]
     edit:
       - {path: packages/browser/src/storage/library/banner.ts, lines: "1-164", why: "the folder gate becomes the location gate; Helper install, launch and pair steps"}
       - {path: packages/browser/src/storage/library/moveOffer.ts, lines: "1-87", why: "move from the trial store to a picked or Helper folder, copy then verify then clear"}
@@ -62,6 +98,7 @@ packages:
       - {path: documents/ui.md, lines: "1-113", why: "banner, button and copy rules"}
       - {path: packages/browser/src/storage/library/moveOffer.ts, lines: "1-87", why: "moveToFolder from core and countPapers"}
     decided:
+      - "From 6.5: on the site packages/browser/src/storage/library/banner.ts:97 still calls bx.runtime.getPlatformInfo() (use readPlatformInfo(navigator), ideally moved from options/settingsPanels.ts into a small platform helper both import) and packages/browser/src/writing/templates.ts:55 still calls bx.tabs.create (window.open when runsOnSite() from platform/extensionPort.ts). Fix both here."
       - "Spike (research/spike.md): the pairing step tells the user the browser will ask to let labshelf.org reach 'apps on this device' and how to re-allow it in site settings if it was blocked; when the picked folder's permission is 'prompt' after a restart the gate shows 'Reopen folder' (needs the click as user gesture)."
       - "Copy texts are final in English: banner 'Test mode — data lives in the browser and can disappear.'; actions 'Move to a folder' / 'Move to the Helper'; gate buttons 'Choose a folder', 'Install the Helper', 'Pair with the Helper', 'Try without installing'."
       - "The move never deletes trial data before every file is verified in the destination; a failure leaves both and shows the error."

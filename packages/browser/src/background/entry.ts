@@ -1,6 +1,7 @@
-// The worker's composition root: wires capture and the PDF watcher into the runtime message channel the UI pages use.
+// The worker's composition root: wires capture and the PDF watcher into the runtime message channel the popup, the search pages and the site app use.
 // Runs as an MV3 service worker in Chrome and a non-persistent background script in Firefox.
 import { formatError, type ILogger } from "@labshelf/core";
+import { SITE_ORIGIN } from "@labshelf/core/helper";
 import { bx, createBrowserLogger, hasSiteAccess } from "../platform";
 import type { LibraryChangedEvent, RuntimeMessage, RuntimeResponse } from "../platform";
 import { isSearchPageUrl } from "../content";
@@ -10,22 +11,33 @@ import { removeWatch, onTabLoaded } from "../capture/index";
 import { sendLibraryChanged } from "./broadcast";
 import { removeTabDraft } from "./drafts";
 import {
-  answerCaptureAttachPdf, answerCaptureFindPdf, answerCaptureInspect, answerCaptureWrite, answerCaptureTab,
-  answerFindBetterPdf, answerFindPdfForPaper, answerLibraryFolders, answerLibraryFind, answerLibraryOpen, answerListTabs,
-  answerOpenForPdf, answerOpenSiteAccessSettings, answerRemovePaper, answerSearchHitWrite, createAccessTabDeps,
+  answerCaptureAttachPdf, answerCaptureFindPdf, answerCaptureInspect, answerCaptureWrite, answerFetch, answerFindBetterPdf,
+  answerFindPdfForPaper, getSiteBridgeHost, answerLibraryFolders, answerLibraryFind, answerLibraryOpen, answerRemovePaper, answerSearchHitWrite,
+  createAccessTabDeps,
 } from "./handlers";
 import { answerCopyRequest } from "./copyRequest";
 import { answerPdfOfferMessage, isPdfOfferMessage, onDownloadChanged, onPdfTabLoaded, closeTabOffer } from "./offers";
 
-// Web pages reach the background only through the search page content script (Scholar and Google),
-// and only for what its buttons need; everything else is for extension pages.
-const PAGE_MESSAGES: ReadonlySet<RuntimeMessage["type"]> = new Set([
-  "searchHit.save", "library.lookup", "library.folders", "library.open", "settings.openSiteAccess",
-]);
+// Web pages reach the background through the search page content script (Scholar and Google), only for what its buttons
+// need, and through the site bridge on the app (labshelf.org/app/), only for what the app asks of the extension.
+const SEARCH_PAGE_MESSAGES: ReadonlySet<string> = new Set(["searchHit.save", "library.lookup", "library.folders", "library.open"]);
+const SITE_APP_MESSAGES: ReadonlySet<string> = new Set(["fetch", "paper.findPdf", "paper.askAuthor", "site.hello", "site.ack", "site.index"]);
 
-function allowedFrom(msg: RuntimeMessage, sender: { url?: string }): boolean {
+function isSiteAppUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === SITE_ORIGIN && parsed.pathname.startsWith("/app/");
+  } catch {
+    return false;
+  }
+}
+
+function allowedFrom(msg: { type?: string } | undefined, sender: { url?: string }): boolean {
+  const type = msg?.type ?? "";
   if (sender.url?.startsWith(bx.runtime.getURL(""))) return true;
-  return PAGE_MESSAGES.has(msg?.type) && isSearchPageUrl(sender.url);
+  if (isSiteAppUrl(sender.url)) return SITE_APP_MESSAGES.has(type);
+  return SEARCH_PAGE_MESSAGES.has(type) && isSearchPageUrl(sender.url);
 }
 
 interface HandlersDeps {
@@ -64,8 +76,6 @@ async function handle(msg: RuntimeMessage, deps: HandlersDeps, senderTabId: numb
       return answerCaptureFindPdf(log, msg);
     case "capture.save":
       return answerCaptureWrite(log, mutations, msg);
-    case "capture.tab":
-      return answerCaptureTab(log, mutations, msg);
     case "searchHit.save":
       return answerSearchHitWrite(log, mutations, msg, senderTabId);
     case "capture.attachPdf":
@@ -74,8 +84,6 @@ async function handle(msg: RuntimeMessage, deps: HandlersDeps, senderTabId: numb
       return msg.replace
         ? answerFindBetterPdf(log, mutations, msg.id)
         : answerFindPdfForPaper(log, mutations, msg.id);
-    case "paper.openForPdf":
-      return answerOpenForPdf(createAccessTabDeps(log, mutations), msg);
     case "paper.askAuthor":
       return answerCopyRequest({ log, mutations }, msg.id, senderTabId);
     case "paper.remove":
@@ -86,10 +94,15 @@ async function handle(msg: RuntimeMessage, deps: HandlersDeps, senderTabId: numb
       return answerLibraryFind(msg.items);
     case "library.open":
       return answerLibraryOpen(msg);
-    case "tabs.list":
-      return answerListTabs(log);
-    case "settings.openSiteAccess":
-      return answerOpenSiteAccessSettings();
+    case "fetch":
+      return answerFetch(msg);
+    case "site.hello":
+      if (senderTabId === undefined) throw new Error("The handshake comes from an app tab.");
+      return getSiteBridgeHost().hello(senderTabId);
+    case "site.ack":
+      return getSiteBridgeHost().ack(msg.ids);
+    case "site.index":
+      return getSiteBridgeHost().storeIndex(msg.index);
     default: {
       const exhaustive: never = msg;
       throw new Error(`Unhandled message type: ${JSON.stringify(exhaustive)}`);

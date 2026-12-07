@@ -25,8 +25,23 @@ const mockCreate = jest.fn(async ({ url }: { url: string }) => {
 });
 const mockPermissionRequest = jest.fn(async (_request: { origins: string[] }) => true);
 
+/** Whether the page under test runs on the website (it reads bx.site through platform/extensionPort). */
+let mockOnSite = false;
+jest.mock("../../src/platform/extensionPort", () => ({
+  ...jest.requireActual("../../src/platform/extensionPort"),
+  runsOnSite: () => mockOnSite,
+}));
+
 jest.mock("../../src/platform", () => ({
   bx: {
+    secrets: (() => {
+      const values = new Map<string, unknown>();
+      return {
+        read: async (key: string) => values.get(key),
+        write: async (key: string, value: unknown) => { values.set(key, value); },
+        remove: async (key: string) => { values.delete(key); },
+      };
+    })(),
     permissions: { request: (request: { origins: string[] }) => mockPermissionRequest(request) },
     tabs: {
       create: (options: { url: string }) => mockCreate(options),
@@ -67,6 +82,7 @@ describe("browser relay account", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTabAction = "allow";
+    mockOnSite = false;
     cloud = fakeRelayCloud();
     events = [];
   });
@@ -135,6 +151,42 @@ describe("browser relay account", () => {
     expect(await account().disconnect()).toEqual({ relayUrl: cloud.relayUrl() });
     expect(cloud.requests.filter((r) => r.endsWith("/oauth2/token"))).toHaveLength(1);
     expect(cloud.requests.some((r) => r.startsWith("DELETE "))).toBe(true);
+  });
+
+  it("refreshes through dash.cloudflare.com in the extension", async () => {
+    await account().connect();
+    const tokens = JSON.parse((await createRelayAccountSlot("tokens").get()) ?? "{}") as Record<string, unknown>;
+    await createRelayAccountSlot("tokens").store(JSON.stringify({ ...tokens, expiresAt: 0 }));
+    cloud.requests.length = 0;
+    await account().disconnect();
+    expect(cloud.requests.filter((r) => r.endsWith("/oauth2/token"))).toEqual(["POST https://dash.cloudflare.com/oauth2/token"]);
+    expect(cloud.requests.some((r) => r.includes("labshelf.org"))).toBe(false);
+  });
+
+  it("refreshes through labshelf.org/api/oauth/token on the site, never dash.cloudflare.com", async () => {
+    await account().connect();
+    const tokens = JSON.parse((await createRelayAccountSlot("tokens").get()) ?? "{}") as Record<string, unknown>;
+    await createRelayAccountSlot("tokens").store(JSON.stringify({ ...tokens, expiresAt: 0 }));
+    mockOnSite = true;
+    // The site's fetch: dash.cloudflare.com sends no CORS header, so a direct call fails; the proxy forwards to it.
+    const forwarded: URLSearchParams[] = [];
+    const siteFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "https://dash.cloudflare.com/oauth2/token") { throw new TypeError("blocked by CORS"); }
+      if (url === "https://labshelf.org/api/oauth/token") {
+        forwarded.push(new URLSearchParams(String(init?.body)));
+        return cloud.fetch("https://dash.cloudflare.com/oauth2/token", init);
+      }
+      return cloud.fetch(input, init);
+    }) as typeof fetch;
+    const relay = createBrowserRelayAccount({
+      logger, fetch: siteFetch, chooseAccount: async () => undefined, offerToShares: async () => undefined,
+      withdrawFromShares: async () => undefined, confirmSignInAgain: async () => true,
+    });
+    expect(await relay.disconnect()).toEqual({ relayUrl: cloud.relayUrl() });
+    expect(forwarded).toHaveLength(1);
+    expect(forwarded[0]?.get("grant_type")).toBe("refresh_token");
+    expect(forwarded[0]?.get("refresh_token")).toBe(tokens.refreshToken);
   });
 
   it("reuses the KV namespace when a deploy that failed is retried", async () => {

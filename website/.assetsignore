@@ -11,3 +11,12 @@ node_modules
 /*.cjs
 *.map
 .assetsignore
+# Documents never ship: the site's only PDF is the demo paper (dist/demos), and word-processor files and the like stay in the repository.
+*.docx
+*.doc
+*.odt
+*.rtf
+*.pptx
+*.xlsx
+*.pdf
+!/dist/demos/*.pdf

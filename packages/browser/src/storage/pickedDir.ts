@@ -4,7 +4,7 @@ import { BytesFileSystem, isCaseOnlyRename, type LocalStat } from "@labshelf/cor
 
 type Entry = FileSystemDirectoryHandle | FileSystemFileHandle;
 
-const segments = (path: string): string[] => path.split("/").filter((name) => name !== "" && name !== ".");
+export const segments = (path: string): string[] => path.split("/").filter((name) => name !== "" && name !== ".");
 const isMissing = (error: unknown): boolean =>
   ["NotFoundError", "TypeMismatchError"].includes((error as { name?: unknown } | null)?.name as string);
 

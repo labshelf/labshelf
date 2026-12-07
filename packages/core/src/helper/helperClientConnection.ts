@@ -1,32 +1,16 @@
-// Connects a page to LabShelf Helper over two transports: id-paired requests, the protocol version check and the handshake that opens a session.
-import { isHostNotFound } from "../bridge/index.js";
+// Connects a page to LabShelf Helper over a socket transport: id-paired requests, the protocol version check and the status a ready message tells.
 import { toError } from "../errors/index.js";
-import type { ILogger, NativeMessagePort } from "../ports/index.js";
-import { HELPER_HOST_NAME, PROTOCOL_VERSION, type ToHelperMessage, type ToPageMessage } from "./helperMessages.js";
+import type { ILogger } from "../ports/index.js";
+import { PROTOCOL_VERSION, type ToHelperMessage, type ToPageMessage } from "./helperMessages.js";
 import type { HelperState } from "./helperPaths.js";
 import { parseHelperMessage } from "./parseHelperMessage.js";
 
-/** A message in, a message out: `payload` carries the raw bytes that follow a socket envelope and is empty on the native port. */
+/** A message in, a message out: `payload` carries the raw bytes that follow a socket envelope. */
 export interface HelperTransport {
   post(message: object, payload?: Uint8Array): void;
   onMessage(listener: (message: unknown, payload: Uint8Array) => void): void;
   onClose(listener: (reason: string | undefined) => void): void;
   close(): void;
-}
-
-export type HelperPortFactory = () => NativeMessagePort;
-/** Resolves once the socket at `url` is open; rejects when it closes first. */
-export type HelperSocketOpener = (url: string) => Promise<HelperTransport>;
-
-const NO_PAYLOAD = new Uint8Array(0);
-
-function createNativeTransport(port: NativeMessagePort): HelperTransport {
-  return {
-    post: (message) => port.post(message),
-    onMessage: (listener) => port.onMessage((frame) => listener(frame, NO_PAYLOAD)),
-    onClose: (listener) => port.onDisconnect(listener),
-    close: () => port.disconnect(),
-  };
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -35,8 +19,15 @@ export type RequestBody = DistributiveOmit<ToHelperMessage, "v" | "id">;
 export type FrameStep<T> = (message: ToPageMessage, payload: Uint8Array) => { done: T } | undefined;
 type ErrorMessage = Extract<ToPageMessage, { type: "error" }>;
 
+/** The connection closed or was never open; the request may succeed once the page reconnects. */
 export class HelperClosedError extends Error {
+  readonly retryable = true;
   constructor(message: string, readonly reason: string | undefined) { super(message); }
+}
+
+/** The helper answered a request with an `error`; `code` is its code (`notFound`, `exists`, `path`...). */
+export class HelperRefusedError extends Error {
+  constructor(message: string, readonly code: string) { super(message); }
 }
 
 /** The helper refused or sent a message of another protocol version; `helperProtocol` is the `v` it carried, when it carried a number. */
@@ -129,7 +120,7 @@ export class HelperConnection {
     if (message.type === "error") {
       this.settleError(message.id, message.code === "version"
         ? new HelperVersionError(message.v)
-        : new Error(`LabShelf Helper refused ${pending.type} (${message.code}): ${message.message}`));
+        : new HelperRefusedError(`LabShelf Helper refused ${pending.type} (${message.code}): ${message.message}`, message.code));
       return;
     }
     try {
@@ -148,82 +139,11 @@ export class HelperConnection {
   }
 }
 
-/** The helper's `v` is all a refusal tells, so a missing or lower one means the helper is older. */
-function deriveVersionErrorStatus(error: HelperVersionError, pageProtocol: number): HelperState {
-  const protocol = error.helperProtocol;
-  if (protocol !== undefined && protocol > pageProtocol) { return { state: "update-extension", protocol }; }
-  return { state: "update-helper", protocol: protocol ?? 0, host: undefined };
-}
-
 export function deriveHelperStatus(ready: Extract<ToPageMessage, { type: "ready" }>, pageProtocol: number): HelperState {
   if (ready.protocol < pageProtocol) { return { state: "update-helper", protocol: ready.protocol, host: ready.host }; }
   if (ready.protocol > pageProtocol) { return { state: "update-extension", protocol: ready.protocol }; }
   return { state: "ready", helperVersion: ready.helperVersion, tex: ready.tex, host: ready.host, ...(ready.python && { python: ready.python }), ...(ready.capabilities && { capabilities: ready.capabilities }) };
 }
 
-export interface HandshakeDeps {
-  logger: ILogger;
-  extensionVersion: string;
-  origin: string;
-  connectNative: HelperPortFactory;
-  openSocket: HelperSocketOpener;
-}
-
-export interface Handshake { status: HelperState; native?: HelperConnection; socket?: HelperConnection }
-
-type Ready = Extract<ToPageMessage, { type: "ready" }>;
-type Session = Extract<ToPageMessage, { type: "session" }>;
-
-function failureReason(error: unknown): string | undefined {
-  return error instanceof HelperClosedError ? error.reason : error instanceof Error ? error.message : undefined;
-}
-
-/** Settles with the ready message alone when the protocols differ, since no session follows it. */
-function helloStep() {
-  let ready: Ready | undefined;
-  return (message: ToPageMessage): { done: { ready: Ready; session?: Session } } | undefined => {
-    if (message.type === "ready") {
-      ready = message;
-      return message.protocol === PROTOCOL_VERSION ? undefined : { done: { ready } };
-    }
-    return message.type === "session" && ready ? { done: { ready, session: message } } : undefined;
-  };
-}
-
-async function openSession(deps: HandshakeDeps, session: Session, hooks: ConnectionHooks): Promise<HelperConnection> {
-  const channel = await deps.openSocket(`ws://127.0.0.1:${session.port}/`);
-  const socket = new HelperConnection(channel, deps.logger, hooks);
-  try {
-    await socket.request({ type: "auth", token: session.token }, (m) => (m.type === "authed" ? { done: undefined } : undefined));
-    return socket;
-  } catch (error) {
-    socket.disconnect();
-    throw error;
-  }
-}
-
-/** Only a ready helper keeps its connections. A missing host is a status, any other failure is logged and thrown. */
-export async function runHandshake(deps: HandshakeDeps, hooks: ConnectionHooks & Required<Pick<ConnectionHooks, "onClose">>): Promise<Handshake> {
-  let native: HelperConnection | undefined;
-  try {
-    native = new HelperConnection(createNativeTransport(deps.connectNative()), deps.logger, { onClose: hooks.onClose });
-    const { ready, session } = await native.request({ type: "hello", extensionVersion: deps.extensionVersion, origin: deps.origin }, helloStep());
-    const status = deriveHelperStatus(ready, PROTOCOL_VERSION);
-    if (status.state !== "ready" || !session) {
-      native.disconnect();
-      return { status };
-    }
-    return { status, native, socket: await openSession(deps, session, hooks) };
-  } catch (error) {
-    native?.disconnect();
-    if (error instanceof HelperVersionError) {
-      await deps.logger.log("WARN", "browser.helper", "LabShelf Helper and this page speak different protocol versions", { helperProtocol: error.helperProtocol, pageProtocol: PROTOCOL_VERSION });
-      return { status: deriveVersionErrorStatus(error, PROTOCOL_VERSION) };
-    }
-    if (!isHostNotFound(failureReason(error))) {
-      await deps.logger.error("browser.helper", error, { step: "handshake", host: HELPER_HOST_NAME });
-      throw error;
-    }
-    return { status: { state: "not-installed" } };
-  }
-}
+/** What opening a session tells: the helper's status, and the authenticated socket when it is ready. */
+export interface Handshake { status: HelperState; socket?: HelperConnection }

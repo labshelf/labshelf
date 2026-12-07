@@ -1,7 +1,7 @@
 // Declares the typed runtime messages between the background, the extension pages and the content scripts, with their replies.
-import type { CustomReaderTheme, MissingPdfAction, PdfAccess, PdfMiss } from "@labshelf/core";
+import type { CustomReaderTheme, MissingPdfAction, PdfMiss, PdfVersion, ResolvedMetadata } from "@labshelf/core";
 
-export type RuntimeMessage = CaptureMessage | LibraryMessage;
+export type RuntimeMessage = CaptureMessage | LibraryMessage | FetchMessage | SiteBridgeMessage;
 
 export type RuntimeResponse =
   | { ok: true; data?: unknown }
@@ -14,8 +14,6 @@ type CaptureMessage =
   | { type: "capture.findPdf"; tabId: number }
   /** Saves the inspected paper into `folder` with the user's tags and note. */
   | { type: "capture.save"; tabId: number; folder?: string; tags?: string[]; note?: string; ifNoPdf?: MissingPdfAction; retryPdf?: boolean }
-  /** Inspects and saves a tab in one go (the library page's "Add from open tab"). */
-  | { type: "capture.tab"; tabId: number; targetFolder?: string; ifNoPdf?: MissingPdfAction; retryPdf?: boolean }
   /** Saves one Google Scholar or Google search result. */
   | { type: "searchHit.save"; hit: SearchHit; folder?: string; ifNoPdf?: MissingPdfAction; retryPdf?: boolean }
   /** Popup, paper already in the library without a PDF: attach the PDF found for this tab to that copy. */
@@ -23,8 +21,6 @@ type CaptureMessage =
   /** Library page "Find PDF": run the resolver chain for a saved paper and attach what it finds. */
   /** `replace` looks only for a better version than the paper's preprint or accepted PDF, and replaces it. */
   | { type: "paper.findPdf"; id: string; replace?: boolean }
-  /** Library page: opens the page that stood in the way of a saved paper's PDF and attaches the PDF once the user gets through. */
-  | { type: "paper.openForPdf"; id: string; access: PdfAccess }
   /** Library page "Ask the author": drafts the request email for a saved paper without a PDF. */
   | { type: "paper.askAuthor"; id: string }
   /** Popup: the offer to attach a PDF this tab showed, or the latest download, to a paper without one; null when none. */
@@ -70,7 +66,7 @@ interface NoPdfData {
   miss: PdfMiss;
 }
 
-/** Reply to capture.save, capture.tab and searchHit.save. */
+/** Reply to capture.save and searchHit.save. */
 export type WriteOutcome = WrittenPaperReply | NoPdfData;
 
 /** Reply to capture.attachPdf and paper.findPdf. */
@@ -135,11 +131,25 @@ type LibraryMessage =
   /** Which of these papers the library already holds, by key. */
   | { type: "library.lookup"; items: LibraryFindItem[] }
   /** Opens the library page on a collection, optionally selecting a paper. */
-  | { type: "library.open"; folder?: string; paperId?: string }
-  /** Lists the current window's http(s) tabs, excluding extension pages. */
-  | { type: "tabs.list" }
-  /** Opens Settings on the papers category, where the Publisher sites card asks for the all-sites grant. */
-  | { type: "settings.openSiteAccess" };
+  | { type: "library.open"; folder?: string; paperId?: string };
+
+/** The site asks the background to fetch a URL its own origin cannot read for want of CORS (only core's COMPANION_FETCH_HOSTS are answered). */
+export interface FetchMessage {
+  type: "fetch";
+  url: string;
+  /** Only "GET" (the default) is answered. */
+  method?: string;
+}
+
+/** Reply to fetch: the body travels as base64, because runtime messaging carries JSON only. */
+export interface FetchReply {
+  ok: boolean;
+  status: number;
+  /** The final URL after redirects. */
+  url: string;
+  contentType: string | null;
+  body: string;
+}
 
 /** The library's copy of a paper. */
 export interface LibraryReference {
@@ -191,8 +201,56 @@ export interface LibraryFindItem {
 
 export type LibraryFindReply = Record<string, LibraryReference>;
 
-export interface BrowserTab {
-  id: number;
-  title: string;
-  url: string;
+// ----- Site bridge (content/siteBridge.ts relays these between the app on the site and the background)
+
+/**
+ * A capture waiting for the app on the site to write it into the folder library: kept in the background's inbox until the
+ * site acks its id. The app adds it through the normal add path, which merges it into a paper it already holds (same DOI,
+ * arXiv id or title), attaching the PDF when that paper has none.
+ */
+export interface InboxItem {
+  id: string;
+  /** When it was captured (ms since the epoch). */
+  at: number;
+  /** The collection it goes to (under papers/). */
+  folder: string;
+  metadata: ResolvedMetadata & { title: string };
+  /** paper.pdf, base64: runtime messages are JSON in Chrome. */
+  pdf?: string;
+  pdfVersion?: PdfVersion;
+  tags?: string[];
+  note?: string;
+}
+
+/** One paper of the site's library index: hashed identity keys (see deriveIndexKeys) and what the badge needs to open it. */
+interface SiteIndexEntry {
+  id: string;
+  path: string;
+  pdf: boolean;
+  keys: string[];
+}
+
+/** The site's library index, pushed whole; a push with a lower version than the stored one is ignored. */
+export interface SiteIndex {
+  v: 1;
+  version: number;
+  papers: SiteIndexEntry[];
+}
+
+type SiteBridgeMessage =
+  /** The app tab's handshake: the background remembers the tab and replies with the inbox (SiteHelloReply). */
+  | { type: "site.hello" }
+  /** The site wrote these inbox items to its library. */
+  | { type: "site.ack"; ids: string[] }
+  /** The site's whole library index, for the badge and library.lookup. */
+  | { type: "site.index"; index: SiteIndex };
+
+export interface SiteHelloReply {
+  items: InboxItem[];
+}
+
+/** Background -> the app tab's content script: a capture to hand to the page. Kept out of RuntimeMessage like a broadcast. */
+export interface SiteCaptureEvent {
+  type: "site.capture";
+  item: InboxItem;
 }

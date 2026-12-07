@@ -251,5 +251,7 @@ export function mountDetailPane(ctx: UiContext, container: HTMLElement): () => v
     (s) => ({ selected: s.selected, papers: s.papers, trashed: s.trashed, place: s.place, stats: s.stats, details: s.details, similar: s.similar, jobs: s.jobs, folder: s.folder, pdfDirs: s.pdfDirs, pdfBusy: s.pdfBusy, files: s.files }),
     () => render(pane),
   );
-  return () => { off(); offPointer(); };
+  // The host's actions can change while the pane is open (the website's bridge to the extension answering late).
+  const offCaps = ctx.caps.onChange?.(() => render(pane)) ?? (() => undefined);
+  return () => { off(); offPointer(); offCaps(); };
 }

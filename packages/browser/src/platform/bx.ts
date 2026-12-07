@@ -1,7 +1,6 @@
-// Reaches the browser: the cross-browser WebExtension API, runtime requests, downloads, the native-messaging port and page visibility.
+// Reaches the browser: the cross-browser WebExtension API, runtime requests, downloads and page visibility.
 // Call sites target Chromium and Firefox without conditionals and never touch raw `chrome.*` or `browser.*` globals.
 import polyfill from "webextension-polyfill";
-import type { NativeMessagePort } from "@labshelf/core";
 import { blobFileActions, watchPageVisible } from "./bxShared";
 import type { RuntimeMessage, RuntimeResponse } from "./messages";
 import { createPlainSecretStore, type SecretStore } from "./secretStore";
@@ -13,11 +12,16 @@ const secrets: SecretStore = createPlainSecretStore({
   remove: (keys) => polyfill.storage.local.remove(keys),
 });
 
-/** The WebExtension API plus `secrets`, the store every secret value (AI keys, share keys, tokens) goes through. */
-export const bx: typeof polyfill & { readonly secrets: SecretStore } = new Proxy(polyfill, {
+type ExtensionBx = typeof polyfill & { readonly secrets: SecretStore; readonly site: boolean };
+
+/**
+ * The WebExtension API plus `secrets`, the store every secret value (AI keys, share keys, tokens) goes through, and `site: false`,
+ * the marker bx.web sets to true so a page knows it runs on the website (runsOnSite in extensionPort.ts).
+ */
+export const bx: ExtensionBx = new Proxy(polyfill, {
   // PLATFORM: read with the real namespace as `this`; Firefox's browser object may resolve its members through getters.
-  get: (target, prop) => (prop === "secrets" ? secrets : Reflect.get(target, prop)),
-}) as typeof polyfill & { readonly secrets: SecretStore };
+  get: (target, prop) => (prop === "secrets" ? secrets : prop === "site" ? false : Reflect.get(target, prop)),
+}) as ExtensionBx;
 
 /** Sends a typed request to the background and unwraps the reply envelope, throwing the background's error text. */
 export async function sendRuntime<T = unknown>(message: RuntimeMessage): Promise<T> {
@@ -34,18 +38,6 @@ export const { downloadBytes, downloadTextFile, openBlobTab } = blobFileActions(
   saveUrl: (url, filename) => bx.downloads.download({ url, filename, saveAs: true }),
   openUrl: (url) => bx.tabs.create({ url }),
 });
-
-/** Adapts the WebExtension native-messaging port to the core port the native-host clients need. */
-export function connectBrowserNative(hostName: string): NativeMessagePort {
-  const port = bx.runtime.connectNative(hostName);
-  return {
-    post: (frame) => port.postMessage(frame),
-    onMessage: (listener) => port.onMessage.addListener(listener),
-    // PLATFORM: Chrome reports the close reason in runtime.lastError inside the listener; Firefox puts it on port.error.
-    onDisconnect: (listener) => port.onDisconnect.addListener((closed) => listener(closed.error?.message ?? bx.runtime.lastError?.message)),
-    disconnect: () => port.disconnect(),
-  };
-}
 
 /**
  * Runs `onVisible` each time the page shows again, and hands every runtime broadcast to `onMessage` when given.

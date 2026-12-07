@@ -1,13 +1,14 @@
-// A Python cell session in the browser: Pyodide from the jsDelivr CDN in a module worker of its own, so a cancel can terminate it.
+// A Python cell session in the browser: Pyodide self-hosted under /runtimes/pyodide/, in a module worker of its own so a cancel can terminate it.
 import type { CellRequest } from "@labshelf/core";
 
 import type { RuntimeAnswer } from "./cellResult.js";
 import type { CellSession } from "./cells.js";
+import { deriveFetchGuardSource, expectedSha256, runtimeUrl } from "./runtimeManifest.js";
 
-// INVARIANT: the Pyodide release every /open/ page loads; its lock file ships numpy, sympy and matplotlib.
-const PYODIDE_VERSION = "314.0.7";
-
-const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
+// INVARIANT: the Pyodide release in the manifest; its lock file ships numpy, sympy and matplotlib, whose files the manifest holds too.
+// The worker's own fetches of the wasm, the standard library and the lock file are checked against the manifest (the lock file in turn pins
+// every package file, which Pyodide checks as it loads them); pyodide.mjs and pyodide.asm.mjs are scripts and arrive through import.
+const GUARDED_FILES = ["pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"];
 
 // The desktop driver's reading of a cell (cellDriver.py), reduced: the last expression is the value, a matplotlib figure becomes a PNG, a SymPy value LaTeX.
 const PYTHON_DRIVER = String.raw`
@@ -79,8 +80,9 @@ def labshelf_run(code, params_json):
 `;
 
 // The worker loads Pyodide once, then answers one {id, code, params} message at a time with {id, answer} or {id, failure}.
-const WORKER_SOURCE = `
-const INDEX_URL = ${JSON.stringify(PYODIDE_INDEX_URL)};
+const deriveWorkerSource = (indexUrl: string, guard: string): string => `
+${guard}
+const INDEX_URL = ${JSON.stringify(indexUrl)};
 const DRIVER = ${JSON.stringify(PYTHON_DRIVER)};
 let printed = [];
 const ready = (async () => {
@@ -108,6 +110,13 @@ self.onmessage = async ({ data }) => {
 };
 `;
 
+/** The module worker's source for a page at `origin`: the fetch guard over the manifest's hashes, then Pyodide loaded from `origin`/runtimes/pyodide/<version>/. */
+export function derivePythonWorkerSource(origin: string): string {
+  const indexUrl = new URL(runtimeUrl("pyodide"), origin).href;
+  const hashes = Object.fromEntries(GUARDED_FILES.map((file) => [indexUrl + file, expectedSha256("pyodide", file)]));
+  return deriveWorkerSource(indexUrl, deriveFetchGuardSource(hashes));
+}
+
 interface WorkerReply { id: number; answer?: RuntimeAnswer; failure?: string }
 
 /** @returns a Python session whose worker starts on the first run; dispose terminates it, mid-run included. */
@@ -122,7 +131,7 @@ export function createPythonSession(): CellSession {
   }
 
   function start(): Worker {
-    const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }));
+    const url = URL.createObjectURL(new Blob([derivePythonWorkerSource(globalThis.location.origin)], { type: "text/javascript" }));
     const started = new Worker(url, { type: "module", name: "labshelf-python" });
     URL.revokeObjectURL(url);
     started.onmessage = ({ data }: MessageEvent<WorkerReply>) => {

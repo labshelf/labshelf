@@ -1,5 +1,5 @@
 #!/bin/bash
-# Registers the installed LabShelf Helper with the user's browsers; the optional python package installs Python for calculations instead.
+# Registers the installed LabShelf Helper for the user (login item and labshelf:// handler) and starts it; the optional python package installs Python for calculations instead.
 # PLATFORM: a current-user-home install runs this script as the user, with HOME set to the home the payload was laid into.
 set -eu
 
@@ -18,4 +18,9 @@ if [ ! -x "$helper" ]; then
   echo "labshelf-helper postinstall: $helper is missing; the payload was not installed into this home" >&2
   exit 1
 fi
-exec "$helper" --register
+"$helper" --register
+# The LaunchAgent --register wrote runs the Helper with --serve now and after every login; bootout first so an update restarts it.
+agent="$HOME/Library/LaunchAgents/dev.labshelf.helper.plist"
+uid="$(id -u)"
+launchctl bootout "gui/$uid/dev.labshelf.helper" 2>/dev/null || true
+launchctl bootstrap "gui/$uid" "$agent" || echo "labshelf-helper postinstall: could not load $agent; the Helper starts at the next login" >&2

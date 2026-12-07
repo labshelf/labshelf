@@ -1,44 +1,34 @@
-// Compiles Typst in the browser with core's WASM compiler: the pinned wasm from jsDelivr, the default fonts fetched once, no packages.
-import { deriveTypstProblems, openTypstSession, TYPST_FONT_BASE_URL, TYPST_FONTS, TYPST_VERSION, type TypstFontFile, type TypstSession } from "@labshelf/core/typst";
+// Compiles Typst in the browser with core's WASM compiler: the pinned wasm and default fonts self-hosted under /runtimes/typst/, each checked against the manifest before use, no packages.
+import { deriveTypstProblems, openTypstSession, TYPST_VERSION, type TypstSession } from "@labshelf/core/typst";
 
 import type { BrowserCompileInput, BrowserCompileResult } from "./compileTypes.js";
+import { fetchVerified, listRuntimeFiles } from "./runtimeManifest.js";
 import { createInputFileAccess, deriveTypstTarget, findPackageImports, toProjectPath, type TypstInputs } from "./typstInputs.js";
 
-// INVARIANT: the @myriaddreamin/typst-ts-web-compiler version core depends on (see TYPST_VERSION); the checksum is its pkg/ wasm.
-// The wasm (28 MB) comes from jsDelivr because the website's static assets refuse files over 25 MiB.
-const TYPST_WASM_URL = "https://cdn.jsdelivr.net/npm/@myriaddreamin/typst-ts-web-compiler@0.7.0/pkg/typst_ts_web_compiler_bg.wasm";
-const TYPST_WASM_SHA256 = "1fc968438a672366dfec39c96c842c26ed29caff4eb1bcaab19a6c60867de5fd";
+// INVARIANT: the wasm is the @myriaddreamin/typst-ts-web-compiler version core depends on (see TYPST_VERSION); the manifest pins its pkg/ wasm.
+// The wasm (28 MB) lives in R2 because the website's static assets refuse files over 25 MiB.
+const TYPST_WASM = "typst_ts_web_compiler_bg.wasm";
+const FONT_FOLDER = "fonts/";
 
 const FONT_CACHE = `labshelf-typst-fonts-${TYPST_VERSION}`;
 
-const hex = (bytes: ArrayBuffer): string => [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-
-async function fetchFont(font: TypstFontFile, cache: Cache | undefined): Promise<Uint8Array> {
-  const url = `${TYPST_FONT_BASE_URL}${font.file}`;
-  const cached = await cache?.match(url);
-  const response = cached ?? await fetch(url);
-  if (!response.ok) { throw new Error(`The Typst font ${font.file} could not be downloaded (HTTP ${response.status}).`); }
-  const bytes = await response.clone().arrayBuffer();
-  if (hex(await crypto.subtle.digest("SHA-256", bytes)) !== font.sha256) {
-    if (cached) { await cache?.delete(url); }
-    throw new Error(`The Typst font ${font.file} does not match its pinned checksum.`);
+async function fetchFont(path: string, cache: Cache | undefined): Promise<Uint8Array> {
+  const cached = await cache?.match(path);
+  if (cached) {
+    // A font the cache holds is checked again; a stale or damaged entry is dropped and fetched anew.
+    try { return await fetchVerified("typst", path, async () => cached.clone()); } catch { await cache?.delete(path); }
   }
-  if (!cached) { await cache?.put(url, response).catch(() => undefined); }
-  return new Uint8Array(bytes);
+  const bytes = await fetchVerified("typst", path);
+  await cache?.put(path, new Response(bytes as BodyInit)).catch(() => undefined);
+  return bytes;
 }
 
 async function loadFonts(): Promise<Uint8Array[]> {
   const cache = typeof caches === "undefined" ? undefined : await caches.open(FONT_CACHE).catch(() => undefined);
-  return Promise.all(TYPST_FONTS.map((font) => fetchFont(font, cache)));
+  return Promise.all(listRuntimeFiles("typst", FONT_FOLDER).map((path) => fetchFont(path, cache)));
 }
 
-async function loadWasm(): Promise<Uint8Array> {
-  const response = await fetch(TYPST_WASM_URL);
-  if (!response.ok) { throw new Error(`The Typst compiler could not be downloaded (HTTP ${response.status}).`); }
-  const bytes = await response.arrayBuffer();
-  if (hex(await crypto.subtle.digest("SHA-256", bytes)) !== TYPST_WASM_SHA256) { throw new Error("The downloaded Typst compiler does not match its pinned checksum."); }
-  return new Uint8Array(bytes);
-}
+const loadWasm = (): Promise<Uint8Array> => fetchVerified("typst", TYPST_WASM);
 
 let inputs: TypstInputs = { files: new Map(), generation: 0 };
 let session: Promise<TypstSession> | undefined;

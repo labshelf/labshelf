@@ -3,6 +3,8 @@ import type { ILogger } from "@labshelf/core";
 import { renderActionButton, renderElement, renderSettingRow, renderSettingsSection, renderTextField } from "@labshelf/core/dom";
 import { DEFAULT_DISPLAY_NAME, readMemberName, writeMemberName } from "../collab";
 import { bx } from "../platform";
+import { runsOnSite } from "../platform/extensionPort";
+import { appPageUrl } from "../libraryUi/reader/readerTabs";
 import { openBrowserRelayAccountStore } from "../relay";
 
 const READ_FAILED = "LabShelf could not read the relay account.";
@@ -34,6 +36,13 @@ function displayNameRow(logger: ILogger): HTMLElement {
   );
 }
 
+/** Opens the library page: a new window on the site, a browser tab in the extension. */
+function openLibrary(): void {
+  const url = appPageUrl("library");
+  if (runsOnSite()) window.open(url, "_blank");
+  else void bx.tabs.create({ url });
+}
+
 export function createShareSection(logger: ILogger): HTMLElement {
   const store = openBrowserRelayAccountStore(logger);
   const status = renderElement("span", { text: "Checking…" });
@@ -45,7 +54,7 @@ export function createShareSection(logger: ILogger): HTMLElement {
       row.replaceChildren(renderActionButton({
         label: account ? "Open the library to disconnect" : "Open the library to connect",
         icon: "library",
-        onClick: () => void bx.tabs.create({ url: bx.runtime.getURL("libraryPage/index.html") }),
+        onClick: () => openLibrary(),
       }));
     } catch (err) {
       status.textContent = READ_FAILED;

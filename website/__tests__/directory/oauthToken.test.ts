@@ -33,6 +33,7 @@ function world(): World {
   return w;
 }
 
+const REFRESH = { grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: "refresh-abc" };
 const GOOD = { grant_type: "authorization_code", client_id: CLIENT_ID, redirect_uri: REDIRECT, code: "code-123", code_verifier: "verifier-abc" };
 
 function exchange(fields: Record<string, string>): Request {
@@ -90,6 +91,7 @@ describe("oauth token proxy forwards the code exchange (2.2c)", () => {
       w.answer = () => Response.json({ error: "invalid_grant" }, { status: 400 });
       await proxyOauthToken(exchange(GOOD), w.deps);
       await proxyOauthToken(exchange({ ...GOOD, grant_type: "refresh_token" }), w.deps);
+      await proxyOauthToken(exchange(REFRESH), w.deps);
       for (const spy of spies) { expect(spy).not.toHaveBeenCalled(); }
     } finally {
       for (const spy of spies) { spy.mockRestore(); }
@@ -97,9 +99,47 @@ describe("oauth token proxy forwards the code exchange (2.2c)", () => {
   });
 });
 
+describe("oauth token proxy forwards a refresh (6.4c)", () => {
+  it("6.4c forwards a refresh_token grant to the Cloudflare token endpoint", async () => {
+    const w = world();
+    const response = await proxyOauthToken(exchange(REFRESH), w.deps);
+    expect(w.upstream).toHaveLength(1);
+    expect(w.upstream[0]?.url).toBe(TOKEN_URL);
+    expect(Object.fromEntries(w.upstream[0]?.form ?? [])).toEqual(REFRESH);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("6.4c forwards only the refresh fields, dropping a code or redirect that came with them", async () => {
+    const w = world();
+    await proxyOauthToken(exchange({ ...REFRESH, code: "c", code_verifier: "v", redirect_uri: REDIRECT }), w.deps);
+    expect(Object.fromEntries(w.upstream[0]?.form ?? [])).toEqual(REFRESH);
+  });
+
+  it("6.4c returns the refusal of a revoked refresh token unchanged", async () => {
+    const w = world();
+    w.answer = () => Response.json({ error: "invalid_grant" }, { status: 400 });
+    const response = await proxyOauthToken(exchange(REFRESH), w.deps);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_grant" });
+  });
+
+  it("6.4c refuses a repeated refresh_token field without calling Cloudflare", async () => {
+    const w = world();
+    const body = `${new URLSearchParams(REFRESH).toString()}&refresh_token=other`;
+    const response = await proxyOauthToken(new Request(`${ORIGIN}${TOKEN_PATH}`, {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body,
+    }), w.deps);
+    expect(response.status).toBe(400);
+    expect(w.upstream).toEqual([]);
+  });
+});
+
 describe("oauth token proxy refuses everything else (2.2c)", () => {
   const refused: [string, Record<string, string>][] = [
-    ["a refresh_token grant", { ...GOOD, grant_type: "refresh_token", refresh_token: "r-1" }],
+    ["a refresh_token grant without a refresh token", without(REFRESH, "refresh_token")],
+    ["a refresh_token grant for another client", { ...REFRESH, client_id: "0123456789abcdef0123456789abcdef" }],
     ["a client_credentials grant", { ...GOOD, grant_type: "client_credentials" }],
     ["a missing grant_type", without(GOOD, "grant_type")],
     ["another client id", { ...GOOD, client_id: "0123456789abcdef0123456789abcdef" }],

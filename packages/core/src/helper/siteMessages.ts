@@ -32,9 +32,11 @@ export type SiteRequest = Extract<ToHelperMessage, { type: SiteRequestType }>;
 type Body = Record<string, unknown>;
 type Envelope = { v: number; id: string };
 
-const invalid = (reason: string): FieldError => new FieldError("invalid-field", reason);
+/** The invalid-field error of a strict reader. */
+export const invalid = (reason: string): FieldError => new FieldError("invalid-field", reason);
 
-function onlyFields(body: Body, fields: readonly string[]): void {
+/** Refuses a body holding any key besides the envelope's and `fields`; the site socket's readers are strict. */
+export function onlyFields(body: Body, fields: readonly string[]): void {
   const extra = Object.keys(body).find((key) => key !== "v" && key !== "id" && key !== "type" && !fields.includes(key));
   if (extra !== undefined) { throw invalid(`unknown field ${extra}`); }
 }

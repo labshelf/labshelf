@@ -2,8 +2,8 @@ schema: session/v1
 id: "6"
 goal: "The app pages work on /app/: reader tabs, focus, close and options navigation use web APIs; extension-only actions go through an extension port that is absent until session 8 and are hidden without it; permission and platform calls have web forms; relay sign-in uses a popup and the https://labshelf.org/open/ redirect (D3, D10)."
 depends_on: ["5"]
-owns: [documents/plans/website-app/, packages/browser/src/libraryUi/, packages/browser/__tests__/libraryUi/, packages/browser/src/options/, packages/browser/__tests__/options/, packages/browser/src/relay/, packages/browser/__tests__/relay/, packages/browser/src/platform/extensionPort.ts, website/src/open.ts, website/src/open/signIn.ts, website/__tests__/open/signIn.test.ts, documents/contracts/relay.md]
-status: pending
+owns: [documents/plans/website-app/, packages/browser/src/libraryUi/, packages/browser/__tests__/libraryUi/, packages/browser/src/options/, packages/browser/__tests__/options/, packages/browser/src/relay/, packages/browser/__tests__/relay/, packages/browser/src/platform/extensionPort.ts, website/src/open.ts, website/src/open/signIn.ts, website/__tests__/open/signIn.test.ts, documents/contracts/relay.md, packages/core/src/libraryUi/, packages/core/__tests__/libraryUi/, packages/browser/src/platform/bx.ts, packages/browser/src/platform/bx.web.ts, packages/browser/src/platform/index.ts, packages/browser/__tests__/platform/, packages/browser/__tests__/support/webBx.ts, website/src/directory/oauthToken.ts, website/__tests__/directory/oauthToken.test.ts]
+status: done
 packages:
   - id: "6.1"
     plan: website-app
@@ -99,3 +99,98 @@ packages:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/relay
       - node scripts/agents/run.mjs test website -- website/__tests__/open
+  - id: "6.4"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Close the A6 gaps the 6.1-6.3 reports left: extension-only actions are hidden (not just inert) on the site, the site is detected by an explicit flag, cross-tab library/reader broadcasts work on the site, no page calls an API bx.web lacks, and relay token refresh works from the site through /api/oauth/token."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["6.1", "6.2", "6.3"]
+    edit:
+      - {path: packages/core/src/libraryUi/hostConfig.ts, lines: "1-80", why: "LibraryUiCapabilities gains a flag for the extension capture actions (Add from tabs / capture, Find PDF, Ask author) so core hides them when false"}
+      - {path: packages/core/src/libraryUi/dom/libraryChrome.ts, lines: "1-400", why: "the Add button and other extension-only actions render only when the flag is set"}
+      - {path: packages/browser/src/libraryUi/details.ts, lines: "1-200", why: "PAGE_CAPABILITIES sets the flag from getExtensionPort().available"}
+      - {path: packages/browser/src/platform/bx.web.ts, lines: "1-200", why: "explicit `site: true` marker on bx (bx.ts: `site: false`); delete its private ExtensionUnavailable and use the one from extensionPort.ts (or move the class to one module both import)"}
+      - {path: packages/browser/src/platform/bx.ts, lines: "1-120", why: "site: false"}
+      - {path: packages/browser/src/platform/extensionPort.ts, lines: "1-120", why: "runsOnSite() reads bx.site instead of probing bx.permissions"}
+      - {path: packages/browser/src/options/entry.ts, lines: "1-200", why: "the siteAccess panel id is not mounted on the site"}
+      - {path: packages/browser/src/libraryUi/reader/readerPreview.ts, lines: "1-200", why: "sendSidecarChange posts library.changed on BroadcastChannel 'labshelf-library' and reader.themesChanged on 'labshelf-reader' on the site (sendRuntime stays in the extension)"}
+      - {path: packages/browser/src/libraryUi/editorArea/previewTab.ts, lines: "1-200", why: "getPlatformInfo through readPlatformInfo(navigator) from options/settingsPanels.ts (6.2), not bx.runtime"}
+      - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "190-215", why: "bx.tabs.create -> window.open with appPageUrl where it targets an app page"}
+      - {path: packages/browser/src/libraryUi/host/context.ts, lines: "1-200", why: "bx.runtime.onMessage is extension-only; on the site listen on BroadcastChannel 'labshelf-library' (watchVisibility already does) or skip"}
+      - {path: packages/browser/src/libraryUi/sharing/shareSection.ts, lines: "1-300", why: "getURL('libraryPage/index.html') -> appPageUrl('library', ...)"}
+      - {path: website/src/directory/oauthToken.ts, lines: "1-200", why: "accept grant_type refresh_token (same client, same allowlist rules) besides authorization_code"}
+      - {path: packages/browser/src/relay/account.ts, lines: "1-300", why: "on the site, token refresh goes through https://labshelf.org/api/oauth/token instead of dash.cloudflare.com directly (CORS)"}
+      - {path: packages/browser/__tests__/libraryUi/editorArea/deckTab.test.ts, lines: "1-400", why: "its until loops wait on mocks the 6.1 code no longer calls and hang under load; wait on the window.open/window.close calls instead"}
+    create: []
+    read:
+      - {path: packages/browser/src/libraryUi/reader/readerTabs.ts, lines: "1-200", why: "appPageUrl(page, suffix) and the BroadcastChannel names"}
+      - {path: documents/contracts/relay.md, lines: "1-200", why: "Auth section; add the refresh path"}
+    decided:
+      - "In the extension build every behaviour stays as today (flag true, sendRuntime broadcasts, direct refresh allowed)."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/core/__tests__/libraryUi/ capability case for the hidden actions; packages/browser/__tests__/platform/extensionPort.test.ts (bx.site); website/__tests__/directory/oauthToken.test.ts refresh_token case; packages/browser/__tests__/relay/account.test.ts site refresh case; existing deckTab, readerPreview and handlers tests pass by name."
+    acceptance:
+      - {id: "6.4a", check: "with no extension the library page renders no Add-from-capture, Find PDF or Ask author action; with the extension it renders them as today"}
+      - {id: "6.4b", check: "on the site a reader edit reaches an open library tab through BroadcastChannel; no page under libraryUi/options calls bx.tabs, bx.windows, bx.runtime.onMessage or bx.runtime.getPlatformInfo on the site"}
+      - {id: "6.4c", check: "/api/oauth/token exchanges a refresh_token and the site refreshes relay tokens through it"}
+      - {id: A6, check: "by hand on /app/: reader tab focus, options, downloads, hidden extension actions, relay popup sign-in"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 6.4 --plan website-app -- packages/browser/__tests__/platform/extensionPort.test.ts packages/browser/__tests__/relay/account.test.ts packages/browser/__tests__/libraryUi/editorArea/deckTab.test.ts
+    do_not_touch: [packages/browser/manifest.chrome.json, packages/browser/manifest.firefox.json, packages/browser/src/background/]
+  - id: "6.5"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Finish 6.4a/6.4b in the browser pages (6.4 stopped on its context budget; its done part is in the tree: caps.addFromTabs, bx.site, runsOnSite reads bx.site, extensionPort imports ./bx)."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["6.4"]
+    edit:
+      - {path: packages/core/src/libraryUi/dom/list/paperList.ts, lines: "140-175", why: "empty-state 'Add a paper' action only when ctx.caps.addFromTabs !== false"}
+      - {path: packages/browser/src/options/entry.ts, lines: "1-200", why: "siteAccess panel id not mounted when runsOnSite()"}
+      - {path: packages/browser/src/libraryUi/reader/readerPreview.ts, lines: "1-200", why: "on the site sendSidecarChange posts library.changed on BroadcastChannel 'labshelf-library' and reader.themesChanged on 'labshelf-reader'"}
+      - {path: packages/browser/src/libraryUi/editorArea/previewTab.ts, lines: "1-200", why: "readPlatformInfo(navigator) instead of bx.runtime.getPlatformInfo (check options/settingsPanels.ts exports it under that name; settingsPort.test.ts '6.2c readPlatformInfo' says it is not a function — fix the export or the test import, whichever is wrong)"}
+      - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "190-215", why: "bx.tabs.create -> window.open(appPageUrl(...)) on the site"}
+      - {path: packages/browser/src/libraryUi/host/context.ts, lines: "1-200", why: "no bx.runtime.onMessage on the site (BroadcastChannel 'labshelf-library' instead, or skip)"}
+      - {path: packages/browser/src/libraryUi/sharing/shareSection.ts, lines: "1-300", why: "appPageUrl('library', ...) instead of getURL('libraryPage/index.html')"}
+      - {path: packages/browser/__tests__/options/settingsPort.test.ts, lines: "1-400", why: "site cases mark the site with site: true on the mocked bx (or mock platform/extensionPort), not by omitting permissions"}
+      - {path: packages/browser/__tests__/relay/signIn.test.ts, lines: "1-400", why: "same for '6.3a signIn uses the popup on the site'"}
+      - {path: packages/browser/__tests__/libraryUi/editorArea/deckTab.test.ts, lines: "1-400", why: "until loops wait on window.open/window.close (what 6.1's code calls), so the file cannot hang"}
+    create: []
+    read:
+      - {path: packages/browser/src/libraryUi/reader/readerTabs.ts, lines: "1-200", why: "appPageUrl(page, suffix) and channel names"}
+      - {path: packages/browser/src/platform/extensionPort.ts, lines: "1-120", why: "runsOnSite, getExtensionPort"}
+    decided:
+      - "Extension build behaviour unchanged."
+      - "Tests (written first, seen failing, then made to pass): readerPreview and handlers site cases in their existing test files; paperList empty-state case in packages/core/__tests__/libraryUi/dom/ next to the 6.4a cases."
+    acceptance:
+      - {id: "6.4a", check: "no extension: no header Add, empty-state Add, Find PDF or Ask author; with extension as today"}
+      - {id: "6.4b", check: "on the site a reader edit reaches a library tab through BroadcastChannel; no libraryUi/options code calls bx.tabs, bx.windows, bx.runtime.onMessage or bx.runtime.getPlatformInfo on the site"}
+      - {id: "6.5a", check: "settingsPort, signIn, deckTab and the whole packages/browser/__tests__/libraryUi folder pass by path"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 6.5 --plan website-app -- packages/browser/__tests__/options packages/browser/__tests__/relay/signIn.test.ts packages/browser/__tests__/libraryUi
+    do_not_touch: [packages/browser/src/relay/account.ts, website/]
+  - id: "6.6"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Relay token refresh from the site (6.4c): /api/oauth/token accepts grant_type refresh_token, and on the site relay/account.ts refreshes through https://labshelf.org/api/oauth/token instead of dash.cloudflare.com (CORS)."
+    level: contract
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["6.4"]
+    edit:
+      - {path: website/src/directory/oauthToken.ts, lines: "1-200", why: "refresh_token grant with the same client and validation rules as authorization_code"}
+      - {path: packages/browser/src/relay/account.ts, lines: "1-400", why: "site refresh path via runsOnSite() (import from platform/extensionPort)"}
+      - {path: documents/contracts/relay.md, lines: "1-200", why: "Auth: refresh path on the site"}
+    create: []
+    read:
+      - {path: packages/core/src/relay/relayOAuth.ts, lines: "1-200", why: "current refresh request shape"}
+    decided:
+      - "Extension refresh unchanged. account.test.ts mocks platform/extensionPort for runsOnSite (it no longer goes through the platform barrel)."
+      - "Tests (written first, seen failing, then made to pass): website/__tests__/directory/oauthToken.test.ts refresh case; packages/browser/__tests__/relay/account.test.ts site refresh case."
+    acceptance:
+      - {id: "6.4c", check: "/api/oauth/token exchanges a refresh_token; the site refreshes relay tokens through it; the extension refreshes as today"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 6.6 --plan website-app -- packages/browser/__tests__/relay/account.test.ts
+    do_not_touch: [packages/browser/src/libraryUi/, packages/browser/src/options/]

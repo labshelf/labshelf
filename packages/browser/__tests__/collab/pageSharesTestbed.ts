@@ -9,7 +9,7 @@ import { memoryLibraryFs } from "../support/memoryLibraryFs";
 export const FOLDER = "projects/thesis";
 export const MAIN = `${FOLDER}/main.typ`;
 const SHARE_KEY = new Uint8Array(16).fill(7);
-const BROWSER: LibraryLocation = { kind: "browser", reason: "not-installed" };
+const BROWSER: LibraryLocation = { kind: "trial" };
 
 const offline: RelayNetwork = {
   fetch: async () => { throw new Error("offline"); },

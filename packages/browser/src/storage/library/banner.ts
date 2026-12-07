@@ -1,56 +1,126 @@
-// Asks for the library folder before the page can be used: the folder gate, the folder access prompt and the form for the folder path.
-import { formatError, type ILogger } from "@labshelf/core";
-import { renderElement, renderInlineCode, renderTextField, showToast } from "@labshelf/core/dom";
-import { bx } from "../../platform";
-import { createHelperDownloadUrl } from "../../helper";
-import { readLibraryLocation, refreshFromFiles, setLibraryFolder, type LibraryLocation } from "../libraryFileSystem";
+// Asks for the library location before the page can be used: the gate (a picked folder, the Helper's steps, the owner's Cloudflare
+// Mirror, the trial) and the
+// prompt to reopen a picked folder after a restart.
+import { formatError, type ILogger, type IconName, type StoredSecret } from "@labshelf/core";
+import type { SiteHelperStatus } from "@labshelf/core/helper";
+import { renderElement, renderInlineCode, showToast } from "@labshelf/core/dom";
+import { createHelperDownloadUrl } from "../../helper/setup";
+import { readSiteHelper } from "../../helper/client";
+import type { SiteHelper } from "../../helper/siteHelper";
+import { readPlatformInfo } from "../../platform/platformInfo";
+import { runsOnSite } from "../../platform/extensionPort";
+import { signInInPopup } from "../../relay/signIn";
+import { openRemoteLibrary, type OpenState } from "../../remoteLibrary/mirrorClient";
+import { createMirrorFileSystem } from "../../remoteLibrary/mirrorFileSystem";
+import { attachPickedDir, openMirrorLibrary, readLibraryLocation, refreshFromFiles, type LibraryLocation } from "../libraryFileSystem";
 import { askFolderPermission, readFolderPermission, readPickedDir } from "../pickedDir";
-import { canPickFolder, describeSourceReason, pickLibraryFolder, refreshLibraryLocation, type BrowserSource } from "./location";
-import { createBannerShell, setButton } from "./shell";
+import { canPickFolder, canUseHelper, canUseTrial, describeSourceReason, pickLibraryFolder, refreshLibraryLocation, startTrial, type BrowserSource } from "./location";
+import { createBannerShell, markGate, setButton } from "./shell";
 
-const FIELD_ID = "library-folder";
+type NoSource = Extract<BrowserSource, { kind: "none" }>;
 
-/** Offered for the `no-library` reason, so a user with only the standalone Helper can pick the folder. */
-export function renderFolderPathForm(logger: ILogger, onChosen: (source: LibraryLocation) => void): HTMLElement {
-  const input = renderTextField({ id: FIELD_ID, type: "text", placeholder: "/Users/you/LabShelf" });
-  const failure = renderElement("div", { class: "lsrc-reason", role: "alert" });
-  const apply = renderElement("button", { class: "ls-btn ls-btn-primary", type: "submit", text: "Use this folder" });
-  const form = renderElement("form", { class: "lsrc-folder-form" },
-    renderElement("label", { for: FIELD_ID, text: "Library folder" }),
-    renderElement("div", { class: "lsrc-actions" }, input.element, apply),
-    failure);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void (async () => {
-      apply.disabled = true;
-      failure.textContent = "";
-      try {
-        await setLibraryFolder(input.control.value.trim());
-        onChosen(await refreshLibraryLocation(logger));
-      } catch (err) {
-        await logger.error("library.libraryLocation", err, { action: "choose library folder" });
-        failure.textContent = `Could not use this folder: ${formatError(err)}`;
-      } finally {
-        apply.disabled = false;
-      }
-    })();
-  });
-  return form;
+const HELPER_PROBLEMS: Partial<Record<SiteHelperStatus, string>> = {
+  absent: "LabShelf Helper did not answer. Install it or start it, then try again.",
+  unpaired: "LabShelf Helper is not paired with this browser yet.",
+  refused: "LabShelf Helper refused the pairing, or the browser blocked labshelf.org from reaching apps on this device.",
+  outdated: "This LabShelf Helper is too old for the site. Install the latest version.",
+};
+
+/** Connects to the paired Helper, starting it through labshelf:// and pairing first when needed; throws with the reason when it is not ready. */
+export async function connectSiteHelper(site: SiteHelper = readSiteHelper()): Promise<void> {
+  let status = await site.client.connect();
+  if (status === "absent") status = await site.launch();
+  if (status === "unpaired") status = await site.client.pair();
+  if (status !== "ready") throw new Error(HELPER_PROBLEMS[status] ?? `LabShelf Helper is not ready (${status}).`);
 }
+
+const MIRROR_PROBLEMS: Record<Exclude<OpenState["kind"], "ready" | "failed">, string> = {
+  off: "Remote access is off. Turn it on in the Account tab of LabShelf on your computer.",
+  other_account: "This Cloudflare account is not the one your library's Remote access uses.",
+  not_registered: "No LabShelf relay is registered for this Cloudflare account.",
+};
+
+/** A token slot that lives in this closure only: the Mirror sign-in is never written to storage (contract). */
+function memorySecret(): StoredSecret {
+  let value: string | undefined;
+  return { get: async () => value, store: async (next) => { value = next; }, delete: async () => { value = undefined; } };
+}
+
+// PLATFORM: a detached window.fetch throws "Illegal invocation" in Chrome.
+const fetchNow: typeof fetch = (input, init) => globalThis.fetch(input, init);
+
+/** Opens the Mirror an access token reaches and makes it this page's library: the part the sign-in button and the /open/ handoff share. */
+async function openMirrorWithToken(accessToken: string, logger: ILogger): Promise<LibraryLocation> {
+  const state = await openRemoteLibrary(accessToken, { fetch: fetchNow });
+  if (state.kind === "failed") throw new Error(state.message);
+  if (state.kind !== "ready") throw new Error(MIRROR_PROBLEMS[state.kind]);
+  const fs = await createMirrorFileSystem(await state.client.index(), state.client);
+  // Waiting writes go out when the page is hidden, as on /open/.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void fs.flush(); });
+  const source = await openMirrorLibrary({ workerUrl: state.workerUrl, fs });
+  await logger.log("INFO", "library.libraryLocation", "Mirror opened", { workerUrl: state.workerUrl });
+  return source;
+}
+
+/**
+ * Signs in to Cloudflare in a popup, opens the owner's Mirror and makes it this page's library. The tokens stay in memory, so a
+ * reload asks to sign in again; nothing of the Mirror is kept offline. Needs a click (the popup).
+ */
+async function openCloudflareMirror(logger: ILogger): Promise<LibraryLocation> {
+  const tokens = memorySecret();
+  await signInInPopup({ store: { tokens }, fetch: fetchNow, logger });
+  const stored = JSON.parse((await tokens.get()) ?? "{}") as { accessToken?: unknown };
+  await tokens.delete();
+  if (typeof stored.accessToken !== "string") throw new Error("Cloudflare did not return a sign-in.");
+  return openMirrorWithToken(stored.accessToken, logger);
+}
+
+/** The sessionStorage key /open/ leaves the Mirror's access token under (website/src/open/forward.ts MIRROR_TOKEN_KEY; the app cannot import the site). */
+export const MIRROR_HANDOFF_TOKEN_KEY = "labshelf.open.mirrorToken";
+
+/** What the app did with the Mirror /open/ handed over: nothing to open, the Mirror now the library, or the reason it could not open. */
+export type MirrorHandoff = { kind: "none" } | { kind: "opened"; location: LibraryLocation } | { kind: "failed"; message: string };
+
+export interface MirrorHandoffEnv {
+  location: Pick<Location, "href">;
+  storage: Pick<Storage, "getItem" | "removeItem">;
+  history: Pick<History, "state" | "replaceState">;
+}
+
+/**
+ * Opens the Mirror /open/ handed over: only when the address says `?source=mirror`, the token is read once and removed (even when opening
+ * fails; it is never written anywhere else), the query leaves the address, and the Mirror becomes the library like the gate's Mirror button.
+ * No token leaves the gate to show; a failure is returned as its message for the gate to show.
+ */
+export async function openHandedOverMirror(logger: ILogger, env: MirrorHandoffEnv = { location, storage: sessionStorage, history }): Promise<MirrorHandoff> {
+  const url = new URL(env.location.href);
+  if (url.searchParams.get("source") !== "mirror") return { kind: "none" };
+  const token = env.storage.getItem(MIRROR_HANDOFF_TOKEN_KEY);
+  env.storage.removeItem(MIRROR_HANDOFF_TOKEN_KEY);
+  url.searchParams.delete("source");
+  env.history.replaceState(env.history.state, "", url.pathname + url.search + url.hash);
+  if (token === null || token === "") return { kind: "none" };
+  try {
+    return { kind: "opened", location: await openMirrorWithToken(token, logger) };
+  } catch (err) {
+    await logger.error("library.libraryLocation", err, { action: "open handed-over Mirror" });
+    return { kind: "failed", message: formatError(err) };
+  }
+}
+
+const helperDownloadUrl = (): string => createHelperDownloadUrl(readPlatformInfo(navigator).os);
 
 /** Renders into `host` only while the picked folder lacks permission; `onGranted` runs once the records are rebuilt. */
 async function showFolderAccess(host: HTMLElement, logger: ILogger, onGranted: () => void): Promise<void> {
   const handle = await readPickedDir();
   if (!handle || (await readFolderPermission(handle)) === "granted") return;
   const { root, text } = createBannerShell("warn", "warning");
-  root.classList.add("lsrc-gate");
-  root.setAttribute("role", "dialog");
-  root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", "Library folder access");
+  markGate(root, "Library folder access");
   const allow = renderElement("button", { class: "ls-btn ls-btn-primary", type: "button" });
-  setButton(allow, "folder", "Allow access", false);
+  // PLATFORM: the permission prompt needs this click as its user gesture.
+  setButton(allow, "folder", "Reopen folder", false);
   allow.addEventListener("click", () => void (async () => {
-    setButton(allow, "folder", "Allow access", true);
+    setButton(allow, "folder", "Reopen folder", true);
     try {
       if (await askFolderPermission(handle)) {
         host.replaceChildren();
@@ -60,10 +130,10 @@ async function showFolderAccess(host: HTMLElement, logger: ILogger, onGranted: (
       }
       showToast("LabShelf still may not use the folder.", "error");
     } catch (err) {
-      await logger.error("library.libraryLocation", err, { action: "allow folder access", folder: handle.name });
+      await logger.error("library.libraryLocation", err, { action: "reopen folder", folder: handle.name });
       showToast(formatError(err), "error");
     }
-    setButton(allow, "folder", "Allow access", false);
+    setButton(allow, "folder", "Reopen folder", false);
   })());
   text.append(
     "LabShelf needs your permission to use the library folder ", renderInlineCode(handle.name), " again.",
@@ -76,10 +146,12 @@ async function showFolderAccess(host: HTMLElement, logger: ILogger, onGranted: (
 
 export interface SourceBannerOptions {
   logger: ILogger;
-  /** Runs once the library is a folder, by a re-check, a pick or granted access; the gate is already gone. */
+  /** Runs once the library has a location (a folder by a re-check, a pick, the Helper or granted access, or the trial); the gate is already gone. */
   onFolder(): void;
   /** Given where a folder picker cannot run (the popup closes when it opens): the gate's main button opens the library page instead. */
   openLibrary?: () => void;
+  /** Why the Mirror /open/ handed over did not open; the gate shows it above the choices. */
+  notice?: string;
 }
 
 /** While set on the body, the page shows only the gate; each page's CSS hides the rest. */
@@ -93,8 +165,7 @@ function setGated(gated: boolean): void {
 function renderAlternative(pickable: boolean, check: HTMLButtonElement): HTMLElement {
   const lines: HTMLElement[] = [];
   if (!pickable) {
-    const download = renderElement("a", { href: createHelperDownloadUrl(""), target: "_blank", rel: "noopener", text: "LabShelf Helper" });
-    bx.runtime.getPlatformInfo().then((info) => { download.setAttribute("href", createHelperDownloadUrl(info.os)); }, () => undefined);
+    const download = renderElement("a", { href: helperDownloadUrl(), target: "_blank", rel: "noopener", text: "LabShelf Helper" });
     lines.push(renderElement("p", {}, "This browser cannot open folders on its own. Install ", download, ", then check again."));
   }
   lines.push(renderElement("p", {}, "Already use LabShelf in VS Code? Run ", renderElement("strong", { text: "LabShelf: Connect the Browser" }), " from the Command Palette, then check again."));
@@ -102,55 +173,94 @@ function renderAlternative(pickable: boolean, check: HTMLButtonElement): HTMLEle
 }
 
 /**
- * Blocks the page until the library is a usable folder: the library never lives in the browser's storage. Renders nothing until the
- * first source check ends, and nothing at all when the library is a usable folder.
+ * Blocks the page until the library has a location: a folder, or on the site the trial chosen on purpose; a page with none never
+ * writes into the trial store unasked. Renders nothing until the first location check ends, and nothing once there is a location.
  */
 export function mountSourceBanner(host: HTMLElement, options: SourceBannerOptions): void {
-  const toFolder = (source: LibraryLocation): void => {
-    if (source.kind === "browser") return render(source);
+  const toLocation = (source: LibraryLocation): void => {
+    if (source.kind === "none") return render(source);
     host.replaceChildren();
     setGated(false);
     options.onFolder();
   };
-  const mainButton = (): HTMLButtonElement => {
-    const button = renderElement("button", { class: "ls-btn ls-btn-primary", type: "button" });
-    const { openLibrary } = options;
-    if (openLibrary) {
-      setButton(button, "folder", "Open LabShelf to choose a folder", false);
-      button.addEventListener("click", () => openLibrary());
-      return button;
-    }
-    setButton(button, "folder", "Choose a folder", false);
-    button.addEventListener("click", () => void run(button, "folder", "Choose a folder", () => pickLibraryFolder(options.logger)));
+  const actionButton = (glyph: IconName, label: string, step: () => Promise<LibraryLocation | undefined>, primary = true): HTMLButtonElement => {
+    const button = renderElement("button", { class: `ls-btn ${primary ? "ls-btn-primary" : "ls-btn-ghost"}`, type: "button" });
+    setButton(button, glyph, label, false);
+    button.addEventListener("click", () => void run(button, glyph, label, step));
     return button;
   };
-  const render = (source: BrowserSource): void => {
+  const mainButton = (): HTMLButtonElement => {
+    const { openLibrary } = options;
+    if (!openLibrary) return actionButton("folder", "Choose a folder", () => pickLibraryFolder(options.logger));
+    const button = renderElement("button", { class: "ls-btn ls-btn-primary", type: "button" });
+    setButton(button, "folder", "Open LabShelf to choose a folder", false);
+    button.addEventListener("click", () => openLibrary());
+    return button;
+  };
+  const trialButton = (): HTMLButtonElement => actionButton("play", "Try without installing", () => startTrial(options.logger), false);
+  const helperSteps = (): HTMLElement => {
+    // The site Helper is built on the first click, not when the gate draws.
+    const install = renderElement("a", { class: "ls-btn ls-btn-primary", href: helperDownloadUrl(), target: "_blank", rel: "noopener" });
+    setButton(install as unknown as HTMLButtonElement, "download", "Install the Helper", false);
+    const start = actionButton("refresh", "Start the Helper", async () => {
+      if ((await readSiteHelper().launch()) === "absent") throw new Error(HELPER_PROBLEMS.absent);
+      return undefined;
+    }, false);
+    const pair = actionButton("link", "Pair with the Helper", async () => {
+      await connectSiteHelper();
+      showToast("LabShelf Helper is paired with this browser.", "ok");
+      return undefined;
+    });
+    const choose = actionButton("folder", "Choose a folder", async () => {
+      await connectSiteHelper();
+      return (await readSiteHelper().addFolder()) ? attachPickedDir() : undefined;
+    });
+    const step = (title: string, detail: string, ...actions: HTMLElement[]): HTMLElement =>
+      renderElement("li", {}, renderElement("div", { class: "lsrc-step-title", text: title }),
+        renderElement("div", { class: "lsrc-reason", text: detail }), renderElement("div", { class: "lsrc-actions" }, ...actions));
+    return renderElement("ol", { class: "lsrc-steps" },
+      step("Install LabShelf Helper", "This browser cannot open folders on its own; the Helper, a small app on this computer, serves one to it.", install, start),
+      step("Pair this browser", "The browser asks to let labshelf.org reach apps on this device: allow it. If it was blocked, allow it again in the site settings (the icon left of the address).", pair),
+      step("Choose a folder", "Pick the library folder in the Helper's dialog.", choose));
+  };
+  const render = (source: NoSource): void => {
     const { root, text } = createBannerShell("neutral", "folder");
-    root.classList.add("lsrc-gate");
-    root.setAttribute("role", "dialog");
-    root.setAttribute("aria-modal", "true");
-    root.setAttribute("aria-label", "Choose the library folder");
-    const check = renderElement("button", { class: "ls-btn ls-btn-ghost lsrc-check", type: "button" });
-    setButton(check, "refresh", "Check again", false);
-    check.addEventListener("click", () => void run(check, "refresh", "Check again", () => refreshLibraryLocation(options.logger)));
+    markGate(root, "Choose where the library lives");
+    const site = runsOnSite();
     const pickable = canPickFolder() || options.openLibrary !== undefined;
+    const viaHelper = site && !pickable && canUseHelper();
     text.append(
       renderElement("div", { class: "lsrc-title", text: "Choose a folder for your library" }),
       renderElement("div", { class: "lsrc-reason", text: "LabShelf keeps your papers and notes as plain files in a folder on this computer." }),
     );
-    // "not-installed" only says no folder is chosen yet, which the text above already says.
-    if (source.reason !== "not-installed") text.append(renderElement("div", { class: "lsrc-reason", text: describeSourceReason(source) }));
-    if (source.reason === "no-library") text.append(renderFolderPathForm(options.logger, toFolder));
+    // "not-chosen" only says no folder is chosen yet, which the text above already says.
+    if (source.reason !== "not-chosen") text.append(renderElement("div", { class: "lsrc-reason", text: describeSourceReason(source) }));
+    if (options.notice) text.append(renderElement("div", { class: "lsrc-reason", text: options.notice }));
+    if (viaHelper) text.append(helperSteps());
     else if (pickable) text.append(renderElement("div", { class: "lsrc-actions" }, mainButton()));
-    text.append(renderAlternative(pickable, check));
+    if (site) {
+      text.append(renderElement("div", { class: "lsrc-alt" },
+        renderElement("p", { text: "Or open the library your computer mirrors to your Cloudflare account, for this visit." }),
+        actionButton("cloud", "Open my Cloudflare Mirror", () => openCloudflareMirror(options.logger), false)));
+    }
+    if (canUseTrial()) {
+      text.append(renderElement("div", { class: "lsrc-alt" },
+        renderElement("p", { text: "Or try LabShelf first: a few papers and projects kept in this browser, which you can move to a folder later." }),
+        trialButton()));
+    }
+    if (!site) {
+      const check = actionButton("refresh", "Check again", () => refreshLibraryLocation(options.logger), false);
+      check.classList.add("lsrc-check");
+      text.append(renderAlternative(pickable, check));
+    }
     host.replaceChildren(root);
     setGated(true);
   };
-  const run = async (button: HTMLButtonElement, glyph: "folder" | "refresh", label: string, step: () => Promise<LibraryLocation | undefined>): Promise<void> => {
+  const run = async (button: HTMLButtonElement, glyph: IconName, label: string, step: () => Promise<LibraryLocation | undefined>): Promise<void> => {
     setButton(button, glyph, label, true);
     try {
       const next = await step();
-      if (next) return toFolder(next);
+      if (next) return toLocation(next);
     } catch (err) {
       await options.logger.error("library.libraryLocation", err, { action: label });
       showToast(formatError(err), "error");
@@ -158,7 +268,7 @@ export function mountSourceBanner(host: HTMLElement, options: SourceBannerOption
     setButton(button, glyph, label, false);
   };
   readLibraryLocation().then(async (source) => {
-    if (source.kind === "browser") render(source);
-    else if (source.via === "picked") await showFolderAccess(host, options.logger, () => { setGated(false); options.onFolder(); });
+    if (source.kind === "none") render(source);
+    else if (source.kind === "folder" && source.via === "picked") await showFolderAccess(host, options.logger, () => { setGated(false); options.onFolder(); });
   }).catch((err: unknown) => options.logger.error("library.libraryLocation", err));
 }

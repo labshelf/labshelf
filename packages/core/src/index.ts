@@ -4,6 +4,7 @@
 export * from "./model/index.js";
 export * from "./ports/index.js";
 export * from "./import/index.js";
+export * from "./metadata/companionHosts.js";
 export * from "./hash/index.js";
 export * from "./encoding/index.js";
 export * from "./path/index.js";

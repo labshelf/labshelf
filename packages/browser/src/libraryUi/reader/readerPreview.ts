@@ -2,6 +2,7 @@
 import type { BuildState, DocumentMap, ILogger, PaperRecord, PreviewPorts, PreviewRequest, PreviewBuildRoots, ReaderHostController, SidecarChange } from "@labshelf/core";
 import { PdfUnavailableError, createWindowRailChannel, type ReaderRailChannel } from "@labshelf/core/dom";
 import { bx, type LibraryChangedEvent, type ReaderThemesChangedEvent } from "../../platform";
+import { runsOnSite } from "../../platform/extensionPort";
 
 /** @returns whether the page runs on an Apple platform, where the command key is the shortcut modifier. */
 export function isMacPlatform(): boolean {
@@ -24,16 +25,32 @@ export function installPageGuards(): void {
   }
 }
 
+// The site has no runtime messages between pages: the library page listens on the first channel (platform/bx.web.ts watchVisibility) and
+// the reader pages on the second (readerTabs.ts onReaderThemesChanged).
+const SITE_LIBRARY_CHANNEL = "labshelf-library";
+const SITE_READER_CHANNEL = "labshelf-reader";
+
+/** Posts `message` to the other pages of the site on a BroadcastChannel; nothing when the browser has none. */
+function postOnChannel(name: string, message: LibraryChangedEvent | ReaderThemesChangedEvent): void {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel(name);
+  channel.postMessage(message);
+  channel.close();
+}
+
 export function sendSidecarChange(paperId: string, change: SidecarChange): void {
   // A theme change shows nowhere in the library.
   if (change.kind === "theme") return;
+  const onSite = runsOnSite();
   if (change.kind === "customThemes") {
     // runtime.sendMessage reaches every other extension page, not this one, which already shows the list.
     const themesChanged: ReaderThemesChangedEvent = { type: "reader.themesChanged", themes: change.themes };
-    void bx.runtime.sendMessage(themesChanged).catch(() => undefined);
+    if (onSite) postOnChannel(SITE_READER_CHANNEL, themesChanged);
+    else void bx.runtime.sendMessage(themesChanged).catch(() => undefined);
     return;
   }
   const changed: LibraryChangedEvent = { type: "library.changed", reason: "annotations", paperId };
+  if (onSite) { postOnChannel(SITE_LIBRARY_CHANNEL, changed); return; }
   // Chrome rejects when no page is listening; that is not an error here.
   void bx.runtime.sendMessage(changed).catch(() => undefined);
 }

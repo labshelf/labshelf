@@ -105,7 +105,7 @@ export async function fetchPubmedByPmid(env: RegistryEnv, pmid: string): Promise
 export async function resolvePmidFromPmcid(env: RegistryEnv, pmcid: string): Promise<string | undefined> {
   const payload = await fetchJson<{ records?: Array<{ pmid?: string }> }>(
     env,
-    `https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/?format=json&ids=${encodeURIComponent(pmcid)}`,
+    `https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/?format=json&ids=${encodeURIComponent(pmcid)}`,
   );
   return payload?.records?.[0]?.pmid;
 }

@@ -1,4 +1,4 @@
-/** Exports the LabShelf Helper protocol: its messages, validation, the client port the browser implements, the page-side helper client over app transports and the wire form of the editor page calls (LaTeX helper and Typst compiles). */
+/** Exports the LabShelf Helper protocol: its messages, validation, the client port the browser implements, the page-side helper clients (extension and labshelf.org site, with its library file system) over app transports and the wire form of the editor page calls (LaTeX helper and Typst compiles). */
 export {
   CELL_STATUSES, COMPILE_MODES, HELPER_BUILD_STATUSES, HELPER_HOST_NAME, HELPER_HOSTS, HELPER_VERSION, MAX_CELL_CODE_BYTES, MAX_CELL_TIMEOUT_MS, MAX_EDIT_CHANGES,
   MAX_OPEN_PROJECTS, MAX_PATH_LENGTH, MAX_OCR_PNG_BYTES, MAX_PRINT_HTML_BYTES, MAX_PROJECT_BYTES, MAX_PROJECT_FILES, MAX_SOCKET_MESSAGE_BYTES,
@@ -24,11 +24,14 @@ export type { BuildScheduler, BuildSchedulerOptions, BuildTimers } from "./build
 export { mergePdfPages, singlePage } from "./pageMerge.js";
 export type { ChangedPages } from "./pageMerge.js";
 
-export { HelperClosedError, HelperConnection, HelperVersionError, deriveHelperStatus, runHandshake } from "./helperClientConnection.js";
+export { HelperClosedError, HelperConnection, HelperRefusedError, HelperVersionError, deriveHelperStatus } from "./helperClientConnection.js";
 export type {
-  ConnectionHooks, FrameStep, Handshake, HandshakeDeps, HelperPortFactory, HelperSocketOpener, HelperTransport, RequestBody,
+  ConnectionHooks, FrameStep, Handshake, HelperTransport, RequestBody,
 } from "./helperClientConnection.js";
 export { NativeHelperSession, createNativeLatexHelper } from "./helperClient.js";
+export { createSiteHelperClient } from "./siteHelperClient.js";
+export type { HelperSocket, SiteHelperClient, SiteHelperClientDeps, SiteHelperSecrets, SiteHelperStatus } from "./siteHelperClient.js";
+export { createHelperLibraryFileSystem } from "./helperLibraryFileSystem.js";
 export type { NativeHelperSessionDeps } from "./helperClient.js";
 export { UpdateTracker, createCompileStep, deriveProgress } from "./updateTracker.js";
 export type { UpdateFrame } from "./updateTracker.js";

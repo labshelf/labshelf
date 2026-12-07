@@ -13,6 +13,7 @@ import type { ILatexHelper } from "@labshelf/core/helper";
 import { renderElement, mountOverlay } from "@labshelf/core/dom";
 import { loadPdfjs } from "../capture";
 import { bx } from "../platform";
+import { runsOnSite } from "../platform/extensionPort";
 
 async function renderTemplateThumbnail(pdf: Uint8Array): Promise<Uint8Array> {
   const task = (await loadPdfjs()).getDocument({ data: pdf.slice() });
@@ -52,7 +53,11 @@ async function signInToGitHub(lifetime: AbortSignal): Promise<GitHubSignIn> {
   const overlay = mountOverlay(dialog, dismiss);
   cancel.addEventListener("click", dismiss);
   open.addEventListener("click", () => {
-    void bx.tabs.create({ url: authorization.verificationUri }).catch((error: unknown) => {
+    // PLATFORM: the site has no tabs API; a new window opens from the click.
+    const opened = runsOnSite()
+      ? Promise.resolve(window.open(authorization.verificationUri, "_blank", "noopener")).then(() => undefined)
+      : bx.tabs.create({ url: authorization.verificationUri });
+    void opened.catch((error: unknown) => {
       status.textContent = formatError(error);
       controller.abort(new Error("Could not open GitHub authorization."));
     });

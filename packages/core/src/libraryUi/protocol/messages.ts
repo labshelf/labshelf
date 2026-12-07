@@ -73,6 +73,8 @@ export type UiToHost =
   | { type: "paper.trash"; ids: string[] }
   | { type: "paper.restore"; ids: string[] }
   | { type: "paper.add"; folder: string }
+  /** An identifier (arXiv id, DOI, dblp key, PMC id or PMID) or a link naming one, imported into `folder`. */
+  | { type: "paper.importIdentifier"; input: string; folder: string }
   | { type: "paper.addFrom"; folder: string; sourceId: string; ifNoPdf: MissingPdfAction; retryPdf: boolean }
   | { type: "annotations.export"; id: string }
   | { type: "project.openSource"; project: string; file: string; line: number }
@@ -307,6 +309,7 @@ const SHAPES: Record<UiToHost["type"], Record<string, FieldCheck>> = {
   "paper.trash": { ids: isNonEmptyStringList },
   "paper.restore": { ids: isNonEmptyStringList },
   "paper.add": { folder: isLibraryPath },
+  "paper.importIdentifier": { input: isNonEmptyString, folder: isLibraryPath },
   "paper.addFrom": { folder: isLibraryPath, sourceId: isNonEmptyString, ifNoPdf: (v) => v === "ask" || v === "save" || v === "open" || v === "author", retryPdf: isBoolean },
   "annotations.export": { id: isNonEmptyString },
   "project.openSource": { project: isNonEmptyString, file: isProjectPath, line: isCount },

@@ -1,6 +1,7 @@
 // A spell checker over one Hunspell dictionary (hunspell-asm, loaded lazily so hosts bundle it as
 // its own chunk), with the user's words added and prefix completion from the dictionary stems.
 /// <reference path="./hunspellCjs.d.ts" />
+import { withTimeout } from "../../async/index.js";
 import type { DictionaryFiles } from "./port.js";
 import { completeWord, stemIndex } from "./stems.js";
 
@@ -30,13 +31,6 @@ async function importHunspell(): Promise<HunspellModule> {
 
 /** How long the engine may take to start; a page that refuses WebAssembly leaves emscripten waiting for ever. */
 const ENGINE_START_TIMEOUT_MS = 15_000;
-
-/** `promise`, or a rejection with `message` once `ms` pass first. */
-function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
 
 function loadFactory(): Promise<HunspellFactory> {
   factoryPromise ??= withTimeout(importHunspell().then((module) => module.loadModule()), ENGINE_START_TIMEOUT_MS, "The spell checker engine could not start (WebAssembly blocked?)").catch((error: unknown) => {

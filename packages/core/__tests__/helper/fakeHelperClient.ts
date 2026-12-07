@@ -1,6 +1,8 @@
-// Scripts a LabShelf Helper behind a fake native port and a fake socket transport so helper client tests run without a browser.
-import { PROTOCOL_VERSION, type HelperBuildState, type TexToolchain, type HelperTransport } from "../../src/helper/index";
-import type { ILogger, NativeMessagePort } from "../../src/ports/index";
+// Scripts a LabShelf Helper behind a fake authenticated socket transport so helper client tests run without a browser.
+import {
+  HelperConnection, PROTOCOL_VERSION, deriveHelperStatus, type ConnectionHooks, type Handshake, type HelperBuildState, type HelperTransport, type NativeHelperSessionDeps, type TexToolchain, type ToPageMessage,
+} from "../../src/helper/index";
+import type { ILogger } from "../../src/ports/index";
 
 /** `announce` replaces the offsets the helper declares, to script a lying helper. */
 export interface PagesScript { pageCount: number; pages: Array<{ index: number; bytes: Uint8Array }>; announce?: Array<{ index: number; offset: number; length: number }> }
@@ -26,28 +28,21 @@ export class FakeSocket implements HelperTransport {
   serverClose(reason: string): void { this.closeListener(reason); }
 }
 
-/** Plays the helper: answers hello on the native port and every other message on the socket. */
-export class FakeHelper implements NativeMessagePort {
+/** Plays the helper: opens a session the way the site does (status, then an authenticated socket) and answers every socket message. */
+export class FakeHelper {
   protocol = PROTOCOL_VERSION;
   tex: TexToolchain = { source: "tinytex", year: 2025, complete: true };
   built: { status: HelperBuildState; pages?: PagesScript } = { status: "failed" };
   /** Answers `edit` messages that carry `changes` with a `stale` error. */
   staleChanges = false;
-  /** Answers `hello` with a `version` error that carries this `v`, as a helper of that protocol does. */
-  refuseHelloWithV: number | undefined;
-  /** Leaves `hello` unanswered, so a test can close the port while it is pending. */
-  muteHello = false;
   /** Put in every `ready` when set; left out otherwise, as an older helper does. */
   capabilities: unknown[] | undefined;
   /** How `printPdf` is answered: `pdfPrinted` with `pdf` as payload, `printFailed` with `reason` and `message`, or not at all. */
   printReply: { pdf: Uint8Array } | { reason: string; message: string } | "mute" = { pdf: Uint8Array.of(37, 80, 68, 70) };
   /** The payload of every `printPdf` the client sent, in order. */
   readonly printPayloads: Uint8Array[] = [];
-  readonly nativePosted: Envelope[] = [];
   readonly received: Envelope[] = [];
   readonly sockets: FakeSocket[] = [];
-  private messageListener: (frame: unknown) => void = () => undefined;
-  private disconnectListener: (reason: string | undefined) => void = () => undefined;
 
   /** Opens a socket transport as the browser's WebSocket does once open. */
   readonly openSocket = async (url: string): Promise<HelperTransport> => {
@@ -56,26 +51,21 @@ export class FakeHelper implements NativeMessagePort {
     return socket;
   };
 
-  onMessage(listener: (frame: unknown) => void): void { this.messageListener = listener; }
-  onDisconnect(listener: (reason: string | undefined) => void): void { this.disconnectListener = listener; }
-  disconnect(): void { /* the test closes through closeNative() */ }
-  closeNative(reason?: string): void { this.disconnectListener(reason); }
-  receivedOfType(type: string): Envelope[] { return this.received.filter((m) => m.type === type); }
-
-  post(frame: unknown): void {
-    const message = frame as Envelope;
-    this.nativePosted.push(message);
-    if (this.muteHello) { return; }
-    const reply = (body: Envelope) => this.messageListener({ v: PROTOCOL_VERSION, id: message.id, ...body });
-    queueMicrotask(() => {
-      if (this.refuseHelloWithV !== undefined) {
-        reply({ v: this.refuseHelloWithV, type: "error", code: "version", message: `v is ${PROTOCOL_VERSION}, expected ${this.refuseHelloWithV}` });
-        return;
-      }
-      reply({ type: "ready", host: "helper", protocol: this.protocol, helperVersion: "1.0.0", tex: this.tex, ...(this.capabilities !== undefined && { capabilities: this.capabilities }) });
-      if (this.protocol === PROTOCOL_VERSION) { reply({ type: "session", port: 4321, token: "secret" }); }
-    });
+  /** The deps of a client over this helper: a ready status and an authenticated socket on the session port, or the status alone when the protocols differ. */
+  sessionDeps(logger: ILogger): NativeHelperSessionDeps {
+    return { logger, openSession: (hooks) => this.openSession(logger, hooks) };
   }
+
+  private async openSession(logger: ILogger, hooks: ConnectionHooks): Promise<Handshake> {
+    const ready = { v: PROTOCOL_VERSION, type: "ready", host: "helper", protocol: this.protocol, helperVersion: "1.0.0", tex: this.tex, ...(this.capabilities !== undefined && { capabilities: this.capabilities }) } as Extract<ToPageMessage, { type: "ready" }>;
+    const status = deriveHelperStatus(ready, PROTOCOL_VERSION);
+    if (status.state !== "ready") { return { status }; }
+    const socket = new HelperConnection(await this.openSocket("ws://127.0.0.1:4321/"), logger, hooks);
+    await socket.request({ type: "auth", token: "secret" }, (m) => (m.type === "authed" ? { done: undefined } : undefined));
+    return { status, socket };
+  }
+
+  receivedOfType(type: string): Envelope[] { return this.received.filter((m) => m.type === type); }
 
   answer(socket: FakeSocket, m: Envelope, payload: Uint8Array = NO_PAYLOAD): void {
     this.received.push(m);

@@ -1,7 +1,7 @@
 /** Pins helper protocol 10: runCell carries preview, cellResult carries plot, through the parser, the helper host and the page client. */
 import { PROTOCOL_VERSION, createNativeLatexHelper, parseHelperMessage, type ToHelperMessage, type ToPageMessage } from "../../../src/helper/index";
 import { createHelperAnswerer, type HelperHandler, type HelperHandlers } from "../../../src/helper/node/helperHandlers";
-import { createCellHandlers } from "../../../src/helper/node/runHelperHost";
+import { createCellHandlers } from "../../../src/helper/node/cellHandlers";
 import type { CellResult, ICellRunner } from "../../../src/qmd/compute/cellRunner";
 import type { ILogger } from "../../../src/ports/index";
 import { fakeLogger, FakeHelper } from "../fakeHelperClient";
@@ -62,7 +62,7 @@ async function until(condition: () => boolean): Promise<void> {
 
 async function connected() {
   const fake = new FakeHelper();
-  const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+  const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
   await helper.connect();
   return { fake, helper };
 }

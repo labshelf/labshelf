@@ -17,6 +17,13 @@ jest.mock("webextension-polyfill", () => ({
   },
 }));
 
+// What platform/extensionPort answers to runsOnSite: bx.ts reports site: false over this polyfill mock, so the site cases switch it on here.
+let mockOnSite = false;
+jest.mock("../../src/platform/extensionPort", () => ({
+  ...jest.requireActual("../../src/platform/extensionPort"),
+  runsOnSite: () => mockOnSite,
+}));
+
 import type { AiKeyRecords, SettingsTabState } from "@labshelf/core";
 import type { HelperOcrResult, ILatexHelper } from "@labshelf/core/helper";
 import { createBrowserSettingsPort } from "../../src/options/settingsPort";
@@ -207,5 +214,40 @@ describe("browser Settings port, writes", () => {
     expect((await state()).focus).toEqual({ category: "account", seq: 1 });
     port.focus("nowhere");
     expect((await state()).focus).toEqual({ category: "account", seq: 1 });
+  });
+});
+
+// The website has no extension APIs: this file's polyfill mock has no permissions or runtime, so any call to bx.permissions or
+// bx.runtime.getPlatformInfo throws, and the site paths must reach neither. The site is marked through runsOnSite (bx.site on the real page).
+describe("6.2c options on the site", () => {
+  beforeEach(() => { mockOnSite = true; });
+  afterEach(() => { mockOnSite = false; });
+
+  it("6.2c the Publisher sites card adds nothing and asks no permission", () => {
+    const { mountSiteAccessSection } = jest.requireActual("../../src/options/siteAccessSection") as typeof import("../../src/options/siteAccessSection");
+    const host = document.createElement("div");
+
+    const dispose = mountSiteAccessSection(host);
+
+    expect(host.childElementCount).toBe(0);
+    expect(() => dispose()).not.toThrow();
+  });
+
+  it("6.2c a provider access request resolves true without bx.permissions", async () => {
+    const { requestProviderAccess } = jest.requireActual("../../src/options/aiSettingsPort") as typeof import("../../src/options/aiSettingsPort");
+
+    await expect(requestProviderAccess("https://llm.example.com/v1")).resolves.toBe(true);
+  });
+
+  it("6.2c readPlatformInfo reads navigator.userAgentData and falls back to the user agent string", () => {
+    const { readPlatformInfo } = jest.requireActual("../../src/platform/platformInfo") as typeof import("../../src/platform/platformInfo");
+    const nav = (userAgent: string, userAgentData?: { platform: string }) => ({ userAgent, userAgentData }) as unknown as Navigator;
+
+    expect(readPlatformInfo(nav("x", { platform: "macOS" }))).toEqual({ os: "mac" });
+    expect(readPlatformInfo(nav("x", { platform: "Windows" }))).toEqual({ os: "win" });
+    expect(readPlatformInfo(nav("Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/130.0"))).toEqual({ os: "linux" });
+    expect(readPlatformInfo(nav("Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:130.0) Gecko/20100101 Firefox/130.0"))).toEqual({ os: "mac" });
+    expect(readPlatformInfo(nav("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/130.0"))).toEqual({ os: "win" });
+    expect(readPlatformInfo(nav("something else"))).toEqual({ os: "other" });
   });
 });

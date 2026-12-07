@@ -1,6 +1,7 @@
 // Pins the library mutations on browser storage: each writes the files and keeps the paper-record cache in step, and a share link imports into a new folder.
 import { buildShare, formatShareLink, type ILogger, type PaperRecord, type ShareReader } from "@labshelf/core";
 import { createLibraryMutations } from "../../src/storage/libraryMutations";
+import { startTrialLibrary } from "../../src/storage/libraryFileSystem";
 import { fakeFiles, putFile, textAt } from "../support/fakeIdb";
 
 jest.mock("idb", () => ({ openDB: async () => require("../support/fakeIdb").fakeDb }));
@@ -27,6 +28,9 @@ describe("libraryMutations", () => {
     mockCache.set(record.id, record);
     putFile(`${record.path}/metadata.yaml`, yaml);
   }
+
+  // Writes refuse while no location is chosen, so the trial store is chosen as the library here.
+  beforeAll(async () => { await startTrialLibrary(); });
 
   beforeEach(() => {
     fakeFiles.clear();

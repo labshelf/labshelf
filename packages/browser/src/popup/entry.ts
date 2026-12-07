@@ -1,6 +1,7 @@
 // Saves the paper on the current tab from the toolbar popup.
 // States (data-state on #popup): loading, form | library | empty, saving, saved. A matched PDF offer shows as library.
 import { applyTheme, bx, createBrowserLogger, sendRuntime } from "../platform";
+import { SITE_OPTIONS_URL } from "../platform/siteUrl";
 import type { FoldersReply } from "../platform";
 import { findElement } from "@labshelf/core/dom";
 import { mountSourceBanner } from "../storage/library";
@@ -27,7 +28,7 @@ function wire(): void {
   findElement("library").addEventListener("click", () => {
     void sendRuntime({ type: "library.open" }).then(() => window.close());
   });
-  findElement("settings").addEventListener("click", () => { void bx.runtime.openOptionsPage(); window.close(); });
+  findElement("settings").addEventListener("click", () => { void bx.tabs.create({ url: SITE_OPTIONS_URL }).then(() => window.close()); });
 }
 
 async function init(): Promise<void> {

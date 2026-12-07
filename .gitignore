@@ -33,6 +33,8 @@ coverage/
 /.udd-*
 /.ext-*
 website/dist/
+# The site app (packages/browser dist/site, copied by website/build/build.mjs)
+website/app/
 
 # biber WebAssembly build output (tools/biber-wasm/build.sh)
 tools/biber-wasm/dist/

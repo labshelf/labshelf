@@ -2,8 +2,8 @@ schema: session/v1
 id: "8"
 goal: "The extension shrinks to capture: popup, Scholar/Google content scripts, PDF capture and offers, and no-CORS fetches; it drops the library, reader and options pages and native messaging, and hands captures to the site through the bridge the spike chose (default D8). The site fetches CORS-blocked metadata through the extension or the Helper and shows the import notice when neither is present (D9)."
 depends_on: ["6", "7"]
-owns: [documents/plans/website-app/, packages/browser/manifest.chrome.json, packages/browser/manifest.firefox.json, packages/browser/build/, packages/browser/src/background/, packages/browser/__tests__/background/, packages/browser/src/content/, packages/browser/__tests__/content/, packages/browser/src/popup/, packages/browser/__tests__/popup/, packages/browser/src/platform/extensionPort.ts, packages/browser/src/platform/fetchBroker.ts, packages/browser/__tests__/platform/, packages/browser/src/libraryUi/host/, packages/browser/__tests__/libraryUi/host/, packages/core/src/helper/, packages/core/__tests__/helper/, documents/contracts/helper.md]
-status: pending
+owns: [documents/plans/website-app/, packages/browser/manifest.chrome.json, packages/browser/manifest.firefox.json, packages/browser/build/, packages/browser/src/background/, packages/browser/__tests__/background/, packages/browser/src/content/, packages/browser/__tests__/content/, packages/browser/src/popup/, packages/browser/__tests__/popup/, packages/browser/src/platform/extensionPort.ts, packages/browser/src/platform/fetchBroker.ts, packages/browser/__tests__/platform/, packages/browser/src/libraryUi/host/, packages/browser/__tests__/libraryUi/host/, packages/core/src/helper/, packages/core/__tests__/helper/, packages/browser/src/helper/, packages/browser/__tests__/helper/, packages/browser/src/libraryUi/details.ts, packages/browser/src/libraryUi/host/, packages/browser/__tests__/libraryUi/, packages/browser/src/platform/, packages/core/src/import/registries/bibliographic.ts, packages/core/src/metadata/, packages/core/__tests__/metadata/, packages/core/src/libraryUi/, packages/core/__tests__/libraryUi/, packages/core/src/index.ts, documents/contracts/helper.md]
+status: done
 packages:
   - id: "8.1"
     plan: website-app
@@ -36,6 +36,40 @@ packages:
       - pnpm --filter @labshelf/browser typecheck
       - pnpm --filter @labshelf/browser build:chrome
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/background
+  - id: "8.4"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Clean up after 8.1 so the extension is capture-only and the tree typechecks: remove the extension's native-messaging Helper branch and connectBrowserNative/connectNative (D7), add 'fetch' to the shared message union and drop the removed message types, fix popup and content callers of removed pages/messages, and stop the site from sending messages the background now refuses."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["8.1"]
+    edit:
+      - {path: packages/browser/src/helper/client.ts, lines: "1-250", why: "drop the extension branch of createBrowserLatexHelper; the site branch (readSiteHelper().client.openSession) is the only one"}
+      - {path: packages/browser/src/platform/bx.ts, lines: "1-140", why: "remove connectBrowserNative"}
+      - {path: packages/browser/src/platform/bx.web.ts, lines: "1-200", why: "remove connectBrowserNative"}
+      - {path: packages/browser/src/platform/index.ts, lines: "1-40", why: "exports"}
+      - {path: packages/core/src/helper/helperClientConnection.ts, lines: "1-300", why: "remove connectNative/native handshake deps only if nothing else (VS Code, terminal) uses them; check with node scripts/code/facts.mjs callers first, and keep them if anything does"}
+      - {path: packages/browser/src/platform/messages.ts, lines: "1-200", why: "union: add fetch (FetchMessage/FetchReply moved here from background/handlers.ts), remove capture.tab, tabs.list, paper.openForPdf, settings.openSiteAccess; then delete background/entry.ts's local BackgroundMessage type and REMOVED_MESSAGES list if the union makes them redundant"}
+      - {path: packages/browser/src/popup/entry.ts, lines: "1-200", why: "Settings opens https://labshelf.org/app/options/ in a tab instead of runtime.openOptionsPage"}
+      - {path: packages/browser/src/content/entry.ts, lines: "1-200", why: "no settings.openSiteAccess (open the site's options page, or drop the action)"}
+      - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "1-400", why: "on the site never send tabs.list, capture.tab or paper.openForPdf (refused now); captures arrive through the bridge (8.2)"}
+      - {path: packages/browser/src/libraryUi/details.ts, lines: "1-200", why: "PAGE_CAPABILITIES.addFromTabs is false on the site even with the extension; findPdf/askAuthor follow the port"}
+      - {path: packages/browser/src/helper/index.ts, lines: "1-30", why: "imports HELPER_LAUNCH_URL and HelperFolder from ./siteHelper; make sure siteHelper.ts exports them (typecheck)"}
+      - {path: packages/browser/__tests__/platform/siteAccess.test.ts, lines: "1-200", why: "fixed hosts follow the 8.1 manifests"}
+      - {path: packages/browser/__tests__/libraryUi/attachPaperLink.test.ts, lines: "1-200", why: "Firefox has no protocol_handlers any more; the site registers web+labshelf itself"}
+    create: []
+    read:
+      - {path: packages/browser/src/background/handlers.ts, lines: "1-120", why: "FetchMessage/FetchReply and NO_CORS_FETCH_HOSTS from 8.1"}
+    decided:
+      - "VS Code and terminal Helper paths unchanged (D12)."
+      - "Tests (written first where behaviour changes, seen failing): client.test.ts no native branch; popup Settings opens the site options; existing tests updated to the new manifests."
+    acceptance:
+      - {id: "8.4a", check: "grep finds no connectBrowserNative, nativeMessaging or runtime.openOptionsPage in packages/browser/src; typecheck browser and core pass; build browser and build:site pass"}
+      - {id: "8.4b", check: "packages/browser/__tests__/platform, popup, background, helper and libraryUi pass by path"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 8.4 --plan website-app -- packages/browser/__tests__/platform packages/browser/__tests__/popup packages/browser/__tests__/background packages/browser/__tests__/helper packages/browser/__tests__/libraryUi
+    do_not_touch: [packages/browser/src/storage/, packages/browser/src/remoteLibrary/, website/]
   - id: "8.2"
     plan: website-app
     sha: f5eef2adc
@@ -44,6 +78,11 @@ packages:
     runner: {agent: implementer, model: opus}
     depends_on: ["8.1"]
     edit:
+      - {path: packages/browser/src/background/entry.ts, lines: "1-200", why: "allow and dispatch the bridge messages from the site content script"}
+      - {path: packages/browser/src/platform/messages.ts, lines: "1-250", why: "bridge message variants in RuntimeMessage"}
+      - {path: packages/browser/src/libraryUi/host/context.ts, lines: "1-250", why: "start the capture subscription, import, ack and index push"}
+      - {path: packages/browser/src/libraryUi/libraryPage.ts, lines: "1-200", why: "same, if context.ts is not the start-up point"}
+      - {path: packages/browser/build/build.mjs, lines: "1-400", why: "drop the untilPresent guard for content/siteBridge.ts"}
       - {path: packages/browser/src/platform/extensionPort.ts, lines: "1-80", why: "real port over the content-script bridge; available() after the handshake"}
       - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "1-375", why: "import inbox captures and push the index after library changes"}
       - {path: packages/browser/src/background/handlers.ts, lines: "121-262", why: "capture.save and attachPdf deliver to the bridge or the inbox"}
@@ -60,7 +99,7 @@ packages:
       - "Spike (research/spike.md): every capture is put in the inbox first and deleted only on the site's ack; the site skips capture ids it already has; the background keeps the app tab ids registered at the bridge handshake in storage.session (tabs.query by url returned none) and delivers to those; the index is pushed whole, debounced and versioned, with 64-bit hashed keys (about 162 KB for 5,000 papers), replacing the {doi[], arxiv[], titleKey[]} shape."
       - "Bridge messages carry {source: 'labshelf-ext' | 'labshelf-app', nonce, type, ...}; the content script accepts only event.origin === 'https://labshelf.org' and event.source === window; the page accepts only its own window and the nonce of the handshake."
       - "An inbox item is acked only after the site wrote it to the library; duplicates by DOI/arXiv id are merged by the normal add path."
-      - "The index is {doi[], arxiv[], titleKey[]} capped at 20,000 entries, pushed on open and after library.changed, debounced 2 s."
+      - "The index is pushed whole on open and after library.changed, debounced 2 s, versioned, with 64-bit hashed keys (spike decision above)."
       - "Tests (written first by the implementer, seen failing, then made to pass): packages/browser/__tests__/content/siteBridge.test.ts, packages/browser/__tests__/background/inbox.test.ts, packages/browser/__tests__/platform/extensionPort.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.2 --plan website-app -- <those paths>."
     acceptance:
       - {id: "8.2a", check: "a capture with an app tab connected reaches the page's host as an add and is acked; with none it is stored in the inbox and delivered on the next handshake"}
@@ -110,3 +149,34 @@ packages:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs typecheck core
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/platform
+  - id: "8.5"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "A9 on the site: the library page gets an identifier import (arXiv id, DOI, dblp key, PMC/PMID) that runs core's existing identifier import with RegistryEnv.fetch = the 8.3 fetch broker, and shows 'Some sources need the LabShelf extension or the Helper' when the broker throws CompanionNeeded; extension-dependent actions re-render the moment the bridge handshake ends; one runtime-neutral host list in core replaces the three copies."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["8.3"]
+    edit:
+      - {path: packages/browser/src/libraryUi/host/context.ts, lines: "1-300", why: "an import-identifier page message handled by the host"}
+      - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "1-500", why: "run core's identifier import with the broker; notice on CompanionNeeded"}
+      - {path: packages/browser/src/libraryUi/details.ts, lines: "1-200", why: "capability for the identifier import on the site; re-render on port availability"}
+      - {path: packages/core/src/libraryUi/hostConfig.ts, lines: "1-120", why: "the Add menu entry 'Import by identifier' (input dialog through core's dialog helpers) shown when the capability is set, and a re-render entry point for capability changes"}
+      - {path: packages/browser/src/platform/extensionPort.ts, lines: "1-300", why: "onAvailable(listener) fired once after the handshake"}
+      - {path: packages/core/src/helper/node/fetchHandlers.ts, lines: "1-200", why: "use the shared host list"}
+      - {path: packages/browser/src/platform/fetchBroker.ts, lines: "1-200", why: "use the shared host list"}
+      - {path: packages/browser/src/background/handlers.ts, lines: "1-120", why: "NO_CORS_FETCH_HOSTS from the shared list"}
+    create:
+      - packages/core/src/metadata/companionHosts.ts
+    read:
+      - {path: packages/core/src/libraryUi/dom/libraryChrome.ts, lines: "1-400", why: "Add menu; find core identifier import with node scripts/code/facts.mjs similar importIdentifier"}
+    decided:
+      - "Reuse core's identifier import as is; only its fetch is injected. No new metadata code."
+      - "The extension popup keeps its own capture flow; this is the site page only (the VS Code host may opt in later through the same capability)."
+      - "Tests (written first, seen failing, then made to pass): a host handlers test for import with the broker and the CompanionNeeded notice; extensionPort onAvailable; core library UI capability case; one test that the three consumers use the shared list."
+    acceptance:
+      - {id: A9, check: "on the site, importing an arXiv/dblp/PMC id uses the extension or the Helper for CORS-blocked hosts and shows the notice when neither is present; Crossref/OpenAlex ids work with neither"}
+      - {id: "8.5a", check: "findPdf/askAuthor appear without a reload once the bridge handshake ends"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 8.5 --plan website-app -- packages/browser/__tests__/libraryUi/host packages/browser/__tests__/platform
+    do_not_touch: [website/]

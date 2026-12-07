@@ -5,5 +5,6 @@ Maintainer: LabShelf <lucaanasser@users.noreply.github.com>
 Homepage: https://github.com/labshelf/labshelf
 Section: utils
 Priority: optional
+Recommends: xdg-utils
 Description: LabShelf Helper builds LaTeX projects for the LabShelf browser extension.
- It runs as a native messaging host and keeps its data in the user's data folder.
+ It runs as a login item that answers the LabShelf website, and keeps its data in the user's data folder.

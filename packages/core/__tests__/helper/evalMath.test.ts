@@ -1,7 +1,7 @@
 /** Pins helper protocol 12: evalMath runs the host's runMath and is answered with mathResult under its id, the tex is capped at 8 KiB, the client sends it without ever cancelling, and a version 10 page is refused. */
 import { HELPER_VERSION, PROTOCOL_VERSION, createNativeLatexHelper, parseHelperMessage } from "../../src/helper/index";
 import { createHelperAnswerer, type HelperHandlers } from "../../src/helper/node/helperHandlers";
-import { createCellHandlers } from "../../src/helper/node/runHelperHost";
+import { createCellHandlers } from "../../src/helper/node/cellHandlers";
 import type { ICellRunner } from "../../src/qmd/compute/cellRunner";
 import type { ILogger } from "../../src/ports/index";
 import { fakeLogger, FakeHelper } from "./fakeHelperClient";
@@ -58,7 +58,7 @@ async function until(condition: () => boolean): Promise<void> {
 
 async function connected() {
   const fake = new FakeHelper();
-  const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+  const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
   await helper.connect();
   return { fake, helper: helper as unknown as { evalMath(request: Record<string, unknown>, signal: AbortSignal): Promise<unknown> } };
 }

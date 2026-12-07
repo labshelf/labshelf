@@ -35,9 +35,7 @@ function clientSetup(...args: [capabilities?: unknown[] | undefined]) {
   const fake = new OcrFakeHelper();
   // No argument: a helper announcing ocr. An explicit undefined: an older helper whose ready omits capabilities.
   fake.capabilities = args.length === 0 ? ["printPdf", "ocr"] : args[0];
-  const helper = createNativeLatexHelper({
-    logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket,
-  });
+  const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
   return { fake, helper };
 }
 
@@ -52,7 +50,6 @@ describe("5.1a ocr on the client", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.message).toMatchObject({ type: "ocr", bytes: PNG.length });
     expect(Array.from(sent[0]!.payload)).toEqual(Array.from(PNG));
-    expect(fake.nativePosted.map((m) => m.type)).toEqual(["hello"]);
   });
 
   it("5.1a resolves the LaTeX from the ocrResult", async () => {

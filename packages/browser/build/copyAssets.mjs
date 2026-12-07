@@ -1,6 +1,7 @@
 /**
  * Copies manifests and static HTML/CSS/image files into the per-target dist folder.
- * The site target has no manifest and only the library, reader and options pages, with their HTML rewritten for the /app/ layout.
+ * The site target has no manifest and only the library, reader and options pages, with their HTML rewritten for the /app/ layout;
+ * the extension targets ship none of those pages.
  */
 import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -16,6 +17,8 @@ const SITE_PAGES = [
 ];
 // Folders of the extension that the site does not ship (their static files included).
 const SITE_SKIP_DIRS = new Set(["popup", "import", "content", "background", "capture"]);
+// The site's page folders, which the extension does not ship.
+const EXTENSION_SKIP_DIRS = new Set(["libraryPage", "reader", "options"]);
 
 /**
  * Rewrites the relative URLs of a page's HTML to be relative to the app root and adds a <base> that points there, so every
@@ -54,6 +57,7 @@ export async function copyAssets({ srcRoot, outDir, target, pkgRoot }) {
   for (const file of await readdir(srcRoot, { recursive: true })) {
     // Only Chrome has offscreen documents.
     if (target === "firefox" && file === join("import", "offscreen.html")) continue;
+    if (EXTENSION_SKIP_DIRS.has(file.split(/[\\/]/)[0])) continue;
     if (STATIC_EXTENSIONS.has(extname(file).toLowerCase())) {
       await cp(join(srcRoot, file), join(outDir, file));
     }

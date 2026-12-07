@@ -3,19 +3,13 @@
 // are refused with a typed error, and downloads, new tabs and visibility use the plain web APIs.
 // Everything bx.ts offers beyond this (downloads, scripting, webNavigation, windows ...) is left undefined so a call site the site
 // still reaches fails loudly instead of silently doing nothing.
-import type { NativeMessagePort } from "@labshelf/core";
 import { blobFileActions, watchPageVisible } from "./bxShared";
+import { ExtensionUnavailable } from "./extensionPort";
 import type { RuntimeMessage } from "./messages";
 import { createSecretStore } from "./secretStore";
 import { createWebStorageArea, type WebStorageChanges } from "./webStorageArea";
 
-/** Thrown by every request that needs the browser extension, which the website does not have. */
-export class ExtensionUnavailable extends Error {
-  constructor(message = "extension not available") {
-    super(message);
-    this.name = "ExtensionUnavailable";
-  }
-}
+const EXTENSION_UNAVAILABLE = "extension not available";
 
 const LIBRARY_CHANNEL = "labshelf-library";
 
@@ -29,6 +23,8 @@ type StorageListener = (changes: WebStorageChanges, areaName: AreaName) => void;
 const wrapped = new Map<StorageListener, Record<AreaName, (changes: WebStorageChanges) => void>>();
 
 export const bx = {
+  /** This page runs on the website, not in the extension (bx.ts says false); read through runsOnSite. */
+  site: true as boolean,
   storage: {
     local,
     session,
@@ -53,7 +49,7 @@ export const bx = {
   runtime: {
     /** A file of the app, resolved against the page's base URL (the app root, /app/). */
     getURL: (path: string): string => new URL(path, document.baseURI).href,
-    sendMessage: (_message: unknown): Promise<never> => Promise.reject(new ExtensionUnavailable()),
+    sendMessage: (_message: unknown): Promise<never> => Promise.reject(new ExtensionUnavailable(EXTENSION_UNAVAILABLE)),
   },
   /** Secret values, AES-GCM encrypted under a non-extractable key kept in IndexedDB. */
   secrets: createSecretStore({ area: local }),
@@ -64,7 +60,7 @@ export const bx = {
 
 /** The website has no background to ask: always rejects with ExtensionUnavailable. */
 export async function sendRuntime<T = unknown>(_message: RuntimeMessage): Promise<T> {
-  throw new ExtensionUnavailable();
+  throw new ExtensionUnavailable(EXTENSION_UNAVAILABLE);
 }
 
 /** downloadBytes and downloadTextFile save by clicking an <a download> on a blob URL; openBlobTab opens text in a new tab as a blob URL. */
@@ -81,11 +77,6 @@ export const { downloadBytes, downloadTextFile, openBlobTab } = blobFileActions(
   },
   openUrl: (url) => { window.open(url, "_blank"); },
 });
-
-/** There is no native host on the website. */
-export function connectBrowserNative(_hostName: string): NativeMessagePort {
-  throw new ExtensionUnavailable("native host not available");
-}
 
 /** Runs `onVisible` each time the page shows again, and hands every message posted on the library channel to `onMessage` when given. */
 export function watchVisibility(options: { onVisible: () => void; onMessage?: (message: unknown) => void }): () => void {

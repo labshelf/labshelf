@@ -10,7 +10,7 @@ reuse:
   - {symbol: mountNoteFile, path: website/src/open/noteTab.ts, lines: "19-60"}
   - {symbol: Mirror edit handler, path: packages/core/src/relay/worker/mirror.ts, lines: "233-254"}
 read:
-  - {path: website/src/open/remoteClient.ts, lines: "1-109"}
+  - {path: packages/browser/src/remoteLibrary/mirrorClient.ts, lines: "1-109"}
   - {path: packages/core/src/relay/worker/mirrorRoutes.ts, lines: "170-193"}
   - {path: packages/core/src/remoteLibrary/mirrorState.ts, lines: "1-53"}
 contracts: ["contracts/remote-library#edits", "contracts/remote-library#sync-run"]

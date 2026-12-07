@@ -55,15 +55,21 @@ export function ensureRegistry(env: NativeHostEnv): RegistryRunner {
   return env.registry;
 }
 
-/** Runs the Windows `reg` tool for the native-host installer. */
-export const runSystemRegistry: RegistryRunner = (args) =>
+/** Runs a command; a non-zero exit or a failed spawn is returned, not thrown. */
+export type CommandRunner = (file: string, args: readonly string[]) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
+
+/** Runs a command on this machine (the `reg` tool, launchctl, lsregister, xdg-mime). */
+export const runSystemCommand: CommandRunner = (file, args) =>
   new Promise((resolve) => {
-    execFile("reg", [...args], { windowsHide: true }, (error, stdout, stderr) => {
+    execFile(file, [...args], { windowsHide: true }, (error, stdout, stderr) => {
       const code = (error as { code?: unknown } | null)?.code;
       // A failed spawn has a string code such as ENOENT; the installer reads that as a failed command.
       resolve({ exitCode: error ? (typeof code === "number" ? code : 1) : 0, stdout, stderr: stderr || (error && typeof code !== "number" ? error.message : "") });
     });
   });
+
+/** Runs the Windows `reg` tool for the native-host installer. */
+export const runSystemRegistry: RegistryRunner = (args) => runSystemCommand("reg", args);
 
 export function createSystemNativeHostEnv(logger: ILogger): NativeHostEnv {
   const platform = process.platform;

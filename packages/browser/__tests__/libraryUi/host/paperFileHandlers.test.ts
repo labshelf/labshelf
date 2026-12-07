@@ -6,6 +6,13 @@ jest.mock("../../../src/platform", () => ({
   bx: { tabs: { create: (...a: unknown[]) => mockCreateTab(...a) }, runtime: { sendMessage: jest.fn(), onMessage: { addListener: jest.fn(), removeListener: jest.fn() } } },
 }));
 
+// What platform/extensionPort answers to runsOnSite: the extension's bx reports site: false, so the site case switches it on here.
+let mockOnSite = false;
+jest.mock("../../../src/platform/extensionPort", () => ({
+  ...jest.requireActual("../../../src/platform/extensionPort"),
+  runsOnSite: () => mockOnSite,
+}));
+
 const mockMutations = { listFiles: jest.fn(), describeFile: jest.fn() };
 const mockBytes = new Map<string, Uint8Array>();
 jest.mock("../../../src/storage", () => ({
@@ -149,6 +156,26 @@ describe("paper.openFile", () => {
     expect(URL.createObjectURL).toHaveBeenCalled();
     expect(mockCreateTab).toHaveBeenCalledWith({ url: "blob:file" });
     expect(mockOpenReader).not.toHaveBeenCalled();
+  });
+});
+
+describe("6.4b paper.openFile on the site", () => {
+  afterEach(() => { mockOnSite = false; });
+
+  it("6.4b opens another file's blob URL with window.open and never calls bx.tabs", async () => {
+    mockOnSite = true;
+    // This file runs in node, which has no window.
+    const openSpy = jest.fn();
+    (globalThis as { window?: unknown }).window = { open: openSpy };
+    try {
+      mockBytes.set("papers/ml/p1/notes.txt", new TextEncoder().encode("hello"));
+      const { ui } = await setup();
+      ui.post({ type: "paper.openFile", id: "p1", name: "notes.txt" });
+      await tick();
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(openSpy.mock.calls[0]![0]).toBe("blob:file");
+      expect(mockCreateTab).not.toHaveBeenCalled();
+    } finally { delete (globalThis as { window?: unknown }).window; }
   });
 });
 

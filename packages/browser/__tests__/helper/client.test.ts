@@ -57,3 +57,42 @@ it("rejects with did not open when the socket closes before opening", async () =
   FakeSocket.last!.onclose?.({ code: 1006, reason: "refused" });
   await expect(pending).rejects.toThrow("LabShelf Helper socket did not open: refused");
 });
+
+describe("createBrowserLatexHelper on the site", () => {
+  afterEach(() => { jest.resetModules(); jest.dontMock("../../src/platform/extensionPort"); jest.dontMock("../../src/platform"); jest.dontMock("../../src/helper/siteHelper"); });
+
+  it("opens its session over the paired Helper's site socket and never calls native messaging", async () => {
+    const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };
+    const connectBrowserNative = jest.fn();
+    const openSession = jest.fn(async () => ({ status: { state: "not-installed" } }));
+    jest.resetModules();
+    jest.doMock("../../src/platform/extensionPort", () => ({ runsOnSite: () => true }));
+    jest.doMock("../../src/platform", () => ({
+      bx: { runtime: { getManifest: () => ({ version: "1.0.0" }) } }, connectBrowserNative, createBrowserLogger: () => logger,
+    }));
+    jest.doMock("../../src/helper/siteHelper", () => ({ createSiteHelper: () => ({ client: { openSession } }) }));
+    const { createBrowserLatexHelper } = require("../../src/helper/client") as typeof import("../../src/helper/client");
+    const helper = createBrowserLatexHelper(logger);
+    await expect(helper.connect()).resolves.toEqual({ state: "not-installed" });
+    expect(openSession).toHaveBeenCalledTimes(1);
+    expect(connectBrowserNative).not.toHaveBeenCalled();
+  });
+});
+
+describe("createBrowserLatexHelper in the extension", () => {
+  afterEach(() => { jest.resetModules(); jest.dontMock("../../src/platform/extensionPort"); jest.dontMock("../../src/platform"); jest.dontMock("../../src/helper/siteHelper"); });
+
+  it("8.4 has no native messaging: it connects through the site Helper whatever the page, and the platform exports no connectBrowserNative", async () => {
+    const logger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };
+    const openSession = jest.fn(async () => ({ status: { state: "not-installed" } }));
+    jest.resetModules();
+    jest.doMock("../../src/platform/extensionPort", () => ({ runsOnSite: () => false }));
+    jest.doMock("../../src/platform", () => ({ bx: {}, createBrowserLogger: () => logger }));
+    jest.doMock("../../src/helper/siteHelper", () => ({ createSiteHelper: () => ({ client: { openSession } }) }));
+    const { createBrowserLatexHelper } = require("../../src/helper/client") as typeof import("../../src/helper/client");
+    await expect(createBrowserLatexHelper(logger).connect()).resolves.toEqual({ state: "not-installed" });
+    expect(openSession).toHaveBeenCalledTimes(1);
+    jest.dontMock("../../src/platform");
+    expect(Object.keys(jest.requireActual("../../src/platform"))).not.toContain("connectBrowserNative");
+  });
+});

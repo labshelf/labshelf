@@ -1,6 +1,6 @@
 // The website Worker on labshelf.org: static assets for every path (`.assetsignore` keeps sources, tests, migrations and build scripts out),
 // the directory API (documents/contracts/directory.md) for /api/* only, over the D1 database bound as DB,
-// and the browser LaTeX engine's files for /busytex/* from the R2 bucket bound as ASSETS_BUCKET (uploaded by tools/uploadBusytex.mjs).
+// and the browser LaTeX engine's files for /busytex/* and the self-hosted Typst, Pyodide and WebR files for /runtimes/* from the R2 bucket bound as ASSETS_BUCKET (uploaded by tools/uploadBusytex.mjs and tools/uploadRuntimes.mjs).
 // First setup by hand, then deployed by .github/workflows/website-deploy.yml on every push to main that changes the site: documents/contracts/directory.md#deploy.
 {
   "name": "labshelf-website",
@@ -12,7 +12,7 @@
     "directory": ".",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/busytex/*"]
+    "run_worker_first": ["/api/*", "/busytex/*", "/runtimes/*"]
   },
   "d1_databases": [
     {
@@ -30,5 +30,26 @@
     { "pattern": "www.labshelf.org", "custom_domain": true }
   ],
   "workers_dev": false,
-  "preview_urls": false
+  "preview_urls": false,
+  // The staging Worker (`wrangler deploy --env staging`, started by hand from the Actions tab): its own name, no custom domain, served on workers.dev.
+  // Bindings and routes are not inherited into an environment, so it declares its own D1 database (create it and paste its id, documents/contracts/directory.md#deploy) and shares the read-only runtimes bucket.
+  "env": {
+    "staging": {
+      "name": "labshelf-website-staging",
+      "routes": [],
+      "workers_dev": true,
+      "preview_urls": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "labshelf-directory-staging",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [
+        { "binding": "ASSETS_BUCKET", "bucket_name": "labshelf-assets" }
+      ]
+    }
+  }
 }

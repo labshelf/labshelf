@@ -14,6 +14,7 @@ import {
   runInstallPython,
   BIBER_ASSET_FILES,
   confirmNative,
+  createFolderRegistry,
   createSiteAnswerers,
   createSitePairingStore,
   parseBiberReleaseManifest,
@@ -27,6 +28,7 @@ import { createSharedPythonProvider, PIX2TEX_PIN } from "@labshelf/core/node";
 
 import { registerStandaloneHosts, detectServedHost, uninstallStandaloneHelper, uninstallStandaloneHosts } from "./nativeHost/index.js";
 import { createSelfUpdater } from "./release/index.js";
+import { PAIRINGS_COMMAND_FLAGS, runPairingsCommand } from "./pairingsCommand.js";
 import { probeSiteHelper, serveHelper } from "./serveHelper.js";
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
@@ -134,6 +136,10 @@ const SERVE_FLAG = "--serve";
 // The browser's labshelf:// link only launches the Helper; serveHelper ignores everything else in it.
 const isServeLaunch = (arg: string | undefined): boolean => arg === SERVE_FLAG || (arg?.startsWith("labshelf://") ?? false);
 const MANAGEMENT_FLAGS = ["--register", "--unregister", "--uninstall", INSTALL_PYTHON_FLAG];
+/** With `--uninstall`: also forget the site pairings and site folders. */
+const REMOVE_SITE_DATA_FLAG = "--remove-site-data";
+const SITE_PAIRINGS_FILE = "site-pairings.json";
+const SITE_FOLDERS_FILE = "site-folders.json";
 
 async function main(): Promise<number | undefined> {
   const dataDir = resolveHelperDir(process.env, process.platform, os.homedir());
@@ -155,6 +161,13 @@ async function main(): Promise<number | undefined> {
     await runBridgeHost();
     return undefined;
   }
+  if (host === "helper" && (PAIRINGS_COMMAND_FLAGS as readonly string[]).includes(flag ?? "")) {
+    // PLATFORM: a person reads this in a terminal, so it goes to stdout and stderr, not Native Messaging frames.
+    return runPairingsCommand(process.argv.slice(2), {
+      pairing: createSitePairingStore(path.join(dataDir, SITE_PAIRINGS_FILE)), folders: createFolderRegistry(path.join(dataDir, SITE_FOLDERS_FILE)),
+      out: (line) => { process.stdout.write(`${line}\n`); }, err: (line) => { process.stderr.write(`${line}\n`); },
+    });
+  }
   const logger = createHelperLogger(dataDir);
   if (managing) {
     if (flag === INSTALL_PYTHON_FLAG) {
@@ -165,7 +178,7 @@ async function main(): Promise<number | undefined> {
     const env = createSystemNativeHostEnv(logger);
     if (flag === "--register") return registerStandaloneHosts(env, process.execPath);
     if (flag === "--unregister") return uninstallStandaloneHosts(env, process.execPath);
-    return uninstallStandaloneHelper(env, process.execPath, dataDir);
+    return uninstallStandaloneHelper(env, process.execPath, dataDir, { removeSiteData: process.argv.slice(3).includes(REMOVE_SITE_DATA_FLAG) });
   }
   const updater = createSelfUpdater({
     currentVersion: HELPER_VERSION, platform: process.platform, arch: process.arch, binaryPath: process.execPath,
@@ -184,7 +197,7 @@ async function main(): Promise<number | undefined> {
     const sockets = createSiteAnswerers(options);
     updater.checkInBackground();
     return serveHelper({
-      argv: process.argv.slice(2), ports: SITE_PORTS, pairing: createSitePairingStore(path.join(dataDir, "site-pairings.json")), startSiteServer,
+      argv: process.argv.slice(2), ports: SITE_PORTS, pairing: createSitePairingStore(path.join(dataDir, SITE_PAIRINGS_FILE)), startSiteServer,
       findRunningHelper: probeSiteHelper, confirm: (text) => confirmNative(text), answerer: () => sockets.answerer(), logger, onClose: sockets.dispose,
     });
   }

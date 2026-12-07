@@ -16,8 +16,7 @@
     "activeTab",
     "scripting",
     "downloads",
-    "offscreen",
-    "nativeMessaging"
+    "offscreen"
   ],
   "host_permissions": [
     "https://api.crossref.org/*",
@@ -34,9 +33,7 @@
     "https://export.arxiv.org/*",
     "https://arxiv.org/*",
     "https://pmc-oa-opendata.s3.amazonaws.com/*",
-    "https://api.cloudflare.com/*",
-    "https://dash.cloudflare.com/*",
-    "https://labshelf.org/*"
+    "https://pmc.ncbi.nlm.nih.gov/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -428,6 +425,15 @@
         "content/searchResults.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://labshelf.org/app/*"
+      ],
+      "js": [
+        "content/siteBridge.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "action": {
@@ -438,20 +444,6 @@
     "default_popup": "popup/index.html",
     "default_title": "LabShelf"
   },
-  "options_ui": {
-    "page": "options/index.html",
-    "open_in_tab": true
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "libraryPage/index.html"
-      ],
-      "matches": [
-        "<all_urls>"
-      ]
-    }
-  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
   }

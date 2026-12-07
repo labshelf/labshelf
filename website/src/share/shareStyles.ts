@@ -18,11 +18,21 @@ const SHEETS: Record<ShareView, string[]> = {
   reader: [tokensCss, codeThemesCss, baseCss, toastCss, readerCss],
 };
 
+/**
+ * Adopts core's sheets as one constructed sheet: the site's CSP (style-src 'self') refuses an injected <style> element. Adopted sheets
+ * cascade after the document's, so core still follows pdf.js' viewer sheet (which reader.css overrides); the page's own layout sheet,
+ * which must come after core, is copied into a second adopted sheet and its link disabled.
+ */
 export function installShareStyles(view: ShareView): void {
-  const style = document.createElement("style");
-  style.textContent = SHEETS[view].join("\n");
-  // After pdf.js' viewer sheet, which reader.css overrides, and before the page's own layout sheet.
-  const layout = document.getElementById("share-layout");
-  if (layout) layout.before(style);
-  else document.head.append(style);
+  const core = new CSSStyleSheet();
+  core.replaceSync(SHEETS[view].join("\n"));
+  const sheets = [core];
+  const layout = (document.getElementById("share-layout") as HTMLLinkElement | null)?.sheet;
+  if (layout) {
+    const copy = new CSSStyleSheet();
+    copy.replaceSync(Array.from(layout.cssRules, (rule) => rule.cssText).join("\n"));
+    layout.disabled = true;
+    sheets.push(copy);
+  }
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...sheets];
 }

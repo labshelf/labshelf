@@ -35,7 +35,7 @@ type MirrorLeasesResult =
 async function acquireMirrorLeases(options: MirrorLeaseOptions): Promise<MirrorLeasesResult> {
   const { sources, tab, folder, logger, scheduler, takeOver } = options;
   const source = await sources.getLibrarySource();
-  if (source.kind === "browser") { return { kind: "owned", leases: { source, fs: sources.browserFileSystem, tab } }; }
+  if (source.kind !== "folder") { return { kind: "owned", leases: { source, fs: sources.browserFileSystem, tab } }; }
   const fs = sources.folderFileSystem;
   const result = await openFolderLease({ fs, folder, app: "browser", logger, takeOver, ...(scheduler ? { scheduler } : {}) });
   if (result.kind === "busy") { return result; }
@@ -85,7 +85,9 @@ export type BrowserMirrorStart =
 class LibrarySourceChanged extends MirrorProjectDirUnavailable {}
 
 const sameSource = (a: LibraryLocation, b: LibraryLocation): boolean =>
-  a.kind === "browser" ? b.kind === "browser" : b.kind === "folder" && a.root === b.root && a.via === b.via;
+  a.kind !== "folder"
+    ? b.kind === a.kind
+    : b.kind === "folder" && a.via === b.via && a.name === b.name && (a.via !== "helper" || (b.via === "helper" && a.folderId === b.folderId));
 
 export function startBrowserProjectMirror(options: BrowserProjectMirrorOptions): Promise<BrowserMirrorStart> {
   return start(options, false);

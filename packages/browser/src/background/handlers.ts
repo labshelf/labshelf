@@ -1,13 +1,13 @@
-// Answers the runtime messages the extension pages and the search page buttons send: capturing a tab or search hit,
-// finding and attaching a PDF, opening the page that stood in the way of one, the library folders, lookup, open and
-// remove requests, and opening Settings where the all-sites grant is asked for.
+// Answers the runtime messages the popup, the search page buttons and the site app send: capturing a tab or search hit,
+// finding and attaching a PDF, the library folders, lookup, open and remove requests, and the site's no-CORS fetches.
 import {
-  PAPERS_DIR, PDF_FILE, PaperNotesStore, createFolderHash, deriveParentDir, findInLibrary, findPublishedDoi, isPrePublication,
-  type FolderTreeNode, type ILogger, type MissingPdfAction, type PdfAccess,
+  PAPERS_DIR, PDF_FILE, createFolderHash, deriveParentDir, findInLibrary, findPublishedDoi, isCompanionFetchUrl, isPrePublication,
+  type FolderTreeNode, type ILogger, type MissingPdfAction,
 } from "@labshelf/core";
+import { SITE_ORIGIN } from "@labshelf/core/helper";
 import { bx, hasSiteAccess, readSettings } from "../platform";
 import type {
-  AttachPdfReply, BrowserTab, CopyRequestReply, DraftView, FindPdfReply, FolderOption, FoldersReply, LibraryFindItem,
+  AttachPdfReply, CopyRequestReply, DraftView, FetchMessage, FetchReply, FindPdfReply, FolderOption, FoldersReply, LibraryFindItem,
   LibraryFindReply, LibraryReference, RuntimeMessage, WriteOutcome, WrittenPaperReply,
 } from "../platform";
 import {
@@ -15,11 +15,29 @@ import {
   refreshPdfSearch, writeOrAsk,
 } from "../capture/index";
 import type { AccessTabDeps, CaptureDraft, SavedPaper, WriteDecision } from "../capture/index";
-import { buildFolderTree, createLibraryFileSystem, createPaperNotesPort, listCachedPaperRecords, listPdfDirs } from "../storage";
+import { buildFolderTree, createLibraryFileSystem, listCachedPaperRecords, listPdfDirs } from "../storage";
 import type { LibraryMutations } from "../storage";
 import { sendLibraryChanged } from "./broadcast";
 import { readHitDraft, readTabDraft, removePaperDrafts } from "./drafts";
 import { sendCopyRequest, type CopyRequestDeps } from "./copyRequest";
+import { createCaptureInbox, createInboxItem, createInboxMutations, createSiteBridgeHost, type SiteBridgeHost } from "./inbox";
+import { encodeBase64 } from "../platform/siteIndex";
+
+let siteBridgeHost: SiteBridgeHost | undefined;
+
+/** The background's side of the site bridge: the capture inbox, the app tabs and the site's index, over the extension storage. */
+export function getSiteBridgeHost(): SiteBridgeHost {
+  siteBridgeHost ??= createSiteBridgeHost({
+    inbox: createCaptureInbox(),
+    session: bx.storage.session,
+    local: bx.storage.local,
+    sendToTab: (tabId, message) => bx.tabs.sendMessage(tabId, message),
+  });
+  return siteBridgeHost;
+}
+
+/** The app on the site, which the extension opens where it used to open its own library page. */
+const SITE_APP_URL = `${SITE_ORIGIN}/app/`;
 
 // ----- Library references
 
@@ -48,16 +66,6 @@ export function createAccessTabDeps(log: ILogger, mutations: LibraryMutations): 
   };
 }
 
-/** Library page "Open to sign in" / "Open to pass the check" on a paper already saved. */
-export async function answerOpenForPdf(deps: AccessTabDeps, msg: { id: string; access: PdfAccess }): Promise<{ opened: true }> {
-  // The URL crosses runtime messaging, so only a web page is opened, never a script or extension URL.
-  if (!/^https?:\/\//i.test(msg.access.url)) throw new Error("LabShelf opens only web pages for a PDF.");
-  const record = (await listCachedPaperRecords()).find((r) => r.id === msg.id);
-  if (!record) throw new Error("This paper is no longer in your library.");
-  await openAccessTab(deps, { id: record.id, title: record.title }, msg.access);
-  return { opened: true };
-}
-
 /** A capture saved with "open": opens the access page its PDF search ran into, for the paper it saved. */
 async function openAccessAfterCapture(deps: AccessTabDeps, draft: CaptureDraft, paper: { id: string; title: string }): Promise<void> {
   const { access } = derivePdfMiss(draft.pdfAttempts);
@@ -72,16 +80,27 @@ async function tabUrl(tabId: number): Promise<string> {
   return tab.url ?? "";
 }
 
+/** The library copy the popup marks: the site's index first (the same lookup library.lookup uses), then the extension's own records. */
+async function findExisting(d: CaptureDraft): Promise<LibraryReference | undefined> {
+  const m = d.metadata;
+  const key = "draft";
+  const item: LibraryFindItem = { key, ...(m.doi ? { doi: m.doi } : {}), ...(m.title ? { title: m.title } : {}), ...(m.year ? { year: m.year } : {}) };
+  const fromSite = (await getSiteBridgeHost().lookup([item]))[key];
+  if (fromSite) return fromSite;
+  return d.existing ? createLibraryReference(d.existing.id, d.existing.path, await hasPdfFile(d.existing.path)) : undefined;
+}
+
 async function draftView(d: CaptureDraft): Promise<DraftView> {
   const m = d.metadata;
   const venue = m.journal ?? m.publisher;
+  const existing = await findExisting(d);
   return {
     isPaper: d.isPaper,
     title: m.title ?? "",
     authors: m.authors ?? [],
     ...(m.year ? { year: m.year } : {}),
     ...(venue ? { venue } : {}),
-    ...(d.existing ? { existing: createLibraryReference(d.existing.id, d.existing.path, await hasPdfFile(d.existing.path)) } : {}),
+    ...(existing ? { existing } : {}),
   };
 }
 
@@ -146,10 +165,10 @@ export async function answerCaptureWrite(
   const draft = await readTabDraft(log, msg.tabId, await tabUrl(msg.tabId));
   if (msg.retryPdf) refreshPdfSearch(draft);
   const ifNoPdf = msg.ifNoPdf ?? "ask";
-  const decision = await writeOrAsk(log, mutations, draft, {
+  // The paper goes to the app on the site through the inbox, its note with it.
+  const decision = await writeOrAsk(log, createInboxMutations(mutations, getSiteBridgeHost, { note: msg.note?.trim() }), draft, {
     ...(msg.folder ? { folder: msg.folder } : {}),
     ...(msg.tags ? { tags: msg.tags } : {}),
-    ...(msg.note ? { note: msg.note, notes: new PaperNotesStore(createPaperNotesPort(createLibraryFileSystem()), { logger: log }) } : {}),
   }, ifNoPdf);
   const reply = outcome(draft, decision);
   return withCopyRequest(reply, await afterSave({ log, mutations }, draft, reply, ifNoPdf, msg.tabId));
@@ -195,19 +214,8 @@ async function saveUnlessInLibrary(
   const ifNoPdf = request.ifNoPdf ?? "ask";
   const reply = draft.existing
     ? await libraryCopy(draft)
-    : outcome(draft, await writeOrAsk(log, mutations, draft, request.folder ? { folder: request.folder } : {}, ifNoPdf));
+    : outcome(draft, await writeOrAsk(log, createInboxMutations(mutations, getSiteBridgeHost), draft, request.folder ? { folder: request.folder } : {}, ifNoPdf));
   return withCopyRequest(reply, await afterSave({ log, mutations }, draft, reply, ifNoPdf, request.tabId));
-}
-
-export async function answerCaptureTab(
-  log: ILogger,
-  mutations: LibraryMutations,
-  msg: Extract<RuntimeMessage, { type: "capture.tab" }>,
-): Promise<WriteOutcome | WrittenPaperReply> {
-  // Fresh look on the first call; the "Save without PDF" confirmation reuses
-  // the cached draft (and its finished search).
-  const draft = await readTabDraft(log, msg.tabId, await tabUrl(msg.tabId), msg.ifNoPdf !== "save");
-  return saveUnlessInLibrary(log, mutations, draft, { folder: msg.targetFolder, ifNoPdf: msg.ifNoPdf, retryPdf: msg.retryPdf, tabId: msg.tabId });
 }
 
 export async function answerSearchHitWrite(
@@ -244,9 +252,14 @@ export async function answerCaptureAttachPdf(
   msg: Extract<RuntimeMessage, { type: "capture.attachPdf" }>,
 ): Promise<AttachPdfReply> {
   const draft = await readTabDraft(log, msg.tabId, await tabUrl(msg.tabId));
-  if (!draft.existing) throw new Error("This paper is not in your library.");
-  // The search already ran at inspect; findPdf returns the memoised result.
-  return attachFoundPdf(log, mutations, draft, draft.existing.id);
+  // The search already ran at inspect; findPdf returns the memoised result. The PDF goes to the app on the site, whose add
+  // path finds the paper by its identifiers and attaches it there.
+  const pdf = await findPdf(log, draft);
+  const id = draft.existing?.id;
+  if (!pdf) return { id: id ?? "", attached: false, miss: derivePdfMiss(draft.pdfAttempts, draft.needsSiteAccess) };
+  const item = createInboxItem(draft.existing?.path ?? normalizeFolder(undefined), { ...draft.metadata, title: draft.metadata.title ?? "Untitled" }, pdf.bytes, pdf.version);
+  await getSiteBridgeHost().queue(item);
+  return { id: id ?? item.id, attached: true, source: pdf.source };
 }
 
 // ----- Library
@@ -325,41 +338,40 @@ export async function answerLibraryFolders(): Promise<FoldersReply> {
   return { folders, lastFolder };
 }
 
+/** The site's index answers first (the folder library lives there); the extension's own records fill the rest. */
 export async function answerLibraryFind(items: LibraryFindItem[]): Promise<LibraryFindReply> {
-  const [records, dirs] = await Promise.all([listCachedPaperRecords(), listPdfDirs()]);
-  const out: LibraryFindReply = {};
+  const [records, dirs, fromSite] = await Promise.all([listCachedPaperRecords(), listPdfDirs(), getSiteBridgeHost().lookup(items)]);
+  const out: LibraryFindReply = { ...fromSite };
   for (const item of items) {
-    const hit = findInLibrary(records, item);
+    const hit = out[item.key] ? undefined : findInLibrary(records, item);
     if (hit) out[item.key] = createLibraryReference(hit.id, hit.path, dirs.has(hit.path));
   }
   return out;
 }
 
+/** Opens the app on the site (labshelf.org/app/) on a collection, optionally selecting a paper; the extension has no library page. */
 export async function answerLibraryOpen(msg: Extract<RuntimeMessage, { type: "library.open" }>): Promise<{ opened: true }> {
   const folder = normalizeFolder(msg.folder);
   const query = msg.paperId ? `?paper=${encodeURIComponent(msg.paperId)}` : "";
-  await bx.tabs.create({ url: `${bx.runtime.getURL("libraryPage/index.html")}${query}${createFolderHash(folder)}` });
+  await bx.tabs.create({ url: `${SITE_APP_URL}${query}${createFolderHash(folder)}` });
   return { opened: true };
 }
 
-/**
- * Opens Settings on the papers category, which holds the Publisher sites card. A search page's button sends the person
- * there: a content script cannot ask for the all-sites grant, and its message carries no click to the background.
- * Not runtime.openOptionsPage, which cannot name the category.
- */
-export async function answerOpenSiteAccessSettings(): Promise<{ opened: true }> {
-  await bx.tabs.create({ url: `${bx.runtime.getURL("options/index.html")}#papers` });
-  return { opened: true };
-}
+// ----- No-CORS fetch for the site
 
-/** @returns the current window's web tabs, or none without the all-sites grant (their addresses are not readable then) */
-export async function answerListTabs(log: ILogger): Promise<BrowserTab[]> {
-  if (!(await hasSiteAccess())) {
-    void log.log("INFO", "background", "tabs not listed: no site access");
-    return [];
-  }
-  const tabs = await bx.tabs.query({ currentWindow: true });
-  return tabs
-    .filter((t) => t.id !== undefined && /^https?:/.test(t.url ?? ""))
-    .map((t) => ({ id: t.id!, title: t.title ?? "", url: t.url ?? "" }) satisfies BrowserTab);
+/** Fetches a URL on core's companion host list (metadata and PDF hosts that send no CORS headers) for the site; https only, GET only, no port and no credentials, and a redirect that lands elsewhere is refused too; any other host, scheme or method is refused before a request is made. */
+export async function answerFetch(msg: FetchMessage, fetchFn: typeof fetch = fetch): Promise<FetchReply> {
+  const method = msg.method ?? "GET";
+  if (method !== "GET") throw new Error(`Fetch not allowed: method ${method}`);
+  if (typeof msg.url !== "string" || !isCompanionFetchUrl(msg.url)) throw new Error("Fetch not allowed: host not on the list");
+  const response = await fetchFn(msg.url, { method: "GET", credentials: "omit", redirect: "follow" });
+  const finalUrl = response.url || msg.url;
+  if (!isCompanionFetchUrl(finalUrl)) throw new Error("Fetch not allowed: redirected off the list");
+  return {
+    ok: response.ok,
+    status: response.status,
+    url: finalUrl,
+    contentType: response.headers.get("content-type"),
+    body: encodeBase64(new Uint8Array(await response.arrayBuffer())),
+  };
 }

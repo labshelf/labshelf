@@ -21,6 +21,8 @@ export { confirmNative } from "./nativeConfirm.js";
 export type { CommandRunner, ConfirmText } from "./nativeConfirm.js";
 export { startSiteServer } from "./siteServer.js";
 export type { SiteServerOptions, SiteSocket } from "./siteServer.js";
+export { createFolderRegistry } from "./folderRegistry.js";
+export type { FolderRegistry } from "./folderRegistry.js";
 export { createSitePairingStore } from "./sitePairing.js";
 export type { PairingInfo, SitePairingStore } from "./sitePairing.js";
 export { comparePages } from "./helperBuild.js";

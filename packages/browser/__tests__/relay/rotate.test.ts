@@ -4,7 +4,18 @@ import type { ILogger, RelayAccount, RelayClock } from "@labshelf/core";
 import { installFakeLocks } from "../support/fakeLocks";
 import { fakeRelayCloud, isScriptUpload, RELAY_URL, type FakeRelayCloud } from "./fakeRelayCloud";
 
-jest.mock("../../src/platform", () => ({ bx: {} }));
+jest.mock("../../src/platform", () => ({
+  bx: {
+    secrets: (() => {
+      const values = new Map<string, unknown>();
+      return {
+        read: async (key: string) => values.get(key),
+        write: async (key: string, value: unknown) => { values.set(key, value); },
+        remove: async (key: string) => { values.delete(key); },
+      };
+    })(),
+  },
+}));
 
 import {
   checkRelayOnce, createBrowserRelayAccount, openBrowserRelayAccountStore, RELAY_CHECK_INTERVAL_MS, retireOwnRelayIfDue, startRelayChecks,

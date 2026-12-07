@@ -6,12 +6,13 @@ import {
 import { renderElement, mountLibraryUi } from "@labshelf/core/dom";
 import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
 import { createLazyPaperObjects } from "../paperObjects/lazy";
-import { applyTheme, bx, createBrowserLogger, readSettings, requestSiteAccess, watchVisibility } from "../platform";
+import { applyTheme, createBrowserLogger, readSettings, requestSiteAccess, watchVisibility } from "../platform";
 import { createAiCredentialStore } from "../platform/settings";
 import { readAiSettings } from "../platform/aiSettings";
 import { getBrowserCellPorts } from "../helper";
 import { createPageRemoteAccess, type PageRemoteAccess } from "../remoteLibrary";
 import { mountMoveOffer, mountSourceBanner } from "../storage/library";
+import { openHandedOverMirror } from "../storage/library/banner";
 import { createBrowserConsultIo } from "../consult/consultHost";
 import { createPickedFiles } from "../consult/pickedFile";
 import { createPageRelay, openBrowserRelayAccountStore, type PageRelay } from "../relay";
@@ -22,7 +23,7 @@ import { createBrowserCiteKeyRenameIo } from "./citeKeyRenameIo";
 import { attachDetailsReveal, createRightPane, mergeEndpoints, mountPageDetails, PAGE_CAPABILITIES, PAGE_LABELS, splitDetailsChannels } from "./details";
 import { attachLibraryHost, type UsedInSource } from "./host";
 import { attachPaperLinkHandling } from "./paperLink";
-import { focusCurrentTab, parseLibraryReadQuery } from "./reader";
+import { appPageUrl, focusCurrentTab, parseLibraryReadQuery } from "./reader";
 import { applyCodeStyle, createLocalStoragePrefs } from "./prefs";
 import type { ProjectWiring, ProjectWiringOptions } from "./mountProjectWiring";
 import { mountSidebarTree, createSidebarSpaces, type SidebarProjectParts } from "./sidebar";
@@ -139,13 +140,35 @@ export function attachHashHandlers(endpoint: HostEndpoint, paperIdAtPath: (path:
   return () => { window.removeEventListener("hashchange", run); off(); };
 }
 
+/** Why the Mirror /open/ handed over did not open; the gate shows it. */
+let mirrorHandoffNotice: string | undefined;
+
+/** The trial banner's limit notice once the move offer is mounted; before that a TrialLimit only rejects the write. */
+let showTrialLimit: (error: unknown) => boolean = () => false;
+
+const WRITE_CALLS = ["writeFile", "writeText", "mkdir", "ensureDir"] as const;
+
+/** Passes a write's TrialLimit to the trial banner (the write still rejects), so the banner names the limit beside its Move action. */
+function routeTrialLimits(fs: LibraryFileSystem, onLimit: (error: unknown) => void): LibraryFileSystem {
+  const routed: LibraryFileSystem = { ...fs };
+  for (const name of WRITE_CALLS) {
+    const call = fs[name].bind(fs) as (...args: unknown[]) => Promise<void>;
+    (routed[name] as (...args: unknown[]) => Promise<void>) = (...args) => call(...args).catch((error: unknown) => { onLimit(error); throw error; });
+  }
+  return routed;
+}
+
 /** Puts the storage banner and the move offer above the library frame, which keeps filling the remaining height. */
 function mountSourceSurfaces(root: HTMLElement, reloadSnapshots: () => Promise<void>): void {
   const bannerHost = renderElement("div");
   const offerHost = renderElement("div");
   root.prepend(renderElement("div", { class: "lsrc-surfaces" }, bannerHost, offerHost));
   const offer = mountMoveOffer(offerHost, { logger: log, onMoved: reloadSnapshots });
-  mountSourceBanner(bannerHost, { logger: log, onFolder: () => { void reloadSnapshots().then(() => offer.refresh()); } });
+  showTrialLimit = offer.showLimit;
+  mountSourceBanner(bannerHost, {
+    logger: log, onFolder: () => { void reloadSnapshots().then(() => offer.refresh()); },
+    ...(mirrorHandoffNotice === undefined ? {} : { notice: mirrorHandoffNotice }),
+  });
   void offer.refresh();
 }
 
@@ -216,7 +239,7 @@ async function preparePage() {
   applyCodeStyle(prefs);
   const { ui: transport, host } = createLoopbackTransport();
   const details = createLoopbackTransport<DetailsToHost, HostToDetails>();
-  const fs = reportPageWrites(createLibraryFileSystem());
+  const fs = reportPageWrites(routeTrialLimits(createLibraryFileSystem(), (error) => showTrialLimit(error)));
   const shell = createPageShell(root, prefs);
   return { plan, root, prefs, transport, host, details, fs, shell };
 }
@@ -323,7 +346,7 @@ function mountLibrary(parts: {
 /** The note tabs' From paper… port; its pdf.js and equation code load on the first use. */
 function createPagePaperObjects(fs: LibraryFileSystem): PaperObjectsPort {
   return createLazyPaperObjects(() => import("../paperObjects/index.js").then(({ createBrowserPaperObjects }) => createBrowserPaperObjects({
-    fs, logger: log, helper: getBrowserCellPorts(log).helper, openHelperSetup: () => { void bx.runtime.openOptionsPage(); }, credentials: createAiCredentialStore(), aiSettings: readAiSettings,
+    fs, logger: log, helper: getBrowserCellPorts(log).helper, openHelperSetup: () => { location.assign(appPageUrl("options")); }, credentials: createAiCredentialStore(), aiSettings: readAiSettings,
   })));
 }
 
@@ -334,6 +357,9 @@ function bindProjectChat(project: ProjectWiring, rightPane: ReturnType<typeof cr
 }
 
 async function boot(): Promise<void> {
+  // A Mirror handed over by /open/ becomes the library before anything reads the location, so the gate does not show.
+  const handoff = await openHandedOverMirror(log);
+  if (handoff.kind === "failed") mirrorHandoffNotice = handoff.message;
   const { plan, root, prefs, transport, host, details, fs, shell } = await preparePage();
   void movePaperNotes(fs, log).catch((error: unknown) => log.error("library", error, { op: "movePaperNotes" }));
   const noteViewState = createLocalNoteViewStore(localStorage);

@@ -1,4 +1,5 @@
-// Names the native-messaging hosts LabShelf registers and the extension ids allowed to start them.
+// Names the native-messaging hosts LabShelf registers and the extension ids allowed to start them. The standalone Helper
+// registers neither HELPER_HOST_SPEC nor BRIDGE_HOST_SPEC; its --register and --unregister use them only to remove manifests of older installs.
 import { BRIDGE_HOST_NAME } from "../bridge/index.js";
 import { HELPER_HOST_NAME } from "../helper/index.js";
 

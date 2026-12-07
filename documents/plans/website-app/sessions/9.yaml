@@ -2,8 +2,8 @@ schema: session/v1
 id: "9"
 goal: "labshelf.org serves the app: the website build publishes the site target under /app/; the Cloudflare Mirror is a library source inside the app; /open/ forwards to it and keeps the OAuth return; /app/ is an installable PWA whose service worker never touches /api/*, /busytex/*, /open/ or the OAuth return (D2, D10)."
 depends_on: ["6", "7"]
-owns: [documents/plans/website-app/, website/build/build.mjs, website/open/index.html, website/src/open.ts, website/src/open/, website/src/app/, website/__tests__/open/, website/__tests__/app/, packages/browser/src/remoteLibrary/, packages/browser/__tests__/remoteLibrary/, packages/browser/src/storage/libraryFileSystem.ts, packages/browser/src/storage/library/, packages/browser/__tests__/storage/, .gitignore, documents/contracts/remote-library.md]
-status: pending
+owns: [documents/plans/website-app/, website/build/build.mjs, website/open/index.html, website/src/open.ts, website/src/open/, website/src/app/, website/__tests__/open/, website/__tests__/app/, packages/browser/src/remoteLibrary/, packages/browser/__tests__/remoteLibrary/, packages/browser/src/storage/libraryFileSystem.ts, packages/browser/src/storage/library/, packages/browser/src/libraryUi/libraryPage.ts, packages/browser/__tests__/storage/, .gitignore, documents/contracts/remote-library.md]
+status: done
 packages:
   - id: "9.1"
     plan: website-app
@@ -23,6 +23,7 @@ packages:
       - {path: website/src/open/signIn.ts, lines: "1-60", why: "Mirror sign-in, token in memory only"}
       - {path: packages/browser/src/relay/signIn.ts, lines: "1-120", why: "popup sign-in from session 6 to reuse"}
     decided:
+      - "From 7.2: with location kind 'none' storage/libraryFileSystem.ts still routes calls to the trial store; make writes refuse (a typed NoLibraryLocation error) until a location is chosen, and have packages/browser/src/libraryUi/libraryPage.ts pass TrialLimit errors to the trial banner's showLimit() directly instead of relying on unhandledrejection."
       - "Moves use the codemod: node scripts/codemods/moveFiles.mjs <tsv> (--dry-run first); website imports the moved modules from @labshelf/browser paths or a re-export, whichever the website build already supports."
       - "The Mirror token stays in memory (contract); reopening the app asks to sign in again; no offline Mirror data."
       - "Tests (written first by the implementer, seen failing, then made to pass): moved website/__tests__/open mirror tests under packages/browser/__tests__/remoteLibrary/ plus packages/browser/__tests__/storage/libraryFileSystem.test.ts mirror cases; command: node scripts/agents/run.mjs test browser --spec 9.1 --plan website-app -- <those paths>."
@@ -92,3 +93,27 @@ packages:
     commands:
       - pnpm --filter @labshelf/website run build
       - node scripts/agents/run.mjs test website -- website/__tests__/app
+  - id: "9.4"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "The app opens the Mirror handed over by /open/ (9.2): when /app/ loads with ?source=mirror it reads and removes the access token stored in sessionStorage under 'labshelf.open.mirrorToken' (constants in website/src/open/forward.ts), opens the Mirror as the library location the same way banner.ts's openCloudflareMirror does, and drops the query with history.replaceState."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["9.2"]
+    edit:
+      - {path: packages/browser/src/storage/library/banner.ts, lines: "1-400", why: "reuse openCloudflareMirror's open-session/file-system/location steps from a token instead of a sign-in (extract the shared part)"}
+      - {path: packages/browser/src/libraryUi/libraryPage.ts, lines: "1-200", why: "on load, before the gate, call the handed-over Mirror opener"}
+    create: []
+    read:
+      - {path: website/src/open/forward.ts, lines: "1-120", why: "MIRROR_TOKEN_KEY and APP_MIRROR_URL"}
+      - {path: packages/browser/src/storage/libraryFileSystem.ts, lines: "1-120", why: "openMirrorLibrary"}
+    decided:
+      - "The token is read once and removed even when opening fails; a failure shows the gate with the error text. The token never goes into the URL, storage.local or bx.secrets."
+      - "Tests (written first, seen failing, then made to pass): packages/browser/__tests__/storage/library/mirrorHandoff.test.ts."
+    acceptance:
+      - {id: "9.4a", check: "/app/?source=mirror with a stored token opens the Mirror location, removes the token and the query; without a token it shows the gate"}
+      - {id: A10, check: "by hand: https://labshelf.org/open/ sign-in lands in the app with the Mirror open"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 9.4 --plan website-app -- packages/browser/__tests__/storage/library/mirrorHandoff.test.ts
+    do_not_touch: [website/, packages/browser/src/background/, packages/browser/src/platform/]

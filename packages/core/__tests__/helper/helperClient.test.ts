@@ -1,47 +1,24 @@
-// Pins the helper client: handshake, socket auth, compile page slicing, edit tracking, close handling, template publication and deck printing over fakes, and the print messages at the parser.
+// Pins the helper client: session status, socket auth, compile page slicing, edit tracking, close handling, template publication and deck printing over fakes, and the print messages at the parser.
 import {
   MAX_PRINT_HTML_BYTES, PROTOCOL_VERSION, createNativeLatexHelper, HelperConnection, HelperVersionError, deriveHelperStatus, helperCanPrintPdf, parseHelperMessage,
-  type HelperPortFactory, type HelperState,
+  type HelperState,
 } from "../../src/helper/index";
 import { fakeLogger, FakeHelper } from "./fakeHelperClient";
 
-function setup(fake = new FakeHelper(), connectNative?: HelperPortFactory) {
+function setup(fake = new FakeHelper()) {
   const logger = fakeLogger();
-  const helper = createNativeLatexHelper({
-    logger, extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: connectNative ?? (() => fake), openSocket: fake.openSocket,
-  });
+  const helper = createNativeLatexHelper(fake.sessionDeps(logger));
   return { fake, logger, helper };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("connect", () => {
-  it("sends the origin, opens the socket on the session port and authenticates", async () => {
+  it("opens the socket on the session port and authenticates", async () => {
     const { fake, helper } = setup();
     expect(await helper.connect()).toEqual({ state: "ready", helperVersion: "1.0.0", tex: { source: "tinytex", year: 2025, complete: true }, host: "helper" });
-    expect(fake.nativePosted[0]).toMatchObject({ type: "hello", extensionVersion: "0.1.0", origin: "chrome-extension://abc" });
     expect(fake.sockets.map((s) => s.url)).toEqual(["ws://127.0.0.1:4321/"]);
     expect(fake.receivedOfType("auth")[0]?.token).toBe("secret");
-  });
-
-  it.each([
-    ["Chrome", "Specified native messaging host not found."],
-    ["Firefox", "No such native application dev.labshelf.helper"],
-  ])("maps the %s host-not-found message to not-installed", async (_browser, reason) => {
-    const { fake, helper } = setup();
-    fake.muteHello = true;
-    const status = helper.connect();
-    queueMicrotask(() => fake.closeNative(reason));
-    expect(await status).toEqual({ state: "not-installed" });
-  });
-
-  it("rejects and logs any other disconnect before ready", async () => {
-    const { fake, helper, logger } = setup();
-    fake.muteHello = true;
-    const status = helper.connect();
-    queueMicrotask(() => fake.closeNative("Native host has exited."));
-    await expect(status).rejects.toThrow("Native host has exited.");
-    expect(logger.error).toHaveBeenCalledWith("browser.helper", expect.any(Error), expect.objectContaining({ step: "handshake" }));
   });
 
   it("shares one handshake between connects that overlap, so every request uses the socket the project opened on", async () => {
@@ -57,20 +34,6 @@ describe("connect", () => {
     const { helper } = setup(fake);
     expect(await helper.connect()).toEqual({ state: "update-extension", protocol: PROTOCOL_VERSION + 1 });
     expect(fake.sockets).toHaveLength(0);
-  });
-});
-
-describe("a hello refused for its protocol version", () => {
-  it.each([
-    ["older", PROTOCOL_VERSION - 1, { state: "update-helper", protocol: PROTOCOL_VERSION - 1, host: undefined }],
-    ["newer", PROTOCOL_VERSION + 1, { state: "update-extension", protocol: PROTOCOL_VERSION + 1 }],
-  ])("maps a %s helper to the program to update instead of a raw error", async (_which, v, status) => {
-    const fake = new FakeHelper();
-    fake.refuseHelloWithV = v;
-    const { helper, logger } = setup(fake);
-    expect(await helper.connect()).toEqual(status);
-    expect(fake.sockets).toHaveLength(0);
-    expect(logger.error).not.toHaveBeenCalled();
   });
 });
 
@@ -206,7 +169,7 @@ describe("openProject", () => {
 
 it("renders the helper's sample and sends PNG bytes tied to the waiting publication", async () => {
   const fake = new FakeHelper();
-  const helper = createNativeLatexHelper({ logger: fakeLogger(), extensionVersion: "1", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+  const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
   await helper.connect();
   const pdf = new Uint8Array([37, 80, 68, 70]); const png = new Uint8Array([137, 80, 78, 71]);
   const events: unknown[] = []; const render = jest.fn(async () => png);
@@ -228,7 +191,7 @@ it("renders the helper's sample and sends PNG bytes tied to the waiting publicat
 
 it("reports a render failure to the waiting helper", async () => {
   const fake = new FakeHelper(); const logger = fakeLogger();
-  const helper = createNativeLatexHelper({ logger, extensionVersion: "1", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket });
+  const helper = createNativeLatexHelper(fake.sessionDeps(logger));
   const pending = helper.publishTemplate("paper", { action: "open" }, () => {}, async () => { throw new Error("Invalid PDF"); });
   await flush();
   const request = fake.receivedOfType("publishTemplate")[0]!;
@@ -349,7 +312,6 @@ describe("9.2b printPdf on the client", () => {
     expect(fake.receivedOfType("printPdf")).toHaveLength(1);
     expect(fake.receivedOfType("printPdf")[0]).toMatchObject({ type: "printPdf", size: "1920x1080px" });
     expect(new TextDecoder().decode(fake.printPayloads[0])).toBe(DECK_HTML);
-    expect(fake.nativePosted.map((m) => m.type)).toEqual(["hello"]);
   });
 
   it("9.2b resolves the PDF bytes from the pdfPrinted payload", async () => {

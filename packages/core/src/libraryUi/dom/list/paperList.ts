@@ -153,7 +153,7 @@ function placeholder(list: List, view: ReturnType<typeof deriveListView>): HTMLE
     folderLabel: formatFolderLabel(PAPERS_DIR, s.folder, "/"),
     hint: ctx.labels.emptyHint,
     onClearFilters: () => { ctx.store.set({ query: "" }); ctx.focusSearch(); },
-    onAdd: ctx.readOnly ? null : () => sendAddPaperRequest(ctx),
+    onAdd: ctx.readOnly || ctx.caps.addFromTabs === false ? null : () => sendAddPaperRequest(ctx),
   });
 }
 

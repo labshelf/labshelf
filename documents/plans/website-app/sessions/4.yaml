@@ -3,7 +3,7 @@ id: "4"
 goal: "Installing the Helper makes it always on and launchable from the site: a login item and a labshelf:// URL handler on macOS, Windows and Linux; the browser native-messaging manifests are no longer registered and old ones are removed (D7); pairings can be listed and revoked from the command line. VS Code and terminal keep their behaviour."
 depends_on: ["2", "3"]
 owns: [documents/plans/website-app/, packages/terminal/installers/, packages/terminal/src/helper/, packages/terminal/__tests__/helper/, packages/core/src/nativeHost/, documents/contracts/native-host.md, documents/contracts/helper.md]
-status: pending
+status: done
 packages:
   - id: "4.1"
     plan: website-app

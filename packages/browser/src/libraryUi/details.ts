@@ -3,17 +3,32 @@ import {
   parseTab, type AllProjectsEndpoint, DetailsSelection, DetailsToHost, HostEndpoint, HostToDetails, LibraryUiCapabilities, LibraryUiLabels, MessageEnd, SpaceStore,
 } from "@labshelf/core";
 import { mountDetails, mountResearchChat, renderElement, renderIcon } from "@labshelf/core/dom";
+import { getExtensionPort, runsOnSite } from "../platform/extensionPort";
 import type { PageShell } from "./editorArea";
-import { bx } from "../platform";
 import type { PagePrefs } from "./prefs";
 import { createPageProjectChat } from "./projectChat";
 
 // ---- Page capabilities
-export const PAGE_CAPABILITIES: LibraryUiCapabilities = { findPdf: true, attachPdf: true, askAuthor: true, spaces: true, editFields: true };
+// Find PDF and Ask author run in the extension's background, so the site without the extension hides them; the extension only captures, so
+// no page adds from open tabs. The site's bridge becomes available only after its handshake, so each read asks the port again and
+// the UI repaints when it does. The site imports by identifier through its fetch broker; the extension's popup keeps its own capture.
+const extensionAvailable = (): boolean => getExtensionPort().available();
+
+export const PAGE_CAPABILITIES: LibraryUiCapabilities = {
+  addFromTabs: false, attachPdf: true, spaces: true, editFields: true,
+  get findPdf() { return extensionAvailable(); },
+  get askAuthor() { return extensionAvailable(); },
+  get importIdentifier() { return runsOnSite(); },
+  onChange: (listener) => (extensionAvailable() ? () => undefined : getExtensionPort().onAvailable(listener)),
+};
 
 export const PAGE_LABELS: LibraryUiLabels = {
-  addTooltip: "Add a paper from an open tab",
-  emptyHint: "Open the paper's page in a tab and use the LabShelf toolbar button, or click Add to pick one of your open tabs.",
+  addTooltip: "Add a paper",
+  get emptyHint() {
+    return extensionAvailable()
+      ? "Open the paper's page in a tab and use the LabShelf toolbar button, or import a library from the Library menu."
+      : "Import a library from the Library menu, or install the LabShelf browser extension to add papers from your open tabs.";
+  },
 };
 
 // ---- Endpoint merging
@@ -130,9 +145,7 @@ export function attachDetailsReveal(shell: PageShell, select: (paperId: string) 
     async reveal(paperId) {
       select(paperId);
       if (shell.root.dataset["rightPane"] !== "details" || shell.root.classList.contains("details-collapsed")) shell.togglePane("details");
-      const tab = await bx.tabs.getCurrent();
-      if (tab?.id !== undefined) await bx.tabs.update(tab.id, { active: true });
-      if (tab?.windowId !== undefined) await bx.windows.update(tab.windowId, { focused: true });
+      window.focus();
     },
   };
   const query = new URLSearchParams(location.search);

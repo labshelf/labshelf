@@ -16,6 +16,12 @@ jest.mock("../../../src/storage", () => ({
   createPaperNotesPort: () => ({ read: async () => null, write: async () => {} }),
   onPaperRecordsRebuilt: () => () => undefined,
 }));
+// What platform/extensionPort answers to runsOnSite: the extension's bx reports site: false, so the site case switches it on here.
+let mockOnSite = false;
+jest.mock("../../../src/platform/extensionPort", () => ({
+  ...jest.requireActual("../../../src/platform/extensionPort"),
+  runsOnSite: () => mockOnSite,
+}));
 jest.mock("../../../src/capture", () => ({ attachPdfToPaper: jest.fn() }));
 jest.mock("../../../src/libraryUi/reader/readerTabs", () => ({ openReader: jest.fn() }));
 
@@ -39,6 +45,18 @@ describe("library page host", () => {
 
   afterAll(() => {
     delete (globalThis as { document?: unknown }).document;
+  });
+
+  it("6.4b listens for background change notices in the extension, and on the site never touches bx.runtime.onMessage", () => {
+    const { onMessage } = (jest.requireMock("../../../src/platform") as { bx: { runtime: { onMessage: { addListener: jest.Mock } } } }).bx.runtime;
+    const options = { log: { log: async () => undefined, error: async () => undefined }, shareRelay: { requireRelay: async () => undefined, connectedRelay: async () => undefined } };
+    onMessage.addListener.mockClear();
+    attachLibraryHost(createLoopbackTransport().host, options);
+    expect(onMessage.addListener).toHaveBeenCalledTimes(1);
+    onMessage.addListener.mockClear();
+    mockOnSite = true;
+    try { attachLibraryHost(createLoopbackTransport().host, options); } finally { mockOnSite = false; }
+    expect(onMessage.addListener).not.toHaveBeenCalled();
   });
 
   it("opens the file picker for Attach PDF before the UI's post returns, inside the user's click", () => {

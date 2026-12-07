@@ -1,4 +1,4 @@
-// Spec site-access-gaps, gaps.a2, gaps.a3 and gaps.d: the background routes settings.openSiteAccess from search pages only, searches
+// Spec 8.1 (website-app): the router drops the app-page messages and takes 'fetch' from the app. Spec site-access-gaps, gaps.a3 and gaps.d: it searches
 // again a cached hit whose miss was for want of site access once the grant exists, and says so when the "author" choice sent nothing.
 import type { ILogger } from "@labshelf/core";
 
@@ -55,7 +55,7 @@ jest.mock("../../src/capture/index", () => ({
   attachPdfToPaper: async () => ({ record: {}, written: true }),
   createDraftFromPaper: jest.fn(),
   findPdf: async () => undefined,
-  normalizeFolder: (folder: string) => folder,
+  normalizeFolder: (folder?: string) => folder ?? "papers",
   derivePdfMiss: () => ({ tried: 0, sources: [], blocked: false, needsLogin: false }),
   openAccessTab: async () => undefined,
   refreshExisting: async () => undefined,
@@ -82,7 +82,6 @@ import { answerCaptureWrite, answerSearchHitWrite } from "../../src/background/h
 
 const log: ILogger = { log: async () => undefined, error: async () => undefined };
 const mutations = {} as never;
-const OPTIONS_PAPERS = "chrome-extension://labshelf-id/options/index.html#papers";
 
 beforeEach(() => {
   mockCreateTab.mockClear();
@@ -94,42 +93,39 @@ beforeEach(() => {
   mockWriteOrAsk.mockReset();
 });
 
-describe("settings.openSiteAccess", () => {
-  const send = (url: string | undefined) => mockListeners[0]!({ type: "settings.openSiteAccess" }, { ...(url ? { url } : {}), tab: { id: 7 } });
+describe("the router after the extension shrank to capture", () => {
+  const send = (message: unknown, url: string | undefined) => mockListeners[0]!(message, { ...(url ? { url } : {}), tab: { id: 7 } });
+  const EXTENSION_PAGE = "chrome-extension://labshelf-id/popup/index.html";
 
-  it("gaps.a2 is allowed from a Scholar results page and replies opened", async () => {
-    await expect(send("https://scholar.google.com/scholar?q=x")).resolves.toEqual({ ok: true, data: { opened: true } });
-  });
-
-  it("gaps.a2 creates one tab at the options page, category papers", async () => {
-    await send("https://scholar.google.com/scholar?q=x");
-    expect(mockCreateTab).toHaveBeenCalledTimes(1);
-    expect(mockCreateTab).toHaveBeenCalledWith({ url: OPTIONS_PAPERS });
-  });
-
-  it("gaps.a2 is allowed from a Google results page", async () => {
-    await expect(send("https://www.google.com/search?q=x")).resolves.toEqual({ ok: true, data: { opened: true } });
-    expect(mockCreateTab).toHaveBeenCalledWith({ url: OPTIONS_PAPERS });
-  });
-
-  it("gaps.a2 is refused from another web page, opening no tab", async () => {
-    const reply = (await send("https://example.org/page")) as { ok: boolean; error?: string };
+  it.each([
+    { type: "capture.tab", tabId: 3 },
+    { type: "tabs.list" },
+    { type: "paper.openForPdf", id: "p1", access: { url: "https://x.org", kind: "login" } },
+    { type: "settings.openSiteAccess" },
+  ])("8.1c refuses the removed message $type, opening no tab", async (message) => {
+    const reply = (await send(message, EXTENSION_PAGE)) as { ok: boolean; error?: string };
     expect(reply.ok).toBe(false);
-    expect(reply.error).toEqual(expect.any(String));
     expect(mockCreateTab).not.toHaveBeenCalled();
   });
 
-  it("gaps.a2 is refused from a sender with no address, opening no tab", async () => {
-    expect(((await send(undefined)) as { ok: boolean }).ok).toBe(false);
-    expect(mockCreateTab).not.toHaveBeenCalled();
+  it("8.1c answers library.open from a search page with the app on the site", async () => {
+    await expect(send({ type: "library.open" }, "https://scholar.google.com/scholar?q=x")).resolves.toEqual({ ok: true, data: { opened: true } });
+    expect(mockCreateTab).toHaveBeenCalledWith({ url: "https://labshelf.org/app/#/papers" });
   });
-});
 
-describe("answerOpenSiteAccessSettings", () => {
-  it("gaps.a2 opens the options page at #papers and replies opened", async () => {
-    const handlers = jest.requireActual("../../src/background/handlers") as { answerOpenSiteAccessSettings(): Promise<{ opened: true }> };
-    await expect(handlers.answerOpenSiteAccessSettings()).resolves.toEqual({ opened: true });
-    expect(mockCreateTab).toHaveBeenCalledWith({ url: OPTIONS_PAPERS });
+  it("8.1c refuses a fetch to an unlisted host from the app", async () => {
+    const reply = (await send({ type: "fetch", url: "https://example.org/x" }, "https://labshelf.org/app/")) as { ok: boolean; error?: string };
+    expect(reply).toEqual({ ok: false, error: expect.stringMatching(/not allowed/i) });
+  });
+
+  it("8.1c refuses a fetch from a web page that is not the app", async () => {
+    const reply = (await send({ type: "fetch", url: "https://dblp.org/x" }, "https://example.org/app/")) as { ok: boolean; error?: string };
+    expect(reply).toEqual({ ok: false, error: "Not allowed from this page" });
+  });
+
+  it("8.1c refuses a fetch from labshelf.org outside /app/", async () => {
+    const reply = (await send({ type: "fetch", url: "https://dblp.org/x" }, "https://labshelf.org/open/")) as { ok: boolean; error?: string };
+    expect(reply).toEqual({ ok: false, error: "Not allowed from this page" });
   });
 });
 

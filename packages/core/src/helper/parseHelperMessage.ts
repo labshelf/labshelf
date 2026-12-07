@@ -8,10 +8,11 @@ import { TEX_INSTALL_KINDS, type BuildProblemKind, type DeckPageBlock, type Deck
 import { TEMPLATE_CATEGORIES } from "../templates/templateManifest/index.js";
 import { PUBLISH_CHECK_IDS } from "../templates/index.js";
 import { LATEX_ENGINES } from "../writing/project/index.js";
-import { CELL_STATUSES, COMPILE_MODES, HELPER_BUILD_STATUSES, HELPER_HOSTS, MAX_CELL_TIMEOUT_MS, MAX_EDIT_CHANGES, OCR_FAILURES, PRINT_FAILURES, PROGRESS_PHASES, PROTOCOL_VERSION, PYTHON_STATES, TEX_SOURCES, type ChangedPage, type HelperDirection, type HelperParseResult, type HelperRejection, type HelperRejectionKind, type TemplatePublishEvent, type TemplatePublishRequest, type TexToolchain, type TextChange, type ToHelperMessage, type ToPageMessage } from "./helperMessages.js";
+import { CELL_STATUSES, COMPILE_MODES, HELPER_BUILD_STATUSES, HELPER_HOSTS, MAX_CELL_TIMEOUT_MS, MAX_FETCH_URL_LENGTH, MAX_EDIT_CHANGES, OCR_FAILURES, PRINT_FAILURES, PROGRESS_PHASES, PROTOCOL_VERSION, PYTHON_STATES, TEX_SOURCES, type ChangedPage, type HelperDirection, type HelperParseResult, type HelperRejection, type HelperRejectionKind, type TemplatePublishEvent, type TemplatePublishRequest, type TexToolchain, type TextChange, type ToHelperMessage, type ToPageMessage } from "./helperMessages.js";
 import { FieldError } from "./fieldError.js";
 import { readEvalMath, readMathResult, readVariablesResult } from "./evalMath.js";
 import { AI_KEY_RECORD_REPLY_READERS, AI_KEY_RECORD_REQUEST_READERS } from "./aiKeyRecordMessages.js";
+import { FS_REPLY_READERS, FS_REQUEST_READERS } from "./fsMessages.js";
 import { SITE_REPLY_READERS, SITE_REQUEST_READERS } from "./siteMessages.js";
 import { SOURCE_REPLY_READERS, SOURCE_REQUEST_READERS } from "./sourceMessages.js";
 import { TOOLS_REPLY_READERS, TOOLS_REQUEST_READERS } from "./toolsMessages.js";
@@ -55,6 +56,12 @@ function readTemplatePublishEvent(body: Body): TemplatePublishEvent {
     case "publish.submitted": return { type: "publish.submitted", url: readText(event, "url") };
     default: throw new FieldError("invalid-field", "unknown template publication event");
   }
+}
+
+function readFetchUrl(body: Body, key: string): string {
+  const url = readText(body, key);
+  if (url.length > MAX_FETCH_URL_LENGTH) throw new FieldError("invalid-field", `${key} is longer than ${MAX_FETCH_URL_LENGTH} characters`);
+  return url;
 }
 
 // Messages an extension page sends to LabShelf Helper.
@@ -127,10 +134,13 @@ const TO_HELPER_READERS: ToHelperReaders = {
   ocr: (body, envelope) => ({ ...envelope, type: "ocr", bytes: readNumber(body, "bytes", isNonNegativeInteger) }),
   cancelOcr: (body, envelope) => ({ ...envelope, type: "cancelOcr", requestId: readText(body, "requestId") }),
   installPix2tex: (_body, envelope) => ({ ...envelope, type: "installPix2tex" }),
+  // The handler checks the scheme, host and method, so a refusal names what was refused.
+  fetchUrl: (body, envelope) => ({ ...envelope, type: "fetchUrl", url: readFetchUrl(body, "url"), ...readOptionalField(body, "method", readText) }),
   ...SOURCE_REQUEST_READERS,
   ...TOOLS_REQUEST_READERS,
   ...AI_KEY_RECORD_REQUEST_READERS,
   ...SITE_REQUEST_READERS,
+  ...FS_REQUEST_READERS,
 };
 
 /** The validated message, or undefined when `type` is not one a page sends. */
@@ -244,11 +254,16 @@ const TO_PAGE_READERS: ToPageReaders = {
   pdfPrinted: (body, envelope) => ({ ...envelope, type: "pdfPrinted", bytes: readNumber(body, "bytes", isNonNegativeInteger) }),
   printFailed: (body, envelope) => ({ ...envelope, type: "printFailed", reason: readChoice(body, "reason", PRINT_FAILURES), message: readString(body, "message") }),
   ocrResult: (body, envelope) => ({ ...envelope, type: "ocrResult", latex: readString(body, "latex") }),
+  fetchUrlResult: (body, envelope) => ({
+    ...envelope, type: "fetchUrlResult", status: readNumber(body, "status", (n) => Number.isInteger(n) && n >= 100 && n <= 599), url: readFetchUrl(body, "url"),
+    ...readOptionalField(body, "contentType", readText), bytes: readNumber(body, "bytes", isNonNegativeInteger), done: readBoolean(body, "done"),
+  }),
   ocrFailed: (body, envelope) => ({ ...envelope, type: "ocrFailed", reason: readChoice(body, "reason", OCR_FAILURES), message: readString(body, "message") }),
   ...SOURCE_REPLY_READERS,
   ...TOOLS_REPLY_READERS,
   ...AI_KEY_RECORD_REPLY_READERS,
   ...SITE_REPLY_READERS,
+  ...FS_REPLY_READERS,
   error: (body, envelope) => ({ ...envelope, type: "error", code: readText(body, "code"), message: readString(body, "message") }),
 };
 

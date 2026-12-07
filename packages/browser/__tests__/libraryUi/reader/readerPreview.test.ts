@@ -6,6 +6,12 @@
 // sidecar-change notice the reader sends the library page.
 const sendMessage = jest.fn(async () => undefined);
 jest.mock("../../../src/platform", () => ({ bx: { runtime: { sendMessage } } }));
+// What platform/extensionPort answers to runsOnSite: the extension's bx reports site: false, so the site cases switch it on here.
+let mockOnSite = false;
+jest.mock("../../../src/platform/extensionPort", () => ({
+  ...jest.requireActual("../../../src/platform/extensionPort"),
+  runsOnSite: () => mockOnSite,
+}));
 
 import type { Annotation, ILogger } from "@labshelf/core";
 import { PdfUnavailableError } from "@labshelf/core/dom";
@@ -109,5 +115,49 @@ describe("sendSidecarChange", () => {
     const themes = [{ id: "c-aaaaaaaa", name: "Night", page: "#101820", ink: "#e0e0e0", updatedAt: "2026-10-30T00:00:00.000Z" }];
     sendSidecarChange("smith2020", { kind: "customThemes", themes });
     expect(sendMessage).toHaveBeenCalledWith({ type: "reader.themesChanged", themes });
+  });
+});
+
+// jsdom has no BroadcastChannel: record each channel's name, what it posted and whether it was closed.
+const channels: Array<{ name: string; posted: unknown[]; closed: boolean }> = [];
+class FakeBroadcastChannel {
+  private readonly record: { name: string; posted: unknown[]; closed: boolean };
+  constructor(name: string) { this.record = { name, posted: [], closed: false }; channels.push(this.record); }
+  postMessage(message: unknown): void { this.record.posted.push(message); }
+  close(): void { this.record.closed = true; }
+}
+
+describe("6.4b sendSidecarChange on the site", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "BroadcastChannel");
+  beforeEach(() => {
+    sendMessage.mockClear();
+    channels.length = 0;
+    mockOnSite = true;
+    Object.defineProperty(globalThis, "BroadcastChannel", { value: FakeBroadcastChannel, configurable: true, writable: true });
+  });
+  afterEach(() => {
+    mockOnSite = false;
+    if (original) Object.defineProperty(globalThis, "BroadcastChannel", original); else delete (globalThis as { BroadcastChannel?: unknown }).BroadcastChannel;
+  });
+
+  it("6.4b posts library.changed on the labshelf-library channel and calls no runtime API", () => {
+    sendSidecarChange("smith2020", { kind: "annotationCreated", annotation: { id: "a" } as Annotation });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(channels.map((c) => c.name)).toEqual(["labshelf-library"]);
+    expect(channels[0]!.posted).toEqual([{ type: "library.changed", reason: "annotations", paperId: "smith2020" }]);
+    expect(channels[0]!.closed).toBe(true);
+  });
+
+  it("6.4b posts reader.themesChanged on the labshelf-reader channel", () => {
+    const themes = [{ id: "c-aaaaaaaa", name: "Night", page: "#101820", ink: "#e0e0e0", updatedAt: "2026-10-30T00:00:00.000Z" }];
+    sendSidecarChange("smith2020", { kind: "customThemes", themes });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(channels.map((c) => c.name)).toEqual(["labshelf-reader"]);
+    expect(channels[0]!.posted).toEqual([{ type: "reader.themesChanged", themes }]);
+  });
+
+  it("6.4b says nothing after a theme change", () => {
+    sendSidecarChange("smith2020", { kind: "theme" });
+    expect(channels).toEqual([]);
   });
 });

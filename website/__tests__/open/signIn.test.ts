@@ -1,7 +1,7 @@
 // Pins the /open/ sign-in: Authorization Code + PKCE against Cloudflare, with verifier and state in sessionStorage only for the redirect.
 import { createHash } from "node:crypto";
 
-import { beginSignIn, finishSignIn } from "../../src/open/signIn";
+import { beginSignIn, finishSignIn, handBackPopupSignIn } from "../../src/open/signIn";
 
 const REDIRECT = "https://labshelf.org/open/";
 const ACCESS_TOKEN = "cf-access-token-0123456789";
@@ -190,5 +190,47 @@ describe("finishSignIn", () => {
     await finishSignIn({ storage: asStorage(storage), location: asLocation(returnTo("c", state)), fetch: server.fetch });
     expect(server.calls.map((call) => call.url.origin + call.url.pathname)).toEqual(["https://labshelf.org/api/oauth/token"]);
     expect(server.unexpected).toEqual([]);
+  });
+});
+
+describe("handBackPopupSignIn", () => {
+  /** A popup's /open/ page: what it posted on which channel, and whether it closed. */
+  function popupPage(search: string) {
+    const posted: { channel: string; message: unknown }[] = [];
+    const closedChannels: string[] = [];
+    let closed = 0;
+    const env = {
+      location: asLocation(new FakeLocation(`${REDIRECT}${search}`)),
+      close: () => { closed += 1; },
+      channel: (name: string) => ({
+        postMessage: (message: unknown) => { posted.push({ channel: name, message }); },
+        close: () => { closedChannels.push(name); },
+      }),
+    };
+    return { env, posted, closedChannels, closed: () => closed };
+  }
+
+  it("6.3b posts {code, state} on 'labshelf-oauth' and closes the popup for a popup state", () => {
+    const page = popupPage("?code=the-code&state=popup.abc123");
+    expect(handBackPopupSignIn(page.env)).toBe(true);
+    expect(page.posted).toEqual([{ channel: "labshelf-oauth", message: { code: "the-code", state: "popup.abc123" } }]);
+    expect(page.closedChannels).toEqual(["labshelf-oauth"]);
+    expect(page.closed()).toBe(1);
+  });
+
+  it("6.3b hands back Cloudflare's refusal for a popup state instead of the code", () => {
+    const page = popupPage("?error=access_denied&state=popup.abc123");
+    expect(handBackPopupSignIn(page.env)).toBe(true);
+    expect(page.posted).toEqual([{ channel: "labshelf-oauth", message: { error: "access_denied", state: "popup.abc123" } }]);
+    expect(page.closed()).toBe(1);
+  });
+
+  it("6.3b leaves a return of the page's own sign-in, and a plain visit, to the normal /open/ flow", () => {
+    for (const search of ["?code=c&state=abc123", "", "?state=popupabc&code=c"]) {
+      const page = popupPage(search);
+      expect(handBackPopupSignIn(page.env)).toBe(false);
+      expect(page.posted).toEqual([]);
+      expect(page.closed()).toBe(0);
+    }
   });
 });

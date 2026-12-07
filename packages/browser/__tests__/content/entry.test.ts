@@ -30,7 +30,6 @@ function answerWith(...saves: unknown[]): void {
   mockSend.mockImplementation(async (message: SentMessage) => {
     if (message.type === "library.lookup") return {};
     if (message.type === "searchHit.save") return queue.length > 1 ? queue.shift() : queue[0];
-    if (message.type === "settings.openSiteAccess") return { opened: true };
     return undefined;
   });
 }
@@ -110,13 +109,16 @@ describe("a Scholar button whose save missed its PDF", () => {
     expect(dialogButtons().some((label) => /author/i.test(label))).toBe(false);
   });
 
-  it("gaps.a1 Open Settings sends settings.openSiteAccess", async () => {
+  it("8.4 Open Settings opens the site's options page in a new tab and sends no runtime message for it", async () => {
+    const open = jest.spyOn(window, "open").mockReturnValue(null);
     answerWith({ status: "no-pdf", title: "Deep learning of small things", miss: needsAccessMiss });
     await load();
     await clickAndWait();
     press("Open Settings");
     await flush();
-    expect(mockSend).toHaveBeenCalledWith({ type: "settings.openSiteAccess" });
+    expect(open).toHaveBeenCalledWith("https://labshelf.org/app/options/", "_blank", "noopener");
+    expect(mockSend.mock.calls.map((c) => (c[0] as SentMessage).type)).not.toContain("settings.openSiteAccess");
+    open.mockRestore();
   });
 
   it("gaps.a1 Open Settings leaves the button idle and saves nothing", async () => {

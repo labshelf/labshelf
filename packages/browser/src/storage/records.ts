@@ -1,7 +1,7 @@
 // Holds what the browser keeps about papers and projects: the cached paper records, the collection tree, the library's
 // id, the paper sidecars and the writing projects, each read through IndexedDB or the library file system.
 import {
-  PAPERS_DIR, checkRelativePath, createLibraryLayout, createPaperFiles, deriveFoldersFromFilePaths, derivePdfDirs, deriveSha256Hex,
+  PAPERS_DIR, checkRelativePath, createLibraryLayout, createPaperFiles, deriveFoldersFromFilePaths, derivePdfDirs,
   findLibraryProjectFolder, isCaseOnlyRename, joinWith, listProjects, movePaperNotesToPaperFolders, posixPathOps, scanLibrary as scanPapers,
   type FolderTreeNode, type ILogger, type LibraryFileSystem, type LocalStat, type PaperNotesPort, type PaperRecord, type ProjectEntry, type EditorPrefsPort, type ReaderThemesPort, type SidecarPort,
 } from "@labshelf/core";
@@ -109,14 +109,14 @@ export async function listPdfDirs(rootPath: string = PAPERS_DIR): Promise<Set<st
 
 // Names the library a source serves with a stable id, so per-library data such as share keys stays apart.
 
-const BROWSER_LIBRARY_ID = "browser";
-const BRIDGE_ID_HEX_CHARS = 16;
+// The trial store (and no location yet, whose calls reach the empty trial store) is one library.
+const TRIAL_LIBRARY_ID = "trial";
 
 /** `pickedId` is the id stored with the picked folder; only a picked source reads it. */
 export async function deriveLibraryId(source: LibraryLocation, pickedId: string | undefined): Promise<string> {
-  if (source.kind === "browser") return BROWSER_LIBRARY_ID;
-  if (source.via === "bridge") return `bridge:${(await deriveSha256Hex(new TextEncoder().encode(source.root))).slice(0, BRIDGE_ID_HEX_CHARS)}`;
-  if (pickedId === undefined) throw new Error(`The picked folder ${source.root} has no stored library id`);
+  if (source.kind !== "folder") return TRIAL_LIBRARY_ID;
+  if (source.via === "helper") return `helper:${source.folderId}`;
+  if (pickedId === undefined) throw new Error(`The picked folder ${source.name} has no stored library id`);
   return pickedId;
 }
 

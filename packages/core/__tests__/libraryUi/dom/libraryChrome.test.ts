@@ -325,3 +325,53 @@ describe("sash", () => {
     expect(sash.setPointerCapture).not.toHaveBeenCalled();
   });
 });
+
+// The extension-only actions (Add from an open tab, Find PDF, Ask author) are hidden, not just inert, on a host that declares
+// them unavailable (the website without the extension), and render as before where the host declares them.
+const extensionLibrary = [paper("a", "papers", { title: "Alpha" })];
+
+function openPaperMenu(t: ReturnType<typeof mountForTest>, id: string): void {
+  const row = t.rows().find((r) => r.dataset["id"] === id)!;
+  row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }));
+}
+
+describe("extension-only actions", () => {
+  it("6.4a renders no Add, Find PDF or Ask author when the host declares them unavailable", () => {
+    const t = mountForTest({}, { addFromTabs: false, findPdf: false, askAuthor: false, attachPdf: true });
+    t.snapshot(extensionLibrary, []);
+    expect(t.container.querySelector('.list-header [data-act="new"]')).toBeNull();
+    t.host.post({ type: "select", id: "a" });
+    expect(t.container.querySelector('[data-action="findPdf"]')).toBeNull();
+    expect(t.container.querySelector('[data-action="askAuthor"]')).toBeNull();
+    expect(t.container.querySelector('[data-action="attachPdf"]')).not.toBeNull();
+    openPaperMenu(t, "a");
+    expect(menuLabels()).not.toContain("Find PDF");
+  });
+
+  it("6.4a renders Add, Find PDF and Ask author when the host declares them", () => {
+    const t = mountForTest({}, { addFromTabs: true, findPdf: true, askAuthor: true, attachPdf: true });
+    t.snapshot(extensionLibrary, []);
+    expect(t.container.querySelector('.list-header [data-act="new"]')).not.toBeNull();
+    t.host.post({ type: "select", id: "a" });
+    expect(t.container.querySelector('[data-action="findPdf"]')).not.toBeNull();
+    expect(t.container.querySelector('[data-action="askAuthor"]')).not.toBeNull();
+    openPaperMenu(t, "a");
+    expect(menuLabels()).toContain("Find PDF");
+  });
+
+  it("6.4a renders no empty-state Add a paper when the host declares addFromTabs unavailable, and keeps it otherwise", () => {
+    const off = mountForTest({}, { addFromTabs: false, findPdf: false, askAuthor: false, attachPdf: true });
+    off.snapshot([], []);
+    expect(off.container.querySelector(".ls-empty-text")?.textContent).toBe("Your library has no papers yet");
+    expect(off.container.querySelector(".ls-empty button")).toBeNull();
+    const on = mountForTest({}, { addFromTabs: true, findPdf: true, askAuthor: true, attachPdf: true });
+    on.snapshot([], []);
+    expect(on.container.querySelector(".ls-empty button")?.textContent).toContain("Add a paper");
+  });
+
+  it("6.4a keeps the Add button for a host that does not set the flag", () => {
+    const t = mountForTest();
+    t.snapshot(extensionLibrary, []);
+    expect(t.container.querySelector('.list-header [data-act="new"]')).not.toBeNull();
+  });
+});

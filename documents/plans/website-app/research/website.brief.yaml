@@ -5,7 +5,7 @@ sha: f5eef2adc
 reuse:
   - {symbol: mountRemoteLibrary, path: website/src/open/openWorkspace.ts, lines: "1-140", why: "Composes /open/ from core mountEditorArea, mountLibraryUi (loopback transport, readOnly true, withSidebar false, in-memory prefs), mountHome, mountSpace, mountSpacesCatalog over the Mirror FS; PDF, deck, source (LaTeX/Typst/Bib with Compile) and note tabs. Read-only by UI flags."}
   - {symbol: createMirrorFileSystem, path: website/src/open/mirrorFileSystem.ts, lines: "1-20", why: "Library FS over the Mirror; writes as edits with three-way merge; watched files re-checked every 30 s."}
-  - {symbol: createRemoteLibraryClient, path: website/src/open/remoteClient.ts, lines: "1-20", why: "Finds the owner's Worker via the directory, POST /mirror/session, index/files/edits. Duplicate of packages/browser/src/remoteLibrary createPageRemoteAccess."}
+  - {symbol: createRemoteLibraryClient, path: packages/browser/src/remoteLibrary/mirrorClient.ts, lines: "1-20", why: "Finds the owner's Worker via the directory, POST /mirror/session, index/files/edits. Duplicate of packages/browser/src/remoteLibrary createPageRemoteAccess."}
   - {symbol: signIn, path: website/src/open/signIn.ts, lines: "1-60", why: "Cloudflare PKCE; REDIRECT_URI hard-coded https://labshelf.org/open/; token exchange via /api/oauth/token; token in memory only."}
   - {symbol: createBrowserCellPort, path: website/src/open/runtimes/index.ts, why: "Pyodide and WebR cell runners."}
   - {symbol: latex runtime, path: website/src/open/runtimes/latex.ts, why: "texlyre-busytex 1.4.1 (TeX Live 2026) served same-origin from R2 at /busytex/<version>/ with hashes in busytexManifest.ts (website/tools/uploadBusytex.mjs). The self-host pattern to copy for Typst wasm, Pyodide, WebR."}

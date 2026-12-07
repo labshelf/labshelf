@@ -4,9 +4,10 @@ import {
   createToneLine, renderActionButton, renderElement, renderInlineCode, renderSettingRow, renderSettingsSection, type SettingsPanelMount,
 } from "@labshelf/core/dom";
 import { createBrowserLatexHelper, createHelperSetupSection } from "../helper";
-import { bx, readSettings, type ExtensionSettings, type StorageRingLogSink } from "../platform";
+import { readPlatformInfo } from "../platform/platformInfo";
+import { readSettings, type ExtensionSettings, type StorageRingLogSink } from "../platform";
 import { createProxySection, createResolverSection, type EditableListSection } from "./resolverSection";
-import { canPickFolder, describeSourceReason, pickLibraryFolder, refreshLibraryLocation, renderFolderPathForm } from "../storage/library";
+import { canPickFolder, describeSourceReason, pickLibraryFolder, refreshLibraryLocation } from "../storage/library";
 import { readLibraryLocation, type LibraryLocation } from "../storage";
 import { createShareSection } from "./shareSection";
 import { mountSiteAccessSection } from "./siteAccessSection";
@@ -15,8 +16,13 @@ import { createToolsPanels, helperCardPanel } from "./toolsPanels";
 const SAVE_DEBOUNCE_MS = 400;
 
 function sourceRow(source: LibraryLocation): HTMLElement {
-  if (source.kind === "folder") return renderSettingRow({ label: "Stored in" }, renderElement("span", {}, "Folder: ", renderInlineCode(source.root)));
-  return renderSettingRow({ label: "Stored in", description: describeSourceReason(source) }, renderElement("span", { text: "This browser" }));
+  if (source.kind === "folder") {
+    const via = source.via === "helper" ? " (through LabShelf Helper)" : "";
+    return renderSettingRow({ label: "Stored in" }, renderElement("span", {}, "Folder: ", renderInlineCode(source.name), via));
+  }
+  if (source.kind === "mirror") return renderSettingRow({ label: "Stored in" }, renderElement("span", { text: "Your Cloudflare Mirror (until this page closes)" }));
+  const where = source.kind === "trial" ? "Trial library in this browser" : "No folder chosen";
+  return renderSettingRow({ label: "Stored in", description: describeSourceReason(source) }, renderElement("span", { text: where }));
 }
 
 function createLibraryLocationSection(logger: ILogger): HTMLElement {
@@ -24,9 +30,8 @@ function createLibraryLocationSection(logger: ILogger): HTMLElement {
   const row = renderElement("div");
   const show = (source: LibraryLocation): void => {
     row.replaceChildren(sourceRow(source));
-    if (source.kind === "browser" && source.reason === "no-library") row.append(renderFolderPathForm(logger, show));
-    // A bridge folder belongs to the desktop apps, which change it themselves.
-    if (canPickFolder() && (source.kind === "browser" || source.via === "picked")) row.append(renderSettingRow({}, pick(source)));
+    // A Helper folder is changed through the Helper's own folder dialog.
+    if (canPickFolder() && (source.kind !== "folder" || source.via === "picked")) row.append(renderSettingRow({}, pick(source)));
   };
   const pick = (source: LibraryLocation): HTMLElement => renderActionButton({
     label: source.kind === "folder" ? "Choose another folder" : "Choose a folder on this computer", icon: "folder",
@@ -125,7 +130,7 @@ export function createOptionsPanels(deps: OptionsPanelDeps): Record<string, Sett
     "tools.helperManager": helperCardPanel(helper, logger),
     helperSetup: (container) => {
       container.append(createHelperSetupSection(helper(), {
-        logger, getPlatformInfo: () => bx.runtime.getPlatformInfo(), openUrl: (url) => void bx.tabs.create({ url }),
+        logger, getPlatformInfo: () => Promise.resolve(readPlatformInfo(navigator)), openUrl: (url) => { window.open(url, "_blank", "noopener"); },
       }));
     },
     log: logPanel(deps.ring),

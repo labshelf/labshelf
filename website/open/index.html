@@ -1,27 +1,16 @@
 <!doctype html>
-<!-- Opens the signed-in visitor's own LabShelf library through Cloudflare; edits go back to the Mirror, nothing is stored in the browser, the token lives in memory. -->
+<!-- An alias of the app: hands a popup sign-in back, finishes the Cloudflare Mirror return, then forwards to /app/. Nothing is shown unless the return fails. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
-  <title>Open my LabShelf</title>
-  <link rel="stylesheet" id="share-layout" href="../css/share.css">
-  <link rel="stylesheet" href="../css/open.css">
-  <style>
-    .open-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 12px; }
-    .open-main { flex: 1; min-height: 0; overflow: auto; }
-    .open-main .ls-empty { margin: 10vh auto 0; }
-  </style>
+  <title>Opening LabShelf</title>
+  <noscript><meta http-equiv="refresh" content="0; url=../app/"></noscript>
 </head>
 <body>
-  <div id="root">
-    <header id="open-bar" class="open-bar">
-      <button id="open-sign-out" type="button" class="ls-btn">Sign out</button>
-    </header>
-    <main id="open-main" class="open-main"></main>
-  </div>
+  <main id="open-main">Opening LabShelf...</main>
   <script type="module" src="../dist/open.js"></script>
 </body>
 </html>

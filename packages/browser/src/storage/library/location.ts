@@ -1,16 +1,17 @@
-// Decides where the library lives for the user: why it is stored in the browser, a re-check of the connection and the pick of a folder on disk.
+// Decides where the library lives for the user: why no folder is in use, a re-check, the pick of a folder on disk, the Helper and the trial.
 import type { ILogger } from "@labshelf/core";
-import { attachPickedDir, refreshFromFiles, refreshStoredLibraryLocation, type LibraryLocation } from "../libraryFileSystem";
+import { attachPickedDir, refreshFromFiles, refreshStoredLibraryLocation, startTrialLibrary, type LibraryLocation } from "../libraryFileSystem";
+import { runsOnSite } from "../../platform/extensionPort";
 import { sendPickedDirChange, writePickedDir } from "../pickedDir";
 
-export type BrowserSource = Extract<LibraryLocation, { kind: "browser" }>;
+/** A location without a folder or the Mirror: the trial store or none yet. */
+export type BrowserSource = Exclude<LibraryLocation, { kind: "folder" | "mirror" }>;
 
 export function describeSourceReason(source: BrowserSource): string {
+  if (source.kind === "trial") return "This is the trial library, kept in this browser. Move it to a folder to keep it safe.";
   switch (source.reason) {
-    case "not-installed": return "No folder is chosen yet.";
-    case "protocol-mismatch": return "The browser extension and LabShelf on this computer are different releases. Update both to the same release.";
-    case "no-library": return "LabShelf on this computer has no library folder yet. Enter one below, or choose it in VS Code.";
-    case "failed": return `The connection to LabShelf on this computer failed${source.detail ? `: ${source.detail}` : "."}`;
+    case "not-chosen": return "No folder is chosen yet.";
+    case "helper-unavailable": return "LabShelf Helper is not running or not paired with this browser, so its folder cannot be opened.";
   }
 }
 
@@ -21,19 +22,37 @@ export async function refreshLibraryLocation(logger: ILogger): Promise<LibraryLo
   return source;
 }
 
-/** PLATFORM: Chromium browsers open folders on disk; Firefox does not, so there the folder goes through the bridge. */
+/** PLATFORM: Chromium browsers open folders on disk; Firefox does not, so there the only folder is the Helper's. */
 export const canPickFolder = (): boolean => typeof window.showDirectoryPicker === "function";
 
-/** Needs a click. @returns undefined when the user closes the picker */
-export async function pickLibraryFolder(logger: ILogger): Promise<LibraryLocation | undefined> {
-  let handle: FileSystemDirectoryHandle;
+/** PLATFORM: the Helper serves folders to the site only (the site Helper client), and every browser can reach it there. */
+export const canUseHelper = (): boolean => runsOnSite();
+
+/** PLATFORM: the trial store lives on the site: the origin's private file system where the browser has one, else IndexedDB. */
+export const canUseTrial = (): boolean => runsOnSite();
+
+/** Starts the trial library in this page; it is chosen elsewhere once it holds files. */
+export async function startTrial(logger: ILogger): Promise<LibraryLocation> {
+  const source = await startTrialLibrary();
+  await logger.log("INFO", "library.libraryLocation", "trial library started");
+  return source;
+}
+
+/** Opens the folder picker for the library folder; needs a click. @returns undefined when the user closes the picker */
+export async function askLibraryDirectory(): Promise<FileSystemDirectoryHandle | undefined> {
   try {
     // The id makes the picker open where the user picked last time.
-    handle = await window.showDirectoryPicker!({ id: "labshelf-library", mode: "readwrite" });
+    return await window.showDirectoryPicker!({ id: "labshelf-library", mode: "readwrite" });
   } catch (err) {
     if ((err as { name?: unknown }).name === "AbortError") return undefined;
     throw err;
   }
+}
+
+/** Needs a click. @returns undefined when the user closes the picker */
+export async function pickLibraryFolder(logger: ILogger): Promise<LibraryLocation | undefined> {
+  const handle = await askLibraryDirectory();
+  if (!handle) return undefined;
   await writePickedDir(handle);
   sendPickedDirChange();
   const source = await attachPickedDir();

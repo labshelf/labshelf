@@ -1,4 +1,4 @@
-/** Bundles the @labshelf/browser MV3 extension for chrome and firefox targets, and the website app (target site, served under /app/). */
+/** Bundles the @labshelf/browser MV3 extension for chrome and firefox targets (capture only: popup, background, content scripts), and the website app (target site, served under /app/) with the library, reader and options pages. */
 import { build as esbuild } from "esbuild";
 import { cp, mkdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
@@ -19,19 +19,22 @@ const ENTRIES = [
   // reaches in lazy initialisers that an import through the core barrel never runs, so a top-level read of one (COLOR_TOKENS) is undefined.
   { entry: "background/entry.ts", out: "background/index.js", format: "esm", splitting: true },
   { entry: "popup/entry.ts", out: "popup/index.js", format: "esm", splitting: true },
-  { entry: "options/entry.ts", out: "options/index.js", format: "esm", splitting: true },
+  // The library, reader and options pages are the site's (/app/); the extension ships none of them.
+  { entry: "options/entry.ts", out: "options/index.js", format: "esm", splitting: true, siteOnly: true },
   // Code-split: each workspace tab kind is a dynamic import, emitted as its own chunk under libraryPage/chunks.
   // Only the library page deploys the relay, so only it carries the Worker script.
-  { entry: "libraryUi/libraryPage.ts", out: "libraryPage/pageEntry.js", format: "esm", splitting: true, relayWorker: true },
+  { entry: "libraryUi/libraryPage.ts", out: "libraryPage/pageEntry.js", format: "esm", splitting: true, relayWorker: true, siteOnly: true },
   // The PDF reader page: the shared reader UI from @labshelf/core/dom over an in-page host. It hosts notes, so the math chunk loads lazily
   // here too, emitted under reader/chunks.
-  { entry: "libraryUi/reader/readerPage.ts", out: "reader/index.js", format: "esm", splitting: true },
+  { entry: "libraryUi/reader/readerPage.ts", out: "reader/index.js", format: "esm", splitting: true, siteOnly: true },
   // Chrome's offscreen document, where pdf.js reads page 1 of a PDF the background matches to a paper.
   { entry: "capture/offscreen.ts", out: "import/offscreen.js", format: "esm", chromeOnly: true },
   // Classic script: runs in <head> before the stylesheets so the theme is set pre-paint.
   { entry: "platform/themeStartup.ts", out: "ui/themeStartup.js", format: "iife" },
   // Content scripts are classic scripts too: no module loading in page worlds.
   { entry: "content/entry.ts", out: "content/searchResults.js", format: "iife" },
+  // The bridge between the app on labshelf.org/app/ and the background (spec 8.2 adds its source; skipped until it exists).
+  { entry: "content/siteBridge.ts", out: "content/siteBridge.js", format: "iife" },
 ];
 
 // The extension's targets, built by default; `site` (the website's /app/) is only built when asked for.
@@ -69,7 +72,8 @@ async function buildOne(target, workerScripts) {
 
   const site = target === "site";
   await Promise.all(
-    ENTRIES.filter((e) => (site ? SITE_ENTRIES.has(e.entry) : !e.chromeOnly || target === "chrome")).map((e) =>
+    ENTRIES.filter((e) => (site ? SITE_ENTRIES.has(e.entry) : !e.siteOnly && (!e.chromeOnly || target === "chrome")))
+      .map((e) =>
       esbuild({
         ...(e.splitting
           ? {
@@ -103,7 +107,8 @@ async function buildOne(target, workerScripts) {
   await copyAssets({ srcRoot, outDir, target, pkgRoot });
   await vendorReader({ outDir, pkgRoot });
   await vendorFonts({ outDir, pkgRoot });
-  await vendorDictionaries({ outDir });
+  // Spell-check dictionaries serve the library page only, which the extension no longer has.
+  if (site) await vendorDictionaries({ outDir });
   // The library page is the site's index.html, so the dictionaries it reads relative to itself sit at the root.
   if (site) await rename(resolve(outDir, "libraryPage/dictionaries"), resolve(outDir, "dictionaries"));
   // eslint-disable-next-line no-console

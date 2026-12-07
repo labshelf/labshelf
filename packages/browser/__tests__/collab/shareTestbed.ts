@@ -11,7 +11,7 @@ import { libraryFs } from "./pageSharesTestbed";
 export const FOLDER = "projects/thesis";
 export const MAIN = `${FOLDER}/main.typ`;
 export const PROJECT_FILE = `${FOLDER}/labshelf.yaml`;
-const BROWSER: LibraryLocation = { kind: "browser", reason: "not-installed" };
+const BROWSER: LibraryLocation = { kind: "trial" };
 
 export interface SharingPage {
   sharing: PageShare;

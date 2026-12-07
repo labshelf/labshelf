@@ -2,8 +2,8 @@ schema: session/v1
 id: "10"
 goal: "Site hardening (D11): a strict CSP via _headers on /app/*, /open/* and /s/* with styles through adoptedStyleSheets, Typst wasm, Pyodide and WebR self-hosted on R2 with a hash manifest, and a gated deploy with a pinned wrangler, a staging Worker and documents kept out of the published assets."
 depends_on: ["8", "9"]
-owns: [documents/plans/website-app/, website/_headers, website/.assetsignore, website/wrangler.jsonc, .github/workflows/website-deploy.yml, website/src/directory/, website/__tests__/directory/, website/src/open/openStyles.ts, website/src/open/runtimes/, website/__tests__/open/, website/tools/, website/open/index.html, packages/browser/src/libraryPage/index.html, packages/browser/src/reader/index.html, packages/browser/src/options/index.html, documents/contracts/directory.md, documents/contracts/remote-library.md]
-status: pending
+owns: [documents/plans/website-app/, website/_headers, website/build/build.mjs, website/src/app/, website/.assetsignore, website/wrangler.jsonc, .github/workflows/website-deploy.yml, website/src/directory/, website/__tests__/directory/, website/src/open/openStyles.ts, website/src/open/runtimes/, website/__tests__/open/, website/tools/, website/open/index.html, packages/browser/src/libraryPage/index.html, packages/browser/src/reader/index.html, packages/browser/src/options/index.html, documents/contracts/directory.md, documents/contracts/remote-library.md]
+status: done
 packages:
   - id: "10.1"
     plan: website-app
@@ -24,6 +24,7 @@ packages:
       - {path: packages/browser/manifest.chrome.json, lines: "1-40", why: "extension_pages CSP the site matches"}
       - {path: documents/contracts/remote-library.md, lines: "92-125", why: "owner Worker origins the connect-src must allow"}
     decided:
+      - "From 9.3: website/build/build.mjs addPwa injects an inline <script> into app/index.html to register sw.js and links manifest.webmanifest; with the strict CSP (no inline scripts) move the registration into an external file (e.g. app/registerWorker.js, built from website/src/app/) referenced by <script src>, and make sure the CSP allows worker-src 'self' and manifest-src 'self'. Also check what else the site build or 9.x put inline (base href is fine) and that /app/sw.js gets a Service-Worker-Allowed-free scope /app/ and Cache-Control: no-cache in _headers."
       - "Marketing pages (index, beta, manual, lite and the rest) get only the baseline headers here; their strict CSP waits until their uncommitted rework lands. This session never edits those HTML files."
       - "Element.style property writes from code are allowed by CSP; a sweep (rg \"setAttribute\\('style'|innerHTML.*style=|<style\" packages/core/src packages/browser/src website/src) lists the remaining inline-style writes, which are fixed here or listed as concerns."
       - "Owner Mirror Workers on a custom domain are outside connect-src; if remote-library.md allows custom domains, stop and ask the user (default: *.workers.dev only)."
@@ -59,6 +60,7 @@ packages:
       - {path: website/tools/uploadBusytex.mjs, lines: "1-104", why: "the pattern to copy"}
       - {path: website/src/open/runtimes/latex.ts, lines: "1-88", why: "how the busytex manifest is checked"}
     decided:
+      - "From 9.2: /open/ is now only a forwarder (website/src/open.ts + forward.ts + signIn.ts hand-back). Once the runtimes are self-hosted, delete the dead /open/ workspace modules and their tests (website/src/open/index.ts, openWorkspace.ts, openLibrary.ts, openShell.ts, openSidebar.ts, openSpaces.ts, mirrorProjects.ts, mirrorText.ts, noteTab.ts, fileTabs.ts, sourceView.ts, openHost.ts, openStyles.ts, externalText.ts and website/css/open.css) after checking with node scripts/code/facts.mjs that nothing else imports them; keep website/src/open/runtimes/ only if the app or the busytex path still uses it."
       - "Versions stay as today (Typst wasm 0.7.0, Pyodide 314.0.7, WebR 0.6.1); upgrades are separate."
       - "SRI does not apply to dynamic import and workers, so hashes are checked in JS over fetched bytes before instantiation; a mismatch fails the runtime with a clear error."
       - "Tests (written first by the implementer, seen failing, then made to pass): website/__tests__/open/runtimes/runtimeManifest.test.ts and the existing runtime tests; command: node scripts/agents/run.mjs test website --spec 10.2 --plan website-app -- website/__tests__/open/runtimes."
@@ -92,3 +94,52 @@ packages:
       - {id: "10.3b", check: "website-deploy.yml has a test job running website and browser tests and typecheck, the deploy job needs it, and wrangler is pinned to an exact version"}
       - {id: A11, check: "CSP, self-hosted runtimes, gated deploy and the documents rule are all in place (10.1, 10.2, 10.3)"}
     tests: {none: "workflow and ignore-file task; checked by the dry-run and by reading the workflow"}
+  - id: "10.4"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Audit every network destination the app on /app/ uses and make website/_headers connect-src (and worker-src/img-src as needed) match it, so nothing the app needs is blocked by the strict CSP: template and proofing catalogs (cdn.jsdelivr.net, data.jsdelivr.com in core templates/communitySource.ts, templateCatalog.ts, writing/proofing/catalog.ts), AI providers called directly (D9), Cloudflare and Mirror/relay Workers, metadata CORS hosts, the loopback Helper; user-configured custom AI endpoints that the CSP cannot list go through the extension/Helper fetch broker (8.3) and the UI says so. Also: the app service worker never handles /runtimes/; python.ts's blob: worker is allowed by worker-src if website/src/open/runtimes stays."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["10.3"]
+    edit:
+      - {path: website/_headers, lines: "1-80", why: "connect-src and related directives"}
+      - {path: website/__tests__/directory/headers.test.ts, lines: "1-400", why: "a test that imports the known host constants from core/browser (catalog URLs, AI provider base URLs, metadata hosts) and asserts each origin is allowed by connect-src"}
+      - {path: website/src/app/serviceWorker.ts, lines: "1-200", why: "pass /runtimes/ through"}
+      - {path: website/__tests__/app/serviceWorker.test.ts, lines: "1-400", why: "same"}
+    create: []
+    read:
+      - {path: packages/browser/src/platform/fetchBroker.ts, lines: "1-200", why: "8.3's broker for hosts the page cannot reach"}
+    decided:
+      - "script-src stays 'self' 'wasm-unsafe-eval'; only data destinations are added. No wildcard https: in connect-src."
+      - "Tests (written first, seen failing, then made to pass) in the two test files above."
+    acceptance:
+      - {id: "10.4a", check: "every fixed network origin the app's code uses is allowed by connect-src (test), custom AI endpoints go through the broker, and /runtimes/ bypasses the service worker"}
+      - {id: A11, check: "by hand on staging: /app/ runs without CSP violations in the console"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test website --spec 10.4 --plan website-app -- website/__tests__/directory/headers.test.ts website/__tests__/app/serviceWorker.test.ts
+    do_not_touch: [packages/browser/src/background/, packages/browser/manifest.chrome.json, packages/browser/manifest.firefox.json]
+  - id: "10.5"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Finish 10.4 and check 8.5's host-list change: on the site a custom AI endpoint (not an AI preset) shows a status saying custom endpoints need the LabShelf extension or the Helper on labshelf.org (the CSP allows only the preset origins); headers.test.ts imports the host lists from core's metadata/companionHosts.ts instead of reading fetchBroker.ts as text; and confirm no caller of the extension's 'fetch' message needs arxiv.org, www.ncbi.nlm.nih.gov or www.ebi.ac.uk (8.5 dropped them) — if one does, add them back as a separate PDF host list used only by that caller."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["10.4"]
+    edit:
+      - {path: packages/browser/src/options/aiSettingsPort.ts, lines: "1-300", why: "site + custom connection -> status text like the existing needsAccess one"}
+      - {path: packages/core/src/settingsTab/dom/aiConnectionForm.ts, lines: "1-300", why: "show that status next to Base URL if the port has no place for it"}
+      - {path: website/__tests__/directory/headers.test.ts, lines: "1-400", why: "import COMPANION_FETCH_HOSTS / CORS_METADATA_HOSTS from core (or read companionHosts.ts if ts-jest cannot resolve it) and drop brokerHosts()"}
+      - {path: packages/browser/src/background/handlers.ts, lines: "1-500", why: "only if a caller needs the dropped PDF hosts"}
+    create: []
+    read:
+      - {path: packages/core/src/metadata/companionHosts.ts, lines: "1-80", why: "shared lists"}
+    decided:
+      - "Tests (written first, seen failing, then made to pass): an aiSettingsPort site/custom case; headers.test.ts still passes with the import."
+    acceptance:
+      - {id: "10.4a", check: "fixed origins allowed by connect-src (test), custom AI endpoints explained on the site, /runtimes/ bypasses the service worker"}
+      - {id: "10.5a", check: "grep shows every sender of the extension 'fetch' message and the hosts it asks for are served"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 10.5 --plan website-app -- packages/browser/__tests__/options
+    do_not_touch: [packages/browser/manifest.chrome.json, packages/browser/manifest.firefox.json]

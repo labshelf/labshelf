@@ -1,16 +1,22 @@
+/**
+ * @jest-environment jsdom
+ * @jest-environment-options {"customExportConditions": ["node", "node-addons"]}
+ */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READER_SHELL_BODY } from "@labshelf/core";
 import { createInPageChannel } from "@labshelf/core/dom";
+import { APP_ROOT, installWebGlobals, waitFor } from "../../support/webBx";
 
-jest.mock("webextension-polyfill", () => ({
-  runtime: { getURL: (p: string) => `chrome-extension://ext/${p}` },
-  extension: { getViews: jest.fn(() => []) },
-  tabs: { create: jest.fn(async () => ({})) },
-}));
+jest.mock("../../../src/platform/bx", () => jest.requireActual("../../../src/platform/bx.web"));
 
 import { createSidecarPort } from "../../../src/storage/records";
-import { parseReaderQuery, createReaderUrl, toggleLibraryDetails, parseLibraryReadQuery, openReader, openInOtherLibrary } from "../../../src/libraryUi/reader/readerTabs";
+import {
+  parseReaderQuery, createReaderUrl, appPageUrl, toggleLibraryDetails, parseLibraryReadQuery, openReader, focusOpenReader, answerReaderFocus,
+  focusCurrentTab, loadReaderPrefs, onReaderPrefsChange,
+} from "../../../src/libraryUi/reader/readerTabs";
+
+beforeAll(() => installWebGlobals());
 
 describe("reader page shell", () => {
   it("embeds exactly the shared skeleton the VS Code shell uses", () => {
@@ -49,16 +55,24 @@ describe("sidecarPort", () => {
 });
 
 describe("readerTabs", () => {
-  it("builds and parses reader URLs", () => {
-    expect(createReaderUrl("10.1/x y")).toBe("chrome-extension://ext/reader/index.html?paper=10.1%2Fx+y");
-    expect(createReaderUrl("p", 4)).toBe("chrome-extension://ext/reader/index.html?paper=p&page=4");
-    expect(createReaderUrl("p", 0)).toBe("chrome-extension://ext/reader/index.html?paper=p");
+  it("builds and parses reader URLs relative to the app root", () => {
+    expect(createReaderUrl("10.1/x y")).toBe(`${APP_ROOT}reader/?paper=10.1%2Fx+y`);
+    expect(createReaderUrl("p", 4)).toBe(`${APP_ROOT}reader/?paper=p&page=4`);
+    expect(createReaderUrl("p", 0)).toBe(`${APP_ROOT}reader/?paper=p`);
     expect(parseReaderQuery("?paper=10.1%2Fx+y&page=3")).toEqual({ paperId: "10.1/x y", page: 3 });
     expect(parseReaderQuery("?paper=p&page=abc")).toEqual({ paperId: "p" });
     expect(parseReaderQuery("")).toEqual({ paperId: null });
   });
 
-  it("builds and parses the library address that opens a paper in the workspace", () => {
+  it("names the app pages under the app root, with an optional query or hash", () => {
+    expect(appPageUrl("library")).toBe(APP_ROOT);
+    expect(appPageUrl("reader")).toBe(`${APP_ROOT}reader/`);
+    expect(appPageUrl("options")).toBe(`${APP_ROOT}options/`);
+    expect(appPageUrl("library", "?link=%s")).toBe(`${APP_ROOT}?link=%s`);
+    expect(appPageUrl("library", "#/tabs/a")).toBe(`${APP_ROOT}#/tabs/a`);
+  });
+
+  it("parses the library address that opens a paper in the workspace", () => {
     expect(parseLibraryReadQuery("?read=10.1%2Fx+y&page=4")).toEqual({ paperId: "10.1/x y", page: 4 });
     expect(parseLibraryReadQuery("?read=p&page=x")).toEqual({ paperId: "p" });
     expect(parseLibraryReadQuery("?paper=p")).toBeNull();
@@ -66,37 +80,56 @@ describe("readerTabs", () => {
   });
 });
 
-describe("openReader opens papers in the library workspace", () => {
-  const browser = require("webextension-polyfill");
-  beforeEach(() => jest.clearAllMocks());
+describe("6.1a opening a paper", () => {
+  let openSpy: jest.SpyInstance;
+  let stops: Array<() => void>;
+  beforeEach(() => {
+    openSpy = jest.spyOn(window, "open").mockImplementation(() => null);
+    stops = [];
+  });
+  afterEach(() => {
+    for (const stop of stops) stop();
+    openSpy.mockRestore();
+    delete (window as { labshelfWorkspace?: unknown }).labshelfWorkspace;
+  });
 
-  it("hands the paper to an open library page instead of opening a browser tab", async () => {
+  it("posts a focus ping to a reader tab, which answers and focuses itself, and opens no window", async () => {
+    const focusSpy = jest.spyOn(window, "focus").mockImplementation(() => undefined);
+    const onFocus = jest.fn();
+    stops.push(answerReaderFocus("p1", onFocus));
+    await openReader("p1", 3);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(focusSpy).toHaveBeenCalled();
+    expect(onFocus).toHaveBeenCalled();
+    focusSpy.mockRestore();
+  });
+
+  it("ignores a ping for another paper, so with no answer it opens reader/?paper=<id> in the paper's own window", async () => {
+    stops.push(answerReaderFocus("other"));
+    await openReader("10.1/x y", 4);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(`${APP_ROOT}reader/?paper=10.1%2Fx+y&page=4`, "labshelf-reader-10.1/x y");
+  });
+
+  it("waits no longer than 300 ms for the answer", async () => {
+    const start = Date.now();
+    await expect(focusOpenReader("p1")).resolves.toBe(false);
+    expect(Date.now() - start).toBeLessThan(1500);
+  });
+
+  it("hands the paper to this page's workspace when it is the library, without a ping or a window", async () => {
     const openPaper = jest.fn(async () => undefined);
-    browser.extension.getViews.mockReturnValue([{}, { labshelfWorkspace: { openPaper } }]);
+    (window as { labshelfWorkspace?: unknown }).labshelfWorkspace = { openPaper };
     await openReader("p1", 3);
     expect(openPaper).toHaveBeenCalledWith("p1", 3);
-    expect(browser.tabs.create).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it("opens the library on the paper when no library page is open", async () => {
-    browser.extension.getViews.mockReturnValue([]);
-    await openReader("10.1/x y", 4);
-    expect(browser.tabs.create).toHaveBeenCalledWith({ url: "chrome-extension://ext/libraryPage/index.html?read=10.1%2Fx+y&page=4" });
-    await openReader("p", 0);
-    expect(browser.tabs.create).toHaveBeenLastCalledWith({ url: "chrome-extension://ext/libraryPage/index.html?read=p" });
-  });
-
-  it("skips this page when looking for another library", async () => {
-    const own = jest.fn(async () => undefined);
-    const self = { labshelfWorkspace: { openPaper: own } };
-    (globalThis as { window?: unknown }).window = self;
-    try {
-      browser.extension.getViews.mockReturnValue([self]);
-      await expect(openInOtherLibrary("p1")).resolves.toBe(false);
-      expect(own).not.toHaveBeenCalled();
-    } finally {
-      delete (globalThis as { window?: unknown }).window;
-    }
+  it("focuses its own window", async () => {
+    const focusSpy = jest.spyOn(window, "focus").mockImplementation(() => undefined);
+    await focusCurrentTab();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    focusSpy.mockRestore();
   });
 });
 
@@ -119,20 +152,35 @@ describe("in-page channel", () => {
 
 
 describe("reader opens LabShelf Details", () => {
-  const browser = require("webextension-polyfill");
-  beforeEach(() => jest.clearAllMocks());
-
-  it("reuses an existing library page's Details", async () => {
-    const toggle = jest.fn(async () => undefined);
-    browser.extension.getViews.mockReturnValue([{ labshelfLibraryDetails: { toggle } }]);
-    await toggleLibraryDetails("p1");
-    expect(toggle).toHaveBeenCalledWith("p1");
-    expect(browser.tabs.create).not.toHaveBeenCalled();
+  it("opens the library with this paper and its Details when no library frames this reader", async () => {
+    const openSpy = jest.spyOn(window, "open").mockImplementation(() => null);
+    await toggleLibraryDetails("p /1");
+    expect(openSpy).toHaveBeenCalledWith(`${APP_ROOT}?paper=p+%2F1&details=1`, "labshelf-library");
+    openSpy.mockRestore();
   });
 
-  it("opens the library with this paper and its Details when no library is open", async () => {
-    browser.extension.getViews.mockReturnValue([]);
-    await toggleLibraryDetails("p /1");
-    expect(browser.tabs.create).toHaveBeenCalledWith({ url: "chrome-extension://ext/libraryPage/index.html?paper=p+%2F1&details=1" });
+  it("reuses the Details of the library framing the reader", async () => {
+    const toggle = jest.fn(async () => undefined);
+    const parent = { labshelfLibraryDetails: { toggle } };
+    const spy = jest.spyOn(window, "parent", "get").mockReturnValue(parent as unknown as Window);
+    await toggleLibraryDetails("p1");
+    expect(toggle).toHaveBeenCalledWith("p1");
+    spy.mockRestore();
+  });
+});
+
+describe("6.1c reader prefs across tabs", () => {
+  it("are seen by another tab: a second page instance hears the write", async () => {
+    // A second copy of the module has its own bx.web, like a second browser tab of the same origin.
+    let other: typeof import("../../../src/libraryUi/reader/readerTabs") | undefined;
+    jest.isolateModules(() => { other = require("../../../src/libraryUi/reader/readerTabs"); });
+    const heard: unknown[] = [];
+    const stop = onReaderPrefsChange((prefs) => heard.push(prefs));
+    const written = await other!.writeReaderPrefs({ hoverDelayMs: 777 });
+    await waitFor(() => heard.length > 0);
+    expect(heard[0]).toEqual(written);
+    expect(written.hoverDelayMs).toBe(777);
+    expect(await loadReaderPrefs()).toEqual(written);
+    stop();
   });
 });

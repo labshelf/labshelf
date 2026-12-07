@@ -1,6 +1,7 @@
 /** The library page's Find PDF requests: a plain search and a search for a better version that replaces the file. */
 const mockSendRuntime = jest.fn();
-jest.mock("../../../src/platform", () => ({ sendRuntime: (...a: unknown[]) => mockSendRuntime(...a) }));
+jest.mock("../../../src/platform", () => ({}));
+jest.mock("../../../src/platform/extensionPort", () => ({ getExtensionPort: () => ({ available: () => true, request: (...a: unknown[]) => mockSendRuntime(...a) }) }));
 jest.mock("../../../src/capture", () => ({ attachPdfToPaper: jest.fn() }));
 jest.mock("../../../src/libraryUi/reader/readerTabs", () => ({ openReader: jest.fn() }));
 jest.mock("../../../src/storage", () => ({ createLibraryFileSystem: () => ({}) }));

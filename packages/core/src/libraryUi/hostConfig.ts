@@ -14,11 +14,23 @@ export interface LibraryUiCapabilities {
   findPdf?: boolean;
   /** Attaches a PDF file the user picks (`paper.attachPdf`). */
   attachPdf?: boolean;
+  /**
+   * Adds a paper from one of the browser's open tabs (the header's Add button, `paper.add`). Only `false` hides the button: the website
+   * without the browser extension, which also declares `findPdf` and `askAuthor` false, so every extension-only action is hidden there.
+   */
+  addFromTabs?: boolean;
   /** Drafts an email asking the authors for a copy of a paper without a PDF (`paper.askAuthor`). */
   askAuthor?: boolean;
   spaces?: boolean;
   /** Edits the paper's bibliographic fields and cite key in the Details tab (`paper.setFields`). */
   editFields?: boolean;
+  /** Imports a paper from an identifier the user types (the Add menu's Import by Identifier…, `paper.importIdentifier`). */
+  importIdentifier?: boolean;
+  /**
+   * Subscribes to changes of the values above (the website's capabilities read as getters and change when the extension's bridge
+   * answers); the library UI repaints what they show on each call. Absent where they never change. @returns unsubscribe
+   */
+  onChange?(listener: () => void): () => void;
 }
 
 export interface LibraryUiLabels {

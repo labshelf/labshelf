@@ -3,7 +3,8 @@ import { describeSourceDeck, lastDeckPageMap, readTalkPages, type BuildOptions, 
 import { renderElement, type ViewRailChannel } from "@labshelf/core/dom";
 import type { HelperProject } from "@labshelf/core/helper";
 import { mountHelperSetupCard } from "../../helper";
-import { bx, readSettings, updateSettings } from "../../platform";
+import { readSettings, updateSettings } from "../../platform";
+import { readPlatformInfo } from "../../platform/platformInfo";
 import { createBrowserProjectContent, createPreviewFrame, watchBuilds, createPreviewRequestHandler, followDocumentMap } from "../../writing";
 import type { PreviewLimits } from "@labshelf/core";
 import type { TabContext } from "./tabKinds";
@@ -21,8 +22,8 @@ function mountSetupCard(body: HTMLElement, helperProject: HelperProject, logger:
   body.replaceChildren(card);
   return mountHelperSetupCard(card, helperProject.setupHelper, {
     logger,
-    getPlatformInfo: () => bx.runtime.getPlatformInfo(),
-    openUrl: (url) => void bx.tabs.create({ url }),
+    getPlatformInfo: () => Promise.resolve(readPlatformInfo(navigator)),
+    openUrl: (url) => { window.open(url, "_blank", "noopener"); },
   });
 }
 

@@ -5,7 +5,7 @@ export {
   type BrowserSetup, type InstallOptions, type NativeHostInstallResult, type RefreshResult,
   type BrowserHostState, type HostManifestState, type NativeHostResult, type NativeHostUninstallResult,
 } from "./installNativeHost.js";
-export { createSystemNativeHostEnv, runSystemRegistry } from "./nativeHostEnv.js";
+export { createSystemNativeHostEnv, ensureRegistry, runSystemCommand, runSystemRegistry } from "./nativeHostEnv.js";
 export type {
-  BinaryEntry, BrowserId, HostEntry, NativeHostEnv, NativeHostWarning, RegistryRunner, ScriptEntry,
+  BinaryEntry, BrowserId, CommandRunner, HostEntry, NativeHostEnv, NativeHostWarning, RegistryRunner, ScriptEntry,
 } from "./nativeHostEnv.js";

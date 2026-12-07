@@ -2,13 +2,10 @@
 import { attachDetailsReveal } from "../../src/libraryUi/details";
 import type { PageShell } from "../../src/libraryUi/editorArea";
 
-jest.mock("webextension-polyfill", () => ({
-  tabs: { getCurrent: jest.fn(async () => ({ id: 7, windowId: 2 })), update: jest.fn(async () => undefined) },
-  windows: { update: jest.fn(async () => undefined) },
-}));
+const focus = jest.fn();
 
 function setup(pane = "chat", collapsed = false, search = "") {
-  Object.assign(globalThis, { window: {}, location: { search } });
+  Object.assign(globalThis, { window: { focus }, location: { search } });
   const shell = {
     root: { dataset: { rightPane: pane }, classList: { contains: () => collapsed } },
     togglePane: jest.fn(),
@@ -23,9 +20,7 @@ it("selects the reader paper, opens the existing Details pane and focuses the li
   await window.labshelfLibraryDetails!.reveal("p1");
   expect(select).toHaveBeenCalledWith("p1");
   expect(shell.togglePane).toHaveBeenCalledWith("details");
-  const browser = require("webextension-polyfill");
-  expect(browser.tabs.update).toHaveBeenCalledWith(7, { active: true });
-  expect(browser.windows.update).toHaveBeenCalledWith(2, { focused: true });
+  expect(focus).toHaveBeenCalledTimes(1);
 });
 
 it("keeps an already open Details pane open", async () => {
@@ -53,4 +48,19 @@ it("opens collapsed Details for the reader paper", async () => {
   await window.labshelfLibraryDetails!.toggle("p2");
   expect(shell.togglePane).toHaveBeenCalledWith("details");
   expect(select).toHaveBeenCalledWith("p2");
+});
+
+describe("PAGE_CAPABILITIES with the extension present", () => {
+  afterEach(() => { jest.resetModules(); jest.dontMock("../../src/platform/extensionPort"); });
+
+  it("8.4 never offers Add from open tabs, and Find PDF and Ask author follow the extension port", () => {
+    for (const available of [true, false]) {
+      jest.resetModules();
+      jest.doMock("../../src/platform/extensionPort", () => ({ getExtensionPort: () => ({ available: () => available }) }));
+      const { PAGE_CAPABILITIES } = require("../../src/libraryUi/details") as typeof import("../../src/libraryUi/details");
+      expect(PAGE_CAPABILITIES.addFromTabs).toBe(false);
+      expect(PAGE_CAPABILITIES.findPdf).toBe(available);
+      expect(PAGE_CAPABILITIES.askAuthor).toBe(available);
+    }
+  });
 });

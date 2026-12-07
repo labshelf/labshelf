@@ -53,9 +53,7 @@ function takeStartSlide(deck: { projectId: string; path: string; view: DeckView 
 function leavePresent(ctx: TabContext, deck: { projectId: string; path: string; view: DeckView }): () => void {
   return () => {
     if (deck.view === "audience") {
-      bx.tabs.getCurrent()
-        .then((tab) => (tab?.id === undefined ? undefined : bx.tabs.remove(tab.id)))
-        .catch((error: unknown) => void ctx.logger.error(MODULE, error, { action: "closeAudience", ...deck }));
+      window.close();
       return;
     }
     const id = TAB_KIND_SPECS.deck.id(deck);

@@ -353,16 +353,21 @@ describe("deck tab presenter, audience and poster views", () => {
     t.body.dispose();
   });
 
-  it("9.1d the present action opens the presenter view and a browser tab of the audience view", async () => {
+  it("9.1d the present action opens the presenter view and a browser window of the audience view", async () => {
+    const openSpy = jest.spyOn(window, "open").mockImplementation(() => null);
     const t = await mountEditor();
     await until(() => actions(t).some((a) => a.id === "present"));
     actions(t).find((a) => a.id === "present")!.run();
-    await until(() => mockBx.tabs.create.mock.calls.length > 0 && t.workspace.openTab.mock.calls.length > 0);
+    // The spy is restored whatever the waits and checks find, so a failure here cannot leave window.open stubbed for the next test.
+    let url = "";
+    try {
+      await until(() => openSpy.mock.calls.length > 0 && t.workspace.openTab.mock.calls.length > 0);
+      url = String(openSpy.mock.calls[0]?.[0]);
+    } finally { openSpy.mockRestore(); }
     const [kind, params] = t.workspace.openTab.mock.calls[0]!;
     expect(kind).toBe("deck");
     expect(params).toEqual({ projectId: "p1", path: PATH, view: "presenter" });
     const id = (TAB_KIND_SPECS as Record<string, { id(p: TabParams): string }>)["deck"]!.id({ projectId: "p1", path: PATH, view: "audience" });
-    const url = String(mockBx.tabs.create.mock.calls[0]![0].url);
     expect(url.endsWith(`#/tabs/${encodeURIComponent(id)};active=${encodeURIComponent(id)}`)).toBe(true);
     t.body.dispose();
   });
@@ -391,11 +396,13 @@ describe("deck tab presenter, audience and poster views", () => {
     expect(predicate(`${id}x`)).toBe(false);
     presenter.body.dispose();
 
+    const closeSpy = jest.spyOn(window, "close").mockImplementation(() => undefined);
     const audience = mount({ projectId: "p1", path: PATH, view: "audience" });
-    await until(() => mockDeck.openPresenter.mock.calls.length > 1);
-    (mockDeck.openPresenter.mock.calls[1]![1] as { onExit?: () => void }).onExit?.();
-    await until(() => mockBx.tabs.remove.mock.calls.length > 0);
-    expect(mockBx.tabs.remove).toHaveBeenCalledWith(7);
+    try {
+      await until(() => mockDeck.openPresenter.mock.calls.length > 1);
+      (mockDeck.openPresenter.mock.calls[1]![1] as { onExit?: () => void }).onExit?.();
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+    } finally { closeSpy.mockRestore(); }
     audience.body.dispose();
   });
 

@@ -1,0 +1,15 @@
+{
+  "name": "LabShelf",
+  "short_name": "LabShelf",
+  "description": "Write LaTeX and Typst with your papers, notes and code.",
+  "id": "/app/",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#1f1f1f",
+  "theme_color": "#1f1f1f",
+  "icons": [
+    { "src": "/media/logo/labshelf-mark-dark.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "/media/logo/labshelf-mark-dark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

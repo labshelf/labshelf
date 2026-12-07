@@ -3,7 +3,7 @@ id: "11"
 goal: "Documents say what the plan built: product.md and ui.md (no-install start on labshelf.org, folder or Helper requirement, trial mode and its banner, the import notice, the capture-only extension), code.md (placement of the site target, bx.web, secret store, site Helper client, fetch broker, capture bridge), and a consistency pass over the contracts the sessions changed."
 depends_on: ["4", "10"]
 owns: [documents/plans/website-app/, documents/product.md, documents/ui.md, documents/code.md, documents/contracts/]
-status: pending
+status: done
 packages:
   - id: "11.1"
     plan: website-app

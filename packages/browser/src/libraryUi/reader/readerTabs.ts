@@ -1,12 +1,10 @@
-// Opens a paper as a reader tab of the library page's workspace, never a browser tab of its own, and stores the reader preferences
-// (VS Code's labshelf.reader.* settings) in bx.storage.local; shared by the reader, options and library pages.
-// PLATFORM: open tabs are found through extension.getViews, so no "tabs" permission is needed.
+// Opens a paper as a tab of the library page's workspace, else in a reader window of its own (focusing one that is already open through
+// a BroadcastChannel ping), and stores the reader preferences (VS Code's labshelf.reader.* settings) in bx.storage.local;
+// shared by the reader, options and library pages.
 import { normalizeReaderPrefs, type ReaderPrefs } from "@labshelf/core";
 import { bx } from "../../platform";
 
-const READER_PAGE = "reader/index.html";
-
-/** What the library page publishes on its window so other extension pages open papers in its workspace. */
+/** What the library page publishes on its window so its own code opens papers in its workspace. */
 interface LibraryWorkspaceHandle {
   /** Opens or focuses the paper's tab in the workspace and brings the library's browser tab to the front. */
   openPaper(paperId: string, page?: number): Promise<void>;
@@ -16,13 +14,28 @@ declare global {
   interface Window { labshelfWorkspace?: LibraryWorkspaceHandle; labshelfLibraryDetails?: { reveal(paperId: string): Promise<void>; toggle(paperId: string): Promise<void> } }
 }
 
+type AppPage = "library" | "reader" | "options";
+
+// On the site the library is the app root (index.html) and the reader and options pages sit in folders beneath it.
+const SITE_PAGES: Record<AppPage, string> = { library: "./", reader: "reader/", options: "options/" };
+const EXTENSION_PAGES: Record<AppPage, string> = { library: "libraryPage/index.html", reader: "reader/index.html", options: "options/index.html" };
+
 /**
- * @returns the extension URL of the reader page for a paper.
+ * @returns the URL of an app page, absolute against the app root on the site (the extension path in the extension build), followed by
+ * `suffix` as it is (a `?query`, a `#hash` or both).
+ */
+export function appPageUrl(page: AppPage, suffix = ""): string {
+  const onSite = /^https?:/.test(bx.runtime.getURL("./"));
+  return `${bx.runtime.getURL((onSite ? SITE_PAGES : EXTENSION_PAGES)[page])}${suffix}`;
+}
+
+/**
+ * @returns the URL of the reader page for a paper.
  */
 export function createReaderUrl(paperId: string, page?: number): string {
   const q = new URLSearchParams({ paper: paperId });
   if (page && Number.isInteger(page) && page > 0) q.set("page", String(page));
-  return `${bx.runtime.getURL(READER_PAGE)}?${q.toString()}`;
+  return appPageUrl("reader", `?${q.toString()}`);
 }
 
 /**
@@ -38,13 +51,6 @@ export function parseReaderQuery(search: string): { paperId: string | null; page
 
 const READ_PARAM = "read";
 
-/** @returns the library page URL that opens the paper as a workspace tab once the page has loaded. */
-function createLibraryReaderUrl(paperId: string, page?: number): string {
-  const q = new URLSearchParams({ [READ_PARAM]: paperId });
-  if (page && Number.isInteger(page) && page > 0) q.set("page", String(page));
-  return `${bx.runtime.getURL("libraryPage/index.html")}?${q.toString()}`;
-}
-
 /**
  * Parses the library page's `?read=` query.
  * @returns the paper to open with its optional page, or null when the query names none.
@@ -57,61 +63,92 @@ export function parseLibraryReadQuery(search: string): { paperId: string; page?:
   return Number.isInteger(page) && page > 0 ? { paperId, page } : { paperId };
 }
 
-/** Brings the browser tab running this page (the top page when called from a frame) to the front. */
+/** Brings this page's window (the top page when called from a frame) to the front. */
 export async function focusCurrentTab(): Promise<void> {
-  const tab = await bx.tabs.getCurrent();
-  if (tab?.id !== undefined) await bx.tabs.update(tab.id, { active: true });
-  if (tab?.windowId !== undefined) await bx.windows.update(tab.windowId, { focused: true });
+  window.focus();
 }
 
-/** Hands the paper to the first open library page's workspace other than `except`; resolves false when there is none. */
-async function openInOpenLibrary(paperId: string, page?: number, except?: Window): Promise<boolean> {
-  const views = (bx.extension.getViews?.({ type: "tab" }) ?? []) as Window[];
-  for (const view of views) {
-    if (view === except) continue;
-    let workspace: LibraryWorkspaceHandle | undefined;
-    try { workspace = view.labshelfWorkspace; } catch { workspace = undefined; }
-    if (workspace) {
-      await workspace.openPaper(paperId, page);
-      return true;
-    }
-  }
-  return false;
-}
+// ---- The reader-focus protocol: a ping on one channel that an open reader tab of the paper answers.
+const READER_CHANNEL = "labshelf-reader";
+const FOCUS_ANSWER_MS = 300;
 
-/** Opens the paper in an open library page's workspace, else opens the library on it; resolves once the request is handed over. */
-export async function openReader(paperId: string, page?: number): Promise<void> {
-  if (await openInOpenLibrary(paperId, page)) return;
-  await bx.tabs.create({ url: createLibraryReaderUrl(paperId, page) });
-}
+/** What the readers and the pages that open them say to each other on the reader channel. */
+type ReaderChannelMessage = { type: "focus"; paperId: string } | { type: "focused" } | { type: "reader.themesChanged"; themes: unknown[] };
 
-/** Hands the paper to another open library page and resolves true, or resolves false when this page is the only library. */
-export function openInOtherLibrary(paperId: string, page?: number): Promise<boolean> {
-  return openInOpenLibrary(paperId, page, globalThis.window as Window | undefined);
+/** The name of the window that shows a paper's reader, so opening it again reuses that window. */
+const readerWindowName = (paperId: string): string => `labshelf-reader-${paperId}`;
+
+/**
+ * Asks the open reader tabs of the paper to come forward.
+ * @returns true when one answered within 300 ms, false when none is open.
+ */
+export function focusOpenReader(paperId: string): Promise<boolean> {
+  if (typeof BroadcastChannel === "undefined") return Promise.resolve(false);
+  const channel = new BroadcastChannel(READER_CHANNEL);
+  return new Promise<boolean>((resolve) => {
+    const done = (answered: boolean): void => { clearTimeout(timer); channel.close(); resolve(answered); };
+    const timer = setTimeout(() => done(false), FOCUS_ANSWER_MS);
+    channel.onmessage = (event: MessageEvent) => { if ((event.data as ReaderChannelMessage | undefined)?.type === "focused") done(true); };
+    channel.postMessage({ type: "focus", paperId } satisfies ReaderChannelMessage);
+  });
 }
 
 /**
- * For a reader page loaded as a browser tab of its own (an old bookmark or link): moves the paper into the library's workspace and closes this tab,
- * or turns this tab into the library when none is open.
- * @returns "moved" when an open library took the paper (this tab may stay if the browser refuses to close it), "replaced" when this tab navigates.
+ * Listens on the reader channel; `handle` gets each message and the channel to answer on.
+ * @returns a function that stops listening.
  */
-export async function moveReaderIntoLibrary(paperId: string, page?: number): Promise<"moved" | "replaced"> {
-  if (await openInOpenLibrary(paperId, page)) { window.close(); return "moved"; }
-  location.replace(createLibraryReaderUrl(paperId, page));
-  return "replaced";
+function listenOnReaderChannel(handle: (message: ReaderChannelMessage, channel: BroadcastChannel) => void): () => void {
+  if (typeof BroadcastChannel === "undefined") return () => undefined;
+  const channel = new BroadcastChannel(READER_CHANNEL);
+  channel.onmessage = (event: MessageEvent) => {
+    const message = event.data as ReaderChannelMessage | undefined;
+    if (message) handle(message, channel);
+  };
+  return () => channel.close();
 }
 
-/** Toggles the Details of the library framing this reader, else of an open library, else opens the library with this paper selected. */
+/**
+ * For a reader tab of its own: answers the focus pings that name `paperId` by focusing this window (then calling `onFocus`).
+ * @returns a function that stops answering.
+ */
+export function answerReaderFocus(paperId: string, onFocus?: () => void): () => void {
+  return listenOnReaderChannel((message, channel) => {
+    if (message.type !== "focus" || message.paperId !== paperId) return;
+    window.focus();
+    onFocus?.();
+    channel.postMessage({ type: "focused" } satisfies ReaderChannelMessage);
+  });
+}
+
+/**
+ * Hears the reader tabs' other notices (custom themes changed).
+ * @returns a function that stops listening.
+ */
+export function onReaderThemesChanged(cb: (themes: unknown[]) => void): () => void {
+  return listenOnReaderChannel((message) => {
+    if (message.type === "reader.themesChanged" && Array.isArray(message.themes)) cb(message.themes);
+  });
+}
+
+/** Opens the paper in this page's workspace when it is the library, else in the paper's reader window, without looking for an open one. */
+export async function openReaderHere(paperId: string, page?: number): Promise<void> {
+  if (window.labshelfWorkspace) { await window.labshelfWorkspace.openPaper(paperId, page); return; }
+  window.open(createReaderUrl(paperId, page), readerWindowName(paperId));
+}
+
+/** Opens the paper: in this page's workspace when it is the library, else the open reader tab of the paper comes forward, else a window opens. */
+export async function openReader(paperId: string, page?: number): Promise<void> {
+  if (!window.labshelfWorkspace && await focusOpenReader(paperId)) return;
+  await openReaderHere(paperId, page);
+}
+
+/** Toggles the Details of the library framing this reader, else opens the library with this paper selected and its Details shown. */
 export async function toggleLibraryDetails(paperId: string): Promise<void> {
   const self = globalThis.window as Window | undefined;
   const framing = self && self.parent !== self ? self.parent.labshelfLibraryDetails : undefined;
   if (framing) { await framing.toggle(paperId); return; }
-  const views = (bx.extension.getViews?.({ type: "tab" }) ?? []) as Window[];
-  for (const view of views) {
-    if (view.labshelfLibraryDetails) { await view.labshelfLibraryDetails.toggle(paperId); return; }
-  }
   const query = new URLSearchParams({ paper: paperId, details: "1" });
-  await bx.tabs.create({ url: `${bx.runtime.getURL("libraryPage/index.html")}?${query}` });
+  window.open(appPageUrl("library", `?${query}`), "labshelf-library");
 }
 
 const READER_PREFS_KEY = "labshelf.readerPrefs";

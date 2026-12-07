@@ -1,4 +1,4 @@
-// The browser's relay account: its IndexedDB store under a Web Lock, connect and disconnect from one page at a time, and the start-up update of the owner's relay.
+// The browser's relay account: its store (the account in IndexedDB, the Cloudflare tokens through bx.secrets) under a Web Lock, connect and disconnect from one page at a time, and the start-up update of the owner's relay.
 import {
   connectRelayAccount, createRelayAccountStore, readRelayWorkerScript, removeRelayAccount, retireRelayIfDue, rotateRelay, systemRelayClock, updateOwnRelay,
   type CloudflareAccount, type ILogger, type RelayAccount, type RelayAccountDeps, type RelayAccountStore, type RelayClock, type RelayLock,
@@ -6,7 +6,8 @@ import {
 } from "@labshelf/core";
 import { openDB, type IDBPDatabase } from "idb";
 import { bx, createBrowserLogger } from "../platform";
-import { signInInTab } from "./signIn";
+import { runsOnSite } from "../platform/extensionPort";
+import { signIn } from "./signIn";
 
 const DB_NAME = "labshelf-relay-account";
 const STORE = "secrets";
@@ -21,7 +22,37 @@ function secretsDb(): Promise<IDBPDatabase> {
   return opening;
 }
 
+/** The Cloudflare tokens' key in bx.secrets (encrypted on the website, as stored in the extension). */
+const TOKENS_SECRET_KEY = "labshelf.relay.cloudflareTokens";
+
+function relayTokensSecret(): StoredSecret {
+  return {
+    get: async () => {
+      const value = await bx.secrets.read(TOKENS_SECRET_KEY);
+      return typeof value === "string" ? value : undefined;
+    },
+    store: (value) => bx.secrets.write(TOKENS_SECRET_KEY, value),
+    delete: () => bx.secrets.remove(TOKENS_SECRET_KEY),
+  };
+}
+
+const CLOUDFLARE_TOKEN_URL = "https://dash.cloudflare.com/oauth2/token";
+const SITE_TOKEN_URL = "https://labshelf.org/api/oauth/token";
+
+/**
+ * The fetch core refreshes the tokens with. On the website Cloudflare's token endpoint sends no CORS header, so the refresh goes
+ * through labshelf.org's proxy; in the extension it is untouched.
+ */
+function tokenFetch(base: typeof fetch): typeof fetch {
+  return ((input, init) => {
+    const direct = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
+    return base(runsOnSite() && direct === CLOUDFLARE_TOKEN_URL ? SITE_TOKEN_URL : input, init);
+  }) as typeof fetch;
+}
+
+/** The account record lives in IndexedDB; the tokens go through bx.secrets. */
 export function createRelayAccountSlot(name: "account" | "tokens"): StoredSecret {
+  if (name === "tokens") { return relayTokensSecret(); }
   return {
     get: async () => (await (await secretsDb()).get(STORE, name)) as string | undefined,
     store: async (value) => { await (await secretsDb()).put(STORE, value, name); },
@@ -69,6 +100,8 @@ const LOOPBACK_ORIGINS = ["http://127.0.0.1/*"];
 // The caller reports the refusal, so it is not logged here.
 // TRAP: Firefox drops the user gesture once an await waits on another task, so this runs before any such await after the click.
 async function requestLoopbackAccess(): Promise<void> {
+  // The website talks to 127.0.0.1 as any page does; only the extension needs a host permission for it.
+  if (runsOnSite()) { return; }
   if (await bx.permissions.request({ origins: LOOPBACK_ORIGINS })) { return; }
   throw new Error("LabShelf needs access to 127.0.0.1 to finish signing in to Cloudflare. "
     + "Allow it in the add-on's site access settings and try again.");
@@ -119,13 +152,13 @@ export function createBrowserRelayAccount(options: BrowserRelayAccountOptions): 
   const { logger } = options;
   const store = openBrowserRelayAccountStore(logger);
   // PLATFORM: a detached window.fetch throws "Illegal invocation" in Chrome, and core calls it as a method of its deps.
-  const fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const fetch = tokenFetch(options.fetch ?? ((input, init) => globalThis.fetch(input, init)));
   const deps: RelayAccountDeps = {
     store, fetch, logger, clock: options.clock ?? systemRelayClock,
     signInAgain: async () => {
       if (!(await options.confirmSignInAgain())) { return false; }
       await requestLoopbackAccess();
-      await signInInTab({ store, fetch, logger });
+      await signIn({ store, fetch, logger });
       return true;
     },
   };
@@ -134,8 +167,8 @@ export function createBrowserRelayAccount(options: BrowserRelayAccountOptions): 
     if (existing) { return existing.relayUrl; }
     return connectRelayAccount({
       ...deps,
-      // The browser has no pasted-token path: a sign-in tab always reaches the registered loopback redirect.
-      chooseCredential: async () => { await signInInTab({ store, fetch, logger }); return { kind: "oauth" }; },
+      // The browser has no pasted-token path: a sign-in tab (extension) or popup (website) always reaches a registered redirect.
+      chooseCredential: async () => { await signIn({ store, fetch, logger }); return { kind: "oauth" }; },
       chooseAccount: options.chooseAccount,
       offerToShares: options.offerToShares,
       script: readRelayWorkerScript(),
@@ -175,7 +208,7 @@ export function createBackgroundRelayDeps(logger: ILogger, options: { fetch?: ty
   return {
     store: openBrowserRelayAccountStore(logger),
     // PLATFORM: a detached window.fetch throws "Illegal invocation" in Chrome.
-    fetch: options.fetch ?? ((input, init) => globalThis.fetch(input, init)),
+    fetch: tokenFetch(options.fetch ?? ((input, init) => globalThis.fetch(input, init))),
     logger, clock: options.clock ?? systemRelayClock,
     // A background check never opens a consent tab the owner did not ask for; a refused sign-in surfaces at the next connect or share.
     signInAgain: async () => false,

@@ -18,7 +18,7 @@ export const SHARE_ID = "f".repeat(32);
 export const FOLDER = "projects/thesis";
 export const SPACE_FOLDER = "spaces/reading-group";
 const SHARE_KEY = new Uint8Array(16).fill(1);
-const BROWSER: LibraryLocation = { kind: "browser", reason: "not-installed" };
+const BROWSER: LibraryLocation = { kind: "trial" };
 const FOLDER_SOURCE: LibraryLocation = { kind: "folder", root: "/home/me/library", via: "picked" };
 
 /** A memory file system whose stat reports a fresh mtime per write and the real size, and which can lose its permission. */

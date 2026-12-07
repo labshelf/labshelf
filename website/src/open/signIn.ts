@@ -1,5 +1,6 @@
 // The /open/ sign-in: Authorization Code + PKCE against Cloudflare. The verifier and state live in sessionStorage only for the
-// redirect; the access token is returned to the caller and never written anywhere.
+// redirect; the access token is returned to the caller and never written anywhere. A return to a relay sign-in the LabShelf app opened
+// in a popup is handed back to the app instead (handBackPopupSignIn).
 import { CloudflareOauthError, readAuthorizationCode, startCloudflareAuthorization } from "@labshelf/core";
 
 const REDIRECT_URI = "https://labshelf.org/open/";
@@ -48,4 +49,33 @@ export async function finishSignIn(env: { storage: Storage; location: Location; 
     throw new CloudflareOauthError(code, typeof answer["error_description"] === "string" ? answer["error_description"] : `HTTP ${response.status}`);
   }
   return answer["access_token"];
+}
+
+/** The channel the app's relay sign-in listens on (packages/browser/src/relay/signIn.ts). */
+const OAUTH_CHANNEL = "labshelf-oauth";
+/** The prefix the app puts on the state of a sign-in it opened in a popup; this page's own states are base64url, so never carry a dot. */
+const POPUP_STATE_PREFIX = "popup.";
+
+interface HandBackChannel { postMessage(message: unknown): void; close(): void }
+
+/**
+ * When this page is the return of a popup sign-in (a `popup.` state with a code or an error), posts `{code, state}` (or `{error, state}`)
+ * on BroadcastChannel 'labshelf-oauth', closes the popup and returns true. The code is never exchanged or stored here: the opener holds
+ * the verifier. Returns false for any other visit, which the normal /open/ flow handles.
+ */
+export function handBackPopupSignIn(env: {
+  location: Location;
+  close(): void;
+  channel?: (name: string) => HandBackChannel;
+}): boolean {
+  const params = new URLSearchParams(env.location.search);
+  const state = params.get("state");
+  const code = params.get("code");
+  const error = params.get("error");
+  if (!state?.startsWith(POPUP_STATE_PREFIX) || (!code && !error)) { return false; }
+  const channel = (env.channel ?? ((name: string) => new BroadcastChannel(name)))(OAUTH_CHANNEL);
+  channel.postMessage(code ? { code, state } : { error, state });
+  channel.close();
+  env.close();
+  return true;
 }

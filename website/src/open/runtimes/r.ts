@@ -1,15 +1,15 @@
-// An R cell session in the browser: WebR from its official CDN, loaded on the first run; a cancel closes its worker.
+// An R cell session in the browser: WebR self-hosted under /runtimes/webr/, each file checked against the manifest before use, loaded on the first run; a cancel closes its worker.
 import type { CellRequest } from "@labshelf/core";
 
 import { deriveRParamCode } from "./cellResult.js";
 import type { CellSession } from "./cells.js";
+import { fetchVerified, runtimeUrl } from "./runtimeManifest.js";
 
-// INVARIANT: the WebR release every /open/ page loads.
-const WEBR_VERSION = "0.6.1";
+// The files WebR loads itself (its worker, the R engine and its script) are checked before it starts; the browser then reads them from its
+// HTTP cache, since /runtimes/ answers immutable. webr.mjs is checked and imported from the very bytes that matched.
+const WEBR_CHECKED_FILES = ["webr-worker.js", "R.js", "R.wasm"];
 
-const WEBR_BASE_URL = `https://webr.r-wasm.org/v${WEBR_VERSION}/`;
-
-// The part of WebR's API a session uses; the module comes from the CDN, so its types are not in the bundle.
+// The part of WebR's API a session uses; the module is fetched at run time, so its types are not in the bundle.
 interface RCondition { get(name: string): Promise<{ toString(): Promise<string> }> }
 interface WebRShelter {
   captureR(code: string, options: Record<string, unknown>): Promise<{ output: { type: string; data: string | RCondition }[]; images: ImageBitmap[] }>;
@@ -41,11 +41,13 @@ export function createRSession(): CellSession {
   let closed = false;
 
   async function load(): Promise<WebRInstance> {
-    const url = `${WEBR_BASE_URL}webr.mjs`;
     let module: WebRModule;
-    try { module = await import(/* webpackIgnore: true */ url) as WebRModule; }
-    catch (error) { throw new Error(`R could not load in your browser: ${error instanceof Error ? error.message : String(error)}`); }
-    const instance = new module.WebR({ baseUrl: WEBR_BASE_URL, interactive: false });
+    try {
+      const [script] = await Promise.all([fetchVerified("webr", "webr.mjs"), ...WEBR_CHECKED_FILES.map((file) => fetchVerified("webr", file))]);
+      const url = URL.createObjectURL(new Blob([script as BlobPart], { type: "text/javascript" }));
+      try { module = await import(/* webpackIgnore: true */ url) as WebRModule; } finally { URL.revokeObjectURL(url); }
+    } catch (error) { throw new Error(`R could not load in your browser: ${error instanceof Error ? error.message : String(error)}`); }
+    const instance = new module.WebR({ baseUrl: `${globalThis.location?.origin ?? ""}${runtimeUrl("webr")}`, interactive: false });
     await instance.init();
     if (closed) { instance.close(); }
     return instance;

@@ -109,9 +109,7 @@ class RecordsFakeHelper extends FakeHelper {
 function clientSetup(capabilities: string[]) {
   const fake = new RecordsFakeHelper();
   fake.capabilities = capabilities;
-  const helper = createNativeLatexHelper({
-    logger: fakeLogger(), extensionVersion: "0.1.0", origin: "chrome-extension://abc", connectNative: () => fake, openSocket: fake.openSocket,
-  });
+  const helper = createNativeLatexHelper(fake.sessionDeps(fakeLogger()));
   return { fake, helper };
 }
 

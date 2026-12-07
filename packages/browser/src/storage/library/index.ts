@@ -1,4 +1,5 @@
-// Exports where the library lives: the banner and move offer, the folder choice, and the move into the folder.
-export { mountSourceBanner, renderFolderPathForm } from "./banner";
-export { mountMoveOffer } from "./moveOffer";
-export { canPickFolder, describeSourceReason, pickLibraryFolder, refreshLibraryLocation } from "./location";
+// Exports where the library lives: the location gate, the trial banner with its move, the folder choice, the Helper and the trial.
+export { connectSiteHelper, mountSourceBanner } from "./banner";
+export { mountMoveOffer, moveTrialLibrary } from "./moveOffer";
+export { readMoveDestination, renderTrialBanner } from "./trialBanner";
+export { canPickFolder, canUseHelper, canUseTrial, describeSourceReason, pickLibraryFolder, refreshLibraryLocation, startTrial } from "./location";
