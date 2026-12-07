@@ -35,7 +35,8 @@ async function listAppFiles() {
 
 /**
  * Makes /app/ installable: links the manifest and the worker's registration script (app/registerWorker.js) from the library page, then bundles website/src/app/serviceWorker.ts
- * to app/sw.js with the build hash (over every file of the app, so any change gives the browser a new worker) and the shell to precache
+ * to app/sw.js with the build hash (over every file of the app and website/_headers, so any change gives the browser a new worker: the worker's cache
+ * keeps each response with the headers it was served with, so a CSP change alone must replace it too) and the shell to precache
  * (everything but source maps and the lazy folders). The manifest and sw.js are written last, so neither is in the hash or the list.
  */
 async function addPwa() {
@@ -56,6 +57,7 @@ async function addPwa() {
   const files = await listAppFiles();
   const hash = createHash("sha256");
   for (const file of files) hash.update(`${file}\0`).update(await readFile(join(appDir, file))).update("\0");
+  hash.update("_headers\0").update(await readFile(join(pkgRoot, "_headers")));
   const precache = files.filter((file) => !file.endsWith(".map") && !LAZY_APP_DIRS.has(file.split("/")[0]));
   await cp(join(pkgRoot, "src/app/manifest.webmanifest"), join(appDir, "manifest.webmanifest"));
   await build({
