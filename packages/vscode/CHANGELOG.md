@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.8
+
+- **Get Started walkthrough**: seven short steps from choosing your library to citing an exact passage, consulting beside your draft and working results out in notes, each with a one-click action.
+- A new name and description in the Marketplace and Extensions view: **LabShelf: LaTeX & Typst with Your Papers**.
+- After you have built a project on a few different days, LabShelf asks once for a review.
+
 ## 0.0.7
 
 - A new Marketplace page that opens with a tour of the whole extension: the library, a note that solves an equation from a paper with Mathematica and plots it with Python, citing a highlight, consulting code, a generated TikZ figure and the outline.

@@ -2,7 +2,7 @@
   "name": "@labshelf/vscode",
   "displayName": "LabShelf: LaTeX & Typst with Your Papers",
   "description": "Write LaTeX and Typst with your papers, notes and code in one place. Cite the exact passage, not just the paper. Local-first.",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "publisher": "LabShelf",
   "author": "Luca Nasser",
   "icon": "media/icon.png",
