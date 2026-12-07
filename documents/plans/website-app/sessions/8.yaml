@@ -24,12 +24,14 @@ packages:
     decided:
       - "No-CORS host list for 'fetch' (exact hosts, https only, GET only): export.arxiv.org, dblp.org, pmc.ncbi.nlm.nih.gov, pmc-oa-opendata.s3.amazonaws.com, plus PDF hosts already allowed by the capture flow; the AI provider hosts the user configured are added by 8.3 through the same message with their own allowlist."
       - "The extension keeps a cached paper index for library.lookup, now fed by the site (8.2) instead of the library IDB."
-      - "Tests: updated packages/browser/__tests__/background/handlers.test.ts and a manifest test packages/browser/__tests__/background/manifest.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.1 --plan website-app -- <those paths>."
+      - "Tests (written first by the implementer, seen failing, then made to pass): updated packages/browser/__tests__/background/handlers.test.ts and a manifest test packages/browser/__tests__/background/manifest.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.1 --plan website-app -- <those paths>."
     acceptance:
       - {id: "8.1a", check: "both manifests have no options_ui/options_page, no nativeMessaging permission, no libraryPage in web_accessible_resources, and a content script matching https://labshelf.org/app/*"}
       - {id: "8.1b", check: "build:chrome and build:firefox emit no libraryPage, reader or options bundles"}
       - {id: "8.1c", check: "the background answers 'fetch' only for listed hosts with GET and refuses others; removed messages are gone from the router"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 8.1 --plan website-app -- packages/browser/__tests__/background/handlers.test.ts packages/browser/__tests__/background/manifest.test.ts
     commands:
       - pnpm --filter @labshelf/browser typecheck
       - pnpm --filter @labshelf/browser build:chrome
@@ -59,13 +61,15 @@ packages:
       - "Bridge messages carry {source: 'labshelf-ext' | 'labshelf-app', nonce, type, ...}; the content script accepts only event.origin === 'https://labshelf.org' and event.source === window; the page accepts only its own window and the nonce of the handshake."
       - "An inbox item is acked only after the site wrote it to the library; duplicates by DOI/arXiv id are merged by the normal add path."
       - "The index is {doi[], arxiv[], titleKey[]} capped at 20,000 entries, pushed on open and after library.changed, debounced 2 s."
-      - "Tests: packages/browser/__tests__/content/siteBridge.test.ts, packages/browser/__tests__/background/inbox.test.ts, packages/browser/__tests__/platform/extensionPort.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.2 --plan website-app -- <those paths>."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/browser/__tests__/content/siteBridge.test.ts, packages/browser/__tests__/background/inbox.test.ts, packages/browser/__tests__/platform/extensionPort.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.2 --plan website-app -- <those paths>."
     acceptance:
       - {id: "8.2a", check: "a capture with an app tab connected reaches the page's host as an add and is acked; with none it is stored in the inbox and delivered on the next handshake"}
       - {id: "8.2b", check: "messages from another origin or without the handshake nonce are ignored on both sides"}
       - {id: "8.2c", check: "after the site pushes its index, library.lookup answers 'already in your library' for a known DOI"}
       - {id: A8, check: "by hand: capture from the popup with the app open and with it closed; both land in the folder library; the popup badge shows an existing paper"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 8.2 --plan website-app -- packages/browser/__tests__/content/siteBridge.test.ts packages/browser/__tests__/background/inbox.test.ts packages/browser/__tests__/platform/extensionPort.test.ts
     commands:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/content packages/browser/__tests__/background packages/browser/__tests__/platform
@@ -94,12 +98,14 @@ packages:
       - "CORS hosts (measured): api.crossref.org, api.unpaywall.org, api.openalex.org, api.semanticscholar.org, api.datacite.org, www.ebi.ac.uk, eutils.ncbi.nlm.nih.gov, openlibrary.org, www.googleapis.com, arxiv.org (pdf and src paths). Proxied: export.arxiv.org, dblp.org, pmc.ncbi.nlm.nih.gov, pmc-oa-opendata.s3.amazonaws.com. Any other host goes direct and its CORS error surfaces as today."
       - "AI provider hosts: direct; a provider known to refuse CORS is routed through the same broker with the host taken from the user's connection, never from page input; the Helper allowlist is fixed in code and does not include AI hosts unless research/spike.md says so."
       - "The Helper fetch is GET only, https only, no cookies, 30 s timeout, 50 MB cap."
-      - "Tests: packages/browser/__tests__/platform/fetchBroker.test.ts and packages/core/__tests__/helper/node/fetchHandlers.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.3 --plan website-app -- packages/browser/__tests__/platform/fetchBroker.test.ts, and test core for the other."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/browser/__tests__/platform/fetchBroker.test.ts and packages/core/__tests__/helper/node/fetchHandlers.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.3 --plan website-app -- packages/browser/__tests__/platform/fetchBroker.test.ts, and test core for the other."
     acceptance:
       - {id: "8.3a", check: "a Crossref URL goes to the direct fetch; an export.arxiv.org URL goes to the extension when available, else the Helper, else rejects with CompanionNeeded"}
       - {id: "8.3b", check: "the Helper fetchUrl refuses hosts outside its allowlist, non-GET and http URLs"}
       - {id: A9, check: "importing an arXiv id on the site with neither companion shows the notice; with the extension or the Helper it completes; a DOI via Crossref works with neither"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 8.3 --plan website-app -- packages/browser/__tests__/platform/fetchBroker.test.ts
     commands:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs typecheck core

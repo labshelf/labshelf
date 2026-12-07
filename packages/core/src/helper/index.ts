@@ -15,6 +15,7 @@ export type {
   ConnectionMessage, HelperCompileRequest, HelperCompileResult, HelperChange, HelperPageBytes, OnHelperProgress,
   HelperCellRequest, HelperOcrResult, HelperSourcePick, HelperSourceRunRequest, HelperSourceRunResult, HelperPrintRequest, HelperPrintResult, HelperState, IHelperTools, ILatexHelper,
 } from "./helperPaths.js";
+export { SITE_ORIGIN, SITE_PORTS } from "./siteMessages.js";
 export { parseHelperMessage } from "./parseHelperMessage.js";
 export { checkSourceFolder } from "./sourceMessages.js";
 export type { MessageFor } from "./parseHelperMessage.js";

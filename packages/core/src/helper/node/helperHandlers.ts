@@ -106,6 +106,8 @@ export interface HelperAnswerer {
   handle: HelperServerOptions["handle"];
   /** Resolves when every accepted message has been handled. */
   drain(): Promise<void>;
+  /** Runs once when the socket this answerer serves closes; a site socket's answerer ends the session it owns. */
+  close?(): void | Promise<void>;
 }
 
 export function createHelperAnswerer(handlers: HelperHandlers, logger: ILogger): HelperAnswerer {

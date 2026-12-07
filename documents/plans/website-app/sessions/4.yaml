@@ -31,12 +31,14 @@ packages:
       - "Per-user registration only (no admin rights); file writers take an injected fs and home dir so tests run on any OS."
       - "VS Code and the terminal app never call --register; their in-process Helper is unchanged."
       - "If the spike keeps native messaging for anything, standaloneHosts keeps those manifests and this package only adds the login item and URL scheme."
-      - "Tests: packages/terminal/__tests__/helper/nativeHost/loginItem.test.ts, packages/terminal/__tests__/helper/nativeHost/urlScheme.test.ts, and the updated standaloneHosts.test.ts; command: node scripts/agents/run.mjs test terminal --spec 4.1 --plan website-app -- <those paths>."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/terminal/__tests__/helper/nativeHost/loginItem.test.ts, packages/terminal/__tests__/helper/nativeHost/urlScheme.test.ts, and the updated standaloneHosts.test.ts; command: node scripts/agents/run.mjs test terminal --spec 4.1 --plan website-app -- <those paths>."
     acceptance:
       - {id: "4.1a", check: "--register on each platform (with a fake fs and runner) writes the login item and the URL handler with the right binary path and --serve, and removes existing native-messaging manifests; --unregister removes everything it wrote"}
       - {id: "4.1b", check: "the installers' scripts call --register (macOS postinstall, Inno Setup [Run], Linux package) and their uninstall paths call --unregister"}
       - {id: A4, check: "by hand on at least one OS: after install the Helper runs after login and a labshelf:// link starts it; the terminal and VS Code Helper tests pass unchanged"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test terminal --spec 4.1 --plan website-app -- packages/terminal/__tests__/helper/nativeHost/loginItem.test.ts packages/terminal/__tests__/helper/nativeHost/urlScheme.test.ts
     commands:
       - node scripts/agents/run.mjs typecheck terminal
       - node scripts/agents/run.mjs test terminal -- packages/terminal/__tests__/helper
@@ -56,10 +58,12 @@ packages:
       - {path: packages/core/src/helper/node/folderRegistry.ts, lines: "1-120", why: "folder registry from session 3"}
     decided:
       - "Output is plain text, one line per entry; secrets and secret hashes are never printed."
-      - "Tests: packages/terminal/__tests__/helper/pairingsCommand.test.ts; command: node scripts/agents/run.mjs test terminal --spec 4.2 --plan website-app -- packages/terminal/__tests__/helper/pairingsCommand.test.ts."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/terminal/__tests__/helper/pairingsCommand.test.ts; command: node scripts/agents/run.mjs test terminal --spec 4.2 --plan website-app -- packages/terminal/__tests__/helper/pairingsCommand.test.ts."
     acceptance:
       - {id: "4.2a", check: "--pairings lists entries without secrets; --revoke <id> removes one and --revoke all removes all; a revoked site's siteAuth fails"}
       - {id: "4.2b", check: "--folders lists id, name and path; --forget-folder removes the mapping and a later fs request with that id answers unknownFolder"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test terminal --spec 4.2 --plan website-app -- packages/terminal/__tests__/helper/pairingsCommand.test.ts
     commands:
       - node scripts/agents/run.mjs test terminal -- packages/terminal/__tests__/helper

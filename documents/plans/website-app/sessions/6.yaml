@@ -22,14 +22,17 @@ packages:
     read:
       - {path: packages/browser/src/platform/bx.web.ts, lines: "1-120", why: "the web seam from session 5"}
     decided:
+      - "From 5.1: on the site the library is /app/index.html (not libraryPage/index.html) and pages carry a <base href> (./ library, ../ reader and options); every getURL(\"libraryPage/index.html\")/getURL(\"reader/...\") caller (paperLink.ts, readerTabs.ts, libraryUi/host/handlers.ts, shareSection.ts) goes through one appPageUrl(page: 'library' | 'reader' | 'options', hash?) helper that returns the extension path in the extension build and the app path on the site. bx.web storage.session persists in IndexedDB; clear it on the library page's first load per browser session if anything relies on session semantics."
       - "Pages are site-only after this plan (the extension drops them in session 8), so call sites use web APIs directly rather than a new dual seam; tests move from the webextension mock to support/webBx.ts where they test these files."
       - "The reader-focus protocol on BroadcastChannel 'labshelf-reader': {type: 'focus', paperId} answered by {type: 'focused'} within 300 ms, else open a new window."
-      - "Tests: updated packages/browser/__tests__/libraryUi/reader/readerTabs.test.ts and packages/browser/__tests__/libraryUi/paperLink.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.1 --plan website-app -- <those paths>."
+      - "Tests (written first by the implementer, seen failing, then made to pass): updated packages/browser/__tests__/libraryUi/reader/readerTabs.test.ts and packages/browser/__tests__/libraryUi/paperLink.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.1 --plan website-app -- <those paths>."
     acceptance:
       - {id: "6.1a", check: "opening a paper whose reader is open in another tab posts a focus ping and does not open a new window; with no answer it opens reader/?paper=<id> relative to the app root"}
       - {id: "6.1b", check: "no file under packages/browser/src/libraryUi uses bx.tabs, bx.windows, bx.extension or bx.runtime.openOptionsPage"}
       - {id: "6.1c", check: "reader prefs saved in one tab are seen by another; the protocol handler registers https://labshelf.org/app/?link=%s"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 6.1 --plan website-app -- packages/browser/__tests__/libraryUi/reader/readerTabs.test.ts packages/browser/__tests__/libraryUi/paperLink.test.ts
     commands:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/libraryUi
@@ -55,12 +58,14 @@ packages:
     decided:
       - "The null port: available() false, request rejects with ExtensionUnavailable; session 8 replaces the implementation without changing the interface."
       - "'Add from open tab' and 'Capture tab' are hidden without the extension; 'Find PDF' and 'Ask author' stay visible and use the port when present, else the direct core call where one exists."
-      - "Tests: updated packages/browser/__tests__/libraryUi/host/handlers.test.ts and packages/browser/__tests__/options/settingsPort.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.2 --plan website-app -- <those paths>."
+      - "Tests (written first by the implementer, seen failing, then made to pass): updated packages/browser/__tests__/libraryUi/host/handlers.test.ts and packages/browser/__tests__/options/settingsPort.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.2 --plan website-app -- <those paths>."
     acceptance:
       - {id: "6.2a", check: "with the null port the host hides tabs.list and capture.tab actions and no handler calls sendRuntime"}
       - {id: "6.2b", check: "with a fake available port, findPdf and askAuthor send the same RuntimeMessage as today"}
       - {id: "6.2c", check: "options open on the site without calling bx.permissions or bx.runtime.getPlatformInfo"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 6.2 --plan website-app -- packages/browser/__tests__/libraryUi/host/handlers.test.ts packages/browser/__tests__/options/settingsPort.test.ts
     commands:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/libraryUi/host packages/browser/__tests__/options
@@ -82,12 +87,14 @@ packages:
       - "redirect_uri https://labshelf.org/open/ is already registered for the client in relayOAuth.ts; nothing is re-registered. If the spike or a live check shows the client refuses it for the relay scopes, stop and ask the user."
       - "state = 'popup.' + random; the verifier stays in the opener's memory; the /open/ page never exchanges a popup code and never stores it."
       - "A popup blocked by the browser shows a 'Sign in' button that opens it from a click."
-      - "Tests: packages/browser/__tests__/relay/signIn.test.ts (rewritten) and website/__tests__/open/signIn.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.3 --plan website-app -- packages/browser/__tests__/relay/signIn.test.ts, and test website for the other."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/browser/__tests__/relay/signIn.test.ts (rewritten) and website/__tests__/open/signIn.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.3 --plan website-app -- packages/browser/__tests__/relay/signIn.test.ts, and test website for the other."
     acceptance:
       - {id: "6.3a", check: "signIn opens a popup whose URL has redirect_uri https://labshelf.org/open/ and a popup state; a BroadcastChannel message with that state and a code leads to one POST to /api/oauth/token with the verifier, and tokens are written through the secret store"}
       - {id: "6.3b", check: "a message with a wrong state is ignored; closing the popup or timing out rejects; /open/ with a popup state posts and closes without exchanging"}
       - {id: A6, check: "by hand on /app/: open a reader, open options, download a file, sign in to the relay through the popup"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test browser --spec 6.3 --plan website-app -- packages/browser/__tests__/relay/signIn.test.ts
     commands:
       - pnpm --filter @labshelf/browser typecheck
       - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/relay

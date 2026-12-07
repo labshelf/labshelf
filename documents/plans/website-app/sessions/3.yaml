@@ -34,14 +34,16 @@ packages:
       - "Payloads are bytes in binary frames under MAX_SOCKET_MESSAGE_BYTES (16 MiB); files above it are refused with 'tooLarge' (the spike may add chunking if PDFs exceed it)."
       - "Watch events include the Helper's own writes; the client filters by its recent writes as the bridge client does."
       - "fs handlers are registered only on site sockets that passed siteAuth; extension, VS Code and terminal sessions do not get them."
-      - "Tests: packages/core/__tests__/helper/node/fsHandlers.test.ts, packages/core/__tests__/helper/node/folderRegistry.test.ts, packages/core/__tests__/helper/fsMessages.test.ts; command: node scripts/agents/run.mjs test core --spec 3.1 --plan website-app -- <those paths>."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/core/__tests__/helper/node/fsHandlers.test.ts, packages/core/__tests__/helper/node/folderRegistry.test.ts, packages/core/__tests__/helper/fsMessages.test.ts; command: node scripts/agents/run.mjs test core --spec 3.1 --plan website-app -- <those paths>."
     acceptance:
       - {id: "3.1a", check: "libraryFolderAdd with an injected pickFolder registers the folder and returns an id; cancel returns no id; libraryFolders lists it; the registry file is owner-only and maps ids to paths"}
       - {id: "3.1b", check: "listDir, stat, readFile, writeFile, deleteFile, removeTree, mkdir, rename and trash work inside a temp folder by id with the port's semantics; writeFile is atomic"}
       - {id: "3.1c", check: "'..', absolute paths, drive letters, symlinks escaping the root and unknown folder ids are refused; no message runs a command or takes a path outside a registered folder"}
       - {id: "3.1d", check: "watch pushes batched fsChanged events for a write from outside within the debounce; unwatch and socket close stop it"}
       - {id: A3, check: "Helper side of the FS service passes confinement and semantics tests"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core --spec 3.1 --plan website-app -- packages/core/__tests__/helper/node/fsHandlers.test.ts packages/core/__tests__/helper/node/folderRegistry.test.ts packages/core/__tests__/helper/fsMessages.test.ts
     commands:
       - node scripts/agents/run.mjs typecheck core
       - node scripts/agents/run.mjs test core -- packages/core/__tests__/helper packages/core/__tests__/bridge
@@ -69,12 +71,14 @@ packages:
       - "Status values: 'absent' (no port answers), 'unpaired', 'pairing', 'refused', 'ready', 'outdated'; a revoked secret clears the stored one and returns to 'unpaired'."
       - "The secret store is injected (the browser package stores it encrypted, session 5)."
       - "Reconnect with backoff (1, 2, 5, 10 s) while the page is visible; in-flight requests fail with a retryable error on drop."
-      - "Tests: packages/core/__tests__/helper/siteHelperClient.test.ts and packages/core/__tests__/helper/helperLibraryFileSystem.test.ts (the bridge file-system cases run against a fake site Helper over the 3.1 handlers); command: node scripts/agents/run.mjs test core --spec 3.2 --plan website-app -- <those paths>."
+      - "Tests (written first by the implementer, seen failing, then made to pass): packages/core/__tests__/helper/siteHelperClient.test.ts and packages/core/__tests__/helper/helperLibraryFileSystem.test.ts (the bridge file-system cases run against a fake site Helper over the 3.1 handlers); command: node scripts/agents/run.mjs test core --spec 3.2 --plan website-app -- <those paths>."
     acceptance:
       - {id: "3.2a", check: "the client tries the ports in order, reports absent when none answers, pairs when no secret is stored and stores the returned secret, authenticates with a stored one, and clears it after a refusal"}
       - {id: "3.2b", check: "HelperLibraryFileSystem passes the same semantic cases as BridgeFileSystem (listDir of a missing folder is [], rename refuses an existing destination, removeTree of a missing path succeeds) and forwards fsChanged as onChanged"}
       - {id: "3.2c", check: "a dropped socket fails in-flight requests with a retryable error and the client reconnects and re-authenticates"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test core --spec 3.2 --plan website-app -- packages/core/__tests__/helper/siteHelperClient.test.ts packages/core/__tests__/helper/helperLibraryFileSystem.test.ts
     commands:
       - node scripts/agents/run.mjs typecheck core
       - node scripts/agents/run.mjs test core -- packages/core/__tests__/helper

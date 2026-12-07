@@ -28,12 +28,14 @@ packages:
       - "Element.style property writes from code are allowed by CSP; a sweep (rg \"setAttribute\\('style'|innerHTML.*style=|<style\" packages/core/src packages/browser/src website/src) lists the remaining inline-style writes, which are fixed here or listed as concerns."
       - "Owner Mirror Workers on a custom domain are outside connect-src; if remote-library.md allows custom domains, stop and ask the user (default: *.workers.dev only)."
       - "A CSP violation report endpoint is not added."
-      - "Tests: website/__tests__/directory/headers.test.ts parses _headers and checks the rules; command: node scripts/agents/run.mjs test website --spec 10.1 --plan website-app -- website/__tests__/directory/headers.test.ts."
+      - "Tests (written first by the implementer, seen failing, then made to pass): website/__tests__/directory/headers.test.ts parses _headers and checks the rules; command: node scripts/agents/run.mjs test website --spec 10.1 --plan website-app -- website/__tests__/directory/headers.test.ts."
     acceptance:
       - {id: "10.1a", check: "_headers gives /app/*, /open/* and /s/* the CSP of the goal with no 'unsafe-inline', no 'unsafe-eval', no third-party script origin and no upgrade-insecure-requests, and every path the baseline headers"}
       - {id: "10.1b", check: "the three app HTML files and /open/ contain no inline script or style element or attribute; openStyles uses adoptedStyleSheets"}
       - {id: "10.1c", check: "by hand with wrangler dev or staging: /app/, the reader with a PDF, /open/ and a /s/ link run with no CSP violation in the console"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test website --spec 10.1 --plan website-app -- website/__tests__/directory/headers.test.ts
     commands:
       - pnpm --filter @labshelf/website run build
       - node scripts/agents/run.mjs test website -- website/__tests__/directory
@@ -59,12 +61,14 @@ packages:
     decided:
       - "Versions stay as today (Typst wasm 0.7.0, Pyodide 314.0.7, WebR 0.6.1); upgrades are separate."
       - "SRI does not apply to dynamic import and workers, so hashes are checked in JS over fetched bytes before instantiation; a mismatch fails the runtime with a clear error."
-      - "Tests: website/__tests__/open/runtimes/runtimeManifest.test.ts and the existing runtime tests; command: node scripts/agents/run.mjs test website --spec 10.2 --plan website-app -- website/__tests__/open/runtimes."
+      - "Tests (written first by the implementer, seen failing, then made to pass): website/__tests__/open/runtimes/runtimeManifest.test.ts and the existing runtime tests; command: node scripts/agents/run.mjs test website --spec 10.2 --plan website-app -- website/__tests__/open/runtimes."
     acceptance:
       - {id: "10.2a", check: "no runtime source in website/src references cdn.jsdelivr.net, webr.r-wasm.org or another third-party origin"}
       - {id: "10.2b", check: "a fetched runtime file whose sha256 differs from the manifest is refused before use"}
       - {id: "10.2c", check: "the Worker answers /runtimes/<path> from R2 with immutable cache headers and 404 for an unknown key"}
-    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    tests:
+      hidden: []
+      command: node scripts/agents/run.mjs test website --spec 10.2 --plan website-app -- website/__tests__/open/runtimes/runtimeManifest.test.ts website/__tests__/open/runtimes
     commands:
       - pnpm --filter @labshelf/website run typecheck
       - node scripts/agents/run.mjs test website
