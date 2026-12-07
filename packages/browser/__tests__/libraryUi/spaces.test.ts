@@ -3,21 +3,30 @@ const stored: Record<string, unknown> = {};
 const storageListeners = new Set<(changes: Record<string, { newValue?: unknown }>, area: string) => void>();
 const mirrorListeners = new Set<(paths: readonly string[]) => void>();
 
-jest.mock('../../src/platform', () => ({
-  ...jest.requireActual('../../src/platform'),
-  watchVisibility: () => jest.fn(),
-  bx: { storage: {
-    local: {
-      get: async (key: string) => (key in stored ? { [key]: JSON.parse(JSON.stringify(stored[key])) } : {}),
-      set: async (items: Record<string, unknown>) => {
-        Object.assign(stored, JSON.parse(JSON.stringify(items)));
-        const changes = Object.fromEntries(Object.entries(items).map(([key, value]) => [key, { newValue: JSON.parse(JSON.stringify(value)) }]));
-        storageListeners.forEach((listener) => listener(changes, 'local'));
-      },
+jest.mock('../../src/platform', () => {
+  const local = {
+    get: async (key: string) => (key in stored ? { [key]: JSON.parse(JSON.stringify(stored[key])) } : {}),
+    set: async (items: Record<string, unknown>) => {
+      Object.assign(stored, JSON.parse(JSON.stringify(items)));
+      const changes = Object.fromEntries(Object.entries(items).map(([key, value]) => [key, { newValue: JSON.parse(JSON.stringify(value)) }]));
+      storageListeners.forEach((listener) => listener(changes, 'local'));
     },
-    onChanged: { addListener: (listener: never) => storageListeners.add(listener), removeListener: (listener: never) => storageListeners.delete(listener) },
-  } },
-}));
+    remove: async (key: string) => { delete stored[key]; },
+  };
+  // The extension build: secrets kept as they are in storage.local.
+  const { createPlainSecretStore } = jest.requireActual('../../src/platform/secretStore');
+  return {
+    ...jest.requireActual('../../src/platform'),
+    watchVisibility: () => jest.fn(),
+    bx: {
+      storage: {
+        local,
+        onChanged: { addListener: (listener: never) => storageListeners.add(listener), removeListener: (listener: never) => storageListeners.delete(listener) },
+      },
+      secrets: createPlainSecretStore(local),
+    },
+  };
+});
 jest.mock('../../src/collab/mirror', () => ({
   ...jest.requireActual('../../src/collab/mirror'),
   onMirrorWrites: (listener: (paths: readonly string[]) => void) => { mirrorListeners.add(listener); return () => { mirrorListeners.delete(listener); }; },
@@ -78,6 +87,7 @@ describe('pageSpacesAuthor', () => {
     await flush();
     expect(spaces.author()).toBe(DEFAULT_DISPLAY_NAME);
     await writeMemberName('Ada');
+    await flush();
     expect(spaces.author()).toBe('Ada');
     spaces.dispose();
   });
@@ -90,6 +100,7 @@ describe('pageSpacesAuthor', () => {
     await flush();
     expect(spaces.author()).toBe('Ada');
     await writeMemberName('Bea');
+    await flush();
     expect(shares.name()).toBe('Bea');
     expect(spaces.author()).toBe('Bea');
     await shares.closeAll();

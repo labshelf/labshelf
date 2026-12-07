@@ -2,9 +2,22 @@
 // Call sites target Chromium and Firefox without conditionals and never touch raw `chrome.*` or `browser.*` globals.
 import polyfill from "webextension-polyfill";
 import type { NativeMessagePort } from "@labshelf/core";
+import { blobFileActions, watchPageVisible } from "./bxShared";
 import type { RuntimeMessage, RuntimeResponse } from "./messages";
+import { createPlainSecretStore, type SecretStore } from "./secretStore";
 
-export const bx = polyfill;
+// The extension keeps secrets as they are in storage.local; the area is looked up per call, so tests that mock the polyfill late still apply.
+const secrets: SecretStore = createPlainSecretStore({
+  get: (keys) => polyfill.storage.local.get(keys),
+  set: (items) => polyfill.storage.local.set(items),
+  remove: (keys) => polyfill.storage.local.remove(keys),
+});
+
+/** The WebExtension API plus `secrets`, the store every secret value (AI keys, share keys, tokens) goes through. */
+export const bx: typeof polyfill & { readonly secrets: SecretStore } = new Proxy(polyfill, {
+  // PLATFORM: read with the real namespace as `this`; Firefox's browser object may resolve its members through getters.
+  get: (target, prop) => (prop === "secrets" ? secrets : Reflect.get(target, prop)),
+}) as typeof polyfill & { readonly secrets: SecretStore };
 
 /** Sends a typed request to the background and unwraps the reply envelope, throwing the background's error text. */
 export async function sendRuntime<T = unknown>(message: RuntimeMessage): Promise<T> {
@@ -13,31 +26,14 @@ export async function sendRuntime<T = unknown>(message: RuntimeMessage): Promise
   return reply.data as T;
 }
 
-/** Saves bytes as a file through the browser's download dialog, for the exports of the reader, the library page and the decks. */
-export async function downloadBytes(bytes: Uint8Array, filename: string, mime: string): Promise<void> {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
-  try {
-    await bx.downloads.download({ url, filename, saveAs: true });
-  } finally {
-    // The download has its own copy once started; a cancelled dialog needs nothing either.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-}
-
-/** Saves text as a file through the browser's download dialog. */
-export function downloadTextFile(fileName: string, text: string, mimeType: string): Promise<void> {
-  return downloadBytes(new TextEncoder().encode(text), fileName, mimeType);
-}
-
-/** Opens `text` with `mime` in a new tab as a blob URL, with `#<fragment>` when given; the URL is revoked after 60 s. */
-export async function openBlobTab(text: string, mime: string, fragment?: string): Promise<void> {
-  const url = URL.createObjectURL(new Blob([text], { type: mime }));
-  try {
-    await bx.tabs.create({ url: fragment === undefined ? url : `${url}#${fragment}` });
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-}
+/**
+ * downloadBytes and downloadTextFile save through the browser's download dialog, for the exports of the reader, the library page and the decks;
+ * openBlobTab opens text in a new tab as a blob URL, with `#<fragment>` when given.
+ */
+export const { downloadBytes, downloadTextFile, openBlobTab } = blobFileActions({
+  saveUrl: (url, filename) => bx.downloads.download({ url, filename, saveAs: true }),
+  openUrl: (url) => bx.tabs.create({ url }),
+});
 
 /** Adapts the WebExtension native-messaging port to the core port the native-host clients need. */
 export function connectBrowserNative(hostName: string): NativeMessagePort {
@@ -57,14 +53,13 @@ export function connectBrowserNative(hostName: string): NativeMessagePort {
  */
 export function watchVisibility(options: { onVisible: () => void; onMessage?: (message: unknown) => void }): () => void {
   const { onVisible, onMessage } = options;
-  const visible = (): void => { if (document.visibilityState === "visible") onVisible(); };
   // PLATFORM: Must stay synchronous and return nothing: runtime.sendMessage broadcasts popup requests to extension pages
   // too, and a listener returning a Promise would answer them with undefined.
   const message = (raw: unknown): void => { onMessage?.(raw); };
-  document.addEventListener("visibilitychange", visible);
+  const stopVisible = watchPageVisible(onVisible);
   if (onMessage) bx.runtime.onMessage.addListener(message);
   return () => {
-    document.removeEventListener("visibilitychange", visible);
+    stopVisible();
     if (onMessage) bx.runtime.onMessage.removeListener(message);
   };
 }

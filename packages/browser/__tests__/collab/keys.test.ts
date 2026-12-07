@@ -1,11 +1,15 @@
 // The share keys and relay lists of shared projects survive a round trip through extension storage, apart per library; the display name is global; keys saved before shares were kept per library move under their library.
 const local: Record<string, unknown> = {};
-jest.mock("../../src/platform", () => ({
-  bx: { storage: { local: {
+jest.mock("../../src/platform", () => {
+  const area = {
     get: async (key: string) => (key in local ? { [key]: JSON.parse(JSON.stringify(local[key])) } : {}),
     set: async (items: Record<string, unknown>) => { Object.assign(local, JSON.parse(JSON.stringify(items))); },
-  } } },
-}));
+    remove: async (key: string) => { delete local[key]; },
+  };
+  // The extension build: secrets kept as they are in storage.local.
+  const { createPlainSecretStore } = jest.requireActual("../../src/platform/secretStore");
+  return { bx: { storage: { local: area }, secrets: createPlainSecretStore(area) } };
+});
 
 import { createShareKeyStore, readMemberName, writeMemberName } from "../../src/collab";
 import { parseStoredShare, readLibraryShares, readStoredShares, updateUnscopedShares } from "../../src/collab/keys";
