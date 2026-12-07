@@ -34,7 +34,7 @@ const ENTRIES = [
   // Content scripts are classic scripts too: no module loading in page worlds.
   { entry: "content/entry.ts", out: "content/searchResults.js", format: "iife" },
   // The bridge between the app on labshelf.org/app/ and the background (spec 8.2 adds its source; skipped until it exists).
-  { entry: "content/siteBridge.ts", out: "content/siteBridge.js", format: "iife" },
+  { entry: "content/siteBridgeEntry.ts", out: "content/siteBridge.js", format: "iife" },
 ];
 
 // The extension's targets, built by default; `site` (the website's /app/) is only built when asked for.

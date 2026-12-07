@@ -1,8 +1,6 @@
 // The content script on the app at https://labshelf.org/app/*: relays between the page (window.postMessage) and the background
 // (runtime messages). It takes only messages its own window posts on the site origin; the page's first hello sets the nonce,
 // and every later message must carry it. Captures from the background reach the page only after that handshake.
-import { SITE_ORIGIN } from "@labshelf/core/helper";
-import { bx } from "../platform/bx";
 import { BRIDGE_APP, BRIDGE_EXT } from "../platform/extensionPort";
 import type { RuntimeMessage, RuntimeResponse, SiteCaptureEvent, SiteHelloReply, SiteIndex } from "../platform/messages";
 
@@ -84,7 +82,3 @@ export function startSiteBridge(deps: SiteBridgeDeps): () => void {
   };
 }
 
-// Runs as the content script only on the site; imported elsewhere (tests, the content barrel) it does nothing.
-if (typeof window !== "undefined" && window.location?.origin === SITE_ORIGIN) {
-  startSiteBridge({ win: window, origin: SITE_ORIGIN, runtime: bx.runtime as unknown as SiteBridgeDeps["runtime"] });
-}
