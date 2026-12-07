@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.7
+
+- A new Marketplace page that opens with a tour of the whole extension: the library, a note that solves an equation from a paper with Mathematica and plots it with Python, citing a highlight, consulting code, a generated TikZ figure and the outline.
+- A clearer name and description in the Extensions view and Marketplace search, and Questions now lead to GitHub Discussions.
+
 ## 0.0.6
 
 - **Paper glossaries**: every paper gets a glossary of its terms, symbols and abbreviations, built on your computer from the PDF text (and an arXiv paper's source), with no model and no upload. The reader shows it in a Glossary tab and as hovers on the page; terms can be added, edited, hidden and regenerated, and **Add to glossary** sits in the selection bubble.

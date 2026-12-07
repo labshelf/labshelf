@@ -2,7 +2,7 @@
   "name": "@labshelf/vscode",
   "displayName": "LabShelf",
   "description": "Read papers, keep notes and write in LaTeX or Typst, in one local-first research workspace.",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "publisher": "LabShelf",
   "icon": "media/icon.png",
   "license": "AGPL-3.0-only",
