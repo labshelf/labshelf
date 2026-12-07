@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "pnpm -r build",
-    "test": "pnpm -r test",
+    "test": "pnpm -r --no-bail test",
     "typecheck": "pnpm -r typecheck",
     "test:tooling": "node --test \"scripts/*/__tests__/*.test.mjs\" \"tools/*/__tests__/*.test.mjs\" \".claude/hooks/__tests__/*.test.mjs\"",
     "dev:vscode": "pnpm --filter @labshelf/vscode dev",
