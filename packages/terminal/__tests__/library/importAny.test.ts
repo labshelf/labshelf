@@ -82,9 +82,9 @@ describe("importAny with local files", () => {
     const outcomes = await h.service.importAny(["10.1038/nature12373", link, await h.writePdf()], "", (p) => progress.push([p.index, p.total, p.input]));
 
     expect(outcomes.map((o) => (o.status === "added" ? o.record.id : `${o.status} ${o.input}`))).toEqual([
-      "vaswani2017attention", `skipped ${link}`, "kucsko2013nanometre",
+      "vaswani2017attention", `skipped ${link}`, "kucsko2013nanometrescale",
     ]);
     expect(progress).toEqual([[1, 2, path.join(h.inbox, "attention.pdf")], [2, 2, "10.1038/nature12373"]]);
-    expect(h.store.paper("kucsko2013nanometre")).toBeDefined();
+    expect(h.store.paper("kucsko2013nanometrescale")).toBeDefined();
   });
 });

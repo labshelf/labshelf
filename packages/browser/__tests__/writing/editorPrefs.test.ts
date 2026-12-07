@@ -13,8 +13,12 @@ const logger = { log: jest.fn(async () => {}), error: jest.fn(async () => {}) } 
 function memoryFs(files: Map<string, string>) {
   return {
     stat: jest.fn(async (path: string) => (files.has(path) ? { isFile: true } : undefined)),
-    readFile: jest.fn(async (path: string) => new TextEncoder().encode(files.get(path))),
-    writeFile: jest.fn(async (path: string, bytes: Uint8Array) => { files.set(path, new TextDecoder().decode(bytes)); }),
+    readText: jest.fn(async (path: string) => {
+      const text = files.get(path);
+      if (text === undefined) throw new Error(`${path} does not exist`);
+      return text;
+    }),
+    writeText: jest.fn(async (path: string, text: string) => { files.set(path, text); }),
   } as never;
 }
 

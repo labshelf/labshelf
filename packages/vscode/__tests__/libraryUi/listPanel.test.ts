@@ -410,7 +410,7 @@ describe('listPanelHtml (shell)', () => {
       const html = await listPanelHtml(webview(), vscode.Uri.file('/ext'));
 
       expect(html).toContain('library.js');
-      expect(html).toContain('<div id="root"></div>');
+      expect(html).toMatch(/<div id="root" data-library-defaults="[^"]*sortKey[^"]*"><\/div>/);
     });
 
     it('shows the text-only page when library.js is missing', async () => {

@@ -1,5 +1,9 @@
 // Verifies the browser's note view-state store: it round-trips a state through localStorage under labshelf.noteView.<key> and never throws on storage trouble.
 import { createLocalNoteViewStore } from "../../src/libraryUi/libraryPage";
+import { stubBootDocument } from "../support/noPageDocument";
+
+const unstubDocument = stubBootDocument();
+afterAll(unstubDocument);
 
 class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> {
   readonly map = new Map<string, string>();

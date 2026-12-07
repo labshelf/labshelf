@@ -40,7 +40,8 @@ describe("pageShares", () => {
     if (!live) { throw new Error("the page holds no connection"); }
     setFileText(live.session.openDoc("main.typ"), text, "local");
   };
-  const onDisk = (text: string) => async (): Promise<boolean> => (await profile.fs.readText(MAIN)) === text;
+  // A file the share has not written yet is not on disk, and not yet the text.
+  const onDisk = (text: string) => async (): Promise<boolean> => (await profile.fs.readText(MAIN).catch(() => undefined)) === text;
   const invite = () => ({ shareId: profile.shareId, shareKey: new Uint8Array(16).fill(7), relays: [{ url: "https://relay.example" }] });
 
   async function leaseIsFree(): Promise<boolean> {

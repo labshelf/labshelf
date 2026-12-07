@@ -1,5 +1,9 @@
 import type { HostEndpoint } from "@labshelf/core";
 import { attachHashHandlers } from "../../src/libraryUi/libraryPage";
+import { stubBootDocument } from "../support/noPageDocument";
+
+const unstubDocument = stubBootDocument();
+afterAll(unstubDocument);
 
 describe("router hashchange", () => {
   function attach(hash: string, paperIdAtPath: (path: string) => Promise<string | null> = async () => null) {

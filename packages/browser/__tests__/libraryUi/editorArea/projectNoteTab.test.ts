@@ -9,6 +9,7 @@
 // TabContext.noteViewState is the QmdViewStatePort; the helper port is the one getBrowserCellPorts(...).runCellIn(projectId) returns.
 import type { CellRequest, CellResult, ILogger } from "@labshelf/core";
 import { TAB_KINDS, type TabContext } from "../../../src/libraryUi/editorArea/tabKinds";
+import { memoryLibraryFs } from "../../support/memoryLibraryFs";
 
 // jsdom has no layout; CodeMirror measures text ranges.
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
@@ -48,7 +49,7 @@ async function open(text: string | null, noteViewState?: { load: jest.Mock; save
   const logger: ILogger = { log: async () => undefined, error: async () => undefined };
   const edits: Array<[string, string]> = [];
   const notes = { read: async () => text, editItem: async (_p: string, _path: string, id: string, body: string) => { edits.push([id, body]); } };
-  const ctx = { logger, tab: { setDirty: jest.fn(), onBeforeClose: jest.fn() }, project: () => ({ notes }), ...(noteViewState ? { noteViewState } : {}) } as unknown as TabContext;
+  const ctx = { logger, fs: memoryLibraryFs(), tab: { setDirty: jest.fn(), onBeforeClose: jest.fn() }, project: () => ({ notes }), ...(noteViewState ? { noteViewState } : {}) } as unknown as TabContext;
   document.body.replaceChildren();
   const host = document.createElement("div");
   document.body.append(host);

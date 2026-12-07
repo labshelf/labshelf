@@ -150,6 +150,21 @@ function createPaperTextPort(
   };
 }
 
+// A missing file reads as null; each backend words a missing file its own way, so the disk decides whether the read failed or the file is absent.
+function tolerantTextIo(fs: TextFileFs): { readText(path: string): Promise<string | null>; writeText(path: string, text: string): Promise<void> } {
+  return {
+    async readText(path) {
+      try {
+        return await fs.readText(path);
+      } catch (error) {
+        if (!(await fs.stat(path))?.isFile) return null;
+        throw error;
+      }
+    },
+    writeText: (path, text) => fs.writeText(path, text),
+  };
+}
+
 /**
  * @returns a SidecarPort reading and writing UTF-8 JSON through the library file system; a missing file reads as null.
  */
@@ -165,18 +180,7 @@ export function createSidecarPort(fs: BytesFileFs): SidecarPort {
  * records) through the library file system; a missing file or an unknown paper reads as null.
  */
 export function createPaperNotesPort(fs: TextFileFs): PaperNotesPort {
-  return createPaperTextPort({
-    async readText(path) {
-      try {
-        return await fs.readText(path);
-      } catch (error) {
-        // Each backend words a missing file its own way, so the disk decides whether the read failed or the file is absent.
-        if (!(await fs.stat(path))?.isFile) return null;
-        throw error;
-      }
-    },
-    writeText: (path, text) => fs.writeText(path, text),
-  }, async (paperId) => {
+  return createPaperTextPort(tolerantTextIo(fs), async (paperId) => {
     const record = await readCachedPaperRecord(paperId);
     return record && createPaperFiles(record.path, joinWith("/")).notes;
   });
@@ -186,7 +190,7 @@ export function createPaperNotesPort(fs: TextFileFs): PaperNotesPort {
  * @returns a port over the library's reader-themes.json through the library file system; a missing file reads as null.
  */
 export function createReaderThemesPort(fs: TextFileFs): ReaderThemesPort {
-  const port = createPaperTextPort(fs, () => layout.readerThemesPath());
+  const port = createPaperTextPort(tolerantTextIo(fs), () => layout.readerThemesPath());
   return { read: () => port.read(""), write: (text) => port.write("", text) };
 }
 
@@ -194,7 +198,7 @@ export function createReaderThemesPort(fs: TextFileFs): ReaderThemesPort {
  * @returns a port over the library's editor-prefs.json through the library file system; a missing file reads as null.
  */
 export function createEditorPrefsPort(fs: TextFileFs): EditorPrefsPort {
-  const port = createPaperTextPort(fs, () => layout.editorPrefsPath());
+  const port = createPaperTextPort(tolerantTextIo(fs), () => layout.editorPrefsPath());
   return { read: () => port.read(""), write: (text) => port.write("", text) };
 }
 

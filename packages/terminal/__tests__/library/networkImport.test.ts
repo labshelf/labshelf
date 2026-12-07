@@ -35,13 +35,13 @@ describe("identifier import", () => {
     expect(h.resolve).toHaveBeenCalledWith({ type: "doi", value: "10.1038/nature12373" });
     expect(outcome.status).toBe("added");
     if (outcome.status !== "added") { return; }
-    expect(outcome.record).toMatchObject({ id: "kucsko2013nanometre", hasPdf: false, doi: "10.1038/nature12373", journal: "Nature", year: 2013 });
+    expect(outcome.record).toMatchObject({ id: "kucsko2013nanometrescale", hasPdf: false, doi: "10.1038/nature12373", journal: "Nature", year: 2013 });
     expect(outcome.needsReview).toBe(false);
-    const folder = h.lib.paperDir("kucsko2013nanometre", "ML");
+    const folder = h.lib.paperDir("kucsko2013nanometrescale", "ML");
     expect(await listFiles(folder)).toEqual(["bib.bib", "metadata.yaml", "notes.qmd"]);
     const yaml = await readYaml(path.join(folder, "metadata.yaml"));
-    expect(yaml).toMatchObject({ citekey: "kucsko2013nanometre", status: "unread", source: "paper.pdf", doi: "10.1038/nature12373", authors: ["G. Kucsko", "P. C. Maurer"] });
-    expect(yaml["title"]).toBe("Nanometre scale thermometry in a living cell");
+    expect(yaml).toMatchObject({ citekey: "kucsko2013nanometrescale", status: "unread", source: "paper.pdf", doi: "10.1038/nature12373", authors: ["G. Kucsko", "P. C. Maurer"] });
+    expect(yaml["title"]).toBe("Nanometre-scale thermometry in a living cell");
     expect(await fs.readFile(path.join(folder, "bib.bib"), "utf8")).not.toContain("file =");
     const notFound = h.logs.find((l) => l.message === "No PDF found");
     expect(notFound).toMatchObject({ level: "INFO", context: { input: "10.1038/nature12373" } });
@@ -61,7 +61,7 @@ describe("identifier import", () => {
     const outcome = await importOne(h, "10.1038/nature12373");
 
     expect(outcome.status === "added" && outcome.record.hasPdf).toBe(true);
-    const folder = h.lib.paperDir("kucsko2013nanometre");
+    const folder = h.lib.paperDir("kucsko2013nanometrescale");
     expect(new Uint8Array(await fs.readFile(path.join(folder, "paper.pdf")))).toEqual(fakePdfBytes("oa"));
     expect(h.fetch).toHaveBeenCalledWith(
       "https://repo.example.org/nature12373.pdf",
@@ -190,10 +190,10 @@ describe("identifier import", () => {
   });
 
   it("de-duplicates the generated cite key against existing ids", async () => {
-    const h = await harness([{ id: "kucsko2013nanometre" }]);
+    const h = await harness([{ id: "kucsko2013nanometrescale" }]);
     h.resolve.mockResolvedValue(NATURE);
     const outcome = await importOne(h, "10.1038/nature12373");
-    expect(outcome.status === "added" && outcome.record.id).toBe("kucsko2013nanometrea");
+    expect(outcome.status === "added" && outcome.record.id).toBe("kucsko2013nanometrescalea");
   });
 
   it("records the DOI the user typed when the registry record has none", async () => {
