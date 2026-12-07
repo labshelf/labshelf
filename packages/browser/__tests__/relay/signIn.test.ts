@@ -302,18 +302,18 @@ it("6.3b surfaces Cloudflare's refusal handed back with the right state", async 
   expect(h.proxyFetch).not.toHaveBeenCalled();
 });
 
-it("6.3b rejects as cancelled when the owner closes the popup", async () => {
+it("6.3b keeps waiting when the popup reads as closed: Cloudflare's COOP cuts it off while the owner is still on the consent page", async () => {
   jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask"] });
   try {
     const h = popupHarness();
     const done = startPopup(h);
-    const settled = done.catch((e: unknown) => e);
     await popupOpened(h);
     h.popups[0]!.closed = true;
-    await jest.advanceTimersByTimeAsync(5_000);
-    expect(await settled).toBeInstanceOf(RelaySignInCancelledError);
-    expect(h.channels.every((c) => c.closed)).toBe(true);
-    expect(h.proxyFetch).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(h.channels.some((c) => !c.closed)).toBe(true);
+    h.broadcast({ state: h.popupState(), code: "the-code" });
+    await expect(done).resolves.toBeUndefined();
+    expect(h.proxyFetch).toHaveBeenCalled();
   } finally {
     jest.useRealTimers();
   }

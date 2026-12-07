@@ -9,7 +9,7 @@ import { readSiteHelper } from "../../helper/client";
 import type { SiteHelper } from "../../helper/siteHelper";
 import { readPlatformInfo } from "../../platform/platformInfo";
 import { runsOnSite } from "../../platform/extensionPort";
-import { signInInPopup } from "../../relay/signIn";
+import { RelaySignInCancelledError, signInInPopup } from "../../relay/signIn";
 import { openRemoteLibrary, type OpenState } from "../../remoteLibrary/mirrorClient";
 import { createMirrorFileSystem } from "../../remoteLibrary/mirrorFileSystem";
 import { attachPickedDir, openMirrorLibrary, readLibraryLocation, refreshFromFiles, type LibraryLocation } from "../libraryFileSystem";
@@ -66,9 +66,9 @@ async function openMirrorWithToken(accessToken: string, logger: ILogger): Promis
  * Signs in to Cloudflare in a popup, opens the owner's Mirror and makes it this page's library. The tokens stay in memory, so a
  * reload asks to sign in again; nothing of the Mirror is kept offline. Needs a click (the popup).
  */
-async function openCloudflareMirror(logger: ILogger): Promise<LibraryLocation> {
+async function openCloudflareMirror(logger: ILogger, signal?: AbortSignal): Promise<LibraryLocation> {
   const tokens = memorySecret();
-  await signInInPopup({ store: { tokens }, fetch: fetchNow, logger });
+  await signInInPopup({ store: { tokens }, fetch: fetchNow, logger, signal });
   const stored = JSON.parse((await tokens.get()) ?? "{}") as { accessToken?: unknown };
   await tokens.delete();
   if (typeof stored.accessToken !== "string") throw new Error("Cloudflare did not return a sign-in.");
@@ -197,6 +197,35 @@ export function mountSourceBanner(host: HTMLElement, options: SourceBannerOption
     button.addEventListener("click", () => openLibrary());
     return button;
   };
+  // The page cannot tell when the Cloudflare tab is closed (signIn.ts waitForHandBack), so while the sign-in waits the button stays
+  // clickable and cancels it.
+  const mirrorButton = (): HTMLButtonElement => {
+    const button = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button" });
+    const idle = (): void => setButton(button, "cloud", "Open my Cloudflare Mirror", false);
+    let waiting: AbortController | undefined;
+    idle();
+    button.addEventListener("click", () => void (async () => {
+      if (waiting) { waiting.abort(); return; }
+      const controller = new AbortController();
+      waiting = controller;
+      // Shown busy (spinning) but left enabled: the click cancels.
+      setButton(button, "cloud", "Cancel Cloudflare sign-in", true);
+      button.disabled = false;
+      try {
+        const next = await openCloudflareMirror(options.logger, controller.signal);
+        waiting = undefined;
+        return toLocation(next);
+      } catch (err) {
+        if (!(err instanceof RelaySignInCancelledError)) {
+          await options.logger.error("library.libraryLocation", err, { action: "Open my Cloudflare Mirror" });
+          showToast(formatError(err), "error");
+        }
+      }
+      waiting = undefined;
+      idle();
+    })());
+    return button;
+  };
   const trialButton = (): HTMLButtonElement => actionButton("play", "Try without installing", () => startTrial(options.logger), false);
   const helperSteps = (): HTMLElement => {
     // The site Helper is built on the first click, not when the gate draws.
@@ -241,7 +270,7 @@ export function mountSourceBanner(host: HTMLElement, options: SourceBannerOption
     if (site) {
       text.append(renderElement("div", { class: "lsrc-alt" },
         renderElement("p", { text: "Or open the library your computer mirrors to your Cloudflare account, for this visit." }),
-        actionButton("cloud", "Open my Cloudflare Mirror", () => openCloudflareMirror(options.logger), false)));
+        mirrorButton()));
     }
     if (canUseTrial()) {
       text.append(renderElement("div", { class: "lsrc-alt" },

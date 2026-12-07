@@ -25,10 +25,6 @@ const SITE_TOKEN_URL = "https://labshelf.org/api/oauth/token";
 const OAUTH_CHANNEL = "labshelf-oauth";
 const POPUP_STATE_PREFIX = "popup.";
 const POPUP_FEATURES = "popup,width=520,height=720";
-const POPUP_POLL_MS = 500;
-/** /open/ posts and then closes, so a popup seen closed may still have a message on its way. */
-const POPUP_CLOSED_GRACE_MS = 1_500;
-
 export class RelaySignInCancelledError extends Error {
   override readonly name = "RelaySignInCancelledError";
   constructor() { super("the Cloudflare sign-in was cancelled"); }
@@ -150,16 +146,18 @@ function readHandBack(data: unknown, state: string): HandBack | undefined {
   return undefined;
 }
 
-/** Resolves with the code /open/ hands back for `state`; rejects on a refusal, a closed popup, abort or timeout. */
+/**
+ * Resolves with the code /open/ hands back for `state`; rejects on a refusal, abort or timeout.
+ * PLATFORM: `popup.closed` is not a sign the owner gave up: dash.cloudflare.com sends Cross-Origin-Opener-Policy: same-origin, which cuts
+ * the popup off from this page, and the browser then reports it closed while the owner is still on the consent page. So a popup the owner
+ * really closes is only noticed through the caller's abort (the gate's cancel) or the timeout.
+ */
 function waitForHandBack(popup: PopupWindowLike, channel: OAuthChannelLike, state: string, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
-    let grace: ReturnType<typeof setTimeout> | undefined;
     const finish = (closePopup: boolean): void => {
       channel.onmessage = null;
       channel.close();
-      clearInterval(poll);
       clearTimeout(timer);
-      clearTimeout(grace);
       signal?.removeEventListener("abort", onAbort);
       if (closePopup && !popup.closed) { popup.close(); }
     };
@@ -170,10 +168,6 @@ function waitForHandBack(popup: PopupWindowLike, channel: OAuthChannelLike, stat
       if ("code" in handBack) { resolve(handBack.code); } else { reject(new CloudflareOauthError(handBack.error, handBack.detail)); }
     };
     const onAbort = (): void => { finish(true); reject(new RelaySignInCancelledError()); };
-    const poll = setInterval(() => {
-      if (!popup.closed || grace !== undefined) { return; }
-      grace = setTimeout(() => { finish(false); reject(new RelaySignInCancelledError()); }, POPUP_CLOSED_GRACE_MS);
-    }, POPUP_POLL_MS);
     const timer = setTimeout(() => { finish(true); reject(new Error(TIMEOUT_MESSAGE)); }, TIMEOUT_MS);
     if (signal?.aborted) { onAbort(); return; }
     signal?.addEventListener("abort", onAbort, { once: true });
