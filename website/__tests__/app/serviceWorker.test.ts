@@ -31,7 +31,10 @@ class FakeCaches {
   async delete(name: string): Promise<boolean> { return this.stores.delete(name); }
 }
 
-/** A network that answers every URL with a body naming it, records what was asked, and can be told to fail or to send headers. */
+/**
+ * A network that answers every URL with a body naming it, records what was asked, and can be told to fail or to send headers.
+ * Like the site (html_handling auto-trailing-slash), `…/index.html` arrives through a followed redirect: its response says `redirected`.
+ */
 class FakeNetwork {
   readonly asked: string[] = [];
   offline = false;
@@ -41,7 +44,9 @@ class FakeNetwork {
     const url = typeof input === "string" ? new URL(input, SCOPE).href : input.url;
     this.asked.push(url);
     if (this.offline) throw new TypeError("offline");
-    return new Response(`net:${url}`, { status: this.status.get(url) ?? 200, headers: this.headers.get(url) ?? {} });
+    const response = new Response(`net:${url}`, { status: this.status.get(url) ?? 200, headers: this.headers.get(url) ?? {} });
+    if (url.endsWith("/index.html")) Object.defineProperty(response, "redirected", { value: true });
+    return response;
   };
 }
 
@@ -61,18 +66,29 @@ describe("precache on install", () => {
     await worker.install();
     const store = caches.stores.get(cacheNameFor("aaa111"));
     expect([...(store?.entries.keys() ?? [])].sort()).toEqual(BUILD.precache.map((p) => `${SCOPE}${p}`).sort());
-    expect(network.asked.sort()).toEqual(BUILD.precache.map((p) => `${SCOPE}${p}`).sort());
+    expect(network.asked.sort()).toEqual(BUILD.precache.map((p) => `${SCOPE}${p.replace(/index\.html$/, "")}`).sort());
+  });
+
+  it("fetches a page from its folder and never stores a redirected response, which the browser refuses for a navigation", async () => {
+    const { caches, worker } = setup({ hash: "aaa111", precache: ["index.html", "reader/index.html"] });
+    await worker.install();
+    const store = caches.stores.get(cacheNameFor("aaa111"));
+    for (const response of store?.entries.values() ?? []) expect(response.redirected).toBe(false);
+    const fresh = setup();
+    const answer = await fresh.worker.handle(get("/app/reader/index.html?paper=1"));
+    expect(answer?.redirected).toBe(false);
+    expect([...(fresh.caches.stores.get(cacheNameFor("aaa111"))?.entries.values() ?? [])].every((r) => !r.redirected)).toBe(true);
   });
 
   it("fails the install when a shell file cannot be fetched, so a half-cached build never activates", async () => {
     const { network, worker } = setup();
-    network.status.set(`${SCOPE}reader/index.html`, 404);
+    network.status.set(`${SCOPE}reader/`, 404);
     await expect(worker.install()).rejects.toThrow();
   });
 
   it("does not cache a precache file the server marks no-store, and still installs", async () => {
     const { caches, network, worker } = setup();
-    network.headers.set(`${SCOPE}index.html`, { "Cache-Control": "no-store" });
+    network.headers.set(SCOPE, { "Cache-Control": "no-store" });
     await worker.install();
     expect(caches.stores.get(cacheNameFor("aaa111"))?.entries.has(`${SCOPE}index.html`)).toBe(false);
   });
@@ -91,10 +107,10 @@ describe("fetch: app shell", () => {
     const { network, worker } = setup();
     await worker.install();
     network.asked.length = 0;
-    expect(await text(worker.handle(get("/app/")))).toBe(`net:${SCOPE}index.html`);
-    expect(await text(worker.handle(get("/app/?source=mirror")))).toBe(`net:${SCOPE}index.html`);
-    expect(await text(worker.handle(get("/app/reader/")))).toBe(`net:${SCOPE}reader/index.html`);
-    expect(await text(worker.handle(get("/app/reader/index.html?paper=1")))).toBe(`net:${SCOPE}reader/index.html`);
+    expect(await text(worker.handle(get("/app/")))).toBe(`net:${SCOPE}`);
+    expect(await text(worker.handle(get("/app/?source=mirror")))).toBe(`net:${SCOPE}`);
+    expect(await text(worker.handle(get("/app/reader/")))).toBe(`net:${SCOPE}reader/`);
+    expect(await text(worker.handle(get("/app/reader/index.html?paper=1")))).toBe(`net:${SCOPE}reader/`);
     expect(network.asked).toEqual([]);
   });
 
@@ -203,7 +219,7 @@ describe("activate: a new build replaces the old cache", () => {
     const worker = createAppWorker({ build: { ...BUILD, hash: "bbb222" }, scopeUrl: SCOPE, caches: caches as unknown as CacheStorage, fetch: network.fetch as typeof fetch });
     await worker.install();
     await worker.activate();
-    expect(await text(worker.handle(get("/app/")))).toBe(`net:${SCOPE}index.html`);
+    expect(await text(worker.handle(get("/app/")))).toBe(`net:${SCOPE}`);
   });
 
   it("names cache by prefix and hash", () => {
@@ -246,7 +262,7 @@ describe("registerAppWorker", () => {
     network.asked.length = 0;
     let answered: Promise<Response> | undefined;
     listeners.get("fetch")!({ request: get("/app/"), respondWith: (p: Promise<Response>) => { answered = p; } });
-    expect(await (await answered)?.text()).toBe(`net:${SCOPE}index.html`);
+    expect(await (await answered)?.text()).toBe(`net:${SCOPE}`);
     expect(network.asked).toEqual([]);
 
     let passed = true;

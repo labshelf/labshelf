@@ -47,6 +47,25 @@ function cacheKey(url: URL): string {
   return key.href;
 }
 
+/**
+ * The URL a precache path is fetched from: a page's folder, not its `index.html`. The site serves folders (html_handling auto-trailing-slash)
+ * and answers `…/index.html` with a 307 to the folder; a followed redirect would be cached and refused by the browser for a navigation.
+ */
+function fetchUrlFor(path: string, scope: URL): URL {
+  const url = new URL(path, scope);
+  if (url.pathname.endsWith("/index.html")) url.pathname = url.pathname.slice(0, -"index.html".length);
+  return url;
+}
+
+/**
+ * The response as it may be stored: one that came through a redirect is copied into a fresh Response, since the browser refuses a
+ * redirected response for a navigation (ERR_FAILED) and a stored one keeps that flag.
+ */
+function unredirected(response: Response): Response {
+  if (!response.redirected) return response;
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 /** Whether the worker may keep this response: a complete 200 that does not forbid storing. */
 function storable(response: Response): boolean {
   return response.status === 200 && !/\bno-store\b/i.test(response.headers.get("Cache-Control") ?? "");
@@ -72,7 +91,7 @@ export function createAppWorker(env: AppWorkerEnv): AppWorker {
     const cache = await env.caches.open(name);
     const hit = await cache.match(key);
     if (hit) return hit;
-    const response = await env.fetch(request);
+    const response = unredirected(await env.fetch(request));
     if (storable(response)) await cache.put(key, response.clone());
     return response;
   }
@@ -81,9 +100,9 @@ export function createAppWorker(env: AppWorkerEnv): AppWorker {
     async install() {
       const cache = await env.caches.open(name);
       await Promise.all(env.build.precache.map(async (path) => {
-        const url = new URL(path, scope);
+        const url = fetchUrlFor(path, scope);
         // `reload` skips the HTTP cache, so the shell is exactly this build's files.
-        const response = await env.fetch(url.href, { cache: "reload" });
+        const response = unredirected(await env.fetch(url.href, { cache: "reload" }));
         if (!response.ok) throw new Error(`precache ${path}: HTTP ${response.status}`);
         if (storable(response)) await cache.put(cacheKey(url), response);
       }));
