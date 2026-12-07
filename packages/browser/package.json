@@ -7,6 +7,7 @@
     "build:chrome": "node build/build.mjs --target=chrome",
     "build:firefox": "node build/build.mjs --target=firefox",
     "dev:firefox": "node build/build.mjs --target=firefox && web-ext run --source-dir=dist/firefox",
+    "package:chrome": "node build/build.mjs --target=chrome && node build/packageChrome.mjs",
     "package:firefox": "node build/build.mjs --target=firefox && web-ext build --source-dir=dist/firefox --artifacts-dir=dist/xpi --filename labshelf-{version}.xpi --overwrite-dest",
     "typecheck": "tsc --noEmit -p ./",
     "lint": "node ../../scripts/lint/eslint.mjs",
