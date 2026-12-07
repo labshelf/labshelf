@@ -25,7 +25,13 @@ module.exports = {
   // needs, so tests compile with the aliased TypeScript 6 package instead.
   // See also .pnpmfile.cjs, which covers ts-jest's own require("typescript").
   transform: {
-    '^.+\\.tsx?$': ['ts-jest', { compiler: 'typescript-js', tsconfig: { paths: coreSubpaths } }],
+    '^.+\\.tsx?$': ['ts-jest', {
+      compiler: 'typescript-js',
+      tsconfig: { paths: coreSubpaths },
+      // The base tsconfig's Node16 module kind makes ts-jest warn (TS151002) that it wants isolatedModules; that
+      // would also drop type checking of the tests, so the warning is silenced instead.
+      diagnostics: { ignoreCodes: [151002] },
+    }],
   },
   roots: ['<rootDir>/__tests__', '<rootDir>/src', '<rootDir>/../core/src'],
   testMatch: ['**/__tests__/**/*.test.ts', '**/?(*.)+(spec|test).ts'],

@@ -10,7 +10,13 @@ const FOLDER = "/p/proj";
 const FILE = `${FOLDER}/main.tex`;
 const NOTE_PATH = "notes.qmd";
 const NOTE = (latex: string): string => `# Notes\n\n$$ ${latex} $$ {#eq-energy}\n`;
-const flush = async (): Promise<void> => { for (let i = 0; i < 20; i++) { await new Promise((resolve) => setImmediate(resolve)); } };
+const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+/** Waits until the marks of `uri` were set: hashing the copies uses real async crypto, which a fixed number of ticks cannot outwait on a slow runner. */
+async function untilMarked(set: jest.Mock, uri: unknown): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (!set.mock.calls.some((call) => call[0] === uri) && Date.now() < deadline) { await tick(); }
+  for (let i = 0; i < 5; i++) { await tick(); }
+}
 
 type Mocked = jest.Mock<unknown, unknown[]>;
 
@@ -38,7 +44,8 @@ describe("note links", () => {
 
   async function open(document: vscode.TextDocument): Promise<void> {
     (vscode.workspace as unknown as { _fireDocumentEvent: (kind: string, doc: unknown) => void })._fireDocumentEvent("open", document);
-    await flush();
+    const collection = (vscode.languages.createDiagnosticCollection as Mocked).mock.results.slice(-1)[0]!.value as { set: jest.Mock };
+    await untilMarked(collection.set, (document as { uri: unknown }).uri);
   }
 
   beforeEach(() => { jest.clearAllMocks(); });

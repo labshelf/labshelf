@@ -57,7 +57,9 @@ export class ListModel {
    */
   papers(): PaperEntry[] {
     const app = this.app;
-    const key = `${this.sourceKey()}\0${app.sort.key}${app.sort.reverse}\0${app.filter}\0${app.ctx.store.snapshot.scannedAt}`;
+    // The search text (notes, highlights) is indexed apart from the scan, so its version is part of the key too.
+    const store = app.ctx.store;
+    const key = `${this.sourceKey()}\0${app.sort.key}${app.sort.reverse}\0${app.filter}\0${store.snapshot.scannedAt}\0${store.searchTextVersion}`;
     if (this.papersCache?.key === key) { return this.papersCache.papers; }
     let papers: PaperEntry[];
     if (app.search !== undefined) {

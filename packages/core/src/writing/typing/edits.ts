@@ -1,7 +1,7 @@
 // Decides the edit each typing helper makes for a typed character, Backspace or Enter at one selection; undefined lets the editor's own edit happen.
 import { findEnvironmentToClose } from "../../latex/catalogCompletion.js";
 import { scanTypingContext, type TypingScan } from "./context.js";
-import type { TypingHelpers, TypingLanguage } from "./helpers.js";
+import type { TypingHelpers, TypingLanguage } from "./catalog.js";
 
 export interface TypingChange { from: number; to: number; insert: string }
 

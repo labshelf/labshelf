@@ -16,6 +16,12 @@ import { normalizeFolder } from "../../src/capture/pdfFinding";
 import { createLibraryMutations } from "../../src/storage/libraryMutations";
 import { fakeFiles, putFile, textAt } from "../support/fakeIdb";
 
+// Live-file reads ask the Web Locks API which files a tab holds; Node 22 has no navigator.locks, so no lock is held here.
+Object.defineProperty(navigator, "locks", {
+  value: { query: async () => ({ held: [], pending: [] }), request: async (name: string, ...rest: unknown[]) => (rest[rest.length - 1] as (lock: { name: string }) => unknown)({ name }) },
+  configurable: true,
+});
+
 const log: ILogger = { log: async () => undefined, error: async () => undefined };
 const mutations = createLibraryMutations(log);
 

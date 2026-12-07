@@ -224,14 +224,21 @@ describe("visible controls instead of a toolbar", () => {
     expect(root.querySelector(".qmd-editor-toolbar, [role='toolbar']:not([hidden])")).toBeNull();
   });
 
-  it("shows the formatting pill over a selection and its Bold button bolds it", async () => {
+  it("keeps the pill shut over a plain selection, and Mod-. opens it with a ⋯ menu whose Format ▸ Bold bolds the selection", async () => {
+    // A selection without a quoted paper has nothing but the ⋯ to show, so it does not open the pill on its own; the right click and Mod-. hold that menu.
     const { root, handle, changes } = setup("Hello world\n");
     const bubble = root.querySelector<HTMLElement>(".qmd-bubble")!;
     expect(bubble.hidden).toBe(true);
     await selectStart(root, handle, 5);
+    expect(bubble.hidden).toBe(true);
+    surface(root)!.dispatchEvent(new KeyboardEvent("keydown", { key: ".", ctrlKey: true, bubbles: true, cancelable: true }));
     expect(bubble.hidden).toBe(false);
     expect(bubble.classList.contains("ls-pill")).toBe(true);
-    bubble.querySelector<HTMLButtonElement>('button[aria-label="Bold"]')!.click();
+    bubble.querySelector<HTMLButtonElement>('button[aria-label="More"]')!.click();
+    const format = [...document.querySelectorAll<HTMLButtonElement>(".ls-menu-item")].find((item) => item.textContent?.includes("Format"))!;
+    format.click();
+    const bold = [...document.querySelectorAll<HTMLButtonElement>(".ls-menu-item")].find((item) => item.textContent?.includes("Bold"))!;
+    bold.click();
     await settleDebounce();
     expect(changes.at(-1)).toBe("**Hello** world\n");
   });

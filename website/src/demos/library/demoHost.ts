@@ -33,7 +33,6 @@ async function answer(library: DemoLibrary, m: UiToHost, post: (m: HostToUi) => 
     }
     case "paper.setStatus": library.setStatus(m.ids, m.status); break;
     case "paper.setTags": library.setTags(m.ids, m.add, m.remove); break;
-    case "paper.setNote": library.setNote(m.id, m.note); break;
     case "clipboard.write":
       await navigator.clipboard.writeText(m.text);
       post({ type: "notice", kind: "ok", text: m.label ? `Copied ${m.label}` : "Copied" });

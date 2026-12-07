@@ -27,11 +27,11 @@ describe("localStorage prefs", () => {
     prefs.save({ sortKey: "year", sortDir: -1 });
     prefs.saveDetailPane({ detailCollapsed: true });
     expect(prefs.load()).toMatchObject({ sortKey: "year", sortDir: -1 });
-    expect(prefs.detailPane()).toEqual({ detailCollapsed: true, detailWidth: null, rightPane: "details" });
+    expect(prefs.detailPane()).toEqual({ detailCollapsed: true, detailWidth: 360, rightPane: "details" });
     expect(prefs.treeExpanded()).toEqual(["papers/A"]);
     expect(prefs.collapsedSections()).toEqual(["projects"]);
     expect(Object.keys(JSON.parse(storage.getItem(PREFS_KEY)!)).sort()).toEqual([
-      "codeFont", "codeTheme", "collapsedSections", "columns", "detailCollapsed", "detailTab", "detailsPins", "rightPane", "secCollapsed", "sidebarCollapsed", "sidebarWidth", "sortDir", "sortKey",
+      "codeFont", "codeTheme", "collapsedSections", "columns", "detailCollapsed", "detailTab", "detailWidth", "detailsPins", "rightPane", "secCollapsed", "sidebarCollapsed", "sidebarWidth", "sortDir", "sortKey",
       "treeExpanded",
     ]);
   });

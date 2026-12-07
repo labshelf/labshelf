@@ -24,11 +24,6 @@ const ENV_EDGE = /\\(?:begin|end)\s*\{[^{}]*\}/g;
 const HEADING = /\\(?:part|chapter|(?:sub)*section|(?:sub)?paragraph)\*?\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g;
 const SHORT_TITLE = /(\\(?:part|chapter|(?:sub)*section|(?:sub)?paragraph|caption)\*?)\s*\[[^\]]*\]/g;
 
-/** The `[start, end)` ranges of `text` that hold math. */
-export function mathRanges(text: string): Array<[number, number]> {
-  return [...text.matchAll(MATH)].map((match) => [match.index, match.index + match[0].length]);
-}
-
 /** `text` with every math range blanked to spaces; same length as `text`. */
 export function blankMath(text: string): string {
   return text.replace(MATH, (math) => " ".repeat(math.length));

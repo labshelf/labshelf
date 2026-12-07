@@ -5,7 +5,7 @@ import {
   type SourceEditorInbound,
   type SourceEditorOutbound,
 } from "../../src/writing/protocol";
-import { TYPING_HELPER_IDS } from "../../src/writing/typing/helpers";
+import { TYPING_HELPER_IDS } from "../../src/writing/typing/catalog";
 
 const updates = [
   { clientID: "c1", changes: [{ from: 0, to: 0, insert: "x" }] },

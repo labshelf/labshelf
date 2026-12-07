@@ -1,0 +1,460 @@
+{
+  "packages/browser/__tests__/libraryUi/host/migration.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/glossary/glossaryOffer.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/glossary/paperGlossaryHost.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/libraryUi/editorArea/deckTab.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/libraryUi/editorArea/sourceTab.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/browser/src/libraryUi/host/context.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/libraryUi/host/migration.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/options/aiSettingsPort.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/browser/src/popup/captureFlow.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/popup/entry.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/storage/library/banner.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/writing/project.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/writing/projectGlossary.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/decks/dom/shell/html/posterStage.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/migration/apply/applyMigration.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/migration/node/zoteroDatabase.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/migration/zotero/annotations.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/qmd/compute/node/cellDriver.py.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/qmd/dom/foldPlugin.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/qmd/dom/foldViewState.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/qmd/dom/noteBar.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/qmd/dom/noteTools.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/ui/dom/widgets/floatingWindow.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/__tests__/writing/protocol.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/account/account.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/collab/session/shareConnection.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/decks/deckEdit.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/decks/dom/deckOverlay.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/decks/dom/openPosterPreview.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/glossary/paperGlossaryRuntime.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/helper/helperClient.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/latex/log.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/migration/formats/htmlToMarkdown.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/migration/plan/planMigration.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/chart/pgf.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/compute/node/managedR.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/cellLine.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/cellRunStatus.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/codeCellView.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/mountNoteFile.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/noteTools/console.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/noteTools/reviewSection.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/noteTools/structureSection.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/outputView.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/dom/plotView.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/editor/qmdBlocks.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/item/cellOutput.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/qmd/item/normaliseTex.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/reader/dom/hoverPreview.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/reader/dom/notesTab.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/reader/dom/reader.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/reader/dom/selectionBubble.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/settingsTab/dom/aiCardParts.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/settingsTab/dom/aiConnectionForm.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/settingsTab/dom/aiConnectionsCard.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/settingsTab/dom/aiFunctionCards.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/share/projectShare.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/tools/node/toolsService.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/tools/toolsPortHost.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/ui/dom/widgets/floatingWindow.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/writing/allProjects/dom/mountAllProjects.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/allProjects/dom/projectDetailPane.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/allProjects/serveAllProjects.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/consult/dom/createConsult.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/consult/dom/paperView.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/dom/sourceEditor/glossaryPanel.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/dom/sourceEditor/insertGap.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/dom/sourceEditor/paperPages.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/dom/sourceEditor/selectionPopup.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/dom/sourceEditor/sourceNotesPanel.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/writing/protocol.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/terminal/__tests__/cli/migrationCommands.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/vscode/__tests__/command/importLibrary.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/vscode/__tests__/consult/consultFiles.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/activation/node/desktopPlatform.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/activation/registerWritingView.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/activation/startExtension.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/ai/aiSettingsHost.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/collab/node/register.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/consult/consultFiles.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/glossary/paperGlossaryHost.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/glossary/projectGlossaryHost.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/vscode/src/reader/endpoint.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/spaces/view.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/writing/projects/tree.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/writing/sourceEditor/provider.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/vscode/src/writing/sourceEditor/webview/consultPorts.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/vscode/src/writing/sourceEditor/webview/sourceEditorEntry.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  }
+}

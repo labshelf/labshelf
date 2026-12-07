@@ -7,7 +7,7 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { DEFAULT_TYPING_HELPERS } from "../../../../src/writing/typing/index";
-import { createTypingSwitch } from "../../../../src/writing/dom/sourceEditor/typingHelpers";
+import { createTypingSwitch } from "../../../../src/writing/dom/sourceEditor/typingExtension";
 import { openTypingHelpersDialog } from "../../../../src/writing/dom/sourceEditor/editor";
 import { renderSourceMoreEntries } from "../../../../src/writing/dom/sourceEditor/toolbar";
 

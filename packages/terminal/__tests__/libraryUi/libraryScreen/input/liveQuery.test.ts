@@ -17,6 +17,8 @@ beforeEach(async () => {
   await seedLibrary(root);
   await writeNotes(root, ZEBRA, "Check the stripes");
   ({ ctx, app } = await openApp(root, tmp));
+  // has:note reads the notes index, which is built in the background at start-up.
+  await ctx.annotationsReady;
 });
 
 afterEach(async () => {

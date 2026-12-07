@@ -25,7 +25,7 @@ export function showPopover(el, html, className = "") {
   placeNextTo(el);
 }
 
-export function hidePopover() {
+function hidePopover() {
   clearTimeout(hideTimer);
   pop.hidden = true;
   owner?.classList.remove("on");
@@ -37,10 +37,6 @@ export function hidePopoverSoon(delay) {
 }
 
 export const popoverOwner = () => owner;
-
-export function onPopoverClick(handler) {
-  pop.addEventListener("click", handler);
-}
 
 export function initPopover() {
   pop.addEventListener("mouseenter", () => clearTimeout(hideTimer));

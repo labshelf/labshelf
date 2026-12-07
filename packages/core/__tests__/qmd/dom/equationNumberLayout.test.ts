@@ -13,7 +13,10 @@ jest.setTimeout(60000);
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const src = join(__dirname, "../../../src");
 
-function chromePath(): string {
+/** A Chrome to measure with: CHROME_BIN, Playwright's cached Chrome for Testing or an installed Google Chrome or Chromium; undefined when the machine has none. */
+function findChrome(): string | undefined {
+  const fromEnv = process.env["CHROME_BIN"];
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
   const cache = join(homedir(), "Library/Caches/ms-playwright");
   const found = existsSync(cache) ? readdirSync(cache).filter((name) => name.startsWith("chromium-")).sort().reverse() : [];
   for (const dir of found) {
@@ -21,16 +24,22 @@ function chromePath(): string {
       if (existsSync(join(cache, dir, rel))) return join(cache, dir, rel);
     }
   }
-  const system = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-  if (existsSync(system)) return system;
-  throw new Error("No Chrome for Testing under ~/Library/Caches/ms-playwright and no Google Chrome in /Applications");
+  const installed = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
+  ];
+  return installed.find((path) => existsSync(path));
 }
+
+// The layout can only be measured in a real browser, so a machine without one skips this test instead of failing it.
+const chrome = findChrome();
+const itWithChrome = chrome ? it : it.skip;
 
 let handle: QmdEditorHandle | undefined;
 afterEach(() => { handle?.destroy(); handle = undefined; document.body.innerHTML = ""; });
 
 describe("equation number layout", () => {
-  it("keeps the step marks of a numbered display equation clear of its (n)", async () => {
+  itWithChrome("keeps the step marks of a numbered display equation clear of its (n)", async () => {
     const root = document.body.appendChild(document.createElement("div"));
     const body = "$$\nx = y\n$$ {#eq-smith-5}\n\n[smith, Eq. (5), p. 6](labshelf://paper/smith?page=6)\n";
     const onEvalMath = (_request: unknown, callback: (result: unknown) => void): void => {
@@ -60,7 +69,7 @@ describe("equation number layout", () => {
     try {
       const file = join(dir, "page.html");
       writeFileSync(file, `<!doctype html><style>${css}</style><body style="width:900px"><div class="qmd-editor">${root.innerHTML}</div><script>${script}</script></body>`);
-      const dom = execFileSync(chromePath(), ["--headless=new", "--disable-gpu", "--no-sandbox", "--window-size=1280,800", "--virtual-time-budget=2000", "--dump-dom", `file://${file}`], { encoding: "utf8" });
+      const dom = execFileSync(chrome!, ["--headless=new", "--disable-gpu", "--no-sandbox", "--window-size=1280,800", "--virtual-time-budget=2000", "--dump-dom", `file://${file}`], { encoding: "utf8" });
       const result = /data-result="([^"]*)"/.exec(dom)?.[1]?.replace(/&quot;/g, '"');
       expect(result).toBeDefined();
       expect(JSON.parse(result!)).toMatchObject({ overlaps: false });

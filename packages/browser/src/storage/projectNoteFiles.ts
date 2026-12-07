@@ -1,5 +1,5 @@
 // Gives ProjectNotesStore and the "Send to…" writer the files of a library project: every path is relative to the project folder.
-import type { IProjectAssetWriter, IProjectNoteFiles, LibraryFileSystem } from "@labshelf/core";
+import type { IProjectNoteFiles, LibraryFileSystem } from "@labshelf/core";
 
 /** Resolves a project id to its folder in the library; rejects when the project is not there. */
 export type ProjectFolderOf = (projectId: string) => Promise<string>;
@@ -37,17 +37,6 @@ export function createProjectNoteFiles(fs: LibraryFileSystem, folderOf: ProjectF
       const dir = dirname(path);
       if (dir) await fs.ensureDir(`${folder}/${dir}`);
       await fs.writeFile(`${folder}/${path}`, encoder.encode(text));
-    },
-  };
-}
-
-export function createProjectAssetWriter(fs: LibraryFileSystem, folderOf: ProjectFolderOf): IProjectAssetWriter {
-  return {
-    async write(projectId, path, bytes) {
-      const folder = await folderOf(projectId);
-      const dir = dirname(path);
-      if (dir) await fs.ensureDir(`${folder}/${dir}`);
-      await fs.writeFile(`${folder}/${path}`, bytes);
     },
   };
 }

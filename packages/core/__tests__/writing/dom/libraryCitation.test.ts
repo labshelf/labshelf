@@ -14,7 +14,8 @@ import { pickLibraryCitation, type CitePick, type CitePickMemory } from "../../.
 import { createLibraryCitation, insertScopedCitation, type LibraryCitationDeps } from "../../../src/writing/dom/sourceEditor/libraryCitation.js";
 import { mountPaperPages } from "../../../src/writing/dom/sourceEditor/paperPages.js";
 
-jest.mock("../../../src/writing/dom/sourceEditor/paperPages.js", () => ({ mountPaperPages: jest.fn() }));
+// Only the PDF view is replaced (jsdom cannot render pages); the pin and selection helpers stay real.
+jest.mock("../../../src/writing/dom/sourceEditor/paperPages.js", () => ({ ...jest.requireActual("../../../src/writing/dom/sourceEditor/paperPages.js"), mountPaperPages: jest.fn() }));
 const mountPages = mountPaperPages as jest.MockedFunction<typeof mountPaperPages>;
 type PagesOptions = Parameters<typeof mountPaperPages>[1];
 

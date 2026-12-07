@@ -1,6 +1,6 @@
 // Tells what a selection of a LaTeX or Typst source is on (prose, math, a citation key, a reference or label, several lines), for the actions the selection popup suggests, and derives the text edits of those actions.
 import { scanTypingContext } from "../typing/context.js";
-import type { TypingLanguage } from "../typing/helpers.js";
+import type { TypingLanguage } from "../typing/catalog.js";
 
 /** Where "Page…" puts the cursor: an empty argument inserted at `at`, or the existing one selected. */
 export type CitationPageTarget =

@@ -160,6 +160,12 @@ describe("the note key opens notes.qmd in $EDITOR", () => {
 
   async function open(): Promise<void> {
     ({ ctx, app } = await openApp(root, tmp));
+    // The start-up search index and the first preview read (kicked off by drawing a frame) run in the background; one
+    // that resolves after the editor wrote notes.qmd would overwrite the reloaded notes with the old text, so let them
+    // finish first.
+    await ctx.annotationsReady;
+    app.frame();
+    await eventually(() => app.notesLoading.size === 0, "the first notes read to finish", app);
   }
 
   beforeEach(async () => {

@@ -18,9 +18,9 @@ export interface NoteBarEditor { readonly itemId: string; readonly handle: impor
 
 /** The title of a run control while the note has no runner. */
 export const NO_RUNNER_TITLE = "No runner for this note";
-export const RUN_ALL_KEY = "Mod-Shift-Enter";
-export const NEXT_PROBLEM_KEY = "F8";
-export const PREVIOUS_PROBLEM_KEY = "Shift-F8";
+const RUN_ALL_KEY = "Mod-Shift-Enter";
+const NEXT_PROBLEM_KEY = "F8";
+const PREVIOUS_PROBLEM_KEY = "Shift-F8";
 
 /**
  * The cells of every editor in order, as the run coordinator drives them: section keys prefixed with the item id, so a section never spans
@@ -69,7 +69,7 @@ function jumpProblem(editors: () => readonly NoteBarEditor[], itemId: string, di
 }
 
 /** The note menu's Next / Previous problem: from the focused editor, else from the edge of the first (last) editor. */
-export function jumpFromMenu(editors: () => readonly NoteBarEditor[], from: NoteBarEditor | undefined, dir: -1 | 1): void {
+function jumpFromMenu(editors: () => readonly NoteBarEditor[], from: NoteBarEditor | undefined, dir: -1 | 1): void {
   if (from) { jumpProblem(editors, from.itemId, dir); return; }
   const list = editors();
   for (const editor of dir > 0 ? list : [...list].reverse()) if (editor.handle.revealProblem(dir, "edge")) return;

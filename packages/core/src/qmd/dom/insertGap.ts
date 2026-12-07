@@ -12,7 +12,7 @@ import { insertPanel } from "./qmdControls.js";
 const { code_cell: codeCell, output: outputNode, paragraph } = qmdSchema.nodes;
 
 /** Whether `doc` is an empty note: one empty paragraph (the placeholder's test). */
-export function isEmptyNote(doc: ProseNode): boolean {
+function isEmptyNote(doc: ProseNode): boolean {
   const first = doc.firstChild;
   return doc.childCount === 1 && first !== null && first.type === paragraph && first.content.size === 0;
 }

@@ -1,6 +1,6 @@
 // The insertions a plain click offers in the source editor's bubble, per language and per what the click lands on (see deriveInsertContext).
 import type { IconName } from "../../ui/icons/index.js";
-import type { TypingLanguage } from "../typing/helpers.js";
+import type { TypingLanguage } from "../typing/catalog.js";
 import type { InsertContext } from "./context.js";
 
 /** Host actions an insertion runs; each is offered only when the host gives it. */

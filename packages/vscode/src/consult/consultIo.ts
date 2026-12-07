@@ -20,7 +20,7 @@ export interface VscodeConsultDeps {
  * The folder a consult's code paths are relative to: the panel's project, else the first workspace folder (a reader has no project), else none,
  * which lists no code and offers no Browse….
  */
-export function deriveConsultCodeRoot(projectFolder: string | undefined): vscode.Uri | undefined {
+function deriveConsultCodeRoot(projectFolder: string | undefined): vscode.Uri | undefined {
   if (projectFolder !== undefined) return vscode.Uri.file(projectFolder);
   return vscode.workspace.workspaceFolders?.[0]?.uri;
 }

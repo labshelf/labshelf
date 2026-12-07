@@ -1,4 +1,8 @@
-// Pins the browser tab registry: each kind loads a body module.
+/**
+ * Pins the browser tab registry: each kind loads a body module, and some bodies build DOM when their module loads.
+ * @jest-environment jsdom
+ * @jest-environment-options {"customExportConditions": ["node", "node-addons"]}
+ */
 import { TAB_KINDS } from "../../../src/libraryUi/editorArea";
 
 describe("tab kinds", () => {

@@ -19,19 +19,14 @@ jest.mock("@labshelf/core/dom", () => ({
   },
 }));
 
-/** The Add comment popover's button labelled `label`. */
-const popoverButton = (label: string): HTMLButtonElement =>
-  [...document.body.querySelectorAll<HTMLButtonElement>(".ls-note-popover button")].find((button) => button.textContent === label)!;
+/** The Add comment popover's close icon, which saves what was typed and closes it. */
+const closeIcon = (): HTMLButtonElement => document.body.querySelector<HTMLButtonElement>('.ls-note-popover button[aria-label="Close"]')!;
 
-/** Waits for the Add comment popover, types `text` in it and sends it, or cancels it when `text` is undefined. */
+/** Waits for the Add comment popover, types `text` in it when given, and closes it with the close icon (which makes the comment when text was typed). */
 async function answerDialog(text: string | undefined): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
-  if (text === undefined) {
-    popoverButton("Cancel").click();
-    return;
-  }
-  typed.type!(text);
-  popoverButton("Comment").click();
+  if (text !== undefined) typed.type!(text);
+  closeIcon().click();
 }
 
 // Verifies the page's comment store persists add, reply and resolve in comments.qmd and leaves an invalid file untouched.
@@ -291,6 +286,9 @@ describe("commentMarks", () => {
   });
 
   describe("add comment", () => {
+    // An earlier test leaves its popover open when its editor is destroyed.
+    beforeEach(() => { document.body.querySelectorAll(".ls-note-popover").forEach((each) => each.remove()); });
+
     it("has no Add comment button in the footer", async () => {
       const { editor, host } = await mount("one\ntwo\n", []);
       expect(host.querySelector(".ls-add-comment")).toBeNull();
@@ -309,7 +307,7 @@ describe("commentMarks", () => {
       await editor.dispose();
     });
 
-    it("opens a note-like popover that quotes the selection, offers only text and closes after sending", async () => {
+    it("opens a note-like popover that quotes the selection, has only a text editor and closes when closed", async () => {
       const { editor, host, view } = await mount("one\ntwo\n", []);
       view.dispatch({ selection: { anchor: 4, head: 7 } });
       pressAddComment(view);
@@ -325,27 +323,13 @@ describe("commentMarks", () => {
       await editor.dispose();
     });
 
-    it("asks for text instead of sending an empty comment, and the close icon dismisses it", async () => {
-      const { editor, host, view, added } = await mount("one\ntwo\n", []);
-      view.dispatch({ selection: { anchor: 4, head: 7 } });
-      pressAddComment(view);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      popoverButton("Comment").click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(document.body.querySelector(".ls-note-popover .ls-comment-status")!.textContent).toBe("Write a comment");
-      document.body.querySelector<HTMLButtonElement>('.ls-note-popover button[aria-label="Close"]')!.click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(document.body.querySelector(".ls-note-popover")).toBeNull();
-      expect(added).toEqual([]);
-      await editor.dispose();
-    });
-
-    it("adds nothing when the input is cancelled", async () => {
-      const { editor, host, view, added } = await mount("one\ntwo\n", []);
+    it("makes no comment when the close icon is used with nothing typed", async () => {
+      const { editor, view, added } = await mount("one\ntwo\n", []);
       view.dispatch({ selection: { anchor: 4, head: 7 } });
       pressAddComment(view);
       await answerDialog(undefined);
       await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(document.body.querySelector(".ls-note-popover")).toBeNull();
       expect(added).toEqual([]);
       await editor.dispose();
     });

@@ -1,5 +1,6 @@
 // Pins the browser Spaces host's checklist progress and library snapshot wiring.
 import { createLoopbackTransport, type ILogger, type ProjectLibraryPort } from '@labshelf/core';
+import { reportPageWrites } from '../../src/collab';
 import { createPageSpaces } from '../../src/libraryUi/spaces';
 import { memoryLibraryFs } from '../support/memoryLibraryFs';
 
@@ -41,7 +42,6 @@ it('opens a fresh project entry by settings id when the host cache is empty', as
   spaces.dispose();
 });
 it('reads projects created after the cached host list and notifies on local edits', async () => {
-  const { reportPageWrites } = await import('../../src/collab');
   const fs = reportPageWrites(memoryLibraryFs());
   const projects = { onDidChange: () => () => {}, list: async () => [], open: jest.fn() } as unknown as ProjectLibraryPort;
   const { ui } = createLoopbackTransport();

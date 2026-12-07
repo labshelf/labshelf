@@ -6,7 +6,7 @@ import { formatError } from "../../errors/index.js";
 import { isRecord } from "../../guards/index.js";
 import type { ILogger } from "../../ports/index.js";
 import { EDITOR_POPUP_DEFAULTS, formatSelectionPopupPrefs, isSameSelectionPopup, parseSelectionPopupPrefs, type EditorPopupKey, type SelectionPopupPrefs } from "../selectionPopup/prefs.js";
-import { DEFAULT_TYPING_HELPERS, TYPING_HELPER_IDS, isSameTypingHelpers, type TypingHelperId, type TypingHelpers } from "./helpers.js";
+import { DEFAULT_TYPING_HELPERS, TYPING_HELPER_IDS, isSameTypingHelpers, type TypingHelperId, type TypingHelpers } from "./catalog.js";
 
 /** The only version this code writes; a file with a higher one is read-only. */
 const EDITOR_PREFS_VERSION = 1;
