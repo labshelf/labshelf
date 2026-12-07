@@ -13,7 +13,7 @@
     "directory": "packages/vscode"
   },
   "bugs": {
-    "url": "https://github.com/labshelf/releases/issues"
+    "url": "https://github.com/labshelf/labshelf/issues"
   },
   "galleryBanner": {
     "color": "#0d1118",

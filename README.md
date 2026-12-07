@@ -93,15 +93,8 @@ LabShelf also comes as a browser extension and a terminal app, working on the sa
 
 ## License
 
-[AGPL-3.0](https://github.com/labshelf/labshelf/blob/main/LICENSE). Source: [github.com/labshelf/labshelf](https://github.com/labshelf/labshelf). Issues: [github.com/labshelf/releases](https://github.com/labshelf/releases/issues).
+[AGPL-3.0](https://github.com/labshelf/labshelf/blob/main/LICENSE). Source: [github.com/labshelf/labshelf](https://github.com/labshelf/labshelf). Issues: [github.com/labshelf/labshelf/issues](https://github.com/labshelf/labshelf/issues).
 
-## Working in this repository
+## Contributing
 
-Read the guidance relevant to the task:
-
-- [Product](documents/product.md): audience, purpose and product concepts.
-- [UI and UX](documents/ui.md): interaction and presentation decisions.
-- [Code](documents/code.md): architecture, boundaries and data handling.
-- [Contracts](documents/contracts/): persistent formats and protocols; open only those affected by the change.
-
-These describe product direction and engineering rules. Check the implementation for current capabilities; screens and ideas alone do not establish that a feature works.
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build LabShelf and where the guidance for each kind of change lives.

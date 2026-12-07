@@ -90,4 +90,4 @@ LabShelf also comes as a browser extension and a terminal app, working on the sa
 
 ## License
 
-[AGPL-3.0](https://github.com/labshelf/labshelf/blob/main/LICENSE). Source: [github.com/labshelf/labshelf](https://github.com/labshelf/labshelf). Issues: [github.com/labshelf/releases](https://github.com/labshelf/releases/issues).
+[AGPL-3.0](https://github.com/labshelf/labshelf/blob/main/LICENSE). Source: [github.com/labshelf/labshelf](https://github.com/labshelf/labshelf). Issues: [github.com/labshelf/labshelf/issues](https://github.com/labshelf/labshelf/issues).

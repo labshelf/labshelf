@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/labshelf/labshelf/discussions
+    about: Ask how to do something or discuss an idea before it becomes a request.
+  - name: LabShelf Discord
+    url: https://discord.gg/TE8nbeZdxf
+    about: Chat with other users and the developer.
+  - name: Security problem
+    url: https://github.com/labshelf/labshelf/blob/main/SECURITY.md
+    about: Report it privately by email.

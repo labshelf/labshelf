@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in LabShelf does not work as expected.
+labels: [bug]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options:
+        - VS Code extension
+        - Browser extension
+        - Terminal app
+        - LabShelf Helper
+        - Website
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LabShelf version
+      description: In VS Code, the version shown in the Extensions view.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and editor or browser version
+      placeholder: macOS 15, VS Code 1.107
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: In VS Code, Output → LabShelf. Remove anything private before pasting.
