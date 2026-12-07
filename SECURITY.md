@@ -1,6 +1,6 @@
 # Security policy
 
-Please report security problems privately by email to [labshelf@proton.me](mailto:labshelf@proton.me), not in a public issue.
+Please report security problems privately by email to [contact@labshelf.org](mailto:contact@labshelf.org), not in a public issue.
 
 Include the app and version (VS Code extension, browser extension, terminal app or LabShelf Helper), what an attacker could do, and the steps to reproduce it. You will get an answer within a week.
 

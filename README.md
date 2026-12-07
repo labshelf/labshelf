@@ -1,5 +1,7 @@
 # LabShelf
 
+[![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/LabShelf.labshelf.svg?label=VS%20Code%20Marketplace&color=1f6feb)](https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf) [![CI](https://github.com/labshelf/labshelf/actions/workflows/ci.yml/badge.svg)](https://github.com/labshelf/labshelf/actions/workflows/ci.yml) [![License: AGPL-3.0](https://img.shields.io/github/license/labshelf/labshelf)](https://github.com/labshelf/labshelf/blob/main/LICENSE) [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/TE8nbeZdxf)
+
 **Turn the papers you read into the work you write.**
 
 **[Install LabShelf from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf)**, or search for **LabShelf** in the Extensions view of VS Code.

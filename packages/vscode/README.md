@@ -1,5 +1,7 @@
 # LabShelf for VS Code
 
+[![License: AGPL-3.0](https://img.shields.io/github/license/labshelf/labshelf)](https://github.com/labshelf/labshelf/blob/main/LICENSE) [![GitHub stars](https://img.shields.io/github/stars/labshelf/labshelf?style=flat)](https://github.com/labshelf/labshelf) [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/TE8nbeZdxf)
+
 **Turn the papers you read into the work you write.**
 
 LabShelf brings your paper library, computational notes and LaTeX or Typst manuscripts into VS Code. Keep the passage behind a citation and the calculation behind an equation within reach as you write.

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use LabShelf in your research, please cite it as below."
+type: software
+title: "LabShelf"
+abstract: "A local-first workspace that connects reading papers, developing ideas in computational notes and writing LaTeX or Typst manuscripts, available as a VS Code extension, a browser extension and a terminal app."
+authors:
+  - family-names: "Nasser"
+    given-names: "Luca Marinho"
+version: "0.0.6"
+date-released: "2026-12-05"
+license: AGPL-3.0-only
+repository-code: "https://github.com/labshelf/labshelf"
+url: "https://labshelf.org"
+keywords:
+  - reference manager
+  - research
+  - latex
+  - typst
+  - scientific writing
+  - vscode-extension
