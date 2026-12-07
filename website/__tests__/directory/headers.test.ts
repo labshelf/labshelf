@@ -118,7 +118,8 @@ describe("_headers", () => {
     expect(csp.get("img-src")).toEqual(["'self'", "data:", "blob:"]);
     expect(csp.get("font-src")).toEqual(["'self'"]);
     expect(csp.get("manifest-src")).toEqual(["'self'"]);
-    expect(csp.get("frame-ancestors")).toEqual(["'none'"]);
+    expect(csp.get("frame-ancestors")).toEqual(["'self'"]);
+    expect(csp.get("frame-src")).toEqual(["'self'", "blob:"]);
     expect(csp.get("base-uri")).toEqual(["'self'"]);
     expect(csp.get("form-action")).toEqual(["'self'"]);
     expect(csp.has("upgrade-insecure-requests")).toBe(false);
