@@ -17,7 +17,7 @@ import { bundledCellDrivers, createNodeCellRunner, createSharedPythonProvider, l
 import type { HelperLogger } from "./helperPrivacy.js";
 import { createProjectHandlers, createTemplatePublishHandlers, createTexInstallHandlers } from "./projectHandlers.js";
 import { createBuildHandlers } from "./helperBuild.js";
-import { answerHello, createHelperAnswerer, HELPER_CAPABILITIES, runHelperLoop, type HelloAnswer, type HelperHandler, type HelperSend } from "./helperHandlers.js";
+import { answerHello, createHelperAnswerer, HELPER_CAPABILITIES, runHelperLoop, type HelloAnswer, type HelperAnswerer, type HelperHandler, type HelperSend } from "./helperHandlers.js";
 import { createLibraryProjects } from "./helperProjects.js";
 import { createFrameWriter, type HelperServer } from "./helperConnection.js";
 import { createOcrHandlers } from "./ocrHandlers.js";
@@ -350,10 +350,19 @@ function createDispatcher(
   );
 }
 
-export async function runHelperHost(options: HelperHostOptions): Promise<void> {
+type HelperSession = {
+  dispatcher: ReturnType<typeof createDispatcher>;
+  tex: ReturnType<typeof createSharedTexProvider>;
+  python: PythonProvider;
+  /** Cancels the running builds and stops the template publishing. */
+  stop(): void;
+  /** Waits for the accepted messages, then disposes the runners and tools; `beforeProjects` runs just before the projects close. */
+  finish(beforeProjects?: () => Promise<void>): Promise<void>;
+};
+
+/** The handlers and tools one helper run answers with; the stdio session and the site sockets share this composition. */
+function createHelperSession(options: HelperHostOptions): HelperSession {
   const { dataDir, logger, helperVersion, host } = options;
-  // INVARIANT: stdout carries frames only, so nothing in the helper may call console.log.
-  const send = createFrameWriter(options.output ?? process.stdout, logger);
   const tex = createSharedTexProvider({ env: process.env, platform: process.platform, homeDir: os.homedir(), logger, fetchImpl: fetch });
   const python = options.python ?? createSharedPythonProvider({ env: process.env, platform: process.platform, homeDir: os.homedir(), logger, fetchImpl: fetch });
   const projects = createLibraryProjects({ logger });
@@ -363,6 +372,53 @@ export async function runHelperHost(options: HelperHostOptions): Promise<void> {
   const toolsPort = createHelperToolsPort({ dataDir, logger, python, pix2tex: pix2tex.provider });
   const tools = createToolsHandlers(toolsPort, logger);
   const dispatcher = createDispatcher({ dataDir, logger, helperVersion, host }, { projects, builds, publishing, cells, pix2tex, tex, python, tools });
+  return {
+    dispatcher, tex, python,
+    stop: () => { builds.cancelAll(); publishing.dispose(); },
+    finish: async (beforeProjects) => {
+      await dispatcher.drain();
+      await runner.dispose();
+      pix2tex.runner.dispose();
+      tools.dispose();
+      toolsPort.dispose();
+      await beforeProjects?.();
+      await projects.closeAll();
+    },
+  };
+}
+
+/**
+ * The answerers of the site sockets (helper.md#transport): every authenticated socket gets its own helper session, built when the
+ * socket authenticates and ended by the answerer's `close` when the socket closes, so its builds, cells and projects end with it.
+ * `dispose` ends every session still live.
+ */
+export function createSiteAnswerers(options: HelperHostOptions): { answerer(): HelperAnswerer; dispose(): Promise<void> } {
+  const live = new Set<() => Promise<void>>();
+  const end = async (session: HelperSession): Promise<void> => {
+    session.stop();
+    await session.finish();
+  };
+  return {
+    answerer: () => {
+      const session = createHelperSession(options);
+      let ending: Promise<void> | undefined;
+      const close = (): Promise<void> => {
+        live.delete(close);
+        return (ending ??= end(session));
+      };
+      live.add(close);
+      return { ...session.dispatcher, close };
+    },
+    dispose: async () => { await Promise.all([...live].map((close) => close())); },
+  };
+}
+
+export async function runHelperHost(options: HelperHostOptions): Promise<void> {
+  const { logger, helperVersion, host } = options;
+  // INVARIANT: stdout carries frames only, so nothing in the helper may call console.log.
+  const send = createFrameWriter(options.output ?? process.stdout, logger);
+  const session = createHelperSession(options);
+  const { dispatcher, tex, python } = session;
   let socket: HelperServer | undefined;
   const hello: HelloAnswer = async (message, reply) => {
     socket = await answerHello(message, reply, {
@@ -372,20 +428,13 @@ export async function runHelperHost(options: HelperHostOptions): Promise<void> {
     return socket !== undefined;
   };
   const rejection = runOnce(options.afterVersionRejected, (error) => logger.error("helper", error, { step: "afterVersionRejected" }));
-  await logger.log("INFO", "helper", "Helper started", { version: helperVersion, host, dataDir });
+  await logger.log("INFO", "helper", "Helper started", { version: helperVersion, host, dataDir: options.dataDir });
   try {
     await runHelperLoop(options.input ?? process.stdin, hello, send, logger, rejection.run);
   } finally {
-    builds.cancelAll();
-    publishing.dispose();
+    session.stop();
     await socket?.close();
-    await dispatcher.drain();
-    await runner.dispose();
-    pix2tex.runner.dispose();
-    tools.dispose();
-    toolsPort.dispose();
-    await rejection.settled();
-    await projects.closeAll();
+    await session.finish(() => rejection.settled());
     await logger.log("INFO", "helper", "Input closed; helper exits");
   }
 }
