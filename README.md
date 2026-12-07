@@ -8,7 +8,7 @@
 
 LabShelf brings your paper library, computational notes and LaTeX or Typst manuscripts into VS Code. Keep the passage behind a citation and the calculation behind an equation within reach as you write.
 
-![LabShelf in VS Code: the library sidebar and a LaTeX manuscript with its built PDF beside the source](packages/vscode/marketplace/overview.png)
+![LabShelf tour: library, a note solving an equation from a paper, citing a highlight, consulting code, a generated TikZ figure and the outline](packages/vscode/marketplace/tour.gif)
 
 Built for researchers and students who work with papers, equations and code. Your library lives in a folder you choose, with notes in Quarto Markdown and manuscripts in LaTeX or Typst.
 

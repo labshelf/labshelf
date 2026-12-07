@@ -1,0 +1,9 @@
+schema: session/v1
+id: "1"
+goal: >-
+  Seed the demo content and script beats 1-5 (library, Details edit, Share, equation to a note with a Mathematica and a
+  Python cell, templates) as a working tour take, probing selectors one beat at a time. Start from research/findings.md.
+depends_on: []
+owns: [website/tools/record/vscode/host.mjs, website/tools/record/vscode/tourTake.mjs, website/tools/record/tour.mjs]
+status: pending
+packages: []

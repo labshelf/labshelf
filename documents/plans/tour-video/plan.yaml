@@ -1,0 +1,28 @@
+schema: plan/v1
+slug: tour-video
+title: A 35-second tour video of the VS Code extension
+status: draft
+level: N2
+goal: >-
+  Record packages/vscode/marketplace/tour.mp4 (at most 35 s) and tour.gif (at most about 8 MB) with the scripted
+  recorder in website/tools/record/, showing the whole extension in ten beats: library with folders, Details edit,
+  Share, equation extraction into a note solved with Mathematica and plotted with Python, templates, LaTeX and Typst
+  projects, citing a highlight with its popup, citing consulted code, a generated TikZ figure, and the centre outline.
+decisions:
+  - {id: D1, text: "Reuse website/tools/record (launchHost, takes, screencast, encode.mjs); add a tour take and entry script rather than a new recorder.", why: "the recorder already drives an isolated VS Code on the demo library."}
+  - {id: D2, text: "Seeded content (Typst project, code file, My template, DPO note with cells) is allowed and disclosed in the report; nothing is faked on screen.", why: "the demo library lacks a Typst project, a code file and a template."}
+  - {id: D3, text: "Record at natural pace, then cut with ffmpeg (trim waits, speed up typing, compile and runs, jump cuts) and hold results long enough to read; at most 35 s.", why: "user set the limit to 35 s."}
+  - {id: D4, text: "Do not edit READMEs or commit the media; the user reviews the video first.", why: "user review before publishing."}
+acceptance:
+  - {id: A1, check: "tour.mp4 exists, at most 35 s, and shows beats 1-10 in order, or the report names each skipped beat and why"}
+  - {id: A2, check: "tour.gif exists, at most about 8 MB, 960-1280 px wide"}
+  - {id: A3, check: "the report lists per-beat timestamps, seeded content and the exact re-run commands"}
+sessions:
+  - id: "1"
+    file: sessions/1.yaml
+    depends_on: []
+    owns: [website/tools/record/vscode/host.mjs, website/tools/record/vscode/tourTake.mjs, website/tools/record/tour.mjs]
+  - id: "2"
+    file: sessions/2.yaml
+    depends_on: ["1"]
+    owns: [website/tools/record/vscode/tourTake.mjs, packages/vscode/marketplace/tour.mp4, packages/vscode/marketplace/tour.gif]

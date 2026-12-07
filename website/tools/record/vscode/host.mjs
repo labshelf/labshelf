@@ -35,10 +35,10 @@ const settings = {
   "labshelf.reader.citationStyle": "latex",
 };
 
-async function prepareProfile(scratch, library, folder) {
+async function prepareProfile(scratch, library, folder, extraSettings = {}) {
   const userDataDir = join(scratch, "udd");
   await mkdir(join(userDataDir, "User", "globalStorage"), { recursive: true });
-  await writeFile(join(userDataDir, "User", "settings.json"), JSON.stringify(settings, null, 2));
+  await writeFile(join(userDataDir, "User", "settings.json"), JSON.stringify({ ...settings, ...extraSettings }, null, 2));
   // PLATFORM: Electron's CDP has no Browser.setWindowBounds; a development host restores its size from this entry.
   const uiState = { mode: 1, x: 40, y: 40, ...WINDOW };
   const windowsState = { lastPluginDevelopmentHostWindow: { folder: pathToFileURL(folder).href, uiState }, openedWindows: [] };
@@ -50,14 +50,17 @@ async function prepareProfile(scratch, library, folder) {
   await symlink(userDataDir, shortUserDataDir);
 }
 
-/** Starts the window and resolves once its workbench page answers over CDP. */
-export async function launchHost({ codeBin, scratch, workspace }) {
+/**
+ * Starts the window and resolves once its workbench page answers over CDP.
+ * `settings` adds user settings to the recording profile's defaults (e.g. the paths of the cell engines a take runs).
+ */
+export async function launchHost({ codeBin, scratch, workspace, settings: extraSettings = {} }) {
   if (codeBin.startsWith("/Applications/")) throw new Error("Refusing to run the installed VS Code; pass a @vscode/test-electron copy.");
   const realScratch = await realpath(scratch);
   // INVARIANT: the library and workspace stay on real paths, or project lookup and synctex miss.
   const library = join(realScratch, "lib");
   const folder = join(library, workspace);
-  await prepareProfile(realScratch, library, folder);
+  await prepareProfile(realScratch, library, folder, extraSettings);
   const env = { ...process.env, XDG_CONFIG_HOME: join(realScratch, "xdg") };
   delete env.ELECTRON_RUN_AS_NODE;
   const child = spawn(codeBin, [

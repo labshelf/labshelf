@@ -1,0 +1,10 @@
+schema: session/v1
+id: "2"
+goal: >-
+  Script beats 6-10 (projects with a Typst one, citing a highlight and its popup, consulting and citing code, the figure
+  tool with TikZ and the compiled result, the centre outline), record the whole tour, cut it to at most 35 s and encode
+  tour.mp4 and tour.gif (at most about 8 MB).
+depends_on: ["1"]
+owns: [website/tools/record/vscode/tourTake.mjs, packages/vscode/marketplace/tour.mp4, packages/vscode/marketplace/tour.gif]
+status: pending
+packages: []
