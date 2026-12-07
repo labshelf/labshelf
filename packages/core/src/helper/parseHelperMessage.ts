@@ -12,6 +12,7 @@ import { CELL_STATUSES, COMPILE_MODES, HELPER_BUILD_STATUSES, HELPER_HOSTS, MAX_
 import { FieldError } from "./fieldError.js";
 import { readEvalMath, readMathResult, readVariablesResult } from "./evalMath.js";
 import { AI_KEY_RECORD_REPLY_READERS, AI_KEY_RECORD_REQUEST_READERS } from "./aiKeyRecordMessages.js";
+import { SITE_REPLY_READERS, SITE_REQUEST_READERS } from "./siteMessages.js";
 import { SOURCE_REPLY_READERS, SOURCE_REQUEST_READERS } from "./sourceMessages.js";
 import { TOOLS_REPLY_READERS, TOOLS_REQUEST_READERS } from "./toolsMessages.js";
 import { type Body, boundedText, isNonNegativeInteger, isPositiveInteger, readArray, readBody, readBoolean, readCapabilitiesLeniently, readCellCode, readCellScope, readChoice, readControls, readNoteKey, readNumber, readOptionalField, readOutputParts, readPath, readPaths, readProjectId, readRunParams, readSha256, readString, readText, readWarningsLeniently } from "./helperFields.js";
@@ -129,6 +130,7 @@ const TO_HELPER_READERS: ToHelperReaders = {
   ...SOURCE_REQUEST_READERS,
   ...TOOLS_REQUEST_READERS,
   ...AI_KEY_RECORD_REQUEST_READERS,
+  ...SITE_REQUEST_READERS,
 };
 
 /** The validated message, or undefined when `type` is not one a page sends. */
@@ -246,6 +248,7 @@ const TO_PAGE_READERS: ToPageReaders = {
   ...SOURCE_REPLY_READERS,
   ...TOOLS_REPLY_READERS,
   ...AI_KEY_RECORD_REPLY_READERS,
+  ...SITE_REPLY_READERS,
   error: (body, envelope) => ({ ...envelope, type: "error", code: readText(body, "code"), message: readString(body, "message") }),
 };
 

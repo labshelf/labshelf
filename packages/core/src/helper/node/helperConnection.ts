@@ -2,7 +2,7 @@
 // authenticates with the session token, then carries decoded messages to the handler.
 // CONTRACT: documents/contracts/helper.md#transport
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createServer, type IncomingMessage } from "node:http";
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import type { Duplex } from "node:stream";
@@ -76,7 +76,7 @@ export const EXTENSION_ORIGIN = /^(chrome-extension|moz-extension):\/\/[^/]+$/;
 
 interface UpgradeRules { origin: string; callerOrigin?: string | undefined }
 
-type UpgradeResult = { accepted: true; response: string } | { accepted: false; reason: string; response: string };
+export type UpgradeResult = { accepted: true; response: string } | { accepted: false; reason: string; response: string };
 
 // PLATFORM: Chrome passes the caller origin as `chrome-extension://<id>/`, with a trailing slash the Origin header lacks.
 const normaliseOrigin = (origin: string): string => origin.replace(/\/+$/, "");
@@ -96,12 +96,31 @@ function originRefusal(header: string | undefined, rules: UpgradeRules): string 
   return undefined;
 }
 
-// PLATFORM: Chrome always offers permessage-deflate; the answer omits Sec-WebSocket-Extensions, which declines every extension (RFC 6455 section 9.1).
 function checkUpgrade(request: IncomingMessage, rules: UpgradeRules): UpgradeResult {
+  return checkHandshake(request, (headers) => originRefusal(headers.origin, rules));
+}
+
+export interface SiteUpgradeRules { allowedOrigins: readonly string[]; port: number }
+
+/**
+ * The site server's upgrade check: Origin equals one allowed origin exactly, and Host is 127.0.0.1:<port> or localhost:<port>
+ * for the bound port, so a page reached through DNS rebinding is refused before the upgrade.
+ */
+export function checkSiteUpgrade(request: IncomingMessage, rules: SiteUpgradeRules): UpgradeResult {
+  return checkHandshake(request, ({ origin, host }) => {
+    if (origin === undefined) { return "upgrade has no Origin header"; }
+    if (!rules.allowedOrigins.includes(origin)) { return `Origin ${origin} is not an allowed site origin`; }
+    if (host !== `127.0.0.1:${rules.port}` && host !== `localhost:${rules.port}`) { return `Host ${String(host)} is not 127.0.0.1 or localhost on port ${rules.port}`; }
+    return undefined;
+  });
+}
+
+// PLATFORM: Chrome always offers permessage-deflate; the answer omits Sec-WebSocket-Extensions, which declines every extension (RFC 6455 section 9.1).
+function checkHandshake(request: IncomingMessage, refusal: (headers: IncomingMessage["headers"]) => string | undefined): UpgradeResult {
   const { headers } = request;
   if (headers.upgrade?.toLowerCase() !== "websocket") { return refuse("request is not a WebSocket upgrade", "426 Upgrade Required"); }
-  const originProblem = originRefusal(headers.origin, rules);
-  if (originProblem) { return refuse(originProblem); }
+  const problem = refusal(headers);
+  if (problem) { return refuse(problem); }
   if (headers["sec-websocket-protocol"] !== undefined) { return refuse(`upgrade asks for subprotocol ${headers["sec-websocket-protocol"]}`, "400 Bad Request"); }
   if (headers["sec-websocket-version"] !== "13") { return refuse(`upgrade asks for WebSocket version ${headers["sec-websocket-version"]}`, "426 Upgrade Required"); }
   const key = headers["sec-websocket-key"];
@@ -233,8 +252,8 @@ class FrameReader {
 
 const SOCKET_LOG_MODULE = "helperSocket";
 
-type ConnectionEnvelope = Record<string, unknown>;
-type ConnectionSend = (envelope: ConnectionEnvelope, payload?: Uint8Array) => void;
+export type ConnectionEnvelope = Record<string, unknown>;
+export type ConnectionSend = (envelope: ConnectionEnvelope, payload?: Uint8Array) => void;
 type ConnectionHandler = (envelope: ConnectionEnvelope, payload: Uint8Array, send: ConnectionSend) => void | Promise<void>;
 
 interface ConnectionHooks {
@@ -248,40 +267,46 @@ interface ConnectionHooks {
   release(connection: HelperConnection): void;
 }
 
-function sameToken(given: unknown, expected: string): boolean {
+/** Compares in constant time, over the SHA-256 of both values so their lengths do not leak. */
+export function sameToken(given: unknown, expected: string): boolean {
   if (typeof given !== "string") { return false; }
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(given), digest(expected));
 }
 
-class HelperConnection {
-  private readonly reader = new FrameReader(MAX_SOCKET_MESSAGE_BYTES);
-  private authed = false;
-  private closing = false;
-  private readonly authTimer: NodeJS.Timeout;
+export interface LoopbackSocketEvents {
+  /** One decoded message; an undecodable one closes the socket with 1007 instead. */
+  message(envelope: ConnectionEnvelope, payload: Uint8Array): void;
+  /** The TCP connection ended, whoever closed it. */
+  closed(): void;
+}
 
-  constructor(private readonly socket: Duplex, private readonly hooks: ConnectionHooks) {
+/** One upgraded loopback WebSocket: binary frames only under the 16 MiB cap, pings answered, close frames echoed; both servers build on it. */
+export class LoopbackSocket {
+  private readonly reader = new FrameReader(MAX_SOCKET_MESSAGE_BYTES);
+  private closing = false;
+
+  constructor(private readonly socket: Duplex, private readonly logger: ILogger, private readonly events: LoopbackSocketEvents) {
     socket.on("data", (chunk: Buffer) => { for (const event of this.reader.push(chunk)) { this.onEvent(event); } });
-    socket.on("error", (error) => { void hooks.logger.error(SOCKET_LOG_MODULE, error, { phase: "socket" }); });
-    socket.on("close", () => { this.closing = true; clearTimeout(this.authTimer); hooks.release(this); });
-    this.authTimer = setTimeout(() => this.close(1008, `no auth within ${hooks.authTimeoutMs} ms`), hooks.authTimeoutMs);
-    this.authTimer.unref();
+    socket.on("error", (error) => { void logger.error(SOCKET_LOG_MODULE, error, { phase: "socket" }); });
+    socket.on("close", () => { this.closing = true; events.closed(); });
   }
+
+  get isClosing(): boolean { return this.closing; }
 
   /** Sends a close frame with `code`, then ends the TCP connection. */
   close(code: number, reason: string): void {
     if (this.closing) { return; }
     this.closing = true;
-    clearTimeout(this.authTimer);
-    void this.hooks.logger.log("WARN", SOCKET_LOG_MODULE, `Closing helper socket: ${reason}`, { code });
+    void this.logger.log("WARN", SOCKET_LOG_MODULE, `Closing helper socket: ${reason}`, { code });
     const body = Buffer.alloc(2);
     body.writeUInt16BE(code, 0);
     this.socket.end(encodeServerFrame(OPCODE.close, body), () => this.socket.destroy());
   }
 
-  destroy(): void { this.closing = true; clearTimeout(this.authTimer); this.socket.destroy(); }
+  destroy(): void { this.closing = true; this.socket.destroy(); }
 
-  private readonly send: ConnectionSend = (envelope, payload) => {
+  readonly send: ConnectionSend = (envelope, payload) => {
     if (this.closing) { return; }
     this.socket.write(encodeServerFrame(OPCODE.binary, encodeConnectionMessage(envelope, payload)));
   };
@@ -299,7 +324,7 @@ class HelperConnection {
 
   private answerClose(data: Buffer): void {
     this.closing = true;
-    void this.hooks.logger.log("INFO", SOCKET_LOG_MODULE, "Helper socket closed by the page", { code: data.length >= 2 ? data.readUInt16BE(0) : undefined });
+    void this.logger.log("INFO", SOCKET_LOG_MODULE, "Helper socket closed by the page", { code: data.length >= 2 ? data.readUInt16BE(0) : undefined });
     this.socket.end(encodeServerFrame(OPCODE.close, data.subarray(0, 2)), () => this.socket.destroy());
   }
 
@@ -311,10 +336,33 @@ class HelperConnection {
       this.close(1007, `undecodable socket message (${formatError(error)})`);
       return;
     }
-    if (!this.authed) { this.authenticate(message.envelope); return; }
+    this.events.message(message.envelope, message.payload);
+  }
+}
+
+class HelperConnection {
+  private authed = false;
+  private readonly authTimer: NodeJS.Timeout;
+  private readonly wire: LoopbackSocket;
+
+  constructor(socket: Duplex, private readonly hooks: ConnectionHooks) {
+    this.wire = new LoopbackSocket(socket, hooks.logger, {
+      message: (envelope, payload) => this.onMessage(envelope, payload),
+      closed: () => { clearTimeout(this.authTimer); hooks.release(this); },
+    });
+    this.authTimer = setTimeout(() => this.close(1008, `no auth within ${hooks.authTimeoutMs} ms`), hooks.authTimeoutMs);
+    this.authTimer.unref();
+  }
+
+  close(code: number, reason: string): void { clearTimeout(this.authTimer); this.wire.close(code, reason); }
+
+  destroy(): void { clearTimeout(this.authTimer); this.wire.destroy(); }
+
+  private onMessage(envelope: ConnectionEnvelope, payload: Uint8Array): void {
+    if (!this.authed) { this.authenticate(envelope); return; }
     Promise.resolve()
-      .then(() => this.hooks.handle(message.envelope, message.payload, this.send))
-      .catch((error: unknown) => { void this.hooks.logger.error(SOCKET_LOG_MODULE, error, { type: message.envelope.type, id: message.envelope.id }); });
+      .then(() => this.hooks.handle(envelope, payload, this.wire.send))
+      .catch((error: unknown) => { void this.hooks.logger.error(SOCKET_LOG_MODULE, error, { type: envelope.type, id: envelope.id }); });
   }
 
   private authenticate(envelope: ConnectionEnvelope): void {
@@ -327,11 +375,12 @@ class HelperConnection {
     this.authed = true;
     clearTimeout(this.authTimer);
     void this.hooks.logger.log("INFO", SOCKET_LOG_MODULE, "Helper socket authenticated");
-    this.send({ v: PROTOCOL_VERSION, id: message.id, type: "authed" });
+    this.wire.send({ v: PROTOCOL_VERSION, id: message.id, type: "authed" });
   }
 }
 
-const AUTH_TIMEOUT_MS = 10_000;
+/** How long an upgraded socket may stay silent before its first frame. */
+export const AUTH_TIMEOUT_MS = 10_000;
 
 export interface HelperServerOptions {
   token: string;
@@ -383,15 +432,17 @@ export async function startHelperServer(options: HelperServerOptions): Promise<H
   const { port } = server.address() as AddressInfo;
   void logger.log("INFO", SOCKET_LOG_MODULE, "Helper socket listening", { port });
 
+  return { port, close: closeOnce(server, connections) };
+}
+
+/** A close function that destroys every live connection and stops the server once; later calls return the same promise. */
+export function closeOnce(server: Server, connections: Iterable<{ destroy(): void }>): () => Promise<void> {
   let closed: Promise<void> | undefined;
-  return {
-    port,
-    close: () => {
-      closed ??= new Promise<void>((resolve) => {
-        for (const connection of connections) { connection.destroy(); }
-        server.close(() => resolve());
-      });
-      return closed;
-    },
+  return () => {
+    closed ??= new Promise<void>((resolve) => {
+      for (const connection of connections) { connection.destroy(); }
+      server.close(() => resolve());
+    });
+    return closed;
   };
 }

@@ -9,6 +9,7 @@ import type { CellParamValue } from "../qmd/item/index.js";
 import type { HostToGallery, PublishDraft, PublishFromHost } from "../templates/index.js";
 import type { HostToTools, ToolsToHost } from "../tools/toolsModel.js";
 import type { LatexEngine } from "../writing/project/index.js";
+import type { PairResult } from "./siteMessages.js";
 
 export const HELPER_HOST_NAME = "dev.labshelf.helper";
 export const PROTOCOL_VERSION = 12;
@@ -98,7 +99,12 @@ export type ToHelperMessage =
   | Envelope<"cancelSourceRun"> & { requestId: string }
   | Envelope<"toolsRequest"> & { message: ToolsToHost }
   | Envelope<"aiKeyRecordsRead">
-  | Envelope<"aiKeyRecordsWrite"> & AiKeyRecords;
+  | Envelope<"aiKeyRecordsWrite"> & AiKeyRecords
+  // The site socket's own messages (helper.md#transport), read by siteMessages.ts.
+  | Envelope<"siteHello">
+  | Envelope<"pairRequest"> & { label: string }
+  | Envelope<"siteAuth"> & { pairingId: string; secret: string }
+  | Envelope<"unpair">;
 
 export type ToPageMessage =
   | TemplatePublishReply
@@ -125,6 +131,9 @@ export type ToPageMessage =
   | Envelope<"sourceRan"> & { status: HelperSourceRunStatus; code?: number | null; output?: string }
   | Envelope<"toolsReply"> & { message: HostToTools }
   | Envelope<"aiKeyRecords"> & AiKeyRecords
+  | Envelope<"siteHelloReply"> & { helperId: string; version: string }
+  | Envelope<"pairResult"> & PairResult
+  | Envelope<"siteAuthResult"> & { ok: true }
   | (Omit<Envelope<"error">, "id"> & { id?: string | undefined; code: string; message: string });
 
 export const PRINT_FAILURES = ["noChromium", "limit", "failed"] as const;
@@ -158,6 +167,8 @@ export const MAX_TOOLS_MESSAGE_BYTES = 1024 * 1024;
 export const AI_KEY_RECORDS_CAPABILITY = "aiKeyRecords";
 /** The most records an aiKeyRecords message may carry: one per provider and app is all a writer keeps. */
 export const MAX_AI_KEY_RECORDS = 64;
+/** The capability a ready announces when the Helper runs the site server for https://labshelf.org (helper.md#transport). */
+export const SITE_CAPABILITY = "site";
 
 export type HelperDirection = "toHelper" | "toPage";
 

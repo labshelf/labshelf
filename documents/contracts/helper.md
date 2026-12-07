@@ -18,6 +18,24 @@ Native frames from the helper stay under the browser's host-message limit.
 
 PLATFORM: Firefox upgrades `ws://` to `wss://` under `upgrade-insecure-requests`, so the Firefox manifest's `extension_pages` CSP must not carry that directive.
 
+### Site path
+
+The labshelf.org page reaches the Helper without native messaging, through the site server (`startSiteServer`, `helper/node/siteServer.ts`). It listens on `127.0.0.1` only, on port 27183, or the first free of 27184-27190; when all are in use it does not start. Several site sockets may be live at once. The extension's per-session socket above is unchanged.
+
+The standalone binary runs the site server with `labshelf-helper --serve`, without stdin, as the one instance of the machine: a second `--serve` that finds a LabShelf Helper on the port exits 0 without binding. `--dev-origin <origin>` adds an allowed origin. A `labshelf://` first argument starts `--serve` the same way and is only a launch; nothing is read from the URL. Each authenticated site socket has its own session (builds, cells, projects), ended when the socket closes or the server stops.
+
+The upgrade is refused with 403 unless `Origin` equals an allowed origin exactly (scheme and host, no port, no subdomain; only `https://labshelf.org` unless the Helper runs with `--dev-origin`) and `Host` is `127.0.0.1:<port>` or `localhost:<port>` for the bound port, which stops DNS rebinding.
+
+Frames are the extension socket's: binary only, the same envelope and payload, the same 16 MiB cap. Unauthenticated, a socket may send only these, and its first frame within the auth time limit:
+
+- `siteHello {}` answers `siteHelloReply {helperId, version}`: the Helper's random id, kept in the pairing file, and its version.
+- `pairRequest {label}` (the browser's name, at most 64 printable characters) opens the native dialog naming the origin and the label, and answers `pairResult {ok: true, pairingId, secret}` or `{ok: false, reason}`. The reason is `refused` (denied, gave up, no dialog tool, or the socket closed meanwhile), `busy` (another dialog is open) or `rate_limited` (more than 5 attempts in a minute, no dialog shown).
+- `siteAuth {pairingId, secret}` answers `siteAuthResult {ok: true}`, or closes with 4401 and no reply when the pair is unknown, the secret differs or the pairing was made for another origin.
+
+Any other message before `siteAuth`, or a second `siteAuth`, closes the socket. Once authenticated, the socket's other messages go to the same handlers as the extension socket's, and `unpair {}` removes its pairing and closes every socket authenticated with it.
+
+The secret is 32 random bytes in base64url without padding (43 characters), returned once and never logged. The pairing file `{version: 1, helperId, pairings: [{id, origin, label, secretHash, createdAt, lastSeenAt}]}` sits in the Helper data folder as `site-pairings.json` with mode 0600 and keeps only the secret's SHA-256 (hex), compared in constant time. A pairing lasts until `unpair` or its removal from the Helper; a successful `siteAuth` updates `lastSeenAt`.
+
 ## Messages
 
 Every message has `v`, an `id` of 1 to 64 characters chosen by the page, and a `type`. Replies and `progress` carry the request's `id`; only an `error` for a frame without a valid `id` has none. Unknown keys are dropped on read.
