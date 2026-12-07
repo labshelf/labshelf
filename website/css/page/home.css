@@ -51,17 +51,35 @@ html.landing-page { --top-h: 0px; }
   gap: clamp(28px, 5vw, 68px);
   padding-block: clamp(42px, 6.5vw, 88px);
 }
+/* The hero title is set in Computer Modern, the face of the papers LabShelf builds. */
+@font-face {
+  font-family: "CMU Serif";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../media/fonts/cmu-serif-500-roman.woff2") format("woff2");
+}
+@font-face {
+  font-family: "CMU Serif";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../media/fonts/cmu-serif-500-italic.woff2") format("woff2");
+}
+/* "in one place." is set as LaTeX sets \emph: the italic of the same face, with a thin LabShelf-blue rule drawn under it once on load. */
+.home-copy h1 em {
+  font-style: italic;
+  white-space: nowrap;
+  background: linear-gradient(var(--brand), var(--brand)) no-repeat 0 92% / 100% 2px;
+  animation: home-em .9s .5s cubic-bezier(.3, .7, .3, 1) backwards;
+}
+@keyframes home-em { from { background-size: 0 2px; } }
+@media (prefers-reduced-motion: reduce) { .home-copy h1 em { animation: none; } }
 .home-copy h1 {
   margin: 0;
   color: var(--strong);
-  font: 500 clamp(44px, 4.8vw, 68px)/1.03 var(--serif);
-  letter-spacing: -.045em;
+  font: 500 clamp(36px, 3.7vw, 52px)/1.12 "CMU Serif", var(--serif);
+  letter-spacing: -.01em;
   text-wrap: balance;
-}
-.home-copy em {
-  color: var(--soft-fg);
-  font-style: italic;
-  white-space: nowrap;
 }
 .home-copy p, .home-flow p {
   max-width: 54ch;
@@ -69,10 +87,61 @@ html.landing-page { --top-h: 0px; }
   text-wrap: pretty;
 }
 .home-copy p {
-  margin-block: 20px 23px;
+  margin-block: 20px 0;
   font-size: clamp(16px, 1.4vw, 18px);
 }
-.home-copy .btn { height: 44px; padding-inline: 18px; }
+/* Three short facts on one line, divided by thin rules. */
+.home-copy .home-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block: 14px 26px;
+  color: var(--faint);
+  font-size: 13.5px;
+}
+.home-facts span + span::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: .9em;
+  margin-inline: 10px;
+  vertical-align: -.1em;
+  background: var(--line2);
+}
+/* The hosts in one row of compact buttons: mark and name. VS Code links to the Marketplace; Chrome and Firefox are not in the stores yet, so their name reads Soon on hover. */
+.inst-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 420px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.inst-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  color: var(--strong);
+  font: 500 14px var(--sans);
+  white-space: nowrap;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.inst-card[data-app="vscode"] { border-color: var(--hi); background: var(--hi); color: #fff; }
+.inst-card[data-app="vscode"]:hover { text-decoration: none; background: var(--hi-hover); border-color: var(--hi-hover); }
+.inst-card:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.inst-card.is-soon { cursor: default; color: var(--tx); }
+.inst-card.is-soon:is(:hover, :focus-visible) { border-color: var(--widget-line); color: var(--dim); }
+.inst-logo { flex: none; width: 17px; height: 17px; fill: currentColor; }
+.inst-name { font: inherit; }
+.inst-go, .inst-go-now { display: none; }
+.inst-card.is-soon:is(:hover, :focus-visible) .inst-name { display: none; }
+.inst-card.is-soon:is(:hover, :focus-visible) .inst-go { display: inline; }
+@media (prefers-reduced-motion: reduce) { .inst-card { transition: none; } }
 .home-flow { min-width: 0; margin: 0; }
 .home-flow :is(video, img) {
   display: block;
@@ -98,12 +167,23 @@ html.landing-page { --top-h: 0px; }
   display: flex;
   flex-direction: column;
 }
-.home-flow h2, .home-install h2, .home-more h2, .home-row h2 {
+.home-flow h2, .home-install h2, .home-more h2, .home-row h2, .home-cite h2, .home-faq h2 {
   margin: 0;
   color: var(--strong);
-  font: 500 clamp(25px, 2.6vw, 34px)/1.15 var(--serif);
-  letter-spacing: -.025em;
+  font: 500 clamp(25px, 2.6vw, 34px)/1.15 "CMU Serif", var(--serif);
+  letter-spacing: -.01em;
 }
+/* Each section title carries its number, faint, as a paper numbers its sections. */
+.home-content { counter-reset: home-sec; }
+.home-content :is(.home-flow, .home-cite, .home-compare, .home-local, .home-more, .home-faq) h2::before {
+  counter-increment: home-sec;
+  content: counter(home-sec);
+  margin-right: .55em;
+  color: var(--faint);
+}
+.home-intro h2::before { content: none; }
+/* Key phrases in the descriptions read a step brighter, so a skim lands on what each workflow does. */
+.home-content p b { color: var(--strong); font-weight: 400; }
 .home-workflows p, .home-wide p {
   flex: 1;
   margin-block: 10px 20px;
@@ -172,13 +252,408 @@ html.landing-page { --top-h: 0px; }
 }
 .home-row p:last-child { margin-bottom: 0; }
 
-@media (max-width: 900px) {
-  .home-more dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* LabShelf beside Overleaf and Zotero: two short open tables side by side, ruled like a paper's tables; LabShelf's answers carry the brighter text. */
+.home-compare, .home-local {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4vw, 52px);
+}
+.home-compare > .home-row, .home-local > .home-row {
+  border-top: 0;
+  padding-block: 0;
+  align-items: baseline;
+}
+.home-compare .home-row p, .home-local .home-row p { font-size: 16px; }
+.compare-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 6vw, 80px);
+  margin-top: clamp(24px, 3vw, 36px);
+}
+.compare { min-width: 0; }
+.compare h3 {
+  margin: 0;
+  color: var(--strong);
+  font: 500 20px/1.3 var(--serif);
+}
+.compare table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+.compare :is(th, td) {
+  padding: 9px 12px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+.compare :is(th, td):first-child { padding-left: 0; }
+.compare thead :is(th, td) {
+  border-top: 0;
+  padding-block: 6px;
+  color: var(--faint);
+  font: 500 11.5px/1.3 var(--sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.compare tbody th { color: var(--dim); font-weight: 400; }
+.compare tbody td { color: var(--dim); }
+.compare :is(th, td):last-child { padding-right: 0; color: var(--strong); }
+.compare thead th:last-child { color: var(--soft-fg); }
+.compare-other {
+  margin: 14px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.compare-note, .local-foot {
+  margin: 18px 0 0;
+  color: var(--faint);
+  font-size: 13px;
 }
 
+/* Local-first: where the files are and who they reach, what that gains, and each cost beside its answer. */
+.local-map {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  align-items: center;
+  margin: clamp(26px, 3.5vw, 40px) 0 0;
+}
+.local-map > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  text-align: center;
+}
+.local-map > div:first-child { margin-right: 28px; }
+.local-map > div:last-child { margin-left: 28px; }
+/* The connectors: a dashed line from each side box to the computer in the middle. */
+.local-map > div:first-child::after, .local-map > div:last-child::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 28px;
+  border-top: 1px dashed var(--faint);
+}
+.local-map > div:first-child::after { right: -29px; }
+.local-map > div:last-child::before { left: -29px; }
+.local-map .local-hub {
+  padding-block: 22px;
+  border-color: color-mix(in srgb, var(--hi) 55%, var(--line2));
+  background: color-mix(in srgb, var(--hi) 8%, transparent);
+}
+.local-map strong { color: var(--strong); font: 500 17px/1.3 var(--serif); }
+.local-map span { color: var(--dim); font-size: 13.5px; }
+.local-map em { color: var(--faint); font-size: 12.5px; }
+.local-gains {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px clamp(18px, 3vw, 36px);
+  margin: clamp(28px, 3.5vw, 40px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.local-gains li {
+  padding-top: 10px;
+  border-top: 1px solid var(--line2);
+  color: var(--dim);
+  font-size: 14px;
+}
+.local-gains strong {
+  display: block;
+  color: var(--strong);
+  font: 500 17px/1.3 var(--serif);
+}
+.local-costs {
+  width: 100%;
+  margin-top: clamp(28px, 3.5vw, 40px);
+  border-collapse: collapse;
+  font-size: 14.5px;
+  text-align: left;
+}
+.local-costs :is(th, td) {
+  padding: 10px 16px 10px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+.local-costs thead th {
+  border-top: 0;
+  color: var(--faint);
+  font: 500 11.5px/1.3 var(--sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.local-costs tbody th { width: 36%; color: var(--strong); font-weight: 400; }
+.local-costs tbody td { color: var(--dim); }
+.local-costs tbody td::before { content: "→ "; color: var(--soft-fg); }
+
+/* The research flow under the hero: five steps on one hairline, each marked by a small ring, read left to right. */
+.home-steps {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(26px, 3.5vw, 40px);
+}
+.home-steps ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 clamp(14px, 2.5vw, 28px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-steps li {
+  position: relative;
+  padding-top: 22px;
+  color: var(--dim);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.home-steps li::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: calc(-1 * clamp(14px, 2.5vw, 28px));
+  border-top: 1px solid var(--line2);
+}
+.home-steps li:last-child::before { right: 0; }
+.home-steps li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--faint);
+  border-radius: 50%;
+  background: var(--ink);
+}
+.home-steps li:nth-child(3)::after { border-color: var(--soft-fg); background: var(--soft-fg); }
+.home-steps strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--strong);
+  font: italic 500 20px/1.25 "CMU Serif", var(--serif);
+}
+
+/* Citing a passage: the recording on the left, and beside it the text, a citation as typed in the source with the passage it points to, and two short facts. */
+.home-cite {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4vw, 52px);
+}
+.home-cite video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: var(--well);
+}
+.home-cite p {
+  max-width: 54ch;
+  margin: 10px 0 0;
+  color: var(--dim);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+/* Code is set in mono without the chip background base.css gives it. */
+.home-cite code, .home-linked code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: 12.5px/1.5 var(--mono);
+}
+.cite-mock { margin: 24px 0 0; }
+.cite-mock > code {
+  display: block;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.cite-mock > code span {
+  color: var(--strong);
+  white-space: nowrap;
+  text-decoration: underline dotted var(--soft-fg);
+  text-underline-offset: 3px;
+}
+/* The passage the citation points to, set off by a single rule as a quotation is in print. */
+.cite-mock blockquote {
+  margin: 12px 0 0;
+  padding: 2px 0 2px 16px;
+  border-left: 1px solid var(--soft-fg);
+}
+.home-cite .cite-mock blockquote p {
+  margin: 0;
+  color: var(--strong);
+  font: italic 400 16.5px/1.45 var(--serif);
+}
+.cite-mock .cite-src {
+  display: block;
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+.cite-facts {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--dim);
+  font-size: 14px;
+}
+.cite-facts li {
+  padding-block: 9px;
+  border-top: 1px solid var(--line);
+  text-wrap: pretty;
+}
+.cite-facts code { color: var(--strong); }
+
+/* Code, results and notation that stay linked: two columns of text, each over a small typeset example instead of a recording. */
+.home-linked .home-flow > p code { color: var(--strong); }
+.linked-mock, .notation-mock { margin: 0; }
+.linked-listing {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line2);
+  font-size: 13.5px;
+}
+.linked-listing span { color: var(--strong); font-family: var(--serif); font-size: 15px; }
+.linked-listing span code { color: var(--tx); }
+.linked-listing em { color: var(--soft-fg); font-style: normal; font-size: 13px; }
+.linked-outputs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+.linked-outputs li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.linked-outputs code { color: var(--tx); overflow-wrap: anywhere; }
+.linked-outputs span { color: var(--dim); }
+/* The three states as dots: filled when up to date, an open ring when out of date, a dashed ring when not generated yet. */
+.linked-outputs i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.linked-outputs .is-current { background: var(--soft-fg); }
+.linked-outputs .is-stale { border: 1.5px solid var(--dim); }
+.linked-outputs .is-missing { border: 1px dashed var(--faint); }
+/* A symbol table as it comes out of LaTeX: symbols in Computer Modern italic, meanings in roman. */
+.notation-mock figcaption {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line2);
+  color: var(--strong);
+  font: 500 17px/1.3 "CMU Serif", var(--serif);
+}
+.notation-mock dl { margin: 0; }
+.notation-mock dl > div {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  align-items: baseline;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.notation-mock dt {
+  color: var(--strong);
+  font: italic 500 20px/1.3 "CMU Serif", var(--serif);
+}
+.notation-mock dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--tx);
+  font: 400 17px/1.4 "CMU Serif", var(--serif);
+}
+.notation-mock dd span { color: var(--faint); font: 13px var(--sans); }
+
+/* Questions and answers: the title in the narrow column, the questions beside it between hairlines, each answer opening under its question. */
+.home-faq {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 12px clamp(24px, 5vw, 64px);
+  align-items: start;
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4vw, 52px);
+}
+.faq-list { border-bottom: 1px solid var(--line); }
+.faq-list details { border-top: 1px solid var(--line); }
+.faq-list summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 13px;
+  color: var(--strong);
+  font: 500 18px/1.35 var(--serif);
+  cursor: pointer;
+  list-style: none;
+}
+.faq-list summary::-webkit-details-marker { display: none; }
+.faq-list summary::after {
+  content: "+";
+  flex: none;
+  color: var(--faint);
+  font: 300 20px/1.2 var(--sans);
+}
+.faq-list details[open] summary::after { content: "−"; }
+.faq-list summary:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.faq-list p {
+  max-width: 62ch;
+  margin: -2px 0 16px;
+  color: var(--dim);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+/* Under 740px every section takes one column, and the flow runs down a vertical rule. */
 @media (max-width: 740px) {
   .home-intro, .home-workflows, .home-wide, .home-row, .home-more dl { grid-template-columns: 1fr; }
   .home-intro { gap: 26px; }
   .home-copy { max-width: 56ch; }
   .home-workflows { gap: 36px; }
+  .home-steps ol { grid-template-columns: 1fr; gap: 14px; }
+  .home-steps li { padding: 0 0 0 24px; }
+  .home-steps li::after { top: 7px; }
+  .home-steps li::before { top: 11px; bottom: -14px; left: 3.5px; right: auto; border-top: 0; border-left: 1px solid var(--line2); }
+  .home-steps li:last-child::before { content: none; }
+  .home-steps strong { display: inline; margin-right: 8px; font-size: 18px; }
+  .home-cite, .home-faq { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  .home-more dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Narrow screens: the tables stack, the map turns vertical and the gains go two to a row. */
+@media (max-width: 900px) {
+  .compare-pair { grid-template-columns: 1fr; }
+  .local-gains { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .local-map { grid-template-columns: 1fr; }
+  .local-map > div:first-child { margin: 0 0 24px; }
+  .local-map > div:last-child { margin: 24px 0 0; }
+  .local-map > div:first-child::after, .local-map > div:last-child::before {
+    top: auto; left: 50%; width: 0; height: 24px;
+    border-top: 0; border-left: 1px dashed var(--faint);
+  }
+  .local-map > div:first-child::after { bottom: -25px; right: auto; }
+  .local-map > div:last-child::before { top: -25px; }
+  .local-costs tbody th { width: 42%; }
 }

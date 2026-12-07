@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LabShelf — lite version</title>
+<meta name="description" content="LabShelf: write LaTeX and Typst with your papers, notes and code in one place. Cite the exact passage, not just the paper. Local-first, free and open source.">
+<link rel="icon" href="media/logo/labshelf-mark-dark.svg" type="image/svg+xml">
+<link rel="canonical" href="https://labshelf.org/">
+<style>
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; line-height: 1.6; max-width: 68ch; margin: 0 auto; padding: 1rem; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+video, img { max-width: 100%; height: auto; }
+th, td { border: 1px solid; padding: 0.3rem 0.5rem; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+
+<p><strong>LabShelf</strong></p>
+<p><a href="index.html">Full site</a> | <a href="manual-lite.html">Lite manual</a> | <a href="beta-lite.html">Lite beta</a> | <a href="https://github.com/labshelf/labshelf">GitHub</a></p>
+
+<h1>What it is</h1>
+<p>Write LaTeX and Typst with your papers, notes and code in one place. Cite the exact passage, not just the paper. Local-first.</p>
+<p>LabShelf is a VS Code extension. Chrome and Firefox extensions are coming soon. It is free and open source under the AGPL-3.0. There is no account.</p>
+<p>A tour: a paper's equation solved in a note, a highlight cited in LaTeX, code consulted and a figure generated.</p>
+<video controls playsinline preload="none" width="1280" height="800" poster="media/tour/tour.jpg" src="media/tour/tour.mp4" aria-label="A tour of LabShelf: a paper's equation solved in a note, a highlight cited in LaTeX, code consulted and a figure generated"></video>
+
+<h2>Install</h2>
+<ul>
+  <li>VS Code: <a href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf">Marketplace</a></li>
+  <li>Cursor, Windsurf, VSCodium: <a href="https://open-vsx.org/extension/LabShelf/labshelf">Open VSX</a></li>
+  <li>From source: <a href="manual.html#s1-1">build instructions in the manual</a></li>
+  <li>Chrome and Firefox: coming soon</li>
+</ul>
+
+<h2>What you can do</h2>
+
+<h3>Cite the exact passage</h3>
+<p>Cite a page, a highlight or a note. Hover a citation to see the passage.</p>
+<video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/citation.jpg" src="media/workflows/citation.mp4" aria-label="Citing a highlighted passage of a paper in a LaTeX manuscript"></video>
+
+<h3>Check a source as you write</h3>
+<p>Open a paper or a code file over the draft while you write.</p>
+<video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/consult.jpg" src="media/workflows/consult.mp4" aria-label="Opening a paper over a draft to copy a passage and insert a code listing"></video>
+
+<h3>Work through an equation</h3>
+<p>Write notes with math and runnable code cells, and insert the results into the manuscript.</p>
+<video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/notebook.jpg" src="media/workflows/notebook.mp4" aria-label="Running a calculation in a note and inserting the result into a manuscript"></video>
+
+<h3>Collaborate</h3>
+<p>Collaborate live, with comments, suggested edits (review mode) and a project chat.</p>
+<video controls playsinline preload="none" width="1280" height="526" poster="media/workflows/collaboration.jpg" src="media/workflows/collaboration.mp4" aria-label="Editing a project together, with comments, suggested edits and a project chat"></video>
+
+<h3>Prepare a talk or a poster</h3>
+<p>Make talks and posters in HTML or LaTeX (beamer, tikzposter), with a presenter view.</p>
+<video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/talks.jpg" src="media/workflows/talks.mp4" aria-label="Arranging slides and poster blocks on a canvas and presenting with speaker notes"></video>
+
+<h3>Turn a table into a figure</h3>
+<p>Turn a table into a TikZ chart.</p>
+<img loading="lazy" width="1280" height="800" src="media/workflows/tikz.jpg" alt="A LaTeX table of frequency and amplitude, the TikZ code generated from it, and the chart in the compiled PDF.">
+
+<h3>And more</h3>
+<ul>
+  <li>Keep the project's labshelf.bib in sync with what you cite.</li>
+  <li>Insert code listings that stay linked to their source.</li>
+  <li>Link outputs (figures, tables or values) from a code repository, and see whether they are up to date.</li>
+  <li>Keep a project glossary of your notation.</li>
+  <li>Write Typst without installing a compiler.</li>
+  <li>Import a library from Zotero, Mendeley or Paperpile.</li>
+  <li>Run OCR locally on scanned PDFs.</li>
+  <li>Group the papers, projects, notes and dates of one topic in a Space.</li>
+  <li>Export a PDF or an arXiv bundle, or convert to Word, Markdown or HTML with Pandoc.</li>
+  <li>Save papers from the browser with the browser extension (coming soon).</li>
+</ul>
+
+<h2>Compared with Overleaf and Zotero</h2>
+
+<h3>LabShelf vs Overleaf</h3>
+<table>
+  <thead><tr><th></th><th scope="col">Overleaf</th><th scope="col">LabShelf</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Files</th><td>Overleaf's servers</td><td>Your computer</td></tr>
+    <tr><th scope="row">Offline</th><td>Git sync, paid</td><td>Yes</td></tr>
+    <tr><th scope="row">Free compile time</th><td>10 seconds</td><td>No limit</td></tr>
+    <tr><th scope="row">Track changes</th><td>Paid plans</td><td>Included</td></tr>
+    <tr><th scope="row">Cite a highlight</th><td>No</td><td>Yes</td></tr>
+  </tbody>
+</table>
+<p>Choose Overleaf if nobody on the project wants to install anything.</p>
+
+<h3>LabShelf vs Zotero</h3>
+<table>
+  <thead><tr><th></th><th scope="col">Zotero</th><th scope="col">LabShelf</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Library</th><td>A database</td><td>Plain folders</td></tr>
+    <tr><th scope="row">Free PDF sync</th><td>300 MB</td><td>Your sync tool's space</td></tr>
+    <tr><th scope="row">.bib for LaTeX</th><td>Export or plugin</td><td>Kept up to date</td></tr>
+    <tr><th scope="row">Runnable notes</th><td>No</td><td>Math and code</td></tr>
+    <tr><th scope="row">LaTeX editor</th><td>No</td><td>Yes, with PDF preview</td></tr>
+  </tbody>
+</table>
+<p>Choose Zotero if you write in Word or Google Docs. Moving over imports its PDFs, notes and highlights.</p>
+
+<p><small>From each product's public documentation, December 2026. Overleaf and Zotero are trademarks of their owners; LabShelf is not affiliated with them.</small></p>
+
+<h2>Local-first</h2>
+<ul>
+  <li>Your files are in a folder you choose.</li>
+  <li>Reading, search and builds run on your computer.</li>
+  <li>Sharing goes through a relay in your own Cloudflare account. Content is encrypted on your device.</li>
+</ul>
+<table>
+  <thead><tr><th scope="col">Trade-off</th><th scope="col">What LabShelf does</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Syncing is up to you</th><td>Works inside the sync tool you use, with a guide for each</td></tr>
+    <tr><th scope="row">Two computers can conflict</th><td>Merges notes itself; you choose only lines changed on both</td></tr>
+    <tr><th scope="row">TeX needs installing</th><td>Typst is included; LaTeX installs at the first build</td></tr>
+    <tr><th scope="row">Coauthors go offline</th><td>The relay keeps their encrypted edits until they return</td></tr>
+    <tr><th scope="row">Backups are yours</th><td>Any backup tool works; export to BibTeX, RIS or Zotero RDF</td></tr>
+  </tbody>
+</table>
+
+<h2>Privacy and AI</h2>
+<ul>
+  <li>There is no LabShelf account and no LabShelf server for your content.</li>
+  <li>AI features are optional. They use the provider and key you configure. The content they work on is sent to that provider.</li>
+</ul>
+<p><a href="privacy.html">Privacy policy</a></p>
+
+<hr>
+<p><a href="https://github.com/labshelf/labshelf">GitHub</a> | <a href="https://discord.gg/TE8nbeZdxf">Discord</a> | <a href="privacy.html">Privacy policy</a> | <a href="index.html">Full site</a></p>
+
+</body>
+</html>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LabShelf — A research library for VS Code</title>
-<meta name="description" content="Organize research papers, annotate PDFs, and work with your notes and references in LabShelf.">
+<title>LabShelf — Write LaTeX and Typst with your papers, notes and code</title>
+<meta name="description" content="Write LaTeX and Typst with your papers, notes and code in one place. Cite the exact passage, not just the paper. A free, local-first alternative to Overleaf and Zotero.">
 <link rel="icon" href="media/logo/labshelf-mark-dark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400;1,8..60,500&display=swap">
 <link rel="stylesheet" href="css/tokens.css">
@@ -23,6 +23,7 @@
     LabShelf
   </a>
   <nav aria-label="Site">
+    <a href="lite.html">Lite version</a>
     <a href="manual.html">Manual</a>
     <a href="beta.html">Join the beta</a>
     <a href="https://github.com/labshelf/labshelf">GitHub</a>
@@ -34,9 +35,15 @@
   <div class="home-content">
     <section class="home-intro" aria-labelledby="intro-title">
       <div class="home-copy">
-        <h1 id="intro-title">A research library for <em>VS Code.</em></h1>
-        <p>Keep your papers, reading notes and manuscripts in a folder on your computer. Cite a passage in LaTeX or Typst and follow it back to the page you highlighted.</p>
-        <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf">Install for VS Code</a>
+        <h1 id="intro-title">Write LaTeX and Typst with your papers, notes and code <em>in one place.</em></h1>
+        <p>Read, calculate and write in the same workspace. Cite the exact passage, not just the paper, and keep the source one click from the sentence that uses it.</p>
+        <p class="home-facts"><span>Local-first</span><span>Free and open source</span></p>
+        <!-- Host marks: Visual Studio Code from Devicon (MIT), Chrome and Firefox from Simple Icons (CC0). -->
+        <ul class="inst-cards">
+          <li><a class="inst-card" data-app="vscode" href="https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf"><svg class="inst-logo" viewBox="0 0 128 128" aria-hidden="true"><path fill-rule="evenodd" d="M90.767 127.126a7.968 7.968 0 0 0 6.35-.244l26.353-12.681a8 8 0 0 0 4.53-7.209V21.009a8 8 0 0 0-4.53-7.21L97.117 1.12a7.97 7.97 0 0 0-9.093 1.548l-50.45 46.026L15.6 32.013a5.328 5.328 0 0 0-6.807.302l-7.048 6.411a5.335 5.335 0 0 0-.006 7.888L20.796 64 1.74 81.387a5.336 5.336 0 0 0 .006 7.887l7.048 6.411a5.327 5.327 0 0 0 6.807.303l21.974-16.68 50.45 46.025a7.96 7.96 0 0 0 2.743 1.793Zm5.252-92.183L57.74 64l38.28 29.058V34.943Z" clip-rule="evenodd"/></svg><span class="inst-name">VS Code</span><span class="inst-go">Install<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg></span></a></li>
+          <li><span class="inst-card is-soon" data-app="chromium" tabindex="0" aria-label="Chrome: coming soon"><svg class="inst-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z"/></svg><span class="inst-name">Chrome</span><span class="inst-go"><span class="inst-go-now">Install</span><span class="inst-go-soon">Soon</span></span></span></li>
+          <li><span class="inst-card is-soon" data-app="firefox" tabindex="0" aria-label="Firefox: coming soon"><svg class="inst-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.824 7.287c.008 0 .004 0 0 0zm-2.8-1.4c.006 0 .003 0 0 0zm16.754 2.161c-.505-1.215-1.53-2.528-2.333-2.943.654 1.283 1.033 2.57 1.177 3.53l.002.02c-1.314-3.278-3.544-4.6-5.366-7.477-.091-.147-.184-.292-.273-.446a3.545 3.545 0 01-.13-.24 2.118 2.118 0 01-.172-.46.03.03 0 00-.027-.03.038.038 0 00-.021 0l-.006.001a.037.037 0 00-.01.005L15.624 0c-2.585 1.515-3.657 4.168-3.932 5.856a6.197 6.197 0 00-2.305.587.297.297 0 00-.147.37c.057.162.24.24.396.17a5.622 5.622 0 012.008-.523l.067-.005a5.847 5.847 0 011.957.222l.095.03a5.816 5.816 0 01.616.228c.08.036.16.073.238.112l.107.055a5.835 5.835 0 01.368.211 5.953 5.953 0 012.034 2.104c-.62-.437-1.733-.868-2.803-.681 4.183 2.09 3.06 9.292-2.737 9.02a5.164 5.164 0 01-1.513-.292 4.42 4.42 0 01-.538-.232c-1.42-.735-2.593-2.121-2.74-3.806 0 0 .537-2 3.845-2 .357 0 1.38-.998 1.398-1.287-.005-.095-2.029-.9-2.817-1.677-.422-.416-.622-.616-.8-.767a3.47 3.47 0 00-.301-.227 5.388 5.388 0 01-.032-2.842c-1.195.544-2.124 1.403-2.8 2.163h-.006c-.46-.584-.428-2.51-.402-2.913-.006-.025-.343.176-.389.206-.406.29-.787.616-1.136.974-.397.403-.76.839-1.085 1.303a9.816 9.816 0 00-1.562 3.52c-.003.013-.11.487-.19 1.073-.013.09-.026.181-.037.272a7.8 7.8 0 00-.069.667l-.002.034-.023.387-.001.06C.386 18.795 5.593 24 12.016 24c5.752 0 10.527-4.176 11.463-9.661.02-.149.035-.298.052-.448.232-1.994-.025-4.09-.753-5.844z"/></svg><span class="inst-name">Firefox</span><span class="inst-go"><span class="inst-go-now">Install</span><span class="inst-go-soon">Soon</span></span></span></li>
+        </ul>
       </div>
       <figure class="home-flow" id="tour">
         <video autoplay muted loop controls playsinline preload="metadata" width="1600" height="1000" poster="media/tour/tour.jpg" aria-labelledby="tour-caption" src="media/tour/tour.mp4"></video>
@@ -44,23 +51,157 @@
       </figure>
     </section>
 
+    <section class="home-steps" aria-label="The research flow in LabShelf">
+      <ol>
+        <li><strong>Read</strong>Highlight a paper and keep notes on it.</li>
+        <li><strong>Calculate</strong>Run math and code in a note.</li>
+        <li><strong>Write</strong>LaTeX or Typst, with the PDF beside it.</li>
+        <li><strong>Cite</strong>A page, a highlight or a note.</li>
+        <li><strong>Share</strong>Edit with coauthors, or export.</li>
+      </ol>
+    </section>
+
     <div class="home-workflows" id="features">
       <section class="home-flow" aria-labelledby="consult-title">
         <h2 id="consult-title">Check a source as you write</h2>
-        <p>Open a paper or a code file over your draft. Copy a passage or insert a code listing while the paragraph is still in view.</p>
+        <p>Open a paper or a code file over your draft. <b>Copy a passage or insert a code listing</b> while the paragraph is still in view.</p>
         <video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/consult.jpg" aria-labelledby="consult-title" src="media/workflows/consult.mp4"></video>
       </section>
       <section class="home-flow" id="notes" aria-labelledby="notebook-title">
         <h2 id="notebook-title">Work through an equation</h2>
-        <p>Run a calculation in a note and insert the result into your manuscript. If the calculation changes, you can review the difference before updating the draft.</p>
+        <p>Run a calculation in a note and <b>insert the result into your manuscript</b>. If the calculation changes, you can review the difference before updating the draft.</p>
         <video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/notebook.jpg" aria-labelledby="notebook-title" src="media/workflows/notebook.mp4"></video>
+      </section>
+    </div>
+
+    <section class="home-cite" id="cite" aria-labelledby="cite-title">
+      <video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/citation.jpg" aria-label="Citing a highlighted passage of a paper in a LaTeX manuscript" src="media/workflows/citation.mp4"></video>
+      <div class="cite-copy">
+        <h2 id="cite-title">Cite the exact passage</h2>
+        <p>Type a cite key and choose <b>the whole paper, a page, one of your highlights or one of your notes</b> on it. Rest the pointer on the citation, in the source or in the PDF, to see the passage and open the paper at that page.</p>
+        <figure class="cite-mock" aria-label="A citation in LaTeX source, with the highlighted passage it points to shown under it">
+          <code>…persists over a wide range of amplitudes <span>\citep[p.~1]{polczynski2026magnetic}</span>.</code>
+          <blockquote>
+            <p>robust intrawell period-1 branch that persists over a wide range of excitation amplitudes</p>
+            <span class="cite-src">polczynski2026magnetic, p. 1 · your highlight</span>
+          </blockquote>
+        </figure>
+        <ul class="cite-facts">
+          <li>The command follows the project: <code>\citep</code> with natbib, <code>\autocite</code> with biblatex, <code>@key</code> in Typst.</li>
+          <li>Each project's <code>labshelf.bib</code> holds every paper it cites and stays up to date.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="home-compare" id="compare" aria-labelledby="compare-title">
+      <header class="home-row">
+        <h2 id="compare-title">An alternative to Overleaf and Zotero</h2>
+        <p>LabShelf writes like Overleaf and keeps papers like Zotero, on your own computer.</p>
+      </header>
+
+      <div class="compare-pair">
+        <div class="compare" id="vs-overleaf">
+          <h3>LabShelf vs Overleaf</h3>
+          <table>
+            <thead><tr><td></td><th scope="col">Overleaf</th><th scope="col">LabShelf</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Files</th><td data-label="Overleaf">Overleaf's servers</td><td data-label="LabShelf">Your computer</td></tr>
+              <tr><th scope="row">Offline</th><td data-label="Overleaf">Git sync, paid</td><td data-label="LabShelf">Yes</td></tr>
+              <tr><th scope="row">Free compile time</th><td data-label="Overleaf">10 seconds</td><td data-label="LabShelf">No limit</td></tr>
+              <tr><th scope="row">Track changes</th><td data-label="Overleaf">Paid plans</td><td data-label="LabShelf">Included</td></tr>
+              <tr><th scope="row">Cite a highlight</th><td data-label="Overleaf">No</td><td data-label="LabShelf">Yes</td></tr>
+            </tbody>
+          </table>
+          <p class="compare-other">Choose Overleaf if nobody on the project wants to install anything.</p>
+        </div>
+
+        <div class="compare" id="vs-zotero">
+          <h3>LabShelf vs Zotero</h3>
+          <table>
+            <thead><tr><td></td><th scope="col">Zotero</th><th scope="col">LabShelf</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Library</th><td data-label="Zotero">A database</td><td data-label="LabShelf">Plain folders</td></tr>
+              <tr><th scope="row">Free PDF sync</th><td data-label="Zotero">300 MB</td><td data-label="LabShelf">Your sync tool's space</td></tr>
+              <tr><th scope="row">.bib for LaTeX</th><td data-label="Zotero">Export or plugin</td><td data-label="LabShelf">Kept up to date</td></tr>
+              <tr><th scope="row">Runnable notes</th><td data-label="Zotero">No</td><td data-label="LabShelf">Math and code</td></tr>
+              <tr><th scope="row">LaTeX editor</th><td data-label="Zotero">No</td><td data-label="LabShelf">Yes, with PDF preview</td></tr>
+            </tbody>
+          </table>
+          <p class="compare-other">Choose Zotero if you write in Word or Google Docs. Moving over imports its PDFs, notes and highlights.</p>
+        </div>
+      </div>
+
+      <p class="compare-note">From each product's public documentation, December 2026. Overleaf and Zotero are trademarks of their owners; LabShelf is not affiliated with them.</p>
+    </section>
+
+    <section class="home-local" id="files" aria-labelledby="files-title">
+      <header class="home-row">
+        <h2 id="files-title">Why LabShelf is local-first</h2>
+        <p>Your library is a folder on your computer. <b>There is no LabShelf account and no LabShelf server</b> between you and your work.</p>
+      </header>
+
+      <figure class="local-map" aria-label="Your library folder in the middle, your sync tool on one side and your own encrypted relay on the other">
+        <div><strong>Your sync tool</strong><span>iCloud, Dropbox, Syncthing…</span><em>your other computers</em></div>
+        <div class="local-hub"><strong>Your computer</strong><span>papers, notes, manuscripts as plain files</span><em>reading, search and builds run here</em></div>
+        <div><strong>Your Cloudflare relay</strong><span>encrypted on your device</span><em>your coauthors</em></div>
+      </figure>
+
+      <ul class="local-gains">
+        <li><strong>Works offline</strong>Read, write and compile anywhere.</li>
+        <li><strong>No storage plan</strong>The limit is your disk.</li>
+        <li><strong>Plain files</strong>They open without LabShelf.</li>
+        <li><strong>No copy with us</strong>We have no server for content.</li>
+      </ul>
+
+      <table class="local-costs">
+        <thead><tr><th scope="col">What it costs</th><th scope="col">What LabShelf does</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Syncing is up to you</th><td>Works inside the sync tool you use, with a guide for each</td></tr>
+          <tr><th scope="row">Two computers can conflict</th><td>Merges notes itself; you choose only lines changed on both</td></tr>
+          <tr><th scope="row">TeX needs installing</th><td>Typst is included; LaTeX installs at the first build</td></tr>
+          <tr><th scope="row">Coauthors go offline</th><td>The relay keeps their encrypted edits until they return</td></tr>
+          <tr><th scope="row">Backups are yours</th><td>Any backup tool works; export to BibTeX, RIS or Zotero RDF</td></tr>
+        </tbody>
+      </table>
+
+      <p class="local-foot">AI features are optional and send the content they work on to the provider you configure. LabShelf is free and open source, under the <a href="https://github.com/labshelf/labshelf/blob/main/LICENSE">AGPL-3.0</a>.</p>
+    </section>
+
+    <div class="home-workflows home-linked">
+      <section class="home-flow" id="code" aria-labelledby="code-title">
+        <h2 id="code-title">Keep code and results linked</h2>
+        <p>Insert a function from your code as a listing. It <b>follows the function by name</b>, and when the code changes it offers Update from code and Show differences. A listing you edited by hand is never overwritten. Figures, tables and values from a separate code repository are linked one by one, each with its state.</p>
+        <figure class="linked-mock" aria-label="A code listing marked as changed, and three linked results with their states">
+          <div class="linked-listing">
+            <span>Listing 2. <code>fit_model()</code> from <code>model.py</code></span>
+            <em>The code changed · Update from code · Show differences</em>
+          </div>
+          <ul class="linked-outputs">
+            <li><i class="is-current" aria-hidden="true"></i><code>figures/bifurcation.pdf</code><span>up to date</span></li>
+            <li><i class="is-stale" aria-hidden="true"></i><code>tables/fit.tex</code><span>out of date</span></li>
+            <li><i class="is-missing" aria-hidden="true"></i><code>values/rmse.tex</code><span>not generated yet</span></li>
+          </ul>
+        </figure>
+      </section>
+      <section class="home-flow" id="notation" aria-labelledby="notation-title">
+        <h2 id="notation-title">Keep one notation</h2>
+        <p>The project glossary suggests terms from the papers you cite, <b>grouped by concept</b>: a learning rate written η in one paper and α in another is one entry. Rest the pointer on <code>\eta</code> in the source to see its definition. Insert Symbol Table writes a table of the symbols the sources use.</p>
+        <figure class="notation-mock" aria-label="A table of symbols as it appears in the compiled paper">
+          <figcaption>Nomenclature</figcaption>
+          <dl>
+            <div><dt>η</dt><dd>Learning rate<span>α in one cited paper</span></dd></div>
+            <div><dt>w</dt><dd>Model weights</dd></div>
+            <div><dt>λ</dt><dd>Weight decay</dd></div>
+            <div><dt>ℒ</dt><dd>Training loss</dd></div>
+          </dl>
+        </figure>
       </section>
     </div>
 
     <section class="home-wide home-flow" id="collaboration" aria-labelledby="collaboration-title">
       <div>
         <h2 id="collaboration-title">Write with coauthors</h2>
-        <p>Share a writing project and edit it together, with each person's cursor in view. Discuss a passage in a comment, review suggested edits and keep the conversation in the project chat.</p>
+        <p>Share a writing project and edit it together, with each person's cursor in view. Discuss a passage in a comment, <b>review suggested edits</b> and keep the conversation in the project chat.</p>
       </div>
       <video controls playsinline preload="none" width="1280" height="526" poster="media/workflows/collaboration.jpg" aria-labelledby="collaboration-title" src="media/workflows/collaboration.mp4"></video>
     </section>
@@ -68,12 +209,12 @@
     <div class="home-workflows">
       <section class="home-flow" id="talks" aria-labelledby="talks-title">
         <h2 id="talks-title">Prepare a talk or a poster</h2>
-        <p>Make slides and posters in HTML or LaTeX, with beamer or tikzposter. Arrange slides and poster blocks on a canvas, present with speaker notes and check a poster before printing it.</p>
+        <p>Make slides and posters in HTML or LaTeX, with beamer or tikzposter. Arrange slides and poster blocks on a canvas, <b>present with speaker notes</b> and check a poster before printing it.</p>
         <video controls playsinline preload="none" width="1280" height="800" poster="media/workflows/talks.jpg" aria-labelledby="talks-title" src="media/workflows/talks.mp4"></video>
       </section>
       <section class="home-flow" id="charts" aria-labelledby="charts-title">
         <h2 id="charts-title">Turn a table into a figure</h2>
-        <p>Build a chart from a table in your LaTeX source and insert it as TikZ code, which you can still edit by hand.</p>
+        <p>Build a chart from a table in your LaTeX source and <b>insert it as TikZ code</b>, which you can still edit by hand.</p>
         <img loading="lazy" width="1280" height="800" src="media/workflows/tikz.jpg" alt="A LaTeX table of frequency and amplitude, the TikZ code generated from it, and the chart in the compiled PDF.">
       </section>
     </div>
@@ -82,20 +223,49 @@
       <h2 id="more-title">Also in LabShelf</h2>
       <dl>
         <div><dt>Typst included</dt><dd>Write in Typst without installing a compiler. The PDF updates as you type, and fonts and packages download when needed.</dd></div>
-        <div><dt>Your existing library</dt><dd>Import from Zotero, Mendeley or Paperpile, or add papers from a PDF, a DOI or a link. Sort them with folders, reading status and search.</dd></div>
+        <div><dt>Adding papers</dt><dd>Add a paper from a PDF, a DOI or a link. Sort papers with folders, reading status and search.</dd></div>
         <div><dt>Scanned papers</dt><dd>Local OCR makes the text of a scanned PDF searchable and selectable.</dd></div>
         <div><dt>Spaces</dt><dd>Gather the papers, projects, notes and dates of one research topic in a Space, without copying any of them.</dd></div>
         <div><dt>Export</dt><dd>Export a PDF or an arXiv source bundle, convert a manuscript to Word, Markdown or HTML with Pandoc, and export annotations as Markdown.</dd></div>
-        <div><dt>Browser</dt><dd>The browser extension saves a paper from the page you are reading.<!-- terminal app (not released yet): dt "Browser and terminal"; The terminal app works on the same library folder as VS Code. --></dd></div>
+        <div><dt>Browser</dt><dd>The browser extension, coming soon to Chrome and Firefox, saves a paper from the page you are reading.<!-- terminal app (not released yet): dt "Browser and terminal"; The terminal app works on the same library folder as VS Code. --></dd></div>
       </dl>
     </section>
 
-    <section class="home-row" id="files" aria-labelledby="files-title">
-      <h2 id="files-title">Your files stay on your computer</h2>
-      <div>
-        <p>PDFs, notes and manuscript sources are ordinary files in a folder you choose. To use them on another computer, sync that folder with the tool you already use. Live collaboration is there when you want to write with others.</p>
-        <p>AI features are optional. They use the provider and API key you configure, and the content they work on is sent to that provider.</p>
-        <p>LabShelf is free and open source, under the <a href="https://github.com/labshelf/labshelf/blob/main/LICENSE">AGPL-3.0</a>.</p>
+    <section class="home-faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <div class="faq-list">
+        <details>
+          <summary>Who is LabShelf for?</summary>
+          <p>Researchers and students who read papers with equations, work with code and write in LaTeX or Typst: mathematicians, engineers, data scientists, programmers and researchers who use statistics.</p>
+        </details>
+        <details>
+          <summary>Is LabShelf free?</summary>
+          <p>Yes. LabShelf is free and open source, under the <a href="https://github.com/labshelf/labshelf/blob/main/LICENSE">AGPL-3.0</a>.</p>
+        </details>
+        <details>
+          <summary>Does it work offline?</summary>
+          <p>Yes. Reading, notes, writing and builds run on your computer. A connection is needed only to download what is missing, such as a LaTeX package, and for AI features. Edits coauthors make while you are offline wait for you on the relay.</p>
+        </details>
+        <details>
+          <summary>Do I need VS Code?</summary>
+          <p>For now, yes: LabShelf runs as a VS Code extension. Extensions for Chrome and Firefox are coming soon.</p>
+        </details>
+        <details>
+          <summary>Can I bring my Zotero library?</summary>
+          <p>Yes. LabShelf reads Zotero's data folder or a Zotero RDF export, with metadata, collections, PDFs, notes and highlights. Mendeley and Paperpile come in from their exports, and any BibTeX, RIS or CSL-JSON file works too.</p>
+        </details>
+        <details>
+          <summary>What happens to my files if LabShelf stops?</summary>
+          <p>Nothing. They are plain files in a folder and open without LabShelf. Export library writes the library as BibTeX, RIS, CSL-JSON and Zotero RDF, with the PDFs and your notes and highlights beside them.</p>
+        </details>
+        <details>
+          <summary>Do I need a TeX installation?</summary>
+          <p>Not for Typst, which is included. For LaTeX, the first build offers TinyTeX (about 100 MB) or TeX Live (about 5 GB). A TeX you installed yourself is used and never modified.</p>
+        </details>
+        <details>
+          <summary>Is AI required?</summary>
+          <p>No. Without it, glossaries and equation reading use local methods. When you turn it on, LabShelf sends only what a feature needs to the provider you choose, with your own key.</p>
+        </details>
       </div>
     </section>
 
