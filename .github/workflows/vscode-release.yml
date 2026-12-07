@@ -69,6 +69,13 @@ jobs:
         if: github.event_name == 'push' || inputs.publish
         run: npx --yes @vscode/vsce@latest publish --oidc --skip-duplicate --packagePath vsix/*.vsix
 
+      # Open VSX serves Cursor, Windsurf, VSCodium and Gitpod. OVSX_PAT is an access token of the LabShelf namespace at open-vsx.org.
+      - name: Publish to Open VSX
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: for f in vsix/*.vsix; do npx --yes ovsx publish "$f" -p "$OVSX_PAT" --skip-duplicate; done
+
   # A GitHub release for the tag, with the version's CHANGELOG section as notes and the .vsix files attached.
   github-release:
     needs: release

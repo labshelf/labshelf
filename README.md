@@ -4,7 +4,7 @@
 
 **Turn the papers you read into the work you write.**
 
-**[Install LabShelf from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf)**, or search for **LabShelf** in the Extensions view of VS Code.
+**[Install LabShelf from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=LabShelf.labshelf)**, or search for **LabShelf** in the Extensions view of VS Code. Using Cursor, Windsurf or VSCodium? [Get it from Open VSX](https://open-vsx.org/extension/LabShelf/labshelf).
 
 LabShelf brings your paper library, computational notes and LaTeX or Typst manuscripts into VS Code. Keep the passage behind a citation and the calculation behind an equation within reach as you write.
 
