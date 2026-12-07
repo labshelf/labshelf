@@ -1,0 +1,4 @@
+Host=rebind.attacker.example:27183 Origin=https://labshelf.org -> 403
+Host=rebind.attacker.example:27183 Origin=https://evil.example -> 403
+Host=127.0.0.1:27183 Origin=https://labshelf.org -> 101
+Host=127.0.0.1:27183 Origin=https://evil.example -> 403

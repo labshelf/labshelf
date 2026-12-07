@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "LabShelf spike 1.2 bridge",
+  "version": "0.0.1",
+  "description": "Throwaway: extension-to-site capture bridge prototype (spike 1.2).",
+  "browser_specific_settings": { "gecko": { "id": "spike-bridge@labshelf.test", "strict_min_version": "128.0" } },
+  "permissions": ["storage", "offscreen"],
+  "background": { "service_worker": "bg.js", "scripts": ["bg.js"] },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*", "https://labshelf.org/app/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": { "default_title": "spike" }
+}

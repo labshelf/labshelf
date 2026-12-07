@@ -1,0 +1,75 @@
+schema: session/v1
+id: "7"
+goal: "The library location gate on the site: a paired Helper folder or a picked folder (Chromium), else a gate; 'Try without installing' opens a capped trial store with a persistent Test mode banner and a Move action that copies, verifies and clears; the native bridge location and the unlimited browser library go (D5)."
+depends_on: ["3", "5"]
+owns: [documents/plans/website-app/, packages/browser/src/storage/, packages/browser/__tests__/storage/, packages/browser/src/helper/, packages/browser/__tests__/helper/]
+status: pending
+packages:
+  - id: "7.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Locations: LibraryLocation becomes {kind: folder, via: picked} | {kind: folder, via: helper, folderId} | {kind: trial} | {kind: none, reason}; probe() prefers a remembered Helper folder, then a picked folder, then a trial store that has data, else none; the bridge path and connectBrowserNative go; the browser package gets a site Helper client wired to the secret store (pairing state, folder add through the Helper dialog) and a TrialFileSystem over OPFS (IndexedDB fallback) that refuses writes past 4 papers, 3 writing projects or 50 MB with a typed TrialLimit error."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/browser/src/storage/libraryFileSystem.ts, lines: "1-262", why: "location union, probe order, Helper and trial sources, bridge removed"}
+      - {path: packages/browser/src/storage/library/location.ts, lines: "1-43", why: "canPickFolder plus canUseHelper and trial capability"}
+      - {path: packages/browser/src/helper/client.ts, lines: "1-56", why: "openHelperSocket reused by the site Helper client; native port removed"}
+      - {path: packages/browser/src/helper/index.ts, lines: "1-4", why: "export the site Helper wiring"}
+    create:
+      - packages/browser/src/helper/siteHelper.ts
+      - packages/browser/src/storage/trialFileSystem.ts
+    read:
+      - {path: packages/core/src/helper/siteHelperClient.ts, lines: "1-200", why: "client from session 3"}
+      - {path: packages/core/src/helper/helperLibraryFileSystem.ts, lines: "1-200", why: "Helper-backed LibraryFileSystem from session 3"}
+      - {path: packages/browser/src/storage/pickedDir.ts, lines: "1-226", why: "DirFileSystem, the model for an OPFS directory FS (OPFS root is a FileSystemDirectoryHandle)"}
+      - {path: packages/browser/src/platform/secretStore.ts, lines: "1-120", why: "where the pairing secret is kept"}
+    seams:
+      - {path: packages/browser/src/storage/trialFileSystem.ts, signature: "export function createTrialFileSystem(options: { root: FileSystemDirectoryHandle | 'idb'; limits?: { papers: number; projects: number; bytes: number } }): LibraryFileSystem & { usage(): Promise<TrialUsage>; clear(): Promise<void> }"}
+      - {path: packages/browser/src/helper/siteHelper.ts, signature: "export function createSiteHelper(deps?: Partial<SiteHelperDeps>): SiteHelper"}
+    decided:
+      - "Spike (research/spike.md): the site Helper client probes ws://127.0.0.1 on 27183 then 27184-27190, takes the first that answers siteHelloReply, and never times out a socket still pending (an unanswered Local Network Access prompt keeps it pending); after a labshelf:// launch it polls only 27183 about every 1 s for up to 30 s. core moveToFolder is reused as is; after a verified move the trial store also removes the emptied folders; persist() is requested when the trial starts."
+      - "Limits default {papers: 4, projects: 3, bytes: 50 * 1024 * 1024}; counted on paper folders and project folders created, bytes on the store's total; reads, edits and deletes are never refused."
+      - "OPFS when navigator.storage.getDirectory exists, else the IndexedDB file store already in storage/idb.ts; navigator.storage.persist() is requested once but the banner never depends on it."
+      - "Firefox has no showDirectoryPicker, so its only folder is the Helper; Chromium may use either and the gate offers the picked folder first."
+      - "Tests: packages/browser/__tests__/storage/libraryFileSystem.test.ts (rewritten cases: helper, picked, trial, none; no bridge), packages/browser/__tests__/storage/trialFileSystem.test.ts, packages/browser/__tests__/helper/siteHelper.test.ts; command: node scripts/agents/run.mjs test browser --spec 7.1 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "7.1a", check: "probe returns the Helper folder when a paired Helper answers and a folder id is remembered, else the picked folder when permission is granted, else trial when the trial store has files, else none"}
+      - {id: "7.1b", check: "the trial store refuses the fifth paper, the fourth project and a write past 50 MB with TrialLimit, and allows edits and deletes"}
+      - {id: "7.1c", check: "no code in packages/browser/src/storage or src/helper calls connectNative or connectBrowserNative"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/storage packages/browser/__tests__/helper
+  - id: "7.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Gate and trial UI (read documents/ui.md first): the gate explains the requirement per browser (Chromium: Choose a folder; Firefox: Install the Helper with a labshelf:// launch and download link, then Pair, then Choose a folder in the Helper dialog) and offers 'Try without installing'; in trial a persistent banner says 'Test mode — data lives in the browser and can disappear' with 'Move to a folder' (Chromium) or 'Move to the Helper' (Firefox); the move copies every file, verifies sizes, switches the location and then clears the trial store; a TrialLimit error shows the limit and the Move action."
+    level: behaviour
+    runner: {agent: implementer, model: opus}
+    depends_on: ["7.1"]
+    edit:
+      - {path: packages/browser/src/storage/library/banner.ts, lines: "1-164", why: "the folder gate becomes the location gate; Helper install, launch and pair steps"}
+      - {path: packages/browser/src/storage/library/moveOffer.ts, lines: "1-87", why: "move from the trial store to a picked or Helper folder, copy then verify then clear"}
+      - {path: packages/browser/src/storage/library/shell.ts, lines: "1-24", why: "banner variants"}
+      - {path: packages/browser/src/storage/library/banner.css, lines: "1-80", why: "test-mode banner style from the design system"}
+      - {path: packages/browser/src/storage/library/index.ts, lines: "1-4", why: "exports"}
+    create:
+      - packages/browser/src/storage/library/trialBanner.ts
+    read:
+      - {path: documents/ui.md, lines: "1-113", why: "banner, button and copy rules"}
+      - {path: packages/browser/src/storage/library/moveOffer.ts, lines: "1-87", why: "moveToFolder from core and countPapers"}
+    decided:
+      - "Spike (research/spike.md): the pairing step tells the user the browser will ask to let labshelf.org reach 'apps on this device' and how to re-allow it in site settings if it was blocked; when the picked folder's permission is 'prompt' after a restart the gate shows 'Reopen folder' (needs the click as user gesture)."
+      - "Copy texts are final in English: banner 'Test mode — data lives in the browser and can disappear.'; actions 'Move to a folder' / 'Move to the Helper'; gate buttons 'Choose a folder', 'Install the Helper', 'Pair with the Helper', 'Try without installing'."
+      - "The move never deletes trial data before every file is verified in the destination; a failure leaves both and shows the error."
+      - "Tests: packages/browser/__tests__/storage/library/trialBanner.test.ts and packages/browser/__tests__/storage/library/moveOffer.test.ts; command: node scripts/agents/run.mjs test browser --spec 7.2 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "7.2a", check: "in a Chromium-like environment (showDirectoryPicker present) with no location the gate shows Choose a folder and Try without installing; without showDirectoryPicker it shows the Helper steps and Try without installing"}
+      - {id: "7.2b", check: "in trial the banner is always present on the library page and names Move to a folder or Move to the Helper by environment"}
+      - {id: "7.2c", check: "a move copies every trial file into a fake destination FS, verifies it, switches the location and clears the trial store; a destination write failure leaves the trial store intact"}
+      - {id: A7, check: "by hand: Chrome asks for a folder, Firefox asks to pair the Helper, the trial works with its banner and Move empties it into the folder"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/storage

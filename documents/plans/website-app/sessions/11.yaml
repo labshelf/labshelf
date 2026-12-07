@@ -1,0 +1,27 @@
+schema: session/v1
+id: "11"
+goal: "Documents say what the plan built: product.md and ui.md (no-install start on labshelf.org, folder or Helper requirement, trial mode and its banner, the import notice, the capture-only extension), code.md (placement of the site target, bx.web, secret store, site Helper client, fetch broker, capture bridge), and a consistency pass over the contracts the sessions changed."
+depends_on: ["4", "10"]
+owns: [documents/plans/website-app/, documents/product.md, documents/ui.md, documents/code.md, documents/contracts/]
+status: pending
+packages:
+  - id: "11.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Update product.md, ui.md and code.md, and check helper.md, native-host.md, relay.md, remote-library.md and directory.md#deploy against the code as merged; run through the finish skill."
+    level: task
+    runner: {agent: main, model: sonnet}
+    edit:
+      - {path: documents/product.md, lines: "1-188", why: "browser app on labshelf.org, requirements per browser, trial mode, Mirror as a source, extension role"}
+      - {path: documents/ui.md, lines: "1-113", why: "location gate, Test mode banner, Move actions, import notice, Helper pairing dialog copy"}
+      - {path: documents/code.md, lines: "1-107", why: "where site-only code lives (bx.web, secretStore, fetchBroker, extensionPort, siteHelper, trialFileSystem), core helper site server and FS service, website/app build output"}
+      - {path: documents/contracts/helper.md, lines: "1-78", why: "consistency check: transport, messages, registration"}
+      - {path: documents/contracts/remote-library.md, lines: "1-154", why: "consistency check: page session in the app, /open/ alias, runtime hosting"}
+    decided:
+      - "Use 'finish plan documents/plans/website-app' for the pass; keep each doc's existing structure and length budget."
+      - "Safari is named as unsupported in product.md."
+    acceptance:
+      - {id: "11.1a", check: "product.md and ui.md describe the no-install start, the Chromium folder and Firefox Helper requirement, trial mode with its banner and Move action, and the import notice, in the final English copy of session 7 and 8"}
+      - {id: "11.1b", check: "code.md places every new module the plan created; no contract section contradicts the code (finish review finds none)"}
+      - {id: A12, check: "contracts helper, native-host, relay, remote-library and directory#deploy and product.md, ui.md and code.md are current"}
+    tests: {none: "documentation only"}

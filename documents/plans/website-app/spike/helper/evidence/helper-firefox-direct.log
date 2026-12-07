@@ -1,0 +1,11 @@
+{"t":"2026-12-07T19:30:17.143Z","event":"listening","port":27184,"instance":"9f11899c9113","confirm":"approve"}
+{"t":"2026-12-07T19:30:46.261Z","event":"listening","port":27184,"instance":"680e2210724b","confirm":"approve"}
+{"t":"2026-12-07T19:31:32.501Z","event":"upgradeAccepted","port":27184,"origin":"https://labshelf.org:8443","host":"127.0.0.1:27184","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"}
+{"t":"2026-12-07T19:31:32.791Z","event":"upgradeAccepted","port":27184,"origin":"https://labshelf.org:8443","host":"localhost:27184","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"}
+{"t":"2026-12-07T19:31:33.177Z","event":"upgradeAccepted","port":27184,"origin":"https://labshelf.org:8443","host":"127.0.0.1:27184","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"}
+{"t":"2026-12-07T19:31:33.179Z","event":"authRefused","origin":"https://labshelf.org:8443","port":27184}
+{"t":"2026-12-07T19:31:33.522Z","event":"upgradeAccepted","port":27184,"origin":"https://labshelf.org:8443","host":"127.0.0.1:27184","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"}
+{"t":"2026-12-07T19:31:33.523Z","event":"pairRequest","origin":"https://labshelf.org:8443","port":27184,"device":"spike"}
+{"t":"2026-12-07T19:31:33.524Z","event":"confirm","approved":true,"how":"auto-approve flag"}
+{"t":"2026-12-07T19:31:33.823Z","event":"upgradeAccepted","port":27184,"origin":"https://labshelf.org:8443","host":"127.0.0.1:27184","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"}
+{"t":"2026-12-07T19:31:33.825Z","event":"authOk","origin":"https://labshelf.org:8443","port":27184}

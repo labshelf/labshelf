@@ -1,0 +1,29 @@
+
+## clean move: 4 papers + a writing file
+  papers before: 4
+  [INFO] library.move: Browser library moved to the folder {"moved":4,"skipped":[]}
+  result: {"moved":["trial-1","trial-2","trial-3","trial-4"],"skipped":[]}
+  source files left: [] papers: 0
+  source empty dirs left: 13
+  target files: 13 papers: 4
+
+## conflict: target already has trial-2 with other bytes
+  [WARN] library.move: Paper kept in browser storage: the folder already holds it {"paperId":"trial-2","folder":"papers/trial-2"}
+  [INFO] library.move: Browser library moved to the folder {"moved":3,"skipped":["trial-2"]}
+  result: {"moved":["trial-1","trial-3","trial-4"],"skipped":["trial-2"]}
+  source papers left: 1
+
+## failure on trial-3 write, then retry
+  [ERROR] library.move: injected write failure on papers/trial-3/paper.pdf {"op":"copyPaper","paperId":"trial-3","folder":"papers/trial-3","copied":2,"files":3}
+  threw MoveToFolderError moved=["trial-1","trial-2"] paperId=trial-3 (is MoveToFolderError: true)
+  source papers left: 2 target papers: 2 trashed in target: ["papers/trial-3",".research/papers/trial-3"]
+  [INFO] library.move: Browser library moved to the folder {"moved":2,"skipped":[]}
+  retry result: {"moved":["trial-3","trial-4"],"skipped":[]} source papers left: 0 target papers: 4
+
+## interrupted clear: target already holds identical copy (earlier move copied, did not clear)
+  [INFO] library.move: Paper cleared from browser storage: the folder already holds the same files {"paperId":"trial-1"}
+  [INFO] library.move: Paper cleared from browser storage: the folder already holds the same files {"paperId":"trial-2"}
+  [INFO] library.move: Paper cleared from browser storage: the folder already holds the same files {"paperId":"trial-3"}
+  [INFO] library.move: Paper cleared from browser storage: the folder already holds the same files {"paperId":"trial-4"}
+  [INFO] library.move: Browser library moved to the folder {"moved":4,"skipped":[]}
+  result: {"moved":["trial-1","trial-2","trial-3","trial-4"],"skipped":[]} source papers left: 0

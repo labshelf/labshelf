@@ -1,0 +1,106 @@
+schema: session/v1
+id: "8"
+goal: "The extension shrinks to capture: popup, Scholar/Google content scripts, PDF capture and offers, and no-CORS fetches; it drops the library, reader and options pages and native messaging, and hands captures to the site through the bridge the spike chose (default D8). The site fetches CORS-blocked metadata through the extension or the Helper and shows the import notice when neither is present (D9)."
+depends_on: ["6", "7"]
+owns: [documents/plans/website-app/, packages/browser/manifest.chrome.json, packages/browser/manifest.firefox.json, packages/browser/build/, packages/browser/src/background/, packages/browser/__tests__/background/, packages/browser/src/content/, packages/browser/__tests__/content/, packages/browser/src/popup/, packages/browser/__tests__/popup/, packages/browser/src/platform/extensionPort.ts, packages/browser/src/platform/fetchBroker.ts, packages/browser/__tests__/platform/, packages/browser/src/libraryUi/host/, packages/browser/__tests__/libraryUi/host/, packages/core/src/helper/, packages/core/__tests__/helper/, documents/contracts/helper.md]
+status: pending
+packages:
+  - id: "8.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Manifests and background: chrome and firefox manifests lose the library/reader/options pages, nativeMessaging, the libraryPage web_accessible_resources and app-only host permissions, and gain a content script on https://labshelf.org/app/*; the extension build drops the page entries; the background drops app-page messages (capture.tab, tabs.list, paper.openForPdf, settings.openSiteAccess, library.open now opens https://labshelf.org/app/) and keeps capture, pdfOffer, searchHit.save, paper.findPdf, paper.askAuthor and a new 'fetch' message limited to the no-CORS host list."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/browser/manifest.chrome.json, lines: "1-458", why: "pages, nativeMessaging, web_accessible_resources, content_scripts, host_permissions"}
+      - {path: packages/browser/manifest.firefox.json, lines: "1-92", why: "same; protocol_handlers removed (the site registers web+labshelf)"}
+      - {path: packages/browser/build/build.mjs, lines: "1-114", why: "extension ENTRIES without libraryPage, reader, options"}
+      - {path: packages/browser/build/copyAssets.mjs, lines: "1-24", why: "extension output without the page HTML"}
+      - {path: packages/browser/src/background/entry.ts, lines: "20-150", why: "router: removed messages, fetch message, allowedFrom for the site bridge"}
+      - {path: packages/browser/src/background/handlers.ts, lines: "38-365", why: "handlers removed or re-pointed to https://labshelf.org/app/; library writes move to the bridge (8.2)"}
+    read:
+      - {path: packages/browser/src/platform/messages.ts, lines: "1-198", why: "RuntimeMessage union to trim"}
+      - {path: documents/plans/website-app/research/spike.md, lines: "1-200", why: "bridge choice and native-messaging decision"}
+    decided:
+      - "No-CORS host list for 'fetch' (exact hosts, https only, GET only): export.arxiv.org, dblp.org, pmc.ncbi.nlm.nih.gov, pmc-oa-opendata.s3.amazonaws.com, plus PDF hosts already allowed by the capture flow; the AI provider hosts the user configured are added by 8.3 through the same message with their own allowlist."
+      - "The extension keeps a cached paper index for library.lookup, now fed by the site (8.2) instead of the library IDB."
+      - "Tests: updated packages/browser/__tests__/background/handlers.test.ts and a manifest test packages/browser/__tests__/background/manifest.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.1 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "8.1a", check: "both manifests have no options_ui/options_page, no nativeMessaging permission, no libraryPage in web_accessible_resources, and a content script matching https://labshelf.org/app/*"}
+      - {id: "8.1b", check: "build:chrome and build:firefox emit no libraryPage, reader or options bundles"}
+      - {id: "8.1c", check: "the background answers 'fetch' only for listed hosts with GET and refuses others; removed messages are gone from the router"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - pnpm --filter @labshelf/browser build:chrome
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/background
+  - id: "8.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Capture bridge (as chosen in research/spike.md, default D8): content/siteBridge.ts on https://labshelf.org/app/* relays between the page (window.postMessage with origin check and a handshake nonce) and the background; captures go to the open app tab, else to an IndexedDB inbox drained when an app tab connects; the site pushes a compact library index for the badge; platform/extensionPort.ts gets the real implementation and the library host imports inbox items through the normal add path."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    depends_on: ["8.1"]
+    edit:
+      - {path: packages/browser/src/platform/extensionPort.ts, lines: "1-80", why: "real port over the content-script bridge; available() after the handshake"}
+      - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "1-375", why: "import inbox captures and push the index after library changes"}
+      - {path: packages/browser/src/background/handlers.ts, lines: "121-262", why: "capture.save and attachPdf deliver to the bridge or the inbox"}
+      - {path: packages/browser/src/content/index.ts, lines: "1-10", why: "export the bridge entry"}
+    create:
+      - packages/browser/src/content/siteBridge.ts
+      - packages/browser/src/background/inbox.ts
+    read:
+      - {path: packages/browser/src/storage/staging.ts, lines: "1-80", why: "existing PDF staging IDB the inbox can reuse"}
+      - {path: packages/browser/src/content/entry.ts, lines: "150-268", why: "how content scripts message the background today"}
+    seams:
+      - {path: packages/browser/src/background/inbox.ts, signature: "export function createCaptureInbox(db?: IDBFactory): { put(item: InboxItem): Promise<void>; drain(): Promise<InboxItem[]>; ack(ids: string[]): Promise<void> }"}
+    decided:
+      - "Spike (research/spike.md): every capture is put in the inbox first and deleted only on the site's ack; the site skips capture ids it already has; the background keeps the app tab ids registered at the bridge handshake in storage.session (tabs.query by url returned none) and delivers to those; the index is pushed whole, debounced and versioned, with 64-bit hashed keys (about 162 KB for 5,000 papers), replacing the {doi[], arxiv[], titleKey[]} shape."
+      - "Bridge messages carry {source: 'labshelf-ext' | 'labshelf-app', nonce, type, ...}; the content script accepts only event.origin === 'https://labshelf.org' and event.source === window; the page accepts only its own window and the nonce of the handshake."
+      - "An inbox item is acked only after the site wrote it to the library; duplicates by DOI/arXiv id are merged by the normal add path."
+      - "The index is {doi[], arxiv[], titleKey[]} capped at 20,000 entries, pushed on open and after library.changed, debounced 2 s."
+      - "Tests: packages/browser/__tests__/content/siteBridge.test.ts, packages/browser/__tests__/background/inbox.test.ts, packages/browser/__tests__/platform/extensionPort.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.2 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "8.2a", check: "a capture with an app tab connected reaches the page's host as an add and is acked; with none it is stored in the inbox and delivered on the next handshake"}
+      - {id: "8.2b", check: "messages from another origin or without the handshake nonce are ignored on both sides"}
+      - {id: "8.2c", check: "after the site pushes its index, library.lookup answers 'already in your library' for a known DOI"}
+      - {id: A8, check: "by hand: capture from the popup with the app open and with it closed; both land in the folder library; the popup badge shows an existing paper"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/content packages/browser/__tests__/background packages/browser/__tests__/platform
+  - id: "8.3"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Fetch broker on the site: platform/fetchBroker.ts is the fetch injected into core import and AI calls; it sends CORS hosts directly and the no-CORS hosts through the extension port's 'fetch', else the Helper's new 'fetchUrl' (fixed host allowlist in the Helper, capability 'fetch'), else throws CompanionNeeded, which the import UI shows as 'Some sources need the LabShelf extension or the Helper' with links; helper.md#messages documents fetchUrl."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    depends_on: ["8.2"]
+    edit:
+      - {path: packages/core/src/helper/helperMessages.ts, lines: "1-177", why: "fetchUrl / fetchUrlResult and capability fetch"}
+      - {path: packages/core/src/helper/parseHelperMessage.ts, lines: "1-289", why: "strict case"}
+      - {path: packages/core/src/helper/node/helperHandlers.ts, lines: "29-68", why: "register fetch handler for site sockets"}
+      - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "1-375", why: "inject the broker into import and show the notice on CompanionNeeded"}
+      - {path: documents/contracts/helper.md, lines: "21-57", why: "fetchUrl message and its allowlist"}
+    create:
+      - packages/browser/src/platform/fetchBroker.ts
+      - packages/core/src/helper/node/fetchHandlers.ts
+    read:
+      - {path: packages/core/src/import/registries/http.ts, lines: "1-80", why: "how core takes an injected fetch"}
+      - {path: packages/core/src/helper/siteHelperClient.ts, lines: "1-200", why: "request API from session 3"}
+    seams:
+      - {path: packages/browser/src/platform/fetchBroker.ts, signature: "export function createFetchBroker(deps: { fetch: typeof fetch; extension: ExtensionPort; helper?: SiteHelper; corsHosts: ReadonlySet<string>; proxiedHosts: ReadonlySet<string> }): typeof fetch"}
+    decided:
+      - "CORS hosts (measured): api.crossref.org, api.unpaywall.org, api.openalex.org, api.semanticscholar.org, api.datacite.org, www.ebi.ac.uk, eutils.ncbi.nlm.nih.gov, openlibrary.org, www.googleapis.com, arxiv.org (pdf and src paths). Proxied: export.arxiv.org, dblp.org, pmc.ncbi.nlm.nih.gov, pmc-oa-opendata.s3.amazonaws.com. Any other host goes direct and its CORS error surfaces as today."
+      - "AI provider hosts: direct; a provider known to refuse CORS is routed through the same broker with the host taken from the user's connection, never from page input; the Helper allowlist is fixed in code and does not include AI hosts unless research/spike.md says so."
+      - "The Helper fetch is GET only, https only, no cookies, 30 s timeout, 50 MB cap."
+      - "Tests: packages/browser/__tests__/platform/fetchBroker.test.ts and packages/core/__tests__/helper/node/fetchHandlers.test.ts; command: node scripts/agents/run.mjs test browser --spec 8.3 --plan website-app -- packages/browser/__tests__/platform/fetchBroker.test.ts, and test core for the other."
+    acceptance:
+      - {id: "8.3a", check: "a Crossref URL goes to the direct fetch; an export.arxiv.org URL goes to the extension when available, else the Helper, else rejects with CompanionNeeded"}
+      - {id: "8.3b", check: "the Helper fetchUrl refuses hosts outside its allowlist, non-GET and http URLs"}
+      - {id: A9, check: "importing an arXiv id on the site with neither companion shows the notice; with the extension or the Helper it completes; a DOI via Crossref works with neither"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs typecheck core
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/platform

@@ -1,0 +1,28 @@
+{"prefs":{"network.dns.forceResolve":"127.0.0.1","network.proxy.type":0,"network.proxy.ssl":"127.0.0.1","network.proxy.ssl_port":8444,"network.proxy.http":"127.0.0.1","network.proxy.http_port":8444,"network.proxy.no_proxies_on":"","browser.shell.checkDefaultBrowser":false,"datareporting.policy.dataSubmissionEnabled":false,"browser.aboutwelcome.enabled":false,"app.update.disabledForTesting":true,"network.lna.address_space.public.override":"127.0.0.1:8443"}}
+{"browser":"firefox","version":"162.0"}
+{"setPermission":"local-network-access","state":"denied","result":"invalid argument: The conversion of \"descriptor\" was not successful: 'local-network-access' (value of 'name' member of PermissionDescriptor) is not a valid value for enumeration PermissionName."}
+{"setPermission":"local-network","state":"denied","result":"ok"}
+{"setPermission":"loopback-network","state":"denied","result":"ok"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"start\",\"origin\":\"https://labshelf.org:8443\",\"ua\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0\",\"standalone\":false,\"secure\":true}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"permission\",\"name\":\"local-network-access\",\"error\":\"'local-network-access' (value of 'name' member of PermissionDescriptor) is not a valid value for enumeration PermissionName.\"}"}
+{"navigate":"https://labshelf.org:8443/spike/helper/?probeMs=8000","result":"ok"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"permission\",\"name\":\"local-network\",\"state\":\"denied\"}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"permission\",\"name\":\"loopback-network\",\"state\":\"denied\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27183/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27183,\"url\":\"ws://127.0.0.1:27183/\",\"ms\":5,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27184/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27184,\"url\":\"ws://127.0.0.1:27184/\",\"ms\":0,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27185/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27185,\"url\":\"ws://127.0.0.1:27185/\",\"ms\":2,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27186/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27186,\"url\":\"ws://127.0.0.1:27186/\",\"ms\":1,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27187/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27187,\"url\":\"ws://127.0.0.1:27187/\",\"ms\":1,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27188/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27188,\"url\":\"ws://127.0.0.1:27188/\",\"ms\":4,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27189/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27189,\"url\":\"ws://127.0.0.1:27189/\",\"ms\":2,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"javascript","level":"error","text":"O Firefox não conseguiu estabelecer uma conexão com o servidor ws://127.0.0.1:27190/."}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27190,\"url\":\"ws://127.0.0.1:27190/\",\"ms\":1,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"found\"}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"done\"}"}

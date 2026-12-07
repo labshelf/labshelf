@@ -1,0 +1,2 @@
+{"t":"2026-12-07T19:32:19.526Z","event":"listening","port":27183,"instance":"d3d8f4b0ef69","confirm":"approve"}
+{"t":"2026-12-07T19:32:34.499Z","event":"upgradeAccepted","port":27183,"origin":"https://labshelf.org","host":"127.0.0.1:27183","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"}

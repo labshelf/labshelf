@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>spike frame</title>
+<script type="module">
+// Embedded by the extension's offscreen document: reports which storage it shares with a top-level tab of the site.
+const report = { href: location.href, topLevel: window === window.top };
+try { report.localStorageMark = localStorage.getItem("spike-mark"); } catch (err) { report.localStorageMark = `throws ${err.name}`; }
+report.idbMark = await new Promise((res) => {
+  const r = indexedDB.open("spike-site");
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => { const g = r.result.transaction("kv").objectStore("kv").get("mark"); g.onsuccess = () => res(g.result ?? null); g.onerror = () => res("get failed"); };
+  r.onerror = () => res(`open failed ${r.error}`);
+});
+try {
+  const root = await navigator.storage.getDirectory();
+  const f = await (await root.getFileHandle("mark.txt")).getFile();
+  report.opfsMark = await f.text();
+} catch (err) { report.opfsMark = `${err.name}`; }
+try { report.hasStorageAccess = await document.hasStorageAccess?.(); } catch (err) { report.hasStorageAccess = String(err); }
+parent.postMessage({ ns: "labshelf-frame", report }, "*");
+</script>

@@ -1,0 +1,2 @@
+# 27.0.1 osascript display dialog, giving up after 3
+{'exit': 0, 'stdout': 'button returned:, gave up:true', 'stderr': '', 'blocked_s': 3.13}

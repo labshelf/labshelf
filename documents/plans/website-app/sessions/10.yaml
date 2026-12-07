@@ -1,0 +1,90 @@
+schema: session/v1
+id: "10"
+goal: "Site hardening (D11): a strict CSP via _headers on /app/*, /open/* and /s/* with styles through adoptedStyleSheets, Typst wasm, Pyodide and WebR self-hosted on R2 with a hash manifest, and a gated deploy with a pinned wrangler, a staging Worker and documents kept out of the published assets."
+depends_on: ["8", "9"]
+owns: [documents/plans/website-app/, website/_headers, website/.assetsignore, website/wrangler.jsonc, .github/workflows/website-deploy.yml, website/src/directory/, website/__tests__/directory/, website/src/open/openStyles.ts, website/src/open/runtimes/, website/__tests__/open/, website/tools/, website/open/index.html, packages/browser/src/libraryPage/index.html, packages/browser/src/reader/index.html, packages/browser/src/options/index.html, documents/contracts/directory.md, documents/contracts/remote-library.md]
+status: pending
+packages:
+  - id: "10.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "website/_headers sets on /app/*, /open/* and /s/* a CSP of default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' plus the CORS metadata hosts, api.cloudflare.com, dash.cloudflare.com, https://*.workers.dev and ws://127.0.0.1:<Helper ports> ws://localhost:<Helper ports>; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; no upgrade-insecure-requests; and site-wide nosniff, Referrer-Policy strict-origin-when-cross-origin and Permissions-Policy; injected <style> text becomes adoptedStyleSheets; inline style and script go from the three app HTML files and /open/."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: website/src/open/openStyles.ts, lines: "1-42", why: "core sheets through CSSStyleSheet.replaceSync and document.adoptedStyleSheets"}
+      - {path: website/open/index.html, lines: "1-27", why: "inline style removed"}
+      - {path: packages/browser/src/libraryPage/index.html, lines: "1-61", why: "no inline script or style"}
+      - {path: packages/browser/src/reader/index.html, lines: "1-60", why: "same"}
+      - {path: packages/browser/src/options/index.html, lines: "1-60", why: "same"}
+    create:
+      - website/_headers
+      - website/__tests__/directory/headers.test.ts
+    read:
+      - {path: packages/browser/manifest.chrome.json, lines: "1-40", why: "extension_pages CSP the site matches"}
+      - {path: documents/contracts/remote-library.md, lines: "92-125", why: "owner Worker origins the connect-src must allow"}
+    decided:
+      - "Marketing pages (index, beta, manual, lite and the rest) get only the baseline headers here; their strict CSP waits until their uncommitted rework lands. This session never edits those HTML files."
+      - "Element.style property writes from code are allowed by CSP; a sweep (rg \"setAttribute\\('style'|innerHTML.*style=|<style\" packages/core/src packages/browser/src website/src) lists the remaining inline-style writes, which are fixed here or listed as concerns."
+      - "Owner Mirror Workers on a custom domain are outside connect-src; if remote-library.md allows custom domains, stop and ask the user (default: *.workers.dev only)."
+      - "A CSP violation report endpoint is not added."
+      - "Tests: website/__tests__/directory/headers.test.ts parses _headers and checks the rules; command: node scripts/agents/run.mjs test website --spec 10.1 --plan website-app -- website/__tests__/directory/headers.test.ts."
+    acceptance:
+      - {id: "10.1a", check: "_headers gives /app/*, /open/* and /s/* the CSP of the goal with no 'unsafe-inline', no 'unsafe-eval', no third-party script origin and no upgrade-insecure-requests, and every path the baseline headers"}
+      - {id: "10.1b", check: "the three app HTML files and /open/ contain no inline script or style element or attribute; openStyles uses adoptedStyleSheets"}
+      - {id: "10.1c", check: "by hand with wrangler dev or staging: /app/, the reader with a PDF, /open/ and a /s/ link run with no CSP violation in the console"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/website run build
+      - node scripts/agents/run.mjs test website -- website/__tests__/directory
+  - id: "10.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Self-host the runtimes like busytex: website/tools/uploadRuntimes.mjs uploads pinned Typst wasm and fonts, Pyodide (core plus the package files the runners load) and WebR into R2 under /runtimes/<name>/<version>/ and writes a hash manifest; the Worker serves /runtimes/* from R2 (run_worker_first gains it; directory.md#deploy says so); typst.ts, python.ts and r.ts load from /runtimes/ and verify sha256 in JS before use."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: website/src/open/runtimes/typst.ts, lines: "1-75", why: "jsDelivr replaced by /runtimes/typst/<version>/ with the manifest hashes"}
+      - {path: website/src/open/runtimes/python.ts, lines: "1-152", why: "Pyodide indexURL /runtimes/pyodide/<version>/; hash check of pyodide.asm.wasm and the lock file"}
+      - {path: website/src/open/runtimes/r.ts, lines: "1-88", why: "WebR baseUrl /runtimes/webr/<version>/"}
+      - {path: website/src/directory/index.ts, lines: "160-209", why: "/runtimes/* from R2 with immutable caching, like /busytex/*"}
+      - {path: website/wrangler.jsonc, lines: "1-40", why: "run_worker_first adds /runtimes/*"}
+      - {path: documents/contracts/directory.md, lines: "75-118", why: "Deploy: /runtimes/* served by the Worker"}
+    create:
+      - website/tools/uploadRuntimes.mjs
+      - website/src/open/runtimes/runtimeManifest.ts
+    read:
+      - {path: website/tools/uploadBusytex.mjs, lines: "1-104", why: "the pattern to copy"}
+      - {path: website/src/open/runtimes/latex.ts, lines: "1-88", why: "how the busytex manifest is checked"}
+    decided:
+      - "Versions stay as today (Typst wasm 0.7.0, Pyodide 314.0.7, WebR 0.6.1); upgrades are separate."
+      - "SRI does not apply to dynamic import and workers, so hashes are checked in JS over fetched bytes before instantiation; a mismatch fails the runtime with a clear error."
+      - "Tests: website/__tests__/open/runtimes/runtimeManifest.test.ts and the existing runtime tests; command: node scripts/agents/run.mjs test website --spec 10.2 --plan website-app -- website/__tests__/open/runtimes."
+    acceptance:
+      - {id: "10.2a", check: "no runtime source in website/src references cdn.jsdelivr.net, webr.r-wasm.org or another third-party origin"}
+      - {id: "10.2b", check: "a fetched runtime file whose sha256 differs from the manifest is refused before use"}
+      - {id: "10.2c", check: "the Worker answers /runtimes/<path> from R2 with immutable cache headers and 404 for an unknown key"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/website run typecheck
+      - node scripts/agents/run.mjs test website
+  - id: "10.3"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Deploy protections: website-deploy.yml runs website and browser tests and typecheck in a job the deploy needs, pins wrangler to an exact version, also triggers on packages/browser/** changes, and has a workflow_dispatch staging deploy to a Worker named labshelf-website-staging (wrangler env staging, no custom domain, workers.dev or a staging subdomain); .assetsignore keeps *.docx, *.doc, *.pdf outside demos/ and other documents out of the published assets."
+    level: task
+    runner: {agent: main, model: sonnet}
+    edit:
+      - {path: .github/workflows/website-deploy.yml, lines: "1-52", why: "test job, pinned wrangler, staging dispatch, browser paths"}
+      - {path: website/.assetsignore, lines: "1-14", why: "*.docx and *.doc; *.pdf except the demo paper and pdf.js assets"}
+      - {path: website/wrangler.jsonc, lines: "1-40", why: "env.staging with its own name and routes"}
+    decided:
+      - "Branch protection on main (required status checks: the test job) is recommended to the user in the session handoff; it is a GitHub setting, not a file."
+      - "The untracked website/Trabalho_final_BIE5781_rascunho_blocos.docx is not deleted or moved; the ignore rule keeps it out."
+      - "Applied after 10.2 because both edit wrangler.jsonc."
+    depends_on: ["10.2"]
+    acceptance:
+      - {id: "10.3a", check: "npx wrangler deploy --dry-run --outdir <tmp> in website/ lists no .docx file in the uploaded assets"}
+      - {id: "10.3b", check: "website-deploy.yml has a test job running website and browser tests and typecheck, the deploy job needs it, and wrangler is pinned to an exact version"}
+      - {id: A11, check: "CSP, self-hosted runtimes, gated deploy and the documents rule are all in place (10.1, 10.2, 10.3)"}
+    tests: {none: "workflow and ignore-file task; checked by the dry-run and by reading the workflow"}

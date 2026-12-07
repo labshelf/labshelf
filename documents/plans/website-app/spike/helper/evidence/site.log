@@ -1,0 +1,193 @@
+{"t":"2026-12-07T19:28:01.568Z","event":"site listening","port":8443}
+{"t":"2026-12-07T19:28:01.569Z","event":"proxy listening","port":8444}
+{"t":"2026-12-07T19:28:03.385Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:03.427Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:03.428Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:08.803Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:08.816Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:08.832Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:15.844Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:15.858Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:15.867Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:17.821Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:17.835Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:17.843Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:26.022Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:26.037Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:26.049Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:28.001Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:28.020Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:28.029Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:29.948Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:29.962Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:29.964Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:37.683Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:37.700Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:37.703Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:54.800Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:54.816Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:28:54.827Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:29:44.222Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:44.483Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:44.674Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:44.675Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:44.681Z","event":"proxy CONNECT","target":"labshelf.org:443"}
+{"t":"2026-12-07T19:29:44.683Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:29:44.688Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:44.759Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:29:44.889Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:44.985Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.029Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.047Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.067Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.108Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.182Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.207Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.226Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.259Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.297Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.308Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.321Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.338Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.351Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.370Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.393Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.440Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.456Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.471Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:45.471Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:45.471Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:45.486Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.489Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.489Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:45.490Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:45.490Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:45.506Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.560Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.567Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.625Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.642Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.658Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.660Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.665Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.691Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.750Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:45.772Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.201Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:53.298Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.473Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:53.495Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:53.544Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.686Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.691Z","event":"proxy CONNECT","target":"labshelf.org:443"}
+{"t":"2026-12-07T19:29:53.693Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:29:53.718Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.766Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.771Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:29:53.794Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.816Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.869Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.934Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.966Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:53.989Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.013Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.034Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.048Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.063Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.083Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.115Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.145Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.161Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.174Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.186Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.213Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:54.214Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:54.214Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:54.227Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.229Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:54.229Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:54.229Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:29:54.230Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.283Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.305Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.364Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.393Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.394Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.397Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.402Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.429Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.430Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.452Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.546Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.811Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.824Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.830Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.841Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.850Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.859Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.871Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.888Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:29:54.901Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.038Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:01.136Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.306Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:01.370Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:01.506Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.513Z","event":"proxy CONNECT","target":"labshelf.org:443"}
+{"t":"2026-12-07T19:30:01.515Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:30:01.538Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.589Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}
+{"t":"2026-12-07T19:30:01.635Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.686Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.711Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.738Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.784Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.841Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.867Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.919Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.936Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.960Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.986Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:01.999Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.010Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.027Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.043Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.068Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.080Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.097Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.110Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:02.110Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:02.110Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:02.122Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.123Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:02.123Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:02.124Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.126Z","event":"proxy CONNECT","target":"firefox.settings.services.mozilla.com:443"}
+{"t":"2026-12-07T19:30:02.203Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.275Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.280Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.280Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.305Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.306Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.307Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.317Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.333Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.368Z","event":"proxy CONNECT","target":"content-signature-2.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.440Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.693Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.719Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.734Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:02.778Z","event":"proxy CONNECT","target":"firefox-settings-attachments.cdn.mozilla.net:443"}
+{"t":"2026-12-07T19:30:19.178Z","event":"get","path":"/spike/helper/","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:30:19.260Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:30:48.208Z","event":"get","path":"/spike/helper/","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:30:48.281Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:31:07.354Z","event":"get","path":"/spike/helper/","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:31:07.429Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:31:32.416Z","event":"get","path":"/spike/helper/","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:31:32.487Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:31:36.918Z","event":"get","path":"/spike/helper/","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:31:36.993Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org:8443"}
+{"t":"2026-12-07T19:32:15.367Z","event":"get","path":"/spike/helper/","host":"labshelf.org"}
+{"t":"2026-12-07T19:32:15.381Z","event":"get","path":"/spike/helper/manifest.webmanifest","host":"labshelf.org"}
+{"t":"2026-12-07T19:32:15.394Z","event":"get","path":"/spike/helper/icon.svg","host":"labshelf.org"}

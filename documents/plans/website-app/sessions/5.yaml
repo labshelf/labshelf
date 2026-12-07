@@ -1,0 +1,78 @@
+schema: session/v1
+id: "5"
+goal: "packages/browser builds a 'site' target (library, reader and options pages only) with platform/bx.ts aliased to platform/bx.web.ts, whose storage is an IndexedDB StorageArea with BroadcastChannel change events; pdf.js and other assets resolve by relative URL; secrets are encrypted at rest with a non-extractable CryptoKey (D2, D3, D4)."
+depends_on: ["1"]
+owns: [documents/plans/website-app/, packages/browser/build/, packages/browser/package.json, packages/browser/src/platform/, packages/browser/__tests__/platform/, packages/browser/__tests__/support/, packages/browser/src/collab/keys.ts, packages/browser/__tests__/collab/keys.test.ts]
+status: pending
+packages:
+  - id: "5.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "build.mjs accepts --target site: entries libraryUi/libraryPage.ts, libraryUi/reader/readerPage.ts and options/entry.ts only, splitting kept, platform/bx.ts aliased to platform/bx.web.ts, relayWorker define for the library entry, output dist/site/ laid out for /app/ (index.html = library, reader/index.html, options/index.html, shared ui/, vendor/, assets/, chunks/); copyAssets skips the manifest for site; pdfjsAssetUrl and other getURL users resolve relative to the app base; a 'build:site' script."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: packages/browser/build/build.mjs, lines: "1-114", why: "TARGETS gains site; parseTargetFlag; per-target ENTRIES, alias plugin and outdir"}
+      - {path: packages/browser/build/copyAssets.mjs, lines: "1-24", why: "no manifest for site; only the three page HTML files and their css/assets; HTML paths rewritten for the /app/ layout"}
+      - {path: packages/browser/build/vendorReader.mjs, lines: "1-49", why: "vendor into dist/site/vendor too"}
+      - {path: packages/browser/src/platform/pdfjsAssets.ts, lines: "1-15", why: "asset URL through an appAssetUrl(path) helper: runtime.getURL in the extension, new URL(path, document.baseURI of the app root) on the site"}
+      - {path: packages/browser/package.json, lines: "1-60", why: "build:site script"}
+    create:
+      - packages/browser/src/platform/bx.web.ts
+      - packages/browser/src/platform/webStorageArea.ts
+      - packages/browser/__tests__/platform/bx.web.test.ts
+      - packages/browser/__tests__/platform/webStorageArea.test.ts
+      - packages/browser/__tests__/support/webBx.ts
+    read:
+      - {path: packages/browser/src/platform/bx.ts, lines: "1-70", why: "the exports bx.web.ts must provide with the same names and types"}
+      - {path: packages/browser/src/platform/settings.ts, lines: "101-144", why: "storage.local get/set/onChanged usage the StorageArea must satisfy"}
+      - {path: packages/browser/src/storage/pickedDir.ts, lines: "215-226", why: "BroadcastChannel pattern already in use"}
+    seams:
+      - {path: packages/browser/src/platform/webStorageArea.ts, signature: "export function createWebStorageArea(options: { dbName: string; channelName: string; indexedDB?: IDBFactory }): WebStorageArea"}
+    decided:
+      - "bx.web.ts exports the same names as bx.ts: bx (an object with storage.local and storage.session as WebStorageArea, runtime.getURL resolving against the app root, runtime.sendMessage rejecting 'extension not available', tabs.create mapped to window.open(url, '_blank', 'noopener')), sendRuntime (rejects with a typed ExtensionUnavailable error), downloadBytes (<a download> on a blob URL), openBlobTab (window.open), watchVisibility (visibilitychange plus BroadcastChannel 'labshelf-library'), connectBrowserNative (throws). Anything else on bx is undefined so missed call sites fail loudly in tests."
+      - "WebStorageArea: get(keys?) / set(items) / remove(keys) / clear() over one IndexedDB object store; onChanged.addListener receives {key: {oldValue, newValue}} for local writes and for writes from other tabs via BroadcastChannel; values structured-cloned."
+      - "The extension targets chrome and firefox build exactly as before (their output unchanged except the asset helper)."
+      - "Tests: the two created test files, run with node scripts/agents/run.mjs test browser --spec 5.1 --plan website-app -- packages/browser/__tests__/platform/bx.web.test.ts packages/browser/__tests__/platform/webStorageArea.test.ts."
+    acceptance:
+      - {id: "5.1a", check: "pnpm --filter @labshelf/browser build:site produces dist/site/index.html, reader/index.html and options/index.html plus vendor/pdfjs, with no background, popup, content or manifest, and the output contains no webextension-polyfill"}
+      - {id: "5.1b", check: "a value set through bx.web storage.local in one context fires onChanged in another context on the same origin and is read back after reload"}
+      - {id: "5.1c", check: "downloadBytes creates an <a download> with the file name; openBlobTab and tabs.create call window.open; sendRuntime rejects with ExtensionUnavailable"}
+      - {id: "5.1d", check: "build:chrome and build:firefox still succeed and the existing platform tests pass"}
+      - {id: A5, check: "the site target builds the three pages without extension APIs and settings sync across tabs"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - pnpm --filter @labshelf/browser build:site
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/platform
+  - id: "5.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "A secret store for the site: values under secret keys (AI keys, collab share keys, relay tokens, the Helper pairing secret) are encrypted with AES-GCM under a non-extractable CryptoKey kept in IndexedDB; settings, AI settings and collab keys read and write them through it on the site and through plain storage in the extension."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    depends_on: ["5.1"]
+    edit:
+      - {path: packages/browser/src/platform/settings.ts, lines: "101-173", why: "AI keys through the secret store"}
+      - {path: packages/browser/src/platform/aiSettings.ts, lines: "1-56", why: "same"}
+      - {path: packages/browser/src/collab/keys.ts, lines: "60-124", why: "share link keys through the secret store, onChanged kept"}
+      - {path: packages/browser/src/platform/index.ts, lines: "1-15", why: "export the secret store"}
+    create:
+      - packages/browser/src/platform/secretStore.ts
+      - packages/browser/__tests__/platform/secretStore.test.ts
+    read:
+      - {path: packages/browser/src/relay/account.ts, lines: "100-209", why: "where relay tokens are written (writeCloudflareTokens) so the store's API fits"}
+    seams:
+      - {path: packages/browser/src/platform/secretStore.ts, signature: "export function createSecretStore(options: { area: StorageAreaLike; keyDb?: IDBFactory; crypto?: SubtleCrypto }): SecretStore"}
+    decided:
+      - "The wrapping key is generated once with extractable false and stored as a CryptoKey in IndexedDB 'labshelf-secrets'; values are stored as {v: 1, iv, data}; a value that cannot be decrypted (key lost) reads as missing and is logged once, never thrown at the UI."
+      - "This protects data at rest and against export of storage, not against script running on the origin; the plan's CSP (session 10) is the XSS defence. A comment at the top of secretStore.ts says so."
+      - "Tests: packages/browser/__tests__/platform/secretStore.test.ts plus the existing settings and keys tests; command: node scripts/agents/run.mjs test browser --spec 5.2 --plan website-app -- packages/browser/__tests__/platform/secretStore.test.ts."
+    acceptance:
+      - {id: "5.2a", check: "a secret written through the store is not readable as plain text in the underlying area, reads back equal, and survives reload; the key in IndexedDB is not extractable"}
+      - {id: "5.2b", check: "AI keys and collab share keys round-trip through settings and keys on the site build; the extension build keeps plain storage and its tests pass"}
+      - {id: "5.2c", check: "a value whose key is gone reads as missing without throwing"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/platform packages/browser/__tests__/collab

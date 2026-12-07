@@ -1,0 +1,9 @@
+# SPIKE sample, never installed. Autostart: ~/.config/autostart/labshelf-helper.desktop
+# URL handler: ~/.local/share/applications/labshelf-helper.desktop + xdg-mime default labshelf-helper.desktop x-scheme-handler/labshelf
+[Desktop Entry]
+Type=Application
+Name=LabShelf Helper
+Exec=/home/USER/.local/share/labshelf/helper/labshelf-helper --background %u
+MimeType=x-scheme-handler/labshelf;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

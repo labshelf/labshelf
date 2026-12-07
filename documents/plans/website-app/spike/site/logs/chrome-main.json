@@ -1,0 +1,261 @@
+{
+  "phase": "main",
+  "flags": [],
+  "version": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/158.0.8127.108",
+    "revision": "@5ff9b21a37fbc784561076fb23670ae4694bb605",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "jsVersion": "15.8.62.84"
+  },
+  "loadUnpacked": {
+    "id": "fkpchofjlfnboijkhnbbiiifnblefhck"
+  },
+  "extensionLoaded": true,
+  "extensionId": "fkpchofjlfnboijkhnbbiiifnblefhck",
+  "a1_captureWithNoTab": {
+    "queued": "61d339c0-25b7-4fc8-bd88-3fc723d20038",
+    "tabsKnown": 0,
+    "delivered": 0
+  },
+  "a2_inboxBeforeSiteOpens": {
+    "count": 2
+  },
+  "a3_handshake": {
+    "ready": true,
+    "version": "0.0.1",
+    "ms": 1.8
+  },
+  "a4_drainedCaptures": [
+    {
+      "title": "Inbox1",
+      "from": "inbox"
+    },
+    {
+      "title": "probe-ext-page",
+      "from": "inbox"
+    }
+  ],
+  "a5_inboxAfterDrain": {
+    "count": 0
+  },
+  "a6_liveCapture": {
+    "queued": "fa0e3595-2484-41fb-b38e-13fa6388f288",
+    "tabsKnown": 1,
+    "delivered": 1
+  },
+  "a7_pageCapturesAfterLive": [
+    {
+      "title": "Inbox1",
+      "from": "inbox"
+    },
+    {
+      "title": "probe-ext-page",
+      "from": "inbox"
+    },
+    {
+      "title": "Live1",
+      "from": "live"
+    }
+  ],
+  "a8_inboxAfterLiveAck": {
+    "count": 0
+  },
+  "a9_stopWorkers": {
+    "swTargetsAfterStop": 0
+  },
+  "a10_captureAfterWorkerStopped": {
+    "r": {
+      "queued": "9aaa170f-7ee6-4dc2-ad0a-378e01e12f44",
+      "tabsKnown": 1,
+      "delivered": 1
+    },
+    "page": [
+      "Inbox1",
+      "probe-ext-page",
+      "Live1",
+      "AfterStop"
+    ]
+  },
+  "a11_wrongNonce": "see [cs] lines in the log",
+  "b1_indexPush5000": {
+    "papers": 5000,
+    "keys": 11597,
+    "jsonBytes": 657522,
+    "gzipBytes": 111288,
+    "hashed64Bytes": 162374,
+    "hashedGzipBytes": 96248,
+    "buildMs": 7.9,
+    "roundTripMs": 25.3,
+    "bgStoreMs": 9.7,
+    "timeout": false
+  },
+  "b2_indexPush20000": {
+    "papers": 20000,
+    "keys": 46327,
+    "jsonBytes": 2652737,
+    "gzipBytes": 410727,
+    "hashed64Bytes": 648594,
+    "hashedGzipBytes": 374415,
+    "buildMs": 17.6,
+    "roundTripMs": 77,
+    "bgStoreMs": 24.6,
+    "timeout": false
+  },
+  "b1_badgeLookup": {
+    "hits": [
+      false,
+      false
+    ],
+    "loadMs": 10.4,
+    "buildMs": 5.1,
+    "lookupMs": 0.1,
+    "size": 20000
+  },
+  "a12_setMarksInTab": true,
+  "a13_offscreenIframe": {
+    "ok": true,
+    "frame": {
+      "href": "http://localhost:8780/app/frame.html",
+      "topLevel": false,
+      "localStorageMark": "tab-mark-1796672205454",
+      "idbMark": "tab-mark-1796672205454",
+      "opfsMark": "tab-mark-1796672205454",
+      "hasStorageAccess": true
+    }
+  },
+  "d1_opfsProbe": {
+    "isSecureContext": true,
+    "estimate": {
+      "quota": 10737423703,
+      "usage": 5463,
+      "usageDetails": {
+        "fileSystem": 184,
+        "indexedDB": 5279
+      }
+    },
+    "persistedBefore": false,
+    "persist": false,
+    "mainThread": {
+      "createWritable": true,
+      "createSyncAccessHandle": false,
+      "createWritableWorks": true
+    },
+    "worker": {
+      "hasCreateSyncAccessHandle": true,
+      "hasCreateWritableInWorker": true,
+      "syncWrite1MBms": 1.4,
+      "syncSize": 1048576
+    },
+    "surface": {
+      "showDirectoryPicker": "function",
+      "showSaveFilePicker": "function",
+      "queryPermission": "function",
+      "requestPermission": "function",
+      "getAsFileSystemHandle": "function",
+      "removeEntryRecursive": "function",
+      "move": "undefined",
+      "storageBuckets": "object"
+    }
+  },
+  "d2_moveToPickedStandIn": {
+    "target": "picked",
+    "result": {
+      "moved": [
+        "trial-1",
+        "trial-2",
+        "trial-3",
+        "trial-4"
+      ],
+      "skipped": []
+    },
+    "ms": 55,
+    "usageSeeded": 4204453,
+    "sourcePapersLeft": 0,
+    "targetPapers": 4,
+    "sourceTopLevelLeft": [
+      "writing",
+      "papers",
+      ".research"
+    ],
+    "sourcePapersDirLeft": [
+      "trial-4",
+      "trial-3",
+      "trial-2",
+      "trial-1"
+    ]
+  },
+  "d3_moveToFakeHelper": {
+    "target": "helper",
+    "result": {
+      "moved": [
+        "trial-1",
+        "trial-2",
+        "trial-3",
+        "trial-4"
+      ],
+      "skipped": []
+    },
+    "ms": 35.7,
+    "usageSeeded": 4204453,
+    "sourcePapersLeft": 0,
+    "targetPapers": 4,
+    "sourceTopLevelLeft": [
+      "writing",
+      "papers",
+      ".research"
+    ],
+    "sourcePapersDirLeft": [
+      "trial-4",
+      "trial-3",
+      "trial-2",
+      "trial-1"
+    ]
+  },
+  "c1_dropFolder": {
+    "types": [
+      "Files"
+    ],
+    "kind": "file",
+    "handle": {
+      "stored": true,
+      "kind": "directory",
+      "name": "picked-folder",
+      "read": "granted",
+      "readwrite": "prompt",
+      "list": [
+        "hello.txt"
+      ]
+    }
+  },
+  "c2_askReadwriteByClick": {
+    "asked": "no answer (prompt pending?)",
+    "state": {
+      "stored": true,
+      "kind": "directory",
+      "name": "picked-folder",
+      "read": "granted",
+      "readwrite": "prompt",
+      "list": [
+        "hello.txt"
+      ]
+    }
+  },
+  "c3_pickerByClick": {
+    "fileChooserOpenedEvent": null,
+    "pageOut": ""
+  },
+  "a14_httpsLabshelfOrigin": {
+    "href": "https://labshelf.org/app/",
+    "bridge": {
+      "ready": true,
+      "version": "0.0.1",
+      "ms": 0.4
+    },
+    "secure": true
+  },
+  "a15_nonAppPathNotMatched": {
+    "href": "https://labshelf.org/other",
+    "note": "no [cs] line for this tab in the log means the content script did not match"
+  }
+}

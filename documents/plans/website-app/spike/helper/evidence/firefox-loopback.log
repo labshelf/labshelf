@@ -1,0 +1,14 @@
+{"prefs":{"network.proxy.type":1,"network.proxy.ssl":"127.0.0.1","network.proxy.ssl_port":8444,"network.proxy.http":"127.0.0.1","network.proxy.http_port":8444,"network.proxy.no_proxies_on":"","browser.shell.checkDefaultBrowser":false,"datareporting.policy.dataSubmissionEnabled":false,"browser.aboutwelcome.enabled":false,"app.update.disabledForTesting":true}}
+{"browser":"firefox","version":"162.0"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"start\",\"origin\":\"https://labshelf.org\",\"ua\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0\",\"standalone\":false,\"secure\":true}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"permission\",\"name\":\"local-network-access\",\"error\":\"'local-network-access' (value of 'name' member of PermissionDescriptor) is not a valid value for enumeration PermissionName.\"}"}
+{"navigate":"https://labshelf.org/spike/helper/?","result":"ok"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"permission\",\"name\":\"local-network\",\"state\":\"prompt\"}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"permission\",\"name\":\"loopback-network\",\"state\":\"prompt\"}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"probe\",\"port\":27183,\"url\":\"ws://127.0.0.1:27183/\",\"ms\":7,\"result\":\"message\",\"message\":{\"type\":\"helperHello\",\"id\":\"labshelf-helper\",\"instance\":\"9c4ad13b57f6\",\"version\":\"0.0.0-spike\",\"port\":27183,\"protocol\":1}}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"found\",\"port\":27183}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"localhostHost\",\"url\":\"ws://localhost:27183/\",\"ms\":277,\"result\":\"message\",\"message\":{\"type\":\"helperHello\",\"id\":\"labshelf-helper\",\"instance\":\"9c4ad13b57f6\",\"version\":\"0.0.0-spike\",\"port\":27183,\"protocol\":1}}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"wrongSecret\",\"url\":\"ws://127.0.0.1:27183/\",\"ms\":211,\"result\":\"close\",\"code\":4401,\"reason\":\"unknown secret\"}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"pair\",\"url\":\"ws://127.0.0.1:27183/\",\"ms\":378,\"result\":\"message\",\"message\":{\"type\":\"pairGranted\",\"secret\":\"<43 chars>\"}}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"auth\",\"url\":\"ws://127.0.0.1:27183/\",\"ms\":225,\"result\":\"message\",\"message\":{\"type\":\"authOk\"}}"}
+{"type":"console","level":"info","text":"SPIKE {\"step\":\"done\"}"}

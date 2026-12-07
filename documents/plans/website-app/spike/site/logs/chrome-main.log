@@ -1,0 +1,52 @@
+2026-12-07T19:36:34.372Z [bg] log: [bg] started Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+2026-12-07T19:36:34.421Z [bg] log: [bg] capture queued f16e872b-a35a-4826-9dc1-5d77a5f2cba2 {"tabsKnown":0,"delivered":0}
+2026-12-07T19:36:35.936Z [bg] log: [bg] capture queued 61d339c0-25b7-4fc8-bd88-3fc723d20038 {"tabsKnown":0,"delivered":0}
+2026-12-07T19:36:37.431Z [driver] a1_captureWithNoTab: {"queued":"61d339c0-25b7-4fc8-bd88-3fc723d20038","tabsKnown":0,"delivered":0}
+2026-12-07T19:36:37.450Z [driver] a2_inboxBeforeSiteOpens: {"count":2}
+2026-12-07T19:36:37.492Z [page] log: [cs] content script loaded at http://localhost:8780/app/
+2026-12-07T19:36:37.500Z [page] log: [page] page loaded http://localhost:8780/app/
+2026-12-07T19:36:38.992Z [driver] a3_handshake: {"ready":true,"version":"0.0.1","ms":1.8}
+2026-12-07T19:36:38.994Z [bg] log: [bg] site hello from tab 96211149 draining 2
+2026-12-07T19:36:38.994Z [page] log: [cs] draining 2 inbox items
+2026-12-07T19:36:39.019Z [page] log: [page] capture inbox Inbox1 
+2026-12-07T19:36:39.021Z [page] log: [page] capture inbox probe-ext-page 
+2026-12-07T19:36:39.021Z [bg] log: [bg] acked 1
+2026-12-07T19:36:39.022Z [bg] log: [bg] acked 1
+2026-12-07T19:36:39.795Z [driver] a4_drainedCaptures: [{"title":"Inbox1","from":"inbox"},{"title":"probe-ext-page","from":"inbox"}]
+2026-12-07T19:36:39.799Z [driver] a5_inboxAfterDrain: {"count":0}
+2026-12-07T19:36:39.839Z [bg] log: [bg] capture queued fa0e3595-2484-41fb-b38e-13fa6388f288 {"tabsKnown":1,"delivered":1}
+2026-12-07T19:36:39.840Z [page] log: [page] capture live Live1 
+2026-12-07T19:36:39.840Z [bg] log: [bg] acked 1
+2026-12-07T19:36:41.335Z [driver] a6_liveCapture: {"queued":"fa0e3595-2484-41fb-b38e-13fa6388f288","tabsKnown":1,"delivered":1}
+2026-12-07T19:36:41.839Z [driver] a7_pageCapturesAfterLive: [{"title":"Inbox1","from":"inbox"},{"title":"probe-ext-page","from":"inbox"},{"title":"Live1","from":"live"}]
+2026-12-07T19:36:41.842Z [driver] a8_inboxAfterLiveAck: {"count":0}
+2026-12-07T19:36:42.851Z [driver] a9_stopWorkers: {"swTargetsAfterStop":0}
+2026-12-07T19:36:42.882Z [bg] log: [bg] started Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+2026-12-07T19:36:42.884Z [bg] log: [bg] capture queued 9aaa170f-7ee6-4dc2-ad0a-378e01e12f44 {"tabsKnown":1,"delivered":1}
+2026-12-07T19:36:42.884Z [page] log: [page] capture live AfterStop 
+2026-12-07T19:36:42.884Z [bg] log: [bg] acked 1
+2026-12-07T19:36:44.880Z [driver] a10_captureAfterWorkerStopped: {"r":{"queued":"9aaa170f-7ee6-4dc2-ad0a-378e01e12f44","tabsKnown":1,"delivered":1},"page":["Inbox1","probe-ext-page","Live1","AfterStop"]}
+2026-12-07T19:36:44.882Z [page] log: [cs] dropped message with a wrong nonce index
+2026-12-07T19:36:45.183Z [driver] a11_wrongNonce: "see [cs] lines in the log"
+2026-12-07T19:36:45.236Z [bg] log: [bg] index stored 5000 dois in 9.7 ms
+2026-12-07T19:36:45.248Z [driver] b1_indexPush5000: {"papers":5000,"keys":11597,"jsonBytes":657522,"gzipBytes":111288,"hashed64Bytes":162374,"hashedGzipBytes":96248,"buildMs":7.9,"roundTripMs":25.3,"bgStoreMs":9.7,"timeout":false}
+2026-12-07T19:36:45.395Z [bg] log: [bg] index stored 20000 dois in 24.6 ms
+2026-12-07T19:36:45.437Z [driver] b2_indexPush20000: {"papers":20000,"keys":46327,"jsonBytes":2652737,"gzipBytes":410727,"hashed64Bytes":648594,"hashedGzipBytes":374415,"buildMs":17.6,"roundTripMs":77,"bgStoreMs":24.6,"timeout":false}
+2026-12-07T19:36:45.454Z [driver] b1_badgeLookup: {"hits":[false,false],"loadMs":10.4,"buildMs":5.1,"lookupMs":0.1,"size":20000}
+2026-12-07T19:36:45.460Z [driver] a12_setMarksInTab: true
+2026-12-07T19:36:45.492Z [driver] a13_offscreenIframe: {"ok":true,"frame":{"href":"http://localhost:8780/app/frame.html","topLevel":false,"localStorageMark":"tab-mark-1796672205454","idbMark":"tab-mark-1796672205454","opfsMark":"tab-mark-1796672205454","hasStorageAccess":true}}
+2026-12-07T19:36:45.498Z [driver] d1_opfsProbe: {"isSecureContext":true,"estimate":{"quota":10737423703,"usage":5463,"usageDetails":{"fileSystem":184,"indexedDB":5279}},"persistedBefore":false,"persist":false,"mainThread":{"createWritable":true,"createSyncAccessHandle":false,"createWritableWorks":true},"worker":{"hasCreateSyncAccessHandle":true,"hasCreateWritableInWorker":true,"syncWrite1MBms":1.4,"syncSize":1048576},"surface":{"showDirectoryPicker":"function","showSaveFilePicker":"function","queryPermission":"function","requestPermission":"function","getAsFileSystemHandle":"function","removeEntryRecursive":"function","move":"undefined","storageBuckets":"object"}}
+2026-12-07T19:36:45.569Z [page] log: [page] [INFO] library.move: Browser library moved to the folder Object
+2026-12-07T19:36:45.580Z [driver] d2_moveToPickedStandIn: {"target":"picked","result":{"moved":["trial-1","trial-2","trial-3","trial-4"],"skipped":[]},"ms":55,"usageSeeded":4204453,"sourcePapersLeft":0,"targetPapers":4,"sourceTopLevelLeft":["writing","papers",".research"],"sourcePapersDirLeft":["trial-4","trial-3","trial-2","trial-1"]}
+2026-12-07T19:36:45.631Z [page] log: [page] [INFO] library.move: Browser library moved to the folder Object
+2026-12-07T19:36:45.635Z [driver] d3_moveToFakeHelper: {"target":"helper","result":{"moved":["trial-1","trial-2","trial-3","trial-4"],"skipped":[]},"ms":35.7,"usageSeeded":4204453,"sourcePapersLeft":0,"targetPapers":4,"sourceTopLevelLeft":["writing","papers",".research"],"sourcePapersDirLeft":["trial-4","trial-3","trial-2","trial-1"]}
+2026-12-07T19:36:45.640Z [page] log: [page] dropped Object
+2026-12-07T19:36:46.437Z [driver] c1_dropFolder: {"types":["Files"],"kind":"file","handle":{"stored":true,"kind":"directory","name":"picked-folder","read":"granted","readwrite":"prompt","list":["hello.txt"]}}
+2026-12-07T19:36:48.441Z [driver] c2_askReadwriteByClick: {"asked":"no answer (prompt pending?)","state":{"stored":true,"kind":"directory","name":"picked-folder","read":"granted","readwrite":"prompt","list":["hello.txt"]}}
+2026-12-07T19:36:49.945Z [driver] c3_pickerByClick: {"fileChooserOpenedEvent":null,"pageOut":""}
+2026-12-07T19:36:49.985Z [page-labshelf] log: [cs] content script loaded at https://labshelf.org/app/
+2026-12-07T19:36:49.999Z [page-labshelf] log: [page] page loaded https://labshelf.org/app/
+2026-12-07T19:36:51.483Z [driver] a14_httpsLabshelfOrigin: {"href":"https://labshelf.org/app/","bridge":{"ready":true,"version":"0.0.1","ms":0.4},"secure":true}
+2026-12-07T19:36:51.491Z [bg] log: [bg] site hello from tab 96211154 draining 0
+2026-12-07T19:36:51.519Z [page-nonapp] log: [page] outside /app/ https://labshelf.org/other
+2026-12-07T19:36:53.516Z [driver] a15_nonAppPathNotMatched: {"href":"https://labshelf.org/other","note":"no [cs] line for this tab in the log means the content script did not match"}

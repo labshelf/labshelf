@@ -1,0 +1,88 @@
+schema: session/v1
+id: "9"
+goal: "labshelf.org serves the app: the website build publishes the site target under /app/; the Cloudflare Mirror is a library source inside the app; /open/ forwards to it and keeps the OAuth return; /app/ is an installable PWA whose service worker never touches /api/*, /busytex/*, /open/ or the OAuth return (D2, D10)."
+depends_on: ["6", "7"]
+owns: [documents/plans/website-app/, website/build/build.mjs, website/open/index.html, website/src/open.ts, website/src/open/, website/src/app/, website/__tests__/open/, website/__tests__/app/, packages/browser/src/remoteLibrary/, packages/browser/__tests__/remoteLibrary/, packages/browser/src/storage/libraryFileSystem.ts, packages/browser/src/storage/library/, packages/browser/__tests__/storage/, .gitignore, documents/contracts/remote-library.md]
+status: pending
+packages:
+  - id: "9.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Mirror as a library source: the Mirror client and file system move from website/src/open/ into packages/browser/src/remoteLibrary (one client instead of the two duplicates), LibraryLocation gains {kind: mirror, workerUrl} chosen from the gate ('Open my Cloudflare Mirror') after a popup sign-in, edits go through the Mirror contract's three-way merge and writer lease; remote-library.md#page-session documents the app session."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: website/src/open/remoteClient.ts, lines: "1-109", why: "moved; duplicate of packages/browser/src/remoteLibrary createPageRemoteAccess merged into one"}
+      - {path: website/src/open/mirrorFileSystem.ts, lines: "1-297", why: "moved to packages/browser/src/remoteLibrary"}
+      - {path: packages/browser/src/remoteLibrary/index.ts, lines: "1-287", why: "single client; exports the Mirror file system"}
+      - {path: packages/browser/src/storage/libraryFileSystem.ts, lines: "1-262", why: "mirror location kind"}
+      - {path: packages/browser/src/storage/library/banner.ts, lines: "1-200", why: "gate entry 'Open my Cloudflare Mirror'"}
+      - {path: website/src/open/openWorkspace.ts, lines: "1-169", why: "imports from the new place until 9.2 retires the page body"}
+      - {path: documents/contracts/remote-library.md, lines: "126-148", why: "Page session, Writer lease, Switch: the app as a Mirror client"}
+    read:
+      - {path: website/src/open/signIn.ts, lines: "1-60", why: "Mirror sign-in, token in memory only"}
+      - {path: packages/browser/src/relay/signIn.ts, lines: "1-120", why: "popup sign-in from session 6 to reuse"}
+    decided:
+      - "Moves use the codemod: node scripts/codemods/moveFiles.mjs <tsv> (--dry-run first); website imports the moved modules from @labshelf/browser paths or a re-export, whichever the website build already supports."
+      - "The Mirror token stays in memory (contract); reopening the app asks to sign in again; no offline Mirror data."
+      - "Tests: moved website/__tests__/open mirror tests under packages/browser/__tests__/remoteLibrary/ plus packages/browser/__tests__/storage/libraryFileSystem.test.ts mirror cases; command: node scripts/agents/run.mjs test browser --spec 9.1 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "9.1a", check: "there is one Mirror client in packages/browser/src/remoteLibrary and website/src/open/remoteClient.ts no longer exists"}
+      - {id: "9.1b", check: "selecting the Mirror location after sign-in lists the Mirror library and an edit is sent as a Mirror edit with the writer lease"}
+      - {id: "9.1c", check: "the moved Mirror file-system tests pass in their new place"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - pnpm --filter @labshelf/website run typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/remoteLibrary packages/browser/__tests__/storage
+  - id: "9.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Website build and /open/ alias: website/build/build.mjs runs the browser site build and copies packages/browser/dist/site into website/app/ (git-ignored); /open/ keeps the popup hand-back of session 6 and the Mirror OAuth return, then forwards to /app/ with the Mirror selected; /open/ without parameters forwards to /app/."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["9.1"]
+    edit:
+      - {path: website/build/build.mjs, lines: "1-80", why: "site build and copy into website/app/; the open entry shrinks"}
+      - {path: website/src/open.ts, lines: "1-77", why: "forward to /app/ after handling the OAuth return"}
+      - {path: website/open/index.html, lines: "1-27", why: "thin page that loads the forwarder"}
+      - {path: .gitignore, lines: "30-40", why: "website/app/"}
+    read:
+      - {path: website/wrangler.jsonc, lines: "1-40", why: "assets dir '.', auto-trailing-slash, run_worker_first"}
+    decided:
+      - "The Mirror code returned to /open/ is exchanged there (as today) and the access token is handed to /app/ over BroadcastChannel or sessionStorage of the same origin, never in the URL; the forward uses location.replace so Back does not repeat the exchange."
+      - "Tests: website/__tests__/open/openForward.test.ts; command: node scripts/agents/run.mjs test website --spec 9.2 --plan website-app -- website/__tests__/open/openForward.test.ts."
+    acceptance:
+      - {id: "9.2a", check: "pnpm --filter @labshelf/website run build produces website/app/index.html, website/app/reader/index.html and website/app/options/index.html"}
+      - {id: "9.2b", check: "/open/ with a Mirror code exchanges it and forwards to /app/ with the Mirror source; with a popup state it posts and closes; with nothing it forwards to /app/"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/website run build
+      - node scripts/agents/run.mjs test website -- website/__tests__/open
+  - id: "9.3"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "PWA: website/app/manifest.webmanifest (scope and start_url /app/) and website/app/sw.js built from website/src/app/serviceWorker.ts; the worker precaches the app shell and vendor files by build hash, serves them cache-first, network-only for anything outside /app/ and for /app/?code=, and updates on a new build."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["9.2"]
+    edit:
+      - {path: website/build/build.mjs, lines: "1-80", why: "bundle the service worker and write the precache list and manifest"}
+    create:
+      - website/src/app/serviceWorker.ts
+      - website/src/app/manifest.webmanifest
+      - website/__tests__/app/serviceWorker.test.ts
+    read:
+      - {path: website/.assetsignore, lines: "1-14", why: "/*.json is ignored; the manifest uses .webmanifest"}
+    decided:
+      - "Scope /app/ means /api/*, /busytex/*, /open/ and /s/ are never controlled; the worker still refuses to cache any non-GET and any response with Cache-Control no-store."
+      - "Icons reuse the existing website media; no new artwork."
+      - "Tests: website/__tests__/app/serviceWorker.test.ts; command: node scripts/agents/run.mjs test website --spec 9.3 --plan website-app -- website/__tests__/app/serviceWorker.test.ts."
+    acceptance:
+      - {id: "9.3a", check: "the fetch handler answers app-shell requests from cache and passes through /api/, /busytex/, /open/ and any non-GET"}
+      - {id: "9.3b", check: "a new build hash replaces the old cache on activate"}
+      - {id: A10, check: "by hand: install /app/ as a PWA in Chrome; open the Mirror from the app and through /open/"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/website run build
+      - node scripts/agents/run.mjs test website -- website/__tests__/app

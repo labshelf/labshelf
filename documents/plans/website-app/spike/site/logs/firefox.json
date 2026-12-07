@@ -1,0 +1,46 @@
+{
+  "session": {
+    "acceptInsecureCerts": false,
+    "browserName": "firefox",
+    "browserVersion": "162.0",
+    "platformName": "mac",
+    "setWindowRect": true,
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0",
+    "moz:buildID": "20261202090538",
+    "moz:headless": true,
+    "moz:platformVersion": "27.0.0",
+    "moz:processID": 6084,
+    "moz:profile": "/Users/lucanasser/Developer/pessoal/labshelf/documents/plans/website-app/spike/site/.profiles/firefox",
+    "moz:shutdownTimeout": 73000
+  },
+  "install": {
+    "extension": "spike-bridge@labshelf.test"
+  },
+  "a1_captureWithNoTab": {
+    "error": "Error: unsupported operation: Navigation to \"moz-extension://5b1c0e4e-1f2a-4d3b-9c8e-000000000012/capture.html?title=Inbox1\" is not allowed in this context"
+  },
+  "a3_handshake": {
+    "ready": true,
+    "version": "0.0.1",
+    "ms": 1
+  },
+  "a4_drainedCaptures": [
+    "StartupInbox (inbox)"
+  ],
+  "a6_liveCapture": {
+    "r": "{\"ns\":\"labshelf\",\"dir\":\"toPage\",\"nonce\":\"28070e21-4ea0-4b85-b8ed-b6b4616c7f20\",\"reply\":3,\"type\":\"testReply\",\"queued\":\"0f2d942b-6364-4ce3-bd71-8642b7db8c21\",\"tabsKnown\":1,\"delivered\":1}",
+    "inboxAfter": 0
+  },
+  "a7_pageCapturesAfterLive": [
+    "StartupInbox (inbox)",
+    "Live1 (live)"
+  ],
+  "a11_wrongNonce": "see [cs] lines",
+  "b1_indexPush5000": "{\"papers\":5000,\"keys\":11597,\"jsonBytes\":657522,\"gzipBytes\":112372,\"hashed64Bytes\":162374,\"hashedGzipBytes\":96447,\"buildMs\":14,\"roundTripMs\":31,\"bgStoreMs\":13,\"timeout\":false}",
+  "a13_offscreen": {
+    "error": "Error: unsupported operation: Navigation to \"moz-extension://5b1c0e4e-1f2a-4d3b-9c8e-000000000012/capture.html?title=probe\" is not allowed in this context"
+  },
+  "d1_opfsProbe": "{\"isSecureContext\":true,\"estimate\":{\"quota\":10737418240,\"usage\":65664},\"persistedBefore\":false,\"persist\":\"no answer in 3 s (prompt?)\",\"mainThread\":{\"createWritable\":true,\"createSyncAccessHandle\":false,\"createWritableWorks\":true},\"worker\":{\"hasCreateSyncAccessHandle\":true,\"hasCreateWritableInWorker\":true,\"syncWrite1MBms\":0,\"syncSize\":1048576},\"surface\":{\"showDirectoryPicker\":\"undefined\",\"showSaveFilePicker\":\"undefined\",\"queryPermission\":\"undefined\",\"requestPermission\":\"undefined\",\"getAsFileSystemHandle\":\"undefined\",\"removeEntryRecursive\":\"function\",\"move\":\"function\",\"storageBuckets\":\"undefined\"}}",
+  "d2_moveToPickedStandIn": "{\"target\":\"picked\",\"result\":{\"moved\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"],\"skipped\":[]},\"ms\":63,\"usageSeeded\":4735272,\"sourcePapersLeft\":0,\"targetPapers\":4,\"sourceTopLevelLeft\":[\"papers\",\".research\",\"writing\"],\"sourcePapersDirLeft\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"]}",
+  "d3_moveToFakeHelper": "{\"target\":\"helper\",\"result\":{\"moved\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"],\"skipped\":[]},\"ms\":26,\"usageSeeded\":4735272,\"sourcePapersLeft\":0,\"targetPapers\":4,\"sourceTopLevelLeft\":[\"papers\",\".research\",\"writing\"],\"sourcePapersDirLeft\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"]}"
+}

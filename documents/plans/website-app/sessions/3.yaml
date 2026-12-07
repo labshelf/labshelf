@@ -1,0 +1,80 @@
+schema: session/v1
+id: "3"
+goal: "The Helper serves library folders to a paired site: folders are added through a Helper-native folder dialog and named by id only, file operations reuse the bridge's confined LibraryFiles, a watch subscription pushes changed paths, and core gets a site Helper client plus a Helper-backed LibraryFileSystem (D6)."
+depends_on: ["2"]
+owns: [documents/plans/website-app/, packages/core/src/helper/, packages/core/__tests__/helper/, packages/core/src/bridge/node/, packages/core/__tests__/bridge/node/, documents/contracts/helper.md]
+status: pending
+packages:
+  - id: "3.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Helper FS service for authenticated site sockets: libraryFolders (list {id, name}), libraryFolderAdd (opens pickFolderNative, stores id-to-path in an owner-only registry, returns {id, name}), libraryFolderRemove, and fs ops by folder id and relative POSIX path (listDir, stat, readFile, writeFile atomic, deleteFile, removeTree, mkdir, rename, trash) plus watch/unwatch pushing batched 'fsChanged' {folderId, paths}; advertised as capability 'fileSystem'; helper.md#messages documents them."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/core/src/helper/helperMessages.ts, lines: "1-177", why: "fs message types and the fileSystem capability"}
+      - {path: packages/core/src/helper/parseHelperMessage.ts, lines: "1-289", why: "strict cases; paths validated by checkHelperPath (relative, no '..', no drive letters)"}
+      - {path: packages/core/src/helper/node/helperHandlers.ts, lines: "29-68", why: "HELPER_CAPABILITIES gains fileSystem for site sockets only"}
+      - {path: packages/core/src/bridge/node/libraryFiles.ts, lines: "1-211", why: "reuse for each registered root; export what the fs handlers need (no behaviour change for the bridge)"}
+      - {path: packages/core/src/bridge/node/hostSession.ts, lines: "206-234", why: "watchLibrary reused per watched folder"}
+      - {path: documents/contracts/helper.md, lines: "21-57", why: "Messages: the fs and folder messages, confinement, events"}
+    create:
+      - packages/core/src/helper/fsMessages.ts
+      - packages/core/src/helper/node/fsHandlers.ts
+      - packages/core/src/helper/node/folderRegistry.ts
+    read:
+      - {path: packages/core/src/ports/fileSystem.ts, lines: "1-52", why: "LibraryFileSystem semantics each op must keep (rename refuses an existing destination except case-only, removeTree of a missing target succeeds, atomic writes)"}
+      - {path: packages/core/src/bridge/protocol.ts, lines: "1-80", why: "bridge request ops and the changed event, the shape to mirror without chunking"}
+      - {path: packages/core/src/helper/node/sourceHandlers.ts, lines: "95-114", why: "pickFolder dependency injection pattern"}
+    seams:
+      - {path: packages/core/src/helper/node/fsHandlers.ts, signature: "export function createFsHandlers(deps: { registry: FolderRegistry; pickFolder: () => Promise<string | undefined>; watch: typeof watchLibrary; logger: ILogger }): HelperHandlers"}
+      - {path: packages/core/src/helper/node/folderRegistry.ts, signature: "export function createFolderRegistry(file: string): FolderRegistry"}
+    decided:
+      - "The site never sends an absolute path or a folder path; only folder ids (random, 16 bytes base64url) and relative paths. An unknown id answers error 'unknownFolder'."
+      - "Payloads are bytes in binary frames under MAX_SOCKET_MESSAGE_BYTES (16 MiB); files above it are refused with 'tooLarge' (the spike may add chunking if PDFs exceed it)."
+      - "Watch events include the Helper's own writes; the client filters by its recent writes as the bridge client does."
+      - "fs handlers are registered only on site sockets that passed siteAuth; extension, VS Code and terminal sessions do not get them."
+      - "Tests: packages/core/__tests__/helper/node/fsHandlers.test.ts, packages/core/__tests__/helper/node/folderRegistry.test.ts, packages/core/__tests__/helper/fsMessages.test.ts; command: node scripts/agents/run.mjs test core --spec 3.1 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "3.1a", check: "libraryFolderAdd with an injected pickFolder registers the folder and returns an id; cancel returns no id; libraryFolders lists it; the registry file is owner-only and maps ids to paths"}
+      - {id: "3.1b", check: "listDir, stat, readFile, writeFile, deleteFile, removeTree, mkdir, rename and trash work inside a temp folder by id with the port's semantics; writeFile is atomic"}
+      - {id: "3.1c", check: "'..', absolute paths, drive letters, symlinks escaping the root and unknown folder ids are refused; no message runs a command or takes a path outside a registered folder"}
+      - {id: "3.1d", check: "watch pushes batched fsChanged events for a write from outside within the debounce; unwatch and socket close stop it"}
+      - {id: A3, check: "Helper side of the FS service passes confinement and semantics tests"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/helper packages/core/__tests__/bridge
+  - id: "3.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Core page side: createSiteHelperClient finds the Helper on the fixed port range, pairs (pairRequest) or authenticates (siteAuth) with a stored secret, reconnects, and exposes request/reply plus events; HelperLibraryFileSystem implements LibraryFileSystem over it for one folder id and exposes onChanged."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    depends_on: ["3.1"]
+    edit:
+      - {path: packages/core/src/helper/index.ts, lines: "1-35", why: "export the site client and HelperLibraryFileSystem"}
+      - {path: packages/core/src/helper/helperClientConnection.ts, lines: "1-229", why: "reuse the id-paired request layer; the site client skips the native port handshake"}
+    create:
+      - packages/core/src/helper/siteHelperClient.ts
+      - packages/core/src/helper/helperLibraryFileSystem.ts
+    read:
+      - {path: packages/core/src/bridge/bridgeFileSystem.ts, lines: "1-5", why: "template LibraryFileSystem over a request channel"}
+      - {path: packages/core/src/ports/fileSystem.ts, lines: "1-52", why: "the port"}
+      - {path: packages/core/src/helper/helperClient.ts, lines: "1-120", why: "NativeHelperSession version check (deriveHelperStatus) to reuse for the site client"}
+    seams:
+      - {path: packages/core/src/helper/siteHelperClient.ts, signature: "export function createSiteHelperClient(deps: { openSocket: (url: string) => HelperSocket; ports: readonly number[]; secrets: { read(): Promise<string | undefined>; write(secret: string): Promise<void>; clear(): Promise<void> }; label: string; logger: ILogger }): SiteHelperClient"}
+      - {path: packages/core/src/helper/helperLibraryFileSystem.ts, signature: "export function createHelperLibraryFileSystem(client: SiteHelperClient, folderId: string): LibraryFileSystem & { onChanged(listener: (paths: string[]) => void): () => void }"}
+    decided:
+      - "Status values: 'absent' (no port answers), 'unpaired', 'pairing', 'refused', 'ready', 'outdated'; a revoked secret clears the stored one and returns to 'unpaired'."
+      - "The secret store is injected (the browser package stores it encrypted, session 5)."
+      - "Reconnect with backoff (1, 2, 5, 10 s) while the page is visible; in-flight requests fail with a retryable error on drop."
+      - "Tests: packages/core/__tests__/helper/siteHelperClient.test.ts and packages/core/__tests__/helper/helperLibraryFileSystem.test.ts (the bridge file-system cases run against a fake site Helper over the 3.1 handlers); command: node scripts/agents/run.mjs test core --spec 3.2 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "3.2a", check: "the client tries the ports in order, reports absent when none answers, pairs when no secret is stored and stores the returned secret, authenticates with a stored one, and clears it after a refusal"}
+      - {id: "3.2b", check: "HelperLibraryFileSystem passes the same semantic cases as BridgeFileSystem (listDir of a missing folder is [], rename refuses an existing destination, removeTree of a missing path succeeds) and forwards fsChanged as onChanged"}
+      - {id: "3.2c", check: "a dropped socket fails in-flight requests with a retryable error and the client reconnects and re-authenticates"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - node scripts/agents/run.mjs typecheck core
+      - node scripts/agents/run.mjs test core -- packages/core/__tests__/helper

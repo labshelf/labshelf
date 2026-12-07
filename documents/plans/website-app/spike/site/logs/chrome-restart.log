@@ -1,0 +1,8 @@
+2026-12-07T19:38:17.211Z [bg] log: [bg] started Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+2026-12-07T19:38:17.263Z [bg] log: [bg] capture queued ef437ea4-5c23-49a5-be6e-5dd24cfae143 {"tabsKnown":0,"delivered":0}
+2026-12-07T19:38:18.782Z [page] log: [cs] content script loaded at http://localhost:8780/app/
+2026-12-07T19:38:18.798Z [page] log: [page] page loaded http://localhost:8780/app/
+2026-12-07T19:38:20.285Z [driver] c4_storedHandleAfterRestart: {"stored":true,"kind":"directory","name":"picked-folder","read":"prompt","readwrite":"prompt","list":"NotAllowedError: The request is not allowed by the user agent or the platform in the current context."}
+2026-12-07T19:38:20.287Z [driver] d4_opfsAfterRestart: {"entries":["trial","mark.txt"],"persisted":false,"estimate":{"quota":10737427265,"usage":9025,"usageDetails":{"fileSystem":2420,"indexedDB":6605}}}
+2026-12-07T19:38:20.288Z [driver] a16_inboxAfterRestart: {"count":2}
+2026-12-07T19:38:20.288Z [driver] d5_clearOriginStorage: {"error":"Error: Storage.clearDataForOrigin: Internal error"}

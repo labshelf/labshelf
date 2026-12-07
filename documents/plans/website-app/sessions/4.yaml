@@ -1,0 +1,65 @@
+schema: session/v1
+id: "4"
+goal: "Installing the Helper makes it always on and launchable from the site: a login item and a labshelf:// URL handler on macOS, Windows and Linux; the browser native-messaging manifests are no longer registered and old ones are removed (D7); pairings can be listed and revoked from the command line. VS Code and terminal keep their behaviour."
+depends_on: ["2", "3"]
+owns: [documents/plans/website-app/, packages/terminal/installers/, packages/terminal/src/helper/, packages/terminal/__tests__/helper/, packages/core/src/nativeHost/, documents/contracts/native-host.md, documents/contracts/helper.md]
+status: pending
+packages:
+  - id: "4.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Registration per OS: --register writes the login item (macOS LaunchAgent plist with RunAtLoad running --serve; Windows HKCU Run value; Linux ~/.config/autostart .desktop) and the labshelf:// handler (macOS by the mechanism research/spike.md chose, Windows HKCU\\Software\\Classes\\labshelf, Linux x-scheme-handler/labshelf .desktop plus xdg-mime), and removes the browser native-messaging manifests; --unregister and --uninstall remove all of it; installers call them; contracts native-host.md and helper.md#registration-and-updates say so."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/terminal/src/helper/nativeHost/standaloneHosts.ts, lines: "1-20", why: "registerStandaloneHosts: login item and URL scheme instead of native-messaging manifests; cleanup of old manifests"}
+      - {path: packages/terminal/src/helper/nativeHost/uninstallStandaloneHelper.ts, lines: "1-80", why: "uninstall removes login item, URL handler and pairing/folder registries on request"}
+      - {path: packages/core/src/nativeHost/hostSpecs.ts, lines: "1-20", why: "HELPER_HOST_SPEC / BRIDGE_HOST_SPEC kept only for cleanup of old manifests"}
+      - {path: packages/terminal/installers/macos/scripts/postinstall, lines: "1-21", why: "run --register as the user; load the LaunchAgent"}
+      - {path: packages/terminal/installers/windows/labshelf-helper.iss, lines: "1-47", why: "Run key and protocol keys, removed on uninstall"}
+      - {path: packages/terminal/installers/linux/build-linux.sh, lines: "1-78", why: "autostart and x-scheme-handler .desktop in the deb and tar"}
+      - {path: documents/contracts/native-host.md, lines: "1-24", why: "the browser native hosts are retired; precedence note"}
+      - {path: documents/contracts/helper.md, lines: "70-74", why: "Registration and updates: login item, URL scheme, --serve"}
+    create:
+      - packages/terminal/src/helper/nativeHost/loginItem.ts
+      - packages/terminal/src/helper/nativeHost/urlScheme.ts
+    read:
+      - {path: packages/terminal/src/helper/helperEntry.ts, lines: "104-186", why: "--register/--unregister/--uninstall dispatch"}
+      - {path: packages/terminal/build/sea.mjs, lines: "80-95", why: "the binary is a bare SEA executable, ad-hoc signed on macOS"}
+    decided:
+      - "Spike (research/spike.md): on macOS the URL handler must be an .app bundle (Info.plist with CFBundleURLTypes for 'labshelf', LSUIElement true) whose executable runs the Helper binary with --serve; the URL reaches it as an Apple Event, not argv, so it only starts the Helper. Login item is a LaunchAgent plist (not SMAppService)."
+      - "Per-user registration only (no admin rights); file writers take an injected fs and home dir so tests run on any OS."
+      - "VS Code and the terminal app never call --register; their in-process Helper is unchanged."
+      - "If the spike keeps native messaging for anything, standaloneHosts keeps those manifests and this package only adds the login item and URL scheme."
+      - "Tests: packages/terminal/__tests__/helper/nativeHost/loginItem.test.ts, packages/terminal/__tests__/helper/nativeHost/urlScheme.test.ts, and the updated standaloneHosts.test.ts; command: node scripts/agents/run.mjs test terminal --spec 4.1 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "4.1a", check: "--register on each platform (with a fake fs and runner) writes the login item and the URL handler with the right binary path and --serve, and removes existing native-messaging manifests; --unregister removes everything it wrote"}
+      - {id: "4.1b", check: "the installers' scripts call --register (macOS postinstall, Inno Setup [Run], Linux package) and their uninstall paths call --unregister"}
+      - {id: A4, check: "by hand on at least one OS: after install the Helper runs after login and a labshelf:// link starts it; the terminal and VS Code Helper tests pass unchanged"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - node scripts/agents/run.mjs typecheck terminal
+      - node scripts/agents/run.mjs test terminal -- packages/terminal/__tests__/helper
+  - id: "4.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Command line: 'labshelf-helper --pairings' lists paired sites (label, origin, created, last seen) and '--revoke <id|all>' removes them; '--folders' lists registered library folders and '--forget-folder <id>' removes one."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    depends_on: ["4.1"]
+    edit:
+      - {path: packages/terminal/src/helper/helperEntry.ts, lines: "104-186", why: "argv dispatch for the four flags"}
+    create:
+      - packages/terminal/src/helper/pairingsCommand.ts
+    read:
+      - {path: packages/core/src/helper/node/sitePairing.ts, lines: "1-120", why: "pairing store from session 2"}
+      - {path: packages/core/src/helper/node/folderRegistry.ts, lines: "1-120", why: "folder registry from session 3"}
+    decided:
+      - "Output is plain text, one line per entry; secrets and secret hashes are never printed."
+      - "Tests: packages/terminal/__tests__/helper/pairingsCommand.test.ts; command: node scripts/agents/run.mjs test terminal --spec 4.2 --plan website-app -- packages/terminal/__tests__/helper/pairingsCommand.test.ts."
+    acceptance:
+      - {id: "4.2a", check: "--pairings lists entries without secrets; --revoke <id> removes one and --revoke all removes all; a revoked site's siteAuth fails"}
+      - {id: "4.2b", check: "--folders lists id, name and path; --forget-folder removes the mapping and a later fs request with that id answers unknownFolder"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - node scripts/agents/run.mjs test terminal -- packages/terminal/__tests__/helper

@@ -1,0 +1,47 @@
+schema: brief/v1
+area: website/ (labshelf.org) and the /open/ Mirror page
+question: "what exists for hosting the full LabShelf app on labshelf.org: structure, runtimes, deploy, headers, mounting, Mirror auth"
+sha: f5eef2adc
+reuse:
+  - {symbol: mountRemoteLibrary, path: website/src/open/openWorkspace.ts, lines: "1-140", why: "Composes /open/ from core mountEditorArea, mountLibraryUi (loopback transport, readOnly true, withSidebar false, in-memory prefs), mountHome, mountSpace, mountSpacesCatalog over the Mirror FS; PDF, deck, source (LaTeX/Typst/Bib with Compile) and note tabs. Read-only by UI flags."}
+  - {symbol: createMirrorFileSystem, path: website/src/open/mirrorFileSystem.ts, lines: "1-20", why: "Library FS over the Mirror; writes as edits with three-way merge; watched files re-checked every 30 s."}
+  - {symbol: createRemoteLibraryClient, path: website/src/open/remoteClient.ts, lines: "1-20", why: "Finds the owner's Worker via the directory, POST /mirror/session, index/files/edits. Duplicate of packages/browser/src/remoteLibrary createPageRemoteAccess."}
+  - {symbol: signIn, path: website/src/open/signIn.ts, lines: "1-60", why: "Cloudflare PKCE; REDIRECT_URI hard-coded https://labshelf.org/open/; token exchange via /api/oauth/token; token in memory only."}
+  - {symbol: createBrowserCellPort, path: website/src/open/runtimes/index.ts, why: "Pyodide and WebR cell runners."}
+  - {symbol: latex runtime, path: website/src/open/runtimes/latex.ts, why: "texlyre-busytex 1.4.1 (TeX Live 2026) served same-origin from R2 at /busytex/<version>/ with hashes in busytexManifest.ts (website/tools/uploadBusytex.mjs). The self-host pattern to copy for Typst wasm, Pyodide, WebR."}
+  - {symbol: libraryPage composition, path: packages/browser/src/libraryUi/libraryPage.ts, lines: "1-40", why: "Extension's full composition; depends on bx, platform, storage, helper — not reusable on the web as is. Only core/dom mounts are shared. VS Code has a third composition (packages/vscode/src/libraryUi/webview/libraryEntry.ts)."}
+edit:
+  - {path: website/build/build.mjs, lines: "40-65", why: "esbuild entries demos/library, demos/reader, share, open; esm, splitting, out website/dist/. Add the app entry, runtime copy steps, root-scope service worker."}
+  - {path: website/wrangler.jsonc, why: "assets dir '.', run_worker_first ['/api/*','/busytex/*'], main src/directory/index.ts, D1, R2 ASSETS_BUCKET, domains labshelf.org/www. CSP via _headers or Worker."}
+  - {path: website/.assetsignore, why: "Blocks /*.json (use manifest.webmanifest); _headers must not be ignored."}
+  - {path: website/src/directory/index.ts, lines: "160-210", why: "Worker entry: /api/directory/*, /api/oauth/token, /busytex/* from R2."}
+  - {path: website/open/index.html, why: "/open/ page; inline style, no CSP."}
+read:
+  - {path: website/src/open/runtimes/typst.ts, lines: "1-60", why: "Typst wasm 0.7.0 from jsDelivr (28 MB > 25 MiB asset limit), sha256-checked in JS; fonts via jsDelivr with per-font sha256."}
+  - {path: website/src/open/runtimes/python.ts, lines: "1-130", why: "Pyodide 314.0.7 from jsDelivr in a module Worker; no integrity check."}
+  - {path: website/src/open/runtimes/r.ts, lines: "1-60", why: "WebR 0.6.1 from webr.r-wasm.org; no SRI."}
+  - {path: website/src/open/openStyles.ts, why: "Injects core stylesheets as <style> text: CSP needs nonces/'unsafe-inline' or adoptedStyleSheets."}
+  - {path: website/src/open.ts, lines: "1-80", why: "/open/ entry, sign-in states, generation counter."}
+  - {path: documents/contracts/remote-library.md, why: "#page-session, #security, #routes, #writer-lease, #edits, #storage-and-limits; fixes runtime CDN pinning."}
+  - {path: documents/contracts/directory.md, why: "#deploy: static pages must never run the Worker."}
+callers:
+  - {symbol: mountRemoteLibrary, path: website/src/open.ts, lines: "1-120"}
+  - {symbol: mountLibraryUi, path: website/src/share/shareHost.ts, why: "share page /s/ and demos are other website compositions"}
+tests:
+  - {path: website/__tests__/open, covers: "Mirror FS, projects, library, notes, runtimes, sign-in"}
+  - {path: website/__tests__/directory, covers: "Worker routes and oauth proxy"}
+contracts: ["contracts/remote-library#page-session", "contracts/remote-library#security", "contracts/directory#deploy"]
+commands:
+  - "node scripts/agents/run.mjs test website"
+  - "pnpm --filter @labshelf/website run typecheck"
+  - "pnpm --filter @labshelf/website run build"
+risks:
+  - "Uncommitted website files in flux (index.html, beta.html, manual.html, css/page/home.css, *-lite.html, media/fonts/): do not clobber."
+  - "Deploy: website-deploy.yml deploys production on every push to main touching website/** or packages/core/**; no test gate, no staging, wrangler@4 unpinned, main has no branch protection."
+  - "No _headers, CSP, web manifest or service worker exist yet."
+  - "CSP constraints: inline/injected styles, module workers, wasm-unsafe-eval, Cache API, connect-src to arbitrary owner Worker origins."
+  - "Self-hosting: Typst wasm 28 MB exceeds asset limit -> R2 behind Worker routes (Worker request cost); Pyodide/WebR fetch extra files from their base URL; SRI does not apply to dynamic import/Worker, so pin by hash in JS."
+  - "PWA: SW must not intercept /api/*, OAuth return, /busytex/*. Mirror token is in-memory by contract; offline Mirror data needs a contract change."
+  - "Redirect URI https://labshelf.org/open/ is registered with the Cloudflare OAuth client; keep /open/ as alias or re-register."
+  - "Mirror: writer lease and 60 session requests/hour per Worker."
+  - "website/Trabalho_final_BIE5781_rascunho_blocos.docx sits untracked in website/ and is not in .assetsignore: a local wrangler deploy would publish it."

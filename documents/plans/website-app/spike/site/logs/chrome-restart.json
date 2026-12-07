@@ -1,0 +1,45 @@
+{
+  "phase": "restart",
+  "flags": [],
+  "version": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/158.0.8127.108",
+    "revision": "@5ff9b21a37fbc784561076fb23670ae4694bb605",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "jsVersion": "15.8.62.84"
+  },
+  "loadUnpacked": {
+    "id": "fkpchofjlfnboijkhnbbiiifnblefhck"
+  },
+  "extensionLoaded": true,
+  "extensionId": "fkpchofjlfnboijkhnbbiiifnblefhck",
+  "c4_storedHandleAfterRestart": {
+    "stored": true,
+    "kind": "directory",
+    "name": "picked-folder",
+    "read": "prompt",
+    "readwrite": "prompt",
+    "list": "NotAllowedError: The request is not allowed by the user agent or the platform in the current context."
+  },
+  "d4_opfsAfterRestart": {
+    "entries": [
+      "trial",
+      "mark.txt"
+    ],
+    "persisted": false,
+    "estimate": {
+      "quota": 10737427265,
+      "usage": 9025,
+      "usageDetails": {
+        "fileSystem": 2420,
+        "indexedDB": 6605
+      }
+    }
+  },
+  "a16_inboxAfterRestart": {
+    "count": 2
+  },
+  "d5_clearOriginStorage": {
+    "error": "Error: Storage.clearDataForOrigin: Internal error"
+  }
+}

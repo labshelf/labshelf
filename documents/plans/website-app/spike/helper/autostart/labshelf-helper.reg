@@ -1,0 +1,9 @@
+Windows Registry Editor Version 5.00
+; SPIKE sample, never imported. HKCU needs no elevation. The Helper would write these keys itself (reg.exe or the registry API).
+[HKEY_CURRENT_USER\Software\Classes\labshelf]
+@="URL:LabShelf Helper"
+"URL Protocol"=""
+[HKEY_CURRENT_USER\Software\Classes\labshelf\shell\open\command]
+@="\"%LOCALAPPDATA%\\LabShelf\\Helper\\labshelf-helper.exe\" --background \"%1\""
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run]
+"LabShelfHelper"="\"%LOCALAPPDATA%\\LabShelf\\Helper\\labshelf-helper.exe\" --background"

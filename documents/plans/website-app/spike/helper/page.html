@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LabShelf Helper spike</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+</head>
+<body>
+<h1>Helper spike</h1>
+<button id="pair">Pair</button> <a id="launch" href="labshelf://pair">Open LabShelf Helper</a>
+<pre id="out"></pre>
+<script>
+// SPIKE (throwaway): finds the Helper on the fixed port list, pairs, authenticates. Every step logs "SPIKE <json>".
+const PORTS = [27183, 27184, 27185, 27186, 27187, 27188, 27189, 27190];
+const params = new URLSearchParams(location.search);
+const out = document.getElementById("out");
+const say = (step, data = {}) => { const line = "SPIKE " + JSON.stringify({ step, ...data }); console.log(line); out.textContent += line + "\n"; };
+
+function exchange(url, first, timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    let socket;
+    const done = (r) => { clearTimeout(timer); resolve({ url, ms: Math.round(performance.now() - started), ...r }); try { socket.close(); } catch {} };
+    const timer = setTimeout(() => done({ result: "timeout" }), timeoutMs);
+    try { socket = new WebSocket(url); } catch (e) { done({ result: "throw", error: String(e) }); return; }
+    socket.onopen = () => socket.send(JSON.stringify(first));
+    socket.onmessage = (e) => done({ result: "message", message: JSON.parse(e.data) });
+    socket.onerror = () => {};
+    socket.onclose = (e) => done({ result: "close", code: e.code, reason: e.reason });
+  });
+}
+
+async function findHelper() {
+  for (const port of PORTS) {
+    const r = await exchange(`ws://127.0.0.1:${port}/`, { type: "hello", app: "labshelf-site" }, Number(params.get("probeMs") || 1500));
+    say("probe", { port, ...r });
+    if (r.message?.type === "helperHello" && r.message.id === "labshelf-helper") return port;
+  }
+  return undefined;
+}
+
+async function main() {
+  say("start", { origin: location.origin, ua: navigator.userAgent, standalone: matchMedia("(display-mode: standalone)").matches, secure: isSecureContext });
+  for (const name of ["local-network-access", "local-network", "loopback-network"]) {
+    try { const s = await navigator.permissions.query({ name }); say("permission", { name, state: s.state }); }
+    catch (e) { say("permission", { name, error: String(e.message || e) }); }
+  }
+  if (params.get("mode") === "poll") {
+    const until = Date.now() + Number(params.get("pollMs") || 20000);
+    while (Date.now() < until) {
+      const port = await findHelper();
+      if (port) { say("pollFound", { port }); break; }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    say("done"); return;
+  }
+  const port = await findHelper();
+  say("found", { port });
+  if (!port) { say("done"); return; }
+  say("localhostHost", await exchange(`ws://localhost:${port}/`, { type: "hello" }));
+  say("wrongSecret", await exchange(`ws://127.0.0.1:${port}/`, { type: "auth", secret: "AAAA" }));
+  let secret = localStorage.getItem("helperSecret");
+  if (!secret) {
+    const r = await exchange(`ws://127.0.0.1:${port}/`, { type: "pairRequest", device: "spike" }, 10000);
+    say("pair", { ...r, message: r.message && { ...r.message, secret: r.message.secret ? `<${r.message.secret.length} chars>` : undefined } });
+    if (r.message?.type === "pairGranted") { secret = r.message.secret; localStorage.setItem("helperSecret", secret); }
+  }
+  if (secret) say("auth", await exchange(`ws://127.0.0.1:${port}/`, { type: "auth", secret }));
+  say("done");
+}
+if (params.get("sw") === "1" && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(() => say("sw", { ok: true }), (e) => say("sw", { error: String(e) }));
+document.getElementById("pair").onclick = () => main();
+if (params.get("auto") !== "0") main();
+</script>
+</body>
+</html>

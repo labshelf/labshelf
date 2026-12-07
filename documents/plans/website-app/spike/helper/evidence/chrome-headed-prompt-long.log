@@ -1,0 +1,25 @@
+{"chrome":"launched","flags":["--user-data-dir=<repo>/documents/plans/website-app/spike/helper/profiles/chrome-headed-prompt-long","--remote-debugging-port=0","--no-first-run","--no-default-browser-check","--host-resolver-rules=MAP labshelf.org 127.0.0.1:8443","--ignore-certificate-errors","--ip-address-space-overrides=127.0.0.1:8443=public","about:blank"]}
+{"browser":"Chrome/158.0.8127.108","protocol":"1.3"}
+{"navigate":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"start\",\"origin\":\"https://labshelf.org\",\"ua\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36\",\"standalone\":false,\"secure\":true}"}
+{"console":"SPIKE {\"step\":\"permission\",\"name\":\"local-network-access\",\"state\":\"prompt\"}"}
+{"console":"SPIKE {\"step\":\"permission\",\"name\":\"local-network\",\"state\":\"prompt\"}"}
+{"console":"SPIKE {\"step\":\"permission\",\"name\":\"loopback-network\",\"state\":\"prompt\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27183/' failed: WebSocket is closed before the connection is established.","level":"warning","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27183,\"url\":\"ws://127.0.0.1:27183/\",\"ms\":12002,\"result\":\"timeout\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27184/' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED","level":"error","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27184,\"url\":\"ws://127.0.0.1:27184/\",\"ms\":1,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27185/' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED","level":"error","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27185,\"url\":\"ws://127.0.0.1:27185/\",\"ms\":0,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27186/' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED","level":"error","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27186,\"url\":\"ws://127.0.0.1:27186/\",\"ms\":0,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27187/' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED","level":"error","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27187,\"url\":\"ws://127.0.0.1:27187/\",\"ms\":2,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27188/' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED","level":"error","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27188,\"url\":\"ws://127.0.0.1:27188/\",\"ms\":2,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27189/' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED","level":"error","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27189,\"url\":\"ws://127.0.0.1:27189/\",\"ms\":8,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"logEntry":"WebSocket connection to 'ws://127.0.0.1:27190/' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED","level":"error","source":"network","url":"https://labshelf.org/spike/helper/?probeMs=12000"}
+{"console":"SPIKE {\"step\":\"probe\",\"port\":27190,\"url\":\"ws://127.0.0.1:27190/\",\"ms\":16,\"result\":\"close\",\"code\":1006,\"reason\":\"\"}"}
+{"console":"SPIKE {\"step\":\"found\"}"}
+{"console":"SPIKE {\"step\":\"done\"}"}

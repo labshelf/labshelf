@@ -1,0 +1,19 @@
+2026-12-07T19:39:41.176Z [driver] a1_captureWithNoTab: {"error":"Error: unsupported operation: Navigation to \"moz-extension://5b1c0e4e-1f2a-4d3b-9c8e-000000000012/capture.html?title=Inbox1\" is not allowed in this context"}
+2026-12-07T19:39:41.214Z [d10dfd] info: [cs] content script loaded at http://localhost:8780/app/
+2026-12-07T19:39:41.217Z [d10dfd] info: [page] page loaded http://localhost:8780/app/
+2026-12-07T19:39:42.036Z [driver] a3_handshake: {"ready":true,"version":"0.0.1","ms":1}
+2026-12-07T19:39:42.038Z [d10dfd] info: [cs] draining 1 inbox items
+2026-12-07T19:39:42.045Z [d10dfd] info: [page] capture inbox StartupInbox 
+2026-12-07T19:39:42.841Z [driver] a4_drainedCaptures: ["StartupInbox (inbox)"]
+2026-12-07T19:39:42.847Z [d10dfd] info: [page] capture live Live1 
+2026-12-07T19:39:43.350Z [driver] a6_liveCapture: {"r":"{\"ns\":\"labshelf\",\"dir\":\"toPage\",\"nonce\":\"28070e21-4ea0-4b85-b8ed-b6b4616c7f20\",\"reply\":3,\"type\":\"testReply\",\"queued\":\"0f2d942b-6364-4ce3-bd71-8642b7db8c21\",\"tabsKnown\":1,\"delivered\":1}","inboxAfter":0}
+2026-12-07T19:39:43.854Z [driver] a7_pageCapturesAfterLive: ["StartupInbox (inbox)","Live1 (live)"]
+2026-12-07T19:39:43.855Z [d10dfd] info: [cs] dropped message with a wrong nonce index
+2026-12-07T19:39:44.156Z [driver] a11_wrongNonce: "see [cs] lines"
+2026-12-07T19:39:44.335Z [driver] b1_indexPush5000: "{\"papers\":5000,\"keys\":11597,\"jsonBytes\":657522,\"gzipBytes\":112372,\"hashed64Bytes\":162374,\"hashedGzipBytes\":96447,\"buildMs\":14,\"roundTripMs\":31,\"bgStoreMs\":13,\"timeout\":false}"
+2026-12-07T19:39:44.347Z [driver] a13_offscreen: {"error":"Error: unsupported operation: Navigation to \"moz-extension://5b1c0e4e-1f2a-4d3b-9c8e-000000000012/capture.html?title=probe\" is not allowed in this context"}
+2026-12-07T19:39:47.857Z [driver] d1_opfsProbe: "{\"isSecureContext\":true,\"estimate\":{\"quota\":10737418240,\"usage\":65664},\"persistedBefore\":false,\"persist\":\"no answer in 3 s (prompt?)\",\"mainThread\":{\"createWritable\":true,\"createSyncAccessHandle\":false,\"createWritableWorks\":true},\"worker\":{\"hasCreateSyncAccessHandle\":true,\"hasCreateWritableInWorker\":true,\"syncWrite1MBms\":0,\"syncSize\":1048576},\"surface\":{\"showDirectoryPicker\":\"undefined\",\"showSaveFilePicker\":\"undefined\",\"queryPermission\":\"undefined\",\"requestPermission\":\"undefined\",\"getAsFileSystemHandle\":\"undefined\",\"removeEntryRecursive\":\"function\",\"move\":\"function\",\"storageBuckets\":\"undefined\"}}"
+2026-12-07T19:39:47.950Z [d10dfd] info: [page] [INFO] library.move: Browser library moved to the folder Object(2)
+2026-12-07T19:39:47.959Z [driver] d2_moveToPickedStandIn: "{\"target\":\"picked\",\"result\":{\"moved\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"],\"skipped\":[]},\"ms\":63,\"usageSeeded\":4735272,\"sourcePapersLeft\":0,\"targetPapers\":4,\"sourceTopLevelLeft\":[\"papers\",\".research\",\"writing\"],\"sourcePapersDirLeft\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"]}"
+2026-12-07T19:39:48.018Z [d10dfd] info: [page] [INFO] library.move: Browser library moved to the folder Object(2)
+2026-12-07T19:39:48.022Z [driver] d3_moveToFakeHelper: "{\"target\":\"helper\",\"result\":{\"moved\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"],\"skipped\":[]},\"ms\":26,\"usageSeeded\":4735272,\"sourcePapersLeft\":0,\"targetPapers\":4,\"sourceTopLevelLeft\":[\"papers\",\".research\",\"writing\"],\"sourcePapersDirLeft\":[\"trial-1\",\"trial-2\",\"trial-3\",\"trial-4\"]}"

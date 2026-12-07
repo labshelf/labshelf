@@ -1,0 +1,2 @@
+{ "name": "LabShelf spike", "short_name": "LS spike", "start_url": "/spike/helper/?auto=1", "scope": "/spike/helper/", "display": "standalone",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

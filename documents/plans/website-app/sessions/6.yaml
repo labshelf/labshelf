@@ -1,0 +1,94 @@
+schema: session/v1
+id: "6"
+goal: "The app pages work on /app/: reader tabs, focus, close and options navigation use web APIs; extension-only actions go through an extension port that is absent until session 8 and are hidden without it; permission and platform calls have web forms; relay sign-in uses a popup and the https://labshelf.org/open/ redirect (D3, D10)."
+depends_on: ["5"]
+owns: [documents/plans/website-app/, packages/browser/src/libraryUi/, packages/browser/__tests__/libraryUi/, packages/browser/src/options/, packages/browser/__tests__/options/, packages/browser/src/relay/, packages/browser/__tests__/relay/, packages/browser/src/platform/extensionPort.ts, website/src/open.ts, website/src/open/signIn.ts, website/__tests__/open/signIn.test.ts, documents/contracts/relay.md]
+status: pending
+packages:
+  - id: "6.1"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Navigation on the site: reader URLs are relative app URLs; opening a paper focuses an existing reader tab through a BroadcastChannel ping (else window.open with a per-paper window name); focus is window.focus(); closing a deck tab is window.close(); openOptionsPage navigates to options/; reader prefs use bx.web storage; the web+labshelf protocol handler is registered with navigator.registerProtocolHandler on the app URL."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: packages/browser/src/libraryUi/reader/readerTabs.ts, lines: "1-150", why: "getURL, getViews, tabs.getCurrent/update, windows.update replaced"}
+      - {path: packages/browser/src/libraryUi/reader/readerPage.ts, lines: "50-210", why: "openOptionsPage, tabs.getCurrent/create, runtime.onMessage broadcast -> BroadcastChannel"}
+      - {path: packages/browser/src/libraryUi/details.ts, lines: "125-141", why: "focus via window.focus"}
+      - {path: packages/browser/src/libraryUi/editorArea/deckTab.ts, lines: "50-60", why: "tabs.remove current -> window.close"}
+      - {path: packages/browser/src/libraryUi/editorArea/workspace.ts, lines: "30-40", why: "tabs.create -> window.open"}
+      - {path: packages/browser/src/libraryUi/libraryPage.ts, lines: "300-340", why: "openOptionsPage and the library.changed listener"}
+      - {path: packages/browser/src/libraryUi/paperLink.ts, lines: "60-96", why: "protocol handler on the site URL"}
+    read:
+      - {path: packages/browser/src/platform/bx.web.ts, lines: "1-120", why: "the web seam from session 5"}
+    decided:
+      - "Pages are site-only after this plan (the extension drops them in session 8), so call sites use web APIs directly rather than a new dual seam; tests move from the webextension mock to support/webBx.ts where they test these files."
+      - "The reader-focus protocol on BroadcastChannel 'labshelf-reader': {type: 'focus', paperId} answered by {type: 'focused'} within 300 ms, else open a new window."
+      - "Tests: updated packages/browser/__tests__/libraryUi/reader/readerTabs.test.ts and packages/browser/__tests__/libraryUi/paperLink.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.1 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "6.1a", check: "opening a paper whose reader is open in another tab posts a focus ping and does not open a new window; with no answer it opens reader/?paper=<id> relative to the app root"}
+      - {id: "6.1b", check: "no file under packages/browser/src/libraryUi uses bx.tabs, bx.windows, bx.extension or bx.runtime.openOptionsPage"}
+      - {id: "6.1c", check: "reader prefs saved in one tab are seen by another; the protocol handler registers https://labshelf.org/app/?link=%s"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/libraryUi
+  - id: "6.2"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Extension-only actions behind a port: platform/extensionPort.ts defines ExtensionPort {available(), request(message)} with a null implementation (session 8 adds the bridge); the library host's tabs.list, capture.tab, paper.findPdf, paper.openForPdf and paper.askAuthor go through it and their UI is hidden when unavailable; permissions.request calls return true on the site; getPlatformInfo uses navigator.userAgentData with a userAgent fallback; tabs.create in options uses window.open."
+    level: behaviour
+    runner: {agent: implementer, model: sonnet}
+    edit:
+      - {path: packages/browser/src/libraryUi/host/handlers.ts, lines: "100-375", why: "sendRuntime calls through the extension port; hidden actions"}
+      - {path: packages/browser/src/options/settingsPanels.ts, lines: "120-137", why: "getPlatformInfo and tabs.create"}
+      - {path: packages/browser/src/options/aiSettingsPort.ts, lines: "260-276", why: "permissions.request -> true on the site"}
+      - {path: packages/browser/src/options/siteAccessSection.ts, lines: "1-60", why: "hidden on the site (no all-sites grant)"}
+      - {path: packages/browser/src/relay/account.ts, lines: "60-80", why: "permissions.request(LOOPBACK_ORIGINS) -> true on the site"}
+    create:
+      - packages/browser/src/platform/extensionPort.ts
+    read:
+      - {path: packages/browser/src/platform/messages.ts, lines: "1-198", why: "RuntimeMessage union the port carries"}
+      - {path: packages/browser/src/platform/siteAccess.ts, lines: "1-58", why: "all-sites grant that has no site form"}
+    seams:
+      - {path: packages/browser/src/platform/extensionPort.ts, signature: "export function getExtensionPort(): ExtensionPort"}
+    decided:
+      - "The null port: available() false, request rejects with ExtensionUnavailable; session 8 replaces the implementation without changing the interface."
+      - "'Add from open tab' and 'Capture tab' are hidden without the extension; 'Find PDF' and 'Ask author' stay visible and use the port when present, else the direct core call where one exists."
+      - "Tests: updated packages/browser/__tests__/libraryUi/host/handlers.test.ts and packages/browser/__tests__/options/settingsPort.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.2 --plan website-app -- <those paths>."
+    acceptance:
+      - {id: "6.2a", check: "with the null port the host hides tabs.list and capture.tab actions and no handler calls sendRuntime"}
+      - {id: "6.2b", check: "with a fake available port, findPdf and askAuthor send the same RuntimeMessage as today"}
+      - {id: "6.2c", check: "options open on the site without calling bx.permissions or bx.runtime.getPlatformInfo"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/libraryUi/host packages/browser/__tests__/options
+  - id: "6.3"
+    plan: website-app
+    sha: f5eef2adc
+    goal: "Relay sign-in on the site: a popup to Cloudflare's authorize URL with redirect_uri https://labshelf.org/open/ and the relay scopes; /open/, when it receives code and a state marked as a popup sign-in, posts {code, state} on BroadcastChannel 'labshelf-oauth' and closes; the opener checks state, exchanges the code through /api/oauth/token with the PKCE verifier and stores tokens in the secret store; relay.md#auth documents the site flow."
+    level: contract
+    runner: {agent: implementer, model: opus}
+    edit:
+      - {path: packages/browser/src/relay/signIn.ts, lines: "1-89", why: "tab plus loopback redirect sniffing replaced by popup plus BroadcastChannel"}
+      - {path: website/src/open/signIn.ts, lines: "1-51", why: "recognise a popup sign-in state and hand it back instead of exchanging"}
+      - {path: website/src/open.ts, lines: "1-77", why: "call the popup hand-back before the normal /open/ flow"}
+      - {path: documents/contracts/relay.md, lines: "18-27", why: "Auth: site redirect and popup hand-back"}
+    read:
+      - {path: packages/core/src/relay/relayOAuth.ts, lines: "1-60", why: "CLOUDFLARE_CLIENT_ID, startCloudflareAuthorization(redirectUri, scopes), readAuthorizationCode"}
+      - {path: website/src/directory/index.ts, lines: "160-209", why: "/api/oauth/token proxy the site exchange uses"}
+    decided:
+      - "redirect_uri https://labshelf.org/open/ is already registered for the client in relayOAuth.ts; nothing is re-registered. If the spike or a live check shows the client refuses it for the relay scopes, stop and ask the user."
+      - "state = 'popup.' + random; the verifier stays in the opener's memory; the /open/ page never exchanges a popup code and never stores it."
+      - "A popup blocked by the browser shows a 'Sign in' button that opens it from a click."
+      - "Tests: packages/browser/__tests__/relay/signIn.test.ts (rewritten) and website/__tests__/open/signIn.test.ts; command: node scripts/agents/run.mjs test browser --spec 6.3 --plan website-app -- packages/browser/__tests__/relay/signIn.test.ts, and test website for the other."
+    acceptance:
+      - {id: "6.3a", check: "signIn opens a popup whose URL has redirect_uri https://labshelf.org/open/ and a popup state; a BroadcastChannel message with that state and a code leads to one POST to /api/oauth/token with the verifier, and tokens are written through the secret store"}
+      - {id: "6.3b", check: "a message with a wrong state is ignored; closing the popup or timing out rejects; /open/ with a popup state posts and closes without exchanging"}
+      - {id: A6, check: "by hand on /app/: open a reader, open options, download a file, sign in to the relay through the popup"}
+    tests: {none: "hidden tests are written by the tester when the session is prepared after the spike revision; paths and command listed in decided"}
+    commands:
+      - pnpm --filter @labshelf/browser typecheck
+      - node scripts/agents/run.mjs test browser -- packages/browser/__tests__/relay
+      - node scripts/agents/run.mjs test website -- website/__tests__/open
