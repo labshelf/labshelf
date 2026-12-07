@@ -8,7 +8,7 @@ LabShelf saves research papers from the web into a local library and lets the us
 
 ## Permission justifications
 
-- storage: Keeps the user's library, settings and Cloudflare token in the browser, on the user's device.
+- storage: Keeps the extension's own small state on the user's device: settings, which library folder the user picked, per-device preferences, the user's Cloudflare and AI provider keys, and the service worker's short-lived state. The library itself (papers, PDFs, notes) is stored in the user's folder or the browser's IndexedDB, not here. Nothing stored here is sent anywhere.
 - activeTab: When the user clicks the toolbar icon to save a paper, reads the title, DOI and links of that one page; nothing is read from pages the user does not save.
 - scripting: Runs the small reader of the saved page's title, DOI and PDF link in the active tab (granted by activeTab), and in a tab the user opened for a publisher PDF.
 - downloads: Saves PDFs and files the user exports, and notices a PDF the user downloaded so it can be offered for the library.
@@ -37,9 +37,9 @@ Granted at install, https only, each for one service and one feature:
 - https://dash.cloudflare.com/*: Cloudflare dashboard sign-in for that relay, with the sign-in code exchanged through labshelf.org.
 - https://labshelf.org/*: LabShelf website, the invitation directory and the sign-in proxy.
 
-Combined text for the dashboard's single "host permission justification" box:
+Text for the dashboard's single "host permission justification" box (840 of its 1,000 characters; it covers the fixed hosts, the content script matches and the optional access):
 
-> The fixed hosts are the public scholarly services LabShelf queries for the metadata and open-access PDF of the paper the user saves (CrossRef, DataCite, dblp, Open Library, Google Books, Europe PMC, PubMed and PubMed Central, OpenAlex, Semantic Scholar, Unpaywall, arXiv, the PubMed Central open-access bucket), the Cloudflare API and dashboard for the user's own sharing relay and its sign-in, and labshelf.org for the invitation directory. Nothing else is accessible at install. Access to other sites is optional and asked for when the user needs it (see below).
+> LabShelf saves research papers into a local library. The fixed hosts are the public scholarly services it queries for the metadata and open-access PDF of the paper the user saves (CrossRef, DataCite, dblp, Open Library, Google Books, Europe PMC, PubMed and PubMed Central, OpenAlex, Semantic Scholar, Unpaywall, arXiv), the Cloudflare API and dashboard for the user's own sharing relay, and labshelf.org for the invitation directory. The content script runs only on Google Scholar and Google Search result pages to add a Save button; it reads nothing else and sends nothing. Access to all other sites is optional: the browser asks the user on first use, from a click, to download a paper's PDF from the publisher's site through the user's own session. Without it LabShelf still saves the current tab and finds arXiv and PubMed Central PDFs.
 
 ## Optional host permissions
 
