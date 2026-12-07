@@ -13,15 +13,21 @@ import {
   runHelperHost,
   runInstallPython,
   BIBER_ASSET_FILES,
+  confirmNative,
+  createSiteAnswerers,
+  createSitePairingStore,
   parseBiberReleaseManifest,
+  startSiteServer,
   type BiberWasmAssets,
+  type HelperHostOptions,
 } from "@labshelf/core/helper/node";
-import { HELPER_VERSION } from "@labshelf/core/helper";
+import { HELPER_VERSION, SITE_PORTS } from "@labshelf/core/helper";
 import { createSystemNativeHostEnv } from "@labshelf/core/nativeHost/node";
 import { createSharedPythonProvider, PIX2TEX_PIN } from "@labshelf/core/node";
 
 import { registerStandaloneHosts, detectServedHost, uninstallStandaloneHelper, uninstallStandaloneHosts } from "./nativeHost/index.js";
 import { createSelfUpdater } from "./release/index.js";
+import { probeSiteHelper, serveHelper } from "./serveHelper.js";
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
@@ -124,6 +130,9 @@ async function writePix2texFiles(dataDir: string): Promise<{ workerScript: strin
 }
 
 const INSTALL_PYTHON_FLAG = "--install-python";
+const SERVE_FLAG = "--serve";
+// The browser's labshelf:// link only launches the Helper; serveHelper ignores everything else in it.
+const isServeLaunch = (arg: string | undefined): boolean => arg === SERVE_FLAG || (arg?.startsWith("labshelf://") ?? false);
 const MANAGEMENT_FLAGS = ["--register", "--unregister", "--uninstall", INSTALL_PYTHON_FLAG];
 
 async function main(): Promise<number | undefined> {
@@ -164,13 +173,23 @@ async function main(): Promise<number | undefined> {
   });
   await updater.cleanupAfterRestart();
   const pix2texFiles = await writePix2texFiles(dataDir);
-  // The update runs after ready and is throttled to once a day, except after a version refusal; a replaced binary takes effect on the next launch.
-  await runHelperHost({ dataDir, logger, helperVersion: HELPER_VERSION, host: "helper", args: process.argv.slice(2),
+  const options: HelperHostOptions = { dataDir, logger, helperVersion: HELPER_VERSION, host: "helper", args: process.argv.slice(2),
     // PLATFORM: getAsset returns a view of the executable's memory; slice copies it before the compiler takes it.
     typstWasm: async () => new Uint8Array(getAsset(TYPST_WASM_ASSET).slice(0)),
     cellDrivers: await writeCellDrivers(dataDir),
     ...(pix2texFiles && { pix2texFiles }),
-    ...(biberAssets && { biber: [process.execPath] }),
+    ...(biberAssets && { biber: [process.execPath] }) };
+  if (isServeLaunch(flag)) {
+    // The site server runs until SIGTERM or SIGINT; each authenticated site socket has its own session.
+    const sockets = createSiteAnswerers(options);
+    updater.checkInBackground();
+    return serveHelper({
+      argv: process.argv.slice(2), ports: SITE_PORTS, pairing: createSitePairingStore(path.join(dataDir, "site-pairings.json")), startSiteServer,
+      findRunningHelper: probeSiteHelper, confirm: (text) => confirmNative(text), answerer: () => sockets.answerer(), logger, onClose: sockets.dispose,
+    });
+  }
+  // The update runs after ready and is throttled to once a day, except after a version refusal; a replaced binary takes effect on the next launch.
+  await runHelperHost({ ...options,
     afterHello: () => updater.checkInBackground(),
     afterVersionRejected: async () => { await updater.check({ bypassThrottle: true }); } });
   return undefined;
