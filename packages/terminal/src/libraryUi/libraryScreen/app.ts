@@ -42,7 +42,8 @@ export class App {
   readonly sidecarLoading = new Set<string>();
   // Same for each paper's notes.qmd, cleared with the sidecars and after the note key edits a file.
   readonly notes = new Map<string, ItemFile>();
-  readonly notesLoading = new Set<string>();
+  // Each in-flight notes.qmd read, by paper id; dropping the entry discards the read's result when it lands.
+  readonly notesLoading = new Map<string, object>();
 
   image: { key: string; rect: CellRect } | undefined;
   size: ScreenSize;

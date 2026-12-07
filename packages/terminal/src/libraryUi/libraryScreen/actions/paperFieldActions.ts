@@ -54,7 +54,8 @@ export function updateNote(app: App): void {
   if (!paper) { return; }
   const id = paper.record.id;
   const file = createPaperFiles(paper.record.path, path.join).notes;
-  void (async () => {
+  // A tracked task, so the status bar shows it until the search text is re-indexed.
+  void app.taskStatus.task("notes", "reloading notes", async () => {
     // The editor opens notes.qmd itself; a paper without one gets an empty file first.
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, "", { flag: "a" });
@@ -63,11 +64,13 @@ export function updateNote(app: App): void {
     if (!ok) {
       app.taskStatus.notify("The editor exited with an error; notes may not be saved", "warn");
     } else {
-      // notes.qmd is not metadata.yaml, so the store does not fire: drop the cached notes and re-index the search text here.
+      // notes.qmd is not metadata.yaml, so the store does not fire: drop the cached notes (and any read still in
+      // flight, which may hold the text from before the editor) and re-index the search text here.
       app.notes.delete(id);
+      app.notesLoading.delete(id);
       await app.ctx.indexSearchText();
       app.taskStatus.notify("Notes reloaded");
     }
     app.render();
-  })().catch((error: unknown) => app.taskStatus.fail(error));
+  });
 }

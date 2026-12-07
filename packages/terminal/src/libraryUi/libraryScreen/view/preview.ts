@@ -63,17 +63,21 @@ function sidecarFor(app: App, id: string): PaperSidecar | undefined {
   return undefined;
 }
 
-// Caches each paper's notes.qmd the same way: a miss kicks off the read and redraws once it resolves.
+// Caches each paper's notes.qmd the same way: a miss kicks off the read and redraws once it resolves. A read that was
+// superseded meanwhile (the note editor dropped it after writing the file) is discarded, so it cannot cache old text.
 function notesFor(app: App, id: string): ItemFile | undefined {
   const cached = app.notes.get(id);
   if (cached) { return cached; }
   if (!app.notesLoading.has(id)) {
-    app.notesLoading.add(id);
+    const read = {};
+    const current = () => app.notesLoading.get(id) === read;
+    app.notesLoading.set(id, read);
     void app.ctx.notes.read(id).then((file) => {
+      if (!current()) { return; }
       app.notes.set(id, file);
       app.notesLoading.delete(id);
       app.scheduleRender();
-    }, () => app.notesLoading.delete(id));
+    }, () => { if (current()) { app.notesLoading.delete(id); } });
   }
   return undefined;
 }

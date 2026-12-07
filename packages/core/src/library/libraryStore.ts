@@ -180,6 +180,7 @@ export class LibraryStore {
   private reloading: Promise<LibrarySnapshot> | undefined;
   private reloadAgain = false;
   private readonly searchIndex = new PaperSearchIndex();
+  private searchTextRevision = 0;
 
   constructor(private readonly options: LibraryStoreOptions) {
     this.current = createEmptySnapshot(options.root);
@@ -258,11 +259,18 @@ export class LibraryStore {
   /** Annotation text per paper id, so a query finds a paper by its highlights and notes. */
   setAnnotationText(text: Map<string, string>): void {
     this.searchIndex.setAnnotationText(text);
+    this.searchTextRevision++;
   }
 
   /** The notes.qmd text per paper id, so a query finds a paper by its notes. */
   setNotesText(text: Map<string, string>): void {
     this.searchIndex.setNotesText(text);
+    this.searchTextRevision++;
+  }
+
+  /** @returns a counter that changes whenever the annotation or notes text changes, so cached search results can be keyed on it */
+  get searchTextVersion(): number {
+    return this.searchTextRevision;
   }
 
   /** @returns a test for whether a paper matches the query; every paper matches a query without conditions */

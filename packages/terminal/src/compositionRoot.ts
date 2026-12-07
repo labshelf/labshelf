@@ -115,13 +115,18 @@ function startWatcher(
   return watcher;
 }
 
-// Highlights and notes.qmd text become searchable; refreshed in the background whenever the library changes.
+// Highlights and notes.qmd text become searchable; refreshed in the background whenever the library changes. Runs
+// can overlap (start-up, the watcher, the note editor), and an older run that reads the files before a write but
+// resolves after a newer one would put the old text back, so only the latest run's results are kept.
 function annotationIndexer(sidecars: SidecarReader, store: AppContext["store"], logger: ILogger): () => Promise<void> {
   const warn = (what: string) => (error: unknown) => logger.log("WARN", "terminal/app", `${what} not indexed for search`, { message: formatError(error) });
+  let latest = 0;
   return async () => {
+    const run = ++latest;
+    const ifLatest = (apply: (index: Map<string, string>) => void) => (index: Map<string, string>) => { if (run === latest) { apply(index); } };
     await Promise.all([
-      sidecars.annotationIndex(store.snapshot.papers.keys()).then((index) => store.setAnnotationText(index), warn("Annotation text")),
-      sidecars.notesIndex(store.snapshot.papers.keys()).then((index) => store.setNotesText(index), warn("Notes text")),
+      sidecars.annotationIndex(store.snapshot.papers.keys()).then(ifLatest((index) => store.setAnnotationText(index)), warn("Annotation text")),
+      sidecars.notesIndex(store.snapshot.papers.keys()).then(ifLatest((index) => store.setNotesText(index)), warn("Notes text")),
     ]);
   };
 }
