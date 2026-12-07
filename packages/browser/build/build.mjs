@@ -1,6 +1,6 @@
-/** Bundles the @labshelf/browser MV3 extension for chrome and firefox targets. */
+/** Bundles the @labshelf/browser MV3 extension for chrome and firefox targets, and the website app (target site, served under /app/). */
 import { build as esbuild } from "esbuild";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleRelayWorker, bundleShareWorker } from "../../core/tools/relayWorker/bundleRelayWorker.mjs";
@@ -34,7 +34,23 @@ const ENTRIES = [
   { entry: "content/entry.ts", out: "content/searchResults.js", format: "iife" },
 ];
 
-const TARGETS = ["chrome", "firefox"];
+// The extension's targets, built by default; `site` (the website's /app/) is only built when asked for.
+const EXTENSION_TARGETS = ["chrome", "firefox"];
+const TARGETS = [...EXTENSION_TARGETS, "site"];
+
+// The site has the library, reader and options pages only: no background, popup, content script or offscreen document.
+// The theme script is classic and the pages load it in <head>, so it stays. The shared chunks land in one chunks/ folder.
+const SITE_ENTRIES = new Set(["libraryUi/libraryPage.ts", "libraryUi/reader/readerPage.ts", "options/entry.ts", "platform/themeStartup.ts"]);
+
+/** On the site platform/bx.ts (the WebExtension API) is replaced by platform/bx.web.ts (the page's own APIs). */
+const siteBxPlugin = {
+  name: "site-bx",
+  setup(build) {
+    const bx = resolve(srcRoot, "platform/bx");
+    build.onResolve({ filter: /(^|\/)bx$/ }, (args) =>
+      args.resolveDir && resolve(args.resolveDir, args.path) === bx ? { path: resolve(srcRoot, "platform/bx.web.ts") } : undefined);
+  },
+};
 
 function parseTargetFlag() {
   const arg = process.argv.find((a) => a.startsWith("--target="));
@@ -51,20 +67,30 @@ async function buildOne(target, workerScripts) {
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
 
+  const site = target === "site";
   await Promise.all(
-    ENTRIES.filter((e) => !e.chromeOnly || target === "chrome").map((e) =>
+    ENTRIES.filter((e) => (site ? SITE_ENTRIES.has(e.entry) : !e.chromeOnly || target === "chrome")).map((e) =>
       esbuild({
         ...(e.splitting
-          ? { entryPoints: [{ in: resolve(srcRoot, e.entry), out: basename(e.out, ".js") }], outdir: resolve(outDir, dirname(e.out)), entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", splitting: true }
+          ? {
+              entryPoints: [{ in: resolve(srcRoot, e.entry), out: basename(e.out, ".js") }],
+              // The site shares one chunks/ folder at its root; the extension keeps each page's chunks beside it.
+              outdir: resolve(outDir, site ? "." : dirname(e.out)),
+              entryNames: site ? `${dirname(e.out)}/[name]` : "[name]",
+              chunkNames: "chunks/[name]-[hash]",
+              splitting: true,
+            }
           : { entryPoints: [resolve(srcRoot, e.entry)], outfile: resolve(outDir, e.out) }),
         bundle: true,
         format: e.format,
         // pdf.js 6.3 (the reader) needs Chrome 125 / Firefox 128; the manifests declare the same minimums.
         target: ["chrome125", "firefox128"],
         platform: "browser",
-        sourcemap: true,
+        // The site ships no source maps: they carry the sources, which would name modules the site never loads.
+        sourcemap: !site,
         // A stylesheet imported from TS is its text (shadow-root styles in content scripts).
         loader: { ".css": "text" },
+        plugins: site ? [siteBxPlugin] : [],
         define: {
           "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV ?? "production"),
           ...(e.relayWorker ? workerScripts : {}),
@@ -78,9 +104,11 @@ async function buildOne(target, workerScripts) {
   await vendorReader({ outDir, pkgRoot });
   await vendorFonts({ outDir, pkgRoot });
   await vendorDictionaries({ outDir });
+  // The library page is the site's index.html, so the dictionaries it reads relative to itself sit at the root.
+  if (site) await rename(resolve(outDir, "libraryPage/dictionaries"), resolve(outDir, "dictionaries"));
   // eslint-disable-next-line no-console
   console.log(`[labshelf-browser] built ${target} → ${outDir}`);
-  await mirrorToVmShare(target, outDir);
+  if (!site) await mirrorToVmShare(target, outDir);
 }
 
 /** Copies a built target to `$LABSHELF_VM_SHARE/labshelf-<target>`, the folder a test VM loads unpacked; unset skips it. */
@@ -96,7 +124,7 @@ async function mirrorToVmShare(target, outDir) {
 
 async function main() {
   const single = parseTargetFlag();
-  const targets = single ? [single] : TARGETS;
+  const targets = single ? [single] : EXTENSION_TARGETS;
   // CONTRACT: documents/contracts/relay.md#deploy — a bundle that deploys the relay also deploys the share Worker.
   const workerScripts = {
     RELAY_WORKER_SCRIPT: JSON.stringify(await bundleRelayWorker()),
