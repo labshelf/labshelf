@@ -1,8 +1,11 @@
 // Fetches and trusts downloaded files: a SHA-256 checked download, a pinned OpenPGP signature check, the pinned TeX Live key and archive unpacking.
 import { execFile } from "node:child_process";
 import { createHash, createPublicKey, constants, verify, type KeyObject } from "node:crypto";
-import { join } from "node:path";
+import { chmod, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { promisify } from "node:util";
+
+import { unzipSync } from "fflate";
 
 import type { FetchLike } from "../../ports/index.js";
 
@@ -25,10 +28,66 @@ export async function downloadVerified(
 
 const run = promisify(execFile);
 
-function tarProgram(): string {
-  // PLATFORM: on Windows a GNU tar earlier on PATH (Git for Windows) cannot read .zip; the system bsdtar can.
-  const systemRoot = process.env["SystemRoot"];
-  return process.platform === "win32" && systemRoot ? join(systemRoot, "System32", "tar.exe") : "tar";
+const EOCD_SIGNATURE = 0x06054b50;
+const CENTRAL_SIGNATURE = 0x02014b50;
+const UNIX_HOST = 3;
+const FILE_TYPE_MASK = 0o170000;
+const SYMLINK_TYPE = 0o120000;
+
+/** The unix mode of each entry (by name) from the zip's central directory; empty when it cannot be read (zip64) or the zip was not made on unix. */
+function readZipModes(zip: Buffer): Map<string, number> {
+  const modes = new Map<string, number>();
+  let eocd = -1;
+  for (let at = zip.length - 22; at >= Math.max(0, zip.length - 22 - 0xffff); at -= 1) {
+    if (zip.readUInt32LE(at) === EOCD_SIGNATURE) { eocd = at; break; }
+  }
+  if (eocd < 0) { return modes; }
+  const count = zip.readUInt16LE(eocd + 10);
+  let at = zip.readUInt32LE(eocd + 16);
+  if (count === 0xffff || at === 0xffffffff) { return modes; }
+  for (let index = 0; index < count && at + 46 <= zip.length && zip.readUInt32LE(at) === CENTRAL_SIGNATURE; index += 1) {
+    const madeBy = zip.readUInt16LE(at + 4);
+    const nameLength = zip.readUInt16LE(at + 28);
+    const extraLength = zip.readUInt16LE(at + 30);
+    const commentLength = zip.readUInt16LE(at + 32);
+    const attributes = zip.readUInt32LE(at + 38);
+    if (madeBy >>> 8 === UNIX_HOST && attributes >>> 16 !== 0) {
+      modes.set(zip.toString("utf8", at + 46, at + 46 + nameLength), attributes >>> 16);
+    }
+    at += 46 + nameLength + extraLength + commentLength;
+  }
+  return modes;
+}
+
+function isOutside(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || isAbsolute(rel);
+}
+
+// PLATFORM: GNU tar (Linux) cannot read .zip and `unzip` is not always installed, so zips are unpacked in-process on every platform.
+/** Extracts `archive` into the existing folder `destination`, keeping each file's unix permissions and relative symlinks. */
+async function extractZip(archive: string, destination: string): Promise<void> {
+  const bytes = await readFile(archive);
+  const modes = readZipModes(bytes);
+  const root = resolve(destination);
+  const entries = unzipSync(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  for (const [name, data] of Object.entries(entries)) {
+    const target = resolve(root, name);
+    if (isOutside(root, target)) { throw new Error(`The archive entry ${name} points outside the destination.`); }
+    if (name.endsWith("/")) { await mkdir(target, { recursive: true }); continue; }
+    await mkdir(dirname(target), { recursive: true });
+    const mode = modes.get(name) ?? 0;
+    if ((mode & FILE_TYPE_MASK) === SYMLINK_TYPE) {
+      const link = Buffer.from(data).toString("utf8");
+      if (isAbsolute(link) || isOutside(root, resolve(dirname(target), link))) {
+        throw new Error(`The archive link ${name} points outside the destination.`);
+      }
+      await symlink(link, target);
+      continue;
+    }
+    await writeFile(target, data);
+    if (mode !== 0) { await chmod(target, mode & 0o777); }
+  }
 }
 
 export async function extractArchive(
@@ -37,7 +96,8 @@ export async function extractArchive(
   destination: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  await run(tarProgram(), [kind === "tar.gz" ? "-xzf" : "-xf", archive, "-C", destination], signal ? { signal } : {});
+  if (kind === "zip") { await extractZip(archive, destination); return; }
+  await run("tar", ["-xzf", archive, "-C", destination], signal ? { signal } : {});
 }
 
 // Verifies a detached OpenPGP v4 RSA signature against a pinned public key block.

@@ -53,14 +53,9 @@ describe("mountNoteFile", () => {
   });
 
   it("shows the local day of the item's UTC timestamp, so a note written late in the evening west of UTC keeps its day", () => {
-    const zone = process.env["TZ"];
-    process.env["TZ"] = "America/Sao_Paulo";
-    try {
-      const { host } = mount(item(ID_A, "Late note", "2026-12-04T02:13:33Z"));
-      expect(host.querySelector(`[data-item-id="${ID_A}"] .qmd-editor-meta`)?.textContent).toBe("2026-12-03");
-    } finally {
-      if (zone === undefined) delete process.env["TZ"]; else process.env["TZ"] = zone;
-    }
+    // jest.config.cjs fixes the zone at America/Sao_Paulo (UTC-3), so 02:13 UTC is still the evening before.
+    const { host } = mount(item(ID_A, "Late note", "2026-12-04T02:13:33Z"));
+    expect(host.querySelector(`[data-item-id="${ID_A}"] .qmd-editor-meta`)?.textContent).toBe("2026-12-03");
   });
 
   it("replaces a body changed outside and keeps the editors when the items stay the same", () => {

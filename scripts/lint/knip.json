@@ -32,14 +32,14 @@
         "pdftotext",
         "reg",
         "perl",
-        "biber"
+        "biber",
+        "xelatex"
       ],
       "project": [
         "src/**/*.ts",
         "__tests__/**/*.ts"
       ],
       "ignoreDependencies": [
-        "@napi-rs/canvas",
         "@vscode/codicons"
       ]
     },
@@ -61,6 +61,10 @@
         "src/library/webview/syncGuideEntry.ts",
         "src/spaces/webview/researchChatEntry.ts",
         "src/spaces/webview/spacesEntry.ts",
+        "src/spaces/webview/settingsEntry.ts",
+        "src/writing/deckEditor/webview/newDeckEntry.ts",
+        "src/writing/projectChat/webview/projectChatEntry.ts",
+        "src/writing/webview/codeInsertEntry.ts",
         "build/*.mjs",
         "__tests__/**/*.ts"
       ],
@@ -74,10 +78,10 @@
       ],
       "ignoreDependencies": [
         "@napi-rs/canvas",
-        "pdf-lib",
         "pdfjs-dist",
         "tesseract.js",
-        "@vscode/test-web"
+        "@vscode/test-web",
+        "jest-environment-jsdom"
       ]
     },
     "packages/browser": {
@@ -129,9 +133,13 @@
       "entry": [
         "js/main.js",
         "js/connected.js",
+        "js/beta.js",
+        "js/manualPage.js",
+        "js/manualRedirect.js",
         "src/demos/library.ts",
         "src/demos/reader.ts",
         "src/share.ts",
+        "src/open.ts",
         "build/*.mjs",
         "tools/*.mjs",
         "__tests__/**/*.ts"

@@ -1,5 +1,7 @@
 /** @jest-environment jsdom */
-import { createCanvas, loadImage, Path2D } from "@napi-rs/canvas";
+import { dirname, join } from "node:path";
+
+import { createCanvas, GlobalFonts, loadImage, Path2D } from "@napi-rs/canvas";
 
 import { layoutDrawing, type LabelBox } from "../../../../src/drawing/drawingLayout";
 import { paintDrawingPng, type CanvasFactory } from "../../../../src/qmd/dom/drawingEditor/drawingPng";
@@ -57,6 +59,9 @@ const paint = async (svg: string, scale?: number) => decode(paintDrawingPng(svg,
 beforeAll(() => {
   // The DOM host has Path2D; in Node the canvas package's class stands in for it.
   (globalThis as unknown as { Path2D: unknown }).Path2D = Path2D;
+  // A CI machine may have no system font to draw text with: `serif` is MathJax's own font, which ships with the package.
+  const fonts = join(dirname(require.resolve("mathjax-full/package.json")), "es5/output/chtml/fonts/woff-v2");
+  GlobalFonts.registerFromPath(join(fonts, "MathJax_Main-Regular.woff"), "serif");
 });
 
 describe("A8 paintDrawingPng: canvas and background", () => {

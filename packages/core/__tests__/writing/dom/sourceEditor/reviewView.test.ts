@@ -77,15 +77,27 @@ describe("review view", () => {
   });
 });
 
+/** What the hover card says for `button` after a rest on it; the toolbar's controls name themselves there, not in a native title. */
+function hoverLabel(button: HTMLElement): string | null | undefined {
+  jest.useFakeTimers();
+  button.dispatchEvent(new MouseEvent("mouseenter"));
+  jest.advanceTimersByTime(500);
+  const label = document.querySelector(".ls-hover-card:not([hidden]) .ls-hover-card-label")?.textContent;
+  button.dispatchEvent(new MouseEvent("mouseleave"));
+  jest.advanceTimersByTime(1000);
+  jest.useRealTimers();
+  return label;
+}
+
 describe("review mode dropdown", () => {
-  it("shows the current mode as its icon, named in the tooltip, and calls back with the picked one", () => {
+  it("shows the current mode as its icon, named in the hover card, and calls back with the picked one", () => {
     let mode: "editing" | "reviewing" = "editing";
     const pick = jest.fn((next: "editing" | "reviewing") => { mode = next; });
     const bar = renderSourceToolbar([[reviewModeDropdown(() => mode, pick)]]);
     document.body.append(bar);
     const trigger = bar.querySelector<HTMLButtonElement>(".source-editor-toolbar-dropdown")!;
     expect(trigger.textContent).toBe("");
-    expect(trigger.title).toBe("Review mode: Editing");
+    expect(hoverLabel(trigger)).toBe("Review mode: Editing");
     trigger.click();
     const items = [...document.querySelectorAll<HTMLElement>(".ls-menu-item")];
     const editing = items.find((i) => i.textContent?.includes("Edit content directly"));
@@ -95,7 +107,7 @@ describe("review mode dropdown", () => {
     expect(reviewing?.getAttribute("aria-checked")).toBe("false");
     reviewing!.click();
     expect(pick).toHaveBeenCalledWith("reviewing");
-    expect(trigger.title).toBe("Review mode: Reviewing");
+    expect(hoverLabel(trigger)).toBe("Review mode: Reviewing");
   });
 });
 
@@ -107,9 +119,10 @@ describe("toolbar right end", () => {
       { label: "Project chat", glyph: "message", run: chat },
       { label: "Share", glyph: "users", primary: true, run: () => undefined },
     ]]);
+    document.body.append(bar);
     const [review, chatButton, share] = [...bar.querySelectorAll<HTMLButtonElement>("button")];
-    expect(review!.title).toBe("Review mode: Editing");
-    expect(chatButton!.title).toBe("Project chat");
+    expect(hoverLabel(review!)).toBe("Review mode: Editing");
+    expect(hoverLabel(chatButton!)).toBe("Project chat");
     expect(chatButton!.getAttribute("aria-label")).toBe("Project chat");
     expect(chatButton!.textContent).toBe("");
     expect(share!.textContent).toBe("Share");

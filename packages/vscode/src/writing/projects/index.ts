@@ -13,7 +13,7 @@ export { registerExportCommands, registerInstallCommand, type ConvertProject, ty
 export {
   deriveBuildRootPath, findOwningProject, readActiveTabUri, readCurrentProject, resolveCurrentProject, registerProjectNoteCommands, registerAddExistingFolder, registerBuildRootCommands,
   registerBuildRootStatusBar, registerProjectCommands, registerProjectItemCommands,
-  type CurrentProjectDeps, type CurrentProjectSignals, type ProjectFinder, type ReadyProject,
+  type ProjectFinder, type ReadyProject,
 } from "./commands.js";
 export type { FigureNode } from "./projectFigures.js";
 export { watchFigureFiles, ProjectFigures } from "./projectFigures.js";

@@ -1,3 +1,7 @@
+// Tests read local dates (a note's day, a deadline), so the zone is fixed rather than the machine's: west of UTC, where a late-evening UTC timestamp is still the day before.
+// Set here, in the process that starts the workers, because a test's own `process.env.TZ` write does not reach the real environment.
+process.env.TZ = 'America/Sao_Paulo';
+
 module.exports = {
   preset: 'ts-jest',
   // At most 3 workers, each restarted past 1 GB, so a full run stays within a few GB of RAM.

@@ -25,7 +25,6 @@ export interface DemoLibrary {
   snapshot(): LibraryUiSnapshot;
   setStatus(ids: readonly string[], status: ReadingStatus): void;
   setTags(ids: readonly string[], add: readonly string[], remove: readonly string[]): void;
-  setNote(id: string, note: string): void;
 }
 
 function readRecords(data: DemoData, pdfDirs: ReadonlySet<string>): Map<string, PaperRecord> {
@@ -62,6 +61,5 @@ export function createDemoLibrary(data: DemoData, now: () => string = () => new 
     },
     setStatus: (ids, status) => update(ids, (r) => (r.status === status ? {} : { status, statusChangedAt: now() })),
     setTags: (ids, add, remove) => update(ids, (r) => ({ tags: deriveEditedTags(r.tags ?? [], add, remove) })),
-    setNote: (id, note) => update([id], () => ({ note })),
   };
 }

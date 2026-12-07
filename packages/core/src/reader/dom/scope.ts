@@ -12,11 +12,6 @@ export function setReaderScope(element: HTMLElement | undefined): void {
   element?.classList.add("rd-scope");
 }
 
-/** The scope element, if the reader is mounted inside another page. */
-export function readerScope(): HTMLElement | undefined {
-  return scope;
-}
-
 /** Where state classes, data attributes and theme variables go: the scope, else <html>. */
 export function readerRoot(): HTMLElement {
   return scope ?? document.documentElement;

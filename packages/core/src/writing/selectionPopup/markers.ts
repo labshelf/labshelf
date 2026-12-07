@@ -1,6 +1,6 @@
 // The markup each formatting button of the selection popup wraps a selection in, per language.
 import type { WrapMarkers } from "../snippets.js";
-import type { TypingLanguage } from "../typing/helpers.js";
+import type { TypingLanguage } from "../typing/catalog.js";
 import type { SelectionPopupButtonId } from "./prefs.js";
 
 const BRACES = ["{", "}"] as const;

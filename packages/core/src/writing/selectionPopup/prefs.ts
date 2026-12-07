@@ -1,6 +1,6 @@
 // Names the source editor's selection popup buttons and keeps the settings every text bubble shares (the source editor's popup, the notes' bubble): when it opens on a selection, whether a press held in place opens it, whether it suggests actions, and which buttons are hidden.
 // CONTRACT: documents/contracts/library-format.md#editor-preferences-editor-prefsjson
-import type { TypingLanguage } from "../typing/helpers.js";
+import type { TypingLanguage } from "../typing/catalog.js";
 
 export const SELECTION_POPUP_TRIGGERS = ["mouse", "any", "never"] as const;
 /** On a selection, mouse: after a drag selection; any: also double clicks and keyboard selections; never: only with Mod-., which always opens the bubble. */

@@ -4,7 +4,7 @@ import type { WrapKind } from "./snippets.js";
 import type { SourceUpdate } from "./authority.js";
 import type { FileSuggestion, ReviewMode } from "../collab/index.js";
 import { isConsultReply, isConsultRequest, type ConsultRef, type ConsultReply, type ConsultRequest } from "./consult/consultRequests.js";
-import { parseTypingHelpers, type TypingHelpers } from "./typing/helpers.js";
+import { parseTypingHelpers, type TypingHelpers } from "./typing/catalog.js";
 import { parseSelectionPopupMessage, type SelectionPopupPrefs } from "./selectionPopup/prefs.js";
 import { OUTPUT_REQUEST_PARAMS, type OutputRequestMethod } from "./outputRequests.js";
 import { isNotesPanelPath } from "../qmd/sourceNotes.js";

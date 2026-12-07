@@ -112,7 +112,7 @@ export function revealBlockIn(view: EditorView, pos: number): void {
 }
 
 /** A problem's badge: its glyph and its word (the outline's entries and the Tools column's problems). */
-export function renderBadge(problem: OutputProblem): HTMLElement {
+function renderBadge(problem: OutputProblem): HTMLElement {
   const { text, icon } = BADGES[problem];
   return renderElement("span", { class: `qmd-outline-badge is-${problem}` },
     renderElement("span", { class: "qmd-outline-badge-icon", html: renderIcon(icon), "aria-hidden": "true" }), text);

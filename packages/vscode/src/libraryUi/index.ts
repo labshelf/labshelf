@@ -4,7 +4,7 @@ export type { ListPanelDeps } from './listPanel.js';
 export { createNoteSource } from './noteSource.js';
 export { createCiteKeyRenameIo } from './citeKeyRenameIo.js';
 export { NoteLinkIndexer } from './noteIndex.js';
-export { createLibraryPaths, createLibraryRootNode } from './paths.js';
+export { createLibraryPaths } from './paths.js';
 export type { LibraryPaths, LibraryNode } from './paths.js';
 export type { SidebarSpacesDep } from './handlers.js';
 export { createCitationMapPorts } from './citationMap.js';

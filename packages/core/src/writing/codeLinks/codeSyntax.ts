@@ -36,7 +36,7 @@ function parseAnchor(text: string | undefined): CodeAnchor | undefined {
   return SYMBOL.test(text) ? { kind: "symbol", name: text } : undefined;
 }
 
-export function formatAnchor(anchor: CodeAnchor): string {
+function formatAnchor(anchor: CodeAnchor): string {
   switch (anchor.kind) {
     case "file": return "";
     case "symbol": return `#${anchor.name}`;

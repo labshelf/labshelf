@@ -66,7 +66,7 @@ describe("A4 layout", () => {
   it("A4 layout code pane holds the code part and then a resize divider", () => {
     const { shell } = mount({ code: el("code") });
     const pane = q(shell.root, ".dw-code");
-    expect(parts(pane)).toEqual(["code", "dw-divider"]);
+    expect(parts(pane)).toEqual(["code", "dw-divider ls-split-sash"]);
     const divider = q(pane, ".dw-divider");
     expect(divider.getAttribute("role")).toBe("separator");
     expect(divider.getAttribute("aria-orientation")).toBe("vertical");

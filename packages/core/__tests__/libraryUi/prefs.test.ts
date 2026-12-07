@@ -20,18 +20,18 @@ describe("stored prefs", () => {
     write({ sortKey: "year", sortDir: -1 });
     write({ detailCollapsed: true });
     expect(normalizePrefs(raw)).toMatchObject({ sortKey: "year", sortDir: -1 });
-    expect(deriveDetailPane(raw)).toEqual({ detailCollapsed: true, detailWidth: null, rightPane: "details" });
+    expect(deriveDetailPane(raw)).toEqual({ detailCollapsed: true, detailWidth: DEFAULT_PREFS.detailWidth, rightPane: "details" });
     expect(deriveStringList(raw, "treeExpanded")).toEqual(["papers/A"]);
     expect(deriveStringList(raw, "collapsedSections")).toEqual(["projects"]);
     expect(Object.keys(raw).sort()).toEqual([
-      "codeFont", "codeTheme", "collapsedSections", "columns", "detailCollapsed", "detailTab", "detailsPins", "rightPane", "secCollapsed", "sidebarCollapsed", "sidebarWidth", "sortDir", "sortKey",
+      "codeFont", "codeTheme", "collapsedSections", "columns", "detailCollapsed", "detailTab", "detailWidth", "detailsPins", "rightPane", "secCollapsed", "sidebarCollapsed", "sidebarWidth", "sortDir", "sortKey",
       "treeExpanded",
     ]);
   });
 
-  it("keeps a dragged Details width and leaves an undragged one unset", () => {
+  it("keeps a dragged Details width and gives an undragged one the default", () => {
     let raw = mergePrefs({}, { sortKey: "year" });
-    expect(deriveDetailPane(raw).detailWidth).toBeNull();
+    expect(deriveDetailPane(raw).detailWidth).toBe(DEFAULT_PREFS.detailWidth);
     raw = mergePrefs(raw, { detailWidth: 300 });
     raw = mergePrefs(raw, { sortKey: "title" });
     expect(deriveDetailPane(raw).detailWidth).toBe(300);

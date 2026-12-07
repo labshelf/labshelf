@@ -73,7 +73,7 @@ function mainFact(d: ProjectPaneContent): string {
 }
 
 /** The bibliography sentence the tray and the Overview tab share. */
-export function deriveBibliographyFact(bib: NonNullable<ProjectPaneContent["bibliography"]>, now = Date.now()): string {
+function deriveBibliographyFact(bib: NonNullable<ProjectPaneContent["bibliography"]>, now = Date.now()): string {
   const entries = `${bib.entries} ${bib.entries === 1 ? "entry" : "entries"}`;
   if (!bib.generated) return entries;
   return `${entries} written from the library${bib.written !== undefined ? ` · synced ${formatCompactTime(bib.written, now)} ago` : ""}`;

@@ -19,6 +19,8 @@ jest.mock("../../../../../src/qmd/dom/index", () => ({
   loadFigureEditor: (...args: unknown[]) => mockLoadFigureEditor(...(args as [])),
   loadCorePlotly: (...args: unknown[]) => mockLoadCorePlotly(...args),
   loadCoreMath: (...args: unknown[]) => mockLoadCoreMath(...args),
+  // The source editor's notes tab, which the shell harness loads, reads the vocabulary when its module loads.
+  QMD_VOCABULARY: { item: "note" },
 }));
 jest.mock("../../../../../src/qmd/dom/figureEditor/index", () => ({ loadFigureEditor: (...args: unknown[]) => mockLoadFigureEditor(...(args as [])) }));
 jest.mock("../../../../../src/ui/dom/widgets/toast", () => ({ showToast: jest.fn() }));

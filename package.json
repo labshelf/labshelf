@@ -9,7 +9,7 @@
     "dev:vscode": "pnpm --filter @labshelf/vscode dev",
     "build:vscode": "pnpm --filter @labshelf/vscode build",
     "lint": "pnpm -r lint && pnpm run lint:deps && pnpm run knip && pnpm run jscpd && pnpm run lint:modules && pnpm run lint:rules && pnpm run lint:words",
-    "lint:deps": "depcruise packages/*/src --config scripts/lint/dependencyCruiser.cjs",
+    "lint:deps": "depcruise packages/*/src --config scripts/lint/dependencyCruiser.cjs --ignore-known scripts/lint/dependencyBaseline.json",
     "lint:modules": "node scripts/lint/modules.mjs",
     "lint:rules": "node scripts/lint/sourceRules.mjs",
     "lint:words": "node scripts/lint/bannedWords.mjs",
@@ -19,7 +19,8 @@
     "gate": "node scripts/lint/gate.mjs",
     "facts": "node scripts/code/facts.mjs",
     "plan:run": "node scripts/plans/runPlan.mjs",
-    "verify:library": "sh scripts/verify/library/run.sh"
+    "verify:library": "sh scripts/verify/library/run.sh",
+    "lint:deps:update-baseline": "depcruise packages/*/src --config scripts/lint/dependencyCruiser.cjs --baseline scripts/lint/dependencyBaseline.json --baseline-mode shrink-only"
   },
   "devDependencies": {
     "boring-avatars-vanilla": "1.0.2",

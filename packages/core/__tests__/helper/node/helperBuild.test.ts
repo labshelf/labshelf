@@ -124,8 +124,8 @@ describe("build handlers", () => {
     expect(h.tex.installMissing).toHaveBeenCalledWith("foo.sty");
     const allRuns = await runs();
     expect(allRuns).toHaveLength(11);
-    // A rebuild after an install must be forced: latexmk skips a failed build whose sources did not change.
-    expect(allRuns.map((args) => args.includes("-g"))).toEqual([false, ...Array(10).fill(true)]);
+    // The first run is forced because no page map exists yet, and a rebuild after an install is forced because latexmk skips a failed build whose sources did not change.
+    expect(allRuns.map((args) => args.includes("-g"))).toEqual(Array(11).fill(true));
     const result = built(frames);
     expect(result.status).toBe("failed");
     expect(result.problems[0]).toMatchObject({ severity: "error", file: "main.tex" });

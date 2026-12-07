@@ -1,5 +1,5 @@
 // Where the source editor's insert strip ('——— + ———' on hover) goes: between the blocks of a LaTeX or Typst file, not between every line of a paragraph.
-import type { TypingLanguage } from "../typing/helpers.js";
+import type { TypingLanguage } from "../typing/catalog.js";
 import { scanTypingContext } from "../typing/context.js";
 
 /** A gap after the 1-based `line`; `blank` when the line after it is blank, where the strip sits, else it straddles the edge below the line. */

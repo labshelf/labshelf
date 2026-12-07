@@ -165,7 +165,7 @@ describe("slide grid overflow badges", () => {
     const marked = new Set([2]);
     const hooks: SlideGridHooks = {
       select: () => undefined, open: () => undefined, move: () => undefined, duplicate: () => undefined, remove: () => undefined, arrange: () => undefined,
-      pageOfSlide: () => 1, overflowOfSlide: (i) => marked.has(i),
+      pageOfSlide: () => 1, overflowOfSlide: (i) => marked.has(i), ...NO_SECTIONS,
     };
     const grid = createSlideGrid(hooks);
     grid.render(TREE, [0]);

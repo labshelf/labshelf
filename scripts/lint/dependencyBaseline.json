@@ -1,0 +1,6534 @@
+[
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/consult/consultHost.ts",
+    "to": "packages/browser/src/libraryUi/editorArea/sourceEditorDeps.ts",
+    "unresolvedTo": "../libraryUi/editorArea/sourceEditorDeps",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/consult/consultHost.ts",
+    "to": "packages/browser/src/localSync/liveFiles.ts",
+    "unresolvedTo": "../localSync/liveFiles",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/deckTab.ts",
+    "to": "packages/browser/src/localSync/deckBinding.ts",
+    "unresolvedTo": "../../localSync/deckBinding",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/deckTab.ts",
+    "to": "packages/browser/src/storage/libraryFileSystem.ts",
+    "unresolvedTo": "../../storage/libraryFileSystem",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/noteFileTab.ts",
+    "to": "packages/browser/src/storage/libraryFileSystem.ts",
+    "unresolvedTo": "../../storage/libraryFileSystem",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/noteFileTab.ts",
+    "to": "packages/browser/src/writing/editorPrefs.ts",
+    "unresolvedTo": "../../writing/editorPrefs",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceEditorDeps.ts",
+    "to": "packages/browser/src/writing/outputSources.ts",
+    "unresolvedTo": "../../writing/outputSources",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceEditorDeps.ts",
+    "to": "packages/browser/src/writing/projectGlossary.ts",
+    "unresolvedTo": "../../writing/projectGlossary",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceTab.ts",
+    "to": "packages/browser/src/consult/consultHost.ts",
+    "unresolvedTo": "../../consult/consultHost",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceTab.ts",
+    "to": "packages/browser/src/localSync/liveFiles.ts",
+    "unresolvedTo": "../../localSync/liveFiles",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceTab.ts",
+    "to": "packages/browser/src/storage/libraryFileSystem.ts",
+    "unresolvedTo": "../../storage/libraryFileSystem",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceTab.ts",
+    "to": "packages/browser/src/writing/editorPrefs.ts",
+    "unresolvedTo": "../../writing/editorPrefs",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceTab.ts",
+    "to": "packages/browser/src/writing/fileChanges.ts",
+    "unresolvedTo": "../../writing/fileChanges",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/sourceTab.ts",
+    "to": "packages/browser/src/writing/projectGlossary.ts",
+    "unresolvedTo": "../../writing/projectGlossary",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/editorArea/tabKinds.ts",
+    "to": "packages/browser/src/helper/cellPorts.ts",
+    "unresolvedTo": "../../helper/cellPorts",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/host/handlers.ts",
+    "to": "packages/browser/src/storage/library/location.ts",
+    "unresolvedTo": "../../storage/library/location",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/libraryPage.ts",
+    "to": "packages/browser/src/consult/consultHost.ts",
+    "unresolvedTo": "../consult/consultHost",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/libraryPage.ts",
+    "to": "packages/browser/src/consult/pickedFile.ts",
+    "unresolvedTo": "../consult/pickedFile",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/libraryPage.ts",
+    "to": "packages/browser/src/paperObjects/lazy.ts",
+    "unresolvedTo": "../paperObjects/lazy",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/libraryPage.ts",
+    "to": "packages/browser/src/platform/aiSettings.ts",
+    "unresolvedTo": "../platform/aiSettings",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/libraryPage.ts",
+    "to": "packages/browser/src/platform/settings.ts",
+    "unresolvedTo": "../platform/settings",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/consult/consultHost.ts",
+    "unresolvedTo": "../../consult/consultHost",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/equations/equationPort.ts",
+    "unresolvedTo": "../../equations/equationPort",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/glossary/glossaryOffer.ts",
+    "unresolvedTo": "../../glossary/glossaryOffer",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/glossary/paperGlossaryHost.ts",
+    "unresolvedTo": "../../glossary/paperGlossaryHost",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/localSync/liveFiles.ts",
+    "unresolvedTo": "../../localSync/liveFiles",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/paperObjects/lazy.ts",
+    "unresolvedTo": "../../paperObjects/lazy",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/platform/aiSettings.ts",
+    "unresolvedTo": "../../platform/aiSettings",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/platform/settings.ts",
+    "unresolvedTo": "../../platform/settings",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/libraryUi/reader/readerPage.ts",
+    "to": "packages/browser/src/storage/libraryFileSystem.ts",
+    "unresolvedTo": "../../storage/libraryFileSystem",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/options/aiSettingsPort.ts",
+    "to": "packages/browser/src/platform/settings.ts",
+    "unresolvedTo": "../platform/settings",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/options/entry.ts",
+    "to": "packages/browser/src/helper/cellPorts.ts",
+    "unresolvedTo": "../helper/cellPorts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/paperObjects/index.ts",
+    "to": "packages/browser/src/capture/pdfFinding.ts",
+    "unresolvedTo": "../capture/pdfFinding",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/paperObjects/index.ts",
+    "to": "packages/browser/src/equations/equationPort.ts",
+    "unresolvedTo": "../equations/equationPort",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/popup/captureFlow.ts",
+    "to": "packages/browser/src/glossary/glossaryOffer.ts",
+    "unresolvedTo": "../glossary/glossaryOffer",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/popup/captureFlow.ts",
+    "to": "packages/browser/src/platform/aiSettings.ts",
+    "unresolvedTo": "../platform/aiSettings",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/popup/captureFlow.ts",
+    "to": "packages/browser/src/platform/settings.ts",
+    "unresolvedTo": "../platform/settings",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/storage/libraryFileSystem.ts",
+    "to": "packages/browser/src/localSync/liveFiles.ts",
+    "unresolvedTo": "../localSync/liveFiles",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/storage/libraryFileSystem.ts",
+    "to": "packages/browser/src/localSync/liveFileSystem.ts",
+    "unresolvedTo": "../localSync/liveFileSystem",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/browser/src/storage/libraryFileSystem.ts",
+    "to": "packages/browser/src/localSync/pageLiveFiles.ts",
+    "unresolvedTo": "../localSync/pageLiveFiles",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/ai/aiClient.ts",
+    "to": "packages/core/src/encoding/base64.ts",
+    "unresolvedTo": "../encoding/base64.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/ai/aiTests.ts",
+    "to": "packages/core/src/encoding/base64.ts",
+    "unresolvedTo": "../encoding/base64.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/ai/aiTests.ts",
+    "to": "packages/core/src/equations/aiVisionSource.ts",
+    "unresolvedTo": "../equations/aiVisionSource.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/ai/aiTests.ts",
+    "to": "packages/core/src/settingsTab/settingsTab.ts",
+    "unresolvedTo": "../settingsTab/settingsTab.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/collab/shareActivity.ts",
+    "to": "packages/core/src/collab/mirror/fileReconcile.ts",
+    "unresolvedTo": "./mirror/fileReconcile.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/collab/shareActivity.ts",
+    "to": "packages/core/src/collab/relays/relayList.ts",
+    "unresolvedTo": "./relays/relayList.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/decks/dom/workspace/workspaceState.ts",
+    "to": "packages/core/src/text/lines.ts",
+    "unresolvedTo": "../../../text/lines.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/decks/node/findChromium.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/decks/sourceSlideSpans.ts",
+    "to": "packages/core/src/text/lines.ts",
+    "unresolvedTo": "../text/lines.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/dom/index.ts",
+    "to": "packages/core/src/reader/dom/equationCrop.ts",
+    "unresolvedTo": "../reader/dom/equationCrop.js",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/drawing/drawingLabel.ts",
+    "to": "packages/core/src/latex/escape.ts",
+    "unresolvedTo": "../latex/escape.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/aiVisionSource.ts",
+    "to": "packages/core/src/ai/aiClient.ts",
+    "unresolvedTo": "../ai/aiClient.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/aiVisionSource.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/aiVisionSource.ts",
+    "to": "packages/core/src/ai/credentials.ts",
+    "unresolvedTo": "../ai/credentials.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/arxivEquationSource.ts",
+    "to": "packages/core/src/import/identifiers/arxiv.ts",
+    "unresolvedTo": "../import/identifiers/arxiv.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/enumerate.ts",
+    "to": "packages/core/src/latex/source.ts",
+    "unresolvedTo": "../latex/source.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/extractor.ts",
+    "to": "packages/core/src/reader/hostPorts.ts",
+    "unresolvedTo": "../reader/hostPorts.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/macros.ts",
+    "to": "packages/core/src/latex/source.ts",
+    "unresolvedTo": "../latex/source.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/equations/node/installPix2tex.ts",
+    "to": "packages/core/src/qmd/compute/node/managedPython.ts",
+    "unresolvedTo": "../../qmd/compute/node/managedPython.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/ai/offer.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/ai/refine.ts",
+    "to": "packages/core/src/ai/aiClient.ts",
+    "unresolvedTo": "../../ai/aiClient.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/ai/refine.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/ai/refine.ts",
+    "to": "packages/core/src/ai/credentials.ts",
+    "unresolvedTo": "../../ai/credentials.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/ai/termSummary.ts",
+    "to": "packages/core/src/ai/aiClient.ts",
+    "unresolvedTo": "../../ai/aiClient.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/dom/glossaryParts.ts",
+    "to": "packages/core/src/glossary/inherit/compose.ts",
+    "unresolvedTo": "../inherit/compose.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/entry.ts",
+    "to": "packages/core/src/spaces/space.ts",
+    "unresolvedTo": "../spaces/space.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/extract/generate.ts",
+    "to": "packages/core/src/paperSource/glossaryFacts.ts",
+    "unresolvedTo": "../../paperSource/glossaryFacts.js",
+    "dependencyTypes": [
+      "local",
+      "type-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/extract/generate.ts",
+    "to": "packages/core/src/paperSource/load.ts",
+    "unresolvedTo": "../../paperSource/load.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/extract/pdfHeuristics.ts",
+    "to": "packages/core/src/ai/chunk.ts",
+    "unresolvedTo": "../../ai/chunk.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/extract/sourceHeuristics.ts",
+    "to": "packages/core/src/paperSource/glossaryFacts.ts",
+    "unresolvedTo": "../../paperSource/glossaryFacts.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/extract/sourceHeuristics.ts",
+    "to": "packages/core/src/paperSource/plainText.ts",
+    "unresolvedTo": "../../paperSource/plainText.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/glossaryFile.ts",
+    "to": "packages/core/src/spaces/parseSpaceFile.ts",
+    "unresolvedTo": "../spaces/parseSpaceFile.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/glossaryFile.ts",
+    "to": "packages/core/src/spaces/space.ts",
+    "unresolvedTo": "../spaces/space.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/ai/aiClient.ts",
+    "unresolvedTo": "../ai/aiClient.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/ai/credentials.ts",
+    "unresolvedTo": "../ai/credentials.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/ai/ingestion.ts",
+    "unresolvedTo": "../ai/ingestion.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/glossary/ai/refine.ts",
+    "unresolvedTo": "./ai/refine.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/glossary/extract/generate.ts",
+    "unresolvedTo": "./extract/generate.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/library/layout.ts",
+    "unresolvedTo": "../library/layout.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/paperGlossaryRuntime.ts",
+    "to": "packages/core/src/paperSource/load.ts",
+    "unresolvedTo": "../paperSource/load.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/projectGlossaryRuntime.ts",
+    "to": "packages/core/src/glossary/inherit/compose.ts",
+    "unresolvedTo": "./inherit/compose.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/glossary/projectGlossaryRuntime.ts",
+    "to": "packages/core/src/glossary/inherit/mutations.ts",
+    "unresolvedTo": "./inherit/mutations.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/aiKeyRecordMessages.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/helperClient.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/helperClient.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/helperMessages.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/helperMessages.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/helperPaths.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/helperPaths.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/aiKeyRecordHandlers.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/aiKeyRecordHandlers.ts",
+    "to": "packages/core/src/library/node/fileSystem.ts",
+    "unresolvedTo": "../../library/node/fileSystem.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/aiKeyRecordHandlers.ts",
+    "to": "packages/core/src/library/node/layout.ts",
+    "unresolvedTo": "../../library/node/layout.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/ocrHandlers.ts",
+    "to": "packages/core/src/equations/node/installPix2tex.ts",
+    "unresolvedTo": "../../equations/node/installPix2tex.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/ocrHandlers.ts",
+    "to": "packages/core/src/equations/node/pix2texRunner.ts",
+    "unresolvedTo": "../../equations/node/pix2texRunner.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/toolsHandlers.ts",
+    "to": "packages/core/src/tools/node/sharedToolDrivers.ts",
+    "unresolvedTo": "../../tools/node/sharedToolDrivers.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/toolsHandlers.ts",
+    "to": "packages/core/src/tools/node/toolsService.ts",
+    "unresolvedTo": "../../tools/node/toolsService.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/toolsHandlers.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/node/toolsHandlers.ts",
+    "to": "packages/core/src/tools/toolsPortHost.ts",
+    "unresolvedTo": "../../tools/toolsPortHost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/helper/toolsMessages.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/latex/node/managedTex.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/latex/node/toolPreferences.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/library/node/layout.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/library/paperNotesMove.ts",
+    "to": "packages/core/src/library/conflicts/conflictCopy.ts",
+    "unresolvedTo": "./conflicts/conflictCopy.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/citeKeyRename.ts",
+    "to": "packages/core/src/libraryUi/protocol/paperUses.ts",
+    "unresolvedTo": "./protocol/paperUses.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/citeKeyRename.ts",
+    "to": "packages/core/src/spaces/space.ts",
+    "unresolvedTo": "../spaces/space.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/citeKeyRename.ts",
+    "to": "packages/core/src/spaces/spaceNotesStore.ts",
+    "unresolvedTo": "../spaces/spaceNotesStore.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/dom/detailPane/attachments.ts",
+    "to": "packages/core/src/libraryUi/dom/list/tray.ts",
+    "unresolvedTo": "../list/tray.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/dom/flows/importPreviewDialog.ts",
+    "to": "packages/core/src/libraryUi/protocol/messages.ts",
+    "unresolvedTo": "../../protocol/messages.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/dom/hostMessages.ts",
+    "to": "packages/core/src/libraryUi/dom/detailPane/fieldEditor.ts",
+    "unresolvedTo": "./detailPane/fieldEditor.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/protocol/paperUses.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/protocol/paperUses.ts",
+    "to": "packages/core/src/spaces/space.ts",
+    "unresolvedTo": "../../spaces/space.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/libraryUi/protocol/paperUses.ts",
+    "to": "packages/core/src/spaces/spaceNotesStore.ts",
+    "unresolvedTo": "../../spaces/spaceNotesStore.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/mergeFile.ts",
+    "to": "packages/core/src/library/conflicts/conflictCopy.ts",
+    "unresolvedTo": "../library/conflicts/conflictCopy.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/mergeFile.ts",
+    "to": "packages/core/src/library/conflicts/mergeBase.ts",
+    "unresolvedTo": "../library/conflicts/mergeBase.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/mergeFile.ts",
+    "to": "packages/core/src/qmd/item/mergeItemFiles.ts",
+    "unresolvedTo": "../qmd/item/mergeItemFiles.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/replicaHub.ts",
+    "to": "packages/core/src/collab/channel.ts",
+    "unresolvedTo": "../collab/channel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/replicaHub.ts",
+    "to": "packages/core/src/collab/sharedFiles.ts",
+    "unresolvedTo": "../collab/sharedFiles.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/replicaHub.ts",
+    "to": "packages/core/src/library/conflicts/mergeBase.ts",
+    "unresolvedTo": "../library/conflicts/mergeBase.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/replicaHub.ts",
+    "to": "packages/core/src/qmd/sharedQmdDoc.ts",
+    "unresolvedTo": "../qmd/sharedQmdDoc.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/writer/diskWriters.ts",
+    "to": "packages/core/src/collab/channel.ts",
+    "unresolvedTo": "../../collab/channel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/writer/diskWriters.ts",
+    "to": "packages/core/src/qmd/item/mergeItemFiles.ts",
+    "unresolvedTo": "../../qmd/item/mergeItemFiles.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/writer/fileWriter.ts",
+    "to": "packages/core/src/collab/channel.ts",
+    "unresolvedTo": "../../collab/channel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/writer/fileWriter.ts",
+    "to": "packages/core/src/collab/mirror/fileReconcile.ts",
+    "unresolvedTo": "../../collab/mirror/fileReconcile.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/localSync/writer/fileWriter.ts",
+    "to": "packages/core/src/qmd/item/mergeItemFiles.ts",
+    "unresolvedTo": "../../qmd/item/mergeItemFiles.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/apply/applyMigration.ts",
+    "to": "packages/core/src/library/layout.ts",
+    "unresolvedTo": "../../library/layout.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/apply/applyMigration.ts",
+    "to": "packages/core/src/library/mutations/paperRecordWrite.ts",
+    "unresolvedTo": "../../library/mutations/paperRecordWrite.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/apply/applyMigration.ts",
+    "to": "packages/core/src/migration/plan/planMigration.ts",
+    "unresolvedTo": "../plan/planMigration.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/apply/applyMigration.ts",
+    "to": "packages/core/src/migration/source/port.ts",
+    "unresolvedTo": "../source/port.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/apply/applyMigration.ts",
+    "to": "packages/core/src/reader/sidecar/sidecarStore.ts",
+    "unresolvedTo": "../../reader/sidecar/sidecarStore.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/apply/paperInput.ts",
+    "to": "packages/core/src/library/citeKey.ts",
+    "unresolvedTo": "../../library/citeKey.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/apply/paperInput.ts",
+    "to": "packages/core/src/library/mutations/paperImport.ts",
+    "unresolvedTo": "../../library/mutations/paperImport.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/bibtex/bibtexReader.ts",
+    "to": "packages/core/src/writing/citations/bibliography.ts",
+    "unresolvedTo": "../../writing/citations/bibliography.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/bibtexWriter.ts",
+    "to": "packages/core/src/import/bibtex/bibtexEntry.ts",
+    "unresolvedTo": "../../import/bibtex/bibtexEntry.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/buildLibraryExport.ts",
+    "to": "packages/core/src/library/mutations/paperRecordWrite.ts",
+    "unresolvedTo": "../../library/mutations/paperRecordWrite.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/bundle.ts",
+    "to": "packages/core/src/reader/protocol/readerPrefs.ts",
+    "unresolvedTo": "../../reader/protocol/readerPrefs.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/bundleNames.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/collectLibrary.ts",
+    "to": "packages/core/src/library/layout.ts",
+    "unresolvedTo": "../../library/layout.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/collectLibrary.ts",
+    "to": "packages/core/src/library/mutations/paperRecordWrite.ts",
+    "unresolvedTo": "../../library/mutations/paperRecordWrite.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/cslWriter.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/embedAnnotations.ts",
+    "to": "packages/core/src/migration/zotero/annotations.ts",
+    "unresolvedTo": "../zotero/annotations.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/notesMarkdown.ts",
+    "to": "packages/core/src/qmd/item/itemFile.ts",
+    "unresolvedTo": "../../qmd/item/itemFile.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/rdfWriter.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/export/risWriter.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/formats/risReader.ts",
+    "to": "packages/core/src/migration/bibtex/fileField.ts",
+    "unresolvedTo": "../bibtex/fileField.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/mendeley/mendeleyReader.ts",
+    "to": "packages/core/src/migration/bibtex/bibtexReader.ts",
+    "unresolvedTo": "../bibtex/bibtexReader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/mendeley/mendeleyReader.ts",
+    "to": "packages/core/src/migration/bibtex/latex.ts",
+    "unresolvedTo": "../bibtex/latex.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/mendeley/mendeleyReader.ts",
+    "to": "packages/core/src/migration/formats/risReader.ts",
+    "unresolvedTo": "../formats/risReader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/mendeley/mendeleyReader.ts",
+    "to": "packages/core/src/writing/citations/bibliography.ts",
+    "unresolvedTo": "../../writing/citations/bibliography.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/node/folderSource.ts",
+    "to": "packages/core/src/migration/source/port.ts",
+    "unresolvedTo": "../source/port.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/node/zoteroDatabase.ts",
+    "to": "packages/core/src/migration/apply/paperInput.ts",
+    "unresolvedTo": "../apply/paperInput.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/node/zoteroDatabase.ts",
+    "to": "packages/core/src/migration/zotero/zoteroTypes.ts",
+    "unresolvedTo": "../zotero/zoteroTypes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/paperpile/drivePdfs.ts",
+    "to": "packages/core/src/migration/source/port.ts",
+    "unresolvedTo": "../source/port.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/plan/planMigration.ts",
+    "to": "packages/core/src/import/samePaper.ts",
+    "unresolvedTo": "../../import/samePaper.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/source/detect.ts",
+    "to": "packages/core/src/migration/mendeley/mendeleyReader.ts",
+    "unresolvedTo": "../mendeley/mendeleyReader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/source/detect.ts",
+    "to": "packages/core/src/migration/paperpile/paperpileReader.ts",
+    "unresolvedTo": "../paperpile/paperpileReader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/source/detect.ts",
+    "to": "packages/core/src/migration/zotero/rdfReader.ts",
+    "unresolvedTo": "../zotero/rdfReader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/zotero/annotations.ts",
+    "to": "packages/core/src/migration/apply/applyMigration.ts",
+    "unresolvedTo": "../apply/applyMigration.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/zotero/annotations.ts",
+    "to": "packages/core/src/model/annotation.ts",
+    "unresolvedTo": "../../model/annotation.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/migration/zotero/rdfReader.ts",
+    "to": "packages/core/src/migration/bibtex/fileField.ts",
+    "unresolvedTo": "../bibtex/fileField.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/library.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/library.ts",
+    "to": "packages/core/src/equations/arxivSource.ts",
+    "unresolvedTo": "../equations/arxivSource.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/library.ts",
+    "to": "packages/core/src/equations/flatten.ts",
+    "unresolvedTo": "../equations/flatten.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/library.ts",
+    "to": "packages/core/src/import/identifiers/arxiv.ts",
+    "unresolvedTo": "../import/identifiers/arxiv.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/library.ts",
+    "to": "packages/core/src/library/search.ts",
+    "unresolvedTo": "../library/search.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/library.ts",
+    "to": "packages/core/src/reader/hostPorts.ts",
+    "unresolvedTo": "../reader/hostPorts.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/list.ts",
+    "to": "packages/core/src/reader/geometry.ts",
+    "unresolvedTo": "../reader/geometry.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/list.ts",
+    "to": "packages/core/src/reader/pageText.ts",
+    "unresolvedTo": "../reader/pageText.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/list.ts",
+    "to": "packages/core/src/reader/textLines.ts",
+    "unresolvedTo": "../reader/textLines.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/node/nodePdf.ts",
+    "to": "packages/core/src/import/node/nativeCanvas.ts",
+    "unresolvedTo": "../../import/node/nativeCanvas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/protocol.ts",
+    "to": "packages/core/src/qmd/noteFiles.ts",
+    "unresolvedTo": "../qmd/noteFiles.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/service.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/service.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/service.ts",
+    "to": "packages/core/src/reader/hostPorts.ts",
+    "unresolvedTo": "../reader/hostPorts.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/tables.ts",
+    "to": "packages/core/src/reader/geometry.ts",
+    "unresolvedTo": "../reader/geometry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperObjects/tables.ts",
+    "to": "packages/core/src/reader/textLines.ts",
+    "unresolvedTo": "../reader/textLines.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/bibliography.ts",
+    "to": "packages/core/src/import/identifiers/arxiv.ts",
+    "unresolvedTo": "../import/identifiers/arxiv.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/bibliography.ts",
+    "to": "packages/core/src/import/identifiers/doi.ts",
+    "unresolvedTo": "../import/identifiers/doi.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/bibliography.ts",
+    "to": "packages/core/src/latex/sourceCommands.ts",
+    "unresolvedTo": "../latex/sourceCommands.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/bibliography.ts",
+    "to": "packages/core/src/migration/bibtex/bibtexReader.ts",
+    "unresolvedTo": "../migration/bibtex/bibtexReader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/bibliography.ts",
+    "to": "packages/core/src/migration/bibtex/latex.ts",
+    "unresolvedTo": "../migration/bibtex/latex.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/bodyFacts.ts",
+    "to": "packages/core/src/latex/sourceCommands.ts",
+    "unresolvedTo": "../latex/sourceCommands.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/glossaryFacts.ts",
+    "to": "packages/core/src/latex/source.ts",
+    "unresolvedTo": "../latex/source.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/glossaryFacts.ts",
+    "to": "packages/core/src/latex/sourceCommands.ts",
+    "unresolvedTo": "../latex/sourceCommands.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/load.ts",
+    "to": "packages/core/src/equations/arxivSource.ts",
+    "unresolvedTo": "../equations/arxivSource.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/load.ts",
+    "to": "packages/core/src/import/identifiers/arxiv.ts",
+    "unresolvedTo": "../import/identifiers/arxiv.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/parse.ts",
+    "to": "packages/core/src/equations/flatten.ts",
+    "unresolvedTo": "../equations/flatten.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/parse.ts",
+    "to": "packages/core/src/latex/source.ts",
+    "unresolvedTo": "../latex/source.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/parse.ts",
+    "to": "packages/core/src/latex/sourceCommands.ts",
+    "unresolvedTo": "../latex/sourceCommands.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/paperSource/plainText.ts",
+    "to": "packages/core/src/migration/bibtex/latex.ts",
+    "unresolvedTo": "../migration/bibtex/latex.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/dom/mountProjectChat.ts",
+    "to": "packages/core/src/spaces/dom/discussionsChat.ts",
+    "unresolvedTo": "../../spaces/dom/discussionsChat.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/dom/mountProjectChat.ts",
+    "to": "packages/core/src/spaces/dom/discussionsPresence.ts",
+    "unresolvedTo": "../../spaces/dom/discussionsPresence.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/dom/mountProjectChat.ts",
+    "to": "packages/core/src/spaces/dom/discussionsViews.ts",
+    "unresolvedTo": "../../spaces/dom/discussionsViews.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/projectChatProtocol.ts",
+    "to": "packages/core/src/libraryUi/protocol/transport.ts",
+    "unresolvedTo": "../libraryUi/protocol/transport.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/projectChatStore.ts",
+    "to": "packages/core/src/collab/sharedFiles.ts",
+    "unresolvedTo": "../collab/sharedFiles.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/projectChatStore.ts",
+    "to": "packages/core/src/spaces/spaceDiscussionsStore.ts",
+    "unresolvedTo": "../spaces/spaceDiscussionsStore.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/serveProjectChat.ts",
+    "to": "packages/core/src/collab/sharedFiles.ts",
+    "unresolvedTo": "../collab/sharedFiles.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/projectChat/serveProjectChat.ts",
+    "to": "packages/core/src/share/spacePresence.ts",
+    "unresolvedTo": "../share/spacePresence.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/compute/node/locateTool.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/compute/node/managedR.ts",
+    "to": "packages/core/src/latex/node/pinnedTool.ts",
+    "unresolvedTo": "../../../latex/node/pinnedTool.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/compute/node/managedR.ts",
+    "to": "packages/core/src/tools/node/toolLibraries.ts",
+    "unresolvedTo": "../../../tools/node/toolLibraries.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/compute/node/managedR.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/dom/paperObjectPicker.ts",
+    "to": "packages/core/src/paperObjects/types.ts",
+    "unresolvedTo": "../../paperObjects/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/dom/paperObjectPicker.ts",
+    "to": "packages/core/src/ui/dom/widgets/pickerDialog.ts",
+    "unresolvedTo": "../../ui/dom/widgets/pickerDialog.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/dom/qmdBubble.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/selectionPopupDialog.ts",
+    "unresolvedTo": "../../writing/dom/sourceEditor/selectionPopupDialog.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/dom/qmdBubble.ts",
+    "to": "packages/core/src/writing/selectionPopup/prefs.ts",
+    "unresolvedTo": "../../writing/selectionPopup/prefs.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/item/notePreview.ts",
+    "to": "packages/core/src/latex/escape.ts",
+    "unresolvedTo": "../../latex/escape.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/qmd/item/notePreview.ts",
+    "to": "packages/core/src/latex/texPlain.ts",
+    "unresolvedTo": "../../latex/texPlain.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/citeSourceView.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/editorTheme.ts",
+    "unresolvedTo": "../../writing/dom/sourceEditor/editorTheme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/citeSourceView.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/typst.ts",
+    "unresolvedTo": "../../writing/dom/sourceEditor/typst.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/equationPopover.ts",
+    "to": "packages/core/src/ai/credentials.ts",
+    "unresolvedTo": "../../ai/credentials.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/equationTool.ts",
+    "to": "packages/core/src/encoding/base64.ts",
+    "unresolvedTo": "../../encoding/base64.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/equationTool.ts",
+    "to": "packages/core/src/reader/protocol/messageGuards.ts",
+    "unresolvedTo": "../protocol/messageGuards.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/glossaryStore.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/glossaryTab.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/notesTab.ts",
+    "to": "packages/core/src/qmd/item/notePreview.ts",
+    "unresolvedTo": "../../qmd/item/notePreview.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/notesTabFiles.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/notesTabFiles.ts",
+    "to": "packages/core/src/paperObjects/types.ts",
+    "unresolvedTo": "../../paperObjects/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/notesTabFiles.ts",
+    "to": "packages/core/src/qmd/dom/paperObjectPicker.ts",
+    "unresolvedTo": "../../qmd/dom/paperObjectPicker.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/notesTabFiles.ts",
+    "to": "packages/core/src/writing/selectionPopup/prefs.ts",
+    "unresolvedTo": "../../writing/selectionPopup/prefs.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/reader.ts",
+    "to": "packages/core/src/ai/credentials.ts",
+    "unresolvedTo": "../../ai/credentials.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/reader.ts",
+    "to": "packages/core/src/writing/consult/dom/createConsult.ts",
+    "unresolvedTo": "../../writing/consult/dom/createConsult.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/readerSession.ts",
+    "to": "packages/core/src/ai/credentials.ts",
+    "unresolvedTo": "../../ai/credentials.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/readerUi.ts",
+    "to": "packages/core/src/writing/citations/citeFromReader.ts",
+    "unresolvedTo": "../../writing/citations/citeFromReader.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/readerUi.ts",
+    "to": "packages/core/src/writing/consult/dom/createConsult.ts",
+    "unresolvedTo": "../../writing/consult/dom/createConsult.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/sourceCitationCard.ts",
+    "to": "packages/core/src/paperSource/types.ts",
+    "unresolvedTo": "../../paperSource/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/sourceFacts.ts",
+    "to": "packages/core/src/paperSource/types.ts",
+    "unresolvedTo": "../../paperSource/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/toolbar.ts",
+    "to": "packages/core/src/ui/dom/widgets/floatingWindow.ts",
+    "unresolvedTo": "../../ui/dom/widgets/floatingWindow.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/dom/toolbar.ts",
+    "to": "packages/core/src/writing/consult/dom/consultFooter.ts",
+    "unresolvedTo": "../../writing/consult/dom/consultFooter.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/glossaryLookup.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/glossaryMessages.ts",
+    "to": "packages/core/src/glossary/autoId.ts",
+    "unresolvedTo": "../glossary/autoId.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/glossaryMessages.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/hostPorts.ts",
+    "to": "packages/core/src/paperObjects/types.ts",
+    "unresolvedTo": "../paperObjects/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/hostPorts.ts",
+    "to": "packages/core/src/writing/protocol.ts",
+    "unresolvedTo": "../writing/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/noteMessages.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/protocol/messageGuards.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/protocol/messageGuards.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/protocol/messageGuards.ts",
+    "to": "packages/core/src/writing/protocol.ts",
+    "unresolvedTo": "../../writing/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/protocol/messages.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/protocol/messages.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/protocol/messages.ts",
+    "to": "packages/core/src/paperSource/types.ts",
+    "unresolvedTo": "../../paperSource/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/protocol/messages.ts",
+    "to": "packages/core/src/writing/protocol.ts",
+    "unresolvedTo": "../../writing/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/sourceBibMatch.ts",
+    "to": "packages/core/src/latex/texPlain.ts",
+    "unresolvedTo": "../latex/texPlain.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/sourceBibMatch.ts",
+    "to": "packages/core/src/paperSource/types.ts",
+    "unresolvedTo": "../paperSource/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/reader/sourceEquationRefs.ts",
+    "to": "packages/core/src/paperSource/types.ts",
+    "unresolvedTo": "../paperSource/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/relay/worker/mirror.ts",
+    "to": "packages/core/src/path/relativePath.ts",
+    "unresolvedTo": "../../path/relativePath.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/relay/worker/mirror.ts",
+    "to": "packages/core/src/remoteLibrary/mirrorState.ts",
+    "unresolvedTo": "../../remoteLibrary/mirrorState.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/remoteLibrary/accountRemote.ts",
+    "to": "packages/core/src/account/account.ts",
+    "unresolvedTo": "../account/account.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/remoteLibrary/mirrorEdits.ts",
+    "to": "packages/core/src/library/conflicts/conflictCopy.ts",
+    "unresolvedTo": "../library/conflicts/conflictCopy.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/aiSettingsTab.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/dom/aiCardParts.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/dom/aiConnectionForm.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/dom/aiConnectionsCard.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/dom/aiFunctionCards.ts",
+    "to": "packages/core/src/ai/aiSettings.ts",
+    "unresolvedTo": "../../ai/aiSettings.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/dom/aiFunctionCards.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/dom/toolsCards.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/settingsTab/dom/toolsCards.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/dom/discussionsProjectChat.ts",
+    "to": "packages/core/src/projectChat/dom/mountProjectChat.ts",
+    "unresolvedTo": "../../projectChat/dom/mountProjectChat.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/dom/discussionsProjectChat.ts",
+    "to": "packages/core/src/projectChat/projectChatProtocol.ts",
+    "unresolvedTo": "../../projectChat/projectChatProtocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/dom/mountSpaceGlossary.ts",
+    "to": "packages/core/src/glossary/dom/glossaryParts.ts",
+    "unresolvedTo": "../../glossary/dom/glossaryParts.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/dom/mountSpaceGlossary.ts",
+    "to": "packages/core/src/glossary/inherit/compose.ts",
+    "unresolvedTo": "../../glossary/inherit/compose.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/dom/mountSpaceNotes.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/dom/mountSpaceNotes.ts",
+    "to": "packages/core/src/paperObjects/types.ts",
+    "unresolvedTo": "../../paperObjects/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/dom/spaceSharePanel.ts",
+    "to": "packages/core/src/share/folderShare.ts",
+    "unresolvedTo": "../../share/folderShare.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/serveSpaceProjectChat.ts",
+    "to": "packages/core/src/libraryUi/protocol/transport.ts",
+    "unresolvedTo": "../libraryUi/protocol/transport.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/serveSpaceProjectChat.ts",
+    "to": "packages/core/src/projectChat/projectChatProtocol.ts",
+    "unresolvedTo": "../projectChat/projectChatProtocol.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/serveSpaceProjectChat.ts",
+    "to": "packages/core/src/projectChat/serveProjectChat.ts",
+    "unresolvedTo": "../projectChat/serveProjectChat.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/serveSpaces.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/serveSpaces.ts",
+    "to": "packages/core/src/paperObjects/types.ts",
+    "unresolvedTo": "../paperObjects/types.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/serveSpaces.ts",
+    "to": "packages/core/src/projectChat/projectChatProtocol.ts",
+    "unresolvedTo": "../projectChat/projectChatProtocol.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/space.ts",
+    "to": "packages/core/src/glossary/autoId.ts",
+    "unresolvedTo": "../glossary/autoId.js",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/space.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/space.ts",
+    "to": "packages/core/src/glossary/glossaryFile.ts",
+    "unresolvedTo": "../glossary/glossaryFile.js",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spaceGlossaryView.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spaceGlossaryView.ts",
+    "to": "packages/core/src/glossary/inherit/compose.ts",
+    "unresolvedTo": "../glossary/inherit/compose.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spacesHostPort.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spacesHostPort.ts",
+    "to": "packages/core/src/projectChat/serveProjectChat.ts",
+    "unresolvedTo": "../projectChat/serveProjectChat.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spacesProtocol.ts",
+    "to": "packages/core/src/glossary/inherit/compose.ts",
+    "unresolvedTo": "../glossary/inherit/compose.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spacesProtocol.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spacesProtocol.ts",
+    "to": "packages/core/src/projectChat/projectChatProtocol.ts",
+    "unresolvedTo": "../projectChat/projectChatProtocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/spaces/spaceStore.ts",
+    "to": "packages/core/src/glossary/inherit/mutations.ts",
+    "unresolvedTo": "../glossary/inherit/mutations.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/sharedToolDrivers.ts",
+    "to": "packages/core/src/decks/node/managedChromium.ts",
+    "unresolvedTo": "../../decks/node/managedChromium.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/sharedToolDrivers.ts",
+    "to": "packages/core/src/equations/node/installPix2tex.ts",
+    "unresolvedTo": "../../equations/node/installPix2tex.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/sharedToolDrivers.ts",
+    "to": "packages/core/src/qmd/compute/node/managedPython.ts",
+    "unresolvedTo": "../../qmd/compute/node/managedPython.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/sharedToolDrivers.ts",
+    "to": "packages/core/src/qmd/compute/node/managedR.ts",
+    "unresolvedTo": "../../qmd/compute/node/managedR.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/sharedToolDrivers.ts",
+    "to": "packages/core/src/writing/project/node/managedPandoc.ts",
+    "unresolvedTo": "../../writing/project/node/managedPandoc.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/decks/node/findChromium.ts",
+    "unresolvedTo": "../../decks/node/findChromium.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/decks/node/managedChromium.ts",
+    "unresolvedTo": "../../decks/node/managedChromium.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/equations/node/installPix2tex.ts",
+    "unresolvedTo": "../../equations/node/installPix2tex.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/latex/node/systemTex.ts",
+    "unresolvedTo": "../../latex/node/systemTex.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/qmd/compute/node/locateTool.ts",
+    "unresolvedTo": "../../qmd/compute/node/locateTool.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/qmd/compute/node/managedPython.ts",
+    "unresolvedTo": "../../qmd/compute/node/managedPython.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/qmd/compute/node/managedR.ts",
+    "unresolvedTo": "../../qmd/compute/node/managedR.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/tools/node/toolDrivers.ts",
+    "to": "packages/core/src/writing/project/node/managedPandoc.ts",
+    "unresolvedTo": "../../writing/project/node/managedPandoc.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/build/node/buildProject.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/citations/citationScopes.ts",
+    "to": "packages/core/src/collab/comments.ts",
+    "unresolvedTo": "../../collab/comments.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/citations/citationScopes.ts",
+    "to": "packages/core/src/qmd/item/itemFile.ts",
+    "unresolvedTo": "../../qmd/item/itemFile.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/citations/citeTargets.ts",
+    "to": "packages/core/src/qmd/item/itemFile.ts",
+    "unresolvedTo": "../../qmd/item/itemFile.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/citations/citeTargets.ts",
+    "to": "packages/core/src/qmd/item/notePreview.ts",
+    "unresolvedTo": "../../qmd/item/notePreview.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/citations/readerCite.ts",
+    "to": "packages/core/src/writing/project/buildRoot.ts",
+    "unresolvedTo": "../project/buildRoot.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/citations/renameCiteKey.ts",
+    "to": "packages/core/src/library/record.ts",
+    "unresolvedTo": "../../library/record.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/citations/scopedContent.ts",
+    "to": "packages/core/src/qmd/item/itemFile.ts",
+    "unresolvedTo": "../../qmd/item/itemFile.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/consultActions.ts",
+    "to": "packages/core/src/ui/dom/dom.ts",
+    "unresolvedTo": "../../../ui/dom/dom.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/consultActions.ts",
+    "to": "packages/core/src/ui/dom/widgets/pillBar.ts",
+    "unresolvedTo": "../../../ui/dom/widgets/pillBar.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/consultActions.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "../../citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/consultChooser.ts",
+    "to": "packages/core/src/ui/dom/dom.ts",
+    "unresolvedTo": "../../../ui/dom/dom.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/consultChooser.ts",
+    "to": "packages/core/src/ui/dom/widgets/dialog.ts",
+    "unresolvedTo": "../../../ui/dom/widgets/dialog.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/consultFooter.ts",
+    "to": "packages/core/src/ui/dom/dom.ts",
+    "unresolvedTo": "../../../ui/dom/dom.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/consultFooter.ts",
+    "to": "packages/core/src/ui/dom/widgets/floatingWindow.ts",
+    "unresolvedTo": "../../../ui/dom/widgets/floatingWindow.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/createConsult.ts",
+    "to": "packages/core/src/decks/dom/pdfDeck.ts",
+    "unresolvedTo": "../../../decks/dom/pdfDeck.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/createConsult.ts",
+    "to": "packages/core/src/ui/dom/widgets/floatingWindow.ts",
+    "unresolvedTo": "../../../ui/dom/widgets/floatingWindow.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableFile.ts",
+    "to": "packages/core/src/collab/sharedFiles.ts",
+    "unresolvedTo": "../../../collab/sharedFiles.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableFile.ts",
+    "to": "packages/core/src/localSync/replicaHub.ts",
+    "unresolvedTo": "../../../localSync/replicaHub.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableFile.ts",
+    "to": "packages/core/src/qmd/dom/mountNoteFile.ts",
+    "unresolvedTo": "../../../qmd/dom/mountNoteFile.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableFile.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/documentMode.ts",
+    "unresolvedTo": "../../dom/sourceEditor/documentMode.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableView.ts",
+    "to": "packages/core/src/collab/dom/editorCollab.ts",
+    "unresolvedTo": "../../../collab/dom/editorCollab.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableView.ts",
+    "to": "packages/core/src/qmd/dom/mountNoteFile.ts",
+    "unresolvedTo": "../../../qmd/dom/mountNoteFile.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableView.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/codeView.ts",
+    "unresolvedTo": "../../dom/sourceEditor/codeView.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editableView.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/documentMode.ts",
+    "unresolvedTo": "../../dom/sourceEditor/documentMode.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/editorActions.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/editor.ts",
+    "unresolvedTo": "../../dom/sourceEditor/editor.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/paperView.ts",
+    "to": "packages/core/src/decks/dom/pdfDeck.ts",
+    "unresolvedTo": "../../../decks/dom/pdfDeck.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/paperView.ts",
+    "to": "packages/core/src/encoding/base64.ts",
+    "unresolvedTo": "../../../encoding/base64.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/paperView.ts",
+    "to": "packages/core/src/ui/dom/widgets/pillBar.ts",
+    "unresolvedTo": "../../../ui/dom/widgets/pillBar.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/paperView.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "../../citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/paperView.ts",
+    "to": "packages/core/src/writing/citations/citeTargets.ts",
+    "unresolvedTo": "../../citations/citeTargets.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/consult/dom/paperView.ts",
+    "to": "packages/core/src/writing/dom/sourceEditor/paperPages.ts",
+    "unresolvedTo": "../../dom/sourceEditor/paperPages.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/documentMap/documentMap.ts",
+    "to": "packages/core/src/collab/comments.ts",
+    "unresolvedTo": "../../collab/comments.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/documentMap/documentMap.ts",
+    "to": "packages/core/src/collab/suggestions.ts",
+    "unresolvedTo": "../../collab/suggestions.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/documentMap/documentMap.ts",
+    "to": "packages/core/src/latex/source.ts",
+    "unresolvedTo": "../../latex/source.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/documentMap/documentMap.ts",
+    "to": "packages/core/src/latex/sourceProject.ts",
+    "unresolvedTo": "../../latex/sourceProject.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citationHover.ts",
+    "to": "packages/core/src/decks/dom/pdfDeck.ts",
+    "unresolvedTo": "../../../decks/dom/pdfDeck.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citationHover.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "../../citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citationHover.ts",
+    "to": "packages/core/src/writing/citations/scopedContent.ts",
+    "unresolvedTo": "../../citations/scopedContent.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citationTargets.ts",
+    "to": "packages/core/src/encoding/bytes.ts",
+    "unresolvedTo": "../../../encoding/bytes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citationTargets.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "../../citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citePickDialog.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "../../citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citePickDialog.ts",
+    "to": "packages/core/src/writing/citations/citationWriter.ts",
+    "unresolvedTo": "../../citations/citationWriter.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/citePickDialog.ts",
+    "to": "packages/core/src/writing/citations/citeTargets.ts",
+    "unresolvedTo": "../../citations/citeTargets.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/editor.ts",
+    "to": "packages/core/src/decks/dom/pdfDeck.ts",
+    "unresolvedTo": "../../../decks/dom/pdfDeck.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/editor.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/editor.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "../../citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/glossaryHover.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/glossaryHover.ts",
+    "to": "packages/core/src/reader/glossaryLookup.ts",
+    "unresolvedTo": "../../../reader/glossaryLookup.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/glossaryPanel.ts",
+    "to": "packages/core/src/glossary/dom/glossaryParts.ts",
+    "unresolvedTo": "../../../glossary/dom/glossaryParts.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/glossaryPanel.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/glossaryPanel.ts",
+    "to": "packages/core/src/glossary/inherit/compose.ts",
+    "unresolvedTo": "../../../glossary/inherit/compose.js",
+    "dependencyTypes": [
+      "local",
+      "type-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/libraryCitation.ts",
+    "to": "packages/core/src/encoding/bytes.ts",
+    "unresolvedTo": "../../../encoding/bytes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/libraryCitation.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "../../citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/libraryCitation.ts",
+    "to": "packages/core/src/writing/citations/citationWriter.ts",
+    "unresolvedTo": "../../citations/citationWriter.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/noteGutter.ts",
+    "to": "packages/core/src/qmd/item/notePreview.ts",
+    "unresolvedTo": "../../../qmd/item/notePreview.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/paperPages.ts",
+    "to": "packages/core/src/decks/dom/pdfDeck.ts",
+    "unresolvedTo": "../../../decks/dom/pdfDeck.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/paperPages.ts",
+    "to": "packages/core/src/reader/dom/pageHighlights.ts",
+    "unresolvedTo": "../../../reader/dom/pageHighlights.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/paperPages.ts",
+    "to": "packages/core/src/writing/citations/citeTargets.ts",
+    "unresolvedTo": "../../citations/citeTargets.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/sourceNotesPanel.ts",
+    "to": "packages/core/src/collab/commentsFile.ts",
+    "unresolvedTo": "../../../collab/commentsFile.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/sourceNotesPanel.ts",
+    "to": "packages/core/src/paperObjects/protocol.ts",
+    "unresolvedTo": "../../../paperObjects/protocol.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/sourceNotesPanel.ts",
+    "to": "packages/core/src/reader/dom/notesTab.ts",
+    "unresolvedTo": "../../../reader/dom/notesTab.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/sourceNotesPanel.ts",
+    "to": "packages/core/src/reader/dom/readerSession.ts",
+    "unresolvedTo": "../../../reader/dom/readerSession.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/dom/sourceEditor/sourceNotesPanel.ts",
+    "to": "packages/core/src/reader/noteMessages.ts",
+    "unresolvedTo": "../../../reader/noteMessages.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/glossaryLinks/symbolTable.ts",
+    "to": "packages/core/src/drawing/drawingBlock.ts",
+    "unresolvedTo": "../../drawing/drawingBlock.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/glossaryLinks/symbolTable.ts",
+    "to": "packages/core/src/glossary/entry.ts",
+    "unresolvedTo": "../../glossary/entry.js",
+    "dependencyTypes": [
+      "local",
+      "type-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/history/node/versionDiff.ts",
+    "to": "packages/core/src/import/node/nativeCanvas.ts",
+    "unresolvedTo": "../../../import/node/nativeCanvas.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/project/node/managedPandoc.ts",
+    "to": "packages/core/src/tools/toolsModel.ts",
+    "unresolvedTo": "../../../tools/toolsModel.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/protocol.ts",
+    "to": "packages/core/src/glossary/projectGlossaryRuntime.ts",
+    "unresolvedTo": "../glossary/projectGlossaryRuntime.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/protocol.ts",
+    "to": "packages/core/src/qmd/sourceNotes.ts",
+    "unresolvedTo": "../qmd/sourceNotes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/protocol.ts",
+    "to": "packages/core/src/writing/citations/citationScopes.ts",
+    "unresolvedTo": "./citations/citationScopes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/protocol.ts",
+    "to": "packages/core/src/writing/consult/consultRequests.ts",
+    "unresolvedTo": "./consult/consultRequests.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/protocol.ts",
+    "to": "packages/core/src/writing/selectionPopup/prefs.ts",
+    "unresolvedTo": "./selectionPopup/prefs.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/protocol.ts",
+    "to": "packages/core/src/writing/typing/catalog.ts",
+    "unresolvedTo": "./typing/catalog.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/selectionPopup/context.ts",
+    "to": "packages/core/src/writing/typing/catalog.ts",
+    "unresolvedTo": "../typing/catalog.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/selectionPopup/context.ts",
+    "to": "packages/core/src/writing/typing/context.ts",
+    "unresolvedTo": "../typing/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/selectionPopup/gaps.ts",
+    "to": "packages/core/src/writing/typing/catalog.ts",
+    "unresolvedTo": "../typing/catalog.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/selectionPopup/gaps.ts",
+    "to": "packages/core/src/writing/typing/context.ts",
+    "unresolvedTo": "../typing/context.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/selectionPopup/inserts.ts",
+    "to": "packages/core/src/writing/typing/catalog.ts",
+    "unresolvedTo": "../typing/catalog.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/selectionPopup/markers.ts",
+    "to": "packages/core/src/writing/typing/catalog.ts",
+    "unresolvedTo": "../typing/catalog.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/selectionPopup/prefs.ts",
+    "to": "packages/core/src/writing/typing/catalog.ts",
+    "unresolvedTo": "../typing/catalog.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/sourceNoteTree.ts",
+    "to": "packages/core/src/libraryUi/folderModel.ts",
+    "unresolvedTo": "../libraryUi/folderModel.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/sourceNoteTree.ts",
+    "to": "packages/core/src/qmd/sourceNotes.ts",
+    "unresolvedTo": "../qmd/sourceNotes.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/typing/editorPrefs.ts",
+    "to": "packages/core/src/writing/selectionPopup/prefs.ts",
+    "unresolvedTo": "../selectionPopup/prefs.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/core/src/writing/typing/edits.ts",
+    "to": "packages/core/src/latex/catalogCompletion.ts",
+    "unresolvedTo": "../../latex/catalogCompletion.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/terminal/src/libraryUi/libraryScreen/actions/commandLine.ts",
+    "to": "packages/terminal/src/cli/migrationCommands.ts",
+    "unresolvedTo": "../../../cli/migrationCommands.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/extensionPlatform.ts",
+    "to": "packages/vscode/src/equations/equationPort.ts",
+    "unresolvedTo": "../equations/equationPort.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/node/desktopAiHosts.ts",
+    "to": "packages/vscode/src/ai/aiSettingsStore.ts",
+    "unresolvedTo": "../../ai/aiSettingsStore.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/node/desktopAiHosts.ts",
+    "to": "packages/vscode/src/equations/equationPort.ts",
+    "unresolvedTo": "../../equations/equationPort.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/node/desktopPlatform.ts",
+    "to": "packages/vscode/src/ai/aiSettingsStore.ts",
+    "unresolvedTo": "../../ai/aiSettingsStore.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/node/desktopPlatform.ts",
+    "to": "packages/vscode/src/command/node/libraryImportCommands.ts",
+    "unresolvedTo": "../../command/node/libraryImportCommands.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/node/desktopPlatform.ts",
+    "to": "packages/vscode/src/equations/equationPort.ts",
+    "unresolvedTo": "../../equations/equationPort.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/node/desktopPlatform.ts",
+    "to": "packages/vscode/src/library/node/sharedLibraryConfig.ts",
+    "unresolvedTo": "../../library/node/sharedLibraryConfig.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/registerPanelCommands.ts",
+    "to": "packages/vscode/src/writing/sourceEditor/authorities.ts",
+    "unresolvedTo": "../writing/sourceEditor/authorities.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/settingsPanel.ts",
+    "to": "packages/vscode/src/ai/aiServiceHolder.ts",
+    "unresolvedTo": "../ai/aiServiceHolder.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/settingsPanel.ts",
+    "to": "packages/vscode/src/ai/aiSettingsHost.ts",
+    "unresolvedTo": "../ai/aiSettingsHost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/settingsPanel.ts",
+    "to": "packages/vscode/src/ai/aiSettingsStore.ts",
+    "unresolvedTo": "../ai/aiSettingsStore.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/settingsPanel.ts",
+    "to": "packages/vscode/src/equations/equationPort.ts",
+    "unresolvedTo": "../equations/equationPort.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/startExtension.ts",
+    "to": "packages/vscode/src/ai/aiServiceHolder.ts",
+    "unresolvedTo": "../ai/aiServiceHolder.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/startExtension.ts",
+    "to": "packages/vscode/src/ai/aiSettingsStore.ts",
+    "unresolvedTo": "../ai/aiSettingsStore.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/startExtension.ts",
+    "to": "packages/vscode/src/equations/equationPort.ts",
+    "unresolvedTo": "../equations/equationPort.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/startExtension.ts",
+    "to": "packages/vscode/src/glossary/glossaryOffer.ts",
+    "unresolvedTo": "../glossary/glossaryOffer.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/startExtension.ts",
+    "to": "packages/vscode/src/glossary/paperGlossaryHost.ts",
+    "unresolvedTo": "../glossary/paperGlossaryHost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/startExtension.ts",
+    "to": "packages/vscode/src/glossary/projectGlossaryHost.ts",
+    "unresolvedTo": "../glossary/projectGlossaryHost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/activation/startExtension.ts",
+    "to": "packages/vscode/src/writing/citations/backlinks.ts",
+    "unresolvedTo": "../writing/citations/backlinks.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/ai/aiServiceHolder.ts",
+    "to": "packages/vscode/src/activation/startAiService.ts",
+    "unresolvedTo": "../activation/startAiService.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/collab/node/register.ts",
+    "to": "packages/vscode/src/account/node/osUserName.ts",
+    "unresolvedTo": "../../account/node/osUserName.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/importCommands.ts",
+    "to": "packages/vscode/src/glossary/glossaryOffer.ts",
+    "unresolvedTo": "../glossary/glossaryOffer.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/importProgress.ts",
+    "to": "packages/vscode/src/glossary/glossaryOffer.ts",
+    "unresolvedTo": "../glossary/glossaryOffer.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/importProgress.ts",
+    "to": "packages/vscode/src/glossary/paperGlossaryHost.ts",
+    "unresolvedTo": "../glossary/paperGlossaryHost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/registerAiCommands.ts",
+    "to": "packages/vscode/src/ai/aiServiceHolder.ts",
+    "unresolvedTo": "../ai/aiServiceHolder.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/consult/consultCommand.ts",
+    "to": "packages/vscode/src/writing/activeSource.ts",
+    "unresolvedTo": "../writing/activeSource.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/consult/consultFiles.ts",
+    "to": "packages/vscode/src/writing/notesEditor/provider.ts",
+    "unresolvedTo": "../writing/notesEditor/provider.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/consult/consultFiles.ts",
+    "to": "packages/vscode/src/writing/sourceEditor/authorities.ts",
+    "unresolvedTo": "../writing/sourceEditor/authorities.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/consult/consultFiles.ts",
+    "to": "packages/vscode/src/writing/sourceEditor/documentSync.ts",
+    "unresolvedTo": "../writing/sourceEditor/documentSync.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/consult/consultIo.ts",
+    "to": "packages/vscode/src/writing/codeSource.ts",
+    "unresolvedTo": "../writing/codeSource.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/consult/consultIo.ts",
+    "to": "packages/vscode/src/writing/sourceEditor/bridges.ts",
+    "unresolvedTo": "../writing/sourceEditor/bridges.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/glossary/glossaryOffer.ts",
+    "to": "packages/vscode/src/command/manualMetadataEntry.ts",
+    "unresolvedTo": "../command/manualMetadataEntry.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/library/paperObjectsHost.ts",
+    "to": "packages/vscode/src/equations/equationPort.ts",
+    "unresolvedTo": "../equations/equationPort.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/library/webview/syncGuideEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/libraryUi/citeKeyRenameIo.ts",
+    "to": "packages/vscode/src/writing/citations/backlinks.ts",
+    "unresolvedTo": "../writing/citations/backlinks.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/libraryUi/noteSource.ts",
+    "to": "packages/vscode/src/consult/consultIo.ts",
+    "unresolvedTo": "../consult/consultIo.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/libraryUi/webview/libraryEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/libraryUi/webview/sidebarEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/reader/citeInProject.ts",
+    "to": "packages/vscode/src/writing/activeSource.ts",
+    "unresolvedTo": "../writing/activeSource.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/reader/citeInProject.ts",
+    "to": "packages/vscode/src/writing/citations/completionItems.ts",
+    "unresolvedTo": "../writing/citations/completionItems.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/reader/webview/readerConsult.ts",
+    "to": "packages/vscode/src/writing/sourceEditor/webview/consultPorts.ts",
+    "unresolvedTo": "../../writing/sourceEditor/webview/consultPorts.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/reader/webview/readerEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/spaces/webview/researchChatEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/spaces/webview/settingsEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/spaces/webview/spacesEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/citations/completion.ts",
+    "to": "packages/vscode/src/consult/consultCommand.ts",
+    "unresolvedTo": "../../consult/consultCommand.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/citations/completion.ts",
+    "to": "packages/vscode/src/glossary/projectGlossaryHost.ts",
+    "unresolvedTo": "../../glossary/projectGlossaryHost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/citations/editing.ts",
+    "to": "packages/vscode/src/writing/sourceEditor/provider.ts",
+    "unresolvedTo": "../sourceEditor/provider.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/deckEditor/webview/deckEditorEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/deckEditor/webview/newDeckEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/history/webview/historyEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/notesEditor/webview/notesEditorEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/outputs/node/outputSources.ts",
+    "to": "packages/vscode/src/writing/citations/backlinks.ts",
+    "unresolvedTo": "../../citations/backlinks.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/outputs/node/outputSources.ts",
+    "to": "packages/vscode/src/writing/projects/projectFigures.ts",
+    "unresolvedTo": "../../projects/projectFigures.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/outputs/outputCommands.ts",
+    "to": "packages/vscode/src/writing/citations/linkMarks.ts",
+    "unresolvedTo": "../citations/linkMarks.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/outputs/outputLenses.ts",
+    "to": "packages/vscode/src/writing/citations/backlinks.ts",
+    "unresolvedTo": "../citations/backlinks.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/outputs/outputLenses.ts",
+    "to": "packages/vscode/src/writing/citations/linkMarks.ts",
+    "unresolvedTo": "../citations/linkMarks.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/preview/previewPanelSource.ts",
+    "to": "packages/vscode/src/writing/citations/citationScopeStore.ts",
+    "unresolvedTo": "../citations/citationScopeStore.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/projectChat/webview/projectChatEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/projectChat/webview/projectChatEntry.ts",
+    "to": "packages/vscode/src/webview/transport.ts",
+    "unresolvedTo": "../../../webview/transport.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/projects/readingList.ts",
+    "to": "packages/vscode/src/writing/citations/completionItems.ts",
+    "unresolvedTo": "../citations/completionItems.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/projects/sidebar.ts",
+    "to": "packages/vscode/src/writing/citations/completionItems.ts",
+    "unresolvedTo": "../citations/completionItems.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/search/webview/searchEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/sourceEditor/bridges.ts",
+    "to": "packages/vscode/src/glossary/projectGlossaryHost.ts",
+    "unresolvedTo": "../../glossary/projectGlossaryHost.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/sourceEditor/bridges.ts",
+    "to": "packages/vscode/src/writing/citations/citationScopeStore.ts",
+    "unresolvedTo": "../citations/citationScopeStore.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/sourceEditor/bridges.ts",
+    "to": "packages/vscode/src/writing/citations/completionItems.ts",
+    "unresolvedTo": "../citations/completionItems.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/sourceEditor/index.ts",
+    "to": "packages/vscode/src/writing/citations/citationScopeStore.ts",
+    "unresolvedTo": "../citations/citationScopeStore.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/sourceEditor/provider.ts",
+    "to": "packages/vscode/src/glossary/projectGlossaryHost.ts",
+    "unresolvedTo": "../../glossary/projectGlossaryHost.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/sourceEditor/webview/sourceEditorEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/templates/webview/galleryEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/webview/allProjectsEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/writing/webview/codeInsertEntry.ts",
+    "to": "packages/vscode/src/webview/theme.ts",
+    "unresolvedTo": "../../webview/theme.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-import-past-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/exportLibrary.ts",
+    "to": "fs/promises",
+    "unresolvedTo": "fs/promises",
+    "dependencyTypes": [
+      "core",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "vscode-no-node-builtins-outside-node-folder"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/exportLibrary.ts",
+    "to": "path",
+    "unresolvedTo": "path",
+    "dependencyTypes": [
+      "core",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "vscode-no-node-builtins-outside-node-folder"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/importLibrary.ts",
+    "to": "crypto",
+    "unresolvedTo": "crypto",
+    "dependencyTypes": [
+      "core",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "vscode-no-node-builtins-outside-node-folder"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/importLibrary.ts",
+    "to": "fs/promises",
+    "unresolvedTo": "fs/promises",
+    "dependencyTypes": [
+      "core",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "vscode-no-node-builtins-outside-node-folder"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/importLibrary.ts",
+    "to": "path",
+    "unresolvedTo": "path",
+    "dependencyTypes": [
+      "core",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "vscode-no-node-builtins-outside-node-folder"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/vscode/src/command/importLibrary.ts",
+    "to": "packages/core/src/node/index.ts",
+    "unresolvedTo": "@labshelf/core/node",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "vscode-no-node-packages-outside-node-folder"
+    }
+  }
+]

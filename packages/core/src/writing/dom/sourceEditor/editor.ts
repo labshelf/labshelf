@@ -15,7 +15,7 @@ import { type ProofingSetting } from "./proofing.js";
 import { type DefinitionDeps } from "./typst.js";
 import { mountOverlay, renderElement } from "../../../ui/dom/index.js";
 import { createSourceUpdates, deriveSourceLanguage, type SourceLanguage, type SourceUpdates } from "./formatting.js";
-import { createTypingSwitch, type TypingSwitch } from "./typingHelpers.js";
+import { createTypingSwitch, type TypingSwitch } from "./typingExtension.js";
 import { type SelectionPopup, type SourceInserts } from "./selectionPopup.js";
 import { explicitSaves } from "./openEditors.js";
 import { createNoteGutter, createNoteRefresh } from "./noteGutter.js";

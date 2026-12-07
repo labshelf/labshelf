@@ -1,5 +1,5 @@
 // Tells what the cursor of a LaTeX or Typst source sits in (text, math, a comment, verbatim or a Typst string) by scanning the text before it; there is no syntax tree.
-import type { TypingLanguage } from "./helpers.js";
+import type { TypingLanguage } from "./catalog.js";
 
 export type TypingContext = "text" | "math" | "comment" | "verbatim" | "string";
 
