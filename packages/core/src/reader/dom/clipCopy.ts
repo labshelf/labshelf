@@ -38,6 +38,8 @@ function deriveSelectionBox(range: Range, page: HTMLElement): ClipBox | undefine
 export function bindReaderCopy(ctx: ReaderContext): void {
   const { container } = ctx;
   const paper = deriveClipPaper(ctx.boot);
+  // INVARIANT: bound in the capture phase. pdf.js binds a copy listener on every text layer div that sets text/plain and stops the event
+  // (TextLayerBuilder, pdf_viewer.mjs), so a bubble listener on the document never hears a copy of the text layer.
   container.ownerDocument.addEventListener("copy", (event) => {
     const selection = container.ownerDocument.getSelection();
     const anchor = selection?.anchorNode;
@@ -58,7 +60,9 @@ export function bindReaderCopy(ctx: ReaderContext): void {
       event.clipboardData.setData("text/plain", text);
     }
     event.preventDefault();
-  });
+    // The text layer's own pdf.js handler would overwrite text/plain with the raw selection if the event reached it.
+    event.stopPropagation();
+  }, true);
 }
 
 /** Starts the MathML of `tex` loading, so a later copy, which must run inside the click, has it ready. */
