@@ -4,7 +4,7 @@ import * as vscode from "vscode";
 import { createPaperFiles, createLibraryLayout, notesText, type PaperObjectsPort } from "@labshelf/core";
 import { createReaderCite, createVsCodeNoteFileIo, type PdfjsLocator } from "../reader/index.js";
 import { ListWebviewPanel, NoteLinkIndexer, createNoteSource } from "../libraryUi/index.js";
-import { registerCommands, registerAiCommands, type FolderCommandHost, type ActiveServices } from "../command/index.js";
+import { importPaperByIdentifier, registerCommands, registerAiCommands, type FolderCommandHost, type ActiveServices } from "../command/index.js";
 import {
   ConflictHandling, VscodeFileSystem, createLibraryEvents, moveLibraryRootToConfig, registerConflictCommand, registerSyncGuideCommand, resolveLibraryRoot, type LibraryEvents,
 } from "../library/index.js";
@@ -240,6 +240,15 @@ function registerLibraryEditors(
       const services = controller.currentServices();
       return services ? { listPapers: () => services.paperService.listPapers(), logger: services.logger } : undefined;
     } }, href),
+    // A pasted DOI or arXiv id: no library open lists no papers and refuses the import.
+    library: {
+      listPapers: async () => await controller.currentServices()?.paperService.listPapers() ?? [],
+      importByIdentifier: async (input) => {
+        const services = controller.currentServices();
+        if (!services) { throw new Error("Open a library to add papers."); }
+        return await importPaperByIdentifier(services, input);
+      },
+    },
   });
   return { editorPrefs, diskMerge };
 }
@@ -247,7 +256,7 @@ function registerLibraryEditors(
 /** The LabShelf note editor and the deck editor, both custom editors hosted on the extension's webviews. */
 function registerCustomEditors(
   context: vscode.ExtensionContext, writing: ReturnType<typeof registerWritingView>, cells: NonNullable<Parameters<typeof registerNotesEditor>[1]["cells"]>, locatePdfjs: PdfjsLocator, diskMerge: DiskMerge,
-  library: Pick<NotesEditorProviderDeps, "files" | "paperObjects" | "paperOf" | "editorPrefs" | "openPaperLink">,
+  library: Pick<NotesEditorProviderDeps, "files" | "paperObjects" | "paperOf" | "editorPrefs" | "openPaperLink" | "library">,
 ): void {
   registerNotesEditor(context, { extensionUri: context.extensionUri, logger: writing.logger, cells, diskMerge, ...library });
   registerDeckEditor(context, { extensionUri: context.extensionUri, logger: writing.logger, diskMerge, projects: writing.projects, session: writing.session, locatePdfjs, recompile: writing.recompile });

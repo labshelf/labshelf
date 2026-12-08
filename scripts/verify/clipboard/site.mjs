@@ -10,8 +10,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import {
-  capturedFlavours, checkNoteCopy, checkNoteQuotePaste, checkTexLabelPaste, checkTexQuotePaste, copySelection, createReport,
-  installCopyCapture, judgeReaderCopy, pause, quoteFlavours, readSystemClipboard, saveJson, selectReaderPassage,
+  capturedFlavours, checkNoteCopy, checkNoteDocsPaste, checkNoteDoiPaste, checkNoteQuotePaste, checkTexArxivPaste, checkTexImagePaste,
+  checkTexLabelPaste, checkTexQuotePaste, checkTexWordPaste, copySelection, createReport, installCopyCapture, judgeReaderCopy, pause,
+  quoteFlavours, readSystemClipboard, readerSelectAllCopy, saveJson, selectReaderPassage,
 } from "./checks.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -123,6 +124,19 @@ async function readSeededFile({ filePath, seedDir }) {
   return (await (await dir.getFileHandle(name)).getFile()).text();
 }
 
+// Runs in the page: the size of a library file in the seeded folder, or -1 when it is not there.
+async function seededFileSize({ filePath, seedDir }) {
+  try {
+    let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(seedDir);
+    const names = filePath.split("/");
+    const name = names.pop();
+    for (const part of names) dir = await dir.getDirectoryHandle(part);
+    return (await (await dir.getFileHandle(name)).getFile()).size;
+  } catch {
+    return -1;
+  }
+}
+
 const tabsHash = (id) => `#/tabs/${encodeURIComponent(id)};active=${encodeURIComponent(id)}`;
 
 /** Loads `url` afresh; a goto that changes only the hash would not reload, and the workspace restores its tabs on load. */
@@ -200,6 +214,11 @@ try {
   const systemTypes = Object.keys(captured["reader-system-clipboard"]?.flavours ?? {});
   report.info(`navigator.clipboard.read after the keyboard copy: ${captured["reader-system-clipboard"]?.ok ? `[${systemTypes.join(", ")}]` : captured["reader-system-clipboard"]?.error}`);
   await shot("04-reader-copied");
+  if (reader) {
+    const all = await readerSelectAllCopy(reader, page).catch((e) => ({ summary: null, line: `select-all copy failed: ${String(e.message).split("\n")[0]}` }));
+    captured["reader-select-all"] = all.summary;
+    report.info(all.line);
+  }
 
   let tex;
   await report.step("nav: main.tex opens in the source editor", async () => {
@@ -213,6 +232,11 @@ try {
   await report.step("F2 tex: equation label paste twice", () => (tex ? checkTexLabelPaste(tex, page) : "editor did not open"));
   const fromReader = capturedFlavours(captured["reader-keyboard"]?.setData ? captured["reader-keyboard"] : captured["reader-execCommand"]);
   await report.step("F4 tex: paste of the reader's real copy", () => (tex ? checkTexQuotePaste(tex, page, fromReader) : "editor did not open"));
+  await report.step("G1 tex: Word HTML paste under a \\section", () => (tex ? checkTexWordPaste(tex, page) : "editor did not open"));
+  await report.step("G3 tex: arXiv URL paste cites the paper", () => (tex ? checkTexArxivPaste(tex, page) : "editor did not open"));
+  // A pasted figure is saved next to main.tex, in the project folder of the seeded library.
+  const projectFileSize = (rel) => page.evaluate(seededFileSize, { filePath: `${PROJECT_DIR}/${rel}`, seedDir: SEED_DIR });
+  await report.step("G5 tex: PNG paste becomes a figure", () => (tex ? checkTexImagePaste(tex, page, projectFileSize) : "editor did not open"));
   await shot("06-source-pasted");
 
   let note;
@@ -234,6 +258,8 @@ try {
     });
   }
   await report.step("F4 note: paste of the reader's real copy", () => (note ? checkNoteQuotePaste(note, page, fromReader) : "note did not open"));
+  await report.step("G2 note: Google Docs HTML paste", () => (note ? checkNoteDocsPaste(note, page, readNote) : "note did not open"));
+  await report.step("G4 note: DOI paste cites the paper", () => (note ? checkNoteDoiPaste(note, page, readNote) : "note did not open"));
   await shot("08-note-pasted");
   await context.close();
 } finally {

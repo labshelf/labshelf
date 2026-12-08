@@ -69,12 +69,12 @@ describe("the notes editor's host requests", () => {
   const deps: NotesEditorProviderDeps = { ...base, files: { io, folderOf: () => "/lib/papers/x" }, paperObjects: port, paperOf: async () => "p1" };
 
   it("tells the page it serves files and From paper…, starting on the note's paper", async () => {
-    expect(await initMessage(deps, document, "file:x", false)).toEqual({ type: "init", text: TEXT, noteKey: "file:x", canRun: false, files: true, paperObjects: true, defaultPaperId: "p1" });
+    expect(await initMessage(deps, document, "file:x", false)).toEqual({ type: "init", text: TEXT, noteKey: "file:x", canRun: false, files: true, paperObjects: true, library: false, defaultPaperId: "p1" });
   });
 
   it("offers neither without a port, nor files for a folder the host cannot reach", async () => {
     const message = await initMessage({ ...base, files: { io, folderOf: () => undefined } }, document, "file:x", true);
-    expect(message).toEqual({ type: "init", text: TEXT, noteKey: "file:x", canRun: true, files: false, paperObjects: false });
+    expect(message).toEqual({ type: "init", text: TEXT, noteKey: "file:x", canRun: true, files: false, paperObjects: false, library: false });
   });
 
   it("writes and reads a note file beside the note", async () => {

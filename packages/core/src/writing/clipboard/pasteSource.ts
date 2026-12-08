@@ -54,8 +54,8 @@ export function pastedImageName(type: string, now: Date): string {
 
 /** A plain file name: no path separator, no `..`, no control character, not hidden, at most 200 characters. */
 export function isSafeAssetName(name: string): boolean {
-  // eslint-disable-next-line no-control-regex -- control characters are what this rejects
-  return name.length > 0 && name.length <= 200 && !/[\\/\u0000-\u001f]/.test(name) && !name.includes("..") && !name.startsWith(".");
+  const hasControl = [...name].some((char) => char.charCodeAt(0) < 0x20);
+  return name.length > 0 && name.length <= 200 && !hasControl && !/[\\/]/.test(name) && !name.includes("..") && !name.startsWith(".");
 }
 
 /** `name`, or the first of `name-2.ext`, `name-3.ext`… that `taken` lacks. */

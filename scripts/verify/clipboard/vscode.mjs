@@ -5,15 +5,16 @@
 // A Code binary: `node -e "require('@vscode/test-electron').downloadAndUnzipVSCode({cachePath:'<dir>'}).then(console.log)"` with the
 // package installed anywhere (npm install @vscode/test-electron in a scratch folder).
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchHost } from "../../../website/tools/record/vscode/host.mjs";
 import { silenceNotifications } from "../../../website/tools/record/vscode/libraryTakes.mjs";
 import { frameWorkbench, hideSidebar, runCommand, webviewFrame } from "../../../website/tools/record/vscode/workbench.mjs";
 import {
-  capturedFlavours, checkNoteCopy, checkNoteQuotePaste, checkTexLabelPaste, checkTexQuotePaste, copySelection, createReport,
-  installCopyCapture, judgeReaderCopy, pause, quoteFlavours, readSystemClipboard, saveJson, selectReaderPassage,
+  capturedFlavours, checkNoteCopy, checkNoteDocsPaste, checkNoteDoiPaste, checkNoteQuotePaste, checkTexArxivPaste, checkTexImagePaste,
+  checkTexLabelPaste, checkTexQuotePaste, checkTexWordPaste, copySelection, createReport, installCopyCapture, judgeReaderCopy, pause,
+  quoteFlavours, readSystemClipboard, readerSelectAllCopy, saveJson, selectReaderPassage,
 } from "./checks.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -98,6 +99,11 @@ try {
   const system = captured["reader-system-clipboard"];
   report.info(`navigator.clipboard.read after the keyboard copy: ${system?.ok ? `[${Object.keys(system.flavours).join(", ")}]` : system?.error}`);
   await shot("02-reader-copied");
+  if (reader) {
+    const all = await readerSelectAllCopy(reader, page).catch((e) => ({ summary: null, line: `select-all copy failed: ${String(e.message).split("\n")[0]}` }));
+    captured["reader-select-all"] = all.summary;
+    report.info(all.line);
+  }
 
   let tex;
   await report.step("nav: main.tex opens in the LabShelf Editor", async () => {
@@ -121,6 +127,11 @@ try {
   await report.step("F2 tex: equation label paste twice", () => (tex ? checkTexLabelPaste(tex, page) : "editor did not open"));
   const fromReader = capturedFlavours(captured["reader-keyboard"]?.setData && Object.keys(captured["reader-keyboard"].setData).length ? captured["reader-keyboard"] : captured["reader-execCommand"]);
   await report.step("F4 tex: paste of the reader's real copy", () => (tex ? checkTexQuotePaste(tex, page, fromReader) : "editor did not open"));
+  await report.step("G1 tex: Word HTML paste under a \\section", () => (tex ? checkTexWordPaste(tex, page) : "editor did not open"));
+  await report.step("G3 tex: arXiv URL paste cites the paper", () => (tex ? checkTexArxivPaste(tex, page) : "editor did not open"));
+  // A pasted figure is saved next to main.tex, in the project folder of the scratch library.
+  const projectFileSize = async (rel) => (await stat(path.join(host.library, PROJECT, rel))).size;
+  await report.step("G5 tex: PNG paste becomes a figure", () => (tex ? checkTexImagePaste(tex, page, projectFileSize) : "editor did not open"));
   await shot("04-source-pasted");
 
   let note;
@@ -142,6 +153,8 @@ try {
     });
   }
   await report.step("F4 note: paste of the reader's real copy", () => (note ? checkNoteQuotePaste(note, page, fromReader) : "note did not open"));
+  await report.step("G2 note: Google Docs HTML paste", () => (note ? checkNoteDocsPaste(note, page, readNote) : "note did not open"));
+  await report.step("G4 note: DOI paste cites the paper", () => (note ? checkNoteDoiPaste(note, page, readNote) : "note did not open"));
   await shot("06-note-pasted");
 } finally {
   await host.browser.close().catch(() => undefined);

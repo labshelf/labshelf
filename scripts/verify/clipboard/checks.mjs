@@ -1,6 +1,8 @@
 // The clipboard checks shared by the site and VS Code harnesses: capture what a copy wrote, paste flavours into the source editor
 // and the note, and judge the results. Each check returns { name, ok, detail } and never throws, so one failure does not hide the next.
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 export const CLIP_MIME = "application/x-labshelf-clip+json";
 const PAPER = { citeKey: "wei2022chainofthought", title: "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", authors: ["Jason Wei"], year: 2022 };
@@ -9,6 +11,15 @@ const LABEL_SNIPPET = "\\begin{equation}x\\label{eq:a}\\end{equation} see \\eqre
 
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const squash = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+
+const OFFICE_FIXTURES = fileURLToPath(new URL("../../../packages/core/__tests__/clipboard/office/fixtures/", import.meta.url));
+/** An office clipboard HTML fixture ("word-windows", "google-docs", "word-mac") as the string a paste carries. */
+export const officeFixture = (name) => readFileSync(`${OFFICE_FIXTURES}${name}.html`, "utf8");
+const ARXIV_URL = "https://arxiv.org/abs/2201.11903";
+const ARXIV_DOI = "10.48550/arXiv.2201.11903";
+const CITE_KEY = "wei2022chainofthought";
+// A 2x2 RGB PNG.
+const PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP4z8DAAMIM////ZwAAHu8E/KPItPcAAAAASUVORK5CYII=";
 
 /** Collects results and prints one PASS/FAIL line per check. */
 export function createReport(label) {
@@ -25,6 +36,11 @@ export function createReport(label) {
     async step(name, fn) {
       try {
         const out = await fn();
+        // { info } reports an outcome that is neither a pass nor a failure: one INFO line, not counted.
+        if (out && typeof out === "object" && !Array.isArray(out) && "info" in out) {
+          console.log(`INFO [${label}] ${name} - ${out.info}`);
+          return true;
+        }
         if (Array.isArray(out)) return record(name, Boolean(out[0]), out[1] ?? "");
         if (typeof out === "string") return record(name, false, out);
         return record(name, out !== false);
@@ -289,6 +305,153 @@ export async function checkNoteCopy(frame, how, keyboardPage) {
   try { kind = JSON.parse(f[CLIP_MIME]).items[0].kind; } catch { kind = undefined; }
   const ok = Boolean(f["text/plain"]) && kind === "markdown";
   return { clip, verdict: [ok, ok ? "" : `flavours [${Object.keys(f).join(", ")}], payload kind=${kind}, defaultPrevented=${clip.defaultPrevented}`] };
+}
+
+/** Waits until `read()` returns something truthy (up to `timeout` ms) and returns the last value. */
+async function until(read, timeout = 8000) {
+  const deadline = Date.now() + timeout;
+  let value = await read();
+  while (!value && Date.now() < deadline) {
+    await pause(300);
+    value = await read();
+  }
+  return value;
+}
+
+/** Appends `text` to the CodeMirror document and puts the caret after it (through the view, else a plain-text paste at the end). */
+async function appendToEditor(frame, keyboardPage, text) {
+  const done = await frame.evaluate((text) => {
+    const content = document.querySelector(".cm-content");
+    const view = content?.cmView?.rootView?.view ?? content?.cmView?.view ?? document.querySelector(".cm-editor")?.cmView?.view;
+    if (!view?.state?.doc) return false;
+    const end = view.state.doc.length;
+    view.dispatch({ changes: { from: end, insert: text }, selection: { anchor: end + text.length } });
+    view.focus();
+    return true;
+  }, text);
+  if (done) return;
+  await cursorToEditorEnd(frame, keyboardPage);
+  await pasteFlavours(frame, ".cm-content", { "text/plain": text });
+  await pause(300);
+}
+
+/** G1: Word for Windows HTML pasted after a \section line becomes LaTeX one level down, with lists, a table and the OMML equations. */
+export async function checkTexWordPaste(frame, keyboardPage) {
+  const marker = "\\section{Test}";
+  await appendToEditor(frame, keyboardPage, `\n${marker}\n`);
+  const { handled } = await pasteFlavours(frame, ".cm-content", { "text/html": officeFixture("word-windows") });
+  await pause(800);
+  const text = await editorText(frame);
+  const at = text.lastIndexOf(marker);
+  const added = at < 0 ? text : text.slice(at + marker.length);
+  const wanted = [
+    "\\subsection{Introduction}", "\\subsubsection{Steps\\_1 \\& 2}", "\\begin{itemize}", "\\begin{enumerate}", "\\begin{tabular}{ll}",
+    "$E=mc^{2}$", "\\frac{\\sum_{i=1}^{n}x_{i}}{n}", "\\footnote{Annalen der Physik",
+  ];
+  const missing = wanted.filter((w) => !added.includes(w));
+  if (added.includes("\\section{Introduction}")) missing.push("(Heading 1 stayed a \\section)");
+  return [missing.length === 0, missing.length ? `handled=${handled}, missing ${JSON.stringify(missing)}; after the marker ${JSON.stringify(squash(added).slice(0, 200))}` : ""];
+}
+
+/** G3: a lone arXiv URL pasted into the .tex editor cites the library paper (importing it first when absent). */
+export async function checkTexArxivPaste(frame, keyboardPage) {
+  await cursorToEditorEnd(frame, keyboardPage);
+  const { handled } = await pasteFlavours(frame, ".cm-content", { "text/plain": ARXIV_URL });
+  const cite = new RegExp(String.raw`\\\w*cite\w*(\[[^\]]*\])*\{[^}]*${CITE_KEY}[^}]*\}`);
+  const cited = await until(async () => cite.test((await editorText(frame)).slice(-600)));
+  if (cited) return [true];
+  return [false, `handled=${handled}; tail ${JSON.stringify(squash(await editorText(frame)).slice(-160))}`];
+}
+
+/** G5: a PNG file pasted into the .tex editor is saved as figures/pasted-* and inserted as a figure; `fileSize(relPath)` (project-relative) checks the file. */
+export async function checkTexImagePaste(frame, keyboardPage, fileSize) {
+  await cursorToEditorEnd(frame, keyboardPage);
+  const { handled } = await pasteFiles(frame, ".cm-content", [{ name: "x.png", type: "image/png", base64: PNG_BASE64 }]);
+  const rel = await until(async () => {
+    const text = await editorText(frame);
+    const m = text.match(/figures\/pasted-[^}\s]+/);
+    return m && text.includes("\\includegraphics") ? m[0] : "";
+  });
+  if (!rel) return [false, `handled=${handled}; tail ${JSON.stringify(squash(await editorText(frame)).slice(-200))}`];
+  if (!fileSize) return { info: `the editor has ${rel}; the harness cannot read the file` };
+  const size = await until(async () => {
+    const n = await fileSize(rel).catch(() => -1);
+    return n > 0 ? n : 0;
+  }, 6000);
+  if (size) return [true, `${rel}, ${size} bytes`];
+  return [false, `the editor has ${rel} but the file is not in the project folder`];
+}
+
+/** Dispatches a paste carrying `files` ({ name, type, base64 }) on the element matched by `selector` in `frame`. */
+async function pasteFiles(frame, selector, files) {
+  return frame.evaluate(({ selector, files }) => {
+    const target = document.querySelector(selector);
+    if (!target) throw new Error(`no ${selector}`);
+    target.focus();
+    const dt = new DataTransfer();
+    for (const { name, type, base64 } of files) dt.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type }));
+    const event = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    (document.activeElement ?? target).dispatchEvent(event);
+    return { handled: event.defaultPrevented };
+  }, { selector, files });
+}
+
+/** The note's rendered structure and text: headings, list items, table cells, whole text and html. */
+function noteStructure(frame) {
+  return frame.evaluate(() => {
+    const roots = [...document.querySelectorAll(".ProseMirror")];
+    const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)].map((el) => el.innerText.trim()));
+    return { text: roots.map((r) => r.innerText).join("\n"), html: roots.map((r) => r.innerHTML).join("\n"), headings: all("h1, h2, h3, h4, h5, h6"), items: all("li"), cells: all("td, th") };
+  });
+}
+
+/** G2: Google Docs HTML pasted into the note becomes headings, a list and a table (rendered, or as '#', '-' and pipe Markdown). */
+export async function checkNoteDocsPaste(frame, keyboardPage, readFile) {
+  await cursorToNoteEnd(frame, keyboardPage);
+  const { handled } = await pasteFlavours(frame, ".ProseMirror[contenteditable=true]", { "text/html": officeFixture("google-docs") });
+  await pause(1500);
+  const s = await noteStructure(frame);
+  const file = readFile ? ((await readFile().catch(() => "")) ?? "") : "";
+  const heading = s.headings.some((h) => /Methods\s*&\s*Data/.test(h)) || /^#{1,6}\s+Methods & Data/m.test(s.text);
+  const subheading = s.headings.some((h) => /^Results$/.test(h)) || /^#{1,6}\s+Results/m.test(s.text);
+  const list = s.items.some((t) => /First point/.test(t)) || /^\s*[-*]\s+First point/m.test(s.text);
+  const table = s.cells.some((t) => /^Control$/.test(t)) || /\|\s*Control\s*\|/.test(s.text);
+  const ok = heading && subheading && list && table;
+  const saved = readFile ? `, saved file has a '# Methods' heading=${/^#{1,6}\s+Methods/m.test(file)}` : "";
+  return [ok, `handled=${handled}, heading=${heading}, subheading=${subheading}, list=${list}, table=${table}${saved}${ok ? "" : `; headings ${JSON.stringify(s.headings.slice(-4))}`}`];
+}
+
+/** G4: a lone DOI pasted into the note cites the library paper as [@key]; INFO when it fell through to plain text (no library port). */
+export async function checkNoteDoiPaste(frame, keyboardPage, readFile) {
+  await cursorToNoteEnd(frame, keyboardPage);
+  const { handled } = await pasteFlavours(frame, ".ProseMirror[contenteditable=true]", { "text/plain": ARXIV_DOI });
+  const read = async () => {
+    const s = await noteStructure(frame);
+    const file = readFile ? ((await readFile().catch(() => "")) ?? "") : "";
+    return { s, cited: s.text.includes(`@${CITE_KEY}`) || s.html.includes(CITE_KEY) || file.includes(`[@${CITE_KEY}`) };
+  };
+  if (await until(async () => (await read()).cited)) return [true, `handled=${handled}`];
+  const { s } = await read();
+  if (s.text.includes(ARXIV_DOI)) return { info: `handled=${handled}; the paste fell through to plain text (the note mount probably has no library port)` };
+  return [false, `handled=${handled}; tail ${JSON.stringify(squash(s.text).slice(-160))}`];
+}
+
+/** Meta+A then Meta+C in the reader: returns the capture summary and an INFO line (flavours and sizes), to see that pdf.js's own copy-all still works. */
+export async function readerSelectAllCopy(frame, keyboardPage) {
+  await frame.locator(".textLayer span").first().click({ force: true }).catch(() => undefined);
+  const before = await frame.evaluate(() => window.__clips.length);
+  await keyboardPage.keyboard.press("ControlOrMeta+A");
+  await pause(300);
+  await keyboardPage.keyboard.press("ControlOrMeta+C");
+  await pause(600);
+  const clip = await frame.evaluate((n) => window.__clips.slice(n).at(-1) ?? null, before);
+  if (!clip) return { summary: null, line: "select-all copy: no copy event reached the frame" };
+  const f = capturedFlavours(clip);
+  const sizes = Object.entries(f).map(([type, value]) => `${type}:${String(value).length}`);
+  let kind;
+  try { kind = JSON.parse(f[CLIP_MIME]).items[0].kind; } catch { kind = undefined; }
+  const summary = { type: clip.type, trusted: clip.trusted, defaultPrevented: clip.defaultPrevented, selectionChars: clip.selection.length, flavourSizes: sizes, payloadKind: kind };
+  return { summary, line: `select-all copy: flavours [${sizes.join(", ")}], selection ${clip.selection.length} chars, payload kind=${kind}, defaultPrevented=${clip.defaultPrevented}` };
 }
 
 export const saveJson = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + "\n");

@@ -2,15 +2,15 @@
 import * as vscode from "vscode";
 
 import {
-  answerNoteFileRequest, answerPaperObjectsRequest, createNonce, formatError, isCellLanguage, isNoteFileRequest, isPaperObjectsRequest, noteItemAddEdit, noteItemBodyEdit,
-  parsePaperLink, parseSelectionPopupMessage, unsupportedNoteFileReply, unsupportedPaperObjectsReply,
-  type ILogger, type MathRequest, type MathResult, type NoteFileIo, type NoteFileReplacement, type NoteFileRequest, type PaperObjectsPort, type PaperObjectsRequest, type RunCellPort,
+  answerNoteFileRequest, answerPaperObjectsRequest, createNonce, findPaperByIdentifier, formatError, isCellLanguage, isNoteFileRequest, isPaperObjectsRequest, noteItemAddEdit, noteItemBodyEdit,
+  parsePaperLink, parsePastedIdentifier, parseSelectionPopupMessage, unsupportedNoteFileReply, unsupportedPaperObjectsReply,
+  type ILogger, type MathRequest, type MathResult, type NoteFileIo, type NoteFileReplacement, type NoteFileRequest, type PaperObjectsPort, type PaperObjectsRequest, type PaperRecord, type RunCellPort,
   type VariablesResult,
 } from "@labshelf/core";
 import type { CellHosts } from "../../activation/index.js";
 import { hasBundleFile, renderBundleMissingHtml, renderHtmlShell, webviewChunksDir } from "../../ui/index.js";
 import type { EditorPrefsHost } from "../sourceEditor/index.js";
-import type { NotesEditorInbound, NotesEditorOutbound } from "./protocol.js";
+import { parseLibraryRequest, type LibraryReply, type LibraryRequest, type NotesEditorInbound, type NotesEditorOutbound } from "./protocol.js";
 import { createAutosave, type DiskMerge } from "../../localSync/index.js";
 
 export const NOTES_EDITOR_VIEW_TYPE = "labshelf.notesEditor";
@@ -33,6 +33,22 @@ export interface NotesEditorProviderDeps {
   openPaperLink?(href: string): Promise<void>;
   /** Takes a disk change of the open notes file into its dirty document by a merge. */
   diskMerge?: DiskMerge;
+  /** The open library's papers and the import of the paper an identifier names, for a pasted DOI or arXiv id; absent, such a paste stays text. */
+  library?: { listPapers(): Promise<PaperRecord[]>; importByIdentifier(input: string): Promise<PaperRecord> };
+}
+
+/** The reply to the page's library request: the cite key of the paper the identifier names, found in the library or imported; never rejects. */
+export async function answerLibraryRequest(library: NotesEditorProviderDeps["library"], request: LibraryRequest): Promise<LibraryReply> {
+  const { id } = request;
+  try {
+    if (!library) throw new Error("This window has no library open.");
+    if (request.method === "import") return { type: "libraryReply", id, ok: true, citeKey: (await library.importByIdentifier(request.input)).citeKey };
+    const identifier = parsePastedIdentifier(request.input);
+    const paper = identifier && findPaperByIdentifier(await library.listPapers(), identifier);
+    return { type: "libraryReply", id, ok: true, ...(paper ? { citeKey: paper.citeKey } : {}) };
+  } catch (error) {
+    return { type: "libraryReply", id, ok: false, error: formatError(error) };
+  }
 }
 
 /** <extension>/dist/notesEditor, for localResourceRoots. */
@@ -117,7 +133,7 @@ export async function initMessage(deps: NotesEditorProviderDeps, document: vscod
   const notePopup = await deps.editorPrefs?.notePopup().catch(() => undefined);
   return {
     type: "init", text: document.getText(), noteKey, canRun, files: deps.files?.folderOf(document.uri) !== undefined, paperObjects: deps.paperObjects !== undefined,
-    ...(paperId ? { defaultPaperId: paperId } : {}), ...(notePopup ? { notePopup } : {}),
+    library: deps.library !== undefined, ...(paperId ? { defaultPaperId: paperId } : {}), ...(notePopup ? { notePopup } : {}),
   };
 }
 
@@ -186,6 +202,9 @@ export function createNotesEditorProvider(deps: NotesEditorProviderDeps): vscode
             if (next) { void deps.editorPrefs?.setNotePopup(next).catch((error: unknown) => logger.error(MODULE, error, { action: "setNotePopup" })); }
           } else if (raw.type === "openLink") {
             void openLink(deps, raw.href).catch((error: unknown) => logger.error(MODULE, error, { action: "openLink" }));
+          } else if (raw.type === "library") {
+            const request = parseLibraryRequest(raw);
+            if (request) { void answerLibraryRequest(deps.library, request).then(post); }
           } else if (isNoteFileRequest(raw) || isPaperObjectsRequest(raw)) {
             void answerFileRequest(deps, document, raw).then(post);
           } else {
