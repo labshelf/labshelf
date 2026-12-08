@@ -253,10 +253,13 @@ function noteState(frame) {
   });
 }
 
-/** Clicks into the note's last ProseMirror editor, at its end, on a fresh paragraph. */
+/**
+ * Puts the caret at the end of the note's last ProseMirror editor, on a fresh paragraph. The editor is focused, not clicked: once the note has grown,
+ * the centre of the editor lands on an "Insert here" gap strip, whose click opens the Insert panel and its scrim over every later click.
+ */
 async function cursorToNoteEnd(frame, keyboardPage) {
   const editor = frame.locator(".ProseMirror").last();
-  await editor.click();
+  await editor.focus();
   await keyboardPage.keyboard.press("ControlOrMeta+End");
   await keyboardPage.keyboard.press("Enter");
 }
