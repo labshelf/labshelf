@@ -1,6 +1,8 @@
 /** The Remote access switch and settings: turning on sends the owner email to the relay, registers the directory row when
  * it is missing or names another relay and runs the first sync; turning off deletes the Mirror's rows on the relay and the device's hash table.
  * The settings (paper PDFs, limit, store) go to the Mirror and are followed by a sync. The on/off flag lives in the app. */
+import { createDirectoryClient } from "../share/directoryClient.js";
+import { readCloudflareEmail } from "./cloudflareEmail.js";
 import { MirrorRefusal, type MirrorRelay, type MirrorSettings, type MirrorStatus, type MirrorStore } from "./mirrorRelay.js";
 import type { MirrorRunResult } from "./mirrorRunner.js";
 import { estimatePaperPdfs, type MirrorSelectionDeps } from "./mirrorSelection.js";
@@ -106,4 +108,24 @@ export function createRemoteAccess(deps: RemoteAccessDeps): RemoteAccess {
     moveStore: (store) => change(deps, { store }, true),
     estimatePaperPdfs: async () => estimatePaperPdfs(await deps.selection()),
   };
+}
+
+export interface OwnerRemoteAccessDeps extends Pick<RemoteAccessDeps, "relay" | "runner" | "state" | "selection"> {
+  accessToken(): Promise<string>;
+  fetch?: typeof fetch;
+  /** The owner's current relay, which the directory row must name. */
+  relayUrl: string;
+  /** Writes the row labshelf.org/app reads; invitations by email stay as the owner set them. */
+  registerDirectory(): Promise<void>;
+}
+
+/** Remote access over the owner's Cloudflare sign-in: the email and the directory row are read with `accessToken`. */
+export function createOwnerRemoteAccess(deps: OwnerRemoteAccessDeps): RemoteAccess {
+  const { accessToken, relayUrl, registerDirectory, relay, runner, state, selection } = deps;
+  const directory = createDirectoryClient({ accessToken, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+  return createRemoteAccess({
+    readEmail: async () => readCloudflareEmail(await accessToken()),
+    relay, runner, state, selection,
+    directory: { relayUrl, self: () => directory.self(), register: registerDirectory },
+  });
 }

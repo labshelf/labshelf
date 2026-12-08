@@ -4,8 +4,8 @@ import { promises as nodeFs } from "node:fs";
 import * as path from "node:path";
 
 import {
-  applyMirrorEdits, createAccountRemote, createDirectoryClient, createMirrorRelay, createMirrorRunner, createRemoteAccess, exportDeckFromFiles,
-  readCloudflareEmail, selectMirrorFiles,
+  applyMirrorEdits, createAccountRemote, createMirrorRelay, createMirrorRunner, createOwnerRemoteAccess, exportDeckFromFiles,
+  selectMirrorFiles,
   type AccountRemote, type DeckFileIo, type ILogger, type LibraryFileSystem,
   type MirrorEditFiles, type MirrorPaper, type MirrorRelay, type MirrorSelectionDeps, type MirrorStateStore,
   type MirrorStorage, type RelayAccountStore, type RemoteAccess, type RemoteAccessResult,
@@ -260,12 +260,9 @@ async function buildRemote(deps: DesktopRemoteDeps, record: (root: string, stora
       return result;
     },
   };
-  const directory = createDirectoryClient({ accessToken: deps.accessToken });
-  const access = createRemoteAccess({
-    readEmail: async () => readCloudflareEmail(await deps.accessToken()),
-    relay, runner, state,
-    selection: async () => selection,
-    directory: { relayUrl: account.relayUrl, self: () => directory.self(), register: () => deps.registerDirectory() },
+  const access = createOwnerRemoteAccess({
+    accessToken: deps.accessToken, relayUrl: account.relayUrl, registerDirectory: () => deps.registerDirectory(),
+    relay, runner, state, selection: async () => selection,
   });
   return { access, runner, relay, state, files };
 }

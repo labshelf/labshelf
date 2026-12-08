@@ -10,7 +10,7 @@ export { applyMirrorEdits } from "./mirrorEdits.js";
 export type { MirrorEditFiles, MirrorEditsDeps, MirrorEditsResult } from "./mirrorEdits.js";
 export { createMirrorRunner } from "./mirrorRunner.js";
 export type { MirrorRunnerDeps, MirrorRunResult, MirrorStorage } from "./mirrorRunner.js";
-export { createRemoteAccess } from "./remoteAccess.js";
+export { createOwnerRemoteAccess, createRemoteAccess, type OwnerRemoteAccessDeps } from "./remoteAccess.js";
 export type { RemoteAccess, RemoteAccessDeps, RemoteAccessResult } from "./remoteAccess.js";
 export { createAccountRemote, mergeRemoteDetails } from "./accountRemote.js";
 export type { AccountRemoteDeps } from "./accountRemote.js";

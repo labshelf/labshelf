@@ -1,8 +1,8 @@
 // The browser's Remote access: the Account tab's Remote access over the core access and the flag in extension storage, the Mirror run
 // and the pull of the edits made on /open/ on this library, one job at a time, and the deck export the share links and the Mirror share.
 import {
-  applyMirrorEdits, bindMirrorBucket, createAccessTokenReader, createAccountRemote, createDirectoryClient, createMirrorRelay, createMirrorRunner, createRemoteAccess,
-  exportDeckFromFiles, parseMirrorState, posixPathOps, readCloudflareEmail, selectMirrorFiles, serializeMirrorState, unbindMirrorBucket,
+  applyMirrorEdits, bindMirrorBucket, createAccessTokenReader, createAccountRemote, createMirrorRelay, createMirrorRunner, createOwnerRemoteAccess,
+  exportDeckFromFiles, parseMirrorState, posixPathOps, selectMirrorFiles, serializeMirrorState, unbindMirrorBucket,
   type AccountRemote, type DeckFileIo, type ILogger, type LibraryFileSystem,
   type MirrorEditFiles, type MirrorPaper, type MirrorRelay, type MirrorSelectionDeps, type MirrorStateStore, type MirrorStorage,
   type PaperRecord, type RelayAccount, type RemoteAccess, type RemoteAccessResult,
@@ -178,12 +178,9 @@ async function buildMirror(deps: PageRemoteAccessDeps, account: RelayAccount, re
       return result;
     },
   };
-  const directory = createDirectoryClient({ accessToken, fetch: fetchNow });
-  const access = createRemoteAccess({
-    readEmail: async () => readCloudflareEmail(await accessToken()),
-    relay, runner, state, selection,
-    // Remote access needs only the row labshelf.org/app reads; invitations by email stay as the owner set them.
-    directory: { relayUrl: account.relayUrl, self: () => directory.self(), register: () => deps.registerDirectory() },
+  // Remote access needs only the row labshelf.org/app reads; invitations by email stay as the owner set them.
+  const access = createOwnerRemoteAccess({
+    accessToken, fetch: fetchNow, relayUrl: account.relayUrl, registerDirectory: () => deps.registerDirectory(), relay, runner, state, selection,
   });
   return { access, runner, relay, state, files };
 }
