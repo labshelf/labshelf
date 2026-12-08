@@ -5,6 +5,7 @@ import type { MirrorRunResult } from "../../src/remoteLibrary/mirrorRunner";
 import type { MirrorStateStore } from "../../src/remoteLibrary/mirrorState";
 
 const SIGN_IN_MESSAGE = "Remote access needs Cloudflare sign-in";
+const CURRENT_RELAY = "https://ls-current.owner.workers.dev";
 const SYNCED: MirrorRunResult = { status: "synced", uploaded: 2, deleted: 0, skipped: [] };
 
 type Deps = {
@@ -45,6 +46,7 @@ function world(deps: Deps = {}) {
     readEmail: async () => { calls.push("readEmail"); return deps.readEmail ? deps.readEmail() : "owner@lab.org"; },
     relay,
     directory: {
+      relayUrl: CURRENT_RELAY,
       self: async () => { calls.push("self"); return deps.self ? deps.self() : undefined; },
       register: async () => { calls.push("register"); },
     },
@@ -76,8 +78,16 @@ describe("createRemoteAccess turnOn", () => {
     expect(calls.filter((call) => call === "register")).toHaveLength(1);
   });
 
-  it("4.1a skips the registration when self() answers a URL", async () => {
-    const { access, calls } = world({ self: async () => "https://directory.labshelf.org/u/abc" });
+  it("4.1a re-registers the directory when self() answers another relay", async () => {
+    const { access, calls } = world({ self: async () => "https://ls-rotated-out.owner.workers.dev" });
+    const result = await access.turnOn();
+    expect(result).toEqual({ ok: true });
+    expect(calls.filter((call) => call === "register")).toHaveLength(1);
+    expect(calls.indexOf("register")).toBeLessThan(calls.indexOf("run"));
+  });
+
+  it("4.1a skips the registration when self() answers the current relay", async () => {
+    const { access, calls } = world({ self: async () => CURRENT_RELAY });
     const result = await access.turnOn();
     expect(result).toEqual({ ok: true });
     expect(calls).not.toContain("register");

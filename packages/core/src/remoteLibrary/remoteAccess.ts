@@ -1,5 +1,5 @@
 /** The Remote access switch and settings: turning on sends the owner email to the relay, registers the directory row when
- * it is missing and runs the first sync; turning off deletes the Mirror's rows on the relay and the device's hash table.
+ * it is missing or names another relay and runs the first sync; turning off deletes the Mirror's rows on the relay and the device's hash table.
  * The settings (paper PDFs, limit, store) go to the Mirror and are followed by a sync. The on/off flag lives in the app. */
 import { MirrorRefusal, type MirrorRelay, type MirrorSettings, type MirrorStatus, type MirrorStore } from "./mirrorRelay.js";
 import type { MirrorRunResult } from "./mirrorRunner.js";
@@ -11,7 +11,8 @@ export type RemoteAccessResult = { ok: true } | { ok: false; reason: "needs_sign
 export interface RemoteAccessDeps {
   readEmail(): Promise<string | undefined>;
   relay: MirrorRelay;
-  directory: { self(): Promise<string | undefined>; register(): Promise<void> };
+  /** The row labshelf.org/app finds the relay by; `register` writes the current relay without turning invitations by email on. */
+  directory: { relayUrl: string; self(): Promise<string | undefined>; register(): Promise<void> };
   runner: { run(): Promise<MirrorRunResult> };
   state: MirrorStateStore;
   /** The same deps the runner's selection reads, for the paper PDF estimate. */
@@ -53,7 +54,9 @@ async function turnOn(deps: RemoteAccessDeps): Promise<RemoteAccessResult> {
     return { ok: false, reason: "no_relay", message: `Remote access could not reach your relay: ${reasonOf(error, "the owner email was not saved.")}` };
   }
   try {
-    if (await deps.directory.self() === undefined) { await deps.directory.register(); }
+    // A row left on a rotated-out relay is moved too, so the website never looks for a relay that is gone.
+    const row = await deps.directory.self();
+    if (row === undefined || row !== deps.directory.relayUrl) { await deps.directory.register(); }
     await deps.runner.run();
   } catch (error) {
     return { ok: false, reason: "failed", message: reasonOf(error, "Remote access could not be turned on.") };

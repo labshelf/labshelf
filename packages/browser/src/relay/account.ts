@@ -219,6 +219,8 @@ export function createBackgroundRelayDeps(logger: ILogger, options: { fetch?: ty
 export interface RelayStartOptions {
   offerToShares(): Promise<void>;
   withdrawFromShares(relayUrl: string): Promise<void>;
+  /** Moves a directory row left on another relay to the current one (the invitations' `syncDirectory`); runs after the repair. */
+  syncDirectory?(): Promise<void>;
 }
 
 /** Repairs the owner's relay when it does not answer (address back on, or a new relay for a deleted one), then updates its version. */
@@ -241,6 +243,12 @@ export async function updateOwnRelayOnStart(logger: ILogger, options: RelayStart
     });
   } catch (error) {
     await logger.error(LOG_MODULE, error, { step: "update the owner's relay on start" });
+  }
+  // Outside the lock and after the repair, so the row follows the relay the repair kept or deployed; a failure waits for the next start.
+  try {
+    if (options.syncDirectory && await createBackgroundRelayDeps(logger).store.get()) { await options.syncDirectory(); }
+  } catch (error) {
+    await logger.error(LOG_MODULE, error, { step: "move the directory row to the owner's relay" });
   }
 }
 

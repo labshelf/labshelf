@@ -30,6 +30,8 @@ One D1 row per registered user:
 | `updatedAt` | Epoch ms of the last register. |
 
 - The raw email is never stored; a lookup lowercases the given email and computes its key.
+- The row exists for [Remote access](remote-library.md#switch) too, not only for invitations by email: labshelf.org/app finds the owner's relay through it.
+- The row follows the owner's current relay. After every rotation an existing row is moved, also with invitations off. At start-up of VS Code and the browser extension, after the [relay repair](relay.md#deploy), `syncDirectory` re-registers a row that names another relay and creates a missing row only while invitations or Remote access are on; a failure is logged and retried at the next start.
 - A user's fingerprint is the first 16 bytes of SHA-256(`encryptionKey` raw || `signingKey` raw), base64url, as in [collaboration](collaboration.md#identity).
 
 ## Endpoints

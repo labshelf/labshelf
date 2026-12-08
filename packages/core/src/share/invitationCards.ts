@@ -1,5 +1,6 @@
 // The signed card this library publishes in its shares and the directory registration behind the invitations switch: publishing and
-// removing the card, learning the members' cards as contacts, turning invitations on and off, and moving both after a relay rotation.
+// removing the card, learning the members' cards as contacts, turning invitations on and off, moving both after a relay rotation, and
+// keeping the directory row on the current relay for Remote access (labshelf.org/app finds the owner's Mirror through it).
 import type { Doc } from "yjs";
 import { addMemberContacts, inboxToken, publicKeys, readMembers, removeOwnCard, signCard, writeOwnCard } from "../collab/index.js";
 import type { ShareConnection } from "../collab/session/index.js";
@@ -17,6 +18,8 @@ export interface InboxReset { clear: () => void; invalidate: () => void }
 export interface CardFlow {
   setInvitationsEnabled: (on: boolean) => Promise<void>;
   updateAfterRotation: (change: { previousUrl: string; relayUrl: string }) => Promise<void>;
+  registerDirectory: () => Promise<void>;
+  syncDirectory: (options?: { remoteAccess?: boolean }) => Promise<void>;
 }
 
 /** Runs `run` on every open share; a share that fails is logged and skipped. */
@@ -40,6 +43,17 @@ export async function learnContacts(ports: ShareFlowPorts, state: Ready, except?
 async function register(context: InvitationContext, state: Ready, relayUrl: string): Promise<void> {
   const keys = await publicKeys(state.identity);
   await context.directory!.register({ inboxUrl: relayUrl, inboxToken: await inboxToken(state.account.ownerSecret, state.own), ...keys });
+}
+
+/**
+ * Registers the row with `relayUrl` when it names another relay, or when there is none and `create`; never touches the switch or the
+ * cards. The row may predate the switch (Remote access registers it too), so it is read from the directory rather than assumed.
+ */
+async function followRelay(context: InvitationContext, relayUrl: string, create: boolean): Promise<void> {
+  const row = await context.directory!.self();
+  if (row === undefined ? !create : row === relayUrl) { return; }
+  const state = await context.ready(true);
+  if (state) { await register(context, state, relayUrl); }
 }
 
 async function writeCard(context: InvitationContext, state: Ready, index: Doc, relayUrl: string): Promise<void> {
@@ -91,11 +105,34 @@ export function createCards(context: InvitationContext, inbox: InboxReset): Card
     },
     updateAfterRotation: async ({ relayUrl }) => {
       const state = await context.ready();
-      if (!state) { return; }
+      if (!state) {
+        // Invitations off: a row Remote access registered still has to follow, or labshelf.org/app looks for a relay that is gone.
+        if (!context.invitationPorts) { return; }
+        await followRelay(context, relayUrl, false)
+          .catch((error: unknown) => context.ports.logger.error(LOG_MODULE, error, { action: "move the directory row to the new relay" }));
+        return;
+      }
       // The cards go first, so a failing registration never leaves the shares naming the old relay.
       await forEachShare(context.ports, "move the card", (connection) => writeCard(context, state, connection.session.index, relayUrl));
       await register(context, state, relayUrl).catch((error: unknown) => context.ports.logger.error(LOG_MODULE, error, { action: "register the new relay" }));
       inbox.invalidate();
+    },
+    registerDirectory: async () => {
+      if (!context.invitationPorts) { throw new Error(NO_INVITATIONS); }
+      const state = await context.ready(true);
+      if (!state) { throw new Error(NO_RELAY); }
+      await register(context, state, state.account.relayUrl);
+    },
+    syncDirectory: async ({ remoteAccess = false } = {}) => {
+      const invitationPorts = context.invitationPorts;
+      if (!invitationPorts) { return; }
+      try {
+        const account = await context.ports.relay.get();
+        if (!account) { return; }
+        await followRelay(context, account.relayUrl, remoteAccess || await invitationPorts.enabled.get());
+      } catch (error) {
+        await context.ports.logger.error(LOG_MODULE, error, { action: "move the directory row to the current relay" });
+      }
     },
   };
 }

@@ -17,7 +17,7 @@ import { createBrowserConsultIo } from "../consult/consultHost";
 import { createPickedFiles } from "../consult/pickedFile";
 import { createPageRelay, openBrowserRelayAccountStore, type PageRelay } from "../relay";
 import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, movePaperNotes, onPaperRecordsRebuilt } from "../storage";
-import { onLocalFileChanges, reportPageWrites } from "../collab";
+import { invitationsOf, onLocalFileChanges, reportPageWrites } from "../collab";
 import { createBrowserProjectContent, showInOpenEditor } from "../writing";
 import { createBrowserCiteKeyRenameIo } from "./citeKeyRenameIo";
 import { attachDetailsReveal, createRightPane, mergeEndpoints, mountPageDetails, PAGE_CAPABILITIES, PAGE_LABELS, splitDetailsChannels } from "./details";
@@ -382,7 +382,12 @@ async function boot(): Promise<void> {
     openPaper: async (paperId) => { workspace.openTab("paper", { paperId }); },
     openPaperNotes: (paperId) => { workspace.openTab("paper-notes", { paperId }); },
   });
-  const remoteAccess = createPageRemoteAccess({ relayAccounts, sharing: libraryHost.sharing, papers: libraryHost.papers, fs, log });
+  // The invitations exist once the Projects load; they hold the identity the directory row is registered with.
+  const registerDirectory = async (): Promise<void> => {
+    if (!project) { throw new Error("LabShelf is still loading this library; try again in a moment."); }
+    await invitationsOf(project.projectSharing.ports).registerDirectory();
+  };
+  const remoteAccess = createPageRemoteAccess({ relayAccounts, registerDirectory, papers: libraryHost.papers, fs, log });
   startMirrorTriggers(remoteAccess);
   setPaperTabNames(libraryHost.paperTabName);
   attachHashHandlers(host, libraryHost.paperIdAtPath);

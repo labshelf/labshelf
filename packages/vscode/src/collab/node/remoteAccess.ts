@@ -9,7 +9,7 @@ import { provideAccountDesktop } from "../../account/index.js";
 import type { CollabHost } from "./commands.js";
 
 export type RemoteAccessController = Pick<LibraryRootController, "currentServices"> & Partial<Pick<LibraryRootController, "onDidChangeRoot">>;
-export type RemoteAccessHost = Pick<CollabHost, "relay" | "logger" | "libraryRoot"> & { invitations: Pick<Invitations, "invitationsEnabled" | "setInvitationsEnabled"> };
+export type RemoteAccessHost = Pick<CollabHost, "relay" | "logger" | "libraryRoot"> & { invitations: Pick<Invitations, "invitationsEnabled" | "setInvitationsEnabled" | "registerDirectory"> };
 
 /** The Account tab's connect, disconnect and Remote access; the Mirror trigger follows the open library: on start, after each external-change batch and after a change of library. */
 export function registerRemoteAccess(
@@ -20,7 +20,8 @@ export function registerRemoteAccess(
   const remote = createDesktopRemoteLibrary({
     state: context.globalState, libraryRoot: host.libraryRoot, services: () => controller.currentServices(), relay: host.relay, logger: host.logger,
     accessToken,
-    enableInvitations: async () => { await host.invitations.setInvitationsEnabled(true); },
+    // Remote access needs only the row labshelf.org/app reads; invitations by email stay as the owner set them.
+    registerDirectory: () => host.invitations.registerDirectory(),
     bucket: { bind: () => bindMirrorBucket(relayDeps), unbind: () => unbindMirrorBucket(relayDeps) },
   });
   // Only a sign-in token can read the email; a pasted API token shows the relay alone.

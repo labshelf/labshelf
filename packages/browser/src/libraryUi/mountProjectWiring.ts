@@ -16,6 +16,7 @@ import {
 import { createHelperProject } from "@labshelf/core/helper";
 import { createBrowserLatexHelper } from "../helper";
 import { readSettings } from "../platform";
+import { readRemoteAccessFlag } from "../remoteLibrary";
 import { retireOwnRelayIfDue, startRelayChecks, updateOwnRelayOnStart, type PageRelay } from "../relay";
 import { createBrowserProjectContent, createOpenProjectSnapshot, createProjectSession, createProjectsSource, openRestoredProject, showInOpenEditor, type SessionNotes } from "../writing";
 import { createSidebarProjects, type SidebarProjects } from "./sidebar";
@@ -23,7 +24,7 @@ import type { ProjectServices } from "./editorArea";
 import type { Workspace } from "./editorArea";
 import { runJoinProjectDialog, showToast } from "@labshelf/core/dom";
 import { createBrowserProjects, createProjectNoteFiles, readCurrentLibraryId, readLibraryLocations } from "../storage";
-import { createCommentThreads, createFileSuggestions, createPageShare, createResumeReports, createRoutedCommentThreads, createRoutedSuggestions, type PageShare, type PageShareSpaces } from "../collab";
+import { createCommentThreads, createFileSuggestions, createPageShare, invitationsOf, createResumeReports, createRoutedCommentThreads, createRoutedSuggestions, type PageShare, type PageShareSpaces } from "../collab";
 
 interface PageSharingWiringOptions {
   logger: ILogger;
@@ -136,7 +137,10 @@ export function mountProjectWiring({ workspace, fs, logger, openTab, relay, rela
   const comments = createRoutedCommentThreads({ files: createCommentThreads({ fs, session, logger }), shares: sharing.shares, session });
   const suggestions = createRoutedSuggestions({ files: createFileSuggestions({ fs, session, logger }), shares: sharing.shares });
   // Never awaited: mounting does not wait on the network. The repair and update run first, then a rotated-out relay past its grace period goes.
-  void updateOwnRelayOnStart(logger, { offerToShares: wired.offerRelayToShares, withdrawFromShares: wired.withdrawRelayFromShares })
+  void updateOwnRelayOnStart(logger, {
+    offerToShares: wired.offerRelayToShares, withdrawFromShares: wired.withdrawRelayFromShares,
+    syncDirectory: async () => invitationsOf(sharing.ports).syncDirectory({ remoteAccess: await readRemoteAccessFlag() }),
+  })
     .then(() => retireOwnRelayIfDue(logger));
   const stopRelayChecks = startRelayChecks({
     logger, hasOpenShare: () => sharing.shares.list().length > 0,

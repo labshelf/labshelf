@@ -5,7 +5,7 @@ import {
   exportDeckFromFiles, parseMirrorState, posixPathOps, readCloudflareEmail, selectMirrorFiles, serializeMirrorState, unbindMirrorBucket,
   type AccountRemote, type DeckFileIo, type ILogger, type LibraryFileSystem,
   type MirrorEditFiles, type MirrorPaper, type MirrorRelay, type MirrorSelectionDeps, type MirrorStateStore, type MirrorStorage,
-  type PaperRecord, type RelayAccount, type RemoteAccess, type RemoteAccessResult, type ShareHost,
+  type PaperRecord, type RelayAccount, type RemoteAccess, type RemoteAccessResult,
 } from "@labshelf/core";
 import { bx } from "../platform";
 import { createBackgroundRelayDeps } from "../relay";
@@ -126,13 +126,15 @@ export interface PageRemoteAccess {
 
 export interface PageRemoteAccessDeps {
   relayAccounts: { get(): Promise<RelayAccount | undefined> };
-  sharing: Pick<ShareHost, "setInvitationsEnabled">;
+  /** Registers the directory row with the current relay (the invitations' `registerDirectory`); never turns invitations by email on. */
+  registerDirectory(): Promise<void>;
   papers(): PaperRecord[] | Promise<PaperRecord[]>;
   fs: LibraryFileSystem;
   log: ILogger;
 }
 
-const readFlag = async (): Promise<boolean> => {
+/** Whether Remote access is on for the library open in this browser. */
+export const readRemoteAccessFlag = async (): Promise<boolean> => {
   const key = remoteFlagName(await readCurrentLibraryId());
   return (await bx.storage.local.get(key))[key] === true;
 };
@@ -147,7 +149,7 @@ interface Built { access: RemoteAccess; runner: ReturnType<typeof createMirrorRu
 
 /** The core access and the Mirror runner for one Cloudflare account, over this library's files; each run's storage goes to `record`. */
 async function buildMirror(deps: PageRemoteAccessDeps, account: RelayAccount, record: (storage: MirrorStorage) => void): Promise<Built> {
-  const { sharing, fs, log } = deps;
+  const { fs, log } = deps;
   const exportDeck = createDeckExporter(fs);
   const state = createBrowserMirrorStateStore(storageArea, readCurrentLibraryId);
   const libraryId = await readCurrentLibraryId();
@@ -180,7 +182,8 @@ async function buildMirror(deps: PageRemoteAccessDeps, account: RelayAccount, re
   const access = createRemoteAccess({
     readEmail: async () => readCloudflareEmail(await accessToken()),
     relay, runner, state, selection,
-    directory: { self: () => directory.self(), register: async () => { await sharing.setInvitationsEnabled(true); } },
+    // Remote access needs only the row labshelf.org/app reads; invitations by email stay as the owner set them.
+    directory: { relayUrl: account.relayUrl, self: () => directory.self(), register: () => deps.registerDirectory() },
   });
   return { access, runner, relay, state, files };
 }
@@ -256,7 +259,7 @@ export function createPageRemoteAccess(deps: PageRemoteAccessDeps): PageRemoteAc
 
   const access = accessOver(build);
   const remote = createAccountRemote({
-    flag: { read: readFlag, write: writeFlag },
+    flag: { read: readRemoteAccessFlag, write: writeFlag },
     access,
     bucket: {
       bind: () => bindMirrorBucket(createBackgroundRelayDeps(log)),
@@ -270,7 +273,7 @@ export function createPageRemoteAccess(deps: PageRemoteAccessDeps): PageRemoteAc
 
   const guarded = (action: string, job: (built: Built) => Promise<unknown>) => async (): Promise<void> => {
     try {
-      if (!(await readFlag())) return;
+      if (!(await readRemoteAccessFlag())) return;
       const built = await build();
       if (!built) return;
       await job(built);

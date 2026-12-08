@@ -51,6 +51,13 @@ export interface Invitations {
   publishCard(connection: ShareConnection): Promise<void>;
   /** Plugs into RotateRelayDeps.updateRegistration: moves the registration and the cards to the new relay. */
   updateAfterRotation(change: { previousUrl: string; relayUrl: string }): Promise<void>;
+  /** Registers the directory row with the current relay for Remote access, without turning invitations on or publishing a card. */
+  registerDirectory(): Promise<void>;
+  /**
+   * Re-registers the directory row with the current relay when it names another one; a missing row is registered only while
+   * invitations or `remoteAccess` are on. Never turns invitations on; a failure is logged, never thrown. The apps run it at start-up.
+   */
+  syncDirectory(options?: { remoteAccess?: boolean }): Promise<void>;
 }
 
 export const INVITATION_NOT_FOUND = "No LabShelf invitations for this email; copy the invite link instead";
@@ -224,5 +231,7 @@ export function createInvitations(ports: ShareFlowPorts, options: { directory?: 
     setInvitationsEnabled: cards.setInvitationsEnabled,
     publishCard: (connection) => publishCard(context, connection),
     updateAfterRotation: cards.updateAfterRotation,
+    registerDirectory: cards.registerDirectory,
+    syncDirectory: cards.syncDirectory,
   };
 }

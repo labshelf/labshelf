@@ -144,7 +144,7 @@ All on the owner's relay Worker, JSON with `v` like the other [relay endpoints](
 
 - Remote access is off by default. Its switch lives in the Account tab both apps open, below the Cloudflare section.
 - The switch works only with Cloudflare connected by sign-in: the owner email is read from `GET /client/v4/user` with the sign-in's access token. A pasted API token has no user-details access, so the switch answers "Remote access needs Cloudflare sign-in" and stays off. With no Cloudflare connection the switch is disabled and says "Connect Cloudflare first".
-- Turning it on stores the owner's Cloudflare email (`PUT /mirror/owner`), registers the relay in the directory when it is missing, runs the first sync and keeps the on flag. The flag is stored per library, on the device that turned it on.
+- Turning it on stores the owner's Cloudflare email (`PUT /mirror/owner`), registers the directory row (`registerDirectory`) when it is missing or names another relay, without turning invitations by email on, runs the first sync and keeps the on flag. The flag is stored per library, on the device that turned it on.
 - Turning it off sends `DELETE /mirror/rows`, which deletes every row, the pending edits and the owner email, so the page answers `off`, and removes the device's table. The flag is kept only after the change succeeded; a failure shows its message under the switch.
 
 ## Account tab

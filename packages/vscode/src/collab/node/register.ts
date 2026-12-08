@@ -30,7 +30,7 @@ import {
 import { createDeviceIdentity, createDeviceLocalLayout, createNodeProjectReadCompositionRoot, NodeLibraryFileSystem } from "@labshelf/core/node";
 import type { LibraryRootController } from "../../activation/index.js";
 import { openLibraryLogger } from "../../activation/index.js";
-import { openRelayAccounts, registerRelay, withDevRelayAccount, CONNECT_RELAY_COMMAND } from "../../relay/node/index.js";
+import { isRemoteAccessOn, openRelayAccounts, registerRelay, withDevRelayAccount, CONNECT_RELAY_COMMAND } from "../../relay/node/index.js";
 import { createUserNameStore, readPresenceUser } from "../../account/index.js";
 import { readOsUserName } from "../../account/node/osUserName.js";
 import type { WritingProjects } from "../../writing/index.js";
@@ -289,6 +289,8 @@ export function createLibraryInvitations(libraryRoot: () => string | undefined, 
     setInvitationsEnabled: (on) => active().setInvitationsEnabled(on),
     publishCard: (connection) => active().publishCard(connection),
     updateAfterRotation: (change) => active().updateAfterRotation(change),
+    registerDirectory: () => active().registerDirectory(),
+    syncDirectory: (options) => active().syncDirectory(options),
   };
 }
 
@@ -381,6 +383,11 @@ export function registerCollab(context: vscode.ExtensionContext, controller: Con
     withdrawFromShares: (relayUrl) => removeOwnRelayOfferFromShares(host.ports, relayUrl),
     hasOpenShare: () => host.ports.shares.list().length > 0,
     updateRegistration: (change) => host.invitations.updateAfterRotation(change),
+    // A closed library has no identity to register with; the next start with it open repairs the row.
+    syncDirectory: async () => {
+      const root = host.libraryRoot();
+      if (root) { await host.invitations.syncDirectory({ remoteAccess: isRemoteAccessOn(context.globalState, root) }); }
+    },
   };
   registerRelay(context, relayDeps);
   registerRemoteAccess(context, controller, host, createAccessToken(host.relay, host.logger), osUserName());

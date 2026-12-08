@@ -197,8 +197,8 @@ export interface DesktopRemoteDeps {
   relay: RelayAccountStore;
   /** The Cloudflare access token of the stored account; rejects without one. */
   accessToken(): Promise<string>;
-  /** The directory registration: turns Receive invitations by email on. */
-  enableInvitations(): Promise<void>;
+  /** Registers the directory row with the current relay (the invitations' `registerDirectory`); never turns invitations by email on. */
+  registerDirectory(): Promise<void>;
   /** Binds or unbinds the R2 bucket on the share Worker. */
   bucket: { bind(): Promise<void>; unbind(): Promise<void> };
   logger: ILogger;
@@ -216,6 +216,11 @@ interface Built {
 }
 
 const flagKey = (root: string): string => `labshelf.remoteAccess.${deriveLibraryKey(root)}`;
+/** True when Remote access is on for the library at `root`. */
+export function isRemoteAccessOn(state: DesktopRemoteDeps["state"], root: string): boolean {
+  return state.get<boolean>(flagKey(root)) === true;
+}
+
 const isBuilt = (built: Built | RemoteAccessResult): built is Built => "runner" in built;
 
 /** The access and the runner of the library and relay open now; the reason when there is none. Each run's storage goes to `record`. */
@@ -260,7 +265,7 @@ async function buildRemote(deps: DesktopRemoteDeps, record: (root: string, stora
     readEmail: async () => readCloudflareEmail(await deps.accessToken()),
     relay, runner, state,
     selection: async () => selection,
-    directory: { self: () => directory.self(), register: () => deps.enableInvitations() },
+    directory: { relayUrl: account.relayUrl, self: () => directory.self(), register: () => deps.registerDirectory() },
   });
   return { access, runner, relay, state, files };
 }
@@ -297,7 +302,7 @@ export function createDesktopRemoteLibrary(deps: DesktopRemoteDeps): { remoteAcc
   const build = (): Promise<Built | RemoteAccessResult> => buildRemote(deps, (root, storage) => { last = { root, storage }; });
   const isOn = (): boolean => {
     const root = deps.libraryRoot();
-    return root !== undefined && deps.state.get<boolean>(flagKey(root)) === true;
+    return root !== undefined && isRemoteAccessOn(deps.state, root);
   };
   const trigger = createMirrorTrigger({
     isOn,

@@ -46,6 +46,13 @@ async function updateRelayOnStart(deps: RotateDeps): Promise<void> {
   reportRepair(repair);
 }
 
+/** After the repair, the directory row follows the stored relay, so labshelf.org/app finds it; a failure is retried on the next start. */
+async function syncDirectoryOnStart(deps: RegisterRelayDeps): Promise<void> {
+  if (!deps.syncDirectory || !(await deps.accounts.get())) { return; }
+  // Silent: the owner did not ask for it, and the next start tries again.
+  await deps.syncDirectory().catch((error: unknown) => deps.logger.error("relay", error, { action: "move the directory row to the relay" }));
+}
+
 export const DISCONNECT_RELAY_COMMAND = "labshelf.relay.disconnect";
 
 interface DisconnectDeps extends ConnectDeps {
@@ -58,6 +65,8 @@ export interface RegisterRelayDeps extends DisconnectDeps {
   hasOpenShare(): boolean;
   /** Moves the directory registration and the cards to the new relay after a rotation (the invitations' `updateAfterRotation`). */
   updateRegistration?(change: { previousUrl: string; relayUrl: string }): Promise<void>;
+  /** Moves a directory row left on another relay to the current one (the invitations' `syncDirectory`); never throws. */
+  syncDirectory?(): Promise<void>;
 }
 
 async function confirmDisconnect(relayUrl: string): Promise<boolean> {
@@ -98,5 +107,5 @@ export function registerRelay(context: vscode.ExtensionContext, deps: RegisterRe
   );
   registerRotation(context, rotateDeps);
   // Never awaited: activation does not wait on the network.
-  void updateRelayOnStart(rotateDeps).then(() => retireRotatedOutRelay(rotateDeps));
+  void updateRelayOnStart(rotateDeps).then(() => syncDirectoryOnStart(deps)).then(() => retireRotatedOutRelay(rotateDeps));
 }

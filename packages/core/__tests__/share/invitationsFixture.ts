@@ -49,6 +49,10 @@ export class World {
     if (!email || this.unauthorized.has(token)) { return this.json(401, { error: "unauthorized" }); }
     if (path === "/register") { this.rows.set(email, body as unknown as Row); return this.json(200, { ok: true }); }
     if (path === "/unregister") { this.rows.delete(email); return this.json(200, { ok: true }); }
+    if (path === "/self") {
+      const own = this.rows.get(email);
+      return own ? this.json(200, { relayUrl: own.inboxUrl }) : this.json(404, { error: "not_found" });
+    }
     if (!this.rows.has(email)) { return this.json(401, { error: "unauthorized" }); }
     const row = this.rows.get(String(body?.["email"]).toLowerCase());
     if (!row) { return this.json(404, { error: "not_found" }); }

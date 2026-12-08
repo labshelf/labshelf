@@ -115,6 +115,79 @@ describe("enabling invitations", () => {
   });
 });
 
+describe("the directory row for Remote access", () => {
+  const STALE = "https://ls-rotated-out.relay.example";
+
+  async function staleRow(world: World, who: Person): Promise<void> {
+    const keys = await publicKeys(await importIdentity(who.jwk));
+    world.rows.set(who.email, { inboxUrl: STALE, inboxToken: "old-token", ...keys });
+  }
+
+  it("registers the current relay without turning invitations on or publishing a card", async () => {
+    const { world, alice } = await setup();
+    const index = new Doc();
+    alice.open.set("s1", { shareId: "s1", folder: "projects/s1", session: { index } } as unknown as ShareConnection);
+    await alice.invitations.registerDirectory();
+    expect(world.rows.get(alice.email)?.inboxUrl).toBe(alice.account.relayUrl);
+    expect(alice.enabled).toBe(false);
+    expect(await readMembers(index)).toEqual([]);
+  });
+
+  it("re-registers a stale row with the current relay at start-up, with invitations off", async () => {
+    const { world, alice } = await setup();
+    await staleRow(world, alice);
+    await alice.invitations.syncDirectory();
+    expect(world.rows.get(alice.email)).toEqual(expect.objectContaining({
+      inboxUrl: alice.account.relayUrl, inboxToken: await inboxToken(alice.account.ownerSecret, alice.fingerprint),
+    }));
+    expect(alice.enabled).toBe(false);
+  });
+
+  it("makes no register call when the row already names the current relay", async () => {
+    const { world, alice } = await setup();
+    await alice.invitations.registerDirectory();
+    await alice.invitations.syncDirectory({ remoteAccess: true });
+    expect(world.directoryCalls()).toEqual(["/register", "/self"]);
+  });
+
+  it("creates no row when there is none and neither invitations nor Remote access are on", async () => {
+    const { world, alice } = await setup();
+    await alice.invitations.syncDirectory();
+    expect(world.directoryCalls()).toEqual(["/self"]);
+    expect(world.rows.has(alice.email)).toBe(false);
+  });
+
+  it("registers a missing row while Remote access is on", async () => {
+    const { world, alice } = await setup();
+    await alice.invitations.syncDirectory({ remoteAccess: true });
+    expect(world.rows.get(alice.email)?.inboxUrl).toBe(alice.account.relayUrl);
+    expect(alice.enabled).toBe(false);
+  });
+
+  it("logs a failure instead of throwing", async () => {
+    const { world, alice } = await setup();
+    world.directoryDown = true;
+    await expect(alice.invitations.syncDirectory({ remoteAccess: true })).resolves.toBeUndefined();
+  });
+
+  it("moves an existing row after a rotation with invitations off", async () => {
+    const { world, alice } = await setup();
+    await alice.invitations.registerDirectory();
+    alice.account = { relayUrl: "https://alice2.relay.example", ownerSecret: "new-secret" } as RelayAccount;
+    await alice.invitations.updateAfterRotation({ previousUrl: "https://alice.relay.example", relayUrl: "https://alice2.relay.example" });
+    expect(world.rows.get(alice.email)?.inboxUrl).toBe("https://alice2.relay.example");
+    expect(world.rows.get(alice.email)?.inboxToken).toBe(await inboxToken("new-secret", alice.fingerprint));
+    expect(alice.enabled).toBe(false);
+  });
+
+  it("creates no row after a rotation with invitations off and no row", async () => {
+    const { world, alice } = await setup();
+    alice.account = { relayUrl: "https://alice2.relay.example", ownerSecret: "new-secret" } as RelayAccount;
+    await alice.invitations.updateAfterRotation({ previousUrl: "https://alice.relay.example", relayUrl: "https://alice2.relay.example" });
+    expect(world.directoryCalls()).toEqual(["/self"]);
+  });
+});
+
 describe("invitations over the sharing channel", () => {
   function connect(host: ShareHost) {
     const pair = createLoopbackTransport<ShareCall, ShareReply>();
