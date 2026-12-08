@@ -2,7 +2,7 @@
 import * as vscode from "vscode";
 
 import {
-  COMMENTS_PATH, SOURCE_EDITOR_ACTIONS, bytesToBase64, createPaperFiles, parseSelectionPopupMessage, parseTypingHelpers,
+  COMMENTS_PATH, MAX_PASTED_IMAGE_BYTES, SOURCE_EDITOR_ACTIONS, base64ToBytes, bytesToBase64, createPaperFiles, firstFreeAssetName, isSafeAssetName, pastedAssetFolder, parseSelectionPopupMessage, parseTypingHelpers,
   type Annotation, type CitationScopeRecord, type DictionaryStore, type ILogger, type NoteInsertSource, type PaperNotesStore, type PaperRecord, type ProjectNotesStore, type SourceEditorAction, type SourceEditorInbound, type SourceEditorOutbound, type SelectionPopupPrefs, type TypingHelpers,
 } from "@labshelf/core";
 import type { SourceFileComments, SourceFileSuggestions } from "../../collab/index.js";
@@ -51,6 +51,8 @@ export interface SourceBridgeDeps {
   highlightsOf?(paperId: string): Promise<Annotation[]>;
   /** Opens a paper in the reader, at a page when given. */
   openPaper?(paperId: string, page?: number): void;
+  /** Adds the paper a pasted DOI or arXiv id names to the library; without it that request rejects. */
+  importPaper?(input: string): Promise<PaperRecord>;
   /** The comment manager's port for the file's threads; undefined where it does not run (the web). */
   comments?: SourceFileComments | undefined;
   /** The suggestion store for the file's tracked changes; undefined where it does not run (the web). */
@@ -265,6 +267,26 @@ export async function paperPdf(deps: { library: SourceBridgeDeps["library"]; cit
 }
 
 /**
+ * Writes a pasted image into figures/ beside the edited file, under the first free form of `name`.
+ * @returns its project-relative path
+ */
+async function saveAsset(deps: SourceBridgeDeps, name: string, base64: string): Promise<{ path: string }> {
+  const { projectRoot, uri } = deps;
+  if (!projectRoot || !isSafeAssetName(name)) { throw new Error("outside the project"); }
+  const bytes = base64ToBytes(base64);
+  if (bytes.length > MAX_PASTED_IMAGE_BYTES) { throw new Error(`The image is larger than ${MAX_PASTED_IMAGE_BYTES / 1024 / 1024} MB.`); }
+  const prefix = `${projectRoot.path.replace(/\/$/, "")}/`;
+  if (!uri.path.startsWith(prefix)) { throw new Error("outside the project"); }
+  const file = relativeSegments(uri.path.slice(prefix.length)).join("/");
+  const { target: folder, segments } = resolveInProject(projectRoot, pastedAssetFolder(file));
+  await vscode.workspace.fs.createDirectory(folder);
+  const taken = new Set((await vscode.workspace.fs.readDirectory(folder)).map(([entry]) => entry));
+  const free = firstFreeAssetName(name, taken);
+  await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(folder, free), bytes);
+  return { path: [...segments, free].join("/") };
+}
+
+/**
  * Appends the record to the project's citations.json, then brings the cited paper into the bibliography; the bibliography
  * runs here only, so the page's refreshBibliography asks for nothing, and it runs even when the scope could not be written.
  */
@@ -330,6 +352,11 @@ async function answer(deps: SourceBridgeDeps, method: string, params: unknown): 
     case "citationScopes": return projectRoot ? await readCitationScopesOf(citationsOf(deps).store, projectRoot.fsPath, stringParam(params, "file")) : [];
     // The protocol's parser has checked the record already.
     case "saveCitationScope": await saveCitationScope(deps, (params as { record: CitationScopeRecord }).record); return undefined;
+    case "saveAsset": return await saveAsset(deps, stringParam(params, "name"), stringParam(params, "base64"));
+    case "importPaper": {
+      if (!deps.importPaper) { throw new Error("not available: importPaper"); }
+      return await deps.importPaper(stringParam(params, "input"));
+    }
     case "readFile": return await readProjectFile(projectRoot, stringParam(params, "path"));
     case "listFiles": return await listFolder(projectRoot, params);
     case "listCodeFiles": return projectRoot ? await listWorkspaceCodeFiles(projectRoot) : [];

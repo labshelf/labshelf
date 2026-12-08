@@ -1,10 +1,16 @@
 // LabShelf's clipboard in the rich note editor: a paste or drop of a LabShelf payload inserts the Markdown the note needs
 // (a quote with its page link, a citation, a labelled equation, a note fragment with free labels, converted LaTeX), and a
-// copy or cut writes the selection as the file's Markdown, the payload and HTML a word processor pastes.
+// copy or cut writes the selection as the file's Markdown, the payload and HTML a word processor pastes. A paste of Word
+// or Google Docs HTML becomes Markdown with its headings nested under the caret's, and a lone DOI or arXiv id a citation.
 import { Fragment, Slice, type Node } from "prosemirror-model";
 import { Plugin, TextSelection, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { readClip, writeClipFlavours, type ClipboardDataLike, type LabshelfClip } from "../../clipboard/payload.js";
+import { createOfficeCitationResolver, parsePastedIdentifier, type PastedIdentifier } from "../../clipboard/libraryMatch.js";
+import { detectOfficeSource, officeHtmlToMarkdown } from "../../clipboard/office/index.js";
+import { formatError } from "../../index.js";
+import type { PaperChoice, PaperObjectsPort } from "../../paperObjects/index.js";
+import { showToast } from "../../ui/dom/index.js";
 import { parsePaperLink } from "../../library/index.js";
 import { clipToMarkdown, crossRefLabelsIn } from "../clipMarkdown.js";
 import { markdownToClipboardHtml, type TexToMathml } from "../clipboardHtml.js";
@@ -15,17 +21,26 @@ import { bodyToDoc, docToBody, qmdSchema } from "../editor/index.js";
  * items, whose labels a pasted one avoids like those of this body. `loadMathml` gives the TeX to MathML converter of the
  * HTML flavour, loaded on the first focus; until it resolves (or when it fails) math is copied as its TeX.
  */
-export interface ClipboardPluginOptions { editable: boolean; otherBodies?: () => readonly string[]; loadMathml?: () => Promise<TexToMathml> }
+export interface ClipboardPluginOptions {
+  editable: boolean; otherBodies?: () => readonly string[]; loadMathml?: () => Promise<TexToMathml>;
+  /** Library papers, read on focus, which a citation field of pasted Word or Google Docs HTML is resolved against by title. */
+  papers?: Pick<PaperObjectsPort, "papers">;
+  /** Finds or imports the paper of a pasted DOI or arXiv id; without it such a paste is text. */
+  library?: NoteLibraryPort;
+}
+
+/** The library as a note's paste of an identifier reaches it: the paper it names, found or added. */
+export interface NoteLibraryPort {
+  /** The library paper with the identifier's DOI or arXiv id, if any. */
+  findByIdentifier(input: string): Promise<{ citeKey: string } | undefined>;
+  /** Adds the paper the identifier names to the library; rejects when it cannot. */
+  importByIdentifier(input: string): Promise<{ citeKey: string }>;
+}
+
+/** How long papers read on focus serve a citation field before the next focus reads them again. */
+const PAPERS_TTL_MS = 30_000;
 
 const loadCoreMathml = (): Promise<TexToMathml> => import("../../latex/hover/index.js").then((math) => math.texToMathml);
-
-/**
- * The paste of a word processor's HTML (Word, Google Docs) without a LabShelf payload; true when it inserted something.
- * Nothing handles it yet: the editor's own paste goes on.
- */
-function pasteExternal(_view: EditorView, _data: ClipboardDataLike): boolean {
-  return false;
-}
 
 /** The top-level blocks with the canonical gap (one blank line, none first), so pasted blocks sit apart from their neighbours. */
 function withCanonicalGaps(content: Fragment): Fragment {
@@ -78,6 +93,52 @@ function pastePaperLink(view: EditorView, text: string): boolean {
   return true;
 }
 
+/** The level of the last heading before the caret in this item; 0 without one. */
+function headingLevelBefore(view: EditorView): number {
+  let level = 0;
+  view.state.doc.nodesBetween(0, view.state.selection.from, (node) => {
+    if (node.type === qmdSchema.nodes.heading) level = Number(node.attrs.level) || 0;
+    return node.isBlock && !node.isTextblock;
+  });
+  return level;
+}
+
+/** Word or Google Docs HTML as note Markdown, headings nested under the caret's, citation fields of library papers cited; true when it inserted. */
+function pasteOffice(view: EditorView, data: ClipboardDataLike, papers: readonly PaperChoice[], otherBodies: ClipboardPluginOptions["otherBodies"]): boolean {
+  const html = data.getData("text/html");
+  if (!html || detectOfficeSource(html) === "other") return false;
+  const markdown = officeHtmlToMarkdown(html, { baseLevel: headingLevelBefore(view), resolveCitation: createOfficeCitationResolver(papers) });
+  insertBlocks(view, clipFragment(view, { v: 1, items: [{ kind: "markdown", markdown }] }, otherBodies), undefined);
+  return true;
+}
+
+/** A range waiting for an async paste, moved by the transactions applied meanwhile. */
+interface PendingRange { from: number; to: number }
+
+/** A lone DOI or arXiv id as `[@key]` of its library paper, added first when the library lacks it; on failure the text as pasted. */
+async function pasteIdentifier(view: EditorView, identifier: PastedIdentifier, range: PendingRange, library: NoteLibraryPort): Promise<void> {
+  const write = (blocks: Fragment): void => {
+    if (view.isDestroyed) return;
+    if (range.to > range.from) view.dispatch(view.state.tr.delete(range.from, range.to));
+    insertBlocks(view, blocks, range.from);
+  };
+  let paper = await library.findByIdentifier(identifier.input).catch(() => undefined);
+  if (!paper) {
+    const done = showToast(`Adding ${identifier.input} to the library…`);
+    try {
+      paper = await library.importByIdentifier(identifier.input);
+    } catch (error) {
+      write(plainTextFragment(identifier.input));
+      showToast(`Could not add ${identifier.input}: ${formatError(error)}`, "error");
+      return;
+    } finally {
+      done();
+    }
+  }
+  write(bodyToDoc(`[@${paper.citeKey}]`).content);
+  showToast(`Cited ${paper.citeKey}`, "ok");
+}
+
 /**
  * The selection as the file holds it: the text of a range inside one textblock as a paragraph, otherwise the selected
  * blocks (open lists and tables included) with no blank line first and no line ending last.
@@ -111,8 +172,8 @@ function copySelection(view: EditorView, event: ClipboardEvent, cut: boolean, ma
 
 /**
  * Reads LabShelf payloads on paste and drop of an editable view (image files are left to imageFilesPlugin, registered
- * before) and writes all three flavours on copy and cut. A paste without a payload goes to {@link pasteExternal}, then a
- * lone paper link, then the editor's own paste.
+ * before) and writes all three flavours on copy and cut. A paste without a payload goes to Word or Google Docs HTML, then
+ * a lone DOI or arXiv id (with `library`), then a lone paper link, then the editor's own paste.
  */
 export function clipboardPlugin(options: ClipboardPluginOptions): Plugin {
   let mathml: TexToMathml | undefined;
@@ -122,7 +183,28 @@ export function clipboardPlugin(options: ClipboardPluginOptions): Plugin {
     loading = true;
     (options.loadMathml ?? loadCoreMathml)().then((convert) => { mathml = convert; }, () => { /* math stays TeX on the clipboard */ });
   };
+  // A citation field is converted while the paste event lasts, so the papers are read ahead, on focus.
+  const papers = { list: [] as readonly PaperChoice[], at: 0, loading: false };
+  const loadPapers = (): void => {
+    if (!options.papers || papers.loading || Date.now() - papers.at < PAPERS_TTL_MS) return;
+    papers.loading = true;
+    options.papers.papers("").then((list) => { papers.list = list; papers.at = Date.now(); }, () => undefined).finally(() => { papers.loading = false; });
+  };
+  const pending = new Set<PendingRange>();
   return new Plugin({
+    // Text typed while a pasted identifier is looked up stays before the citation, which goes where the selection was.
+    state: {
+      init: () => null,
+      apply(tr) {
+        if (tr.docChanged) {
+          for (const range of pending) {
+            range.from = tr.mapping.map(range.from, 1);
+            range.to = Math.max(range.from, tr.mapping.map(range.to, -1));
+          }
+        }
+        return null;
+      },
+    },
     props: {
       handlePaste(view, event) {
         const data = event.clipboardData;
@@ -133,7 +215,15 @@ export function clipboardPlugin(options: ClipboardPluginOptions): Plugin {
           insertBlocks(view, clipFragment(view, clip, options.otherBodies), undefined);
           return true;
         }
-        if (pasteExternal(view, data)) { event.preventDefault(); return true; }
+        if (pasteOffice(view, data, papers.list, options.otherBodies)) { event.preventDefault(); return true; }
+        const identifier = options.library && view.state.selection.$from.parent.inlineContent ? parsePastedIdentifier(data.getData("text/plain")) : undefined;
+        if (identifier && options.library) {
+          event.preventDefault();
+          const range: PendingRange = { from: view.state.selection.from, to: view.state.selection.to };
+          pending.add(range);
+          void pasteIdentifier(view, identifier, range, options.library).finally(() => pending.delete(range));
+          return true;
+        }
         if (pastePaperLink(view, data.getData("text/plain"))) { event.preventDefault(); return true; }
         return false;
       },
@@ -148,7 +238,7 @@ export function clipboardPlugin(options: ClipboardPluginOptions): Plugin {
         return true;
       },
       handleDOMEvents: {
-        focus() { loadMathml(); return false; },
+        focus() { loadMathml(); loadPapers(); return false; },
         copy(view, event) { return copySelection(view, event, false, mathml); },
         cut(view, event) { return copySelection(view, event, true, mathml); },
       },

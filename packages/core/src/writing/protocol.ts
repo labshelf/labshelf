@@ -10,6 +10,7 @@ import { OUTPUT_REQUEST_PARAMS, type OutputRequestMethod } from "./outputRequest
 import { isNotesPanelPath } from "../qmd/sourceNotes.js";
 import { formatCitationScopes, parseCitationScopes, type CitationScopeRecord } from "./citations/citationScopes.js";
 import type { ProjectGlossaryAction } from "../glossary/projectGlossaryRuntime.js";
+import { MAX_PASTED_IMAGE_BYTES, isSafeAssetName } from "./clipboard/pasteSource.js";
 
 interface SourceProblem { line: number; severity: "error" | "warning" | "info"; message: string }
 interface SourceComment { author: string; body: string; createdAt: string }
@@ -83,6 +84,9 @@ type SourceEditorRequestMethod =
   // Cite from Library and the cite hover: the pdf.js assets (the talk and poster workspace's too), a paper's PDF as base64,
   // saving a citation's scope ({ record }; the host then brings the paper into the bibliography) and the scope records of a project file.
   | "pdfAssets" | "paperPdf" | "saveCitationScope" | "citationScopes"
+  // Pastes from other applications: an image saved under figures/ beside the file ({ name, base64 } → { path }, project-relative,
+  // the first free name), and the paper a DOI or arXiv id names added to the library ({ input } → its PaperRecord).
+  | "saveAsset" | "importPaper"
   // The talk and poster workspace: the built PDF, a build, an image pick, Export PDF and the problems list.
   | "deckPdf" | "deckBuild" | "deckPickImage" | "deckDropImage" | "deckExportPdf" | "deckStylePreview" | "showProblems"
   // The library's deck Kits: list, save (a kit with an optional logo as base64) and an image pick that gives bytes.
@@ -340,6 +344,10 @@ function parseGlossaryAction(value: unknown): ProjectGlossaryAction | undefined 
   }
 }
 
+/** The base64 length of the largest pasted image, and the longest identifier a paste imports. */
+const MAX_ASSET_BASE64 = Math.ceil(MAX_PASTED_IMAGE_BYTES / 3) * 4;
+const MAX_IDENTIFIER_INPUT = 2_000;
+
 /** Params of each request method, validated and rebuilt so unknown keys never pass through. */
 const PARAMS: Record<SourceEditorRequestMethod, Parse<Record<string, unknown>>> = {
   papers: (p) => isRecord(p) ? {} : undefined,
@@ -397,6 +405,9 @@ const PARAMS: Record<SourceEditorRequestMethod, Parse<Record<string, unknown>>> 
     const record = isRecord(p) ? parseScopeRecord(p.record) : undefined;
     return record && { record };
   },
+  saveAsset: (p) => isRecord(p) && isString(p.name) && isSafeAssetName(p.name) && isString(p.base64) && p.base64.length <= MAX_ASSET_BASE64
+    ? { name: p.name, base64: p.base64 } : undefined,
+  importPaper: (p) => isRecord(p) && isString(p.input) && p.input.length <= MAX_IDENTIFIER_INPUT ? { input: p.input } : undefined,
   deckPdf: (p) => isRecord(p) ? {} : undefined,
   deckBuild: (p) => isRecord(p) ? {} : undefined,
   deckPickImage: (p) => isRecord(p) ? {} : undefined,

@@ -75,6 +75,10 @@ export interface SourceEditorDeps {
   outputLinks?: OutputLinkSupport;
   /** Where Cite from Library saves a citation's scope and refreshes the bibliography; the popup reads `papers`, `pdfOf`, `highlightsOf` and `notes`. Without it the editor offers no Cite from Library. */
   libraryCitation?: Pick<LibraryCitationDeps, "saveScope" | "refreshBibliography">;
+  /** Saves a pasted or dropped image under the name (or the first free one) in figures/ beside the file, resolving to its project-relative path; without it an image paste is CodeMirror's. */
+  saveAsset?(name: string, bytes: Uint8Array): Promise<string>;
+  /** Adds the paper a pasted DOI or arXiv id names to the library, for a paste of an identifier the library lacks; without it that paste stays text. */
+  importByIdentifier?(input: string): Promise<PaperRecord>;
   /** The project's own glossary entries that are not hidden, for the hover over a term or a symbol macro; without it the editor mounts no glossary hover. */
   glossary?: { entries(): Promise<readonly GlossaryTerm[]> };
   /** Builds the project's symbol table now, for "Insert symbol table" and the state marks on an inserted table of a LaTeX file; without it the editor offers neither. */
@@ -256,7 +260,10 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   const noteLinks = deps.noteLinks ? createNoteLinks({ language: kind, source: deps.noteLinks, papers: deps.papers, logger }) : undefined;
   const citeFromLibrary = createEditorLibraryCitation(deps);
   const scopedCiting = createEditorScopedCiting(deps);
-  const clipboardPaste = deps.readOnly ? undefined : createClipboardPaste({ language: kind, path, papers: deps.papers, citation: editorCitationDeps(deps), logger });
+  const clipboardPaste = deps.readOnly ? undefined : createClipboardPaste({
+    language: kind, path, papers: deps.papers, citation: editorCitationDeps(deps), logger,
+    ...(deps.saveAsset ? { saveAsset: deps.saveAsset.bind(deps) } : {}), ...(deps.importByIdentifier ? { importByIdentifier: deps.importByIdentifier.bind(deps) } : {}),
+  });
   const codeLinks = deps.codeLinks ? createCodeLinks({ language: kind, source: deps.codeLinks, files: deps.files, logger }) : undefined;
   const outputLinks = deps.outputLinks ? createEditorOutputLinks(deps.outputLinks, { language: kind, path, logger }) : undefined;
   const symbolTable = deps.symbolTable && kind === "latex" ? createSymbolTableLinks({ language: kind, source: deps.symbolTable, logger }) : undefined;

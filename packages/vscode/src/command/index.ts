@@ -5,6 +5,7 @@ export { createFolderActions, moveFolders, registerFolderCommands } from "./fold
 export type { FolderCommandHost } from "./folderCommands";
 export { registerAiCommands } from "./registerAiCommands";
 export { importPapers, importPapersFromDialog, addTextLayersOfAdded } from "./importProgress";
+export { importPaperByIdentifier } from "./importCommands";
 export { listTextLayerJobs, onTextLayerJobsChanged, addTextLayerJobs } from "./textLayerQueue.js";
 export { describeLibraryTextLayers } from "./textLayerCommands.js";
 export type { EnsureServices } from "./commandContext.js";

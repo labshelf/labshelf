@@ -4,3 +4,4 @@ export type { ClipboardDataLike, ClipBox, ClipFlavours, ClipItem, ClipPaper, Lab
 export { combineFlavours, equationFlavours, paperFlavours, quoteFlavours } from "./render.js";
 export { detectOfficeSource, officeHtmlToDocument, officeHtmlToLatex, officeHtmlToMarkdown, ommlToLatex } from "./office/index.js";
 export type { OfficeBlock, OfficeCitationItem, OfficeCitationResolver, OfficeInline, OfficeLatexOptions, OfficeListItem, OfficeMarkdownOptions, OfficeSource } from "./office/index.js";
+export { createOfficeCitationResolver, findPaperByIdentifier, parsePastedIdentifier, type PastedIdentifier } from "./libraryMatch.js";

@@ -12,3 +12,4 @@ export { paintDrawingPng, sanitizeDrawingSvg, type CanvasFactory } from "./drawi
 export { loadCorePlotly } from "./plotView.js";
 export { loadFigureEditor } from "./figureEditor/index.js";
 export { CHART_ICONS, mountTableChartButton, type TableChartButton, type TableChartTarget } from "./tableChartButton.js";
+export type { NoteLibraryPort } from "./clipboardPlugin.js";

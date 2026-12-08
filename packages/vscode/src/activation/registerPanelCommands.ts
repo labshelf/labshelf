@@ -13,7 +13,7 @@ import {
 } from "../libraryUi/index.js";
 import { currentSourceFileComments, currentSourceFileSuggestions } from "../collab/index.js";
 import type { LibraryEvents } from "../library/index.js";
-import { resolvePaper, ensurePaperPdf, createFolderActions, type FolderCommandHost, type ActiveServices, listTextLayerJobs, onTextLayerJobsChanged } from "../command/index.js";
+import { importPaperByIdentifier, resolvePaper, ensurePaperPdf, createFolderActions, type FolderCommandHost, type ActiveServices, listTextLayerJobs, onTextLayerJobsChanged } from "../command/index.js";
 import type { ActiveSource } from "../writing/index.js";
 import type { WritingProjects } from "../writing/projects/index.js";
 import { registerSourceEditor, type EditorPrefsHost } from "../writing/sourceEditor/index.js";
@@ -221,6 +221,11 @@ export function registerPanelCommands(deps: PanelCommandsDeps): void {
     // The same reader the writing view's citations use: no library open lists no papers.
     library: { listPapers: async () => await deps.currentServices()?.paperService.listPapers() ?? [] },
     highlightsOf: async (paperId) => await deps.currentServices()?.paperDataStore.getAnnotations(paperId) ?? [],
+    importPaper: async (input) => {
+      const services = deps.currentServices();
+      if (!services) { throw new Error("Open a library to add papers."); }
+      return await importPaperByIdentifier(services, input);
+    },
     // The reader command takes the page the citation names.
     openPaper: (paperId, page) => { void vscode.commands.executeCommand("labshelf.openPdfViewer", paperId, ...(page === undefined ? [] : [page])); },
     ...deps.sourceEditor,

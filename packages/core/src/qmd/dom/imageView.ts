@@ -154,7 +154,8 @@ export function assetNameFor(name: string, type: string, taken: readonly string[
   return path;
 }
 
-async function bytesOf(file: File): Promise<Uint8Array> {
+/** The bytes of a pasted or dropped file, read through FileReader where File has no arrayBuffer. */
+export async function bytesOf(file: File): Promise<Uint8Array> {
   if (typeof file.arrayBuffer === "function") return new Uint8Array(await file.arrayBuffer());
   // PLATFORM: jsdom's File has no arrayBuffer.
   return new Promise((resolve, reject) => {
