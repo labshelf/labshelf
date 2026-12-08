@@ -5,8 +5,6 @@
 import type { LiteDocument } from "mathjax-full/js/adaptors/lite/Document.js";
 import type { LiteElement } from "mathjax-full/js/adaptors/lite/Element.js";
 import type { LiteText } from "mathjax-full/js/adaptors/lite/Text.js";
-import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
-import { RegisterHTMLHandler } from "mathjax-full/js/handlers/html.js";
 import { TeX } from "mathjax-full/js/input/tex.js";
 import { AllPackages } from "mathjax-full/js/input/tex/AllPackages.js";
 import { mathjax } from "mathjax-full/js/mathjax.js";
@@ -14,9 +12,7 @@ import { SVG } from "mathjax-full/js/output/svg.js";
 
 import { bytesToBase64 } from "../../encoding/index.js";
 import type { MathJaxMacros } from "../sourceProject.js";
-
-const adaptor = liteAdaptor();
-RegisterHTMLHandler(adaptor);
+import { adaptor, rethrowMathError } from "./mathAdaptor.js";
 
 // `autoload` and `require` fetch extensions at run time, which a bundled host cannot do.
 // `noerrors` would hide parse errors; `noundefined` stays, so a macro from a `.sty` the
@@ -54,10 +50,7 @@ export function renderMathSvg(tex: string, display: boolean, macros: MathJaxMacr
   try {
     return adaptor.innerHTML(document.convert(tex, { display }));
   } catch (error) {
-    // MathJax throws a TexError, which is not an Error: callers would print "[object Object]".
-    if (error instanceof Error) throw error;
-    const message = (error as { message?: unknown } | null)?.message;
-    throw new Error(typeof message === "string" ? message : String(error));
+    return rethrowMathError(error);
   }
 }
 

@@ -6,8 +6,8 @@
  * INVARIANT: PDF bytes never cross runtime messaging; the page and the background write the library files themselves.
  */
 import {
-  COMPANION_FETCH_HOSTS, CORS_METADATA_HOSTS, PAPERS_DIR, PDF_FILE, PaperSidecarStore, arxivIdOfRecord, findInLibrary, deriveBaseName, deriveParentDir, formatAnnotationsMarkdown, formatError, formatKeptFieldNotice, formatPdfSourceLabel,
-  createDoiFinder, createPaperFinder, extractIdentifiersFromInput, importNetworkInput, isPdfBytes, isUnderDir, type DirectoryHandleLike, type ImportDeps, type MutationContext, type LibraryFileSystem, type LibraryUiHost, type MissingPdfAction, type PaperRecord, type PdfAccess, type ReadingStatus, type Reference,
+  PAPERS_DIR, PDF_FILE, PaperSidecarStore, arxivIdOfRecord, findInLibrary, deriveBaseName, deriveParentDir, formatAnnotationsMarkdown, formatError, formatKeptFieldNotice, formatPdfSourceLabel,
+  extractIdentifiersFromInput, isPdfBytes, isUnderDir, type DirectoryHandleLike, type LibraryFileSystem, type LibraryUiHost, type MissingPdfAction, type PaperRecord, type PdfAccess, type ReadingStatus, type Reference,
 } from "@labshelf/core";
 import { pickQuickEntry } from "@labshelf/core/dom";
 import { attachPdfToPaper } from "../../capture";
@@ -19,9 +19,8 @@ import type { InboxItem, SiteIndex } from "../../platform/messages";
 import { decodeBase64, deriveIndexKeys } from "../../platform/siteIndex";
 import { openReader } from "../reader";
 import { canPickFolder } from "../../storage/library/location";
-import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, createSidecarPort, refreshFromFiles } from "../../storage";
-import { CompanionNeeded, createFetchBroker } from "../../platform/fetchBroker";
-import { readSiteHelper } from "../../helper/client";
+import { createLibraryFileSystem, createLibraryMutationContext, createSidecarPort, refreshFromFiles } from "../../storage";
+import { createIdentifierImportDeps, runIdentifierImport, type IdentifierImportDeps } from "./identifierImport";
 import type { BrowserMigrationDeps } from "./migration";
 import { getBrowserCellPorts } from "../../helper";
 import type { HostContext } from "./context";
@@ -138,55 +137,15 @@ export async function addTabPaper(ctx: HostContext, _folder: string, _sourceId: 
 
 // ---- Import by identifier (the site)
 
-export interface IdentifierImportDeps {
-  /** The site's fetch broker: CORS hosts direct, the others through the extension or the Helper, else CompanionNeeded. */
-  fetch: typeof fetch;
-  context(): MutationContext;
-  /** Caches the records the import wrote, so the library lists them. */
-  cache(records: PaperRecord[]): Promise<void>;
-}
-
-function createSiteImportDeps(ctx: HostContext): IdentifierImportDeps {
-  return {
-    fetch: createFetchBroker({
-      fetch: (...args) => fetch(...args), extension: getExtensionPort(), helper: readSiteHelper(), corsHosts: CORS_METADATA_HOSTS, proxiedHosts: COMPANION_FETCH_HOSTS,
-    }),
-    context: () => createLibraryMutationContext(ctx.log),
-    cache: cachePaperRecords,
-  };
-}
-
-/** The parts of a paper's import that need no PDF parse: only identifiers reach core's import here, never a link to a PDF. */
-function refusePdfParse(): never {
-  throw new Error("This page imports papers by identifier only");
-}
-
 /**
  * Imports the paper `input` names through core's identifier import, its fetch the broker. A source the broker could not reach for
  * want of a companion turns a failure into the notice that says so, and adds it to the notice of a paper added without that source.
  */
-export async function importByIdentifier(ctx: HostContext, input: string, folder: string, deps: IdentifierImportDeps = createSiteImportDeps(ctx)): Promise<void> {
+export async function importByIdentifier(ctx: HostContext, input: string, folder: string, deps: IdentifierImportDeps = createIdentifierImportDeps(ctx.log)): Promise<void> {
   if (extractIdentifiersFromInput(input).length === 0) { ctx.notice("error", "No arXiv id, DOI, dblp key, PMC id or PMID found"); return; }
-  let companionNeeded: CompanionNeeded | undefined;
-  const watched: typeof fetch = async (request, init) => {
-    try {
-      return await deps.fetch(request, init);
-    } catch (error) {
-      if (error instanceof CompanionNeeded) companionNeeded ??= error;
-      throw error;
-    }
-  };
-  const papers = ctx.snapshots.current().papers;
-  const importDeps: ImportDeps = { parse: refusePdfParse, findByDoi: createDoiFinder(papers), findPaper: createPaperFinder(papers), takenIds: () => papers.map((p) => p.id) };
-  const target = isUnderDir(folder, PAPERS_DIR, "/") ? folder : PAPERS_DIR;
-  const outcome = await importNetworkInput(
-    { ctx: deps.context(), tmpDir: "", download: { fetch: watched }, importDeps: () => importDeps, records: () => papers },
-    input, target,
-  );
-  const notice = companionNeeded?.message;
+  const { outcome, companionNotice: notice } = await runIdentifierImport(input, folder, ctx.snapshots.current().papers, deps);
   switch (outcome.status) {
     case "added": {
-      await deps.cache([outcome.record]);
       await ctx.snapshots.refresh();
       const added = `Added "${outcome.record.title}"`;
       ctx.notice(notice ? "info" : "ok", notice ? `${added}. ${notice}.` : added);

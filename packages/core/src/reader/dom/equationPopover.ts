@@ -13,9 +13,11 @@ import { isReaderKeyEvent } from "./scope.js";
  * an inline form in the card; the popover hands it the key and posts `addAiKey` once it is stored. Without it the button
  * posts `addAiKey` at once and the host asks for the key itself.
  */
-export interface EquationPopoverOptions { container: HTMLElement; post: (message: { type: 'installPix2tex' | 'addAiKey'; requestId: string }) => void; renderMath: (target: HTMLElement, latex: string) => Promise<void>; copyText: (text: string) => Promise<void>; saveAiKey?: (provider: AiProvider, key: string) => Promise<void> }
+export interface EquationPopoverOptions { container: HTMLElement; post: (message: { type: 'installPix2tex' | 'addAiKey'; requestId: string }) => void; renderMath: (target: HTMLElement, latex: string) => Promise<void>; copyText: (text: string, meta?: EquationCopyMeta) => Promise<void>; saveAiKey?: (provider: AiProvider, key: string) => Promise<void> }
 
-export interface EquationPopover { open(requestId: string, anchor: { left: number; top: number; width: number; height: number }): void; progress(requestId: string, message: string, fraction?: number): void; result(requestId: string, outcome: EquationOutcome): void; close(): void; readonly isOpen: boolean }
+/** Where a copied equation came from: the PDF page of its box and the label the source gave it. */
+export interface EquationCopyMeta { page?: number; label?: string }
+export interface EquationPopover { open(requestId: string, anchor: { left: number; top: number; width: number; height: number }, page?: number): void; progress(requestId: string, message: string, fraction?: number): void; result(requestId: string, outcome: EquationOutcome): void; close(): void; readonly isOpen: boolean }
 
 type Anchor = { left: number; top: number; width: number; height: number };
 
@@ -35,6 +37,7 @@ class ReaderEquationPopover implements EquationPopover {
   private body: HTMLElement | null = null;
   private requestId: string | null = null;
   private anchor: Anchor | null = null;
+  private page: number | undefined;
   // Bumped by every render and every state change; a render attaches only while its number is still the latest.
   private renderSeq = 0;
   private confirmTimer: ReturnType<typeof setTimeout> | undefined;
@@ -46,9 +49,10 @@ class ReaderEquationPopover implements EquationPopover {
 
   get isOpen(): boolean { return this.root !== null; }
 
-  open(id: string, at: Anchor): void {
+  open(id: string, at: Anchor, page?: number): void {
     this.close();
     this.requestId = id;
+    this.page = page;
     this.anchor = { ...at };
     this.body = renderElement("div", { class: "equation-popover-body" });
     this.root = renderElement("div", { class: "equation-popover", role: "dialog", "aria-label": "Equation" }, this.body);
@@ -151,7 +155,10 @@ class ReaderEquationPopover implements EquationPopover {
     return {
       isCurrent: () => this.requestId === id,
       renderInto: (slot, latex) => this.renderInto(slot, latex),
-      copyText: this.options.copyText,
+      copyText: (text, label) => {
+        const meta: EquationCopyMeta = { ...(this.page !== undefined ? { page: this.page } : {}), ...(label ? { label } : {}) };
+        return Object.keys(meta).length > 0 ? this.options.copyText(text, meta) : this.options.copyText(text);
+      },
       confirmFor: (reset) => {
         clearTimeout(this.confirmTimer);
         this.confirmTimer = setTimeout(reset, CONFIRM_MS);
@@ -289,7 +296,7 @@ interface EquationResultHost {
   isCurrent: () => boolean;
   /** Renders `latex` into `slot`; the new render replaces the shown one only if no newer render or state came since. */
   renderInto: (slot: HTMLElement, latex: string) => void;
-  copyText: (text: string) => Promise<void>;
+  copyText: (text: string, label: string | undefined) => Promise<void>;
   /** Runs `reset` after the confirmation has been shown for a while, replacing any earlier one. */
   confirmFor: (reset: () => void) => void;
 }
@@ -307,7 +314,7 @@ function renderEquationResult(host: EquationResultHost, outcome: EquationLatexOu
       copy.textContent = label;
       host.confirmFor(() => { copy.textContent = COPY_LABEL; });
     };
-    host.copyText(field.value).then(() => confirm("Copied"), () => confirm("Could not copy"));
+    host.copyText(field.value, outcome.label).then(() => confirm("Copied"), () => confirm("Could not copy"));
   });
   const source = renderElement("div", { class: "equation-source", text: formatEquationSource(outcome) });
   const actions = renderElement("div", { class: "equation-actions" }, source, copy);

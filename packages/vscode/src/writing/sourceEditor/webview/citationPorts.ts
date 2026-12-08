@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 // The PDFs the LabShelf Editor webview shows, and Cite from Library's ports, as requests to the extension host (bridges.ts):
-// the pdf.js assets every page shares, PDF bytes sent as base64 (a paper's, a deck's built one), and the citation scope store.
+// the pdf.js assets every page shares, PDF bytes sent as base64 (a paper's, a deck's built one), the citation scope store,
+// and what a paste from another application asks: a pasted image saved under figures/ and a pasted identifier's paper added.
 import type { SourceEditorDeps } from "@labshelf/core/sourceEditor";
-import { base64ToBytes, type CitationScopeRecord } from "@labshelf/core";
+import { base64ToBytes, bytesToBase64, type CitationScopeRecord, type PaperRecord } from "@labshelf/core";
 import type { HostPorts } from "./hostPorts.js";
 
 type PdfSource = NonNullable<ReturnType<NonNullable<SourceEditorDeps["pdfOf"]>>>;
@@ -19,12 +20,13 @@ export async function requestPdfAssets(ports: Pick<HostPorts, "request">): Promi
   return await ports.request("pdfAssets", {}) as PdfSource["assets"];
 }
 
-export type CitationPorts = Required<Pick<SourceEditorDeps, "pdfOf" | "scopesOf" | "libraryCitation">>;
+export type CitationPorts = Required<Pick<SourceEditorDeps, "pdfOf" | "scopesOf" | "libraryCitation" | "saveAsset" | "importByIdentifier">>;
 
 /**
  * Cite from Library and the cite hover over the host: a paper's PDF once pdf.js is known (none before), the scope records of
  * a file, read once and again after each saved scope, and the save. The host brings the cited paper into the bibliography
- * when it saves the scope, so refreshBibliography asks for nothing more.
+ * when it saves the scope, so refreshBibliography asks for nothing more. A pasted image and a pasted identifier's import go
+ * to the host as they are.
  */
 export function createCitationPorts(ports: Pick<HostPorts, "request">): CitationPorts {
   let assets: PdfSource["assets"] | undefined;
@@ -57,5 +59,11 @@ export function createCitationPorts(ports: Pick<HostPorts, "request">): Citation
       },
       refreshBibliography: async () => undefined,
     },
+    saveAsset: async (name, bytes) => {
+      const answer = await ports.request("saveAsset", { name, base64: bytesToBase64(bytes) }) as { path?: unknown } | undefined;
+      if (typeof answer?.path !== "string") { throw new Error("The host saved no image."); }
+      return answer.path;
+    },
+    importByIdentifier: async (input) => await ports.request("importPaper", { input }) as PaperRecord,
   };
 }

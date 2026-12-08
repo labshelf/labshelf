@@ -1,121 +1,23 @@
 /** Converts the HTML of Zotero and Mendeley notes into Markdown with a small tolerant tokenizer, so it runs in Node, the terminal and the browser alike. */
 
-interface TextNode { type: "text"; text: string }
-interface ElementNode { type: "el"; name: string; attrs: Map<string, string>; children: Node[] }
-type Node = TextNode | ElementNode;
+import { htmlTextContent, parseHtmlTree, wrapCore, type HtmlElement, type HtmlNode } from "../../encoding/htmlTree.js";
+
+type ElementNode = HtmlElement;
+type Node = HtmlNode;
 interface Block { text: string; list: boolean }
 
-const VOID = new Set(["br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed", "source", "wbr"]);
 const BLOCK = new Set(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "pre", "blockquote", "table", "hr"]);
 const FORMAT = new Set(["strong", "b", "em", "i", "code", "a", "br", "img"]);
-const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", "\""], ["apos", "'"], ["nbsp", " "]]);
-// Where an opening tag implies closing an open element: the names it closes and the names that stop the search.
-const IMPLIED: ReadonlyMap<string, { closes: string[]; stops: string[] }> = new Map([
-  ["li", { closes: ["li"], stops: ["ul", "ol"] }],
-  ["td", { closes: ["td", "th"], stops: ["tr", "table"] }],
-  ["th", { closes: ["td", "th"], stops: ["tr", "table"] }],
-  ["tr", { closes: ["tr"], stops: ["table", "thead", "tbody", "tfoot"] }],
-]);
-const TAG = /<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/y;
-const ATTRIBUTE = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+const TREE = { blocks: BLOCK, skipped: new Set(["script", "style"]), entities: new Map([["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", "\""], ["apos", "'"], ["nbsp", " "]]) };
 
-function decodeEntities(text: string): string {
-  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z]+));/g, (whole, decimal?: string, hex?: string, name?: string) => {
-    if (name !== undefined) { return NAMED_ENTITIES.get(name) ?? whole; }
-    const code = decimal !== undefined ? Number(decimal) : parseInt(hex!, 16);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-  });
-}
-
-function parseAttributes(source: string): Map<string, string> {
-  const attrs = new Map<string, string>();
-  for (const match of source.matchAll(ATTRIBUTE)) {
-    attrs.set(match[1]!.toLowerCase(), decodeEntities(match[2] ?? match[3] ?? match[4] ?? ""));
-  }
-  return attrs;
-}
-
-// Pops the stack down to the open element an opening `name` tag implicitly ends (a new `li` ends the open `li`, a new block ends an open `p`).
-function closeImplied(stack: ElementNode[], name: string): void {
-  if (BLOCK.has(name) && name !== "li" && stack.at(-1)?.name === "p") { stack.pop(); return; }
-  const rule = IMPLIED.get(name);
-  if (rule === undefined) { return; }
-  for (let at = stack.length - 1; at > 0; at--) {
-    const open = stack[at]!.name;
-    if (rule.stops.includes(open)) { return; }
-    if (rule.closes.includes(open)) { stack.length = at; return; }
-  }
-}
-
-function parseHtml(html: string): Node[] {
-  const root: ElementNode = { type: "el", name: "#root", attrs: new Map(), children: [] };
-  const stack: ElementNode[] = [root];
-  const add = (node: Node): void => { stack.at(-1)!.children.push(node); };
-  const lower = html.toLowerCase();
-  let at = 0;
-  let text = "";
-  const flushText = (): void => { if (text !== "") { add({ type: "text", text: decodeEntities(text) }); text = ""; } };
-  while (at < html.length) {
-    if (html[at] !== "<") {
-      const next = html.indexOf("<", at);
-      const end = next === -1 ? html.length : next;
-      text += html.slice(at, end);
-      at = end;
-      continue;
-    }
-    if (html.startsWith("<!--", at)) {
-      const end = html.indexOf("-->", at + 4);
-      at = end === -1 ? html.length : end + 3;
-      continue;
-    }
-    if (html[at + 1] === "!" || html[at + 1] === "?") {
-      const end = html.indexOf(">", at);
-      at = end === -1 ? html.length : end + 1;
-      continue;
-    }
-    TAG.lastIndex = at;
-    const match = TAG.exec(html);
-    if (match === null) { text += "<"; at += 1; continue; }
-    flushText();
-    at += match[0].length;
-    const name = match[2]!.toLowerCase();
-    if (match[1] === "/") {
-      for (let open = stack.length - 1; open > 0; open--) {
-        if (stack[open]!.name === name) { stack.length = open; break; }
-      }
-      continue;
-    }
-    if (name === "script" || name === "style") {
-      const close = lower.indexOf(`</${name}`, at);
-      const end = close === -1 ? -1 : html.indexOf(">", close);
-      at = end === -1 ? html.length : end + 1;
-      continue;
-    }
-    closeImplied(stack, name);
-    const element: ElementNode = { type: "el", name, attrs: parseAttributes(match[3]!), children: [] };
-    add(element);
-    if (!VOID.has(name) && !match[3]!.trimEnd().endsWith("/")) { stack.push(element); }
-  }
-  flushText();
-  return root.children;
-}
-
-function textContent(nodes: Node[]): string {
-  return nodes.map((node) => node.type === "text" ? node.text : node.name === "br" ? "\n" : textContent(node.children)).join("");
-}
+const parseHtml = (html: string): Node[] => parseHtmlTree(html, TREE);
+const textContent = htmlTextContent;
 
 function hasBlock(nodes: Node[]): boolean {
   return nodes.some((node) => node.type === "el" && (BLOCK.has(node.name) || hasBlock(node.children)));
 }
 
 const escapeText = (text: string): string => text.replace(/([\\`*_[\]])/g, "\\$1");
-
-// Moves the whitespace around `inner` outside of `wrap`, which only sees the trimmed core; an empty core gives back the whitespace alone.
-function wrapCore(inner: string, wrap: (core: string) => string): string {
-  const core = inner.trim();
-  if (core === "") { return inner === "" ? "" : " "; }
-  return `${/^\s/.test(inner) ? " " : ""}${wrap(core)}${/\s$/.test(inner) ? " " : ""}`;
-}
 
 function renderCode(nodes: Node[]): string {
   return wrapCore(textContent(nodes).replace(/\s+/g, " "), (core) => {

@@ -7,6 +7,7 @@ import { createBrowserNoteFileIo, createPaperNotesPort, listCachedPaperRecords, 
 import { readPageLiveFiles } from "../../storage/libraryFileSystem";
 import { editorPrefsOf } from "../../writing/editorPrefs";
 import { resolvePaperLink } from "../paperLink";
+import { createNoteLibraryPort } from "../host/identifierImport";
 import type { TabContext, TabModule } from "./tabKinds";
 
 const MODULE = "tabs.noteFile";
@@ -138,7 +139,7 @@ export function mountNoteFileTab(host: HTMLElement, ctx: TabContext, source: Not
       text: text ?? "", ...(binding ? { live: binding.live } : {}), noteKey: source.noteKey, ...(source.files ? { files: source.files } : {}),
       ...(source.paperObjects ? { paperObjects: source.paperObjects } : {}), ...(ctx.noteViewState ? { viewState: ctx.noteViewState } : {}),
       save: writer.save, ...(source.addItem ? { create: writer.create } : {}), flush: async () => { await writer.flush(); },
-      cells: noteCells(source, ports),
+      cells: noteCells(source, ports), library: createNoteLibraryPort(ctx.logger),
       onError: (action, error) => { void ctx.logger.error(MODULE, error, { action, note: source.label }); },
     });
   }, (error: unknown) => {

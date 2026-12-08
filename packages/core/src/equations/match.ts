@@ -230,7 +230,7 @@ const DROPPED = new Set([
 ]);
 
 /** Operators that print their name in upright letters; the page text gives those letters one by one. */
-const OPERATOR_NAMES = new Set([
+export const OPERATOR_NAMES: ReadonlySet<string> = new Set([
   "arccos", "arcsin", "arctan", "arg", "cos", "cosh", "cot", "coth", "csc", "deg", "det", "dim", "exp", "gcd",
   "hom", "inf", "ker", "lg", "lim", "liminf", "limsup", "ln", "log", "max", "min", "Pr", "sec", "sin", "sinh",
   "sup", "tan", "tanh",

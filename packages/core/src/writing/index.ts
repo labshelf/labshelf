@@ -47,3 +47,4 @@ export { createBuildRootsMessage, type BuildRootsMessageInput } from "./buildRoo
 export { CheckCounts } from "./checkCounts.js";
 export { deriveCheckLimitsPatch, countBuildRootWords, type PreviewLimits } from "./checkLimits.js";
 export { createProjectSources, type SourcesProject } from "./projectSources.js";
+export * from "./clipboard/index.js";

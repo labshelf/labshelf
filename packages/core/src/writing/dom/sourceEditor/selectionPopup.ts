@@ -43,6 +43,8 @@ export interface SelectionPopupDeps {
   /** Opens a project file in a tab, for a label defined in another file; without it Go to label stays in this file. */
   openFile?(path: string): void;
   editDrawing?(at: number): void;
+  /** The right-click Paste of the clipboard's text, written as a paste of LabShelf's payload is; without it the text goes in as it is. */
+  paste?(view: EditorView, text: string): Promise<void>;
   /** Opens the Customize Selection Popup dialog; without it the overflow menu has no such entry. */
   customize?(): void;
 }
@@ -267,7 +269,11 @@ class SelectionPopupController implements SelectionPopup {
       copy: () => runClipboardCommand("copy"),
       ...(readOnly ? {} : {
         cut: () => runClipboardCommand("cut"),
-        paste: (text: string) => { const { from, to } = v.state.selection.main; dispatchEdit(v, { from, to, insert: text }, { anchor: from + text.length }); },
+        paste: (text: string) => {
+          if (deps.paste) { void deps.paste(v, text); return; }
+          const { from, to } = v.state.selection.main;
+          dispatchEdit(v, { from, to, insert: text }, { anchor: from + text.length });
+        },
       }),
       selectAll: () => { v.dispatch({ selection: { anchor: 0, head: v.state.doc.length } }); v.focus(); },
     }) : [];

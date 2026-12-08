@@ -5,6 +5,7 @@
 import type { ListPaper } from "../../../../src/libraryUi/listModel";
 import { deriveGroupLabel, derivePaperGroups } from "../../../../src/libraryUi/dom/list/paperRows";
 import { mountForTest, paper } from "../mountHarness";
+import { readClip } from "../../../../src/clipboard/index";
 
 function row(id: string, rel: string): ListPaper {
   const folderPath = rel === "" ? "papers/ml" : `papers/ml/${rel.split(" / ").join("/")}`;
@@ -214,11 +215,36 @@ describe("list keys", () => {
     expect(t.lib.store.get().papers.map((p) => p.status)).toEqual(["reading", "unread", "reading"]);
   });
 
-  it("Cmd/Ctrl+C copies the selected cite keys joined by commas", () => {
+  it("Cmd/Ctrl+C copies the selected cite keys joined by commas through the host when the page refuses the copy command", () => {
     const t = mountForTest();
     selected(t, "c", "a");
     t.key("c", { ctrlKey: true });
     expect(t.sent).toContainEqual({ type: "clipboard.write", text: "key-a,key-c", label: "2 × cite key" });
+  });
+
+  it("Cmd/Ctrl+C writes the cite keys as plain text, the references as html and the papers as the payload", () => {
+    const t = mountForTest();
+    selected(t, "c", "a");
+    const store = new Map<string, string>();
+    Object.defineProperty(document, "execCommand", {
+      configurable: true,
+      value: () => {
+        const event = new Event("copy", { cancelable: true }) as ClipboardEvent;
+        Object.defineProperty(event, "clipboardData", { value: { setData: (type: string, data: string) => { store.set(type, data); } } });
+        document.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+    });
+    try {
+      t.key("c", { ctrlKey: true });
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+    }
+    expect(store.get("text/plain")).toBe("key-a,key-c");
+    expect((store.get("text/html") ?? "").match(/<p>/g)).toHaveLength(2);
+    const items = readClip({ getData: (type) => store.get(type) ?? "" })?.items;
+    expect(items?.map((item) => item.kind === "paper" && item.paper.citeKey)).toEqual(["key-a", "key-c"]);
+    expect(t.sent.some((m) => m.type === "clipboard.write")).toBe(false);
   });
 
   it("Cmd/Ctrl+C with nothing selected leaves the clipboard alone", () => {

@@ -40,6 +40,8 @@ export interface SourceEditorProviderDeps {
   activeSource: Pick<ActiveSource, "register" | "current">;
   /** The open library's papers, for the editor's citations. */
   library: { listPapers(): Promise<PaperRecord[]> };
+  /** Adds the paper a pasted DOI or arXiv id names to the library; without it such a paste the library lacks stays text. */
+  importPaper?(input: string): Promise<PaperRecord>;
   /** The papers' notes, for the "N notes" gutter. */
   paperNotes: Pick<PaperNotesStore, "read">;
   /** Where the equations and outputs of a project's notes and its cited papers' notes are read from, for "Insert from note". */
@@ -217,7 +219,7 @@ function createPanelBridges(deps: SourceEditorProviderDeps, document: vscode.Tex
     uri: document.uri, projectRoot: project ? vscode.Uri.file(project.folder) : undefined, library: deps.library,
     notes: { ...(project ? deps.noteSource(project) : NO_NOTES), read: (paperId) => deps.paperNotes.read(paperId) },
     projectNotes: project ? { store: createProjectNotesStore(createProjectNoteFiles(deps.projects), deps.logger), projectId: project.settings.id } : undefined,
-    openNotes: deps.openNotes, ...(deps.highlightsOf && { highlightsOf: deps.highlightsOf }), ...(deps.openPaper && { openPaper: deps.openPaper }), dictionaries: deps.dictionaries, editorPrefs: deps.editorPrefs, logger: deps.logger,
+    openNotes: deps.openNotes, ...(deps.highlightsOf && { highlightsOf: deps.highlightsOf }), ...(deps.openPaper && { openPaper: deps.openPaper }), ...(deps.importPaper && { importPaper: deps.importPaper }), dictionaries: deps.dictionaries, editorPrefs: deps.editorPrefs, logger: deps.logger,
     // Share opens the project's dialog over this editor (attached to the sharing webviews below) rather than in the side bar.
     shareProject: project ? () => sharingWebviews.openIn(webview, { kind: "shareProject", projectId: project.folder }) : undefined,
     glossary: project ? currentProjectGlossaries()?.forProject(project) : undefined,

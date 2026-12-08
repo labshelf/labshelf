@@ -37,7 +37,7 @@ import { readerCiteClient } from "./citeClient.js";
 import { createConsult, type Consult, type ConsultSetup, type ManuscriptWindow } from "../../writing/consult/dom/createConsult.js";
 import { createReaderCitation } from "../../writing/citations/citeFromReader.js";
 import { readerLayer } from "./scope.js";
-import { normalizePdfText } from "../../text/index.js";
+import { bindReaderCopy, copyEquationClip, createEquationMathml } from "./clipCopy.js";
 
 /**
  * Builds the reader's chrome, sidebar and navigation around an open document and keeps the toolbar in step with them.
@@ -111,7 +111,7 @@ export function buildReaderUi(ctx: ReaderContext, theme: ThemeController, logs?:
   const bubble = new SelectionBubble(ctx, reviewNote ? (selection) => reviewNote.open(selection) : undefined, () => floatingNotes.expectHighlight(), openCite && (({ page, quote }) => openCite(page, quote)), glossary);
   bubble.onPlaceNote = (page, x, y) => floatingNotes.addPoint(page, x, y);
   bubble.highlightAt = (x, y) => highlights.annotationAt(x, y);
-  bindProseCopy(ctx.container);
+  bindReaderCopy(ctx);
   const reporter = new ReadingPositionReporter(ctx, sidebar);
   const viewModes = new ViewModes(ctx);
   const toolbar = createReaderToolbar(ctx, theme, { sidebar, navigation, findBar, cheatsheet, viewModes, boxTool, equationTool, bubble, goToPage, openCite });
@@ -169,18 +169,6 @@ function citeInWindowChoice(target: ManuscriptWindow, citeKey: string, citation:
 type ToolbarParts = Pick<ReaderUi, "sidebar" | "navigation" | "findBar" | "cheatsheet" | "viewModes" | "boxTool" | "equationTool" | "bubble" | "goToPage"> & { openCite: ((page?: number, quote?: string) => void) | undefined };
 
 /** @returns the reader's toolbar with each control wired to the piece it drives. */
-/** Copying a selection of the pages' text layer puts it on the clipboard as prose, with the PDF's line breaks and hyphenation undone. */
-function bindProseCopy(container: HTMLElement): void {
-  container.ownerDocument.addEventListener("copy", (event) => {
-    const selection = container.ownerDocument.getSelection();
-    const anchor = selection?.anchorNode;
-    const start = anchor instanceof Element ? anchor : anchor?.parentElement;
-    if (!selection || selection.isCollapsed || !event.clipboardData || !start?.closest(".textLayer") || !container.contains(start)) { return; }
-    event.clipboardData.setData("text/plain", normalizePdfText(selection.toString()));
-    event.preventDefault();
-  });
-}
-
 function createReaderToolbar(ctx: ReaderContext, theme: ThemeController, parts: ToolbarParts): Toolbar {
   const { sidebar, navigation, findBar, cheatsheet, viewModes, boxTool, equationTool, bubble, goToPage, openCite } = parts;
   return new Toolbar(ctx.container, ctx.boot.isMac, ctx.prefs.toolbarAutoHide, {
@@ -359,14 +347,19 @@ export function attachReaderHostMessages({ ctx, ui, keyboard, hover, reloader, s
 /** Shows the result of each equation box beside it; a replaced document closes it. */
 function createReaderEquationPopover(ctx: ReaderContext, equationTool: EquationTool): EquationPopover {
   const { host } = ctx;
+  const mathml = createEquationMathml(() => import("../../latex/hover/index.js"));
   const popover = createEquationPopover({
     container: ctx.container,
     post: ({ type, requestId }) => host.post({ command: type, requestId }),
-    renderMath: async (target, latex) => { await renderMathInto(target, latex, true, loadCoreMath); },
-    copyText: (text) => { host.post({ command: "copyText", text }); return Promise.resolve(); },
+    renderMath: async (target, latex) => { mathml.prepare(latex); await renderMathInto(target, latex, true, loadCoreMath); },
+    // The flavours are written from the click itself; a webview that refuses the copy command gets the TeX through the host.
+    copyText: (text, meta) => {
+      if (!copyEquationClip(ctx, text, meta, mathml.get(text))) { host.post({ command: "copyText", text }); }
+      return Promise.resolve();
+    },
     ...(ctx.saveAiKey ? { saveAiKey: ctx.saveAiKey } : {}),
   });
-  equationTool.onBox = (requestId, anchor) => popover.open(requestId, anchor);
+  equationTool.onBox = (requestId, anchor, page) => popover.open(requestId, anchor, page);
   ctx.eventBus.on(DOCUMENT_REPLACED, () => popover.close());
   return popover;
 }

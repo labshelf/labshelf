@@ -17,9 +17,9 @@ import "@labshelf/core/styles/cite-dialog.css";
 import "@labshelf/core/styles/source-editor-toolbar.css";
 import "./notesEditor.css";
 import { DEFAULT_NOTE_POPUP, createNoteFilesClient, createPaperObjectsClient, type CellResult, type MathResult, type SelectionPopupPrefs, type VariablesResult } from "@labshelf/core";
-import { mountNoteFile, type NoteFileHandle } from "@labshelf/core/dom";
+import { mountNoteFile, type NoteFileHandle, type NoteLibraryPort } from "@labshelf/core/dom";
 import { createWebviewNoteViewStore, createWebviewTransport } from "../../../webview/index.js";
-import type { NotesEditorInbound, NotesEditorOutbound } from "../protocol.js";
+import type { LibraryRequest, NotesEditorInbound, NotesEditorOutbound } from "../protocol.js";
 
 const api = acquireVsCodeApi();
 const transport = createWebviewTransport<NotesEditorOutbound, NotesEditorInbound>(api);
@@ -39,6 +39,25 @@ function request<T>(message: Omit<Extract<NotesEditorOutbound, { type: "request"
   });
 }
 
+/** Asks the host to find or import the paper a pasted identifier names; resolves with its cite key, none when `find` found nothing. */
+function libraryRequest(method: LibraryRequest["method"], input: string): Promise<string | undefined> {
+  const id = nextId++;
+  return new Promise<string | undefined>((resolve, reject) => {
+    waiting.set(id, { resolve: (value) => resolve(value as string | undefined), reject });
+    post({ type: "library", id, method, input });
+  });
+}
+
+/** The library as a pasted DOI or arXiv id reaches it, through the host. */
+const library: NoteLibraryPort = {
+  findByIdentifier: async (input) => { const citeKey = await libraryRequest("find", input); return citeKey === undefined ? undefined : { citeKey }; },
+  importByIdentifier: async (input) => {
+    const citeKey = await libraryRequest("import", input);
+    if (citeKey === undefined) throw new Error("The import named no paper.");
+    return { citeKey };
+  },
+};
+
 const root = document.getElementById("root") ?? document.body;
 let handle: NoteFileHandle | undefined;
 
@@ -51,10 +70,11 @@ let notePopup: SelectionPopupPrefs = DEFAULT_NOTE_POPUP;
 const popup = { prefs: () => notePopup, setPrefs: (next: SelectionPopupPrefs) => { notePopup = next; post({ type: "setNotePopup", notePopup: next }); } };
 
 transport.subscribe((message) => {
-  if (message.type === "response") {
+  if (message.type === "response" || message.type === "libraryReply") {
     const entry = waiting.get(message.id);
     waiting.delete(message.id);
-    if (message.ok) entry?.resolve(message.value); else entry?.reject(new Error(message.error));
+    if (!message.ok) entry?.reject(new Error(message.error));
+    else entry?.resolve(message.type === "response" ? message.value : message.citeKey);
   } else if (message.type === "init") {
     handle?.destroy();
     notePopup = message.notePopup ?? DEFAULT_NOTE_POPUP;
@@ -63,7 +83,7 @@ transport.subscribe((message) => {
       text: message.text, noteKey: message.noteKey, viewState,
       save: (itemId, body) => post({ type: "save", itemId, body }),
       create: (itemId, body) => post({ type: "create", itemId, body }),
-      ...(message.files ? { files } : {}),
+      ...(message.files ? { files } : {}), ...(message.library ? { library } : {}),
       ...(message.paperObjects ? { paperObjects: { port: paperObjects, ...(message.defaultPaperId ? { defaultPaperId: message.defaultPaperId } : {}) } } : {}),
       ...(message.canRun ? {
         cells: {

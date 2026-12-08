@@ -18,6 +18,7 @@ import { createLineNumbering, type LineNumbering } from "./lineGutter.js";
 import { mountQmdEditor, QMD_VOCABULARY, type QmdEditorHandle, type QmdEditorOptions } from "./qmdEditor.js";
 import type { QmdPopupOptions } from "./qmdBubble.js";
 import type { NotePaperObjects } from "./paperObjectPicker.js";
+import type { NoteLibraryPort } from "./clipboardPlugin.js";
 import { listQmdSegments, observeQmdItems, parseQmdFence, setQmdLooseText, type QmdDocItem, type QmdDocSegment } from "../qmdDocItems.js";
 import { readQmdItemBody } from "../sharedQmdDoc.js";
 
@@ -55,6 +56,8 @@ export interface NoteFileOptions {
   files?: NoteFilesPort;
   /** Offers From paper… in each item editor: a library paper's equations, figures and tables, starting on `defaultPaperId` (the note's paper) when given. */
   paperObjects?: NotePaperObjects;
+  /** Finds or adds the paper of a DOI or arXiv id pasted into an item, which then gets its citation; without it such a paste is text. */
+  library?: NoteLibraryPort;
   /** Opens a link of the note, such as a `labshelf:` link to a paper's page; also gives the bubble Open in PDF. */
   onOpenLink?(href: string): void;
   /** The bubble's settings (the notePopup of editor-prefs.json), with `setPrefs` to save them from Customize popup…. */
@@ -229,10 +232,10 @@ function runOptions(s: NoteFileState, item: Item, card: HTMLElement, editor: () 
 }
 
 /** An item editor's host options: the note's files, links, bubble settings and From paper… (the host's port, with the other items' bodies for the equation labels already taken). */
-function hostOptions(s: NoteFileState, itemId: string): Pick<QmdEditorOptions, "files" | "onOpenLink" | "popup" | "paperObjects"> {
-  const { paperObjects, files, onOpenLink, popup } = s.options;
+function hostOptions(s: NoteFileState, itemId: string): Pick<QmdEditorOptions, "files" | "onOpenLink" | "popup" | "paperObjects" | "library"> {
+  const { paperObjects, files, onOpenLink, popup, library } = s.options;
   return {
-    ...(files ? { files } : {}), ...(onOpenLink ? { onOpenLink } : {}), ...(popup ? { popup } : {}),
+    ...(files ? { files } : {}), ...(onOpenLink ? { onOpenLink } : {}), ...(popup ? { popup } : {}), ...(library ? { library } : {}),
     ...(paperObjects ? { paperObjects: { ...paperObjects, otherBodies: () => s.items.filter((other) => other.id !== itemId).map((other) => bodyOf(s, other.id) ?? "") } } : {}),
   };
 }

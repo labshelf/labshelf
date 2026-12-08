@@ -13,6 +13,8 @@ import { bx, createPdfWorker, extensionPdfAssets } from "../../platform";
 import { getBrowserCellPorts } from "../../helper";
 import { createBrowserOutputSources, createLibraryOutputFiles } from "../../writing/outputSources";
 import type { BrowserProjectGlossary } from "../../writing/projectGlossary";
+import { savePastedImage } from "../../writing/source";
+import { importPaperRecordByIdentifier } from "../host/identifierImport";
 import type { TabContext } from "./tabKinds";
 
 type DeckFeed = ReturnType<typeof createDeckWorkspaceFeed>;
@@ -193,6 +195,9 @@ export function editorDeps(context: TabContext, entry: ProjectEntry, file: Edito
     ...(glossary ? { glossary: { entries: glossary.entries } } : {}),
     ...(glossary && !readOnly ? { symbolTable: glossary.symbolTable } : {}),
     ...(!readOnly && entry.kind === "ready" ? { noteLinks: noteLinkSource(fs, logger, entry), codeLinks: codeLinkSource(fs, entry), outputLinks: outputLinkDeps(context, entry, projectId) } : {}),
+    // A pasted image is written beside a local file only: a shared file's folder is not on this device.
+    ...(mode.kind === "local" ? { saveAsset: (name: string, bytes: Uint8Array) => savePastedImage(fs, entry, path, name, bytes) } : {}),
+    ...(!readOnly ? { importByIdentifier: (input: string) => importPaperRecordByIdentifier(input, logger) } : {}),
     ...(readOnly ? { readOnly: true } : reviewDeps(context, file, review)),
     onSaved: () => void addProjectUpdateEvent({ fs, logger }, { id: projectId, folder: entry.folder }),
   };

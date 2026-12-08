@@ -7,8 +7,11 @@ import { PAPERS_DIR, type ReadingStatus, deriveBaseName, countPapersUnder, deriv
 import { hasMissingTextLayer, checkSiblingFolderName, listFolderPaths } from "../../folderModel.js";
 import { listPapersUnder, deriveListView } from "../../listModel.js";
 import type { UiContext } from "../uiContext.js";
-import { askInputBox, askDialog, showDialog, pickQuickEntry } from "../../../ui/dom/index.js";
+import { askInputBox, askDialog, showDialog, pickQuickEntry, showToast } from "../../../ui/dom/index.js";
 import { joinCitations, type CopyFormat } from "../../copy.js";
+import { combineFlavours, paperFlavours } from "../../../clipboard/index.js";
+import { copyFlavoursNow } from "../../../clipboard/dom/copyNow.js";
+import { formatCitations } from "../../../library/index.js";
 import type { CitationFormat } from "../../store/index.js";
 
 export function openPaper(ctx: UiContext, id: string, page?: number): void {
@@ -187,6 +190,26 @@ export function copyCitation(ctx: UiContext, ids: readonly string[], format: Cop
   if (papers.length === 0) return;
   const label = papers.length === 1 ? COPIED_LABEL[format] : `${papers.length} × ${COPIED_LABEL[format]}`;
   ctx.transport.post({ type: "clipboard.write", text: joinCitations(papers, format), label });
+}
+
+/**
+ * Copies the given papers as `copyCitation(…, "key")` does (the cite keys as plain text, so a plain-text target is unchanged), and adds
+ * LabShelf's payload with one item per paper and the html with one APA reference per paragraph. A paper without a cite key joins only the html;
+ * with none left for the payload, or when the page refuses the copy command, the keys are copied the old way through the host.
+ */
+export function copyPaperClip(ctx: UiContext, ids: readonly string[]): void {
+  const wanted = new Set(ids);
+  const papers = ctx.store.get().papers.filter((p) => wanted.has(p.id));
+  if (!papers.some((p) => p.citeKey)) { copyCitation(ctx, ids, "key"); return; }
+  const flavours = combineFlavours(papers.map((p) => {
+    const flavour = paperFlavours({
+      kind: "paper",
+      paper: { id: p.id, citeKey: p.citeKey || "-", title: p.title, authors: p.authors ?? [], ...(p.year !== undefined ? { year: p.year } : {}), ...(p.doi ? { doi: p.doi } : {}) },
+    }, formatCitations(p).apa, p.journal ?? p.publisher);
+    return p.citeKey ? flavour : { ...flavour, clip: { v: 1 as const, items: [] } };
+  }));
+  if (copyFlavoursNow(document, { ...flavours, plain: joinCitations(papers, "key") })) showToast(`Copied ${papers.length === 1 ? "cite key" : `${papers.length} × cite key`}`, "ok");
+  else copyCitation(ctx, ids, "key");
 }
 
 /** Copies any text the pane shows, such as a DOI or the abstract. */

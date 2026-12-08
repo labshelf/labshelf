@@ -1,8 +1,8 @@
 // Edits a source file from its title bar and tab: insertions and wrapping, symbol, table, image and citation actions, the shared-file modes and read-only notices.
 import {
-  IMAGE_EXTENSIONS, IMAGE_FOLDER, MATH_SYMBOLS,
+  IMAGE_EXTENSIONS, IMAGE_FOLDER, MATH_SYMBOLS, MAX_PASTED_IMAGE_BYTES,
   createFilledTableSnippet, createImageSnippet, deriveImageBaseFolder, deriveSymbolSource,
-  findFreeImageName, formatError, posixPathOps, readFileText, readShareIndexDocFiles,
+  findFreeImageName, firstFreeAssetName, formatError, isSafeAssetName, pastedAssetFolder, posixPathOps, readFileText, readShareIndexDocFiles,
   type ILogger, type LibraryFileSystem, type ProjectEntry,
 } from "@labshelf/core";
 import { pickQuickEntry, renderElement, renderIcon, showToast, type EditorTabAction, type IconName, type QuickPickEntry } from "@labshelf/core/dom";
@@ -86,6 +86,22 @@ export async function addImage(insertion: AddImageDeps): Promise<void> {
     void insertion.logger.error(MODULE, error, { source: insertion.path, folder: insertion.entry.folder, action: "insertImage" });
     showToast(`Could not copy the image into the project: ${formatError(error)}`, "error");
   }
+}
+
+/**
+ * Writes a pasted image into figures/ beside the project-relative `path`, under the first free form of `name`; a write the store
+ * refuses (the trial store's limits among them) rejects with its own error, which the editor's toast shows.
+ * @returns the image's project-relative path
+ */
+export async function savePastedImage(fs: LibraryFileSystem, entry: ProjectEntry, path: string, name: string, bytes: Uint8Array): Promise<string> {
+  if (!isSafeAssetName(name)) throw new Error(`"${name}" is not a plain file name.`);
+  if (bytes.length > MAX_PASTED_IMAGE_BYTES) throw new Error(`The image is larger than ${MAX_PASTED_IMAGE_BYTES / 1024 / 1024} MB.`);
+  const folder = pastedAssetFolder(path);
+  const full = posixPathOps.join(entry.folder, folder);
+  await fs.ensureDir(full);
+  const free = firstFreeAssetName(name, new Set(await fs.listDir(full)));
+  await fs.writeFile(posixPathOps.join(full, free), bytes);
+  return `${folder}/${free}`;
 }
 
 /** What the actions edit once the editor and its project have loaded. */
