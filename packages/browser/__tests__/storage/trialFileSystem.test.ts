@@ -1,5 +1,5 @@
 // Pins the trial store: OPFS-like folder files, the paper, project and byte limits with TrialLimit, edits and deletes always allowed.
-import { createTrialFileSystem, TrialLimit } from "../../src/storage/trialFileSystem";
+import { createTrialFileSystem, openTrialRoot, TrialLimit } from "../../src/storage/trialFileSystem";
 import { FakeDir } from "../support/fakeDirectoryHandle";
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
@@ -83,4 +83,15 @@ describe("trial store", () => {
       Reflect.deleteProperty(globalThis.navigator, "storage");
     }
   });
+});
+
+it("falls back to the IndexedDB store when getDirectory is refused (Firefox private windows)", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const refused = Object.assign(new Error("Security error when calling GetDirectory"), { name: "SecurityError" });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { storage: { getDirectory: () => Promise.reject(refused) } } });
+  try {
+    await expect(openTrialRoot()).resolves.toBe("idb");
+  } finally {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+  }
 });

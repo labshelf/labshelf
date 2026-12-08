@@ -133,9 +133,16 @@ export function createTrialFileSystem(options: { root: FileSystemDirectoryHandle
   return new TrialFileSystem(inner, options.limits ?? TRIAL_LIMITS);
 }
 
-/** The trial store's root: the origin's private folder where the browser has one, else the IndexedDB file store. */
+/**
+ * The trial store's root: the origin's private folder where the browser has one, else the IndexedDB file store.
+ * PLATFORM: Firefox private windows expose getDirectory but reject it with a SecurityError; IndexedDB works there.
+ */
 export async function openTrialRoot(): Promise<FileSystemDirectoryHandle | "idb"> {
   const storage = globalThis.navigator?.storage;
   if (typeof storage?.getDirectory !== "function") return "idb";
-  return storage.getDirectory();
+  try {
+    return await storage.getDirectory();
+  } catch {
+    return "idb";
+  }
 }

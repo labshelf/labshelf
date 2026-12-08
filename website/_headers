@@ -11,7 +11,7 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=()
 
 /app/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; connect-src 'self' https://api.crossref.org https://api.unpaywall.org https://api.openalex.org https://api.semanticscholar.org https://api.datacite.org https://www.ebi.ac.uk https://eutils.ncbi.nlm.nih.gov https://www.ncbi.nlm.nih.gov https://dblp.org https://openlibrary.org https://www.googleapis.com https://export.arxiv.org https://arxiv.org https://pmc-oa-opendata.s3.amazonaws.com https://pmc.ncbi.nlm.nih.gov https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://cdn.jsdelivr.net https://data.jsdelivr.com https://packages.typst.org https://api.github.com https://github.com https://labshelf.org https://api.cloudflare.com https://dash.cloudflare.com https://*.workers.dev ws://127.0.0.1:27183 ws://127.0.0.1:27184 ws://127.0.0.1:27185 ws://127.0.0.1:27186 ws://127.0.0.1:27187 ws://127.0.0.1:27188 ws://127.0.0.1:27189 ws://127.0.0.1:27190 ws://localhost:27183 ws://localhost:27184 ws://localhost:27185 ws://localhost:27186 ws://localhost:27187 ws://localhost:27188 ws://localhost:27189 ws://localhost:27190; frame-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'
