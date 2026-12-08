@@ -1,7 +1,7 @@
 // Wires the owner's Cloudflare relay on the desktop: the connect and disconnect commands and the update on start.
 import * as vscode from "vscode";
 
-import { removeRelayAccount, readRelayWorkerScript, updateOwnRelay } from "@labshelf/core";
+import { removeRelayAccount, readRelayWorkerScript, repairOwnRelay, updateOwnRelay, type RelayRepair } from "@labshelf/core";
 import { createLazyProgress, openRelayLifecycleLock } from "./accounts.js";
 import {
   connectRelay,
@@ -10,14 +10,40 @@ import {
   reportRelayFailure,
   type ConnectDeps,
 } from "./connect.js";
-import { registerRotation, retireRotatedOutRelay, type RotateDeps } from "./rotate.js";
+import { createRotationDeps, registerRotation, retireRotatedOutRelay, type RotateDeps } from "./rotate.js";
+
+/** Tells the owner what the start-up repair changed; a healthy or merely unreachable relay shows nothing. */
+function reportRepair(repair: RelayRepair | undefined): void {
+  if (repair === "reEnabled") {
+    void vscode.window.showInformationMessage("LabShelf turned your relay back on.");
+  } else if (repair === "rotated") {
+    void vscode.window.showInformationMessage(
+      "LabShelf set up a new relay because Cloudflare no longer had the old one; your shared projects and remote library moved to it.",
+    );
+  } else if (repair === "shareWorkerMissing") {
+    // Connect refuses while an account is stored, so the way out starts with Disconnect.
+    const disconnect = "Disconnect Cloudflare";
+    void vscode.window.showWarningMessage(
+      "Cloudflare no longer has your relay or your remote library. Disconnect Cloudflare, then connect it again to set them up anew.",
+      disconnect,
+    ).then((answer) => { if (answer === disconnect) { void vscode.commands.executeCommand(DISCONNECT_RELAY_COMMAND); } });
+  }
+}
 
 async function updateRelayOnStart(deps: RotateDeps): Promise<void> {
+  let repair: RelayRepair | undefined;
   try {
-    await deps.withLock(() => updateOwnRelay({ ...createRelayAccountDeps(deps), script: readRelayWorkerScript() }));
+    await deps.withLock(async () => {
+      // One lock for both: the repair runs inside it, so the version update reads a relay that answers.
+      repair = await repairOwnRelay({ ...createRotationDeps(deps), withLock: (run) => run() });
+      if (repair === "shareWorkerMissing") { return; }
+      await updateOwnRelay({ ...createRelayAccountDeps(deps), script: readRelayWorkerScript() });
+    });
   } catch (error) {
-    reportRelayFailure(deps.logger, "update your relay", error);
+    reportRelayFailure(deps.logger, repair === undefined ? "repair your relay" : "update your relay", error);
   }
+  // A repair that finished is reported even when the version update after it failed.
+  reportRepair(repair);
 }
 
 export const DISCONNECT_RELAY_COMMAND = "labshelf.relay.disconnect";

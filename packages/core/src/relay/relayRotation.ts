@@ -1,6 +1,6 @@
 // Rotates the owner's relay Worker to a new address, retires the old one after a grace period and decides when abuse calls for it.
 
-import { assertRelayServing, createCloudflareClient } from "./relayClient.js";
+import { assertRelayServing, createCloudflareClient, fetchWorkerVersion, repairRelayAddress } from "./relayClient.js";
 import { createAccessTokenReader, type RelayAccountDeps } from "./relayAccount.js";
 import type { RelayAccount, RetiringRelay } from "./relayAccountStore.js";
 import { deployRelay, removeRelay } from "./relayDeploy.js";
@@ -85,9 +85,15 @@ export type RelayRetirement = "none" | "waiting" | "retired";
 
 async function retireDue(deps: RelayAccountDeps): Promise<RelayRetirement> {
   const account = await deps.store.get();
-  const retiring = account?.retiring;
-  if (!account || !retiring) { return "none"; }
-  if (deps.clock.now() < retiring.retireAfter) { return "waiting"; }
+  if (!account?.retiring) { return "none"; }
+  if (deps.clock.now() < account.retiring.retireAfter) { return "waiting"; }
+  return retireNow(deps, account);
+}
+
+/** Deletes the account's retiring relay (a Worker already gone counts as deleted) and drops it from the stored account. */
+async function retireNow(deps: RelayAccountDeps, account: RelayAccount): Promise<RelayRetirement> {
+  const retiring = account.retiring;
+  if (!retiring) { return "none"; }
   const token = await createAccessTokenReader(deps, account.credential)();
   // Both relays bind the namespace titled labshelf-relay; it goes only when the old relay had one of its own.
   const kvNamespaceId = retiring.kvNamespaceId === account.kvNamespaceId ? undefined : retiring.kvNamespaceId;
@@ -104,6 +110,68 @@ async function retireDue(deps: RelayAccountDeps): Promise<RelayRetirement> {
 /** Deletes the relay the last rotation replaced once its grace period has passed; run at start-up and hourly. */
 export async function retireRelayIfDue(deps: RetireRelayDeps): Promise<RelayRetirement> {
   return deps.withLock(() => retireDue(deps));
+}
+
+export type RelayRepair =
+  /** The relay answered; nothing was changed. */
+  | "healthy"
+  /** The relay's workers.dev address was off; it is on again and the relay answers. */
+  | "reEnabled"
+  /** Cloudflare no longer had the relay Worker; a new relay took its place and the shares moved to it. */
+  | "rotated"
+  /** The relay does not answer but its Worker and address look fine (an outage, the network); left as it is. */
+  | "unreachable"
+  /** Cloudflare no longer has the share Worker, and with it the remote library; only a new connect helps. */
+  | "shareWorkerMissing";
+
+// CONTRACT: documents/contracts/relay.md#deploy
+async function repairLocked(deps: RotateRelayDeps, account: RelayAccount): Promise<RelayRepair> {
+  const { logger, fetch, clock } = deps;
+  try {
+    await fetchWorkerVersion(account.relayUrl, fetch, logger);
+    return "healthy";
+  } catch {
+    // Only the Cloudflare API tells an address turned off from a deleted Worker or an outage.
+  }
+  const token = await createAccessTokenReader(deps, account.credential)();
+  const client = createCloudflareClient({ token, fetch, logger });
+  const relay = await repairRelayAddress(client, account.relayUrl, account.accountId);
+  if (relay.kind === "reEnabled") {
+    await logger.log("WARN", RELAY_ACCOUNT_LOG_MODULE, "Turned the relay's workers.dev address back on", { relayUrl: account.relayUrl });
+    await assertRelayServing({ relayUrl: account.relayUrl, fetch, logger, clock });
+    return "reEnabled";
+  }
+  if (relay.kind !== "missing") {
+    await logger.log("WARN", RELAY_ACCOUNT_LOG_MODULE, "The relay does not answer, but Cloudflare still serves it", { relayUrl: account.relayUrl, kind: relay.kind });
+    return "unreachable";
+  }
+  // TRAP: the Mirror lives in the share Worker; a new relay bound to a deleted share Worker would serve an empty remote library.
+  const share = await repairRelayAddress(client, account.shareWorker.url, account.accountId);
+  if (share.kind === "missing") {
+    await logger.log("ERROR", RELAY_ACCOUNT_LOG_MODULE, "Cloudflare no longer has the relay or the share Worker; the owner must connect again", {
+      relayUrl: account.relayUrl, shareWorkerUrl: account.shareWorker.url,
+    });
+    return "shareWorkerMissing";
+  }
+  await logger.log("WARN", RELAY_ACCOUNT_LOG_MODULE, "Cloudflare no longer has the relay Worker; setting up a new relay", { relayUrl: account.relayUrl });
+  // The current relay is dead, so a pending rotation's relay goes now: the account keeps one retiring entry, the dead relay.
+  if (account.retiring) {
+    await retireNow(deps, account);
+  }
+  const current = (await deps.store.get()) ?? account;
+  await rotateLocked(deps, current);
+  return "rotated";
+}
+
+/**
+ * Repairs the owner's relay when it does not answer: turns its workers.dev address back on, or rotates to a new relay when Cloudflare
+ * no longer has the Worker. Run at start-up; resolves undefined when no account is connected.
+ */
+export async function repairOwnRelay(deps: RotateRelayDeps): Promise<RelayRepair | undefined> {
+  return deps.withLock(async () => {
+    const account = await deps.store.get();
+    return account ? repairLocked(deps, account) : undefined;
+  });
 }
 
 /** The free plan's daily request limit of Workers, shared by every Worker of the account. */

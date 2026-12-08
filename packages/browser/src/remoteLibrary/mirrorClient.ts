@@ -2,8 +2,15 @@
 // files and sends the page's edits. Used by the app's Mirror location and by /open/; it imports only @labshelf/core.
 import { createDirectoryClient, DirectoryError } from "@labshelf/core";
 
-/** `workerUrl` is the owner's relay Worker the session is open on. */
-export type OpenState = { kind: "ready"; client: RemoteLibraryClient; workerUrl: string } | { kind: "off" } | { kind: "other_account" } | { kind: "not_registered" } | { kind: "failed"; message: string }
+/**
+ * `workerUrl` is the owner's relay Worker the session is open on. `unreachable` means the session request itself failed (no answer the page
+ * can read, as when Cloudflare serves its own 1042 for a workers.dev address that is off); `relayUrl` is the address that did not answer.
+ */
+export type OpenState =
+  | { kind: "ready"; client: RemoteLibraryClient; workerUrl: string }
+  | { kind: "off" } | { kind: "other_account" } | { kind: "not_registered" }
+  | { kind: "unreachable"; relayUrl: string }
+  | { kind: "failed"; message: string }
 
 /** One row of the Mirror's index; `hash` is the SHA-256 hex of the row's bytes. */
 interface MirrorIndexRow { path: string; kind: string; hash: string; size: number; updated: number }
@@ -98,7 +105,7 @@ export async function openRemoteLibrary(accessToken: string, deps: { fetch: type
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ accessToken }),
     });
   } catch {
-    return failed("Your LabShelf relay cannot be reached right now.");
+    return { kind: "unreachable", relayUrl };
   }
   const answer = await readJson(response);
   const error = isRecord(answer) ? answer["error"] : undefined;

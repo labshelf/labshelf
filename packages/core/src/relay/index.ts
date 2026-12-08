@@ -19,8 +19,8 @@ export {
 } from "./relayPaths.js";
 export {
   assertRelayServing, CloudflareApiError, compareWorkerBuilds, createCloudflareClient, listCloudflareAccounts, parseWorkerBuild,
-  verifyCloudflareToken,
-  type CloudflareAccount, type CloudflareClient, type CloudflareClientOptions, type RelayClock, type WaitForRelayOptions, type WorkerBuild,
+  parseWorkersDevUrl, repairRelayAddress, verifyCloudflareToken,
+  type CloudflareAccount, type CloudflareClient, type CloudflareClientOptions, type RelayAddressRepair, type RelayClock, type WaitForRelayOptions, type WorkerBuild,
 } from "./relayClient.js";
 export {
   deployRelay, deployShareWorker, removeRelay, updateRelayIfOlder, updateShareWorkerIfOlder,
@@ -43,8 +43,8 @@ export {
   type RelayAccount, type RelayAccountSlots, type RelayAccountStore, type RelayCredential, type RetiringRelay,
 } from "./relayAccountStore.js";
 export {
-  buildRelayRequestsQuery, createCloudflareAbuseSignal, decideAbuseRotation, readRelayRequestsAnswer, RELAY_LISTING_WAIT_MS, RELAY_RETIRE_GRACE_MS, retireRelayIfDue,
+  buildRelayRequestsQuery, createCloudflareAbuseSignal, decideAbuseRotation, readRelayRequestsAnswer, RELAY_LISTING_WAIT_MS, RELAY_RETIRE_GRACE_MS, repairOwnRelay, retireRelayIfDue,
   rotateRelay, rotateRelayOnAbuse, WORKERS_DAILY_REQUEST_LIMIT,
-  type AbuseSignal, type RelayLock, type RelayRetirement, type RelayRotationOutcome, type RetireRelayDeps, type RotateOnAbuseDeps,
+  type AbuseSignal, type RelayLock, type RelayRepair, type RelayRetirement, type RelayRotationOutcome, type RetireRelayDeps, type RotateOnAbuseDeps,
   type RotateRelayDeps,
 } from "./relayRotation.js";

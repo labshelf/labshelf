@@ -36,6 +36,7 @@ export const LIMITS = {
   lookupPerHour: 30,
   selfPerHour: 30,
   selfPerDay: 100,
+  repairPerHour: 10,
   sendPerSenderDay: 20,
   sendPerPairDay: 3,
   sendPerRecipientDay: 10,

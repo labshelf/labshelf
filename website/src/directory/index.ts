@@ -8,6 +8,7 @@ import {
 import { BUSYTEX_PREFIX, handleBusytexRequest, type AssetBucket } from "./busytexAssets";
 import { handleRuntimeRequest, RUNTIME_PREFIX } from "./runtimeAssets";
 import { proxyOauthToken } from "./oauthToken";
+import { relayRepair } from "./relayRepair";
 import { self } from "./self";
 
 export type { D1Database, DirectoryDeps, DirectoryEnv } from "./common";
@@ -19,7 +20,7 @@ const FIELD_MAX = 2048;
 const EMAIL_MAX = 320;
 
 /** Upper bound of rows each route writes, the global usage row included; charged before the route runs. */
-const ROUTE_WRITES = { register: 3, unregister: 2, lookup: 2, send: 3, self: 3, oauthToken: 1 } as const;
+const ROUTE_WRITES = { register: 3, unregister: 2, lookup: 2, send: 3, self: 3, oauthToken: 1, relayRepair: 3 } as const;
 type Route = keyof typeof ROUTE_WRITES;
 
 /** Charges one request and the route's writes to today's usage row, unless a global cap is already reached; prunes past periods on the day's first call. */
@@ -167,6 +168,7 @@ const ROUTES: Record<string, Route> = {
   "/api/directory/send": "send",
   "/api/directory/self": "self",
   "/api/oauth/token": "oauthToken",
+  "/api/relay/repair": "relayRepair",
 };
 
 /** Answers one /api request; `deps` replaces fetch and the clock in tests. */
@@ -185,6 +187,7 @@ export async function handleDirectoryRequest(request: Request, env: DirectoryEnv
       case "send": return await send(request, env, deps, now);
       case "self": return await self(request, env, deps, now);
       case "oauthToken": return await proxyOauthToken(request, deps);
+      case "relayRepair": return await relayRepair(request, env, deps, now);
     }
   } catch (error) {
     return errorResponse(error);

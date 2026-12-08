@@ -279,6 +279,8 @@ describe("update own relay on start", () => {
   let cloud: FakeRelayCloud;
   const realFetch = globalThis.fetch;
 
+  const shares = { offerToShares: async () => undefined, withdrawFromShares: async () => undefined };
+
   async function connectedWith(refreshToken: string): Promise<void> {
     await openBrowserRelayAccountStore(logger).save(account);
     await createRelayAccountSlot("tokens").store(JSON.stringify({ accessToken: "at-old", refreshToken, expiresAt: 0 }));
@@ -296,7 +298,7 @@ describe("update own relay on start", () => {
   });
 
   it("makes no request when no account is connected", async () => {
-    await updateOwnRelayOnStart(logger);
+    await updateOwnRelayOnStart(logger, shares);
     expect(cloud.requests).toEqual([]);
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -305,7 +307,7 @@ describe("update own relay on start", () => {
     cloud.liveRefreshToken = "rt-live";
     await connectedWith("rt-live");
     cloud.workerBuild = "0.0.1";
-    await updateOwnRelayOnStart(logger);
+    await updateOwnRelayOnStart(logger, shares);
     expect(cloud.requests.some(isScriptUpload)).toBe(true);
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -314,7 +316,7 @@ describe("update own relay on start", () => {
     cloud.liveRefreshToken = "rt-live";
     await connectedWith("rt-revoked");
     cloud.workerBuild = "0.0.1";
-    await updateOwnRelayOnStart(logger);
+    await updateOwnRelayOnStart(logger, shares);
     expect(mockCreate).not.toHaveBeenCalled();
     expect(cloud.requests.some(isScriptUpload)).toBe(false);
     expect(logger.error).toHaveBeenCalledWith("relay", expect.objectContaining({ code: "invalid_grant" }), expect.anything());

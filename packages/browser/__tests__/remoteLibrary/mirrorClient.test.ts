@@ -107,10 +107,9 @@ describe("openRemoteLibrary: states", () => {
     expect(state.kind).toBe("ready");
   });
 
-  it("5.1c answers failed with a message, and does not throw, when the relay cannot be reached", async () => {
+  it("5.1c answers unreachable with the relay's address, and does not throw, when the relay cannot be reached", async () => {
     const { state } = await stateOf({ relayUrl: RELAY, session: () => { throw new TypeError("network down"); } });
-    expect(state.kind).toBe("failed");
-    expect(state.kind === "failed" && typeof state.message === "string" && state.message.length > 0).toBe(true);
+    expect(state).toEqual({ kind: "unreachable", relayUrl: RELAY });
   });
 
   it("5.1c answers failed, and does not throw, when the directory is unavailable", async () => {

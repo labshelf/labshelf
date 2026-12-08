@@ -34,7 +34,7 @@ export async function connectSiteHelper(site: SiteHelper = readSiteHelper()): Pr
   if (status !== "ready") throw new Error(HELPER_PROBLEMS[status] ?? `LabShelf Helper is not ready (${status}).`);
 }
 
-const MIRROR_PROBLEMS: Record<Exclude<OpenState["kind"], "ready" | "failed">, string> = {
+const MIRROR_PROBLEMS: Record<Exclude<OpenState["kind"], "ready" | "failed" | "unreachable">, string> = {
   off: "Remote access is off. Turn it on in the Account tab of LabShelf on your computer.",
   other_account: "This Cloudflare account is not the one your library's Remote access uses.",
   not_registered: "No LabShelf relay is registered for this Cloudflare account.",
@@ -49,10 +49,56 @@ function memorySecret(): StoredSecret {
 // PLATFORM: a detached window.fetch throws "Illegal invocation" in Chrome.
 const fetchNow: typeof fetch = (input, init) => globalThis.fetch(input, init);
 
+const REPAIR_URL = "https://labshelf.org/api/relay/repair";
+const RELAY_UNREACHABLE = "Your LabShelf relay cannot be reached right now. Try again in a few minutes.";
+const RELAY_MISSING = "Your relay is no longer in your Cloudflare account. Open LabShelf on your computer (VS Code or the browser extension): it sets up a new relay by itself. Then try again.";
+const RELAY_NOT_SERVED = "LabShelf turned your relay back on, but Cloudflare is not serving it yet. Try again in a minute.";
+/** Cloudflare takes seconds to serve a re-enabled workers.dev address: 30 tries, 3 s apart. */
+const RETRY_EVERY_MS = 3000;
+const RETRY_TRIES = 30;
+
+export interface MirrorRepairDeps { fetch: typeof fetch; sleep(ms: number): Promise<void> }
+
+/** The repair endpoint's answer for the signed-in owner; any failure of the call reads as "unavailable". */
+async function askRelayRepair(accessToken: string, doFetch: typeof fetch): Promise<string> {
+  try {
+    const response = await doFetch(REPAIR_URL, { method: "POST", headers: { authorization: `Bearer ${accessToken}` } });
+    const answer: unknown = response.ok ? await response.json() : undefined;
+    const state = typeof answer === "object" && answer !== null ? (answer as { state?: unknown }).state : undefined;
+    return typeof state === "string" ? state : "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/**
+ * Opens the Mirror; when the relay does not answer, asks the site to turn its workers.dev address back on and waits for it to serve. Returns
+ * the first state that is not "unreachable"; throws the owner-facing message when the relay cannot be brought back. SECURITY: the token
+ * goes only to the repair call and the log never carries it.
+ */
+export async function openMirrorRepairing(
+  accessToken: string, logger: ILogger, deps: MirrorRepairDeps = { fetch: fetchNow, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
+): Promise<OpenState> {
+  let state = await openRemoteLibrary(accessToken, { fetch: deps.fetch });
+  if (state.kind !== "unreachable") return state;
+  const repaired = await askRelayRepair(accessToken, deps.fetch);
+  if (repaired === "missing") throw new Error(RELAY_MISSING);
+  if (repaired !== "reEnabled") throw new Error(RELAY_UNREACHABLE);
+  await logger.log("INFO", "library.libraryLocation", "Turned the relay's address back on");
+  for (let attempt = 0; attempt < RETRY_TRIES && state.kind === "unreachable"; attempt += 1) {
+    await deps.sleep(RETRY_EVERY_MS);
+    state = await openRemoteLibrary(accessToken, { fetch: deps.fetch });
+  }
+  if (state.kind === "unreachable") throw new Error(RELAY_NOT_SERVED);
+  return state;
+}
+
 /** Opens the Mirror an access token reaches and makes it this page's library: the part the sign-in button and the /open/ handoff share. */
 async function openMirrorWithToken(accessToken: string, logger: ILogger): Promise<LibraryLocation> {
-  const state = await openRemoteLibrary(accessToken, { fetch: fetchNow });
+  const state = await openMirrorRepairing(accessToken, logger);
   if (state.kind === "failed") throw new Error(state.message);
+  // openMirrorRepairing throws instead of answering "unreachable"; the check narrows the type.
+  if (state.kind === "unreachable") throw new Error(RELAY_UNREACHABLE);
   if (state.kind !== "ready") throw new Error(MIRROR_PROBLEMS[state.kind]);
   const fs = await createMirrorFileSystem(await state.client.index(), state.client);
   // Waiting writes go out when the page is hidden, as on /open/.

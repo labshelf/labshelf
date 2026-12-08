@@ -135,8 +135,9 @@ export function mountProjectWiring({ workspace, fs, logger, openTab, relay, rela
   const { sharing } = wired;
   const comments = createRoutedCommentThreads({ files: createCommentThreads({ fs, session, logger }), shares: sharing.shares, session });
   const suggestions = createRoutedSuggestions({ files: createFileSuggestions({ fs, session, logger }), shares: sharing.shares });
-  // Never awaited: mounting does not wait on the network. The update runs first, then a rotated-out relay past its grace period goes.
-  void updateOwnRelayOnStart(logger).then(() => retireOwnRelayIfDue(logger));
+  // Never awaited: mounting does not wait on the network. The repair and update run first, then a rotated-out relay past its grace period goes.
+  void updateOwnRelayOnStart(logger, { offerToShares: wired.offerRelayToShares, withdrawFromShares: wired.withdrawRelayFromShares })
+    .then(() => retireOwnRelayIfDue(logger));
   const stopRelayChecks = startRelayChecks({
     logger, hasOpenShare: () => sharing.shares.list().length > 0,
     offerToShares: wired.offerRelayToShares, withdrawFromShares: wired.withdrawRelayFromShares,

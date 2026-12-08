@@ -37,7 +37,7 @@ const PROGRESS_STEPS = {
   withdrawing: "Moving your shared projects off the old relay",
 } as const;
 
-function createRotationDeps(deps: RotateDeps, progress?: (step: keyof typeof PROGRESS_STEPS) => void): RotateRelayDeps {
+export function createRotationDeps(deps: RotateDeps, progress?: (step: keyof typeof PROGRESS_STEPS) => void): RotateRelayDeps {
   return {
     ...createRelayAccountDeps(deps),
     withLock: deps.withLock,

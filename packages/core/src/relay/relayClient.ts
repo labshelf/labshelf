@@ -1,4 +1,4 @@
-// Calls the Cloudflare API with the owner's token and reads, and waits for, the Worker build a relay serves.
+// Calls the Cloudflare API with the owner's token, reads, and waits for, the Worker build a relay serves, and turns a relay's workers.dev address back on.
 
 import { formatError } from "../errors/index.js";
 import { isRecord } from "../guards/index.js";
@@ -198,4 +198,75 @@ export async function assertRelayServing({ relayUrl, fetch: doFetch, logger, clo
     await clock.sleep(delay);
     delay = Math.min(delay * 1.5, MAX_DELAY_MS);
   }
+}
+
+// The relay's address repair: why the owner's relay Worker answers Cloudflare's own 404 "error code: 1042" (no workers.dev address),
+// and turning the address back on when only that is off. Re-enabling keeps the Worker, its secrets and its Durable Objects, so it is safe
+// from any app holding a token with workers-scripts.admin; a missing Worker needs a new relay (rotation), which only an app holding the
+// stored account can do.
+
+const WORKERS_DEV_SUFFIX = ".workers.dev";
+
+/** The Worker's script name and the account's workers.dev subdomain of `https://<worker>.<subdomain>.workers.dev`; undefined for any other URL. */
+export function parseWorkersDevUrl(url: string): { workerName: string; subdomain: string } | undefined {
+  if (!URL.canParse(url)) { return undefined; }
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== "https:" || !hostname.endsWith(WORKERS_DEV_SUFFIX)) { return undefined; }
+  const labels = hostname.slice(0, -WORKERS_DEV_SUFFIX.length).split(".");
+  if (labels.length !== 2 || !labels[0] || !labels[1]) { return undefined; }
+  return { workerName: labels[0], subdomain: labels[1] };
+}
+
+export type RelayAddressRepair =
+  /** The Worker's workers.dev address was off and is on again; Cloudflare takes a few seconds to serve it. */
+  | { kind: "reEnabled"; accountId: string; workerName: string }
+  /** The address is on: the relay's failure is something else (an outage, the network). */
+  | { kind: "enabled"; accountId: string; workerName: string }
+  /** The account holds no Worker of that name: the relay was deleted and only a new relay helps. */
+  | { kind: "missing"; accountId: string; workerName: string }
+  /** No account the token reaches serves that address, or the URL is not a workers.dev address. */
+  | { kind: "notOwned" };
+
+async function workersSubdomain(client: CloudflareClient, accountId: string): Promise<string | undefined> {
+  try {
+    const result = await client.call("GET", `/accounts/${accountId}/workers/subdomain`);
+    return isRecord(result) && typeof result.subdomain === "string" ? result.subdomain : undefined;
+  } catch (error) {
+    // An account without a workers.dev subdomain answers 404; it cannot be the one serving the relay.
+    if (error instanceof CloudflareApiError && error.status === 404) { return undefined; }
+    throw error;
+  }
+}
+
+/** The account whose workers.dev subdomain is `subdomain`: `accountId` when given and matching, else the first of the token's accounts. */
+async function findAccount(client: CloudflareClient, subdomain: string, accountId: string | undefined): Promise<string | undefined> {
+  const candidates = accountId ? [accountId] : (await listCloudflareAccounts(client)).map((account) => account.id);
+  for (const id of candidates) {
+    if ((await workersSubdomain(client, id)) === subdomain) { return id; }
+  }
+  return undefined;
+}
+
+/**
+ * Checks the relay at `relayUrl` through the Cloudflare API and turns its workers.dev address on when it is off. `accountId` skips the
+ * account search when the caller knows it. Throws a CloudflareApiError when the token cannot read the account (a read-only sign-in).
+ */
+export async function repairRelayAddress(client: CloudflareClient, relayUrl: string, accountId?: string): Promise<RelayAddressRepair> {
+  const address = parseWorkersDevUrl(relayUrl);
+  if (!address) { return { kind: "notOwned" }; }
+  const { workerName } = address;
+  const owner = await findAccount(client, address.subdomain, accountId);
+  if (!owner) { return { kind: "notOwned" }; }
+  const path = `/accounts/${owner}/workers/scripts/${workerName}/subdomain`;
+  let enabled: boolean;
+  try {
+    const result = await client.call("GET", path);
+    enabled = isRecord(result) && result.enabled === true;
+  } catch (error) {
+    if (error instanceof CloudflareApiError && error.status === 404) { return { kind: "missing", accountId: owner, workerName }; }
+    throw error;
+  }
+  if (enabled) { return { kind: "enabled", accountId: owner, workerName }; }
+  await client.call("POST", path, { enabled: true, previews_enabled: false });
+  return { kind: "reEnabled", accountId: owner, workerName };
 }

@@ -1,6 +1,6 @@
 // The browser's relay account: its store (the account in IndexedDB, the Cloudflare tokens through bx.secrets) under a Web Lock, connect and disconnect from one page at a time, and the start-up update of the owner's relay.
 import {
-  connectRelayAccount, createRelayAccountStore, readRelayWorkerScript, removeRelayAccount, retireRelayIfDue, rotateRelay, systemRelayClock, updateOwnRelay,
+  connectRelayAccount, createRelayAccountStore, readRelayWorkerScript, removeRelayAccount, repairOwnRelay, retireRelayIfDue, rotateRelay, systemRelayClock, updateOwnRelay,
   type CloudflareAccount, type ILogger, type RelayAccount, type RelayAccountDeps, type RelayAccountStore, type RelayClock, type RelayLock,
   type RelayRetirement, type RelayRotationOutcome, type StoredLock, type StoredSecret,
 } from "@labshelf/core";
@@ -215,14 +215,29 @@ export function createBackgroundRelayDeps(logger: ILogger, options: { fetch?: ty
   };
 }
 
-export async function updateOwnRelayOnStart(logger: ILogger): Promise<void> {
+/** The page's shares, which a start-up repair that rotates the relay moves to the new one. */
+export interface RelayStartOptions {
+  offerToShares(): Promise<void>;
+  withdrawFromShares(relayUrl: string): Promise<void>;
+}
+
+/** Repairs the owner's relay when it does not answer (address back on, or a new relay for a deleted one), then updates its version. */
+export async function updateOwnRelayOnStart(logger: ILogger, options: RelayStartOptions): Promise<void> {
   try {
     await navigator.locks.request(UPDATE_LOCK, { ifAvailable: true }, async (lock) => {
       // Another page holds the lock and does the same check.
       if (!lock) { return; }
-      await updateOwnRelay({
-        ...createBackgroundRelayDeps(logger), script: readRelayWorkerScript(),
+      const deps = createBackgroundRelayDeps(logger);
+      const script = readRelayWorkerScript();
+      // This page already holds the update lock, so the repair runs inside it rather than waiting for it again.
+      const repair = await repairOwnRelay({
+        ...deps, withLock: (run) => run(), script,
+        offerToShares: options.offerToShares, withdrawFromShares: options.withdrawFromShares,
+        updateRegistration: updateRegistrationsAfterRotation,
       });
+      // core logs the details; the owner reconnects Cloudflare from the relay settings when the share Worker is gone.
+      if (repair === "shareWorkerMissing") { return; }
+      await updateOwnRelay({ ...deps, script });
     });
   } catch (error) {
     await logger.error(LOG_MODULE, error, { step: "update the owner's relay on start" });
