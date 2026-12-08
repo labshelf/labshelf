@@ -26,6 +26,7 @@ import type { NoteActions } from "./noteBar.js";
 import { createOutputView } from "./outputView.js";
 import type { CellsAbove, OnEvalMath } from "./evalMathBridge.js";
 import { createImageView, imageFilesPlugin } from "./imageView.js";
+import { clipboardPlugin } from "./clipboardPlugin.js";
 import { createCitationView, createLinkView, createTaskItemView } from "./inlineViews.js";
 import { createEquationRefView, equationNumbersPlugin } from "./equationRefs.js";
 import { blockDragPlugin, blockNavigationPlugin, placeCaretForInsert, placeCaretFromClick } from "./qmdBlocks.js";
@@ -107,6 +108,8 @@ function createPlugins(options: QmdEditorOptions, toggleCommand: Command, bubble
   const plugins: Plugin[] = [qmdInputRules(), placeholderPlugin(options.placeholder ?? "Start writing…", options.placeholder === undefined ? EMPTY_NOTE_HINT : undefined), editRequestPlugin(), blockNavigationPlugin(), blockDragPlugin(), equationNumbersPlugin()];
   if (!options.readOnly && options.blocks !== "text") plugins.push(insertGapPlugin(fromPaper));
   if (!options.readOnly && options.files) plugins.push(imageFilesPlugin(options.files));
+  // After the image files, so a pasted screenshot is still saved under assets/.
+  plugins.push(clipboardPlugin({ editable: !options.readOnly, ...(options.paperObjects?.otherBodies ? { otherBodies: options.paperObjects.otherBodies } : {}) }));
   if (fromPaper) plugins.push(keymap({ [FROM_PAPER_KEY]: (_state, _dispatch, view) => { if (view) fromPaper(view); return true; } }));
   if (!options.readOnly) plugins.push(blockSourcePlugin(), tableChartsPlugin({ loadEditor: loadFigureEditor, loadPlotly: loadCorePlotly, isExternal: (tr) => tr.getMeta(EXTERNAL) === true }));
   if (options.onOpenLink) plugins.push(linkPlugin(options.onOpenLink));

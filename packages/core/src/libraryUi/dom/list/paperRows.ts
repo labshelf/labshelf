@@ -11,7 +11,7 @@ import { COLUMN_KEYS, type ListColumn } from "../../store/index.js";
 import type { PaperStats, TextLayerJobView } from "../../protocol/index.js";
 import { renderLastReadHtml, renderTextLayerIconHtml, renderReadingStatusMarkHtml, RowReconciler } from "./paperList.js";
 import { deriveListShortcutAction, type ListShortcutAction } from "../../listModel.js";
-import { askRemove, copyCitation, openPaper, setReadingStatus, trashPapers } from "../flows/index.js";
+import { askRemove, copyPaperClip, openPaper, setReadingStatus, trashPapers } from "../flows/index.js";
 import { showPaperMenu } from "../libraryChrome.js";
 import { isOverlayOpen, type ListCursor, type UiContext } from "../uiContext.js";
 import { closeOrLeave, openOrEnter, findFocusedChildRow, findPaperRow } from "./tree.js";
@@ -317,9 +317,9 @@ function perform(ctx: UiContext, cursor: ListCursor, action: ListShortcutAction)
       else trashPapers(ctx, [...s.selected]);
       return true;
     case "copyKeys":
-      // A text selection copies as text; the keys are copied only when nothing is selected on the page.
+      // A text selection copies as text; the papers are copied only when nothing is selected on the page.
       if (s.selected.size === 0 || window.getSelection()?.toString()) return false;
-      copyCitation(ctx, [...s.selected], "key");
+      copyPaperClip(ctx, [...s.selected]);
       return true;
     case "menu": openMenuAtCursor(ctx); return true;
     case "typeToSearch":

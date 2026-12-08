@@ -29,36 +29,54 @@ export interface LibraryCitationDeps {
 }
 
 /** The LaTeX cite command the document already uses (`\\citep` under natbib), so a new citation matches it. */
-const deriveEditorCiteCommand = (view: EditorView, format: ProjectFormat): string => deriveCiteCommand(format, [view.state.doc.toString()]);
+export const deriveEditorCiteCommand = (view: EditorView, format: ProjectFormat): string => deriveCiteCommand(format, [view.state.doc.toString()]);
+
+/** Where a citation goes and how the edit is labelled: the main selection and a typed `input` when absent; a paste passes its range and `input.paste`. */
+export interface CitationInsertOptions {
+  range?: { from: number; to: number };
+  userEvent?: string;
+}
 
 /**
- * Writes the pick over the main selection with the core citation writer (the document's cite command, a `~` or space
- * after the previous word, a merge into an adjacent citation of the same key), the cursor after it.
+ * Writes the pick over the range with the core citation writer (the document's cite command, a `~` or space after the
+ * previous word, a merge into an adjacent citation of the same key), the cursor after it.
  * @returns the scope record, anchored to the citation command alone (not the quotation before it)
  */
 export function insertScopedCitation(
-  view: EditorView, format: ProjectFormat, pick: CitePick, fields: Pick<CitationScopeRecord, "id" | "file" | "createdAt">,
+  view: EditorView, format: ProjectFormat, pick: CitePick, fields: Pick<CitationScopeRecord, "id" | "file" | "createdAt">, options: CitationInsertOptions = {},
 ): CitationScopeRecord {
-  const { from, to } = view.state.selection.main;
+  const { from, to } = options.range ?? view.state.selection.main;
   const { spec, paper, scope } = pick;
   const placed = placeCitation(format, view.state.doc.toString(), { from, to }, spec, { command: deriveEditorCiteCommand(view, format) });
   view.dispatch(view.state.update({
     changes: { from: placed.from, to: placed.to, insert: placed.insert }, selection: EditorSelection.cursor(placed.from + placed.insert.length),
-    scrollIntoView: true, userEvent: "input", annotations: reviewEdit.of(true),
+    scrollIntoView: true, userEvent: options.userEvent ?? "input", annotations: reviewEdit.of(true),
   }));
   return recordCitationScope(view.state.doc.toString(), placed.command, { ...fields, key: paper.citeKey, scope });
 }
 
-/** Writes the pick at the cursor, saves its scope and brings the paper into the bibliography; a scope that cannot be saved leaves the citation in place. */
-async function writeCitation(view: EditorView, deps: LibraryCitationDeps, pick: CitePick, { file, logger }: { file: string; logger: ILogger }): Promise<void> {
-  const record = insertScopedCitation(view, deps.format, pick, { id: randomHex(8), file, createdAt: new Date().toISOString() });
-  showToast(`Cited ${pick.paper.citeKey}`, "ok");
-  try {
-    await deps.saveScope(record);
-  } catch (error) {
-    void logger.log("WARN", MODULE, "Could not save the citation's scope", { key: record.key, error: formatError(error) });
+/** Saves the scope records of citations just written, then brings their papers into the bibliography; a scope that cannot be saved leaves its citation in place. */
+export async function saveCitationScopes(
+  deps: Pick<LibraryCitationDeps, "saveScope" | "refreshBibliography">, records: readonly CitationScopeRecord[], logger: ILogger,
+): Promise<void> {
+  for (const record of records) {
+    try {
+      await deps.saveScope(record);
+    } catch (error) {
+      void logger.log("WARN", MODULE, "Could not save the citation's scope", { key: record.key, error: formatError(error) });
+    }
   }
   await deps.refreshBibliography();
+}
+
+/** Writes the pick at the range (the cursor by default), saves its scope and brings the paper into the bibliography, as Cite from Library and a pasted quote do. */
+export async function writeScopedCitation(
+  view: EditorView, deps: Pick<LibraryCitationDeps, "format" | "saveScope" | "refreshBibliography">, pick: CitePick,
+  { file, logger, ...options }: { file: string; logger: ILogger } & CitationInsertOptions,
+): Promise<void> {
+  const record = insertScopedCitation(view, deps.format, pick, { id: randomHex(8), file, createdAt: new Date().toISOString() }, options);
+  showToast(`Cited ${pick.paper.citeKey}`, "ok");
+  await saveCitationScopes(deps, [record], logger);
 }
 
 /**
@@ -72,7 +90,7 @@ export function createLibraryCitation(deps: LibraryCitationDeps, { file, logger 
       const { pickLibraryCitation } = await import("./citePickDialog.js");
       const pick = await pickLibraryCitation({ ...deps, command: deriveEditorCiteCommand(view, deps.format) }, memory);
       if (!pick) return;
-      await writeCitation(view, deps, pick, { file, logger });
+      await writeScopedCitation(view, deps, pick, { file, logger });
     } catch (error) {
       void logger.error(MODULE, error, { action: "citeFromLibrary" });
       showToast(`Could not cite from the library: ${formatError(error)}`, "error");
@@ -105,7 +123,7 @@ function createScopedCiting(deps: LibraryCitationDeps, { file, logger }: { file:
       try {
         const { paper, lookups } = await readCitable(deps, paperId);
         const pick: CitePick = { paper, scope, quoted, spec: deriveScopedCitationSpec(paper.citeKey, scope, quoted, lookups), text: createScopedCitation(deps.format, paper.citeKey, scope, quoted, lookups) };
-        await writeCitation(view, deps, pick, { file, logger });
+        await writeScopedCitation(view, deps, pick, { file, logger });
       } catch (error) {
         void logger.error(MODULE, error, { action: "citeFromConsult" });
         showToast(`Could not cite: ${formatError(error)}`, "error");
@@ -115,7 +133,7 @@ function createScopedCiting(deps: LibraryCitationDeps, { file, logger }: { file:
 }
 
 /** The citation ports of a mounted source editor, read from its own ports; undefined without `deps.libraryCitation`. A paper the host has no PDF for can still be cited whole. */
-function editorCitationDeps(deps: SourceEditorDeps): LibraryCitationDeps | undefined {
+export function editorCitationDeps(deps: SourceEditorDeps): LibraryCitationDeps | undefined {
   const { libraryCitation, papers, pdfOf, highlightsOf, notes, path } = deps;
   if (!libraryCitation) return undefined;
   return {

@@ -14,21 +14,27 @@ export function sendAssetPath(itemId: string): string {
   return `assets/${itemId}.png`;
 }
 
-function pageLink(key: string, page: number): string {
-  return `[${key}, p. ${page}](${formatPaperLink({ citeKey: key, page })})`;
+/** `[key, p. N](labshelf:key#pN…)` with the region when `box` is given; `[key](labshelf:key)` without a page. */
+export function paperPageLink(key: string, page?: number, box?: { x: number; y: number; w: number; h: number }): string {
+  if (page === undefined) return `[${key}](${formatPaperLink({ citeKey: key })})`;
+  return `[${key}, p. ${page}](${formatPaperLink({ citeKey: key, page, ...(box ? { box } : {}) })})`;
+}
+
+/** A passage as `> ` lines, a blank line, then its page link: the quote block a note receives from the reader. */
+export function quoteMarkdown(text: string, link: string): string {
+  const quote = text.split("\n").map((line) => `> ${line}`).join("\n");
+  return `${quote}\n\n${link}`;
 }
 
 /** Blocks are separated by one blank line. */
 export function createSendBody(payload: SendPayload, itemId: string): string {
   switch (payload.kind) {
-    case "quote": {
-      const quote = payload.text.split("\n").map((line) => `> ${line}`).join("\n");
-      return `${quote}\n\n${pageLink(payload.key, payload.page)}`;
-    }
+    case "quote":
+      return quoteMarkdown(payload.text, paperPageLink(payload.key, payload.page));
     case "equation":
-      return `$$\n${payload.latex}\n$$\n\n${pageLink(payload.key, payload.page)}`;
+      return `$$\n${payload.latex}\n$$\n\n${paperPageLink(payload.key, payload.page)}`;
     case "figure":
-      return `![](${sendAssetPath(itemId)})\n\n${pageLink(payload.key, payload.page)}`;
+      return `![](${sendAssetPath(itemId)})\n\n${paperPageLink(payload.key, payload.page)}`;
     case "item":
       return `${payload.body}\n\n[Source](${payload.sourcePath}#${payload.itemId})`;
   }

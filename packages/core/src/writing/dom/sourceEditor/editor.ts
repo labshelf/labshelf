@@ -22,7 +22,8 @@ import { createNoteGutter, createNoteRefresh } from "./noteGutter.js";
 import { createNoteLinks, type NoteLinkActions } from "./noteLinks.js";
 import { codeSourceButton, createCodeLinks, type CodeFileSource, type CodeLinkActions } from "./codeLinks.js";
 import { createEditorOutputLinks, type OutputLinkActions, type OutputLinkSupport } from "./outputLinks.js";
-import { createEditorLibraryCitation, createEditorScopedCiting, type LibraryCitationDeps } from "./libraryCitation.js";
+import { createEditorLibraryCitation, createEditorScopedCiting, editorCitationDeps, type LibraryCitationDeps } from "./libraryCitation.js";
+import { createClipboardPaste } from "./clipboardPaste.js";
 import type { CitationScope } from "../../citations/citationScopes.js";
 import type { CodeExcerpt } from "../../codeLinks/index.js";
 import type { GlossaryTerm } from "../../../glossary/entry.js";
@@ -255,6 +256,7 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   const noteLinks = deps.noteLinks ? createNoteLinks({ language: kind, source: deps.noteLinks, papers: deps.papers, logger }) : undefined;
   const citeFromLibrary = createEditorLibraryCitation(deps);
   const scopedCiting = createEditorScopedCiting(deps);
+  const clipboardPaste = deps.readOnly ? undefined : createClipboardPaste({ language: kind, path, papers: deps.papers, citation: editorCitationDeps(deps), logger });
   const codeLinks = deps.codeLinks ? createCodeLinks({ language: kind, source: deps.codeLinks, files: deps.files, logger }) : undefined;
   const outputLinks = deps.outputLinks ? createEditorOutputLinks(deps.outputLinks, { language: kind, path, logger }) : undefined;
   const symbolTable = deps.symbolTable && kind === "latex" ? createSymbolTableLinks({ language: kind, source: deps.symbolTable, logger }) : undefined;
@@ -262,13 +264,13 @@ export async function mountSourceEditor(host: HTMLElement, deps: SourceEditorDep
   const noteRefresh = createNoteRefresh(noteGutter, { language: kind, path, projectId: deps.projectId, papers: deps.papers, notes: deps.notes, logger, view: () => view, text: currentText });
   const refreshAll = (): void => { noteRefresh.refresh(); if (noteLinks && view) void noteLinks.refresh(view); if (codeLinks && view) void codeLinks.refresh(view); if (outputLinks && view) void outputLinks.refresh(view); if (symbolTable && view) void symbolTable.refresh(view); };
   const commentsSupport = deps.comments && (deps.commentSupport ?? createCommentSupport)({ comments: deps.comments, lineBreak, savedText, flush: save.flush, logger });
-  const { popup, showPopupSettings } = createPopupSetup(deps, kind, { view: () => view, labels, comment: commentsSupport?.add, citeFromLibrary });
+  const { popup, showPopupSettings } = createPopupSetup(deps, kind, { view: () => view, labels, comment: commentsSupport?.add, citeFromLibrary, paste: clipboardPaste?.pasteFromMenu });
   // Mod-s on a host document asks the host to save; the host reports when it is clean.
   const onSave = (): void => { if (document && view) documentSync(view)?.save(); else explicit.flush(save); };
   const onDocumentDirty = (dirty: boolean): void => { deps.onDirty(dirty); if (!dirty) { refreshAll(); review?.saved(); } };
   const extensions = [
     typing.extension, popup.extension, createShortcuts(kind, review ? { toggleReview: () => review.toggle() } : {}), createFolding(kind), ...(kind === "latex" ? [tableCharts, figureEditButton] : []), ...documentExtensions(deps, language, lineBreak, onSave, noteGutter.extension, onDocumentDirty),
-    ...(noteLinks ? [noteLinks.extension] : []), ...(codeLinks ? [codeLinks.extension] : []), ...(outputLinks ? [outputLinks.extension] : []), ...(symbolTable ? [symbolTable.extension] : []), ...glossaryExtensions(deps), ...(deps.codeLinks ? [codeSourceButton(kind, deps.codeLinks, logger)] : []), ...(commentsSupport?.extensions ?? []), ...(review?.extensions ?? []), changeListener({ path, save, helperEdits, labels }), deckFocus, ...hostExtensions(deps),
+    ...(noteLinks ? [noteLinks.extension] : []), ...(codeLinks ? [codeLinks.extension] : []), ...(outputLinks ? [outputLinks.extension] : []), ...(symbolTable ? [symbolTable.extension] : []), ...glossaryExtensions(deps), ...(deps.codeLinks ? [codeSourceButton(kind, deps.codeLinks, logger)] : []), ...(commentsSupport?.extensions ?? []), ...(review?.extensions ?? []), changeListener({ path, save, helperEdits, labels }), deckFocus, ...(clipboardPaste ? [clipboardPaste.extension] : []), ...hostExtensions(deps),
   ];
   view = new EditorView({ parent: host, state: EditorState.create({ doc: text, extensions }) });
   helperEdits.changed(view.state.changes(), view.state.doc);

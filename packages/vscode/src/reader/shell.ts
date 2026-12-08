@@ -84,6 +84,10 @@ export interface RenderParams {
   paperTitle: string;
   /** The paper's cite key; without it the reader offers no Cite…. */
   citeKey?: string;
+  /** The paper's authors, year and DOI, for the citation of a copied passage. */
+  paperAuthors?: string[];
+  paperYear?: number;
+  paperDoi?: string;
   preview: boolean;
   prefs: ReaderPrefs;
   pdfjs: PdfjsFiles | null;
@@ -230,6 +234,9 @@ function buildBootParams(
     paperId: params.paperId,
     paperTitle: params.paperTitle,
     ...(params.citeKey ? { citeKey: params.citeKey } : {}),
+    ...(params.paperAuthors?.length ? { paperAuthors: params.paperAuthors } : {}),
+    ...(params.paperYear !== undefined ? { paperYear: params.paperYear } : {}),
+    ...(params.paperDoi ? { paperDoi: params.paperDoi } : {}),
     preview: params.preview,
     themePreference: "auto",
     effectiveTheme,

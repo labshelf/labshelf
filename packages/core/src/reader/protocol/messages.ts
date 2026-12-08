@@ -63,6 +63,10 @@ export interface ReaderStartupParams {
   paperTitle: string;
   /** The paper's cite key, which the cite popup previews; absent or empty, the reader offers no Cite…. */
   citeKey?: string;
+  /** The paper's authors, year and DOI, which a copied passage's citation is made from. */
+  paperAuthors?: string[];
+  paperYear?: number;
+  paperDoi?: string;
   /** True when the reader shows a build's output (see the Preview section of the reader-host contract). */
   preview: boolean;
   themePreference: PdfTheme;

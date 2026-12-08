@@ -12,7 +12,7 @@ import { createProofing } from "./proofing.js";
 import { typstLanguage, createTypstSupport } from "./typst.js";
 import { createWordCompletion, createWordGhost } from "./wordCompletion.js";
 import { type SourceLanguage } from "./formatting.js";
-import { createSelectionPopup, type SelectionPopup } from "./selectionPopup.js";
+import { createSelectionPopup, type SelectionPopup, type SelectionPopupDeps } from "./selectionPopup.js";
 import { openSelectionPopupDialog, type PopupButtonGroup } from "./selectionPopupDialog.js";
 import { fromDisk, loadFromDisk, markOpenEditorFocused, registerOpenEditor, type HelperUpdates, type WriteScheduler } from "./openEditors.js";
 import { createDocumentExtensions, documentDirty, documentSync } from "./documentMode.js";
@@ -24,7 +24,7 @@ import type { SourceEditor, SourceEditorDeps } from "./editor.js";
 /** The selection popup over the editor's own commands and the host's deps; `saveSettings` is the host's store, set once the toolbar knows it. */
 function selectionPopupOf(deps: SourceEditorDeps, kind: SourceLanguage, parts: {
   view: () => EditorView | undefined; comment: ((range: { start: number; end: number }) => void) | undefined; labels: ProjectLabels;
-  citeFromLibrary: (() => void) | undefined; customize: () => void;
+  citeFromLibrary: (() => void) | undefined; customize: () => void; paste: SelectionPopupDeps["paste"];
 }): SelectionPopup {
   const { showInPdf, onSelection, openTab, openPaper, openNotes, inserts } = deps;
   return createSelectionPopup({
@@ -37,7 +37,7 @@ function selectionPopupOf(deps: SourceEditorDeps, kind: SourceLanguage, parts: {
       showInPdf(line);
     } }),
     ...(openPaper && { openPaper: (paperId: string) => openPaper(paperId) }), ...(openNotes && { openNotes }),
-    ...(parts.citeFromLibrary && { citeFromLibrary: parts.citeFromLibrary }), ...(inserts && { inserts }),
+    ...(parts.citeFromLibrary && { citeFromLibrary: parts.citeFromLibrary }), ...(inserts && { inserts }), ...(parts.paste && { paste: parts.paste }),
     ...(openTab && { openFile: (file: string) => openTab("source", { projectId: deps.projectId, path: file }, 0) }),
     ...(kind === "latex" && { editDrawing: (at: number) => { const view = parts.view(); if (view) void editDrawingAtCursor(view, kind, at); } }),
     customize: parts.customize,
@@ -50,7 +50,7 @@ function selectionPopupOf(deps: SourceEditorDeps, kind: SourceLanguage, parts: {
  */
 export function createPopupSetup(deps: SourceEditorDeps, kind: SourceLanguage, parts: {
   view: () => EditorView | undefined; labels: ProjectLabels; comment: ((range: { start: number; end: number }) => void) | undefined;
-  citeFromLibrary: ((view: EditorView) => Promise<void>) | undefined;
+  citeFromLibrary: ((view: EditorView) => Promise<void>) | undefined; paste?: SelectionPopupDeps["paste"];
 }): { popup: SelectionPopup; showPopupSettings(onChange: (next: SelectionPopupPrefs) => void): void } {
   let savePopup: ((next: SelectionPopupPrefs) => void) | undefined;
   const showPopupSettings = (onChange: (next: SelectionPopupPrefs) => void): void => {
@@ -62,7 +62,7 @@ export function createPopupSetup(deps: SourceEditorDeps, kind: SourceLanguage, p
   const popup = selectionPopupOf(deps, kind, {
     view: parts.view, labels: parts.labels, comment: parts.comment,
     citeFromLibrary: citeFromLibrary && (() => { void citeFromLibrary(parts.view()!); }),
-    customize: () => showPopupSettings(savePopup ?? (() => undefined)),
+    customize: () => showPopupSettings(savePopup ?? (() => undefined)), paste: parts.paste,
   });
   return { popup, showPopupSettings };
 }

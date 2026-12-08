@@ -23,8 +23,8 @@ export interface BoxAnchor { left: number; top: number; width: number; height: n
 export class EquationTool {
   /** Called when the mode turns on or off, so the toolbar button can follow. */
   onChange: ((on: boolean) => void) | null = null;
-  /** Called once a drag's box was sent to the host, with the request's id and where the box is, so the answer can open there. */
-  onBox: ((requestId: string, anchor: BoxAnchor) => void) | null = null;
+  /** Called once a drag's box was sent to the host, with the request's id, where the box is and its PDF page, so the answer can open there. */
+  onBox: ((requestId: string, anchor: BoxAnchor, pageNumber: number) => void) | null = null;
   private on = false;
   private available = false;
   private counter = 0;
@@ -73,7 +73,7 @@ export class EquationTool {
     const requestId = `eq-${Date.now().toString(36)}-${++this.counter}`;
     const origin = this.ctx.container.getBoundingClientRect();
     const anchor: BoxAnchor = { left: box.left - origin.left, top: box.top - origin.top, width: box.width, height: box.height };
-    this.onBox?.(requestId, anchor);
+    this.onBox?.(requestId, anchor, pageNumber);
     void this.extract(requestId, pageNumber, rect, box.width).catch((error: unknown) => {
       console.warn("LabShelf reader: the equation box could not be read", error);
     });
