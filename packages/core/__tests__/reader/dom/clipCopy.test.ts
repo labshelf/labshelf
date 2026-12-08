@@ -57,6 +57,24 @@ describe("bindReaderCopy", () => {
     expect([...copy()!.keys()]).toEqual(["text/plain"]);
   });
 
+  it("copies a selection over 2000 characters as normalized prose only, with no payload or citation", () => {
+    const { copy, select } = setup({ citeKey: "vaswani2017", paperYear: 2017 });
+    const span = document.getElementById("a")!;
+    span.textContent = "word ".repeat(500).trim();
+    select(span);
+    const store = copy()!;
+    expect([...store.keys()]).toEqual(["text/plain"]);
+    expect(store.get("text/plain")).toBe(span.textContent);
+  });
+
+  it("still copies a selection of exactly 2000 characters as a quote", () => {
+    const { copy, select } = setup({ citeKey: "vaswani2017", paperYear: 2017 });
+    const span = document.getElementById("a")!;
+    span.textContent = "x".repeat(2000);
+    select(span);
+    expect(copy()!.has(CLIP_MIME)).toBe(true);
+  });
+
   // pdf.js binds a copy listener on every text layer div that sets text/plain from the raw selection and stops the event, so a listener
   // bound on the document in the bubble phase never hears a copy of the text layer.
   it("writes the payload and the normalized prose when pdf.js's text layer handler stops the copy", () => {

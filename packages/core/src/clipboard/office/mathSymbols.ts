@@ -37,8 +37,6 @@ const DELIMITERS: Readonly<Record<string, string>> = {
   "⌊": "\\lfloor", "⌋": "\\rfloor", "⌈": "\\lceil", "⌉": "\\rceil", "/": "/", "": ".",
 };
 
-/** Function names LaTeX typesets upright with a command of their own. */
-export const FUNCTION_NAMES: ReadonlySet<string> = new Set("sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh coth exp ln lg log lim liminf limsup max min sup inf det dim ker deg arg gcd hom Pr".split(" "));
 
 // A character of the Mathematical Alphanumeric Symbols block (italic x, bold A) as its plain letter or digit.
 function plainLetter(char: string): string | undefined {

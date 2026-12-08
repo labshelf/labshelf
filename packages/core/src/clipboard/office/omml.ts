@@ -1,6 +1,7 @@
 /** Converts Word equations (Office Math Markup, OMML) into LaTeX math source; unknown elements give the LaTeX of their children. */
 
-import { FUNCTION_NAMES, accentCommand, delimiter, joinTex, mathText, naryOperator } from "./mathSymbols.js";
+import { OPERATOR_NAMES } from "../../equations/match.js";
+import { accentCommand, delimiter, joinTex, mathText, naryOperator } from "./mathSymbols.js";
 import { elementChildren, parseMarkup, textContent, type MarkupElement, type MarkupNode } from "./markup.js";
 
 interface Context { eqArr: boolean; fName: boolean }
@@ -88,7 +89,7 @@ function run(element: MarkupElement, context: Context): string {
   const style = property(element, "rpr", "sty");
   if (isOn(property(element, "rpr", "nor"))) { return `\\text{${text.replace(/[{}\\]/g, "")}}`; }
   const word = text.trim();
-  if ((style === "p" || context.fName) && FUNCTION_NAMES.has(word)) { return `\\${word}`; }
+  if ((style === "p" || context.fName) && OPERATOR_NAMES.has(word)) { return `\\${word}`; }
   if (context.fName && /^[A-Za-z]{2,}$/.test(word)) { return `\\operatorname{${word}}`; }
   if (style === "p" && /^[A-Za-z]{2,}$/.test(word)) { return `\\mathrm{${word}}`; }
   const tex = mathText(text, context.eqArr);

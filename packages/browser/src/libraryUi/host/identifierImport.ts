@@ -61,9 +61,18 @@ export async function runIdentifierImport(
   return { outcome, companionNotice: companionNeeded?.message };
 }
 
+// The editors and the library list share one page (the site and the extension's library page), where no runtime message or channel reaches the sender.
+const importedListeners = new Set<(record: PaperRecord) => void>();
+
+/** Listens for a paper an editor's pasted identifier added to the library; returns a disposer. */
+export function onPaperImported(listener: (record: PaperRecord) => void): () => void {
+  importedListeners.add(listener);
+  return () => { importedListeners.delete(listener); };
+}
+
 /**
  * Adds the paper an identifier names to papers/ without asking anything (an identifier pasted into a source file or a note).
- * TRAP: the library list shows the paper at its next refresh; the import writes the files and the cache only.
+ * An added paper is announced to `onPaperImported`, so the library list shows it right away.
  * @returns the added record, or the library's own when it already held the paper; rejects when the import failed
  */
 export async function importPaperRecordByIdentifier(input: string, log: ILogger, deps: IdentifierImportDeps = createIdentifierImportDeps(log)): Promise<PaperRecord> {
@@ -74,7 +83,10 @@ export async function importPaperRecordByIdentifier(input: string, log: ILogger,
   if (held) return held;
   const { outcome, companionNotice } = await runIdentifierImport(input.trim(), PAPERS_DIR, papers, deps);
   switch (outcome.status) {
-    case "added": return outcome.record;
+    case "added": {
+      for (const listener of importedListeners) listener(outcome.record);
+      return outcome.record;
+    }
     case "duplicate": {
       const existing = papers.find((paper) => paper.id === outcome.existingId);
       if (existing) return existing;

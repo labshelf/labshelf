@@ -31,6 +31,9 @@ function deriveSelectionBox(range: Range, page: HTMLElement): ClipBox | undefine
   return box ? { x: round4(box.x), y: round4(box.y), w: round4(box.width), h: round4(box.height) } : undefined;
 }
 
+/** A longer selection (select-all, several pages) is not a quote: a payload that size would swamp the destination, so it is copied as prose alone. */
+const MAX_QUOTE_CHARS = 2000;
+
 /**
  * Copying a selection of the pages' text layer puts it on the clipboard as prose, with the PDF's line breaks and hyphenation undone;
  * for a paper with a cite key it also carries the quote with its page and box, and an html form with the citation.
@@ -49,7 +52,7 @@ export function bindReaderCopy(ctx: ReaderContext): void {
     const range = selection.rangeCount > 0 ? selection.getRangeAt(0) : undefined;
     const startPage = elementOf(range?.startContainer ?? start)?.closest<HTMLElement>(".page");
     const pageNumber = Number(startPage?.dataset["pageNumber"]) || undefined;
-    if (paper && text) {
+    if (paper && text && text.length <= MAX_QUOTE_CHARS) {
       const box = range && startPage ? deriveSelectionBox(range, startPage) : undefined;
       writeClipFlavours(event.clipboardData, quoteFlavours({
         kind: "quote", paper, text,

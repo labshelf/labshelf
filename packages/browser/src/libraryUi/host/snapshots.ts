@@ -8,6 +8,7 @@ import {
   type HostEndpoint, type ILogger, type LibraryUiSnapshot, type PaperDetails, type PaperRecord, type PaperStats,
 } from "@labshelf/core";
 import { watchVisibility, type LibraryChangedEvent } from "../../platform";
+import { onPaperImported } from "./identifierImport";
 import { createLibraryFileSystem, createSidecarPort, listCachedPaperRecords, onPaperRecordsRebuilt, scanLibrary } from "../../storage";
 
 // ---- Sidecar reads
@@ -116,7 +117,10 @@ export function watchLibraryChanges(snapshots: LibrarySnapshots, log: ILogger): 
   });
   // The background's broadcast does not reach the context that ran the rebuild, so this page listens to its own.
   const stopRebuilt = onPaperRecordsRebuilt(() => run("the folder's records were rebuilt", snapshots.reload()));
+  // A paper an editor imported from a pasted identifier is cached in this page, which no broadcast reaches.
+  const stopImported = onPaperImported(() => run("a paper was imported from a pasted identifier", snapshots.refresh()));
   return () => {
+    stopImported();
     stopRebuilt();
     stopVisibility();
   };
