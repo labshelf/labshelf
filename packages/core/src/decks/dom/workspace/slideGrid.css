@@ -130,3 +130,69 @@
 .dsh-grid-cell.is-drop-target {
   outline-color: var(--ls-focus);
 }
+
+/* A strip card and its menu button: the button sits on the card's corner and shows with the pointer or the focus. */
+.dw-thumb-cell {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.dw-thumb-actions {
+  top: var(--ls-space-1);
+  right: var(--ls-space-1);
+}
+
+.dw-thumb-cell:hover .dw-thumb-actions,
+.dw-thumb-cell:focus-within .dw-thumb-actions {
+  opacity: 1;
+}
+
+/* A slide the last build did not ship: its number in italics and a "Not built" tag in words, dashed and neutral so it does not read as the
+   Overflow pill. The tooltip says "(not built yet)" (slideNumberMark). */
+.dw-thumb[data-built="false"] .dw-thumb-number,
+.dsh-grid-option[data-built="false"] .dsh-grid-number {
+  font-style: italic;
+}
+
+.dw-thumb[data-built="false"] .dw-thumb-number::after,
+.dsh-grid-option[data-built="false"] .dsh-grid-number::after {
+  content: "Not built";
+  display: inline-block;
+  margin-left: var(--ls-space-2);
+  padding: 0 var(--ls-space-2);
+  border: 1px dashed var(--ls-desc);
+  border-radius: var(--ls-radius-sm);
+  color: var(--ls-desc);
+  font-size: var(--ls-text-xs);
+  font-style: normal;
+  line-height: 1.5;
+}
+
+/* The Grid mode of an HTML talk (shell/html/grid.ts): the grid takes the stage's place; the slide panel, the block's properties and the
+   notes hide, as the panels around the stage do in Code. It has the whole stage column, so it fits as many slides a row as there is room for. */
+.dw.dsh[data-mode="grid"] .dsh-centre,
+.dw.dsh[data-mode="grid"] .dw-structure,
+.dw.dsh[data-mode="grid"] .dw-props:not(.dsh-style),
+.dw.dsh[data-mode="grid"] .dw-notes {
+  display: none;
+}
+
+.dsh-html-grid .dsh-grid-list {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.dsh-grid-thumb {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-sm);
+  background: var(--ls-workspace-bg);
+}
+
+.dsh-grid-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

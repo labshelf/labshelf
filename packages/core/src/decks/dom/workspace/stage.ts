@@ -8,7 +8,7 @@ import { openPdfDeck, type PdfDeck } from "../pdfDeck.js";
 import type { DeckWorkspacePorts } from "./types.js";
 
 /** An outline over the page: the selection (stale while a build runs or failed), the block under the cursor, or a poster block whose content overflows. */
-export interface StageOutline { rect: SourceDeckRect; tone: "selected" | "stale" | "hover" | "overflow"; label?: string }
+export interface StageOutline { rect: SourceDeckRect; tone: "selected" | "stale" | "hover" | "overflow"; label?: string; /** The label's tooltip. */ hint?: string }
 
 export interface Stage {
   element: HTMLElement;
@@ -28,6 +28,11 @@ export interface Stage {
   setNote(text: string): void;
   /** Shown instead of the page while there is no PDF. */
   setEmpty(content: HTMLElement | null): void;
+  /**
+   * Why the selection has no page, with the actions that help: in place of the page (`instead`, a talk's slide), or as a small card over
+   * it that leaves the page in view (`over`, a poster's block). Null removes it.
+   */
+  setNotice(content: HTMLElement | null, placement?: "instead" | "over"): void;
   /** What the shell's zoom bar drives: the zoom in percent of 96 px per inch, Fit, and the tool. */
   surface: ShellZoomSurface;
   /** The shown page's size in pt, or null while there is no PDF. */
@@ -64,6 +69,11 @@ interface StageState {
   overlay: HTMLElement;
   sheet: HTMLElement;
   empty: HTMLElement;
+  /** The notice of `setNotice`, and whether it takes the page's place. */
+  notice: HTMLElement;
+  noticeHides: boolean;
+  /** The content of `setEmpty`: shown while there is no PDF. */
+  emptyShown: boolean;
   scroller: HTMLElement;
   note: HTMLElement;
   zoom: number | "fit";
@@ -155,10 +165,14 @@ function showDrawError(st: StageState, text: string): void {
 
 function drawOutlines(st: StageState): void {
   const { scale } = st;
+  const size = st.deck?.pageSize(st.shown - 1);
   st.overlay.replaceChildren(...st.outlines.filter((o) => o.rect.page === st.shown).map((o) => {
     const box = renderElement("div", { class: `dw-outline dw-outline-${o.tone}${o.tone === "overflow" ? " is-overflow" : ""}` });
-    Object.assign(box.style, { left: `${o.rect.left * scale}px`, top: `${o.rect.top * scale}px`, width: `${(o.rect.right - o.rect.left) * scale}px`, height: `${(o.rect.bottom - o.rect.top) * scale}px` });
-    if (o.label) box.append(renderElement("span", { class: "dw-outline-label", text: o.label }));
+    // A box that leaves the page (a poster block running off it) is drawn up to the page's edges, so the sheet keeps its size.
+    const left = Math.max(0, o.rect.left); const top = Math.max(0, o.rect.top);
+    const right = size ? Math.min(size.width, o.rect.right) : o.rect.right; const bottom = size ? Math.min(size.height, o.rect.bottom) : o.rect.bottom;
+    Object.assign(box.style, { left: `${left * scale}px`, top: `${top * scale}px`, width: `${Math.max(0, right - left) * scale}px`, height: `${Math.max(0, bottom - top) * scale}px` });
+    if (o.label) box.append(renderElement("span", { class: "dw-outline-label", text: o.label, ...(o.hint ? { title: o.hint } : {}) }));
     return box;
   }));
 }
@@ -233,13 +247,22 @@ function createState(ports: Pick<DeckWorkspacePorts, "pdf">, onPick: StageState[
   const overlay = renderElement("div", { class: "dw-overlay" });
   const sheet = renderElement("div", { class: "dw-sheet" }, canvas, overlay);
   const empty = renderElement("div", { class: "dw-empty", hidden: true });
-  const scroller = renderElement("div", { class: "dw-scroller" }, sheet, empty);
+  const notice = renderElement("div", { class: "dw-stage-notice", role: "status", hidden: true });
+  const scroller = renderElement("div", { class: "dw-scroller" }, sheet, empty, notice);
   const note = renderElement("div", { class: "dw-stage-note", role: "status", hidden: true });
   return {
-    ports, onPick, onZoom, canvas, overlay, sheet, empty, scroller, note,
+    ports, onPick, onZoom, canvas, overlay, sheet, empty, notice, noticeHides: false, emptyShown: false, scroller, note,
     element: renderElement("div", { class: "dw-stage" }, note, scroller),
     zoom: "fit", tool: "select", space: false, deck: undefined, shown: 1, scale: 1, drawTimer: undefined, outlines: [], drawing: 0, suppress: false, noteText: "", drawError: "", views: [], hovers: [],
   };
+}
+
+/** The page shows unless the stage is empty or a notice takes its place; the notice shows only over a PDF. */
+function showSheet(st: StageState): void {
+  const hasNotice = st.notice.childElementCount > 0;
+  st.empty.hidden = !st.emptyShown;
+  st.notice.hidden = !hasNotice || st.emptyShown;
+  st.sheet.hidden = st.emptyShown || !st.deck || (hasNotice && st.noticeHides);
 }
 
 async function loadPdf(st: StageState): Promise<boolean> {
@@ -251,8 +274,7 @@ async function loadPdf(st: StageState): Promise<boolean> {
   st.deck = next;
   st.shown = Math.min(Math.max(1, st.shown), next.count);
   st.scale = 0;
-  st.sheet.hidden = false;
-  st.empty.hidden = true;
+  showSheet(st);
   layout(st);
   return true;
 }
@@ -282,12 +304,18 @@ function viewport(st: StageState): ShellRect | null {
   return { left: (scroller.left - sheet.left) / scale, top: (scroller.top - sheet.top) / scale, width: st.scroller.clientWidth / scale, height: st.scroller.clientHeight / scale };
 }
 
-/** Zoom to section: the zoom fitting `rect` (pt), then the rect centred. */
+/** Zoom to section: the zoom fitting the part of `rect` (pt) on the page, then that part centred; a block that overflows the page does not zoom out past it. */
 function zoomToRect(st: StageState, rect: ShellRect): void {
-  if (!st.deck || rect.width <= 0 || rect.height <= 0) return;
+  if (!st.deck) return;
+  const size = st.deck.pageSize(st.shown - 1);
+  const left = Math.max(0, rect.left);
+  const top = Math.max(0, rect.top);
+  const width = Math.min(size.width, rect.left + rect.width) - left;
+  const height = Math.min(size.height, rect.top + rect.height) - top;
+  if (width <= 0 || height <= 0) return;
   const view = { width: st.scroller.clientWidth, height: st.scroller.clientHeight };
-  setZoom(st, fitRectZoom({ width: rect.width * PX_PER_PT, height: rect.height * PX_PER_PT }, view, ZOOM_PADDING));
-  panTo(st, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+  setZoom(st, fitRectZoom({ width: width * PX_PER_PT, height: height * PX_PER_PT }, view, ZOOM_PADDING));
+  panTo(st, { x: left + width / 2, y: top + height / 2 });
 }
 
 /** The point of a pointer event on the shown page, in PDF points from its top-left corner. */
@@ -348,8 +376,15 @@ export function createStage(
     setNote(text) { st.noteText = text; showDrawError(st, st.drawError); },
     setEmpty(content) {
       st.empty.replaceChildren(...(content ? [content] : []));
-      st.empty.hidden = !content;
-      st.sheet.hidden = Boolean(content) || !st.deck;
+      st.emptyShown = Boolean(content);
+      showSheet(st);
+    },
+    setNotice(content, placement = "instead") {
+      st.notice.replaceChildren(...(content ? [content] : []));
+      st.noticeHides = placement === "instead";
+      st.notice.dataset["placement"] = placement;
+      showSheet(st);
+      notifyView(st);
     },
     surface: createSurface(st),
     pageSize: () => (st.deck ? st.deck.pageSize(st.shown - 1) : null),

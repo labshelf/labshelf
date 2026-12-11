@@ -9,6 +9,8 @@ export interface ShellHeaderSpec {
   title: string;
   badge: string;
   modes?: readonly DeckShellMode[];
+  /** The tooltip of a mode tab that says more than its label (its shortcut). */
+  modeTitles?: Partial<Record<DeckShellMode, string>>;
   onMode?(mode: DeckShellMode): void;
   build?: { run(): void; showProblems(): void };
   saved?: boolean;
@@ -86,6 +88,8 @@ export interface ShellKeyActions {
   ungroup?(): void;
   /** Z: zoom to the selected section or block. */
   zoomToSelection?(): void;
+  /** G: the slide grid, on and off. */
+  toggleGrid?(): void;
 }
 
 /** The format's elements the shell places. */

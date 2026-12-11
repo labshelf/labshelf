@@ -1,8 +1,4 @@
 :root {
-  --deck-bg: #ffffff;
-  --deck-fg: #1a1a1a;
-  --deck-accent: #2563eb;
-  --deck-font: system-ui, sans-serif;
   --poster-columns: 1 2 1;
   --poster-section-margin: 79.46px;
   --poster-content-margin: 39.73px;
@@ -13,16 +9,17 @@
   --poster-font-heading: 96px;
   --poster-font-body: 63.84px;
   --poster-font-caption: 48px;
-
-
-
-
-
-
-
-
-
-
+  /* labshelf:style */
+  --deck-primary: #1e3a8a;
+  --deck-accent: #2563eb;
+  --deck-bg: #ffffff;
+  --deck-fg: #1a1a1a;
+  --deck-muted: #6b7280;
+  --deck-heading-font: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --deck-font: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --deck-mono-font: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --deck-scale: 1;
+  /* labshelf:style end */
 }
 
 body {
@@ -32,10 +29,102 @@ body {
   font-family: var(--deck-font);
 }
 
-h1 {
+/* Text without a size of its own (a table cell, a free block) reads at the poster's body size; a long address wraps inside its narrow column instead of being cut. */
+[data-slide] {
+  background: var(--deck-bg);
+  font-size: var(--poster-font-body, 42px);
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+[data-poster="header"] {
+  background: var(--deck-primary, var(--deck-accent));
+  color: var(--deck-bg);
+}
+
+h1, h2, h3 {
   margin: 0;
-  font-size: 120px;
+  font-family: var(--deck-heading-font, var(--deck-font));
+  line-height: 1.15;
+}
+
+h1 {
+  font-size: var(--poster-font-title, 120px);
   color: var(--deck-accent);
 }
 
-.poster-takeaway { font-size: var(--poster-font-title, 96px); font-weight: 700; line-height: 1.15; }
+[data-poster="header"] h1, [data-poster="header"] a {
+  color: inherit;
+}
+
+h2, h3 {
+  font-size: var(--poster-font-heading, 64px);
+  color: var(--deck-primary, var(--deck-fg));
+}
+
+[data-poster="section"] h2 {
+  padding-bottom: 0.15em;
+  border-bottom: 0.08em solid var(--deck-accent);
+}
+
+h3 {
+  font-size: calc(var(--poster-font-body, 42px) * 1.2);
+}
+
+p, ul, ol, pre, table, blockquote {
+  margin: 0 0 0.5em;
+}
+
+/* The last line of the band or of a section needs no space under it. */
+[data-poster] > :last-child {
+  margin-bottom: 0;
+}
+
+ul, ol {
+  padding-left: 1.2em;
+}
+
+blockquote {
+  padding-left: 0.8em;
+  border-left: 0.1em solid var(--deck-accent);
+}
+
+a {
+  color: var(--deck-accent);
+}
+
+figcaption, small {
+  font-size: var(--poster-font-caption, 32px);
+  color: var(--deck-muted, var(--deck-fg));
+}
+
+/* A named family keeps code at the size around it; the browser shrinks the bare generic monospace. */
+code, pre, kbd, samp {
+  font-family: var(--deck-mono-font, ui-monospace, Menlo, Consolas, monospace);
+  font-size: 0.9em;
+}
+
+pre {
+  white-space: pre-wrap;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 0.25em 0.7em;
+  border-bottom: 0.06em solid var(--deck-muted, var(--deck-fg));
+  text-align: left;
+}
+
+th {
+  color: var(--deck-primary, var(--deck-fg));
+}
+
+[data-math="display"] {
+  display: block;
+  text-align: center;
+}
+
+[data-poster] .poster-takeaway { font-size: var(--poster-font-title, 96px); font-weight: 700; line-height: 1.15; }

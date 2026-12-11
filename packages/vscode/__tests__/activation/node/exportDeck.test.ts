@@ -107,10 +107,15 @@ function chromiumFake(status: unknown) {
   return { status: jest.fn(async () => status), install: jest.fn(async () => "/managed/chrome") };
 }
 
+const saveDialog = jest.fn();
+
 beforeEach(() => {
   jest.clearAllMocks();
   (vscode.window.showInformationMessage as jest.Mock).mockImplementation(async () => undefined);
   (vscode.window.showWarningMessage as jest.Mock).mockImplementation(async () => undefined);
+  // The save dialog accepts its default unless a test answers otherwise.
+  saveDialog.mockReset().mockImplementation(async (options: { defaultUri: vscode.Uri }) => options.defaultUri);
+  (vscode.window as unknown as { showSaveDialog: jest.Mock }).showSaveDialog = saveDialog;
   const wfs = vscode.workspace.fs as unknown as Record<string, jest.Mock>;
   wfs.readFile!.mockImplementation(async (uri: vscode.Uri) => new Uint8Array(fs.readFileSync(uri.fsPath)));
   wfs.writeFile!.mockImplementation(async (uri: vscode.Uri, bytes: Uint8Array) => { fs.writeFileSync(uri.fsPath, bytes); });
@@ -193,28 +198,50 @@ describe("Export HTML", () => {
     expect(vscode.commands.executeCommand).toHaveBeenCalledWith("revealFileInOS", expect.objectContaining({ fsPath: path.join(fx.deckDir, "intro.html") }));
   });
 
-  it("8.3a asks 'Replace intro.html?' before overwriting and keeps the file on cancel", async () => {
+  it("A7 asks where to save with <folder name>.html beside the deck as the default, and no Replace prompt of its own", async () => {
     const fx = makeDeck();
-    const out = path.join(fx.deckDir, "intro.html");
-    fs.writeFileSync(out, "OLD");
-    const { deps: d } = deps();
-    const result = await runDeckExport(fx.deckUri, "html", d);
-    const asked = (vscode.window.showWarningMessage as jest.Mock).mock.calls.find((call) => String(call[0]).includes("Replace intro.html?"));
-    expect(asked).toBeDefined();
-    expect(asked).toEqual(expect.arrayContaining(["Replace"]));
-    expect(fs.readFileSync(out, "utf8")).toBe("OLD");
-    expect(result).toBeUndefined();
+    fs.writeFileSync(path.join(fx.deckDir, "intro.html"), "OLD");
+    const result = await runDeckExport(fx.deckUri, "html", deps().deps);
+    expect(saveDialog).toHaveBeenCalledTimes(1);
+    const options = saveDialog.mock.calls[0]![0];
+    expect(options.defaultUri.fsPath).toBe(path.join(fx.deckDir, "intro.html"));
+    expect(options.filters).toEqual({ HTML: ["html"] });
+    expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+    expect(result?.fsPath).toBe(path.join(fx.deckDir, "intro.html"));
   });
 
-  it("8.3a overwrites the existing file when the user picks Replace", async () => {
+  it("A7 a cancelled save dialog writes nothing and says nothing", async () => {
     const fx = makeDeck();
-    const out = path.join(fx.deckDir, "intro.html");
-    fs.writeFileSync(out, "OLD");
-    (vscode.window.showWarningMessage as jest.Mock).mockImplementation(async () => "Replace");
+    saveDialog.mockImplementation(async () => undefined);
+    const { deps: d, exportPdf } = deps();
+    expect(await runDeckExport(fx.deckUri, "html", d)).toBeUndefined();
+    expect(await runDeckExport(fx.deckUri, "pdf", d)).toBeUndefined();
+    await flush();
+    expect(exportPdf).not.toHaveBeenCalled();
+    expect(fs.readdirSync(fx.deckDir).filter((name) => /^intro\./.test(name))).toEqual([]);
+    expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+    expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+  });
+
+  it("A7 writes to the chosen file and opens the next dialog of this deck in that folder", async () => {
+    const fx = makeDeck();
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "labshelf-export-dest-"));
+    saveDialog.mockImplementationOnce(async () => vscode.Uri.file(path.join(elsewhere, "mine.html")));
     const { deps: d } = deps();
     const result = await runDeckExport(fx.deckUri, "html", d);
-    expect(fs.readFileSync(out, "utf8")).toBe("<!doctype html><p>EXPORTED SINGLE FILE</p>");
-    expect(result?.fsPath).toBe(out);
+    expect(result?.fsPath).toBe(path.join(elsewhere, "mine.html"));
+    expect(fs.existsSync(path.join(fx.deckDir, "intro.html"))).toBe(false);
+    await runDeckExport(fx.deckUri, "pdf", d);
+    expect(saveDialog.mock.calls[1]![0].defaultUri.fsPath).toBe(path.join(elsewhere, "intro.pdf"));
+  });
+
+  it("A4 gives the export a math renderer that works in the extension host", async () => {
+    const fx = makeDeck();
+    const { deps: d, exportHtml } = deps();
+    await runDeckExport(fx.deckUri, "html", d);
+    const { renderMath } = exportHtml.mock.calls[0]![1];
+    expect(renderMath("a^2+b^2=c^2", false)).toMatch(/^<svg[\s\S]*<path/);
+    expect(renderMath("\\int_0^1 x", true)).toContain("<svg");
   });
 
   it("8.3a shows 'Export failed: <message>' and logs when the export throws", async () => {
@@ -259,7 +286,7 @@ describe("Export PDF", () => {
     expect(result?.fsPath).toBe(path.join(fx.deckDir, "intro.pdf"));
     const call = infoCall("Exported intro.pdf");
     expect(call).toBeDefined();
-    expect(call).toEqual(expect.arrayContaining(["Open"]));
+    expect(call).toEqual(expect.arrayContaining(["Open", "Reveal"]));
   });
 
   it("8.3b Open on the PDF message opens the PDF externally", async () => {
@@ -272,7 +299,7 @@ describe("Export PDF", () => {
   });
 
   function fallbackDeps(fx: Fixture, overrides: Partial<DeckExportDeps> = {}, chromiumFound = false) {
-    const htmlPath = path.join(fx.deckDir, "intro.html");
+    const htmlPath = path.join(fx.deckDir, "intro-print.html");
     const exportPdf = jest.fn(async () => {
       fs.writeFileSync(htmlPath, "<p>print me</p>");
       return { kind: "fallback" as const, htmlPath, message: "No Chromium was found, so the deck opened for printing.", chromiumFound };
@@ -384,11 +411,11 @@ describe("Export PDF of a talk", () => {
     expect(items.map((item) => [item.label, item.detail])).toEqual(TALK_PDF_CHOICES.map((choice) => [choice.label, choice.detail]));
   });
 
-  it("11.3 Handout 4 per page writes <name>-handout.pdf laid out on one A4 page", async () => {
+  it("11.3 Handout 4 per page writes <name>-handout-4.pdf laid out on one A4 page", async () => {
     const fx = makeDeck({ dirty: TALK });
     pickLabel("Handout, 4 per page");
     const written = await runDeckExport(fx.deckUri, "pdf", talkDeps().deps);
-    expect(written?.fsPath).toBe(path.join(fx.deckDir, "intro-handout.pdf"));
+    expect(written?.fsPath).toBe(path.join(fx.deckDir, "intro-handout-4.pdf"));
     expect(fs.existsSync(path.join(fx.deckDir, "intro.pdf"))).toBe(false);
     const doc = await PDFDocument.load(fs.readFileSync(written!.fsPath));
     expect(doc.getPageCount()).toBe(1);
@@ -475,5 +502,19 @@ describe("wiring", () => {
       });
     }).map((file) => path.relative(srcRoot, file).split(path.sep).join("/"));
     expect(importers).toEqual(["activation/node/desktopPlatform.ts"]);
+  });
+});
+
+describe("Export PDF names (A7)", () => {
+  it("suggests a name of its own for every talk and poster choice", async () => {
+    const names: string[] = [];
+    const run = async (source: string, label: string): Promise<void> => {
+      const fx = makeDeck({ dirty: source });
+      pickLabel(label);
+      await runDeckExport(fx.deckUri, "pdf", deps().deps);
+      names.push(path.basename(saveDialog.mock.calls.at(-1)![0].defaultUri.fsPath));
+    };
+    for (const label of ["PDF", "Handout, 2 per page", "Handout, 3 per page", "Handout, 4 per page", "Handout, 6 per page", "Notes pages"]) await run(TALK, label);
+    expect(names).toEqual(["intro.pdf", "intro-handout-2.pdf", "intro-handout-3.pdf", "intro-handout-4.pdf", "intro-handout-6.pdf", "intro-notes.pdf"]);
   });
 });

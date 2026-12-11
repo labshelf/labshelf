@@ -261,6 +261,33 @@ describe("New Talk and New Poster through the template gallery", () => {
   });
 });
 
+describe("New deck files are written while the gallery is open", () => {
+  it("L2c.1 a failed write is posted to the gallery, the panel stays open and nothing is opened", async () => {
+    jest.clearAllMocks();
+    useDiskWorkspaceFs();
+    const projectDir = makeProjectDir();
+    const posted: unknown[] = [];
+    let opened: { dispose: jest.Mock } | undefined;
+    (vscode.window.createWebviewPanel as jest.Mock).mockImplementation((...args: unknown[]) => {
+      const panel = createPanel(...args) as { dispose: jest.Mock; webview: { postMessage: jest.Mock; _fireMessage(message: unknown): void } };
+      opened = panel;
+      panel.webview.postMessage.mockImplementation(async (message: unknown) => { posted.push(message); return true; });
+      setImmediate(() => panel.webview._fireMessage({ type: "create", choice: betterPoster() }));
+      return panel;
+    });
+    (vscode.workspace.fs.writeFile as jest.Mock).mockImplementation(async () => { throw new Error("The disk is full."); });
+    (vscode.commands.executeCommand as jest.Mock).mockImplementation(async () => undefined);
+    setup(projectDir);
+    void commandHandler("labshelf.decks.newPoster")();
+    for (let i = 0; i < 20; i += 1) { await new Promise<void>((resolve) => setImmediate(resolve)); }
+    expect(posted).toContainEqual({ type: "error", message: "The disk is full." });
+    expect(opened!.dispose).not.toHaveBeenCalled();
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith("vscode.openWith", expect.anything(), expect.anything());
+    opened!.dispose();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+});
+
 describe("openNewDeckPanel", () => {
   const EXT = vscode.Uri.file("/ext");
   const INIT: DeckTemplateGalleryInit = { kind: "talk", formats: ["html", "latex"], kits: [KIT] };
@@ -386,6 +413,41 @@ describe("openNewDeckPanel", () => {
     await send(panel, { type: "create", choice: VALID_TALK });
     await send(panel, { type: "create", choice: { ...VALID_TALK, title: "Second" } });
     await expect(result).resolves.toEqual(VALID_TALK);
+  });
+
+  it("L2c.1 with a create step a failed create posts the error and keeps the panel, and the next create closes it", async () => {
+    const create = jest.fn<Promise<void>, [DeckTemplateChoice]>().mockRejectedValueOnce(new Error("The folder cannot be written")).mockResolvedValueOnce(undefined);
+    const result = openNewDeckPanel(EXT, INIT, create);
+    await settle();
+    const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0]!.value as FakePanel;
+    await send(panel, { type: "create", choice: VALID_TALK });
+    expect(panel.webview.postMessage).toHaveBeenCalledWith({ type: "error", message: "The folder cannot be written" });
+    expect(panel.dispose).not.toHaveBeenCalled();
+    await send(panel, { type: "create", choice: VALID_TALK });
+    await expect(result).resolves.toEqual(VALID_TALK);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(panel.dispose).toHaveBeenCalled();
+  });
+
+  it("L2c.1 a create sent while one is being written is ignored", async () => {
+    let release = (): void => {};
+    const create = jest.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    const result = openNewDeckPanel(EXT, INIT, create);
+    await settle();
+    const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0]!.value as FakePanel;
+    await send(panel, { type: "create", choice: VALID_TALK });
+    await send(panel, { type: "create", choice: { ...VALID_TALK, title: "Second" } });
+    expect(create).toHaveBeenCalledTimes(1);
+    release();
+    await expect(result).resolves.toEqual(VALID_TALK);
+  });
+
+  it("L2c.1 a choice that cannot be read is answered with an error in the gallery", async () => {
+    const { result, panel } = await open();
+    await send(panel, { type: "create", choice: { ...VALID_TALK, title: "   " } });
+    expect(panel.webview.postMessage).toHaveBeenCalledWith({ type: "error", message: expect.stringContaining("could not be read") });
+    await send(panel, { type: "cancel" });
+    await result;
   });
 
   it("A6 the panel hands the Kits to the gallery webview in init", async () => {

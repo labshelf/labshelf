@@ -10,6 +10,7 @@ import {
 } from "../../../decks/index.js";
 import type { MenuEntry } from "../../../ui/dom/index.js";
 import { focusDeckRange, type DeckFocusRange } from "./deckFocus.js";
+import { setDeckProblemMarks, type DeckLineMark } from "./deckProblemMarks.js";
 import { reviewEdit } from "./review.js";
 import type { SourceToolbarItem } from "./toolbar.js";
 
@@ -29,6 +30,8 @@ export interface SourceDeckEditing {
    * cursor after the call. Absent, the editor always shows the whole file.
    */
   focus?(range: DeckFocusRange, cursor?: number): number;
+  /** Marks the lines of the last build's problems, in place of the marks set before; they move with the edits made after. Absent, lines get no marks. */
+  marks?(marks: readonly DeckLineMark[]): void;
 }
 
 /** Applies a whole-text change as the smallest splice (the common start and end kept), so undo, review and peers see only what changed. */
@@ -61,6 +64,7 @@ export function createDeckEditing(view: EditorView): SourceDeckEditing {
     undo: () => { undo(view); },
     redo: () => { redo(view); },
     focus: (range, cursor) => focusDeckRange(view, range, cursor),
+    marks: (marks) => setDeckProblemMarks(view, marks),
   };
 }
 

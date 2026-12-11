@@ -40,7 +40,7 @@ function fakeTextDocument(file: string, initial: string) {
     },
   };
   /** Applies a change the way VS Code does and fires onDidChangeTextDocument for it. */
-  const change = (changes: Change[]) => {
+  const change = (changes: Change[], reason?: number) => {
     const contentChanges = changes.map((c) => ({
       range: new vscode.Range(document.positionAt(c.from), document.positionAt(c.to)),
       rangeOffset: c.from, rangeLength: c.to - c.from, text: c.insert,
@@ -48,7 +48,7 @@ function fakeTextDocument(file: string, initial: string) {
     state.text = applyChanges(state.text, changes);
     document.version += 1;
     document.isDirty = true;
-    workspace._fireTextDocumentChange({ document, contentChanges, reason: undefined });
+    workspace._fireTextDocumentChange({ document, contentChanges, reason });
   };
   return { document, change };
 }
@@ -435,5 +435,33 @@ describe("documentSync save and dirty", () => {
     post.mockClear();
     workspace._fireDocumentEvent("save", other.document);
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("VS Code's own undo and redo of the document", () => {
+  afterEach(() => { for (const sync of syncs.splice(0)) sync.dispose(); });
+
+  it("reaches every panel marked as the host's, so each drops its own history; any other outside edit is not marked", async () => {
+    const doc = fakeTextDocument("/library/p/main.tex", "one two");
+    const authority = createSourceAuthority({ text: "one two", lineBreak: "\n" });
+    const a = panel(doc, authority as never, "a");
+    const b = panel(doc, authority as never, "b");
+    await a.push({ clientID: "a", changes: [{ from: 3, to: 7, insert: "" }] });
+    const updatesOf = (client: { posts: Posted[] }): Posted[] => client.posts.filter((post) => post.type === "updates");
+    const seen = updatesOf(b.client).length;
+
+    doc.change([{ from: 3, to: 3, insert: " two" }], 1);
+    doc.change([{ from: 3, to: 7, insert: "" }], 2);
+    doc.change([{ from: 0, to: 0, insert: "zero " }]);
+
+    for (const { client } of [a, b]) {
+      const [undo, redo, typed] = updatesOf(client).slice(-3);
+      expect(updatesOf(client).length).toBeGreaterThanOrEqual(seen + 3);
+      expect(undo).toMatchObject({ hostUndo: true, updates: [{ clientID: "host", changes: [{ from: 3, to: 3, insert: " two" }] }] });
+      expect(redo).toMatchObject({ hostUndo: true });
+      expect(typed).not.toHaveProperty("hostUndo");
+    }
+    expect(b.client.text).toBe("zero one");
+    expect(authority.text()).toBe("zero one");
   });
 });

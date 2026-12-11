@@ -10,8 +10,8 @@ import type { ILogger } from "../../../src/ports/index.js";
 
 const HTML = "<!doctype html><html><head><style>@page { size: 1280px 720px; margin: 0 }</style></head><body><section>Hello</section></body></html>";
 const PDF = Buffer.from("%PDF-1.7\nfake deck pdf bytes\n%%EOF\n");
-const NOT_FOUND = "No Chromium was found, so the deck opened for printing. Install Chrome or Chromium to save the PDF automatically.";
-const PRINT_FAILED_START = "Chromium could not print the deck, so the deck opened for printing.";
+const notFound = (file: string): string => `No Chromium was found, so the deck opened for printing from ${file}. Install Chrome or Chromium to save the PDF automatically.`;
+const PRINT_FAILED_START = "Chromium could not print the deck, so the deck opened for printing from talk-print.html.";
 
 interface RunCall { executable: string; args: string[]; cwd: string; options: CancellableOptions | undefined; htmlAtRun: string | undefined }
 
@@ -153,17 +153,17 @@ describe("exportDeckPdf", () => {
     const { run, calls } = fakeRun({ code: 0, output: "" });
     const out = path.join(root, "talk.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => undefined, run, logger: makeLogger() });
-    const htmlPath = path.join(root, "talk.html");
-    expect(result).toEqual({ kind: "fallback", htmlPath, message: NOT_FOUND, chromiumFound: false });
+    const htmlPath = path.join(root, "talk-print.html");
+    expect(result).toEqual({ kind: "fallback", htmlPath, message: notFound("talk-print.html"), chromiumFound: false });
     expect(await fs.readFile(htmlPath, "utf8")).toBe(HTML);
     expect(calls).toHaveLength(0);
   });
 
-  it("4.1c appends .html when out has no .pdf extension", async () => {
+  it("4.1c appends -print.html when out has no .pdf extension", async () => {
     const out = path.join(root, "slides");
     const result = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger() });
-    const htmlPath = path.join(root, "slides.html");
-    expect(result).toEqual({ kind: "fallback", htmlPath, message: NOT_FOUND, chromiumFound: false });
+    const htmlPath = path.join(root, "slides-print.html");
+    expect(result).toEqual({ kind: "fallback", htmlPath, message: notFound("slides-print.html"), chromiumFound: false });
     expect(await fs.readFile(htmlPath, "utf8")).toBe(HTML);
   });
 
@@ -172,7 +172,7 @@ describe("exportDeckPdf", () => {
     const logger = makeLogger();
     const out = path.join(root, "talk.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => ({ path: "/fake/chrome", source: "system" }), run, logger });
-    const htmlPath = path.join(root, "talk.html");
+    const htmlPath = path.join(root, "talk-print.html");
     expect(result.kind).toBe("fallback");
     if (result.kind !== "fallback") { return; }
     expect(result.htmlPath).toBe(htmlPath);
@@ -190,13 +190,13 @@ describe("exportDeckPdf", () => {
     const out = path.join(root, "talk.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => ({ path: "/fake/chrome", source: "system" }), run, logger: makeLogger() });
     expect(result).toEqual({ kind: "pdf", path: out });
-    expect(existsSync(path.join(root, "talk.html"))).toBe(false);
+    expect(existsSync(path.join(root, "talk-print.html"))).toBe(false);
   });
 
   it("G31 a fallback says the bleed and crop marks, or the handout layout, are not in the printed copy", async () => {
     const out = path.join(root, "poster.pdf");
     const marked = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger(), marks: { bleedMm: 3, cropMarks: true } });
-    expect(marked.kind === "fallback" && marked.message).toBe(`${NOT_FOUND} The printed copy has no bleed or crop marks.`);
+    expect(marked.kind === "fallback" && marked.message).toBe(`${notFound("poster-print.html")} The printed copy has no bleed or crop marks.`);
     const laid = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger(), talk: { layout: { kind: "notes" }, notes: { notes: [] } } });
     expect(laid.kind === "fallback" && laid.message).toContain("not the handout or notes pages");
   });
@@ -212,7 +212,14 @@ describe("exportDeckPdf", () => {
   it("A7 with no Chromium gives the print fallback with the Chromium message", async () => {
     const out = path.join(root, "poster.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger() });
-    expect(result).toEqual({ kind: "fallback", htmlPath: path.join(root, "poster.html"), message: NOT_FOUND, chromiumFound: false });
-    expect(existsSync(path.join(root, "poster.html"))).toBe(true);
+    expect(result).toEqual({ kind: "fallback", htmlPath: path.join(root, "poster-print.html"), message: notFound("poster-print.html"), chromiumFound: false });
+    expect(existsSync(path.join(root, "poster-print.html"))).toBe(true);
+  });
+
+  it("the print fallback leaves an HTML export of the same name beside the PDF as it is", async () => {
+    const out = path.join(root, "talk.pdf");
+    await fs.writeFile(path.join(root, "talk.html"), "EXPORTED");
+    await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger() });
+    expect(await fs.readFile(path.join(root, "talk.html"), "utf8")).toBe("EXPORTED");
   });
 });

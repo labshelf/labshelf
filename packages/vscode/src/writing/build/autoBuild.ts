@@ -120,8 +120,8 @@ export interface LatexWriteBuildsDeps {
   context: Pick<vscode.ExtensionContext, "subscriptions">;
   host: Pick<WritingHost, "current">;
   projects: Pick<WritingProjects, "data" | "list" | "paths" | "fs">;
-  /** Builds `root` of the project; `includeOnly` is the `\include` path to typeset alone. */
-  request(projectFolder: string, root: string, includeOnly: string | undefined): Promise<unknown>;
+  /** Builds `root` of the project for the save at `savedAt`; `includeOnly` is the `\include` path to typeset alone. */
+  request(projectFolder: string, root: string, includeOnly: string | undefined, savedAt: number): Promise<unknown>;
   /** The `\include` path a save builds alone while the preview's include-only toggle is on. */
   includeOnlyTarget?: FindIncludeOnly;
 }
@@ -138,16 +138,17 @@ export function registerLatexWriteBuilds(deps: LatexWriteBuildsDeps): void {
   let disposed = false;
   const autoCompile = createAutoCompileGate(() => deps.host.current()?.logger);
 
-  const requestSave = async (project: ReadyProject, root: string): Promise<void> => {
+  const requestSave = async (project: ReadyProject, root: string, savedAt: number): Promise<void> => {
     try {
       const target = await deps.includeOnlyTarget?.(project, root);
-      await deps.request(project.folder, root, target);
+      await deps.request(project.folder, root, target, savedAt);
     } catch (error) {
       await deps.host.current()?.logger.error(MODULE, error, { projectFolder: project.folder, root, action: "save build" });
     }
   };
 
   const onSave = async (document: vscode.TextDocument): Promise<void> => {
+    const savedAt = Date.now();
     if (!SOURCE_EXTENSIONS.has(deps.projects.paths.extname(document.uri.fsPath).toLowerCase())) { return; }
     const project = latexProjectOf(deps.projects, document.uri);
     if (!project || !autoCompile.allows("save")) { return; }
@@ -158,7 +159,7 @@ export function registerLatexWriteBuilds(deps: LatexWriteBuildsDeps): void {
     clearTimeout(timers.get(key));
     timers.set(key, setTimeout(() => {
       timers.delete(key);
-      void requestSave(project, root);
+      void requestSave(project, root, savedAt);
     }, SAVE_DEBOUNCE_MS));
   };
 

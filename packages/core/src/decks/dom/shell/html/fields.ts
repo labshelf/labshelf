@@ -12,11 +12,21 @@ export function section(title: string, ...children: HTMLElement[]): HTMLElement 
 
 export const grid = (...children: HTMLElement[]): HTMLElement => renderElement("div", { class: "dsh-grid" }, ...children);
 
-/** An input that commits on change (Enter or blur). */
+/**
+ * Takes the focus out of a field of the workspace: to the editor's stage, so the shell's shortcuts keep working (with the focus on <body>
+ * they would wait for the next click); a field outside a workspace is only blurred.
+ */
+function leaveField(element: HTMLElement): void {
+  const stage = element.closest(".dw")?.querySelector<HTMLElement>(".deck-editor-stage");
+  if (stage) stage.focus({ preventScroll: true });
+  else element.blur();
+}
+
+/** An input that commits on change (Enter or blur); Enter leaves the field. */
 export function input(type: string, value: string, commit: (value: string) => void, extra: Record<string, string> = {}): HTMLInputElement {
   const element = renderElement("input", { type, class: "dw-input", value, ...extra });
   element.addEventListener("change", () => commit(element.value));
-  element.addEventListener("keydown", (event) => { event.stopPropagation(); if (event.key === "Enter") element.blur(); });
+  element.addEventListener("keydown", (event) => { event.stopPropagation(); if (event.key === "Enter") leaveField(element); });
   return element;
 }
 

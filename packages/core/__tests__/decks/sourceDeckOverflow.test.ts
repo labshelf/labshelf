@@ -1,7 +1,8 @@
 // Tests which slides of a talk the overflow badges mark: LaTeX frames holding an Overfull \vbox line, Typst slides that spill onto extra pages.
-import type { SourceDeckNode } from "../../src/decks/index.js";
+import { findSourceDeckNode, readSourceDeckBlocks, type SourceDeckNode, type SourceDeckPath } from "../../src/decks/index.js";
 import { readSourceDeckProject } from "../../src/decks/sourceDeckFiles.js";
-import { overfullSlides, spilledTypstSlides } from "../../src/decks/sourceDeckOverflow.js";
+import { leavesPage, offPagePosterBlocks, overfullSlides, spilledTypstSlides } from "../../src/decks/sourceDeckOverflow.js";
+import { parseDeckPageMap, placeFramedBlocks } from "../../src/latex/pageMarks.js";
 
 const files = (contents: Record<string, string>) => (path: string): string | undefined => contents[path];
 const frame = (title: string, body = "Words."): string => `\\begin{frame}{${title}}\n  ${body}\n\\end{frame}\n`;
@@ -212,5 +213,96 @@ describe("spilledTypstSlides", () => {
 
   it("7.2c gives an empty set for a tree without slides", () => {
     expect(spilledTypstSlides([], textOfMain(""), ["a", "b"])).toEqual(new Set());
+  });
+});
+
+describe("leavesPage", () => {
+  const page = { width: 1000, height: 700 };
+  const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+
+  it("B18 a box inside the page does not leave it, nor one that touches its edges", () => {
+    expect(leavesPage(box(100, 100, 400, 200), page)).toBe(false);
+    expect(leavesPage(box(0, 0, 1000, 700), page)).toBe(false);
+  });
+
+  it("B18 a box whose bottom is below the page's bottom edge leaves it", () => {
+    expect(leavesPage(box(100, 250, 400, 2400), page)).toBe(true);
+  });
+
+  it("B18 a box past the right, the left or the top edge leaves it", () => {
+    expect(leavesPage(box(700, 100, 1040, 200), page)).toBe(true);
+    expect(leavesPage(box(-30, 100, 400, 200), page)).toBe(true);
+    expect(leavesPage(box(100, -12, 400, 200), page)).toBe(true);
+  });
+
+  it("B18 a box within 1 pt of an edge stays on the page, one beyond that does not", () => {
+    expect(leavesPage(box(-0.9, -0.9, 1000.9, 700.9), page)).toBe(false);
+    expect(leavesPage(box(100, 100, 400, 701.2), page)).toBe(true);
+  });
+});
+
+describe("offPagePosterBlocks", () => {
+  // The poster of the real builds below: Short on line 9, Long (40 paragraphs) on line 12, Fine on line 14.
+  const TIKZ = [
+    "% labshelf: poster", "\\documentclass[25pt, a1paper, landscape]{tikzposter}", "\\usepackage{lipsum}", "\\title{Overflow}\\author{A}\\institute{I}",
+    "\\begin{document}", "\\maketitle", "\\begin{columns}", "\\column{0.5}", "\\block{Short}{Some text.", "", "A second paragraph after a blank line.}",
+    "\\block{Long}{\\lipsum[1-40]}", "\\column{0.5}", "\\block{Fine}{This one fits.}", "\\end{columns}", "\\end{document}", "",
+  ].join("\n");
+  // The sidecar xelatex wrote for it (TeX Live 2025, tikzposter): the Long block's lower corner is 660897244 sp below the page's bottom.
+  const TIKZ_MAP = [
+    "K|1|0|0|9|main.tex", "K|2|0|0|12|main.tex", "K|3|0|0|14|main.tex", "U|1|block|14|main.tex",
+    "Q|1|1|2783912|84921107|110761980", "Q|1|1|77024382|71339950|110761980", "Q|1|1|2783912|79247306|110761980", "Q|1|1|77024382|79221093|110761980",
+    "Q|2|1|2783912|68556038|110761980", "Q|2|1|77024382|-660897244|110761980", "Q|2|1|2783912|62335552|110761980", "Q|2|1|77024382|62309338|110761980",
+    "Q|3|1|80541047|84921107|110761980", "Q|3|1|154035657|74144420|110761980", "Q|3|1|80541047|79247306|110761980", "Q|3|1|154035657|79221093|110761980", "",
+  ].join("\n");
+  const BEAMER = [
+    "% labshelf: poster", "\\documentclass{beamer}", "\\usepackage[size=a1,orientation=landscape,scale=1.4]{beamerposter}", "\\usepackage{lipsum}",
+    "\\begin{document}", "\\begin{frame}[t]", "\\begin{columns}[t]", "\\begin{column}{0.48\\textwidth}", "\\begin{block}{Short}", "Some text.", "\\end{block}",
+    "\\begin{block}{Long}", "\\lipsum[1-30]", "\\end{block}", "\\end{column}", "\\begin{column}{0.48\\textwidth}", "\\begin{block}{Fine}", "This one fits.",
+    "\\end{block}", "\\end{column}", "\\end{columns}", "\\end{frame}", "\\end{document}", "",
+  ].join("\n");
+  // The sidecar of the same build with beamerposter, whose only warning is an Overfull \vbox on line 22, the frame's end.
+  const BEAMER_MAP = [
+    "K|1|1|73482653|6|main.tex", "K|2|2|73482653|6|main.tex", "K|3|3|73482653|6|main.tex", "U|1|frame|6|main.tex",
+    "Q|1|1|3284759|108442620|110761969", "Q|1|1|3284759|104130741|110761969", "Q|2|1|3284759|103934133|110761969", "Q|2|1|3284759|-237658150|110761969",
+    "Q|3|1|80052171|108442620|110761969", "Q|3|1|80052171|104143654|110761969", "",
+  ].join("\n");
+  // A1 landscape in PDF points, as the built PDF's page reports it.
+  const A1 = { width: 2383.94, height: 1683.78 };
+  const sizeOf = (page: number) => (page === 1 ? A1 : undefined);
+
+  /** The poster's tree and each block's box in the map, by the block's line as the workspace links them. */
+  function linked(source: string, sidecar: string) {
+    const tree = readSourceDeckBlocks("latex", "poster", source);
+    const map = parseDeckPageMap(placeFramedBlocks(sidecar, new Map([["main.tex", source]])));
+    const boxOf = (path: SourceDeckPath) => {
+      const block = map.blocks.find((entry) => entry.line === findSourceDeckNode(tree, path)?.line);
+      return block && { page: block.page, ...block.rect };
+    };
+    return { tree, map, boxOf };
+  }
+
+  it("B18 flags the tikzposter block that a real build placed off the page, and no other", () => {
+    const { tree, map, boxOf } = linked(TIKZ, TIKZ_MAP);
+    expect(map.blocks.map((block) => block.line).sort((a, b) => a - b)).toEqual([9, 12, 14]);
+    expect(map.blocks.find((block) => block.line === 12)!.rect.bottom).toBeGreaterThan(A1.height + 1000);
+    expect(offPagePosterBlocks(tree, boxOf, sizeOf)).toEqual(["0.1"]);
+  });
+
+  it("B18 flags the beamerposter block that a real build placed off the page, and no other", () => {
+    const { tree, map, boxOf } = linked(BEAMER, BEAMER_MAP);
+    expect(map.blocks.map((block) => block.line).sort((a, b) => a - b)).toEqual([9, 12, 17]);
+    expect(offPagePosterBlocks(tree, boxOf, sizeOf)).toEqual(["0.1"]);
+  });
+
+  it("B18 does not judge a block without a box, nor one on a page whose size is unknown", () => {
+    const { tree, boxOf } = linked(TIKZ, TIKZ_MAP);
+    expect(offPagePosterBlocks(tree, () => undefined, sizeOf)).toEqual([]);
+    expect(offPagePosterBlocks(tree, boxOf, () => undefined)).toEqual([]);
+  });
+
+  it("B18 flags nothing when every box is on the page", () => {
+    const { tree } = linked(TIKZ, TIKZ_MAP);
+    expect(offPagePosterBlocks(tree, ([c, b]) => ({ page: 1, left: 40 + 1200 * c!, top: 400 + 300 * b!, right: 1100 + 1200 * c!, bottom: 600 + 300 * b! }), sizeOf)).toEqual([]);
   });
 });

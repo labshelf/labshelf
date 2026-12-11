@@ -8,11 +8,17 @@ import type { PdfDeckAssets } from "../pdfDeck.js";
 export type DeckWorkspaceMode = "visual" | "split" | "code" | "grid";
 
 /**
+ * One problem of a build, where the build located it: `file` is project-relative as a node's `file` is written (absent: the main file),
+ * `line` 1-based when the build names one, `message` the build's words and `hint` what usually fixes it, when known.
+ */
+export interface DeckBuildProblem { file?: string; line?: number; severity: "error" | "warning"; message: string; hint?: string }
+
+/**
  * The last build of the file's root, as the header shows it. `overflow` holds where a LaTeX build found content taller than the page (absent =
  * none); `pageMap` which source unit shipped each page and where each poster block sits, as LabShelf's full LaTeX build writes it (absent =
- * pages are not linked to the source).
+ * pages are not linked to the source); `problems` the build's errors and warnings (absent = the host does not know them).
  */
-export interface DeckBuildState { state: "none" | "building" | "succeeded" | "failed"; errors: number; overflow?: DeckOverflowMark[]; pageMap?: DeckPageMap }
+export interface DeckBuildState { state: "none" | "building" | "succeeded" | "failed"; errors: number; overflow?: DeckOverflowMark[]; pageMap?: DeckPageMap; problems?: DeckBuildProblem[] }
 
 /** The other files of the project (a talk's included files), by project-relative posix path as `path` is written. */
 interface DeckSourceFiles {
@@ -21,16 +27,19 @@ interface DeckSourceFiles {
   /** Writes the file's whole text; rejects with a message the workspace shows. */
   write(path: string, text: string): Promise<void>;
   /**
-   * Opens the file at a 1-based line in the host's editor; absent where the host has no way. With `preserveFocus` (Split following the
-   * selection) the host opens it beside without taking the focus.
+   * Opens the file at a 1-based line in the host's editor, beside the workspace or as a tab of its own: the workspace's tab stays open.
+   * Only the Open file action of an included slide's notice calls it. Absent where the host has no way.
    */
-  open?(path: string, line: number, options?: { preserveFocus?: boolean }): void;
+  open?(path: string, line: number): void;
   /**
    * Tells the workspace when the cursor moves in another project file the host's editor shows (project-relative path, 1-based line);
    * returns the function that stops. Absent where the host cannot see that cursor.
    */
   onCursor?(listener: (path: string, line: number) => void): () => void;
 }
+
+/** Which panels of a talk's Split are open: the speaker notes under the page and the properties beside it. */
+export interface DeckWorkspacePanels { notes: boolean; props: boolean }
 
 export interface DeckWorkspacePorts {
   /** The file's project-relative path; its extension gives the format. */
@@ -50,17 +59,19 @@ export interface DeckWorkspacePorts {
   build: { run(): void; onState(listener: (state: DeckBuildState) => void): () => void };
   /** The project's other files; absent, a talk's includes are not followed and the tree is this file's alone. */
   files?: DeckSourceFiles;
-  present(): void;
+  /** Opens the presenter and the audience view on the 1-based PDF `page`: the first page of the selected slide or section divider. */
+  present(page: number): void;
   posterPreview(): void;
   exportPdf(): void;
-  /** Opens the build's problems list. */
+  /** Opens the host's own problems list (the Open in Problems link of the workspace's panel). */
   showProblems(): void;
   /** Picks an image of the project and gives its path relative to the file's folder; absent, figures are written with a placeholder path. */
   pickImage?(): Promise<string | undefined>;
   /**
    * Gives the path, relative to the file's folder, of an image dropped on the workspace: `uris` from a uri list (VS Code's Explorer),
    * `files` the LabShelf project-file payloads as dragged (the host refuses another project's file); undefined refuses the drop (not an
-   * image, not one the format takes, outside the project). Absent, the workspace takes no file drops.
+   * image, not one the format takes). VS Code copies an image from outside the project into figures/ beside the file and gives that
+   * path. Absent, the workspace takes no file drops.
    */
   dropImage?(drop: { uris: string[]; files: Array<{ projectId: string; path: string }> }): Promise<string | undefined>;
   /**
@@ -70,6 +81,8 @@ export interface DeckWorkspacePorts {
   stylePreview?(request: { text: string; page: number; key: string }): Promise<ArrayBuffer | undefined>;
   /** The library's deck Kits: list, save and pick a logo. Absent, the Style panel has no Kits section. */
   kits?: DeckKitsPort;
+  /** Where a talk's open panels are kept per file, as the mode is; absent, they start closed on every mount. */
+  panels?: { read(): Partial<DeckWorkspacePanels> | undefined; write(panels: DeckWorkspacePanels): void };
   /** Where the mode is kept per file. */
   mode: { read(): DeckWorkspaceMode | undefined; write(mode: DeckWorkspaceMode): void };
 }

@@ -24,7 +24,11 @@ import type { CalibrationStore, DeckHostMessage, DeckKitsMessage, DeckPageMessag
 type Init = Extract<DeckHostMessage, { type: "init" }>;
 type Update = Extract<DeckHostMessage, { type: "update" }>;
 
-const transport = createWebviewTransport<DeckPageMessage | PanelPageMessage, DeckHostMessage>(acquireVsCodeApi());
+const vscodeApi = acquireVsCodeApi();
+const transport = createWebviewTransport<DeckPageMessage | PanelPageMessage, DeckHostMessage>(vscodeApi);
+/** The modes the deck is kept in by the webview's own state, which is this deck's panel's. */
+const DECK_MODES = ["visual", "code", "grid"] as const;
+const pageState = (): Record<string, unknown> => { const state: unknown = vscodeApi.getState(); return state && typeof state === "object" ? state as Record<string, unknown> : {}; };
 const post = (message: DeckPageMessage | PanelPageMessage): void => transport.post(message);
 /** Loads the MathJax renderer the frame typesets equations with; without it the TeX stays raw. */
 const loadMath = () => import("@labshelf/core/math");
@@ -113,7 +117,7 @@ async function startPdfPanel(init: Init, pdfInit: NonNullable<Init["pdf"]>, root
     return;
   }
   const role = init.mode === "audience" ? "audience" : "presenter";
-  const source = core.pdfSlideSource(pdf, pdfInit.notes, pdfInit.slideOfPage ?? null);
+  const source = core.pdfSlideSource(pdf, pdfInit.notes, pdfInit.slideOfPage ?? null, pdfInit.numberOfPage && pdfInit.totalOfPage ? { numberOfPage: pdfInit.numberOfPage, totalOfPage: pdfInit.totalOfPage } : null);
   controller = core.openSlidesPresenter(root, { role, source, channel: createHostChannel(core.parsePresenterMessage), ...startOf(init) });
 }
 
@@ -156,6 +160,7 @@ async function start(init: Init): Promise<void> {
       post({ type: "pickImage", id });
     }),
     kits: kitsPort,
+    mode: { read: () => DECK_MODES.find((mode) => mode === pageState()["deckMode"]), write: (mode) => vscodeApi.setState({ ...pageState(), deckMode: mode }) },
     // Present starts at the slide selected in the editor.
     commands: { present: () => post({ type: "command", command: "present", ...(controller && "currentSlide" in controller ? { slide: controller.currentSlide() } : {}) }), preview: command("posterPreview"), exportPdf: command("exportPdf"), exportHtml: command("exportHtml"), shareLink: command("shareLink") },
   });
@@ -175,6 +180,8 @@ transport.subscribe((message) => {
   } else if (message.type === "pickedImage") {
     picks.get(message.id)?.(message.path);
     picks.delete(message.id);
+    const { refusal } = message;
+    if (refusal !== undefined) void import("@labshelf/core/deckEditor").then(({ showToast }) => showToast(refusal, "error"));
   } else if (message.type === "kitsResult") {
     const waiting = kitRequests.get(message.id);
     kitRequests.delete(message.id);

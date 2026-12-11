@@ -7,7 +7,13 @@ interface SlideStripFallback { size(): { width: number; height: number }; srcdoc
 
 export interface SlideStripOptions { count: number; current: number; thumbnail(index: number): Promise<string | null>; onSelect(index: number): void; onEdit(edit: DeckEdit, label: string): void; fallback?: SlideStripFallback }
 
-export interface SlideStrip { readonly element: HTMLElement; update(count: number, current: number): void; destroy(): void }
+export interface SlideStrip {
+  readonly element: HTMLElement;
+  update(count: number, current: number): void;
+  /** Scrolls the current slide's thumbnail into view: a strip that was hidden lost its scroll position. */
+  reveal(): void;
+  destroy(): void;
+}
 
 /** The width of a thumbnail in CSS px; deck-editor.css gives .deck-editor-strip-thumb the same width. */
 const THUMB_WIDTH = 160;
@@ -38,11 +44,20 @@ interface StripState {
   observer: IntersectionObserver | null;
   count: number;
   current: number;
+  /** The slide whose thumbnail was last scrolled into view; -1 before the first render. */
+  revealed: number;
   destroyed: boolean;
   dragFrom: number;
 }
 
-const edit = (s: StripState, change: DeckEdit, label: string): void => s.options.onEdit(change, label);
+/** Gives the focus to the current thumbnail, so the keys the buttons advertise act on it at once. */
+const focusCurrent = (s: StripState): void => s.items[s.current]?.option.focus({ preventScroll: true });
+
+/** Hands an edit to the host, which updates the strip, then leaves the focus on the slide the edit made current (never on a button it disabled). */
+const edit = (s: StripState, change: DeckEdit, label: string): void => {
+  s.options.onEdit(change, label);
+  if (!s.destroyed) focusCurrent(s);
+};
 const addSlide = (s: StripState): void => edit(s, { kind: "addSlide", at: s.current + 1 }, "Add slide");
 const duplicateSlide = (s: StripState): void => edit(s, { kind: "duplicateSlide", slide: s.current }, "Duplicate slide");
 const deleteSlide = (s: StripState): void => {
@@ -176,6 +191,13 @@ function createItem(s: StripState): Item {
   return item;
 }
 
+function reveal(s: StripState): void {
+  // A detached strip cannot scroll, so its current slide is still to be shown once it is attached.
+  s.revealed = s.list.isConnected ? s.current : -1;
+  const active = s.items[s.current]?.option;
+  if (typeof active?.scrollIntoView === "function") active.scrollIntoView({ block: "nearest" });
+}
+
 function render(s: StripState): void {
   const { items, list } = s;
   const hadFocus = list.contains(s.host.ownerDocument.activeElement);
@@ -200,9 +222,9 @@ function render(s: StripState): void {
   s.buttons.duplicate.disabled = s.count === 0;
   s.buttons.remove.disabled = s.count <= 1;
   s.buttons.add.disabled = false;
-  const active = items[s.current]?.option;
-  if (hadFocus) active?.focus({ preventScroll: true });
-  if (typeof active?.scrollIntoView === "function") active.scrollIntoView({ block: "nearest" });
+  if (hadFocus) focusCurrent(s);
+  // Only a new current slide is brought into view: a re-render of the same one leaves the strip where the user scrolled it.
+  if (s.current !== s.revealed) reveal(s);
   for (const item of items) void loadThumbnail(s, item);
 }
 
@@ -236,7 +258,7 @@ export function mountSlideStrip(host: HTMLElement, options: SlideStripOptions): 
 
   const s: StripState = {
     options, host, list, buttons: { add, duplicate, remove }, items: [], observer: null,
-    count: options.count, current: options.current, destroyed: false, dragFrom: -1,
+    count: options.count, current: options.current, revealed: -1, destroyed: false, dragFrom: -1,
   };
   s.observer = createObserver(s);
   element.addEventListener("keydown", (event) => onStripKey(s, event));
@@ -249,6 +271,9 @@ export function mountSlideStrip(host: HTMLElement, options: SlideStripOptions): 
       s.count = Math.max(0, Math.trunc(nextCount));
       s.current = nextCurrent;
       render(s);
+    },
+    reveal() {
+      if (!s.destroyed) reveal(s);
     },
     destroy() {
       if (s.destroyed) return;

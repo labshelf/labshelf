@@ -3,8 +3,9 @@
 import { renderElement, renderIcon, type IconName } from "../../../../ui/dom/index.js";
 import { setDeckSlideNotes } from "../../../deckBlocks.js";
 import { applyDeckEdit } from "../../../deckEdit.js";
+import { talkPositionLabel } from "../../../talkNumbers.js";
 import { openDeckEditor } from "../../deckEditorMount.js";
-import type { DeckEditorView } from "../../deckEditorCore.js";
+import { holdsPoint, type DeckEditorView } from "../../deckEditorCore.js";
 import { createSizePopover } from "../../sizePicker.js";
 import { createDeckThumbnails } from "../../slideThumbnails.js";
 import type { ToolbarPopover } from "../../toolbarPopover.js";
@@ -19,6 +20,7 @@ import { readDeckChart } from "../../../deckCharts.js";
 import { DECK_SLIDE_LAYOUTS } from "../../../deckSlideLayouts.js";
 import { findDeckBlock } from "../../../deckStyle.js";
 import { copySelected, groupSelected, pasteClipboard, ungroupSelected } from "./arrange.js";
+import { createHtmlGrid, type HtmlGrid } from "./grid.js";
 import { createLeftPanel } from "./left.js";
 import { createPropertiesPanel } from "./props.js";
 import { createFloatingBar, createRulers } from "./stageTools.js";
@@ -39,7 +41,8 @@ function headerSpec(ctx: ShellContext, onMode: (mode: DeckShellMode) => void): S
   return {
     title: ctx.options.title,
     badge: poster ? "Poster" : "Talk",
-    modes: ["visual", "code"],
+    modes: poster ? ["visual", "code"] : ["visual", "code", "grid"],
+    modeTitles: { grid: "Grid (G)" },
     onMode,
     saved: true,
     ...(show ? { show: { label: poster ? "Preview" : "Present", icon: poster ? "eye" as const : "play" as const, run: () => show() } } : {}),
@@ -175,7 +178,7 @@ function statusParts(ctx: ShellContext, saved: boolean): ShellStatusParts {
   const size = model?.size ? `${model.size.w} × ${model.size.h} ${model.size.unit}` : "";
   const problem = readOnly ? `This deck has errors and opens read-only: ${errors.join("; ")}` : notice;
   return {
-    left: model?.kind === "poster" ? `Poster · ${size}` : `Slide ${slide + 1} of ${model?.slides.length ?? 0} · ${size}`,
+    left: model?.kind === "poster" ? `Poster · ${size}` : `${talkPositionLabel(slide + 1, model?.slides.length ?? 0)} · ${size}`,
     hint: "Drag to move · Double-click to edit text · Shift+Enter for a new line",
     state: problem ? { tone: "problem", text: problem } : { tone: saved ? "saved" : "dirty", text: saved ? "All changes saved" : "Unsaved changes" },
   };
@@ -202,7 +205,7 @@ function createNotes(ctx: ShellContext): { element: HTMLElement; render(): void 
 const EMPTY_VIEW: DeckEditorView = { html: "", theme: "", model: undefined, slide: 0, blocks: [], readOnly: false, scale: 1, fit: true, notice: "", canUndo: false, canRedo: false, errors: [] };
 
 /** The shell's keys over the editor: none while read-only, while a leaf is being edited or during a drag. */
-function keyActions(ctx: ShellContext, zoom: ShellZoomBar, target: ShellZoomTarget): ShellKeyActions {
+function keyActions(ctx: ShellContext, zoom: ShellZoomBar, target: ShellZoomTarget, grid: { on(): boolean; toggle(): void } | undefined): ShellKeyActions {
   const idle = (): boolean => !ctx.view.readOnly && !["is-editing", "is-dragging"].some((name) => ctx.editor.element.classList.contains(name));
   let held: ShellTool | undefined;
   const actions: ShellKeyActions = {
@@ -225,9 +228,15 @@ function keyActions(ctx: ShellContext, zoom: ShellZoomBar, target: ShellZoomTarg
     group: () => groupSelected(ctx),
     ungroup: () => ungroupSelected(ctx),
     zoomToSelection: () => { if (target.enabled()) target.run(); },
+    ...(grid ? { toggleGrid: () => grid.toggle() } : {}),
   };
   if (ctx.view.model?.kind === "poster") { delete actions.previous; delete actions.next; } else delete actions.zoomToSelection;
-  return Object.fromEntries(Object.entries(actions).map(([key, run]) => [key, (...args: unknown[]) => { if (idle() || (key === "holdHand" && args[0] === false)) (run as (...a: unknown[]) => void)(...args); }])) as ShellKeyActions;
+  // In Grid the stage is not shown: its keys are off but undo, redo and the grid's own, and Escape leaves the grid.
+  const inGrid: Record<string, (() => void) | undefined> = { undo: actions.undo, redo: actions.redo, toggleGrid: actions.toggleGrid, clearSelection: actions.toggleGrid };
+  return Object.fromEntries(Object.entries(actions).map(([key, run]) => [key, (...args: unknown[]) => {
+    if (grid?.on()) inGrid[key]?.();
+    else if (idle() || (key === "holdHand" && args[0] === false)) (run as (...a: unknown[]) => void)(...args);
+  }])) as ShellKeyActions;
 }
 
 /** The shell context over a deck editor mounted in `centre`; `onRender` runs after every render of the editor. */
@@ -296,10 +305,10 @@ function zoomRect(ctx: ShellContext): ShellRect | undefined {
   return posterBoxes(ctx)?.find((box) => box.id === block.id)?.rect ?? block.rect ?? undefined;
 }
 
-/** The minimap of a poster: its canvas, its header and sections (a sectioned poster) or its blocks, and the visible part. */
-function createPosterMinimap(ctx: ShellContext, surface: ShellZoomSurface): ReturnType<typeof createMinimap> {
+/** The minimap of a poster: its canvas, its header and sections (a sectioned poster) or its blocks, and the visible part; none while the stage is not `shown` (Code mode). */
+function createPosterMinimap(ctx: ShellContext, surface: ShellZoomSurface, shown: () => boolean): ReturnType<typeof createMinimap> {
   return createMinimap({
-    page: () => (ctx.view.model?.kind === "poster" && ctx.view.html ? canvasOf(ctx) : null),
+    page: () => (shown() && ctx.view.model?.kind === "poster" && ctx.view.html ? canvasOf(ctx) : null),
     boxes: () => posterBoxes(ctx)?.map((box) => box.rect) ?? (ctx.view.model?.slides[0]?.blocks ?? []).flatMap((block) => (block.rect ? [block.rect] : [])),
     viewport: () => surface.viewport?.() ?? null,
     panTo: (centre) => panTo(ctx, centre),
@@ -321,9 +330,58 @@ function bindChartReopen(ctx: ShellContext, centre: HTMLElement): void {
   });
 }
 
+/** Text smaller than this on screen is not edited where it is: a double-click first zooms to its section. */
+const MIN_EDIT_TEXT_PX = 10;
+
+/** The font size, in slide px, of the innermost element of the block that holds the slide point (else the block's first element); NaN when it is unknown. */
+function textSizeAt(ctx: ShellContext, id: string, at: { x: number; y: number }): number {
+  const doc = ctx.editor.stage.querySelector("iframe")?.contentDocument;
+  const block = doc?.querySelector(`[data-slide] > [data-block="${id}"]`);
+  if (!doc?.defaultView || !block) return Number.NaN;
+  const under = Array.from(block.querySelectorAll("*")).filter((element) => holdsPoint(element, at)).pop() ?? block.firstElementChild ?? block;
+  return Number.parseFloat(doc.defaultView.getComputedStyle(under).fontSize);
+}
+
+/**
+ * On a poster, a double-click on text too small to read at the current zoom first zooms to its section (a free block: the block), as Zoom to section does,
+ * and then opens the leaf under the slide point that was double-clicked.
+ */
+function bindLegibleEdit(ctx: ShellContext, centre: HTMLElement, surface: ShellZoomSurface): void {
+  centre.addEventListener("dblclick", (event) => {
+    if (ctx.view.readOnly || !surface.zoomToRect) return;
+    const id = event.target instanceof Element ? event.target.closest("[data-block-box]")?.getAttribute("data-block-box") : null;
+    const block = id ? findDeckBlock(ctx.view.model, id) : undefined;
+    const rect = block ? posterBoxes(ctx)?.find((box) => box.id === block.id)?.rect ?? block.rect : null;
+    if (!block || !rect) return;
+    const before = ctx.editor.stage.getBoundingClientRect();
+    const scale = ctx.view.scale || 1;
+    const at = { x: (event.clientX - before.left) / scale, y: (event.clientY - before.top) / scale };
+    if (!(textSizeAt(ctx, block.id, at) * scale < MIN_EDIT_TEXT_PX)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    surface.zoomToRect(rect);
+    ctx.editor.editTextAt(block.id, at);
+  }, true);
+}
+
+/**
+ * Runs a redraw and, when it took the focus from inside the shell (its element was replaced, hidden or disabled), gives the focus to the
+ * stage: with the focus on <body>, or on an element that gets no keys, the shell's shortcuts would stop until the next click.
+ */
+function keepingFocus(root: HTMLElement, stage: HTMLElement, draw: () => void): void {
+  const doc = root.ownerDocument;
+  const inside = root.contains(doc.activeElement);
+  draw();
+  if (!inside) return;
+  const active = doc.activeElement;
+  const lost = !active || active === doc.body || (root.contains(active) && (active.closest("[hidden]") !== null || active.matches(":disabled")));
+  if (lost) stage.focus({ preventScroll: true });
+}
+
 interface WorkspaceParts {
   unbindKeys(): void;
   left: ReturnType<typeof createLeftPanel>;
+  grid: HtmlGrid | undefined;
   insert: ReturnType<typeof createHtmlInsertBar>;
   panels: ReturnType<typeof createPanelButtons>;
   poster: ReturnType<typeof createPosterStage>;
@@ -338,6 +396,7 @@ function workspaceController(ctx: ShellContext, shell: ReturnType<typeof mountDe
     destroy() {
       parts.unbindKeys();
       parts.left.destroy();
+      parts.grid?.destroy();
       for (const popover of parts.insert.popovers) popover.destroy();
       parts.panels.destroy();
       parts.poster.destroy();
@@ -354,25 +413,38 @@ export function openDeckWorkspace(host: HTMLElement, options: DeckWorkspaceOptio
   let render = (): void => undefined;
   const ctx = createShellContext(centre, options, () => render());
   let mode: DeckShellMode = "visual";
-  const setMode = (next: DeckShellMode): void => {
+  // Grid is a toggle: asked for again, it goes back to Visual.
+  const setMode = (asked: DeckShellMode): void => {
+    const next = asked === "grid" && (mode === "grid" || !grid) ? "visual" : asked;
     if ((next === "code") !== (mode === "code")) ctx.editor.toggleSource();
     mode = next;
     header.setMode(next);
     shell.setMode(next);
+    shell.root.dataset["grid"] = String(next === "grid");
+    if (next === "grid") { grid?.render(); grid?.focus(); }
+    options.mode?.write(next);
     zoom.render();
+    minimap?.render();
   };
   const header = createShellHeader(headerSpec(ctx, setMode));
   const props = createPropertiesPanel(ctx);
   const panels = createPanelButtons(ctx, props.element);
+  // An equation is edited as TeX in the properties, which a Poster or Style panel may be covering.
+  ctx.editor.onMathRequest((_block, leaf) => { panels.destroy(); props.editEquation(leaf); });
   const insert = createHtmlInsertBar(ctx, panels.buttons);
   const left = createLeftPanel(ctx);
+  const grid = ctx.view.model?.kind === "poster" ? undefined : createHtmlGrid(ctx, left.thumbnails, (slide) => {
+    ctx.editor.selectSlide(slide);
+    setMode("visual");
+    ctx.editor.stage.focus({ preventScroll: true });
+  });
   const surface = editorSurface(ctx);
   const target: ShellZoomTarget = {
     enabled: () => mode !== "code" && zoomRect(ctx) !== undefined,
     run() { const rect = zoomRect(ctx); if (rect) surface.zoomToRect?.(rect); },
   };
   const zoom = createZoomBar(surface, { section: target });
-  const minimap = ctx.view.model?.kind === "poster" ? createPosterMinimap(ctx, surface) : undefined;
+  const minimap = ctx.view.model?.kind === "poster" ? createPosterMinimap(ctx, surface, () => mode !== "code") : undefined;
   const floating = createFloatingBar(ctx);
   const rulers = ctx.view.model?.kind === "poster" ? createRulers(ctx) : undefined;
   const poster = createPosterStage(ctx);
@@ -382,19 +454,25 @@ export function openDeckWorkspace(host: HTMLElement, options: DeckWorkspaceOptio
   if (minimap) centre.append(minimap.element);
   const shell = mountDeckShell(host, {
     format: "html", kind: ctx.view.model?.kind ?? "talk",
-    header: header.element, insert: insert.element, left: left.element, stage: centre, zoom: zoom.element, props: props.element, status: status.element, notes: notes.element,
+    header: header.element, insert: insert.element, left: left.element, stage: centre, zoom: zoom.element, props: props.element, status: status.element, notes: notes.element, ...(grid ? { grid: grid.element } : {}),
   });
   shell.root.classList.add("dsh");
   header.setMode(mode);
-  const unbindKeys = bindShellKeys(shell.root, keyActions(ctx, zoom, target));
+  const unbindKeys = bindShellKeys(shell.root, keyActions(ctx, zoom, target, grid && { on: () => mode === "grid", toggle: () => setMode("grid") }));
   bindChartReopen(ctx, centre);
-  const onScroll = (): void => { floating.render(); rulers?.render(); poster.render(); minimap?.render(); };
+  bindLegibleEdit(ctx, centre, surface);
+  const onScroll = (): void => keepingFocus(shell.root, ctx.editor.stage, () => { floating.render(); rulers?.render(); poster.render(); minimap?.render(); });
   ctx.editor.viewport.addEventListener("scroll", onScroll, { passive: true });
   render = () => {
-    header.setSaved(state.saved);
-    insert.refresh(); left.render(); props.render(); panels.render(); zoom.render(); notes.render(); poster.render(); status.set(statusParts(ctx, state.saved));
+    keepingFocus(shell.root, ctx.editor.stage, () => {
+      header.setSaved(state.saved);
+      insert.refresh(); left.render(); props.render(); panels.render(); zoom.render(); notes.render(); poster.render(); status.set(statusParts(ctx, state.saved));
+    });
+    if (mode === "grid") grid?.render();
     requestAnimationFrame(onScroll);
   };
   render();
-  return workspaceController(ctx, shell, state, render, { unbindKeys, left, insert, panels, poster });
+  const kept = options.mode?.read();
+  if (kept === "code" || kept === "grid") setMode(kept);
+  return workspaceController(ctx, shell, state, render, { unbindKeys, left, grid, insert, panels, poster });
 }

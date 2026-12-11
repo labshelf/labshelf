@@ -2,6 +2,7 @@
 import { removeComments, type DeckPageMap } from "../latex/index.js";
 import type { DeckKind } from "./deckSizes.js";
 import { readSourceDeckNotes, readSourceDeckOutline } from "./sourceDeckOutline.js";
+import { appendixRestartLine, hasNoFrameNumbering, numberTalkPages } from "./talkNumbers.js";
 import { TYPST_DECKS_ENABLED } from "./typstDecks.js";
 
 export type SourceDeckFormat = "latex" | "typst";
@@ -61,22 +62,30 @@ export function lastDeckPageMap(project: string, mainFile: string): DeckPageMap 
   return pageMaps.get(`${project}\n${mainFile}`);
 }
 
-/** A LaTeX talk's PDF pages read through its build's page map: each page's outline slide (-1 for none) and the source unit that shipped it. */
-export interface TalkPages { slideOfPage: number[]; unitOfPage: string[] }
+/**
+ * A LaTeX talk's PDF pages read through its build's page map: each page's outline slide (-1 for none), the source unit that shipped it, and
+ * its frame number with the total of its part (numberTalkPages: 0 for a page Beamer does not number), as the footer shows them.
+ */
+export interface TalkPages { slideOfPage: number[]; unitOfPage: string[]; numberOfPage: number[]; totalOfPage: number[] }
 
 /**
  * The pages of a LaTeX talk from the page map of LabShelf's build of `mainFile` (a project-relative path) with text `text`. A page a frame
  * of that file shipped maps to the frame's place in the outline (the order its notes come in); any other page (a section divider, a frame of
- * an included file) to -1. Pages of one unit share its key, so a frame's overlays stay together. undefined without a map: nothing is linked.
+ * an included file) to -1. Pages of one unit share its key, so a frame's overlays stay together. The numbers read `noframenumbering` and
+ * the appendixnumberbeamer restart from the frames of `text` (an included file's frames always count). undefined without a map: nothing is linked.
  */
 export function readTalkPages(map: DeckPageMap | undefined, mainFile: string, text: string): TalkPages | undefined {
   if (!map) return undefined;
   const name = mainFile.slice(mainFile.lastIndexOf("/") + 1);
   const lines = readSourceDeckOutline("latex", "talk", text).map((item) => item.line);
-  return {
-    slideOfPage: map.pages.map((unit) => (unit?.kind === "frame" && unit.file.replace(/^\.\//, "") === name ? lines.indexOf(unit.line) : -1)),
-    unitOfPage: map.pages.map((unit, page) => (unit ? `${unit.kind}:${unit.file}:${unit.line}` : `page:${page}`)),
-  };
+  const source = text.split("\n");
+  const appendix = appendixRestartLine(text);
+  const ours = (unit: DeckPageMap["pages"][number]): unit is NonNullable<typeof unit> => unit?.kind === "frame" && unit.file.replace(/^\.\//, "") === name;
+  const unitOfPage = map.pages.map((unit, page) => (unit ? `${unit.kind}:${unit.file}:${unit.line}` : `page:${page}`));
+  const unnumbered = new Set(map.pages.flatMap((unit, page) => (ours(unit) && hasNoFrameNumbering(source.slice(unit.line - 1).join("\n")) ? [unitOfPage[page]!] : [])));
+  const restartAt = appendix === undefined ? -1 : map.pages.findIndex((unit) => ours(unit) && unit.line > appendix);
+  const { numberOfPage, totalOfPage } = numberTalkPages(unitOfPage, unnumbered, restartAt < 0 ? undefined : unitOfPage[restartAt]);
+  return { slideOfPage: map.pages.map((unit) => (ours(unit) ? lines.indexOf(unit.line) : -1)), unitOfPage, numberOfPage, totalOfPage };
 }
 
 /**

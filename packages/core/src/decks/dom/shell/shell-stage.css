@@ -79,6 +79,28 @@
   font-size: var(--ls-text-sm);
 }
 
+/* Above a talk's code: the selected slide is in an included file. */
+.dw-included-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--ls-space-3);
+  padding: var(--ls-space-2) var(--ls-space-4);
+  border-bottom: 1px solid var(--ls-border);
+  font-size: var(--ls-text-sm);
+}
+
+.dw-included-notice[hidden] {
+  display: none;
+}
+
+.dw-included-where {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dw-empty {
   display: grid;
   place-items: center;
@@ -90,6 +112,47 @@
   align-items: center;
   gap: var(--ls-space-3);
   color: var(--ls-desc);
+}
+
+/* Why the selected slide or block has no page (workspaceView.ts showNotice): in the page's place, or a small card over the page. */
+.dw-stage-notice {
+  display: grid;
+  place-items: center;
+}
+
+.dw-stage-notice[hidden] {
+  display: none;
+}
+
+.dw-stage-notice[data-placement="over"] {
+  position: absolute;
+  left: 50%;
+  bottom: var(--ls-space-7);
+  z-index: 2;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--ls-space-7));
+  padding: var(--ls-space-3) var(--ls-space-4);
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-sm);
+  background: var(--ls-menu-bg, var(--ls-workspace-bg));
+  box-shadow: var(--ls-shadow-sm, none);
+}
+
+.dw-notice-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ls-space-3);
+  color: var(--ls-desc);
+}
+
+.dw-notice-card p {
+  margin: 0;
+}
+
+.dw-stage-notice[data-placement="instead"] .dw-notice-card {
+  flex-direction: column;
 }
 
 /* The zoom bar and the selection's action bar float over the stage as one kind of widget. */
@@ -106,9 +169,11 @@
   box-shadow: var(--ls-widget-shadow);
 }
 
+/* Above the stage's handles, outlines and floating bar (z-index 2 and 3), which may reach its corner, so its buttons take their own clicks. */
 .dw-zoombar {
   right: var(--ls-space-5);
   bottom: var(--ls-space-5);
+  z-index: 4;
 }
 
 .dw-tool,
@@ -162,6 +227,39 @@
 
 .dw-action-danger:hover {
   color: var(--ls-error);
+}
+
+/* A compiled poster's block bar: on the top edge of the selected block's outline, inside it when the block is at the page's top. */
+.dw-block-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dw-block-bar {
+  margin-top: -4px;
+  transform: translateY(-100%);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.dw-block-bar.is-inside {
+  margin-top: 4px;
+  transform: none;
+}
+
+/* The page is the build from before the action: the bar marks where the block was. */
+.dw-block-bar.is-behind {
+  border-style: dashed;
+}
+
+.dw-block-bar .dw-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.dw-block-bar .dw-block-title {
+  width: 220px;
 }
 
 /* HTML decks: the deck editor's viewport, rulers and floating bar */
@@ -383,4 +481,14 @@
 .dw-outline.is-overflow {
   border: 2px dashed var(--ls-error);
   background: color-mix(in srgb, var(--ls-error) 6%, transparent);
+}
+
+/* Its Overflow badge, in the box's corner. It takes the pointer so its tooltip shows; a click on it still reaches the page. */
+.dw-outline.is-overflow .dw-outline-label {
+  top: 0;
+  left: 0;
+  padding: 0 var(--ls-space-3);
+  border-bottom-right-radius: 3px;
+  background: var(--ls-error);
+  pointer-events: auto;
 }

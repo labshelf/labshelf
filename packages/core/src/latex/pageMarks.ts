@@ -128,12 +128,14 @@ const CORNERS = "\\def\\lsmarks@corner#1#2#3{\\pgfscope\\pgftransformreset\\pgfp
   + "\\edef\\lsmarks@tmp{\\noexpand\\lsmarks@pointat{#1}{\\number\\pgf@x}{\\number\\pgf@y}}\\pgftext[left,base]{\\lsmarks@tmp}\\endpgfscope}"
   + "\\def\\lsmarks@corners#1#2#3{\\lsmarks@corner{#1}{#2}{north west}\\lsmarks@corner{#1}{#3}{south east}}";
 
+// TRAP: the wrapper is `\long` as `\newcommand` makes the command it wraps: a blank line in a block's body is a `\par`, which a plain
+// `\def` refuses in an argument ("Paragraph ended before \\block was complete").
 /** Wraps a `\newcommand` with an optional argument and two mandatory ones: `before` runs when it is called, `after` once it is done. */
 function wrapCommand(name: string, before: string, after: string): string {
   const inner = `\\csname\\string\\${name}\\endcsname`;
   return `\\ifcsname\\string\\${name}\\endcsname`
     + `\\expandafter\\let\\csname lsmarks@inner@${name}\\expandafter\\endcsname${inner}`
-    + `\\expandafter\\def${inner}[#1]#2#3{\\csname lsmarks@inner@${name}\\endcsname[{#1}]{#2}{#3}${after}}`
+    + `\\long\\expandafter\\def${inner}[#1]#2#3{\\csname lsmarks@inner@${name}\\endcsname[{#1}]{#2}{#3}${after}}`
     + `\\expandafter\\let\\csname lsmarks@outer@${name}\\endcsname\\${name}`
     + `\\def\\${name}{${before}\\csname lsmarks@outer@${name}\\endcsname}\\fi`;
 }

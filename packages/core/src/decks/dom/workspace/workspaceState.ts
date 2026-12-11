@@ -4,11 +4,14 @@ import { findSourceDeckNode, sourceDeckSpanAt, sourceDeckSpans, sourceDeckUnits,
 import { deriveLineOffsets } from "../../../text/lines.js";
 import type { DeckShell, ShellHeader, ShellStatus } from "../shell/index.js";
 import type { Linking, PageSection } from "./linking.js";
+import type { ProblemsPanel } from "./problemsPanel.js";
+import type { NotesField } from "./notesField.js";
 import type { PropertiesPanel } from "./propertiesPanel.js";
 import type { Stage } from "./stage.js";
+import { includeOf, type IncludedNotice, type IncludedUnit } from "./workspaceFiles.js";
 import type { WorkspacePoster } from "./workspaceStyle.js";
 import type { StructurePanel } from "./structurePanel.js";
-import type { DeckBuildState, DeckWorkspaceMode, DeckWorkspacePorts } from "./types.js";
+import type { DeckBuildProblem, DeckBuildState, DeckWorkspaceMode, DeckWorkspacePorts } from "./types.js";
 
 /** The workspace's elements and panels, built once by `buildUi` and placed by the shell. */
 export interface WorkspaceUi {
@@ -20,11 +23,16 @@ export interface WorkspaceUi {
   insertBar: { element: HTMLElement; refresh(): void };
   /** A talk's slide strip; a poster has none. */
   structure?: StructurePanel;
+  /** A talk's notice above the code for a selection in an included file; a poster follows no includes. */
+  included?: IncludedNotice;
   stage: Stage;
+  /** The last build's problems, at the foot of the code's window. */
+  problems: ProblemsPanel;
   /** A poster's Poster Settings; absent for a talk. */
   poster?: WorkspacePoster;
   props: PropertiesPanel;
-  notes: HTMLTextAreaElement;
+  /** A talk's speaker notes under the page; a poster has none. */
+  notes?: NotesField;
   status: ShellStatus;
 }
 
@@ -52,6 +60,8 @@ export interface WorkspaceState {
   /** The cursor the workspace's own select or reveal left in the editor: the cursor event that echoes it is not a move of the user's. */
   echo: number | undefined;
   build: DeckBuildState;
+  /** The problems of the last finished build, their main-file lines moved with the edits made since; absent before one. */
+  problems?: DeckBuildProblem[];
   /**
    * The full build a LaTeX file runs by itself to get its page map, once per mount: "wanted" when the first build state the host loaded has
    * no map and no build running or failed, "done" once it ran, any build state followed, or it was not wanted; absent before that first state.
@@ -63,10 +73,14 @@ export interface WorkspaceState {
   overflow?: Set<number>;
   /** The "column.block" keys of the poster blocks the last loaded build marks as overflowing; absent before one. */
   posterOverflow?: Set<string>;
+  /** Those of `posterOverflow` whose box in the build's page map leaves the page. */
+  posterOffPage?: Set<string>;
   /** An orientation switch was written and no build has finished since: that build warns when it overflows. */
   posterTurned?: boolean;
   /** The status warning after an orientation switch whose build overflowed, until the next build. */
   posterWarning?: string | undefined;
+  /** A block was moved or copied on the page and no build has loaded since: the page and its boxes show the blocks where they were. */
+  pageBehind?: boolean;
   ownEdit: boolean;
   linking: Linking;
   buildSoon: { call(): void; cancel(): void };
@@ -100,20 +114,38 @@ function sectionSpan(ws: WorkspaceState, section: PageSection): SourceDeckRange 
   return from === undefined ? undefined : [from, (starts[section.line] ?? ws.text.length + 1) - 1];
 }
 
+/** The selected slide or section divider when it is in an included file; undefined for the main file's and for the preamble. */
+export function includedSelection(ws: WorkspaceState): IncludedUnit | undefined {
+  if (ws.section) return ws.section.file === undefined ? undefined : { file: ws.section.file, line: ws.section.line, what: "section" };
+  const unit = ws.preamble ? undefined : findSourceDeckNode(ws.tree, unitPath(ws));
+  return unit?.file === undefined ? undefined : { file: unit.file, line: unit.line, what: "slide" };
+}
+
+/**
+ * The main-file line that stands for a selection with no lines of its own there: a section divider's command, or for an included file's
+ * slide or section the include that brings the file in. Undefined for a main-file slide and the preamble, and when the line is not found.
+ */
+function standInSpan(ws: WorkspaceState): SourceDeckRange | undefined {
+  const included = includedSelection(ws);
+  if (!included) return ws.section && sectionSpan(ws, ws.section);
+  const include = includeOf(ws, included.file);
+  if (!include) return undefined;
+  const end = ws.text.indexOf("\n", include[0]);
+  return [include[0] === 0 ? 0 : ws.text.lastIndexOf("\n", include[0] - 1) + 1, end < 0 ? ws.text.length : end];
+}
+
 /**
  * The lines the code shows and where a cursor outside them goes: the selected section command, the preamble, or the selected slide's or
- * block's span; "elsewhere" when it is in an included file, which opens in its own editor.
+ * block's span; for a slide or section of an included file, the line of the include that brings it in.
  */
-function focusTarget(ws: WorkspaceState): { span: SourceDeckRange; at: number } | "elsewhere" | undefined {
-  if (ws.section) {
-    if (ws.section.file !== undefined) return "elsewhere";
-    const span = sectionSpan(ws, ws.section);
+function focusTarget(ws: WorkspaceState): { span: SourceDeckRange; at: number } | undefined {
+  if (ws.section || includedSelection(ws)) {
+    const span = standInSpan(ws);
     return span && { span, at: span[0] };
   }
   const spans = spansOf(ws);
   const path = unitPath(ws);
   const unit = findSourceDeckNode(ws.tree, path);
-  if (!ws.preamble && unit?.file !== undefined) return "elsewhere";
   if (!spans) return undefined;
   if (ws.preamble) return { span: spans.preamble, at: 0 };
   const key = path.join(".");
@@ -132,7 +164,6 @@ export function applyFocus(ws: WorkspaceState): void {
   // The text event of an edit has not arrived yet: the spans would be of the old text, so the next render focuses.
   if (ws.text !== editing.text()) return;
   const target = focusTarget(ws);
-  if (target === "elsewhere") return;
   if (!target) { editing.focus(null); return; }
   const { span: [from, to], at } = target;
   if (ws.wholeFile) {
@@ -148,11 +179,11 @@ export function applyFocus(ws: WorkspaceState): void {
 
 /**
  * In a talk's or poster's code, selects the slide or block (or the preamble) whose span holds the editor's offset; a cursor on the selected
- * section command keeps it. False when the file has no unit of its own.
+ * section command, or on the include of the selected included slide or section, keeps it. False when the file has no unit of its own.
  */
 export function selectSpanAt(ws: WorkspaceState, offset: number): boolean {
-  const section = ws.section && sectionSpan(ws, ws.section);
-  if (section && offset >= section[0] && offset <= section[1]) return true;
+  const kept = standInSpan(ws);
+  if (kept && offset >= kept[0] && offset <= kept[1]) return true;
   const at = sourceDeckSpanAt(spansOf(ws), offset);
   if (at === undefined) return false;
   ws.section = undefined;

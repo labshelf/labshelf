@@ -36,6 +36,7 @@ import { createCitationPorts, requestPdfAssets } from "./citationPorts.js";
 import { createWebviewConsult } from "./consultPorts.js";
 import { createBuildFeed, mountWorkspaceInWebview } from "./deckWorkspacePorts.js";
 import { createHostDocument } from "./hostDocument.js";
+import { bindUndoKeys } from "./undoKeys.js";
 import { createHostPorts } from "./hostPorts.js";
 import { mountInlinePreview, withoutInlinePreview, type InlinePreviewPane } from "./inlinePreview.js";
 import { isArticleSource } from "../readerPane.js";
@@ -370,6 +371,7 @@ function mount(init: Init, card: HTMLElement): (message: DocumentMessage) => voi
     onDirty: (dirty) => { card.dataset.dirty = String(dirty); },
   }).then(async (editor) => {
     mountedEditor = editor; commands.attach(editor); mountNotesPanel(init, card); redrawToolbar();
+    bindUndoKeys(document, editor);
     if (deckFeed && init.projectId !== "") {
       await mountWorkspaceInWebview({ root: findElement("root"), card, path: init.path, editing: editor.deck, flush: () => editor.flush(), subscribe: deckFeed.subscribe, ports, builds: deckBuilds, state: vscodeApi });
     }

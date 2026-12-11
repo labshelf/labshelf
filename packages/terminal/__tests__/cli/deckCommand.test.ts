@@ -13,7 +13,7 @@ afterEach(cleanupTempDirs);
 
 interface RunOutcomeLike { code: number | null; output: string }
 
-const FALLBACK_MESSAGE = "No Chromium was found, so the deck opened for printing. Install Chrome or Chromium to save the PDF automatically.";
+const FALLBACK_MESSAGE = "No Chromium was found, so the deck opened for printing from intro-print.html. Install Chrome or Chromium to save the PDF automatically.";
 
 const THEME = ":root { --deck-bg: #ffffff; --deck-fg: #1a1a1a; }\n";
 
@@ -164,7 +164,7 @@ describe("labshelf deck export", () => {
     const code = await runDeck({ logger: makeLogger() }, ["export", folder], { pdf: true }, io, { find: async () => undefined, run: run as never, open });
     expect(code).toBe(0);
     expect(calls).toHaveLength(0);
-    const htmlPath = path.join(folder, "intro.html");
+    const htmlPath = path.join(folder, "intro-print.html");
     expect(await fs.readFile(htmlPath, "utf8")).toContain("<h1>Title</h1>");
     expect(await exists(path.join(folder, "intro.pdf"))).toBe(false);
     expect(open).toHaveBeenCalledTimes(1);

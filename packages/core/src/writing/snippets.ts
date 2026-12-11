@@ -200,7 +200,7 @@ export const IMAGE_FOLDER = "images";
 
 export const IMAGE_EXTENSIONS: Record<WritingLanguage, string[]> = {
   latex: ["png", "jpg", "jpeg", "pdf", "eps"],
-  typst: ["png", "jpg", "jpeg", "gif", "svg"],
+  typst: ["png", "jpg", "jpeg", "gif", "svg", "webp"],
 };
 
 /** The first path in `folder` for `deriveFileName` that does not exist: `stem.ext`, `stem-2.ext`, `stem-3.ext`, ... */

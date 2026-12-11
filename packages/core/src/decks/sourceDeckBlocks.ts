@@ -1,6 +1,6 @@
 // The block tree of a LaTeX or Typst talk (slides, then elements) or poster (columns, then blocks, then elements), with source ranges.
 import type { DeckKind } from "./deckSizes.js";
-import { balancedGroup, skipSpace } from "./sourceDeckOutline.js";
+import { balancedGroup, latexFrames, latexFrameTitle, skipSpace } from "./sourceDeckOutline.js";
 import { at, blank, elements, group, leaf, make, readSourceDeckColumnWidth, trimEnd, Unclosed, walkTypst } from "./sourceDeckScan.js";
 import type { Ctx, Mode, Step } from "./sourceDeckScan.js";
 import { typstElement, typstTalk } from "./sourceDeckTypst.js";
@@ -21,8 +21,13 @@ export interface SourceDeckNode {
 /** A property value with the range of the literal a writer replaces. */
 export interface SourceDeckPropForm<T> { value: T; range: SourceDeckRange }
 
-/** The first unbalanced `{`/`}` (LaTeX) or `[`/`]` (Typst) in comment-blanked source, or the source length. */
-function firstUnbalanced(format: SourceDeckFormat, code: string): number {
+const POSTER_BLOCK_BEGIN = /\\begin\s*\{(block|alertblock|exampleblock)\}/y;
+
+/**
+ * The first unbalanced `{`/`}` (LaTeX) or `[`/`]` (Typst) in blanked source, or `to`. LaTeX reads [from, to); with `blocks`, the braces
+ * inside a poster's `block`-style environments do not count, since such a block holds its own damage (contained).
+ */
+function firstUnbalanced(format: SourceDeckFormat, code: string, from = 0, to = code.length, blocks = false): number {
   const [open, close] = format === "latex" ? ["{", "}"] : ["[", "]"];
   const stack: number[] = []; let bad = -1;
   const visit = (ch: string, i: number): boolean => {
@@ -31,21 +36,53 @@ function firstUnbalanced(format: SourceDeckFormat, code: string): number {
     return false;
   };
   if (format === "typst") walkTypst(code, 0, visit);
-  else for (let i = 0; i < code.length && bad === -1; i++) { if (code[i] === "\\") i++; else visit(code[i]!, i); }
-  return bad !== -1 ? bad : stack.length ? stack[0]! : code.length;
+  else for (let i = from; i < to && bad === -1; i++) {
+    if (code[i] !== "\\") { visit(code[i]!, i); continue; }
+    const block = blocks ? at(POSTER_BLOCK_BEGIN, code, i) : null;
+    const end = block ? envClose(code, block[1]!, i + block[0].length, to) : null;
+    i = end ? end.end - 1 : i + 1;
+  }
+  return bad !== -1 ? bad : stack.length ? stack[0]! : to;
 }
 
 // LaTeX
 
-/** The `\end{name}` matching an environment whose header ends at `from`, as the offset of `\end` and the end after it. */
-function envEnd(ctx: Ctx, name: string, from: number, start: number): { inner: number; end: number } {
+/** The `\end{name}` matching an environment whose header ends at `from`, as the offset of `\end` and the end after it; null when it does not close by `limit`. */
+function envClose(code: string, name: string, from: number, limit: number): { inner: number; end: number } | null {
   const re = new RegExp(`\\\\(begin|end)\\s*\\{${name.replace(/[*]/g, "\\*")}\\}`, "g");
   let depth = 1;
-  for (let m = at(re, ctx.code, from); m && m.index + m[0].length <= ctx.limit; m = re.exec(ctx.code)) {
+  for (let m = at(re, code, from); m && m.index + m[0].length <= limit; m = re.exec(code)) {
     if (m[1] === "begin") depth++;
     else if (--depth === 0) return { inner: m.index, end: m.index + m[0].length };
   }
-  throw new Unclosed(start);
+  return null;
+}
+
+function envEnd(ctx: Ctx, name: string, from: number, start: number): { inner: number; end: number } {
+  const found = envClose(ctx.code, name, from, ctx.limit);
+  if (!found) throw new Unclosed(start);
+  return found;
+}
+
+/**
+ * The elements of [from, to), the body of a container whose end was found without counting braces (a frame, a `block` environment).
+ * The first unbalanced brace or unclosed construct inside ends them at the node that holds it; from there to `to` the body is one
+ * `code` node, so the damage stays in its container.
+ */
+function contained(ctx: Ctx, from: number, to: number, mode: Mode): SourceDeckNode[] {
+  let limit = firstUnbalanced("latex", ctx.code, from, to);
+  // An unclosed `{` is found by the element that runs into it, which then ends the nodes whole; a stray `}` cuts them where it stands.
+  let stop = ctx.code[limit] === "{" ? to : limit;
+  for (;;) {
+    try {
+      const nodes = elements({ ...ctx, limit }, from, stop, mode).nodes;
+      const rest = skipSpace(ctx.code, stop);
+      return rest < to ? [...nodes, make(ctx, "code", [rest, trimEnd(ctx.code, rest, to)])] : nodes;
+    } catch (error) {
+      if (!(error instanceof Unclosed)) throw error;
+      limit = stop = Math.max(from, Math.min(error.at, limit - 1));
+    }
+  }
 }
 
 /** The end of a command's directly following `<…>`, `[…]` and up to `groups` `{…}` arguments. */
@@ -82,7 +119,7 @@ const EQUATION_ENV = /^(?:(?:equation|align|gather|multline|eqnarray|flalign|ali
 const LIST_ENV = /^(?:itemize|enumerate|description)$/;
 const TABLE_ENV = /^(?:table\*?|tabular[x*]?|longtable|tblr)$/;
 const BLOCK_ENV = /^(?:block|alertblock|exampleblock)$/;
-const LATEX_TEXT = new Set(["textbf", "textit", "emph", "underline", "textcolor", "color", "textsc", "texttt", "textrm", "textsf", "alert", "structure", "cite", "ref", "eqref", "href", "url", "mbox", "noindent", "tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge", "bfseries", "itshape"]);
+const LATEX_TEXT = new Set(["textbf", "textit", "emph", "underline", "textcolor", "color", "textsc", "texttt", "textrm", "textsf", "alert", "structure", "cite", "ref", "eqref", "href", "url", "mbox", "noindent", "tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge", "bfseries", "itshape", "verb", "Verb", "lstinline", "mintinline"]);
 const LATEX_BREAK = /\\(?:begin\b|end\b|\[|includegraphics\b|block\b|column\b|note\b|frametitle\b)|\$\$|\n[ \t]*\n/y;
 
 function latexElement(ctx: Ctx, i: number, to: number, mode: Mode): Step {
@@ -97,7 +134,7 @@ function latexElement(ctx: Ctx, i: number, to: number, mode: Mode): Step {
     }
     if (mode === "poster" && BLOCK_ENV.test(name)) {
       const title = titleAfter(ctx, head, i);
-      return { node: make(ctx, "block", [i, end], { titleRange: title.title, bodyRange: [title.end, inner], children: elements(ctx, title.end, inner, "talk").nodes }), end };
+      return { node: make(ctx, "block", [i, end], { titleRange: title.title, bodyRange: [title.end, inner], children: contained(ctx, title.end, inner, "talk") }), end };
     }
     const graphic = /\\includegraphics\b/.test(c.slice(head, inner));
     const kind = FIGURE_ENV.test(name) || (ALIGN_ENV.test(name) && graphic) ? "figure" : ALIGN_ENV.test(name) ? "text"
@@ -163,19 +200,10 @@ function latexColumns(ctx: Ctx, from: number, to: number, mode: Mode): SourceDec
 }
 
 function latexTalk(ctx: Ctx): SourceDeckNode[] {
-  const c = ctx.code; const slides: SourceDeckNode[] = [];
-  const re = /\\begin\s*\{frame\}/g;
-  for (let m = re.exec(c); m && m.index < ctx.limit; m = re.exec(c)) {
-    const start = m.index; const head = start + m[0].length;
-    const { inner, end } = envEnd(ctx, "frame", head, start);
-    let { title, end: body } = titleAfter(ctx, head, start);
-    const frameTitle = title ? null : at(/\\frametitle\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{/g, c, body);
-    if (frameTitle && frameTitle.index < inner) { const g = group(ctx, frameTitle.index + frameTitle[0].length - 1, start); title = [g[0], g[1] - 1]; }
-    if (!title) body = commandEnd(ctx, head, start, 0);
-    slides.push(make(ctx, "slide", [start, end], { titleRange: title, bodyRange: [body, inner], children: elements(ctx, body, inner, "talk").nodes }));
-    re.lastIndex = end;
-  }
-  return slides;
+  return latexFrames(ctx.code).map((frame) => {
+    const { title, body } = latexFrameTitle(ctx.code, frame);
+    return make(ctx, "slide", [frame.at, frame.stop], { titleRange: title, bodyRange: [body, frame.inner], children: contained(ctx, body, frame.inner, "talk") });
+  });
 }
 
 function latexPoster(ctx: Ctx): SourceDeckNode[] {
@@ -205,17 +233,20 @@ function posterColumns(ctx: Ctx, nodes: SourceDeckNode[]): SourceDeckNode[] {
 
 /**
  * The tree of a talk (slides, then elements) or poster (columns, then blocks, then elements).
- * Comments open no node; unrecognised content is `code`.
- * An unbalanced brace (LaTeX) or bracket (Typst) closes the tree at its node; from that node on, the source is one top-level `code` node.
+ * Comments open no node, verbatim content is not scanned, and unrecognised content is `code`.
+ * An unbalanced brace in a LaTeX frame or `block` environment stays there: the container's children end at the node that holds it and
+ * the rest of its body is one `code` child. Anywhere else in a poster, and in Typst (bracket), it closes the tree at its node; from that
+ * node on, the source is one top-level `code` node.
  */
 export function readSourceDeckBlocks(format: SourceDeckFormat, kind: DeckKind, text: string): SourceDeckNode[] {
   const code = blank(format, text);
-  let limit = firstUnbalanced(format, code);
+  const base: Ctx = { format, text, code, limit: code.length, element: format === "latex" ? latexElement : typstElement };
+  if (format === "latex" && kind === "talk") return latexTalk(base);
+  let limit = firstUnbalanced(format, code, 0, code.length, format === "latex");
   for (;;) {
-    const ctx: Ctx = { format, text, code, limit, element: format === "latex" ? latexElement : typstElement };
+    const ctx: Ctx = { ...base, limit };
     try {
-      const nodes = kind === "talk" ? (format === "latex" ? latexTalk(ctx) : typstTalk(ctx))
-        : format === "latex" ? latexPoster(ctx) : posterColumns(ctx, elements(ctx, 0, limit, "poster").nodes);
+      const nodes = kind === "talk" ? typstTalk(ctx) : format === "latex" ? latexPoster(ctx) : posterColumns(ctx, elements(ctx, 0, limit, "poster").nodes);
       const rest = skipSpace(code, limit);
       return rest < text.length ? [...nodes, make(ctx, "code", [rest, trimEnd(text, rest, text.length)])] : nodes;
     } catch (error) {

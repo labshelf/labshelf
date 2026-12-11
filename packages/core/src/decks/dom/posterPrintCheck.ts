@@ -1,7 +1,8 @@
 // Print check of the poster preview: the HTML frame measured into a PrintCheckInput (mm), and the Print check list in the aside with its
-// markers on the canvas (low-DPI images and items in the safe margin).
+// markers on the canvas (images that did not load, blocks whose content is cut off, low-DPI images and items in the safe margin).
 import { renderElement } from "../../ui/dom/index.js";
-import { describePrintIssue, type PrintBox, type PrintBrokenImage, type PrintCheckInput, type PrintImage, type PrintIssue, type PrintItem } from "../deckPrintCheck.js";
+import { describePrintIssue, type PrintBox, type PrintBrokenImage, type PrintCheckInput, type PrintClippedBlock, type PrintImage, type PrintIssue, type PrintItem } from "../deckPrintCheck.js";
+import { contentOverflow } from "../posterMeasure.js";
 import type { DeckFrame } from "./deckFrame.js";
 import type { CanvasRect } from "./openPosterPreview.js";
 
@@ -35,7 +36,18 @@ function imagePath(img: HTMLImageElement): string {
   try { return decodeURIComponent(path); } catch { return path; }
 }
 
-/** The print check input of an HTML poster frame: its text leaves, raster images and the images that did not load, boxes in mm from the page's top left. */
+/** The frame's blocks whose content does not fit their box, by the measure of the editor's Overflow badge: each with its heading's text and the larger of its two overflows. */
+function clippedBlocks(frame: DeckFrame, doc: Document): PrintClippedBlock[] {
+  return frame.blocks().flatMap(({ id }) => {
+    const element = doc.querySelector(`[data-slide] > [data-block="${id}"]`);
+    const overflow = element ? contentOverflow(element) : null;
+    if (!element || !overflow) return [];
+    const name = (element.querySelector("h2, h1")?.textContent ?? "").replace(/\s+/g, " ").trim();
+    return [{ box: boxMm(element.getBoundingClientRect()), block: id, name, overflow: Math.max(overflow.width, overflow.height) * MM_PER_PX }];
+  });
+}
+
+/** The print check input of an HTML poster frame: its text leaves, raster images, the images that did not load and the blocks whose content is cut off, boxes in mm from the page's top left. */
 export function framePrintInput(frame: DeckFrame, page: { width: number; height: number }): PrintCheckInput {
   const texts: PrintItem[] = [];
   for (const { block, index, element } of frame.leaves()) {
@@ -46,6 +58,7 @@ export function framePrintInput(frame: DeckFrame, page: { width: number; height:
   const images: PrintImage[] = [];
   const broken: PrintBrokenImage[] = [];
   const doc = frame.frame.contentDocument;
+  const clipped = doc ? clippedBlocks(frame, doc) : [];
   if (doc) {
     const ids = new Set(frame.blocks().map(({ id }) => id));
     for (const img of Array.from(doc.querySelectorAll("img"))) {
@@ -58,7 +71,7 @@ export function framePrintInput(frame: DeckFrame, page: { width: number; height:
       images.push({ box: boxMm(img.getBoundingClientRect()), pixelWidth: img.naturalWidth, pixelHeight: img.naturalHeight, block: blockOf(ids, img), index: images.length });
     }
   }
-  return { page: { width: page.width, height: page.height }, texts, images, ...(broken.length ? { broken } : {}) };
+  return { page: { width: page.width, height: page.height }, texts, images, ...(broken.length ? { broken } : {}), ...(clipped.length ? { clipped } : {}) };
 }
 
 const px = (value: number): string => `${value}px`;
@@ -73,7 +86,7 @@ function printHeading(issues: number, smallText: number): string {
   return smallText ? `Print check: ${smallText} ${smallText === 1 ? "text" : "texts"} too small` : "Print check: no issues";
 }
 
-/** Shows the Print check section in the aside and marks the images that did not load, the low-DPI images and margin items on the canvas, replacing its previous output. */
+/** Shows the Print check section in the aside and marks the images that did not load, the clipped blocks, the low-DPI images and margin items on the canvas, replacing its previous output. */
 export function showPrintCheck(aside: HTMLElement, canvasBox: HTMLElement, issues: readonly PrintIssue[], pxPerMm: number, onFocus: (box: CanvasRect) => void, smallText = 0): void {
   const heading = renderElement("h2", { class: "ls-poster-print-heading", text: printHeading(issues.length, smallText) });
   const list = renderElement("ul", { class: "ls-poster-print-list" });

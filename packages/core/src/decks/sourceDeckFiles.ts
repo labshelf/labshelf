@@ -4,6 +4,7 @@ import { normalizeSynctexInputPath as normalizeInputPath } from "../writing/inde
 import type { DeckKind } from "./deckSizes.js";
 import { readSourceDeckBlocks } from "./sourceDeckBlocks.js";
 import type { SourceDeckNode, SourceDeckRange } from "./sourceDeckBlocks.js";
+import { latexDocumentStart } from "./sourceDeckOutline.js";
 import { blank } from "./sourceDeckScan.js";
 import type { SourceDeckFormat } from "./sourceDecks.js";
 
@@ -41,6 +42,8 @@ function includesBetween(format: SourceDeckFormat, file: string, text: string, s
   const inside = enclosing(format, text, slides);
   const found: SourceDeckInclude[] = [];
   const re = new RegExp(format === "latex" ? LATEX_INCLUDE : TYPST_INCLUDE);
+  // No slide stands before \\begin{document}, so an include there (a preamble file) brings none.
+  if (format === "latex") re.lastIndex = latexDocumentStart(code);
   for (let m = re.exec(code); m; m = re.exec(code)) {
     const start = format === "latex" ? m.index : m.index + m[1]!.length;
     const range: SourceDeckRange = [start, m.index + m[0].length];

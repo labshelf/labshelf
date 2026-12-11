@@ -96,11 +96,10 @@ function previewTex(ctx: ShellContext, preview: HTMLElement, tex: string): void 
   });
 }
 
-/** The equation's TeX: a multiline field with a live preview and a brace check as you type; only balanced TeX commits (on blur or Mod+Enter). */
-function equationStyle(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
-  const leaf = block.leaves.findIndex((candidate) => candidate.math);
+/** The TeX of the block's math leaf `leaf`: a multiline field with a live preview and a brace check as you type; only balanced TeX commits (on blur or Mod+Enter). */
+function equationField(ctx: ShellContext, block: DeckBlock, leaf: number, title: string): HTMLElement {
   const tex = block.leaves[leaf]?.text ?? "";
-  const area = renderElement("textarea", { class: "dw-input dsh-tex", rows: "4", spellcheck: "false", "aria-label": "TeX" });
+  const area = renderElement("textarea", { class: "dw-input dsh-tex", rows: "4", spellcheck: "false", "aria-label": "TeX", "data-leaf": String(leaf) });
   area.value = tex;
   const error = renderElement("p", { class: "dsh-tex-error", role: "alert" });
   const preview = renderElement("div", { class: "dsh-tex-preview", "aria-hidden": "true" });
@@ -120,7 +119,13 @@ function equationStyle(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
     if (check() && text !== tex) ctx.edit([(html) => applyDeckEdit(html, { kind: "setText", block: block.id, leaf, text })], "Edit equation", [block.id]);
   });
   previewTex(ctx, preview, tex);
-  return [section("Equation", field("TeX", area), error, preview)];
+  return section(title, field("TeX", area), error, preview);
+}
+
+/** One TeX field per math leaf of the block: an equation block's formula, or the display equations of a text block or poster section. */
+function equationFields(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
+  const leaves = block.leaves.flatMap((candidate, index) => (candidate.math ? [index] : []));
+  return leaves.map((leaf, position) => equationField(ctx, block, leaf, leaves.length > 1 ? `Equation ${position + 1}` : "Equation"));
 }
 
 function imageStyle(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
@@ -137,9 +142,9 @@ function chartStyle(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
 export function styleTab(ctx: ShellContext, block: DeckBlock): HTMLElement[] {
   const { kind } = describeDeckBlock(ctx.view.html, block);
   if (kind === "shape") return shapeStyle(ctx, block);
-  if (kind === "equation") return equationStyle(ctx, block);
+  if (kind === "equation") return equationFields(ctx, block);
   if (kind === "image") return imageStyle(ctx, block);
   if (kind === "chart") return chartStyle(ctx, block);
   const style = readBlockStyle(ctx.view.html, block);
-  return [typography(ctx, block.id, style), spacing(ctx, block.id, style)];
+  return [typography(ctx, block.id, style), spacing(ctx, block.id, style), ...equationFields(ctx, block)];
 }

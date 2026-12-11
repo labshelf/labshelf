@@ -32,8 +32,8 @@ describe("A4 header", () => {
 
   it("A4 header puts title, badge, spacer, saved, build, export and show in that order", () => {
     const { element } = header({ saved: true, build: { run() {}, showProblems() {} }, exports: [{ label: "PDF", icon: "download", run() {} }], show: { label: "Present", icon: "play", run() {} } });
-    const order = Array.from(element.children).map((child) => ["dw-title", "dw-badge", "dw-spacer", "dw-saved", "dw-build", "dw-header-button"].find((c) => child.classList.contains(c)));
-    expect(order).toEqual(["dw-title", "dw-badge", "dw-spacer", "dw-saved", "dw-build", "dw-header-button", "dw-header-button"]);
+    const order = Array.from(element.children).map((child) => ["dw-title", "dw-badge", "dw-spacer", "dw-saved", "dw-build-state", "dw-build", "dw-header-button"].find((c) => child.classList.contains(c)));
+    expect(order).toEqual(["dw-title", "dw-badge", "dw-spacer", "dw-saved", "dw-build", "dw-build-state", "dw-header-button", "dw-header-button"]);
     const buttons = element.querySelectorAll(".dw-header-button");
     expect(buttons[0]?.getAttribute("aria-label")).toBe("Export PDF");
     expect(buttons[1]?.classList.contains("dw-primary")).toBe(true);
@@ -95,47 +95,60 @@ describe("A4 header", () => {
   });
 
   it.each([
-    ["none", 0, "Build", "refresh"],
     ["building", 0, "Compiling…", "loader"],
     ["succeeded", 0, "Updated", "check"],
     ["failed", 3, "Errors (3)", "warning"],
     ["failed", 0, "Build failed", "warning"],
-  ] as const)("A4 header build state %s with %d errors reads %s", (state, errors, label, icon) => {
+  ] as const)("B20 header build state %s with %d errors reads %s beside a button that still reads Build", (state, errors, label, icon) => {
     const { element, setBuild } = header({ build: { run() {}, showProblems() {} } });
     setBuild({ state, errors });
     const button = q(element, ".dw-build");
     expect(button.dataset["state"]).toBe(state);
-    expect(text(button)).toBe(label);
-    expect(hasIcon(button, icon)).toBe(true);
+    expect(text(button)).toBe("Build");
+    const shown = q(element, ".dw-build-state");
+    expect(shown.hidden).toBe(false);
+    expect(shown.dataset["state"]).toBe(state);
+    expect(text(shown)).toBe(label);
+    expect(hasIcon(shown, icon)).toBe(true);
   });
 
-  it("A4 header build button click runs the build when idle or succeeded", () => {
+  it("B20 header shows no build state before any build", () => {
+    const { element } = header({ build: { run() {}, showProblems() {} } });
+    expect(text(q(element, ".dw-build"))).toBe("Build");
+    expect(q(element, ".dw-build-state").hidden).toBe(true);
+  });
+
+  it("B20 header Build runs the build when idle, after a success and after a failure", () => {
     const run = jest.fn();
     const showProblems = jest.fn();
     const { element, setBuild } = header({ build: { run, showProblems } });
-    setBuild({ state: "none", errors: 0 });
-    click(q(element, ".dw-build"));
-    setBuild({ state: "succeeded", errors: 0 });
-    click(q(element, ".dw-build"));
-    expect(run).toHaveBeenCalledTimes(2);
+    for (const state of ["none", "succeeded", "failed"] as const) {
+      setBuild({ state, errors: state === "failed" ? 2 : 0 });
+      expect(q<HTMLButtonElement>(element, ".dw-build").disabled).toBe(false);
+      click(q(element, ".dw-build"));
+    }
+    expect(run).toHaveBeenCalledTimes(3);
     expect(showProblems).not.toHaveBeenCalled();
   });
 
-  it("A4 header build button click shows the problems when the build failed", () => {
+  it("B20 header Errors (n) is a button that shows the problems; the other states are not buttons", () => {
     const run = jest.fn();
     const showProblems = jest.fn();
     const { element, setBuild } = header({ build: { run, showProblems } });
     setBuild({ state: "failed", errors: 2 });
-    click(q(element, ".dw-build"));
+    click(q(element, ".dw-build-state button"));
     expect(showProblems).toHaveBeenCalledTimes(1);
     expect(run).not.toHaveBeenCalled();
+    setBuild({ state: "succeeded", errors: 0 });
+    expect(element.querySelector(".dw-build-state button")).toBeNull();
   });
 
-  it("A4 header build button click does nothing while building", () => {
+  it("B20 header Build is disabled and does nothing while building", () => {
     const run = jest.fn();
     const showProblems = jest.fn();
     const { element, setBuild } = header({ build: { run, showProblems } });
     setBuild({ state: "building", errors: 0 });
+    expect(q<HTMLButtonElement>(element, ".dw-build").disabled).toBe(true);
     click(q(element, ".dw-build"));
     expect(run).not.toHaveBeenCalled();
     expect(showProblems).not.toHaveBeenCalled();

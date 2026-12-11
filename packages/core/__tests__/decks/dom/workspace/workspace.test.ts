@@ -146,17 +146,39 @@ describe("the shell on a mounted workspace: header", () => {
     expect(build.dataset["state"]).toBe("succeeded");
   });
 
-  it("A4 the build button opens the problems after a failed build", async () => {
-    const rig = talk();
+  it.each(["talk", "poster"] as const)("B20 after a failed build a %s's code bar shows Errors (n), which opens the problems, beside a Build that builds again", async (kind) => {
+    const rig = kind === "talk" ? talk() : poster();
     await flush();
+    // The file has no PDF, so it built once by itself when it opened.
+    expect(rig.calls.buildRun).toBe(1);
+    rig.emitBuild({ state: "building", errors: 0 });
     rig.emitBuild({ state: "failed", errors: 2 });
     const build = rig.root.querySelector<HTMLButtonElement>(".dw-code-bar .dw-build")!;
-    expect(build.dataset["state"]).toBe("failed");
-    expect(build.textContent).toContain("2");
-    build.click();
+    const state = rig.root.querySelector<HTMLElement>(".dw-code-bar .dw-build-state")!;
+    expect(build.textContent).toBe("Build");
+    expect(state.textContent).toBe("Errors (2)");
+    state.querySelector("button")!.click();
     expect(rig.calls.showProblems).toBe(1);
-    // Only the build the file ran by itself when it opened with no PDF.
     expect(rig.calls.buildRun).toBe(1);
+    build.click();
+    expect(rig.calls.buildRun).toBe(2);
+    expect(rig.calls.showProblems).toBe(1);
+    // The build after the fix succeeds: the state leaves Errors (n).
+    rig.emitBuild({ state: "building", errors: 0 });
+    expect(state.textContent).toBe("Compiling…");
+    rig.emitBuild({ state: "succeeded", errors: 0 });
+    expect(state.textContent).toBe("Updated");
+    expect(state.querySelector("button")).toBeNull();
+  });
+
+  it("B20 Build and the build state stay in the code bar with the preview hidden", async () => {
+    const rig = talk({ mode: "code" });
+    await flush();
+    rig.emitBuild({ state: "failed", errors: 1 });
+    const bar = rig.root.querySelector<HTMLElement>(".dw-code-bar")!;
+    expect(rig.root.dataset["mode"]).toBe("code");
+    expect(bar.querySelector(".dw-build")).not.toBeNull();
+    expect(bar.querySelector<HTMLElement>(".dw-build-state")!.textContent).toBe("Errors (1)");
   });
 
   it("A4 the code bar holds the code view, the insert groups, Build and Preview; the preview bar holds Grid or the shape, the panels and the shows", async () => {

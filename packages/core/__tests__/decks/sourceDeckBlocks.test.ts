@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { listSourceDeckShapes, readSourceDeckBlocks, scaffoldSourceDeck, type SourceDeckNode } from "../../src/decks/index.js";
+import { deleteSourceDeckNode, duplicateSourceDeckNode, listSourceDeckShapes, moveSourceDeckNode, readSourceDeckBlocks, readSourceDeckOutline, scaffoldSourceDeck, type SourceDeckNode } from "../../src/decks/index.js";
+import { sourceSlideSpans } from "../../src/decks/sourceSlideSpans";
 
 const fixture = (name: string): string => readFileSync(join(__dirname, "fixtures", name), "utf8");
 
@@ -48,7 +49,8 @@ describe("readSourceDeckBlocks", () => {
 
   it("reads the scaffolds as the same trees (a LaTeX scaffold is 5 lines longer: its engine conditional replaces inputenc and fontenc)", () => {
     const scaffold = (kind: "talk" | "poster", format: "latex" | "typst"): string => scaffoldSourceDeck(format, "T", listSourceDeckShapes(kind, format)[0]!.shape);
-    expect(tree("latex", "poster", scaffold("poster", "latex"))).toEqual(shifted(TIKZ, 5));
+    // The poster scaffold has 6 more preamble lines: the watermark switch, and the title that wraps in a band following the page.
+    expect(tree("latex", "poster", scaffold("poster", "latex"))).toEqual(shifted(TIKZ, 11));
     expect(tree("latex", "talk", scaffold("talk", "latex"))).toEqual(shifted(BEAMER, 5));
     expect(tree("typst", "poster", scaffold("poster", "typst"))).toEqual(TYPST_POSTER);
     expect(tree("typst", "talk", scaffold("talk", "typst"))).toEqual(TYPST_TALK);
@@ -76,9 +78,74 @@ describe("readSourceDeckBlocks", () => {
   });
 
   it("ends the tree at an unbalanced brace with one code node", () => {
-    const latex = "\\begin{frame}{A}\nx\n\\end{frame}\n\\begin{frame}{B}\n\\textbf{y\n\\end{frame}\n";
-    expect(tree("latex", "talk", latex)).toEqual([["slide:A 1-3", ["text 2-2"]], "code 4-6"]);
+    const latex = "\\begin{frame}{A}\nx\n\\end{frame}\n\\begin{frame}{B}\nok\n\n\\textbf{y\n\\end{frame}\n\\begin{frame}{C}\nz\n\\end{frame}\n";
+    expect(tree("latex", "talk", latex)).toEqual([["slide:A 1-3", ["text 2-2"]], ["slide:B 4-8", ["text 5-5", "code 7-7"]], ["slide:C 9-11", ["text 10-10"]]]);
+    const poster = "\\begin{document}\n\\begin{block}{A}\n\\textbf{y\n\\end{block}\n\\begin{block}{B}\nz\n\\end{block}\n\\end{document}\n";
+    expect(tree("latex", "poster", poster)).toEqual([["column 2-7", [["block:A 2-4", ["code 3-3"]], ["block:B 5-7", ["text 6-6"]]]]]);
     const typst = "= One\nx\n= Two\n#box[y\n";
     expect(tree("typst", "poster", typst)).toEqual([["column 1-3", [["block:One 1-2", ["text 2-2"]], ["block:Two 3-3", []]]], "code 4-4"]);
+  });
+});
+
+describe("LaTeX frames: verbatim, unbalanced braces, frames outside the document body", () => {
+  const doc = (...lines: string[]): string => ["\\documentclass{beamer}", "\\begin{document}", ...lines, "\\end{document}", ""].join("\n");
+  /** The slides as the outline, the tree and the spans see them; throws unless the three agree and every range is a whole frame. */
+  function slides(text: string): Array<[string | undefined, number, number]> {
+    const nodes = readSourceDeckBlocks("latex", "talk", text);
+    expect(nodes.every((node) => node.kind === "slide")).toBe(true);
+    for (const node of nodes) expect(text.slice(...node.range)).toMatch(/^\\begin\{frame\}[\s\S]*\\end\{frame\}$/);
+    expect(readSourceDeckOutline("latex", "talk", text).map((item) => item.line)).toEqual(nodes.map((node) => node.line));
+    expect([...(sourceSlideSpans("latex", text, nodes)?.slides.keys() ?? [])]).toEqual(nodes.map((_, index) => index));
+    return nodes.map((node) => [node.title, node.line, node.endLine]);
+  }
+
+  it("B13.1 scans nothing inside verbatim environments and inline verbatim", () => {
+    const text = doc(
+      "\\begin{frame}[fragile]{Brace}", "\\begin{verbatim}{\\end{verbatim}", "\\end{frame}",
+      "\\begin{frame}[fragile]{Listing}", "\\begin{lstlisting}[language=TeX]", "\\begin{frame}{Fake} % {{", "\\frametitle{No}", "}}}\\end{frame}", "\\end{lstlisting}", "\\end{frame}",
+      "\\begin{frame}[fragile]{Inline}", "\\verb|{| and \\lstinline!\\begin{frame}! and \\mintinline{tex}|}}%|", "\\end{frame}",
+      "\\begin{frame}{Last}", "x", "\\end{frame}",
+    );
+    expect(slides(text)).toEqual([["Brace", 3, 5], ["Listing", 6, 12], ["Inline", 13, 15], ["Last", 16, 18]]);
+    expect(readSourceDeckOutline("latex", "talk", text).map((item) => item.title)).toEqual(["Brace", "Listing", "Inline", "Last"]);
+    const inline = readSourceDeckBlocks("latex", "talk", text)[2]!.children!;
+    expect(inline.map((node) => [node.kind, text.slice(...node.range)])).toEqual([["text", "\\verb|{| and \\lstinline!\\begin{frame}! and \\mintinline{tex}|}}%|"]]);
+  });
+
+  it("B13.2 keeps the frames after a truly unbalanced brace, each one movable alone", () => {
+    const frame = (title: string, body: string): string => `\\begin{frame}{${title}}\n${body}\n\\end{frame}`;
+    const [bad, a, b, c] = [frame("Bad", "\\textbf{oops"), frame("A", "a"), frame("B", "b"), frame("C", "c")];
+    const text = doc(bad, a, "\\section{S}", b, c);
+    expect(slides(text)).toEqual([["Bad", 3, 5], ["A", 6, 8], ["B", 10, 12], ["C", 13, 15]]);
+    const nodes = readSourceDeckBlocks("latex", "talk", text);
+    expect(nodes[0]!.children!.map((node) => node.kind)).toEqual(["code"]);
+    expect(nodes.slice(1).map((node) => text.slice(...node.range))).toEqual([a, b, c]);
+    expect(deleteSourceDeckNode(text, nodes[2]!).text).toBe(doc(bad, a, "\\section{S}", c));
+    expect(duplicateSourceDeckNode(text, nodes[2]!).text.replace(/\n+/g, "\n")).toBe(doc(bad, a, "\\section{S}", b, b, c));
+    expect(moveSourceDeckNode(text, nodes, 2, 1).text).toBe(doc(bad, a, "\\section{S}", c, b));
+  });
+
+  it("B13.2 ends a frame without \\end{frame} at the next frame that starts a line", () => {
+    const text = doc("\\begin{frame}{Open", "text {", "", "\\begin{frame}{Next}", "x", "\\end{frame}");
+    const nodes = readSourceDeckBlocks("latex", "talk", text);
+    expect(nodes.map((node) => [node.title, node.line, node.endLine, text.slice(...node.range).split("\n")[0]])).toEqual([["Open", 3, 4, "\\begin{frame}{Open"], ["Next", 6, 8, "\\begin{frame}{Next}"]]);
+    expect(readSourceDeckOutline("latex", "talk", text).map((item) => [item.title, item.line])).toEqual([["Open", 3], ["Next", 6]]);
+  });
+
+  it("B14.1 gives no slide to a frame in the preamble's \\AtBeginSection", () => {
+    const text = ["\\documentclass{beamer}", "\\AtBeginSection[]{\\begin{frame}\\frametitle{Outline}\\tableofcontents[currentsection]\\end{frame}}", "\\begin{document}", "\\section{One}", "\\begin{frame}{First}", "x", "\\end{frame}", "\\end{document}", ""].join("\n");
+    expect(slides(text)).toEqual([["First", 5, 7]]);
+    const spans = sourceSlideSpans("latex", text, readSourceDeckBlocks("latex", "talk", text))!;
+    expect(text.slice(...spans.preamble).split("\n").pop()).toBe("\\begin{document}");
+  });
+
+  it("B14 lists no frame of a definition or hook in the body, and every frame of a bare group", () => {
+    const text = doc(
+      "\\AtBeginSubsection[]", "{", "\\begin{frame}{Divider}\\end{frame}", "}",
+      "\\newenvironment{slide}[1]{\\begin{frame}{#1}}{\\end{frame}}", "\\def\\x#1{\\begin{frame}{#1}\\end{frame}}",
+      "\\section{One}", "{", "\\setbeamertemplate{footline}{}", "\\begin{frame}{Grouped}", "x", "\\end{frame}", "}",
+      "\\begin{frame}{Plain}", "y", "\\end{frame}",
+    );
+    expect(slides(text)).toEqual([["Grouped", 12, 14], ["Plain", 16, 18]]);
   });
 });

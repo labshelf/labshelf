@@ -193,15 +193,10 @@ async function importFiles(context: SessionContext): Promise<void> {
   await publish(context, open, ++state.generation);
 }
 
-/**
- * Writes a new presentation or poster into the project from the template gallery's choice: a visual deck (deck.html and theme.css) or the project
- * format's source (main.tex or main.typ) in talks/<name>/ or posters/<name>/. `options.kits` (default none) are offered as palettes and `options.pick`
- * (default the gallery dialog) asks the user. Returns the project-relative path to open, or undefined when the user cancelled.
- */
-export async function createDeck(fs: Pick<LibraryFileSystem, "exists" | "ensureDir" | "writeText">, project: ReadyProject, kind: DeckKind, options?: { kits?: DeckKit[]; pick?: (init: DeckTemplateGalleryInit) => Promise<DeckTemplateChoice | null> }): Promise<string | undefined> {
-  const pick = options?.pick ?? openNewDeckDialog;
-  const choice = await pick({ kind, formats: deckTemplateFormats(project.settings.format), kits: options?.kits ?? [] });
-  if (!choice) return undefined;
+type DeckWriteFs = Pick<LibraryFileSystem, "exists" | "ensureDir" | "writeText">;
+
+/** Writes the choice's files into a free talks/<name>/ or posters/<name>/ folder of the project; returns the project-relative path to open. */
+async function writeDeckFolder(fs: DeckWriteFs, project: ReadyProject, choice: DeckTemplateChoice): Promise<string> {
   const root = posixPathOps.join(project.folder, deckRootOf(choice.kind));
   const name = await findFreeDeckName({ fs, paths: posixPathOps }, root, deckFolderName(choice.title));
   const folder = posixPathOps.join(root, name);
@@ -210,6 +205,21 @@ export async function createDeck(fs: Pick<LibraryFileSystem, "exists" | "ensureD
   for (const file of files) await fs.writeText(posixPathOps.join(folder, file.path), file.text);
   const main = choice.format === "html" ? "deck.html" : sourceDeckMainFile(choice.format);
   return `${deckRootOf(choice.kind)}/${name}/${main}`;
+}
+
+/**
+ * Writes a new presentation or poster into the project from the template gallery's choice: a visual deck (deck.html and theme.css) or the project
+ * format's source (main.tex or main.typ) in talks/<name>/ or posters/<name>/. `options.kits` (default none) are offered as palettes and `options.pick`
+ * (default the gallery dialog) asks the user; the dialog runs the create step it is given with the choice before it closes, so a failed write shows in
+ * the open dialog. Returns the project-relative path to open, or undefined when the user cancelled.
+ */
+export async function createDeck(fs: DeckWriteFs, project: ReadyProject, kind: DeckKind, options?: { kits?: DeckKit[]; pick?: (init: DeckTemplateGalleryInit, create?: (choice: DeckTemplateChoice) => Promise<void>) => Promise<DeckTemplateChoice | null> }): Promise<string | undefined> {
+  const pick = options?.pick ?? openNewDeckDialog;
+  let path: string | undefined;
+  const choice = await pick({ kind, formats: deckTemplateFormats(project.settings.format), kits: options?.kits ?? [] }, async (chosen) => { path = await writeDeckFolder(fs, project, chosen); });
+  if (!choice) return undefined;
+  // A picker that ignores the create step leaves the writes to do here.
+  return path ?? writeDeckFolder(fs, project, choice);
 }
 
 /** The library's Kits for the gallery (the kits folder at the library root, as the deck tabs' Kits port reads it); none when they cannot be read. */

@@ -7,7 +7,10 @@ import { type DeckSize } from "../../src/decks/deckSizes.js";
 import { readPosterSettings } from "../../src/decks/posterSections.js";
 import { scaffoldSourceDeck } from "../../src/decks/sourceDeckScaffold.js";
 import { detectSourceDeckKind, sourceDeckMainFile } from "../../src/decks/sourceDecks.js";
-import { POSTER_SECTION_TEMPLATES } from "../../src/decks/deckTemplates.js";
+import { readSourceDeckStyle } from "../../src/decks/deckStyleSource.js";
+import { readSourceDeckBlocks } from "../../src/decks/sourceDeckBlocks.js";
+import { readSourcePosterLayout } from "../../src/decks/sourceDeckPoster.js";
+import { POSTER_SECTION_TEMPLATES, listDeckTemplates, listTemplateSizes, type DeckTemplateChoice } from "../../src/decks/deckTemplates.js";
 import { A0, A0_LANDSCAPE, FOREST, NAME, TALK_16_9, TALK_4_3, TITLE, choice, columnOf, count, fileText, files, htmlDeck, sectionChunks, sizeOfDeck, validate } from "./deckTemplatesHarness.js";
 
 describe("scaffoldDeckFromTemplate: HTML", () => {
@@ -221,3 +224,75 @@ describe("scaffoldDeckFromTemplate: LaTeX and Typst", () => {
   });
 });
 
+
+describe("the type and the placeholders of a new LaTeX poster", () => {
+  const sizes = listTemplateSizes("poster", "latex");
+  const latexPoster = (template: string, presetId: string, over: Partial<DeckTemplateChoice> = {}): string =>
+    fileText(choice("poster", "latex", template, { size: sizes.find((preset) => preset.id === presetId)!.size, ...over }));
+  const classOptions = (text: string): string => /\\documentclass\[([^\]]*)\]\{tikzposter\}/.exec(text)![1]!;
+
+  it.each([
+    ["blank", "a0", "25pt"], ["blank", "a1", "17pt"], ["blank", "a2", "12pt"],
+    ["generic", "a0", "25pt"], ["generic", "a1", "17pt"], ["generic", "a2", "12pt"],
+    ["better-poster", "a0", "25pt"], ["better-poster", "a1", "17pt"], ["better-poster", "a2", "12pt"],
+    ["billboard", "a0", "25pt"], ["billboard", "a1", "20pt"], ["billboard", "a2", "14pt"],
+  ] as const)("B19 sizes the type of a %s poster on %s with the class option %s, portrait and landscape", (template, paper, option) => {
+    for (const orientation of ["portrait", "landscape"]) {
+      expect(classOptions(latexPoster(template, `${paper}-${orientation}`))).toBe(`${option}, ${paper}paper, ${orientation}`);
+    }
+  });
+
+  it("B19 writes the sizes of an A0 Billboard at 1.25 times the 25pt option, which the class cannot give, and no sizes where an option fits", () => {
+    const billboard = latexPoster("billboard", "a0-portrait");
+    expect(billboard).toContain("\\renewcommand{\\normalsize}{\\fontsize{31.1}{37.5}\\selectfont}");
+    expect(billboard).toContain("\\renewcommand{\\large}{\\fontsize{37.33}{46.25}\\selectfont}");
+    expect(billboard).toContain("\\renewcommand{\\Huge}{\\fontsize{77.4}{96.25}\\selectfont}");
+    expect(count(billboard, "\\renewcommand{\\")).toBe(11);
+    for (const [template, preset] of [["generic", "a0-portrait"], ["generic", "a1-landscape"], ["billboard", "a1-portrait"], ["billboard", "a2-landscape"]] as const) {
+      expect(latexPoster(template, preset)).not.toContain("\\fontsize");
+    }
+    // The 12pt option sets \Huge no larger than \huge, so the title gets one more step.
+    expect(latexPoster("generic", "a2-portrait")).toContain("\\renewcommand{\\Huge}{\\fontsize{29.86}{36}\\selectfont}");
+  });
+
+  it("B19 lets the title wrap in a band that follows the page, and B21 turns the class watermark off, on every template", () => {
+    for (const template of listDeckTemplates("poster", "latex")) {
+      const text = latexPoster(template.id, "a2-portrait");
+      const preamble = text.slice(0, text.indexOf("\\begin{document}"));
+      expect(preamble).toContain("\\tikzposterlatexaffectionproofoff\n");
+      expect(preamble).toContain("\\renewcommand{\\title}[1]{\\gdef\\@title{#1}}");
+      expect(preamble).toContain("\\usetitlestyle[width=0.72\\textwidth]{Default}\n");
+      expect(preamble).not.toContain("600mm");
+    }
+  });
+
+  it("B19 gives each section a placeholder: a list for Methods, a framed box for the Key figure, and never a file that does not exist", () => {
+    const text = latexPoster("better-poster", "a0-portrait");
+    const block = (title: string): string => text.slice(text.indexOf(`\\block{${title}}`), text.indexOf("\n  }", text.indexOf(`\\block{${title}}`)));
+    expect(block("Methods")).toContain("\\begin{itemize}");
+    expect(count(block("Methods"), "\\item ")).toBe(3);
+    expect(block("Key figure")).toContain("\\fbox{\\parbox[c][0.5\\linewidth][c]{0.8\\linewidth}{\\centering Figure}}");
+    for (const section of ["Introduction", "Methods", "Results", "Key figure", "References", "Contact"]) {
+      expect(block(section)).toContain(POSTER_SECTION_TEMPLATES.find((entry) => entry.title === section)!.text);
+      expect(block(section).split("\n").length).toBeGreaterThan(2);
+    }
+    for (const template of listDeckTemplates("poster", "latex")) {
+      const poster = latexPoster(template.id, "a1-landscape");
+      expect(poster).not.toMatch(/\\includegraphics|\\input\{|\\bibliography/);
+    }
+  });
+
+  it("B19 keeps the layout readable and the style block after the preamble lines, before the title", () => {
+    for (const template of listDeckTemplates("poster", "latex")) {
+      const text = latexPoster(template.id, "a2-landscape", { style: FOREST });
+      const layout = readSourcePosterLayout("latex", text)!;
+      expect(layout.template).toBe("tikzposter");
+      expect(layout.landscape).toBe(true);
+      expect(layout.ratios).toHaveLength(template.poster!.columns.length);
+      expect(text.indexOf("\\usetitlestyle[")).toBeLessThan(text.indexOf("% labshelf:style\n"));
+      expect(text.indexOf("% labshelf:style end\n")).toBeLessThan(text.indexOf("\\title{Cell migration}"));
+      expect(readSourceDeckStyle("latex", text)!.style).toEqual(FOREST);
+      expect(readSourceDeckBlocks("latex", "poster", text).map((node) => node.kind)).not.toHaveLength(0);
+    }
+  });
+});

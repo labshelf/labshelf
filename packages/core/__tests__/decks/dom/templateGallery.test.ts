@@ -222,7 +222,7 @@ describe("5.2b Create hands over the choice", () => {
     const m = mount({ kind: "poster" });
     const create = topButton(m, "Create");
     const hint = m.host.querySelector<HTMLElement>(`#${create.getAttribute("aria-describedby")}`);
-    expect(hint?.textContent).toBe("Enter a title to create");
+    expect(hint?.textContent).toBe("Give the poster a title.");
     expect(hint?.hidden).toBe(false);
     typeTitle(m, "My poster");
     expect(hint?.hidden).toBe(true);
@@ -394,5 +394,89 @@ describe("5.2d cancel and destroy", () => {
     pressEnter(input);
     expect(m.onCancel).not.toHaveBeenCalled();
     expect(m.onCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("B22: Create is enabled exactly when the choice is valid", () => {
+  const reason = (m: Mounted): HTMLElement => m.host.querySelector<HTMLElement>(`#${topButton(m, "Create").getAttribute("aria-describedby")}`)!;
+  const error = (m: Mounted): HTMLElement | null => m.host.querySelector<HTMLElement>(".dtg-error");
+  const flush = async (): Promise<void> => { await new Promise((resolve) => setTimeout(resolve, 0)); };
+
+  it("limits the title field to 200 characters", () => {
+    const m = mount({ kind: "talk" });
+    expect(titleInput(m).maxLength).toBe(200);
+  });
+
+  it("disables Create for an empty title and says why", () => {
+    const m = mount({ kind: "talk" });
+    typeTitle(m, "   ");
+    expect(topButton(m, "Create").disabled).toBe(true);
+    expect(reason(m).hidden).toBe(false);
+    expect(reason(m).textContent).toBe("Give the talk a title.");
+  });
+
+  it("disables Create for a title over 200 characters that got into the field, says why and creates nothing", () => {
+    const m = mount({ kind: "talk" });
+    typeTitle(m, "x".repeat(201));
+    expect(topButton(m, "Create").disabled).toBe(true);
+    expect(reason(m).hidden).toBe(false);
+    expect(reason(m).textContent).toBe("The title can have at most 200 characters.");
+    pressEnter(titleInput(m));
+    expect(m.onCreate).not.toHaveBeenCalled();
+  });
+
+  it("checks a value set without an input event when Enter is pressed", () => {
+    const m = mount({ kind: "talk" });
+    typeTitle(m, "Fine");
+    titleInput(m).value = "y".repeat(300);
+    pressEnter(titleInput(m));
+    expect(m.onCreate).not.toHaveBeenCalled();
+    expect(topButton(m, "Create").disabled).toBe(true);
+    expect(reason(m).textContent).toBe("The title can have at most 200 characters.");
+  });
+
+  it("enables Create for a title of exactly 200 characters and creates", () => {
+    const m = mount({ kind: "talk" });
+    typeTitle(m, "x".repeat(200));
+    expect(topButton(m, "Create").disabled).toBe(false);
+    expect(reason(m).hidden).toBe(true);
+    topButton(m, "Create").click();
+    expect(m.onCreate).toHaveBeenCalledTimes(1);
+    expect(m.onCreate.mock.calls[0]![0].title).toBe("x".repeat(200));
+  });
+
+  it("shows the error of a create that rejects and keeps the dialog and its input", async () => {
+    const m = mount({ kind: "talk" });
+    m.onCreate.mockImplementation((() => Promise.reject(new Error("The folder cannot be written"))) as never);
+    typeTitle(m, "My talk");
+    topButton(m, "Create").click();
+    expect(topButton(m, "Create").disabled).toBe(true);
+    await flush();
+    expect(error(m)?.hidden).toBe(false);
+    expect(error(m)?.textContent).toBe("The folder cannot be written");
+    expect(m.host.contains(m.element)).toBe(true);
+    expect(titleInput(m).value).toBe("My talk");
+    expect(topButton(m, "Create").disabled).toBe(false);
+    typeTitle(m, "My talk 2");
+    expect(error(m)?.hidden).toBe(true);
+  });
+
+  it("shows the error of a create that throws", () => {
+    const m = mount({ kind: "talk" });
+    m.onCreate.mockImplementation(() => { throw new Error("Refused"); });
+    typeTitle(m, "My talk");
+    topButton(m, "Create").click();
+    expect(error(m)?.textContent).toBe("Refused");
+    expect(topButton(m, "Create").disabled).toBe(false);
+  });
+
+  it("does not create twice while a create is pending", async () => {
+    const m = mount({ kind: "talk" });
+    m.onCreate.mockImplementation((() => new Promise<void>(() => {})) as never);
+    typeTitle(m, "My talk");
+    topButton(m, "Create").click();
+    pressEnter(titleInput(m));
+    await flush();
+    expect(m.onCreate).toHaveBeenCalledTimes(1);
   });
 });

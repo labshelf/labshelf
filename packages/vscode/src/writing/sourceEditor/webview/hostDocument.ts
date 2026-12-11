@@ -15,7 +15,7 @@ export function createHostDocument(
   const listeners = new Set<DocumentListener>();
   const early: DocumentMessage[] = [];
   const dispatch = (listener: DocumentListener, message: DocumentMessage): void => {
-    if (message.type === "updates") { listener.updates(message.version, message.updates); }
+    if (message.type === "updates") { if (message.hostUndo) listener.updates(message.version, message.updates, true); else listener.updates(message.version, message.updates); }
     else if (message.type === "resync") { listener.resync(message.text, message.version); }
     else { listener.dirty(message.dirty); }
   };

@@ -3,10 +3,11 @@
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { renderElement } from "../../ui/dom/index.js";
 import type { PrintCheckInput } from "../deckPrintCheck.js";
-import { pdfImagePlacements, type PdfImagePlacement, type PdfOperatorCodes } from "../deckPrintCheckPdf.js";
+import { pdfImagePlacements, pdfPrintCheckInput, tikzposterWatermarkRuns, type PdfImagePlacement, type PdfOperatorCodes } from "../deckPrintCheckPdf.js";
 import { smallTextThresholdPt } from "../posterMeasure.js";
 import type { PosterContent, CanvasRect, SmallTextFlag } from "./openPosterPreview.js";
 import type { PresenterSlideSource } from "./openPresenter.js";
+import { talkPageLabel } from "../talkNumbers.js";
 
 type PdfjsLib = typeof import("pdfjs-dist");
 
@@ -39,7 +40,6 @@ const PX_PER_PT = 96 / 72;
 const SLIDE_WIDTH = 1920;
 const MAX_POSTER_PIXELS = 40_000_000;
 const MAX_FLAGS = 300;
-const ptMm = (pt: number): number => (pt / 72) * 25.4;
 
 async function startWorker(pdfjs: PdfjsLib, source: PdfDeckSource): Promise<void> {
   // The module is cached per URL, so one worker serves every PDF the page opens (a page thumbnail opens one per hover).
@@ -177,10 +177,15 @@ const pixelRatio = (): number => Math.min(globalThis.devicePixelRatio || 1, 2);
 
 /**
  * The presenter slide source of a PDF talk: one step per page (so overlays advance), notes and labels of the slide each page shows.
- * `slideOfPage` maps pages to source slides by the build's page map (readTalkPages), -1 for a page of no source slide; without it, or on such a page,
- * pages are numbered alone and carry no notes. `nextOf` is the first later page of another slide, so the next box skips overlay pages.
+ * `slideOfPage` maps pages to source slides by the build's page map (readTalkPages), -1 for a page of no source slide, which carries no notes.
+ * `numbers` (readTalkPages too) gives each page Beamer's frame number and its part's total, so the label says what the footer and the
+ * workspace say; a page with neither a number nor a slide, and every page without them, is labelled by its page alone. `nextOf` is the
+ * first later page of another slide, so the next box skips overlay pages.
  */
-export function pdfSlideSource(pdf: PdfDeck, notes: readonly string[], slideOfPage: readonly number[] | null): PresenterSlideSource {
+export function pdfSlideSource(
+  pdf: PdfDeck, notes: readonly string[], slideOfPage: readonly number[] | null,
+  numbers?: { numberOfPage: readonly number[]; totalOfPage: readonly number[] } | null,
+): PresenterSlideSource {
   const first = pdf.pageSize(0);
   const scale = SLIDE_WIDTH / first.width;
   const canvas = { width: SLIDE_WIDTH, height: Math.round(first.height * scale) };
@@ -197,8 +202,7 @@ export function pdfSlideSource(pdf: PdfDeck, notes: readonly string[], slideOfPa
       return slide === undefined ? "" : notes[slide] ?? "";
     },
     label: (page, total) => {
-      const slide = slideAt(page);
-      return slide === undefined ? `Page ${page + 1} of ${total}` : `Slide ${slide + 1} · page ${page + 1} of ${total}`;
+      return talkPageLabel(page, total, numbers && { slideOfPage, ...numbers });
     },
     nextOf: (page) => {
       if (!slideOfPage) return page + 1;
@@ -236,19 +240,14 @@ export function pdfPosterContent(pdf: PdfDeck): PosterContent {
       let placements: PdfImagePlacement[] = [];
       void runs.then((all) => { found = all; });
       void images.then((all) => { placements = all; });
-      const printInput = (): PrintCheckInput => ({
-        page: { width: ptMm(size.width), height: ptMm(size.height) },
-        texts: found.flatMap((run, index) => (run.pt > 0 ? [{ box: { left: ptMm(run.left), top: ptMm(run.top), width: ptMm(run.width), height: ptMm(run.pt) }, block: "", index }] : [])),
-        images: placements.map((image, index) => ({
-          box: { left: ptMm(image.left), top: ptMm(image.top), width: ptMm(image.width), height: ptMm(image.height) },
-          pixelWidth: image.pixelWidth, pixelHeight: image.pixelHeight, block: "", index,
-        })),
-      });
+      const printInput = (): PrintCheckInput => pdfPrintCheckInput(size, found, placements);
+      const watermark = (): Set<number> => tikzposterWatermarkRuns(found, size);
       return {
         ready,
+        // The class's own watermark is not the author's text, so it is never flagged as too small.
         smallText: (threshold): Array<SmallTextFlag & { rect: CanvasRect }> => found
           .map((run, leaf) => ({ run, leaf }))
-          .filter(({ run }) => run.pt > 0 && run.pt < threshold)
+          .filter(({ run, leaf }) => run.pt > 0 && run.pt < threshold && !watermark().has(leaf))
           .slice(0, MAX_FLAGS)
           .map(({ run, leaf }) => ({
             block: "", leaf, pt: Math.round(run.pt * 10) / 10, text: run.text.trim(),

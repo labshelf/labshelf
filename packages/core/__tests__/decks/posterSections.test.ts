@@ -205,10 +205,10 @@ describe("base CSS for posters", () => {
 
   it("10.1e has a [data-poster] rule with the content margin, flex column and clipping", () => {
     expect(css).toContain("[data-poster]{");
-    expect(css).toContain("padding:var(--poster-content-margin,24px)");
+    expect(css).toContain("padding:min(var(--poster-content-margin,24px),");
     expect(css).toContain("overflow:hidden");
     expect(css).toContain("flex-direction:column");
-    expect(css).toContain("gap:var(--poster-content-margin,24px)");
+    expect(css).toContain("gap:min(var(--poster-content-margin,24px),");
   });
 
   it("10.1f has figure and img rules so a figure and its caption stay together", () => {
@@ -452,5 +452,29 @@ describe("addPosterFigure", () => {
   it("10.1f refuses the header band and a free block", () => {
     expect(addPosterFigure(fourSections(), THEME, "head", "a.png").ok).toBe(false);
     expect(addPosterFigure(fourSections(), THEME, "logo", "a.png").ok).toBe(false);
+  });
+});
+
+import { posterSettingBounds } from "../../src/decks/posterSections.js";
+
+describe("Poster Settings bounds", () => {
+  it("bounds the section margin by the shorter side / 8, the content margin by a quarter of the narrowest column and the header by 40% of the height", () => {
+    expect(posterSettingBounds(W, H, [1, 1, 1], 48)).toEqual({ sectionMargin: 240, contentMargin: 144, headerHeight: 1152 });
+    expect(posterSettingBounds(W, H, [1, 3], 48)).toEqual({ sectionMargin: 240, contentMargin: 111, headerHeight: 1152 });
+  });
+
+  it("readPosterSettings clamps a hand-written value beyond its bound and keeps one within it", () => {
+    const wild = ":root { --poster-section-margin: 1890px; --poster-content-margin: 1890px; --poster-header-height: 2800px; }\n";
+    expect(readPosterSettings(wild, W, H)).toMatchObject({ sectionMargin: 240, contentMargin: 80, headerHeight: 1152 });
+    const sane = ":root { --poster-section-margin: 240px; --poster-content-margin: 80px; --poster-header-height: 1152px; }\n";
+    expect(readPosterSettings(sane, W, H)).toMatchObject({ sectionMargin: 240, contentMargin: 80, headerHeight: 1152 });
+  });
+
+  it("a clamped section margin keeps every column and the body positive in the layout", () => {
+    const layout = layoutOf(fourSections(), ":root { --poster-columns: 1 1 1 1 1 1; --poster-section-margin: 1890px; --poster-header-height: 2800px; }\n");
+    for (const box of layout.columns.flat()) {
+      expect(box.rect.width).toBeGreaterThan(0);
+      expect(box.rect.height).toBeGreaterThan(0);
+    }
   });
 });

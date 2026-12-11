@@ -1,9 +1,10 @@
 // The LabShelf deck editor provider: a custom text editor on a talk's or poster's deck.html whose webview runs the core deck editor, with the TextDocument and the sibling theme.css as the source of truth.
 import * as vscode from "vscode";
 
-import { createNonce, formatError, parseDeck, type ILogger } from "@labshelf/core";
+import { DECK_IMAGE_EXTENSIONS, createNonce, formatError, isDeckImageFile, notAnImageMessage, parseDeck, type ILogger } from "@labshelf/core";
 import { hasBundleFile, renderBundleMissingHtml, renderDeckHtmlShell, webviewChunksDir } from "../../ui/index.js";
 import type { DeckKitsHandler } from "../sourceEditor/index.js";
+import { copyImageIntoFolder } from "../sourceEditor/deckImageCopy.js";
 import { parseDeckPageMessage, type DeckHostMessage, type DeckKitsMessage, type DeckPageMessage } from "./deckMessages.js";
 import { createDeckSync, readThemeText, type DeckSync } from "./deckSync.js";
 import { openDocumentOf, type DiskMerge } from "../../localSync/index.js";
@@ -63,14 +64,17 @@ async function sendInit(session: DeckPanel): Promise<void> {
   session.post({ type: "init", deck, theme, version: document.version, assetBase: `${panel.webview.asWebviewUri(folder).toString()}/`, kind: parseDeck(deck).model?.kind ?? null, title: folder.path.split("/").pop() ?? "" });
 }
 
-/** Asks for an image and answers with its path relative to the deck folder; an image from elsewhere is copied into assets/ first. */
+/**
+ * Asks for an image and answers with its path relative to the deck folder; an image from elsewhere is copied into assets/ first. The
+ * dialog's filter can be bypassed, so a file that is not a deck image is refused here: the pick answers no path and the refusal for the editor to show.
+ */
 async function pickImage(session: DeckPanel, id: number): Promise<void> {
-  const [picked] = await vscode.window.showOpenDialog({ canSelectMany: false, defaultUri: session.folder, filters: { Images: ["png", "jpg", "jpeg", "gif", "svg", "webp"] } }) ?? [];
+  const [picked] = await vscode.window.showOpenDialog({ canSelectMany: false, defaultUri: session.folder, filters: { Images: [...DECK_IMAGE_EXTENSIONS] } }) ?? [];
   if (!picked) return session.post({ type: "pickedImage", id });
+  if (!isDeckImageFile(picked.path)) return session.post({ type: "pickedImage", id, refusal: notAnImageMessage(picked.path) });
   const base = `${session.folder.path}/`;
   if (picked.path.startsWith(base)) return session.post({ type: "pickedImage", id, path: picked.path.slice(base.length) });
-  const name = picked.path.split("/").pop()!;
-  await vscode.workspace.fs.copy(picked, vscode.Uri.joinPath(session.folder, "assets", name), { overwrite: true });
+  const name = await copyImageIntoFolder(picked, vscode.Uri.joinPath(session.folder, "assets"));
   session.post({ type: "pickedImage", id, path: `assets/${name}` });
 }
 

@@ -230,3 +230,40 @@ describe("openDeckEditor is the bare editor", () => {
   });
 });
 
+
+// --- B2: a shape on a sectioned poster ---------------------------------------------------------------------------------------------
+import { parseDeck } from "../../../../../src/decks/deckParse";
+import { addPosterSection, reflowPoster } from "../../../../../src/decks/posterSectionEdits";
+import { POSTER } from "./shellHarness";
+
+describe("a shape inserted on a sectioned poster", () => {
+  it("is a free block in front of the sections, selected; Send to back still works and reflow leaves it alone", async () => {
+    let poster = { html: POSTER, theme: THEME };
+    for (const column of [0, 1]) {
+      const added = addPosterSection(poster.html, poster.theme, column);
+      if (!added.ok) throw new Error(added.error);
+      poster = added;
+    }
+    const onChange = await openWs(poster.html, { theme: poster.theme });
+    buttonIn(toolbarOf("Insert"), "Shapes")!.click();
+    await settle();
+    Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']")).find((item) => item.textContent!.trim() === "Rectangle")!.click();
+    await settle();
+    const inserted = lastChange(onChange).html;
+    const ids = blockIds(inserted)!;
+    const shape = ids[ids.length - 1]!;
+    expect(shape).toMatch(/^shape/);
+    expect(ids.slice(0, -1)).toEqual(blockIds(poster.html));
+    expect(host.querySelector(`[data-block-box="${shape}"]`)!.classList.contains("is-selected")).toBe(true);
+
+    const rectOf = (html: string) => parseDeck(html).model!.slides[0]!.blocks.find((block) => block.id === shape)!.rect;
+    const reflowed = reflowPoster(inserted, poster.theme);
+    if (!reflowed.ok) throw new Error(reflowed.error);
+    expect(rectOf(reflowed.html)).toEqual(rectOf(inserted));
+
+    Array.from(host.querySelectorAll<HTMLButtonElement>("[role='tab']")).find((tab) => tab.textContent === "Arrange")!.click();
+    Array.from(host.querySelectorAll<HTMLButtonElement>(".dsh-props button")).find((button) => button.textContent?.trim() === "Send to back")!.click();
+    await settle();
+    expect(blockIds(lastChange(onChange).html)![0]).toBe(shape);
+  });
+});

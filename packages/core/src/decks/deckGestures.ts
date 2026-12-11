@@ -1,5 +1,5 @@
 // Deck editor gestures: block selection, drag and eight-handle resize in slide px, and the DeckEdit a gesture gives on release.
-import type { DeckEdit } from "./deckEdit.js";
+import { DECK_MIN_BLOCK_PX, type DeckEdit } from "./deckEdit.js";
 import type { DeckRect } from "./deckParse.js";
 import { snapDeckRect, type DeckSnapInput, type DeckSnapResult, type ResizeHandle } from "./deckSnap.js";
 
@@ -34,7 +34,18 @@ export function gestureRect(gesture: DeckGesture, pointer: { x: number; y: numbe
   if (handle.includes("n")) top += dy;
   if (handle.includes("s")) bottom += dy;
   const rect = { left, top, width: right - left, height: bottom - top };
-  return snapDeckRect({ ...options.snap, rect, moving: handle, scale: options.scale });
+  const snapped = snapDeckRect({ ...options.snap, rect, moving: handle, scale: options.scale });
+  // Without snapping nothing stops a handle dragged past the opposite edge, so the minimum is kept here, that edge fixed.
+  const sized = { ...snapped.rect };
+  if (sized.width < DECK_MIN_BLOCK_PX) {
+    if (handle.includes("w")) sized.left = start.left + start.width - DECK_MIN_BLOCK_PX;
+    sized.width = DECK_MIN_BLOCK_PX;
+  }
+  if (sized.height < DECK_MIN_BLOCK_PX) {
+    if (handle.includes("n")) sized.top = start.top + start.height - DECK_MIN_BLOCK_PX;
+    sized.height = DECK_MIN_BLOCK_PX;
+  }
+  return { ...snapped, rect: sized };
 }
 
 /** The edit a released gesture writes, or null when the rect did not change. */

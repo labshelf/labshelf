@@ -53,6 +53,23 @@ describe("8.3a several selected blocks drag and resize as one", () => {
     expect(rectOf(html, "b")).toEqual({ left: 1296, top: 664, width: 528, height: 264 });
   });
 
+  it("the live preview of a union shrunk past the minimum size shows each block at the size the release writes", async () => {
+    const onChange = await open();
+    editor!.selectBlocks(["a", "b"]);
+    await settle();
+    const handle = handleOf("e");
+    pointer("pointerdown", handle, 0, 0, { altKey: true });
+    pointer("pointermove", handle, -5000, 0, { altKey: true });
+    const scaleX = (id: string): number => Number(/scale\(([^,]+),/.exec(box(id).style.transform)![1]);
+    const preview = { a: 400 * scaleX("a"), b: 480 * scaleX("b") };
+    pointer("pointerup", handle, -5000, 0, { altKey: true });
+    await settle();
+    const { html } = lastChange(onChange);
+    expect(rectOf(html, "a")!.width).toBe(8);
+    expect(preview.a).toBeCloseTo(rectOf(html, "a")!.width, 2);
+    expect(preview.b).toBeCloseTo(rectOf(html, "b")!.width, 2);
+  });
+
   it("dragging a single block keeps the Move block label", async () => {
     const onChange = await open();
     await drag(box("a"), 16, 24);

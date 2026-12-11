@@ -1,8 +1,7 @@
 // The shared base of the source deck block parser (context, node builders, Typst scanning) and the property readers its leaves use.
-import { removeComments } from "../latex/index.js";
 import { lineAt } from "../text/index.js";
 import type { SourceDeckAlign, SourceDeckNode, SourceDeckNodeKind, SourceDeckPropForm, SourceDeckProps, SourceDeckRange } from "./sourceDeckBlocks.js";
-import { balancedGroup, cleanTitle, skipSpace } from "./sourceDeckOutline.js";
+import { balancedGroup, cleanTitle, maskLatex, skipSpace, unmasked } from "./sourceDeckOutline.js";
 import type { SourceDeckFormat } from "./sourceDecks.js";
 
 export type Mode = "poster" | "block" | "talk";
@@ -61,7 +60,8 @@ function blankTypst(text: string): string {
   return out;
 }
 
-export const blank = (format: SourceDeckFormat, text: string): string => (format === "latex" ? removeComments(text) : blankTypst(text));
+/** The source as the readers scan it, offsets kept: comments blanked to spaces and, in LaTeX, verbatim content masked (maskLatex). */
+export const blank = (format: SourceDeckFormat, text: string): string => (format === "latex" ? maskLatex(text) : blankTypst(text));
 
 export function group(ctx: Ctx, open: number, start: number): [number, number] {
   const found = ctx.format === "latex" ? balancedGroup(ctx.code, open) : typstGroup(ctx.code, open);
@@ -72,7 +72,7 @@ export function group(ctx: Ctx, open: number, start: number): [number, number] {
 export function make(ctx: Ctx, kind: SourceDeckNodeKind, range: SourceDeckRange, extra: { titleRange?: SourceDeckRange | undefined; bodyRange?: SourceDeckRange; children?: SourceDeckNode[]; props?: SourceDeckProps } = {}): SourceDeckNode {
   const node: SourceDeckNode = { kind, range, line: lineAt(ctx.text, range[0]), endLine: lineAt(ctx.text, Math.max(range[0], range[1] - 1)), props: { ...extra.props } };
   if (extra.titleRange) {
-    const title = cleanTitle(ctx.code.slice(extra.titleRange[0], extra.titleRange[1]));
+    const title = cleanTitle(unmasked(ctx.text, ctx.code, extra.titleRange[0], extra.titleRange[1]));
     Object.assign(node, { title, titleRange: extra.titleRange });
     node.props.title = title;
   }

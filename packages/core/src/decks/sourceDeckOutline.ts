@@ -1,6 +1,5 @@
 // The outline of a LaTeX or Typst talk (its slides) or poster (its blocks), the speaker notes of each slide, and slide moves on the source text.
 import type { DeckKind } from "./deckSizes.js";
-import { removeComments } from "../latex/index.js";
 import { lineAt, lineEnd, lineStart } from "../text/index.js";
 import type { SourceDeckFormat } from "./sourceDecks.js";
 
@@ -34,8 +33,64 @@ export const skipSpace = (text: string, offset: number): number => {
 /** A title as one line: TeX or Typst markup kept, whitespace collapsed. */
 export const cleanTitle = (raw: string): string => raw.replace(/\s+/g, " ").trim();
 
-/** The first mandatory `{…}` argument after offset, skipping `<…>` overlay specs and `[…]` options; null when there is none. */
-function firstArgument(text: string, offset: number): string | null {
+const execAt = (re: RegExp, text: string, offset: number): RegExpExecArray | null => { re.lastIndex = offset; return re.exec(text); };
+const trimmedEnd = (text: string, from: number, offset: number): number => { let i = offset; while (i > from && /\s/.test(text[i - 1]!)) i--; return i; };
+
+/** Stands for one verbatim character in masked LaTeX: not a space, so trims and blank checks still see content there. */
+const VERBATIM_FILL = "·";
+// beamer's semiverbatim and alltt still interpret `\`, `{` and `}`, so they are scanned as normal source.
+const MASKED = /%[^\n]*|\\begin\s*\{((?:verbatim|[BL]?Verbatim)\*?|lstlisting|minted|comment)\}|\\(verb(?:\*|(?![A-Za-z@]))|(?:Verb|lstinline|mintinline)(?![A-Za-z@]))|\\[\s\S]/g;
+
+/** The argument of an inline verbatim command from `from` as the [start, end) to mask: delimiters included, braces kept; empty when it does not close on its line. */
+function inlineVerbatim(text: string, from: number, language: boolean): [number, number] {
+  const newline = text.indexOf("\n", from); const lineStop = newline === -1 ? text.length : newline;
+  let i = from;
+  const spaces = (): void => { while (text[i] === " " || text[i] === "\t") i++; };
+  const braced = (open: number): number => {
+    let depth = 0;
+    for (let k = open; k < lineStop; k++) { if (text[k] === "{") depth++; else if (text[k] === "}" && --depth === 0) return k; }
+    return -1;
+  };
+  spaces();
+  if (text[i] === "[") { const close = text.indexOf("]", i); if (close === -1 || close >= lineStop) return [from, from]; i = close + 1; spaces(); }
+  if (language) { const close = text[i] === "{" ? braced(i) : -1; if (close === -1) return [from, from]; i = close + 1; spaces(); }
+  const open = text[i];
+  if (open === undefined || i >= lineStop || /[A-Za-z\s]/.test(open)) return [from, from];
+  if (open === "{") { const close = braced(i); return close === -1 ? [from, from] : [i + 1, close]; }
+  const close = text.indexOf(open, i + 1);
+  return close === -1 || close >= lineStop ? [from, from] : [i, close + 1];
+}
+
+// INVARIANT: the result has the same length and line breaks as the input.
+/**
+ * LaTeX source as the deck readers scan it: comments blanked to spaces, and the content of verbatim environments (`verbatim`, `Verbatim`,
+ * `lstlisting`, `minted`, `comment`) and of `\verb`, `\lstinline` and `\mintinline` replaced by a filler, so that no brace, `%` or command
+ * inside them counts. A verbatim environment ends only at its own `\end{name}`.
+ */
+export function maskLatex(text: string): string {
+  const parts: string[] = []; let last = 0;
+  const put = (from: number, to: number, fill: string): void => { parts.push(text.slice(last, from), text.slice(from, to).replace(/[^\n]/g, fill)); last = to; };
+  const re = new RegExp(MASKED);
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const after = m.index + m[0].length;
+    if (m[0][0] === "%") put(m.index, after, " ");
+    else if (m[1] !== undefined) {
+      const close = text.indexOf(`\\end{${m[1]}}`, after);
+      // A verbatim that never ends stops at the next frame boundary, so the slides after it stay.
+      put(after, close !== -1 ? close : execAt(/^[ \t]*\\(?:begin|end)\s*\{frame\}/gm, text, after)?.index ?? text.length, VERBATIM_FILL);
+    } else if (m[2] !== undefined) put(...inlineVerbatim(text, after, m[2] === "mintinline"), VERBATIM_FILL);
+    re.lastIndex = Math.max(last, after);
+  }
+  parts.push(text.slice(last));
+  return parts.join("");
+}
+
+/** The text of [from, to) of masked LaTeX `code`, with its verbatim content as `text` has it. */
+export const unmasked = (text: string, code: string, from: number, to: number): string =>
+  code.slice(from, to).replace(/·/g, (_, index: number) => text[from + index]!);
+
+/** The first mandatory `{…}` argument after offset as its inner range, skipping `<…>` overlay specs and `[…]` options; null when there is none. */
+function firstArgument(text: string, offset: number): [number, number] | null {
   let i = skipSpace(text, offset);
   for (;;) {
     if (text[i] === "<") {
@@ -50,77 +105,126 @@ function firstArgument(text: string, offset: number): string | null {
   }
   if (text[i] !== "{") return null;
   const group = balancedGroup(text, i);
-  return group ? text.slice(group[0], group[1] - 1) : null;
+  return group ? [group[0], group[1] - 1] : null;
 }
 
-/** The [start, end) ranges of the `\\AtBeginSection[opt]{body}` and `\\AtBeginSubsection[opt]{body}` groups of comment-free LaTeX code. */
-function latexSectionHooks(code: string): Array<[number, number]> {
-  const hooks: Array<[number, number]> = [];
-  const pattern = /\\AtBegin(?:Section|Subsection)\b/g;
-  for (let match = pattern.exec(code); match; match = pattern.exec(code)) {
-    let i = skipSpace(code, match.index + match[0].length);
-    if (code[i] === "[") {
-      const group = balancedGroup(code, i);
-      if (!group) continue;
-      i = skipSpace(code, group[1]);
-    }
-    const group = code[i] === "{" ? balancedGroup(code, i) : null;
-    const end = group ? group[1] : i;
-    hooks.push([match.index, end]);
-    pattern.lastIndex = end;
-  }
-  return hooks;
-}
-
-/** The offset after `\\begin{document}` in comment-free LaTeX code; 0 when the file has none. */
-function latexDocumentStart(code: string): number {
+/** The offset after `\\begin{document}` in masked LaTeX code; 0 when the file has none. */
+export function latexDocumentStart(code: string): number {
   const match = /\\begin\s*\{document\}/.exec(code);
   return match ? match.index + match[0].length : 0;
 }
 
-/** One source frame of a beamer talk: where `\\begin{frame}` starts, where its arguments start, and the end after `\\end{frame}`. */
-interface LatexFrameSpan { at: number; after: number; stop: number }
+/** How many `{…}` groups (the defined name counted) a definition or hook command takes; 0 for any other command. */
+const definitionGroups = (name: string): number =>
+  /^(?:AtBegin(?:Section|Subsection|Subsubsection|Part|Lecture|Note|Document)|AtEnd(?:Note|Document))$/.test(name) ? 1
+    : /^(?:(?:re)?new(?:command|robustcmd)|provide(?:command|robustcmd)|DeclareRobustCommand|[egx]?def|(?:AtBegin|AtEnd|BeforeBegin|AfterEnd)Environment)$/.test(name) ? 2
+      : /^(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand)$/.test(name) ? 3
+        : /^(?:New|Renew|Provide|Declare)DocumentEnvironment$/.test(name) ? 4 : 0;
 
 /**
- * The source frames of comment-free beamer code in order: each `\\begin{frame}…\\end{frame}` in the document body, leaving out the
- * frames inside `\\AtBeginSection` / `\\AtBeginSubsection` and those before `\\begin{document}`.
+ * The end of a definition's arguments from `from`: `[…]` options, the defined `\name` and up to `groups` `{…}` groups, with at most one
+ * line break between them (a blank line ends them). With `parameters` (`\def`), the parameter text after the name runs to the body.
  */
-function latexFrameSpans(code: string): LatexFrameSpan[] {
-  const skipped: Array<[number, number]> = [[0, latexDocumentStart(code)], ...latexSectionHooks(code)];
-  const spans: LatexFrameSpan[] = [];
-  const begin = /\\begin\s*\{frame\}/g;
-  for (let match = begin.exec(code); match; match = begin.exec(code)) {
-    const inside = skipped.find(([from, to]) => match!.index >= from && match!.index < to);
-    if (inside) { begin.lastIndex = inside[1]; continue; }
-    const after = match.index + match[0].length;
-    const end = /\\end\s*\{frame\}/g;
-    end.lastIndex = after;
-    const close = end.exec(code);
-    const stop = close ? close.index + close[0].length : code.length;
-    spans.push({ at: match.index, after, stop });
-    begin.lastIndex = stop;
+function definitionEnd(code: string, from: number, groups: number, parameters: boolean): number {
+  let i = from; let left = groups;
+  while (left > 0) {
+    const p = i + execAt(/[ \t]*(?:\n[ \t]*)?/y, code, i)![0].length;
+    const name = left === groups ? execAt(/\\(?:[A-Za-z@]+|[\s\S])/y, code, p) : null;
+    if (name) {
+      i = p + name[0].length; left--;
+      if (!parameters) continue;
+      const open = code.indexOf("{", i); const newline = code.indexOf("\n", i);
+      if (open === -1 || (newline !== -1 && newline < open)) return i;
+      i = open; continue;
+    }
+    const group = code[p] === "[" || code[p] === "{" ? balancedGroup(code, p) : null;
+    if (!group) return i;
+    i = group[1];
+    if (code[p] === "{") left--;
   }
-  return spans;
+  return i;
+}
+
+/**
+ * One source frame of a beamer talk: where `\\begin{frame}` starts, where its arguments start, where its content ends and the end of
+ * the frame. `closed` is false for a frame without `\\end{frame}`: it ends before the next frame that starts a line.
+ */
+export interface LatexFrame { at: number; after: number; inner: number; stop: number; closed: boolean }
+
+/**
+ * The source frames of masked beamer code in order: each `\\begin{frame}` of the document body (after `\\begin{document}` when the file
+ * has one) that stands outside the arguments of a definition or hook (`\\AtBeginSection`, `\\newcommand`, `\\def`, …). A frame ends at
+ * the first `\\end{frame}` after it whatever braces it holds, so an unbalanced brace stays inside its frame.
+ */
+export function latexFrames(code: string): LatexFrame[] {
+  const frames: LatexFrame[] = [];
+  const next = /\\(?:begin\s*\{frame\}|([A-Za-z@]+)\*?|[\s\S])/g;
+  next.lastIndex = latexDocumentStart(code);
+  for (let match = next.exec(code); match; match = next.exec(code)) {
+    const after = match.index + match[0].length;
+    if (match[1] !== undefined) {
+      const groups = definitionGroups(match[1]);
+      if (groups) next.lastIndex = definitionEnd(code, after, groups, match[1].endsWith("def"));
+      continue;
+    }
+    if (match[0].length === 2) continue;
+    const close = execAt(/\\end\s*\{frame\}/g, code, after);
+    const resync = execAt(/^[ \t]*\\begin\s*\{frame\}|\\end\s*\{document\}/gm, code, after);
+    const closed = !!close && (!resync || close.index < resync.index);
+    const inner = closed ? close!.index : trimmedEnd(code, after, resync ? resync.index : code.length);
+    const stop = closed ? inner + close![0].length : inner;
+    frames.push({ at: match.index, after, inner, stop, closed });
+    next.lastIndex = stop;
+  }
+  return frames;
+}
+
+/**
+ * A frame's title as its inner range (its first `{…}` after overlay specs and options, else its `\\frametitle` argument) and where its
+ * body starts. A title that does not close inside the frame reads to the end of its line.
+ */
+export function latexFrameTitle(code: string, frame: LatexFrame): { title?: [number, number]; body: number } {
+  const group = (open: number): [number, number] => {
+    const found = balancedGroup(code, open);
+    if (found && found[1] <= frame.inner) return [found[0], found[1] - 1];
+    const newline = code.indexOf("\n", open);
+    return [open + 1, trimmedEnd(code, open + 1, newline === -1 || newline > frame.inner ? frame.inner : newline)];
+  };
+  let body = frame.after; let p = skipSpace(code, body);
+  for (;;) {
+    const overlay = code[p] === "<" ? execAt(/<[^>\n]*>/y, code, p) : null;
+    const option = code[p] === "[" ? balancedGroup(code, p) : null;
+    if (overlay) body = p + overlay[0].length;
+    else if (option && option[1] <= frame.inner) body = option[1];
+    else break;
+    p = skipSpace(code, body);
+  }
+  if (code[p] === "{" && p < frame.inner) {
+    const title = group(p);
+    return { title, body: Math.min(frame.inner, title[1] + (code[title[1]] === "}" ? 1 : 0)) };
+  }
+  body = Math.min(body, frame.inner);
+  const named = execAt(/\\frametitle\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{/g, code, body);
+  return named && named.index < frame.inner ? { title: group(named.index + named[0].length - 1), body } : { body };
 }
 
 function latexSlides(text: string): SourceDeckItem[] {
-  const code = removeComments(text);
-  return latexFrameSpans(code).map(({ at, after, stop }) => {
-    const body = code.slice(after, stop);
-    const titleArgument = firstArgument(code, after);
-    const frameTitle = /\\frametitle\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{/.exec(body);
-    const frameTitleText = frameTitle ? firstArgument(body, frameTitle.index + frameTitle[0].length - 1) : null;
-    const title = cleanTitle(titleArgument ?? frameTitleText ?? (/\\(titlepage|maketitle)\b/.test(body) ? "Title page" : ""));
-    return { title: title || "Untitled slide", line: lineAt(text, at), start: lineStart(text, at), end: lineEnd(text, Math.max(stop - 1, at)) };
+  const code = maskLatex(text);
+  return latexFrames(code).map((frame) => {
+    const range = latexFrameTitle(code, frame).title;
+    const title = cleanTitle(range ? unmasked(text, code, range[0], range[1]) : /\\(titlepage|maketitle)\b/.test(code.slice(frame.after, frame.inner)) ? "Title page" : "");
+    return { title: title || "Untitled slide", line: lineAt(text, frame.at), start: lineStart(text, frame.at), end: lineEnd(text, Math.max(frame.stop - 1, frame.at)) };
   });
 }
 
 function latexPosterBlocks(text: string): SourceDeckItem[] {
-  const code = removeComments(text);
+  const code = maskLatex(text);
   const items: SourceDeckItem[] = [];
   const block = /\\(?:block|headerbox)\b|\\begin\s*\{(?:block|alertblock|exampleblock|posterbox)\}/g;
+  block.lastIndex = latexDocumentStart(code);
   for (let match = block.exec(code); match; match = block.exec(code)) {
-    const title = cleanTitle(firstArgument(code, match.index + match[0].length) ?? "");
+    const range = firstArgument(code, match.index + match[0].length);
+    const title = cleanTitle(range ? unmasked(text, code, range[0], range[1]) : "");
     const at = lineStart(text, match.index);
     items.push({ title: title || "Untitled block", line: lineAt(text, match.index), start: at, end: lineEnd(text, match.index) });
   }
@@ -184,7 +288,7 @@ export function readSourceDeckOutline(format: SourceDeckFormat, kind: DeckKind, 
 
 /** The arguments of each `\note{…}` / `\note[…]{…}` (LaTeX) or `#speaker-note[…]` / `#speaker-note("…")` / `#pdfpc.speaker-note(…)` (Typst) in [from, to). */
 function notesIn(format: SourceDeckFormat, text: string, from: number, to: number): string[] {
-  const code = format === "latex" ? removeComments(text) : text;
+  const code = format === "latex" ? maskLatex(text) : text;
   const pattern = format === "latex" ? /\\note\b/g : /#(?:pdfpc\.)?speaker-note\b/g;
   pattern.lastIndex = from;
   const notes: string[] = [];
@@ -192,7 +296,7 @@ function notesIn(format: SourceDeckFormat, text: string, from: number, to: numbe
     let i = skipSpace(code, match.index + match[0].length);
     if (format === "latex") {
       const body = firstArgument(code, i);
-      if (body !== null) notes.push(body);
+      if (body) notes.push(unmasked(text, code, body[0], body[1]));
       continue;
     }
     if (code[i] === "(") {

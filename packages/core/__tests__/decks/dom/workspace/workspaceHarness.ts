@@ -43,8 +43,10 @@ export interface Rig {
   reveals: number[];
   /** editing.focus ranges as [from, to], null for the whole file; a cursor outside the range moves to the given cursor or the range's start. */
   focuses: Array<[number, number] | null>;
-  /** files.open calls as [path, line, options]. */
-  opens: Array<[string, number, { preserveFocus?: boolean } | undefined]>;
+  /** The start page of each present call. */
+  presents: number[];
+  /** files.open calls as [path, line]. */
+  opens: Array<[string, number]>;
   /** The editor's cursor as editing.cursor() answers it. */
   cursor(): number;
   /** Moves the editor's cursor and tells the workspace, as the editor's own cursor event. */
@@ -65,6 +67,8 @@ export interface MountOptions {
   files?: Record<string, string>;
   /** Spec 7.3: the port that resolves a dropped image (workspaceDrop.test.ts). */
   dropImage?: DeckWorkspacePorts["dropImage"];
+  /** The port that picks the image of a figure (New slide → Figure, the Figure element). */
+  pickImage?: DeckWorkspacePorts["pickImage"];
 }
 
 const mounted: Rig[] = [];
@@ -81,6 +85,7 @@ export function mount(path: string, initial: string, options: MountOptions = {})
   const applied: string[] = [];
   const modes: DeckWorkspaceMode[] = [];
   let cursor = 0;
+  const presents: number[] = [];
   const selects: Rig["selects"] = []; const reveals: number[] = []; const opens: Rig["opens"] = []; const focuses: Rig["focuses"] = [];
   let editorListener: { text(): void; cursor(offset: number): void } | undefined;
   let fileListener: ((path: string, line: number) => void) | undefined;
@@ -104,21 +109,22 @@ export function mount(path: string, initial: string, options: MountOptions = {})
       files: {
         read: async (file: string) => disk.get(file),
         write: async (file: string, text: string) => { disk.set(file, text); },
-        open: (file: string, line: number, openOptions?: { preserveFocus?: boolean }) => { opens.push([file, line, openOptions]); },
+        open: (file: string, line: number) => { opens.push([file, line]); },
         onCursor: (listener: (file: string, line: number) => void) => { fileListener = listener; return () => { fileListener = undefined; }; },
       },
     } : {}),
     build: { run: () => { calls.buildRun++; }, onState: (listener) => { buildListener = listener; listener({ state: "none", errors: 0, ...(options.pageMap ? { pageMap: options.pageMap } : {}) }); return () => { calls.stoppedBuild++; }; } },
-    present: () => { calls.present++; }, posterPreview: () => { calls.posterPreview++; }, exportPdf: () => { calls.exportPdf++; }, showProblems: () => { calls.showProblems++; },
+    present: (page) => { calls.present++; presents.push(page); }, posterPreview: () => { calls.posterPreview++; }, exportPdf: () => { calls.exportPdf++; }, showProblems: () => { calls.showProblems++; },
     mode: { read: () => options.mode ?? "visual", write: (mode) => { modes.push(mode); } },
     ...(options.dropImage ? { dropImage: options.dropImage } : {}),
+    ...(options.pickImage ? { pickImage: options.pickImage } : {}),
   };
   const workspace = mountDeckWorkspace(host, ports);
   if (!workspace) throw new Error(`${path} is not a deck`);
   const rig: Rig = {
     host, workspace, root: host.querySelector<HTMLElement>(".dw")!, editor, calls, applied, modes, text: () => current,
     emitBuild: (state) => buildListener?.(state),
-    selects, reveals, opens, focuses, cursor: () => cursor,
+    selects, reveals, opens, focuses, presents, cursor: () => cursor,
     moveCursor: (offset) => { cursor = offset; editorListener?.cursor(offset); },
     fileCursor: (file, line) => { if (!fileListener) return false; fileListener(file, line); return true; },
     fileCursorSubscribed: () => fileListener !== undefined,

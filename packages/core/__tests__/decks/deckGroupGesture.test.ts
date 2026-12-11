@@ -2,7 +2,7 @@ import type { DeckEdit } from "../../src/decks/deckEdit";
 import type { DeckGrid } from "../../src/decks/deckGrid";
 import type { DeckRect } from "../../src/decks/deckParse";
 import type { DeckSnapResult } from "../../src/decks/deckSnap";
-import { expandGroups, groupEdits, groupGesture, groupRect, marqueeBlocks } from "../../src/decks/deckGroupGesture";
+import { expandGroups, groupEdits, groupGesture, groupMemberRects, groupRect, marqueeBlocks } from "../../src/decks/deckGroupGesture";
 
 const snapOptions = { others: [], canvas: { width: 1600, height: 1200 } };
 const m1 = { id: "m1", rect: { left: 96, top: 96, width: 100, height: 50 } };
@@ -100,6 +100,42 @@ describe("groupEdits", () => {
       { kind: "resize", block: "m1", left: 96, top: 96, width: 32.89, height: 50 },
       { kind: "resize", block: "m2", left: 161.79, top: 200, width: 34.21, height: 96 },
     ]);
+  });
+
+  it("B9 a union shrunk from the right scales no member below the minimum size", () => {
+    const gesture = groupGesture("resize", [m1, m2], { x: 0, y: 0 }, "e");
+    const edits = groupEdits(gesture, result({ left: 96, top: 96, width: 8, height: 200 }));
+    expect(byBlock(edits)).toEqual([
+      { kind: "resize", block: "m1", left: 96, top: 96, width: 8, height: 50 },
+      { kind: "resize", block: "m2", left: 112, top: 200, width: 8.32, height: 96 },
+    ]);
+  });
+
+  it("B9 a union shrunk from the top left keeps its bottom right corner when a member reaches the minimum", () => {
+    const gesture = groupGesture("resize", [m1, m2], { x: 0, y: 0 }, "nw");
+    const edits = groupEdits(gesture, result({ left: 392, top: 288, width: 8, height: 8 }));
+    expect(byBlock(edits)).toEqual([
+      { kind: "resize", block: "m1", left: 375.68, top: 264, width: 8, height: 8 },
+      { kind: "resize", block: "m2", left: 391.68, top: 280.64, width: 8.32, height: 15.36 },
+    ]);
+  });
+
+  it("the member rects of a union shrunk past the minimum are the ones the edits write, so the live preview matches the release", () => {
+    const gesture = groupGesture("resize", [m1, m2], { x: 0, y: 0 }, "nw");
+    const target = { left: 392, top: 288, width: 8, height: 8 };
+    const rects = groupMemberRects(gesture, target);
+    expect(rects.map(({ id }) => id)).toEqual(["m1", "m2"]);
+    expect(rects[0]!.rect.width).toBeCloseTo(8, 6);
+    expect(rects[0]!.rect.height).toBe(8);
+    const round = (value: number): number => Math.round(value * 100) / 100;
+    expect(byBlock(groupEdits(gesture, result(target)))).toEqual(rects.map(({ id, rect }) => ({ kind: "resize", block: id, left: round(rect.left), top: round(rect.top), width: round(rect.width), height: round(rect.height) })));
+  });
+
+  it("the member rects of a move keep their sizes, and a single member takes the target", () => {
+    const moved = groupMemberRects(groupGesture("move", [m1, m2], { x: 0, y: 0 }), { ...union, left: 106, top: 90 });
+    expect(moved).toEqual([{ id: "m1", rect: { ...m1.rect, left: 106, top: 90 } }, { id: "m2", rect: { ...m2.rect, left: 306, top: 194 } }]);
+    const target = { left: 96, top: 96, width: 8, height: 50 };
+    expect(groupMemberRects(groupGesture("resize", [m1], { x: 0, y: 0 }, "e"), target)).toEqual([{ id: "m1", rect: target }]);
   });
 
   it("8.2c a single member moved gives a move edit", () => {

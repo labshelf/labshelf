@@ -6,10 +6,9 @@ import {
   type SlideArrangement, type SourceDeckChange, type SourceDeckElementKind, type SourceDeckNode, type SourceDeckPath, type SourceDeckPropName,
 } from "../../index.js";
 import type { FileDrop } from "../../../ui/dom/index.js";
-import type { NodeAction } from "./propertiesPanel.js";
 import { textOf, writeIncluded } from "./workspaceFiles.js";
 import { flash, refreshText, refreshTree, render, setMode } from "./workspaceView.js";
-import { selectedNode, slideIndex, type WorkspaceState } from "./workspaceState.js";
+import { selectedNode, slideIndex, unitPath, type WorkspaceState } from "./workspaceState.js";
 
 /**
  * Applies a change through the editor (one undo step) and schedules the build; in Visual the hidden editor gives the focus back. A change
@@ -47,11 +46,11 @@ export function apply(ws: WorkspaceState, change: SourceDeckChange | null, selec
   return true;
 }
 
-export function writeProp(ws: WorkspaceState, prop: SourceDeckPropName, value: string | number): void {
-  const node = selectedNode(ws);
-  if (!node) return;
+/** Writes a property of `node` (the selection when not given), keeping the selection; false when the source refused the value. */
+export function writeProp(ws: WorkspaceState, prop: SourceDeckPropName, value: string | number, node: SourceDeckNode | undefined = selectedNode(ws)): boolean {
+  if (!node) return false;
   const path = [...ws.selected];
-  apply(ws, setSourceDeckProp(ws.format, textOf(ws, node.file), node, prop, value), prop === "column" ? (next) => {
+  return apply(ws, setSourceDeckProp(ws.format, textOf(ws, node.file), node, prop, value), prop === "column" ? (next) => {
     const column = next[value as number];
     const count = column?.children?.length ?? 0;
     return count ? [value as number, count - 1] : path;
@@ -79,6 +78,8 @@ function moveNode(ws: WorkspaceState, node: SourceDeckNode, action: "up" | "down
   apply(ws, moveSourceDeckNode(current, siblings, index, by), () => [...path.slice(0, -1), index + by], node.file);
 }
 
+export type NodeAction = "up" | "down" | "duplicate" | "delete" | "code";
+
 export function act(ws: WorkspaceState, action: NodeAction): void {
   const node = selectedNode(ws);
   if (!node) return;
@@ -93,9 +94,16 @@ export function act(ws: WorkspaceState, action: NodeAction): void {
 
 /** A slide action of the grid: selects slide `index` (a tree index) and duplicates or deletes it as one undo step. */
 export function slideAct(ws: WorkspaceState, index: number, action: "duplicate" | "delete"): void {
-  if (ws.tree[index]?.kind !== "slide") return;
+  const slide = ws.tree[index];
+  if (slide?.kind !== "slide") return;
   ws.selected = [index];
-  act(ws, action);
+  if (action === "duplicate") { act(ws, action); return; }
+  // The slide that takes the deleted one's place is selected, else the one before it: the strip and the grid keep a selected card.
+  apply(ws, deleteSourceDeckNode(textOf(ws, slide.file), slide), (next) => {
+    let at = index;
+    while (at >= 0 && next[at]?.kind !== "slide") at--;
+    return at < 0 ? [] : [at];
+  }, slide.file);
 }
 
 /**
@@ -122,6 +130,16 @@ export function arrangeSlide(ws: WorkspaceState, index: number, arrangement: Sli
   const slide = ws.tree[index];
   if (slide?.kind !== "slide") return;
   apply(ws, arrangeSourceSlide(ws.format, textOf(ws, slide.file), slide, arrangement), () => [index], slide.file);
+}
+
+/** Adds a slide of the first starter layout after slide `index` (a tree index), in that slide's file, as one undo step; it becomes the selection. */
+export function newSlideAfter(ws: WorkspaceState, index: number): void {
+  const slide = ws.tree[index];
+  if (slide?.kind !== "slide") return;
+  const { file } = slide;
+  // A cursor inside a slide puts the new one after it.
+  const change = insertSourceSlide(ws.format, textOf(ws, file), slide.range[1], SLIDE_LAYOUTS[0]!.id);
+  apply(ws, change, (next) => findSourceDeckPathAt(next, change.cursor, (node) => node.file === file).slice(0, 1), file);
 }
 
 /** The last block of a poster in tree order. */
@@ -168,10 +186,11 @@ function elementTarget(ws: WorkspaceState): InsertTarget | undefined {
   return fallback && ws.kind === "poster" ? { range: fallback.range, ...(fallback.file === undefined ? {} : { file: fallback.file }) } : fallback;
 }
 
-function insertAt(ws: WorkspaceState, target: InsertTarget, element: SourceDeckElementKind, src: string): void {
+function insertAt(ws: WorkspaceState, target: InsertTarget, element: SourceDeckElementKind, src?: string): void {
   const { file } = target;
   const change = insertSourceElement(ws.format, textOf(ws, file), target, element, src);
-  apply(ws, change, (next) => (change ? findSourceDeckPathAt(next, change.cursor - 1, (node) => node.file === file) : ws.selected), file);
+  // The cursor is on the new element's placeholder text.
+  apply(ws, change, (next) => (change ? findSourceDeckPathAt(next, change.cursor, (node) => node.file === file) : ws.selected), file);
 }
 
 /** Inserts a figure showing `src` (a path relative to the deck file's folder) into or after `target` as one apply, in the target's file. */
@@ -182,8 +201,10 @@ function insertFigure(ws: WorkspaceState, target: InsertTarget, src: string): vo
 export async function insertElement(ws: WorkspaceState, element: SourceDeckElementKind): Promise<void> {
   const { ports } = ws;
   if (!elementTarget(ws)) return;
-  const src = element === "figure" && ports.pickImage ? await ports.pickImage() : "figure";
-  if (src === undefined) return;
+  // A host that cannot pick an image gets the figure's placeholder; a cancelled pick adds nothing.
+  const pick = element === "figure" ? ports.pickImage : undefined;
+  const src = pick ? await pick() : undefined;
+  if (pick && src === undefined) return;
   // The pick may take a while: the target is read again from the tree as it is now.
   const target = elementTarget(ws);
   if (target) insertAt(ws, target, element, src);
@@ -230,7 +251,19 @@ export async function dropFigure(ws: WorkspaceState, drop: FileDrop, at: SourceD
   if (target) insertFigure(ws, target, src);
 }
 
+/** The figure layout's image, asked of the host when it can pick one; undefined (cancelled, or no picker) writes the placeholder. */
+function pickFigure(ws: WorkspaceState, layout: string, add: (src?: string) => void): void {
+  const { pickImage } = ws.ports;
+  if (layout === "figure" && pickImage) void pickImage().then(add);
+  else add();
+}
+
 export function newSlide(ws: WorkspaceState, layout: (typeof SLIDE_LAYOUTS)[number]["id"]): void {
+  // The pick may take a while: the slide goes where the selection is once it answers.
+  pickFigure(ws, layout, (src) => addSlide(ws, layout, src));
+}
+
+function addSlide(ws: WorkspaceState, layout: (typeof SLIDE_LAYOUTS)[number]["id"], src?: string): void {
   const { editing } = ws.ports;
   const slide = ws.tree[slideIndex(ws)];
   const at = ws.kind === "talk" && slide ? slide.range[0] : editing.cursor();
@@ -238,14 +271,17 @@ export function newSlide(ws: WorkspaceState, layout: (typeof SLIDE_LAYOUTS)[numb
   const file = ws.mode === "visual" && ws.kind === "talk" ? slide?.file : undefined;
   // From the preamble of a talk's Split, it goes before the slide shown last.
   const before = ws.mode === "visual" || (ws.mode === "split" && ws.kind === "talk" && ws.preamble);
-  const change = insertSourceSlide(ws.format, textOf(ws, file), before ? at : editing.cursor(), layout);
+  const change = insertSourceSlide(ws.format, textOf(ws, file), before ? at : editing.cursor(), layout, src);
   apply(ws, change, (next) => findSourceDeckPathAt(next, change.cursor, (node) => node.file === file).slice(0, 1), file);
 }
 
+/** A new block after the selected one (the block whose lines the code shows), else where the cursor is; it becomes the selection. */
 export function newBlock(ws: WorkspaceState, layout: (typeof BLOCK_LAYOUTS)[number]["id"]): void {
-  const { editing } = ws.ports;
-  const node = ws.mode === "visual" ? findSourceDeckNode(ws.tree, ws.selected.slice(0, 2)) : undefined;
-  const at = node && node.kind === "block" ? node.range[1] : editing.cursor();
-  const change = insertSourceBlock(ws.format, editing.text(), at, layout);
-  apply(ws, change, (next) => findSourceDeckPathAt(next, change.cursor, (n) => n.kind === "block"));
+  pickFigure(ws, layout, (src) => {
+    const { editing } = ws.ports;
+    const node = ws.preamble ? undefined : findSourceDeckNode(ws.tree, unitPath(ws));
+    const at = node?.kind === "block" && node.file === undefined ? node.range[0] : editing.cursor();
+    const change = insertSourceBlock(ws.format, editing.text(), at, layout, src);
+    apply(ws, change, (next) => findSourceDeckPathAt(next, change.cursor, (n) => n.kind === "block"));
+  });
 }

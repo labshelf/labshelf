@@ -19,6 +19,8 @@ export interface Linking {
    * replaced is unlinked until the next reset. Call `relink` with the new tree after.
    */
   follow(before: string, after: string): void;
+  /** Whether a build's page map links the pages. */
+  linked(): boolean;
   /** The first page (1-based) a talk's slide shipped. */
   pageOfSlide(slide: number): number | undefined;
   /** The slide a page shows, by tree index. */
@@ -40,18 +42,53 @@ interface Linked { slides: Array<number | undefined>; sections: Array<PageSectio
 
 const sameSection = (a: PageSection, b: PageSection): boolean => a.line === b.line && a.file === b.file;
 
+/** How far the search for moved lines reaches back into the lines the two texts share around the changed run. */
+const MOVE_REACH = 6;
+
+/**
+ * The run of lines that one move turned: `old`'s lines from `start`, `size` of them, are in `next` with their first `turn` lines after the
+ * rest (indentation aside, as a moved block is indented again). The changed run between `head` and `tail` shared lines is tried first, then
+ * runs reaching into the shared lines, which hide the ends of a move between blocks that start or end alike. Undefined when no run is a
+ * move, as for an edit within lines.
+ */
+function movedLines(old: readonly string[], next: readonly string[], head: number, tail: number): { start: number; size: number; turn: number } | undefined {
+  const from = old.map((line) => line.trim());
+  const to = next.map((line) => line.trim());
+  // Only the indentation changed: every line is where it was.
+  if (from.every((line, at) => line === to[at])) return undefined;
+  for (let back = 0; back <= Math.min(head, MOVE_REACH); back++) {
+    for (let on = 0; on <= Math.min(tail, MOVE_REACH); on++) {
+      const start = head - back;
+      const size = old.length - tail + on - start;
+      for (let turn = 1; turn < size; turn++) {
+        let same = true;
+        for (let at = 0; same && at < size; at++) same = from[start + at] === to[start + ((at + size - turn) % size)];
+        if (same) return { start, size, turn };
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
  * Where each 1-based line of `before` is in `after`, by the lines the two share at their start and end: lines before the changed run
- * stay, lines after it shift by the change in line count, and a line inside it is undefined. An edit within lines keeps every line.
+ * stay, lines after it shift by the change in line count, and a line inside it is undefined. An edit within lines keeps every line, and
+ * lines moved as a run keep their place in the run.
  */
-function lineMove(before: string, after: string): (line: number) => number | undefined {
+export function lineMove(before: string, after: string): (line: number) => number | undefined {
   const old = before.split("\n");
   const next = after.split("\n");
-  if (old.length === next.length) return (line) => line;
   let head = 0;
   while (head < old.length && head < next.length && old[head] === next[head]) head++;
   let tail = 0;
   while (tail < old.length - head && tail < next.length - head && old[old.length - 1 - tail] === next[next.length - 1 - tail]) tail++;
+  if (old.length === next.length) {
+    // A run of lines moved past its neighbours (a block moved up, down or to another column) takes its lines with it.
+    const moved = head + tail < old.length ? movedLines(old, next, head, tail) : undefined;
+    if (!moved) return (line) => line;
+    const { start, size, turn } = moved;
+    return (line) => { const at = line - 1 - start; return at < 0 || at >= size ? line : at < turn ? line + size - turn : line - turn; };
+  }
   return (line) => (line <= head ? line : line > old.length - tail ? line + next.length - old.length : undefined);
 }
 
@@ -145,6 +182,7 @@ export function createLinking(kind: DeckKind, mainPath: string): Linking {
       };
       map = { pages: map.pages.map((unit) => (unit ? moved(unit) ?? null : null)), blocks: map.blocks.flatMap((block) => moved(block) ?? []) };
     },
+    linked: () => linked !== undefined,
     pageOfSlide(slide) { const page = linked?.slides.indexOf(slide) ?? -1; return page < 0 ? undefined : page + 1; },
     slideOfPage: (page) => linked?.slides[page - 1],
     sectionOfPage: (page) => linked?.sections[page - 1],

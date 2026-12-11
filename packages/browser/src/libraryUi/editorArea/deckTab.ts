@@ -1,13 +1,13 @@
 // Deck tab: a talk's or poster's deck.html in the deck editor, the presenter, the audience view or the poster preview, over ctx.fs with a serial saver;
 // and a LaTeX or Typst talk's or poster's built PDF in the presenter, audience view or poster preview, built through the Helper when it has none.
-import { deckTitleOf, detectSourceDeckKind, lastDeckPageMap, readSourceDeckNotes, readTalkPages, formatDeckSize, TAB_KIND_SPECS, formatError, insertShareQr, newestDeckLink, parseDeck, POSTER_PDF_CHOICES, TALK_PDF_CHOICES, type ILogger, type PrintMarksOptions, type LibraryFileSystem, type TabParams, type TalkPdfLayout } from "@labshelf/core";
+import { deckExportName, deckTitleOf, detectSourceDeckKind, lastDeckPageMap, readSourceDeckNotes, readTalkPages, formatDeckSize, TAB_KIND_SPECS, formatError, insertShareQr, newestDeckLink, parseDeck, POSTER_PDF_CHOICES, TALK_PDF_CHOICES, type ILogger, type PrintMarksOptions, type LibraryFileSystem, type TabParams, type TalkPdfLayout } from "@labshelf/core";
 import { pickQuickEntry, renderElement, showToast, type EditorTabAction, type EditorTabBody } from "@labshelf/core/dom";
 import { getBrowserCellPorts } from "../../helper";
 import { bx, createPdfWorker, createStorageCalibrationStore, downloadBytes, extensionPdfAssets, openBlobTab } from "../../platform";
 import { bindDeckReplicas, type DeckReplicas } from "../../localSync/deckBinding";
 import { readPageLiveFiles } from "../../storage/libraryFileSystem";
 import { findProject } from "../../writing";
-import { createDeckAssetResolver, createFullResolutionResolver, downscaleImage, type DeckAssetResolver } from "./deckAssets";
+import { createDeckAssetResolver, createFullResolutionResolver, downscaleImage, pickDeckImage, type DeckAssetResolver } from "./deckAssets";
 import { exportDeckFromBrowser } from "./deckExport";
 import { createBrowserKitsPort } from "./deckKitsPort";
 import type { TabContext } from "./tabKinds";
@@ -39,6 +39,11 @@ const loadMath = () => import("@labshelf/core/math");
 /** The slide the next presenter view of a deck (keyed by project and path) starts at: set by Present in the editor, taken once. */
 const startSlides = new Map<string, number>();
 const deckKey = (deck: { projectId: string; path: string }): string => `${deck.projectId}:${deck.path}`;
+
+/** Makes the next presenter view of a deck start at `slide` (0-based; a page of a built PDF). */
+export function startPresenterAt(deck: { projectId: string; path: string }, slide: number): void {
+  startSlides.set(deckKey(deck), slide);
+}
 
 function takeStartSlide(deck: { projectId: string; path: string; view: DeckView }): { slide?: number } {
   const slide = deck.view === "presenter" ? startSlides.get(deckKey(deck)) : undefined;
@@ -184,7 +189,7 @@ async function exportDeck(format: "pdf" | "html", ctx: TabContext, deck: { path:
   const size = model?.size;
   await exportDeckFromBrowser(format, {
     ...current,
-    name: deck.path.split("/")[1] ?? "deck",
+    name: deckExportName(deck.path),
     size: size ? formatDeckSize(size) : "",
     assets,
     marks,
@@ -243,7 +248,7 @@ function editActions(ctx: TabContext, deck: { projectId: string; path: string },
       run: () => {
         // The presenter starts at the slide selected in the editor.
         const slide = state.edit?.currentSlide();
-        if (slide !== undefined) startSlides.set(deckKey(deck), slide);
+        if (slide !== undefined) startPresenterAt(deck, slide);
         ctx.workspace.openTab("deck", { ...deck, view: "presenter" });
         openDeckAudienceTab(deck).catch((error: unknown) => void ctx.logger.error(MODULE, error, { action: "openAudience", ...deck }));
       },
@@ -288,21 +293,30 @@ async function mountPdfView(host: HTMLElement, ctx: TabContext, deck: { projectI
   }
   const notes = readSourceDeckNotes(format, text);
   const channel = module.createBroadcastPresenterChannel(`labshelf-deck:${deck.projectId}:${deck.path}`);
-  const slideOfPage = readTalkPages(lastDeckPageMap(deck.projectId, deck.path), deck.path, text)?.slideOfPage ?? null;
-  const presenter = module.openSlidesPresenter(host, { role: deck.view, source: module.pdfSlideSource(pdf, notes, slideOfPage), channel, onExit: leavePresent(ctx, deck) });
+  const pages = readTalkPages(lastDeckPageMap(deck.projectId, deck.path), deck.path, text);
+  const presenter = module.openSlidesPresenter(host, { role: deck.view, source: module.pdfSlideSource(pdf, notes, pages?.slideOfPage ?? null, pages), channel, onExit: leavePresent(ctx, deck), ...takeStartSlide(deck) });
   state.destroy.push(() => { presenter.destroy(); channel.close(); });
 }
+
+/** The modes an HTML deck is kept in between openings (Grid is a talk's). */
+const HTML_DECK_MODES = ["visual", "code", "grid"] as const;
 
 /** Opens the deck workspace in host and wires its saver, the tab's dirty mark and the state's edit hooks. */
 function mountEditView(host: HTMLElement, ctx: TabContext, deckPath: string, state: DeckTabState, module: DeckModule, files: DeckFiles, common: Pick<Parameters<DeckModule["openDeckWorkspace"]>[1], "html" | "theme" | "resolveAsset" | "loadMath">, live: Awaited<ReturnType<typeof openLiveDeck>>): void {
   const { fs, logger, tab } = ctx;
   const { html, theme } = common;
+  const modeKey = `labshelf.deckMode.${files.deck}`;
   let shown: { setSaved(saved: boolean): void; setDocument(html: string, theme: string): void } | undefined;
   const setDirty = (dirty: boolean): void => { tab.setDirty(dirty); shown?.setSaved(!dirty); };
   const saver: DeckPersistence = live ? createLiveSaver(live, fs, files, theme, { setDirty, setDocument: (nextHtml, nextTheme) => { state.current = { html: nextHtml, theme: nextTheme }; shown?.setSaved(true); shown?.setDocument(nextHtml, nextTheme); }, logger }) : { ...createDeckSaver(fs, files, { html, theme }, { setDirty, logger }), dispose: () => undefined };
   tab.onBeforeClose(() => saver.flush());
   const editor = module.openDeckWorkspace(host, {
     ...common, title: deckPath.split("/").slice(-2, -1)[0] ?? deckPath, history: "internal", kits: createBrowserKitsPort(fs),
+    mode: {
+      read: () => { try { return HTML_DECK_MODES.find((mode) => mode === window.localStorage.getItem(modeKey)); } catch { return undefined; } },
+      write: (mode) => { try { window.localStorage.setItem(modeKey, mode); } catch { /* PLATFORM: blocked storage keeps the mode for this tab only. */ } },
+    },
+    pickImage: () => pickDeckImage(fs, files.deck.slice(0, files.deck.lastIndexOf("/")), (message) => showToast(message, "error")),
     onChange: ({ html: nextHtml, theme: nextTheme }) => { state.current = { html: nextHtml, theme: nextTheme }; saver.change({ html: nextHtml, theme: nextTheme }); },
   });
   shown = editor;

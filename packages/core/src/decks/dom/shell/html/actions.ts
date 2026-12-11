@@ -1,7 +1,7 @@
 // The deck workspace's edits: inserting text, image, equation, chart and shape blocks (into a section on a sectioned poster), editing a chart through the figure editor, duplicating, deleting, ordering and aligning the
 // selection (duplicate and align through arrange.ts), and new slides from a layout; each one undo step through the bare editor.
-import { applyDeckEdit } from "../../../deckEdit.js";
-import { equationBlockHtml, freeDeckBlockId, imageBlockHtml, reorderDeckBlock, textBlockHtml } from "../../../deckBlocks.js";
+import { applyDeckEdit, clampDeckRect } from "../../../deckEdit.js";
+import { equationBlockHtml, freeDeckBlockId, freeDeckSpot, imageBlockHtml, reorderDeckBlock, textBlockHtml } from "../../../deckBlocks.js";
 import { deckSlideLayoutHtml, type DeckSlideLayout } from "../../../deckSlideLayouts.js";
 import type { DeckBlock, DeckRect } from "../../../deckParse.js";
 import { deckCanvasPx } from "../../../deckSizes.js";
@@ -24,12 +24,46 @@ export function selectedBlock(ctx: ShellContext): DeckBlock | undefined {
   return blocks.length === 1 ? model?.slides[slide]?.blocks.find((block) => block.id === blocks[0]) : undefined;
 }
 
-/** A rect of the canvas's share `w` × `h`, centred. */
+/** The stage's place in the viewport, in screen px. */
+function stagePlace(ctx: ShellContext): { left: number; top: number; scale: number } {
+  const outer = ctx.editor.viewport.getBoundingClientRect();
+  const inner = ctx.editor.stage.getBoundingClientRect();
+  return { left: inner.left - outer.left, top: inner.top - outer.top, scale: ctx.view.scale || 1 };
+}
+
+/** The part of the canvas the viewport shows, in canvas px; the whole canvas when it all shows or the stage has no layout. */
+function visibleCanvas(ctx: ShellContext): DeckRect {
+  const canvas = canvasOf(ctx);
+  const { viewport } = ctx.editor;
+  const place = stagePlace(ctx);
+  const left = Math.max(0, -place.left / place.scale);
+  const top = Math.max(0, -place.top / place.scale);
+  const right = Math.min(canvas.width, (viewport.clientWidth - place.left) / place.scale);
+  const bottom = Math.min(canvas.height, (viewport.clientHeight - place.top) / place.scale);
+  return right > left && bottom > top ? { left, top, width: right - left, height: bottom - top } : { left: 0, top: 0, ...canvas };
+}
+
+/** A rect of the canvas's share `w` × `h` in the middle of what the stage shows, moved off a block that already sits there. */
 function centred(ctx: ShellContext, w: number, h: number): DeckRect {
   const canvas = canvasOf(ctx);
+  const visible = visibleCanvas(ctx);
   const width = Math.round(canvas.width * w);
   const height = Math.round(canvas.height * h);
-  return { left: Math.round((canvas.width - width) / 2), top: Math.round((canvas.height - height) / 2), width, height };
+  const inside = (value: number, room: number): number => Math.round(Math.max(0, Math.min(value, room)));
+  const rect = { left: inside(visible.left + (visible.width - width) / 2, canvas.width - width), top: inside(visible.top + (visible.height - height) / 2, canvas.height - height), width, height };
+  const taken = (ctx.view.model?.slides[ctx.view.slide]?.blocks ?? []).flatMap((block) => (block.rect ? [block.rect] : []));
+  return freeDeckSpot(rect, taken, canvas);
+}
+
+/** Scrolls the viewport the least that brings the block into view. */
+function reveal(ctx: ShellContext, id: string): void {
+  const rect = findDeckBlock(ctx.view.model, id)?.rect;
+  if (!rect) return;
+  const { viewport } = ctx.editor;
+  const place = stagePlace(ctx);
+  const shift = (near: number, size: number, extent: number): number => (near < 0 ? near : near + size > extent ? Math.min(near + size - extent, near) : 0);
+  viewport.scrollLeft += shift(place.left + rect.left * place.scale, rect.width * place.scale, viewport.clientWidth);
+  viewport.scrollTop += shift(place.top + rect.top * place.scale, rect.height * place.scale, viewport.clientHeight);
 }
 
 /** Opens the figure editor on `model` (null: a new data or plot figure, its table kept inline) and gives `done` each chart it reports (null for a write without a picture or a close). */
@@ -93,6 +127,7 @@ function insertChart(ctx: ShellContext): void {
     if (!html) return;
     inserted = id;
     ctx.edit([(current) => applyDeckEdit(current, { kind: "addBlock", slide: ctx.view.slide, html })], "Insert block", [id]);
+    reveal(ctx, id);
   });
 }
 
@@ -133,18 +168,19 @@ async function insertIntoSection(ctx: ShellContext, kind: BlockInsertKind): Prom
   return true;
 }
 
-/** Adds a block of `kind` in the middle of the current slide and selects it; on a sectioned poster an image or equation goes into a section, and a filled shape behind the text. */
+/**
+ * Adds a block of `kind` in the middle of what the stage shows of the current slide (off a block already there), selects it and scrolls it into view; a text block opens
+ * for typing with its placeholder selected. On a sectioned poster an image or equation goes into a section; a shape stays a free block in front of the sections.
+ */
 export async function insertBlock(ctx: ShellContext, kind: BlockInsertKind): Promise<void> {
   if (kind === "chart") return insertChart(ctx);
   if (await insertIntoSection(ctx, kind)) return;
   const id = freeDeckBlockId(ctx.view.model, ID_PREFIX[kind]);
   const html = await blockHtml(ctx, kind, id);
   if (!html) return;
-  const behind = ctx.view.model?.kind === "poster" && (kind === "rect" || kind === "ellipse");
-  ctx.edit([
-    (current) => applyDeckEdit(current, { kind: "addBlock", slide: ctx.view.slide, html }),
-    ...(behind ? [(current: string) => reorderDeckBlock(current, id, "back")] : []),
-  ], "Insert block", [id]);
+  ctx.edit([(current) => applyDeckEdit(current, { kind: "addBlock", slide: ctx.view.slide, html })], "Insert block", [id]);
+  reveal(ctx, id);
+  if (kind === "text") ctx.editor.editNewText(id);
 }
 
 /** Duplicates the selected blocks 24 px off as one step (arrange.ts). */
@@ -165,10 +201,19 @@ export type AlignSide = "left" | "center" | "right" | "top" | "middle" | "bottom
 /** Aligns the one selected block on the slide, or several to the selection (arrange.ts). */
 export const alignSelected = (ctx: ShellContext, side: AlignSide): void => alignBlocks(ctx, side);
 
-/** Sets the block's rect from panel values in canvas px. */
-export function placeBlock(ctx: ShellContext, id: string, rect: DeckRect): void {
-  if (Object.values(rect).every(Number.isFinite)) ctx.edit([(html) => applyDeckEdit(html, { kind: "resize", block: id, ...rect })], "Move block", [id]);
+/**
+ * Sets the block's rect from panel values in canvas px, brought into what keeps the block visible and reachable (clampDeckRect; `keepRatio`
+ * for a locked aspect). Gives the rect it applied, which is the block's own when nothing changed, or undefined for a block without a rect.
+ */
+export function placeBlock(ctx: ShellContext, id: string, rect: DeckRect, keepRatio = false): DeckRect | undefined {
+  const current = findDeckBlock(ctx.view.model, id)?.rect;
+  if (!current) return undefined;
+  const next = clampDeckRect(rect, current, canvasOf(ctx), keepRatio);
+  if (RECT_SIDES.some((side) => next[side] !== current[side])) ctx.edit([(html) => applyDeckEdit(html, { kind: "resize", block: id, ...next })], "Move block", [id]);
+  return next;
 }
+
+const RECT_SIDES = ["left", "top", "width", "height"] as const;
 
 /** Adds a slide of `layout` after the current one, its blocks placed by the theme's grid cells, and shows it. */
 export function newSlide(ctx: ShellContext, layout: DeckSlideLayout): void {

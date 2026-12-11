@@ -119,7 +119,7 @@ async function readRootDeck(input: PreviewBuildRootsInput, root: string): Promis
   const text = open ? open.getText() : await vscode.workspace.fs.readFile(uri).then((bytes) => new TextDecoder().decode(bytes), () => undefined);
   const deck = text === undefined ? undefined : describeSourceDeck(deriveRootFormat(input.project.settings.format, root), root, text);
   const pages = deck?.kind === "talk" ? readTalkPages(lastDeckPageMap(input.project.folder, root), root, text!) : undefined;
-  return deck && (pages ? { ...deck, slideOfPage: pages.slideOfPage } : deck);
+  return deck && (pages ? { ...deck, slideOfPage: pages.slideOfPage, numberOfPage: pages.numberOfPage, totalOfPage: pages.totalOfPage } : deck);
 }
 
 async function previewRoot(input: PreviewBuildRootsInput, root: string): Promise<PreviewBuildRoot> {

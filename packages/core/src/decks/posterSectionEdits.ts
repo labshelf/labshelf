@@ -7,7 +7,7 @@ import { freeDeckBlockId } from "./deckBlocks.js";
 import { applyDeckEdit } from "./deckEdit.js";
 import type { DeckBlock, DeckRange } from "./deckParse.js";
 import { deckCanvasPx, type DeckSize } from "./deckSizes.js";
-import { POSTER_MAX_COLUMNS, POSTER_SETTING_PROPERTIES, posterBlocks, posterBody, posterCanvas, posterTypeSizes, readPosterLayout, readPosterSettings, round2, type PosterLayout } from "./posterSections.js";
+import { POSTER_MAX_COLUMNS, POSTER_SETTING_PROPERTIES, posterBlocks, posterBody, posterCanvas, posterSettingBounds, posterTypeSizes, readPosterLayout, readPosterSettings, round2, type PosterLayout } from "./posterSections.js";
 import { readThemeProperties, setThemeProperty } from "./themeCss.js";
 
 export type PosterEditResult = { ok: true; html: string; theme: string } | { ok: false; error: string };
@@ -47,7 +47,7 @@ function reflowNow(html: string, theme: string): PosterEditResult {
     if (!edit.ok) return edit;
     result = edit.html;
   }
-  return { ok: true, html: result, theme: withFontVariables(theme, canvas.size, canvas.width, canvas.height) };
+  return { ok: true, html: result, theme: withFontVariables(withSettingsInBounds(theme, canvas.width, canvas.height), canvas.size, canvas.width, canvas.height) };
 }
 
 /** Writes the reflow geometry of every header and section block and the --poster-font-* variables; an unsectioned poster comes back unchanged. */
@@ -193,7 +193,34 @@ function settingsProblem(change: PosterSettingsChange): string | null {
   return null;
 }
 
-/** Writes the given Poster Settings to the theme (and a size to data-deck-size, blocks not scaled), the --poster-font-* variables, then reflows. */
+const LENGTH_SETTINGS = [["sectionMargin", "section margin"], ["contentMargin", "content margin"], ["headerHeight", "header height"]] as const;
+
+/** Why a given margin or header height is beyond its bound on the canvas and columns the change leads to, or null. */
+function boundsProblem(change: PosterSettingsChange, theme: string, canvas: { width: number; height: number }): string | null {
+  const current = readPosterSettings(theme, canvas.width, canvas.height);
+  const columns = change.columns?.map(round2) ?? current.columns;
+  const sectionMargin = round2(change.sectionMargin ?? current.sectionMargin);
+  const bounds = posterSettingBounds(canvas.width, canvas.height, columns, Math.min(sectionMargin, posterSettingBounds(canvas.width, canvas.height, columns, 0).sectionMargin));
+  for (const [key, name] of LENGTH_SETTINGS) {
+    if (change[key] !== undefined && round2(change[key]) > bounds[key]) return `The ${name} must be at most ${bounds[key]} px on this poster.`;
+  }
+  return null;
+}
+
+/** The theme with each set margin and header height beyond its bound on this canvas written as the bound, so a new size, orientation or column count keeps room for content. */
+function withSettingsInBounds(theme: string, width: number, height: number): string {
+  const settings = readPosterSettings(theme, width, height);
+  const written = new Map(readThemeProperties(theme).map((property) => [property.name, property.value.trim()]));
+  let result = theme;
+  for (const [key] of LENGTH_SETTINGS) {
+    const name = POSTER_SETTING_PROPERTIES[key];
+    const value = /^(\d+(?:\.\d+)?)px$/.exec(written.get(name) ?? "");
+    if (value && Number(value[1]) > settings[key]) result = setThemeProperty(result, name, pxText(settings[key]));
+  }
+  return result;
+}
+
+/** Writes the given Poster Settings to the theme (and a size to data-deck-size, blocks not scaled), the --poster-font-* variables, then reflows; a margin or header height beyond its bound is refused. */
 export function setPosterSettings(html: string, theme: string, change: PosterSettingsChange): PosterEditResult {
   return guarded(() => {
     if (!posterCanvas(html)) return fail(NOT_POSTER);
@@ -206,6 +233,8 @@ export function setPosterSettings(html: string, theme: string, change: PosterSet
       if (!sized.ok) return sized;
       next = sized.html;
     }
+    const beyond = boundsProblem(change, theme, posterCanvas(next)!);
+    if (beyond) return fail(beyond);
     let nextTheme = theme;
     const set = (name: string, value: string): void => {
       nextTheme = setThemeProperty(nextTheme, name, value);

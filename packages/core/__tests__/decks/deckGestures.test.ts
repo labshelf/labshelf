@@ -118,3 +118,15 @@ describe("selectBlock", () => {
     expect(selectBlock({ slide: 2, blocks: ["a", "b"] }, null, true)).toEqual({ slide: 2, blocks: [] });
   });
 });
+
+describe("gestureRect minimum size without snapping", () => {
+  const free = { scale: 1, snap: { ...snapOptions, disabled: true } };
+  const resize = (handle: "e" | "w" | "n" | "s"): DeckGesture => ({ kind: "resize", block: "a", handle, start, origin: { x: 0, y: 0 } });
+
+  it("a resize dragged past the opposite edge stops at the minimum, the opposite edge fixed", () => {
+    expect(gestureRect(resize("e"), { x: -500, y: 0 }, free).rect).toEqual({ left: 96, top: 96, width: 8, height: 50 });
+    expect(gestureRect(resize("w"), { x: 500, y: 0 }, free).rect).toEqual({ left: 188, top: 96, width: 8, height: 50 });
+    expect(gestureRect(resize("s"), { x: 0, y: -500 }, free).rect).toEqual({ left: 96, top: 96, width: 100, height: 8 });
+    expect(gestureRect(resize("n"), { x: 0, y: 500 }, free).rect).toEqual({ left: 96, top: 138, width: 100, height: 8 });
+  });
+});

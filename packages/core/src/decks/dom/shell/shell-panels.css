@@ -107,12 +107,57 @@
   cursor: pointer;
 }
 
-/* Speaker notes (talk, Visual) */
+/* Speaker notes under the page */
 
 .dw-notes {
   flex: 0 0 auto;
   border-top: 1px solid var(--ls-border);
   background: var(--ls-bg);
+}
+
+/* A LaTeX or Typst talk: one thin row that folds, with whether the slide has notes. */
+.dw-notes-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ls-space-3);
+  width: 100%;
+  padding: var(--ls-space-2) var(--ls-space-4);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--ls-text-sm);
+  cursor: pointer;
+}
+
+.dw-notes-head[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.dw-notes-title {
+  font-weight: 600;
+}
+
+.dw-notes-state {
+  color: var(--ls-desc);
+  font-size: var(--ls-text-xs);
+}
+
+.dw-notes-message,
+.dw-field-message {
+  margin: 0;
+  color: var(--ls-error);
+  font-size: var(--ls-text-xs);
+}
+
+.dw-notes-message {
+  padding: 0 var(--ls-space-4) var(--ls-space-3);
+}
+
+.dw-notes-message:empty,
+.dw-notes-message[hidden],
+.dw-field-message:empty {
+  display: none;
 }
 
 /* Properties */
@@ -131,10 +176,48 @@
   text-transform: uppercase;
 }
 
-.dw-props-crumb {
-  margin: var(--ls-space-1) 0 var(--ls-space-4);
-  color: var(--ls-desc);
-  font-size: var(--ls-text-xs);
+.dw-props-body {
+  margin-top: var(--ls-space-4);
+}
+
+/* One element of the selected slide: its kind and a short label, opening to its fields. */
+.dw-el {
+  border-top: 1px solid var(--ls-border);
+}
+
+.dw-el-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ls-space-3);
+  width: 100%;
+  padding: var(--ls-space-3) 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.dw-el-head {
+  cursor: pointer;
+}
+
+.dw-el-head[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.dw-el-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dw-el-body {
+  padding-left: var(--ls-space-4);
+}
+
+.dw-el-body[hidden] {
+  display: none;
 }
 
 .dw-tabs {
@@ -270,7 +353,6 @@ textarea.dsh-tex {
   color: var(--ls-list-active-fg);
 }
 
-.dw-code-snippet,
 .dsh-style .ls-history-diff {
   max-height: 220px;
   margin: 0;
@@ -393,4 +475,112 @@ textarea.dsh-tex {
 .dw-tree-row.is-drop-target {
   background: var(--ls-list-drop-bg);
   outline: 1px solid var(--ls-focus);
+}
+
+/* The last build's problems at the foot of the code's window. */
+.dw-problems {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 40%;
+  border-top: 1px solid var(--ls-border);
+  background: var(--ls-bg);
+  font-size: var(--ls-text-sm);
+}
+
+.dw-problems[hidden],
+.dw-problems-list[hidden] {
+  display: none;
+}
+
+.dw-problems-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ls-space-3);
+  padding: var(--ls-space-1) var(--ls-space-4);
+}
+
+.dw-problems-toggle,
+.dw-problems-host,
+.dw-problem-go {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dw-problems-toggle {
+  flex: 1;
+  min-width: 0;
+  padding: var(--ls-space-1) 0;
+  text-align: left;
+  font-weight: 600;
+}
+
+.dw-problems-toggle::before {
+  content: "▸ ";
+}
+
+.dw-problems-toggle[aria-expanded="true"]::before {
+  content: "▾ ";
+}
+
+.dw-problems-host {
+  padding: 0;
+  color: var(--ls-link);
+  text-decoration: underline;
+}
+
+.dw-problems-list {
+  margin: 0;
+  padding: 0 0 var(--ls-space-2);
+  list-style: none;
+  overflow: auto;
+}
+
+.dw-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ls-space-2);
+  padding: 0 var(--ls-space-4);
+}
+
+.dw-problem-go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ls-space-2);
+  padding: var(--ls-space-1) 0;
+  text-align: left;
+}
+
+.dw-problem-go:hover,
+.dw-problem-go:focus-visible {
+  background: var(--ls-hover-bg);
+}
+
+.dw-problem-severity {
+  font-weight: 600;
+  color: var(--ls-warning);
+}
+
+.dw-problem[data-severity="error"] .dw-problem-severity {
+  color: var(--ls-error);
+}
+
+.dw-problem-where {
+  font-family: var(--ls-font-mono);
+  color: var(--ls-section-fg);
+}
+
+.dw-problem-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dw-problem-hint {
+  flex-basis: 100%;
+  color: var(--ls-section-fg);
 }

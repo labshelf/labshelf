@@ -33,14 +33,18 @@ function buildSummary(result: FinishedBuild, main: string): string {
 export class LatexBuilds {
   // Folders whose toolchain prompt the user dismissed; saves and preview attaches stop asking until the Build command runs.
   private readonly declined = new Set<string>();
+  // When the latest build of each root that was not cancelled was requested, and for which chapter alone.
+  private readonly requested = new Map<string, { at: number; includeOnly: string | undefined }>();
 
   constructor(private readonly deps: LatexBuildsDeps) {}
 
   /**
    * Resolves with the build's result, or `undefined` when it did not finish: cancelled, declined or failed to start.
    * `includeOnly` is the `\include` path to typeset alone; absent builds the whole root.
+   * `since` is when the save this build is for happened: a build of the same root requested after it already holds that text, so the
+   * request does nothing (the talk and poster workspace saves and builds on Mod+S, and the save would build again).
    */
-  async request(projectFolder: string, root: string, trigger: BuildTrigger, includeOnly?: string): Promise<FinishedBuild | undefined> {
+  async request(projectFolder: string, root: string, trigger: BuildTrigger, includeOnly?: string, since?: number): Promise<FinishedBuild | undefined> {
     const session = this.deps.host.current();
     const project = this.project(projectFolder);
     if (!session || !project || (trigger !== "command" && this.declined.has(projectFolder))) { return undefined; }
@@ -50,6 +54,12 @@ export class LatexBuilds {
       if (trigger === "command") { await vscode.window.showErrorMessage(`Project "${project.settings.id}" has no main file. Choose one from the status bar.`); }
       return undefined;
     }
+    const key = `${projectFolder}\0${root}`;
+    const last = this.requested.get(key);
+    if (since !== undefined && last && last.at >= since && last.includeOnly === includeOnly) { return undefined; }
+    const stamp = { at: Date.now(), includeOnly };
+    this.requested.set(key, stamp);
+    const forget = (): void => { if (this.requested.get(key) === stamp) { this.requested.delete(key); } };
     let spinner: vscode.Disposable | undefined;
     const run = this.deps.queue.request(project, {
       root, haltOnError: shouldHaltOnError(), ...(includeOnly !== undefined && { includeOnly }),
@@ -61,9 +71,11 @@ export class LatexBuilds {
     try {
       const result = await run;
       spinner?.dispose();
+      if (result.status === "cancelled") { forget(); }
       return await this.finish(project, root, trigger, result);
     } catch (error) {
       spinner?.dispose();
+      forget();
       this.deps.previews.couldNotBuild?.(projectFolder, formatError(error));
       await session.logger.error(MODULE, error, { projectFolder, root, trigger });
       await vscode.window.showErrorMessage(`Build of "${project.settings.id}" failed: ${String(error)}`);
@@ -118,7 +130,7 @@ export function registerLatexBuild(deps: LatexBuildDeps): LatexBuilds {
   const builds = new LatexBuilds({ host: deps.host, projects: deps.projects, queue, diagnostics: deps.diagnostics, previews: deps.previews });
   registerLatexWriteBuilds({
     context: deps.context, host: deps.host, projects: deps.projects,
-    request: (folder, root, includeOnly) => builds.request(folder, root, "save", includeOnly),
+    request: (folder, root, includeOnly, savedAt) => builds.request(folder, root, "save", includeOnly, savedAt),
     ...(deps.includeOnlyTarget && { includeOnlyTarget: deps.includeOnlyTarget }),
   });
   registerLatexTypingWrites({ context: deps.context, host: deps.host, projects: deps.projects });

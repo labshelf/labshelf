@@ -2,6 +2,7 @@
 import { lineEnd as nextLineStart, lineStart } from "../text/lines.js";
 import type { DeckKind } from "./deckSizes.js";
 import type { SourceDeckNode, SourceDeckRange } from "./sourceDeckBlocks.js";
+import { latexDocumentStart, maskLatex } from "./sourceDeckOutline.js";
 import type { SourceDeckPath } from "./sourceDeckSelect.js";
 import type { SourceDeckFormat } from "./sourceDecks.js";
 
@@ -35,8 +36,8 @@ export function sourceDeckSpans(format: SourceDeckFormat, text: string, units: R
   const first = units[0];
   if (!first) return null;
   const firstStart = lineStart(text, first.node.range[0]);
-  const begin = format === "latex" ? /^[^%\n]*\\begin\s*\{document\}/m.exec(text) : null;
-  const bodyStart = begin && begin.index + begin[0].length <= firstStart ? nextLineStart(text, begin.index + begin[0].length) : firstStart;
+  const begin = format === "latex" ? latexDocumentStart(maskLatex(text)) : 0;
+  const bodyStart = begin > 0 && begin <= firstStart ? nextLineStart(text, begin) : firstStart;
   let from = bodyStart;
   const spans = units.map(({ path, node }, i) => {
     const to = i === units.length - 1 ? text.length : lineBreakAt(text, Math.max(node.range[0], node.range[1] - 1));

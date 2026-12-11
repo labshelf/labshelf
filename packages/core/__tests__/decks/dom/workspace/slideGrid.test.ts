@@ -14,7 +14,8 @@ const TREE: SourceDeckNode[] = [node("slide", "Intro", 0), node("code", undefine
 
 /** The grid hooks of an unlinked build: the slides alone, no section dividers. */
 const NO_SECTIONS: Pick<SlideGridHooks, "units" | "selectSection"> = {
-  units: () => TREE.flatMap((tree, index) => (tree.kind === "slide" ? [{ kind: "slide" as const, index }] : [])), selectSection: () => undefined,
+  // Each slide carries the talk's number (D6): 1..N without a page map.
+  units: () => TREE.flatMap((tree, index) => (tree.kind === "slide" ? [index] : [])).map((index, at) => ({ kind: "slide" as const, index, number: at + 1 })), selectSection: () => undefined,
 };
 
 interface Calls { select: number[]; open: number[]; move: Array<[number, number]>; duplicate: number[]; remove: number[]; arrange: Array<[number, string]> }

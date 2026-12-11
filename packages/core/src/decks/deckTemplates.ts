@@ -110,7 +110,8 @@ export function listTemplateSizes(kind: DeckKind, format: DeckTemplateFormat): D
   return format === "latex" ? presets.filter((preset) => LATEX_POSTER_PRESETS.includes(preset.id)) : presets;
 }
 
-const MAX_TITLE = 200;
+/** The most characters a trimmed deck title may have. */
+export const MAX_DECK_TITLE = 200;
 
 function sizeAllowed(kind: DeckKind, format: DeckTemplateFormat, size: DeckSize): boolean {
   if (!isDeckSizeAllowed(kind, size)) return false;
@@ -142,7 +143,7 @@ export function parseDeckTemplateChoice(raw: unknown): DeckTemplateChoice | null
     if (typeof template !== "string" || !listDeckTemplates(kind, deckFormat).some((entry) => entry.id === template)) return null;
     if (typeof title !== "string") return null;
     const trimmed = title.trim();
-    if (trimmed === "" || trimmed.length > MAX_TITLE) return null;
+    if (trimmed === "" || trimmed.length > MAX_DECK_TITLE) return null;
     const size = parseSize(raw.size);
     if (!size || !sizeAllowed(kind, deckFormat, size)) return null;
     const style = parseStyle(raw.style);

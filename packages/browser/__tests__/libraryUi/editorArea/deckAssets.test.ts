@@ -2,7 +2,7 @@
 // svg and other files keep their own bytes with their extension's mime, one URL per path is cached, paths leaving the deck folder reject,
 // dispose revokes every URL, and original() returns the full bytes.
 import type { LibraryFileSystem } from "@labshelf/core";
-import { createDeckAssetResolver, createFullResolutionResolver } from "../../../src/libraryUi/editorArea/deckAssets";
+import { addDeckImage, createDeckAssetResolver, createFullResolutionResolver, pickDeckImage } from "../../../src/libraryUi/editorArea/deckAssets";
 
 const FOLDER = "projects/p1/talks/intro";
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -137,5 +137,85 @@ describe("createFullResolutionResolver", () => {
     expect(fullPorts.revokeObjectURL).toHaveBeenCalledWith(url);
     expect(await resolver.resolveAsset("assets/plot.png")).toBe("blob:full/1");
     expect(fullPorts.revokeObjectURL).toHaveBeenCalledWith("blob:full/1");
+  });
+});
+
+describe("adding an image to a deck (L2c.2)", () => {
+  /** A library of files by path, with the writes recorded. */
+  function library(files: Record<string, Uint8Array> = {}) {
+    const stored = new Map(Object.entries(files));
+    const dirs: string[] = [];
+    const fs = {
+      exists: async (path: string) => stored.has(path),
+      readFile: async (path: string) => { const found = stored.get(path); if (!found) throw new Error(`ENOENT: ${path}`); return found; },
+      writeFile: jest.fn(async (path: string, content: Uint8Array) => { stored.set(path, content); }),
+      ensureDir: async (path: string) => { dirs.push(path); },
+    };
+    return { fs, stored, dirs };
+  }
+  const picked = (name: string, type: string, content: Uint8Array) => ({ name, type, arrayBuffer: async () => content.slice().buffer });
+
+  it("copies the image into assets/ under a safe name and returns its path relative to the deck", async () => {
+    const t = library();
+    expect(await addDeckImage(t.fs, FOLDER, picked("My photo.PNG", "image/png", new Uint8Array([1, 2])))).toEqual({ path: "assets/My-photo.png" });
+    expect(Array.from(t.stored.get(`${FOLDER}/assets/My-photo.png`)!)).toEqual([1, 2]);
+    expect(t.dirs).toEqual([`${FOLDER}/assets`]);
+  });
+
+  it("names a different file of the same name -2 and reuses a file with the same bytes", async () => {
+    const t = library({ [`${FOLDER}/assets/plot.png`]: new Uint8Array([9]) });
+    expect(await addDeckImage(t.fs, FOLDER, picked("plot.png", "image/png", new Uint8Array([1])))).toEqual({ path: "assets/plot-2.png" });
+    expect(await addDeckImage(t.fs, FOLDER, picked("plot.png", "", new Uint8Array([9])))).toEqual({ path: "assets/plot.png" });
+    expect(t.fs.writeFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a file that is not a deck image, by name or by type, and writes nothing", async () => {
+    const t = library();
+    expect(await addDeckImage(t.fs, FOLDER, picked("notes.txt", "text/plain", new Uint8Array([1])))).toEqual({ refusal: "Not an image: notes.txt" });
+    expect(await addDeckImage(t.fs, FOLDER, picked("fake.png", "application/pdf", new Uint8Array([1])))).toEqual({ refusal: "Not an image: fake.png" });
+    expect(t.fs.writeFile).not.toHaveBeenCalled();
+  });
+
+  /** A document whose file input answers its click with `file` (undefined cancels), for the length of one test; this suite runs without a DOM. */
+  function answerFilePicker(file: unknown): { accept: () => string; restore: () => void } {
+    const input = {
+      type: "", accept: "", hidden: false, files: file === undefined ? [] : [file],
+      handlers: new Map<string, () => void>(),
+      addEventListener(name: string, handler: () => void) { this.handlers.set(name, handler); },
+      click() { this.handlers.get(file === undefined ? "cancel" : "change")?.(); },
+    };
+    const host = globalThis as { document?: unknown };
+    const before = host.document;
+    host.document = { createElement: () => input };
+    return { accept: () => `${input.type}:${input.accept}`, restore: () => { host.document = before; } };
+  }
+
+  it("pickDeckImage asks for the deck image types and answers the path of the copied file", async () => {
+    const t = library();
+    const picker = answerFilePicker(picked("a.svg", "image/svg+xml", new Uint8Array([3])));
+    const say = jest.fn();
+    try {
+      expect(await pickDeckImage(t.fs, FOLDER, say)).toBe("assets/a.svg");
+      expect(picker.accept()).toBe("file:.png,.jpg,.jpeg,.gif,.svg,.webp,.avif");
+      expect(say).not.toHaveBeenCalled();
+    } finally { picker.restore(); }
+  });
+
+  it("pickDeckImage says why a refused file or a failed write gave no image, and answers nothing on cancel", async () => {
+    const t = library();
+    const say = jest.fn();
+    let picker = answerFilePicker(picked("data.csv", "text/csv", new Uint8Array([1])));
+    try { expect(await pickDeckImage(t.fs, FOLDER, say)).toBeUndefined(); } finally { picker.restore(); }
+    expect(say).toHaveBeenLastCalledWith("Not an image: data.csv");
+
+    t.fs.writeFile.mockRejectedValueOnce(new Error("The disk is full."));
+    picker = answerFilePicker(picked("a.png", "image/png", new Uint8Array([1])));
+    try { expect(await pickDeckImage(t.fs, FOLDER, say)).toBeUndefined(); } finally { picker.restore(); }
+    expect(say).toHaveBeenLastCalledWith(expect.stringContaining("The disk is full."));
+
+    say.mockClear();
+    picker = answerFilePicker(undefined);
+    try { expect(await pickDeckImage(t.fs, FOLDER, say)).toBeUndefined(); } finally { picker.restore(); }
+    expect(say).not.toHaveBeenCalled();
   });
 });

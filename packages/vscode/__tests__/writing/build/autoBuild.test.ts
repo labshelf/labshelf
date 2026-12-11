@@ -159,7 +159,7 @@ describe("registerLatexTypingWrites", () => {
 
 // Tests when saved LaTeX files trigger a build: the root of the saved file is built, debounced per root, while auto compile is on.
 describe("registerLatexWriteBuilds", () => {
-  const request = jest.fn<Promise<unknown>, [string, string, string | undefined]>(async () => undefined);
+  const request = jest.fn<Promise<unknown>, [string, string, string | undefined, number]>(async () => undefined);
 
   const rootOf = buildRootOf as jest.Mock;
   const workspace = vscode.workspace as unknown as {
@@ -201,7 +201,7 @@ describe("registerLatexWriteBuilds", () => {
       expect(request).not.toHaveBeenCalled();
       await jest.advanceTimersByTimeAsync(1);
       expect(rootOf).toHaveBeenCalledWith(expect.anything(), "/p/tex", "main.tex", "/p/tex/chapters/one.tex");
-      expect(request).toHaveBeenCalledWith("/p/tex", "main.tex", undefined);
+      expect(request).toHaveBeenCalledWith("/p/tex", "main.tex", undefined, expect.any(Number));
     });
 
     it("passes the include-only target of the root to the build", async () => {
@@ -210,7 +210,7 @@ describe("registerLatexWriteBuilds", () => {
       save("/p/tex/chapters/one.tex");
       await jest.advanceTimersByTimeAsync(300);
       expect(target).toHaveBeenCalledWith(expect.objectContaining({ folder: "/p/tex" }), "main.tex");
-      expect(request).toHaveBeenCalledWith("/p/tex", "main.tex", "chapters/one");
+      expect(request).toHaveBeenCalledWith("/p/tex", "main.tex", "chapters/one", expect.any(Number));
     });
 
     it("builds a second root itself, one build per root for a burst", async () => {
@@ -263,7 +263,7 @@ describe("registerLatexWriteBuilds", () => {
       setAutoCompile("typing");
       save("/p/tex/main.tex");
       await jest.advanceTimersByTimeAsync(300);
-      expect(request).toHaveBeenCalledWith("/p/tex", "main.tex", undefined);
+      expect(request).toHaveBeenCalledWith("/p/tex", "main.tex", undefined, expect.any(Number));
     });
 
     it("logs the skip once per setting value, not once per save", async () => {

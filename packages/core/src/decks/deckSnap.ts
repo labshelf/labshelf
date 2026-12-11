@@ -1,4 +1,5 @@
 // Deck block snapping (D8, A8): slide edges and centre, layout grid lines, other blocks' edges and centres and equal spacing within 6 screen px, else the 8 px grid.
+import { DECK_MIN_BLOCK_PX } from "./deckEdit.js";
 import { deckRectCell, type DeckCell, type DeckGrid } from "./deckGrid.js";
 import type { DeckRect } from "./deckParse.js";
 import { gridTargets, spacingTargets } from "./deckSnapTargets.js";
@@ -13,7 +14,6 @@ export interface DeckSnapResult { rect: DeckRect; guides: SnapGuide[]; cell: Dec
 
 const SNAP_SCREEN_PX = 6;
 const GRID_PX = 8;
-const MIN_SIZE_PX = 8;
 
 /** The edges of one axis: start (left or top), centre and end (right or bottom). */
 type Edge = "start" | "centre" | "end";
@@ -123,8 +123,8 @@ function applyAxis(start: number, size: number, isMove: boolean, edges: readonly
     if (edge === "start") nextStart = at;
     else end = at;
   }
-  if (end - nextStart >= MIN_SIZE_PX) return [nextStart, end - nextStart];
-  return edges.includes("start") && !edges.includes("end") ? [end - MIN_SIZE_PX, MIN_SIZE_PX] : [nextStart, MIN_SIZE_PX];
+  if (end - nextStart >= DECK_MIN_BLOCK_PX) return [nextStart, end - nextStart];
+  return edges.includes("start") && !edges.includes("end") ? [end - DECK_MIN_BLOCK_PX, DECK_MIN_BLOCK_PX] : [nextStart, DECK_MIN_BLOCK_PX];
 }
 
 const toGrid = (value: number): number => Math.round(value / GRID_PX) * GRID_PX;

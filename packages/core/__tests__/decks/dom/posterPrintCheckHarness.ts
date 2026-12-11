@@ -38,11 +38,13 @@ export const OP = { save: 10, restore: 11, transform: 12, paintImageXObject: 15 
 const written = new WeakMap<HTMLIFrameElement, string>();
 let observer: MutationObserver | undefined;
 
-/** Gives each [data-test-rect="l,t,w,h"] element that rect, and each [data-natural="WxH"] image its natural size. */
+/** Gives each [data-test-rect="l,t,w,h"] element that rect, each [data-test-scroll="w,h"] element that content size in a box the size of its rect, and each [data-natural="WxH"] image its natural size. */
 function installMeasures(doc: Document): void {
   for (const el of Array.from(doc.querySelectorAll<HTMLElement>("[data-test-rect]"))) {
     const [l, t, w, h] = el.getAttribute("data-test-rect")!.split(",").map(Number) as [number, number, number, number];
     el.getBoundingClientRect = () => ({ x: l, y: t, left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, toJSON: () => ({}) }) as DOMRect;
+    const scroll = el.getAttribute("data-test-scroll")?.split(",").map(Number);
+    if (scroll) setContentSize(el, [scroll[0]!, scroll[1]!], [w, h]);
   }
   for (const el of Array.from(doc.querySelectorAll<HTMLElement>("[data-natural]"))) {
     const [w, h] = el.getAttribute("data-natural")!.split("x").map(Number) as [number, number];
@@ -185,6 +187,12 @@ export function fakeFrame(body: string, leaves: Array<{ selector: string; block:
     destroy: () => undefined,
   } as unknown as DeckFrame;
   return { deckFrame, doc };
+}
+
+/** Gives an element the scroll size of its content and the client size of its box. */
+export function setContentSize(el: Element, scroll: [number, number], client: [number, number]): void {
+  const sizes = { scrollWidth: scroll[0], scrollHeight: scroll[1], clientWidth: client[0], clientHeight: client[1] };
+  for (const [name, value] of Object.entries(sizes)) Object.defineProperty(el, name, { configurable: true, value });
 }
 
 export function sizeImage(img: HTMLImageElement, natural: [number, number], rect: [number, number, number, number]): void {

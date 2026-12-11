@@ -314,3 +314,63 @@ describe("createDeckEditorProvider", () => {
     expect(posted().filter((message) => message.type === "update")).toEqual([{ type: "update", deck: typed, theme: THEME, version: deck.version }]);
   });
 });
+
+describe("pickImage", () => {
+  const dialog = vscode.window.showOpenDialog as jest.Mock;
+  const warn = vscode.window.showWarningMessage as jest.Mock;
+  const files = vscode.workspace.fs as unknown as { readFile: jest.Mock; writeFile: jest.Mock; createDirectory: jest.Mock; copy?: jest.Mock };
+  let restore: Array<() => void> = [];
+
+  /** Serves `outside` (path to bytes) to readFile and records writes, for the length of one test. */
+  function world(outside: Record<string, Uint8Array>): Map<string, Uint8Array> {
+    const written = new Map<string, Uint8Array>();
+    for (const [mock, fake] of [
+      [files.readFile, async (uri: vscode.Uri) => { const bytes = written.get(uri.path) ?? outside[uri.path]; if (!bytes) throw new Error("missing"); return bytes; }],
+      [files.writeFile, async (uri: vscode.Uri, bytes: Uint8Array) => { written.set(uri.path, bytes); }],
+    ] as Array<[jest.Mock, (...args: never[]) => unknown]>) {
+      const before = mock.getMockImplementation();
+      mock.mockImplementation(fake);
+      restore.push(() => { if (before) mock.mockImplementation(before); else mock.mockReset(); });
+    }
+    return written;
+  }
+
+  afterEach(() => { for (const undo of restore) undo(); restore = []; dialog.mockReset(); warn.mockClear(); });
+
+  async function pick(picked: string, outside: Record<string, Uint8Array> = {}) {
+    const opened = await open();
+    opened.fromPage({ type: "ready" });
+    await flush();
+    const written = world(outside);
+    files.createDirectory.mockClear();
+    dialog.mockResolvedValue([vscode.Uri.file(picked.replace("<deck>", opened.folder))]);
+    opened.fromPage({ type: "pickImage", id: 7 });
+    await flush();
+    return { answer: opened.posted().find((message) => message.type === "pickedImage"), written, folder: opened.folder };
+  }
+
+  it("B7.2 refuses a file that is not an image: no path, the refusal for the editor's toast, no VS Code warning and nothing copied", async () => {
+    const { answer, written } = await pick("/elsewhere/notes.txt", { "/elsewhere/notes.txt": new Uint8Array([1]) });
+    expect(answer).toEqual({ type: "pickedImage", id: 7, refusal: "Not an image: notes.txt" });
+    expect(warn).not.toHaveBeenCalled();
+    expect(written.size).toBe(0);
+    expect(files.createDirectory).not.toHaveBeenCalled();
+  });
+
+  it("B7.2 refuses a non-image inside the deck folder too", async () => {
+    const { answer } = await pick("<deck>/assets/data.csv");
+    expect(answer).toEqual({ type: "pickedImage", id: 7, refusal: "Not an image: data.csv" });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("B7.2 copies an image from elsewhere into assets/ under a safe name; one inside the deck keeps its path", async () => {
+    const outside = await pick("/elsewhere/My photo.PNG", { "/elsewhere/My photo.PNG": new Uint8Array([1, 2]) });
+    expect(outside.answer).toEqual({ type: "pickedImage", id: 7, path: "assets/My-photo.png" });
+    expect([...outside.written.keys()]).toEqual([`${outside.folder}/assets/My-photo.png`]);
+    expect(warn).not.toHaveBeenCalled();
+
+    const inside = await pick("<deck>/assets/plot.svg");
+    expect(inside.answer).toEqual({ type: "pickedImage", id: 7, path: "assets/plot.svg" });
+    expect(inside.written.size).toBe(0);
+  });
+});

@@ -1,7 +1,8 @@
-// The shell's shared keys: undo and redo, zoom, tools, Space for the hand, slide paging, delete, deselect, duplicate, copy and paste, group and ungroup, Z for zoom to section.
+// The shell's shared keys: undo and redo, zoom, tools, Space for the hand, slide paging, delete, deselect, duplicate, copy and paste, group and ungroup, Z for zoom to section, G for the slide grid.
 import type { ShellKeyActions } from "./types.js";
 
-const usesMeta = (): boolean => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+/** Whether the platform's shortcut modifier is Cmd (else Ctrl). */
+export const usesMeta =(): boolean => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const ignored = (event: KeyboardEvent): boolean => event.defaultPrevented
   || (event.target instanceof Element && event.target.closest("input, textarea, select, .cm-editor, [contenteditable]") !== null);
@@ -33,6 +34,7 @@ function actionFor(event: KeyboardEvent, a: ShellKeyActions): (() => void) | und
     case "Delete": case "Backspace": return a.deleteSelection;
     case "Escape": return a.clearSelection;
     case "z": return a.zoomToSelection;
+    case "g": return a.toggleGrid;
     default: return undefined;
   }
 }

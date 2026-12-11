@@ -6,7 +6,7 @@ import { applyDeckEdit, type DeckEditResult } from "../../../deckEdit.js";
 import { parseDeck } from "../../../deckParse.js";
 import { isDeckSizeAllowed, listDeckSizePresets, type DeckSize } from "../../../deckSizes.js";
 import { findDeckBlock } from "../../../deckStyle.js";
-import { posterCanvas, readPosterLayout, readPosterSettings, POSTER_MAX_COLUMNS, type PosterLayout, type PosterSettings } from "../../../posterSections.js";
+import { posterCanvas, posterSettingBounds, readPosterLayout, POSTER_MAX_COLUMNS, type PosterLayout, type PosterSettingBounds, type PosterSettings } from "../../../posterSections.js";
 import { addPosterFigure, addPosterSection, movePosterSection, setPosterSettings, switchPosterOrientation, type PosterEditResult } from "../../../posterSectionEdits.js";
 import { button, field, input, row, section, select, toggle } from "./fields.js";
 import type { ShellContext } from "./types.js";
@@ -21,7 +21,7 @@ const TEXT_SIZES: ReadonlyArray<readonly [string, number]> = [["Small", 0.85], [
 const PX_PER_CM = 96 / 2.54;
 
 /** What the panel keeps between refreshes: whether Custom is chosen, the custom size being typed and the size error. */
-interface PanelState { custom: boolean; draft: DeckSize | null; error: string }
+interface PanelState { custom: boolean; draft: DeckSize | null; error: string; refused: { label: string; text: string } | null }
 
 const cmText = (px: number): string => (px / PX_PER_CM).toFixed(1);
 
@@ -91,15 +91,21 @@ function orientationSection(ctx: ShellContext, size: DeckSize, sectioned: boolea
 }
 
 /** A length field in cm over a px setting; an entry that is not a number restores the field. */
-function cmField(label: string, px: number, onPx: (px: number) => void, refresh: () => void): HTMLElement {
-  return field(label, input("number", cmText(px), (value) => {
+function cmField(label: string, px: number, maxPx: number, onPx: (px: number) => void, state: PanelState, refresh: () => void): HTMLElement[] {
+  // Floored, so the largest value the field offers is itself within the bound.
+  const max = (Math.floor((maxPx / PX_PER_CM) * 10) / 10).toFixed(1);
+  const control = field(label, input("number", cmText(px), (value) => {
     const cm = value.trim() === "" ? NaN : Number(value);
-    if (Number.isFinite(cm)) onPx(cm * PX_PER_CM);
-    else refresh();
-  }, { min: "0", step: "0.1" }));
+    const refused = Number.isFinite(cm) && cm > Number(max);
+    const shown = state.refused !== null;
+    state.refused = refused ? { label, text: `At most ${max} cm on this poster` } : null;
+    if (refused || shown || !Number.isFinite(cm)) refresh();
+    if (!refused && Number.isFinite(cm)) onPx(cm * PX_PER_CM);
+  }, { min: "0", max, step: "0.1" }));
+  return state.refused?.label === label ? [control, renderElement("p", { class: "dsh-poster-settings-error", role: "alert", text: state.refused.text })] : [control];
 }
 
-function layoutSections(ctx: ShellContext, settings: PosterSettings, refresh: () => void): HTMLElement[] {
+function layoutSections(ctx: ShellContext, settings: PosterSettings, bounds: PosterSettingBounds, state: PanelState, refresh: () => void): HTMLElement[] {
   const change = (next: PosterSettingsChange, label: string): void => commitPosterEdit(ctx, setPosterSettings(ctx.view.html, ctx.view.theme, next), label);
   const columns = field("Columns", input("number", String(settings.columns.length), (value) => {
     const count = Number(value);
@@ -107,13 +113,13 @@ function layoutSections(ctx: ShellContext, settings: PosterSettings, refresh: ()
     else refresh();
   }, { min: "1", max: String(POSTER_MAX_COLUMNS), step: "1" }));
   const margins = section("Margins",
-    cmField("Section margin", settings.sectionMargin, (px) => change({ sectionMargin: px }, "Change margins"), refresh),
-    cmField("Content margin", settings.contentMargin, (px) => change({ contentMargin: px }, "Change margins"), refresh));
-  const header = cmField("Header height", settings.headerHeight, (px) => change({ headerHeight: px }, "Change header height"), refresh);
+    ...cmField("Section margin", settings.sectionMargin, bounds.sectionMargin, (px) => change({ sectionMargin: px }, "Change margins"), state, refresh),
+    ...cmField("Content margin", settings.contentMargin, bounds.contentMargin, (px) => change({ contentMargin: px }, "Change margins"), state, refresh));
+  const header = cmField("Header height", settings.headerHeight, bounds.headerHeight, (px) => change({ headerHeight: px }, "Change header height"), state, refresh);
   const known = TEXT_SIZES.some(([, scale]) => scale === settings.typeScale);
   const options = [...(known ? [] : [[`${settings.typeScale}×`, String(settings.typeScale)] as const]), ...TEXT_SIZES.map(([label, scale]) => [label, String(scale)] as const)];
   const text = field("Text size", select(options, String(settings.typeScale), (value) => change({ typeScale: Number(value) }, "Change text size")));
-  return [section("Layout", columns, header), margins, section("Text", text)];
+  return [section("Layout", columns, ...header), margins, section("Text", text)];
 }
 
 /** Appends `<p>Text</p>` at the end of a section's content. */
@@ -127,13 +133,25 @@ function appendText(id: string): (html: string) => DeckEditResult {
   };
 }
 
+/** The section of `column` that `result` has and `before` did not. */
+function addedSection(before: ReadonlySet<string>, result: PosterEditResult, column: number): string | undefined {
+  if (!result.ok) return undefined;
+  return readPosterLayout(result.html, result.theme)?.columns[column]?.map((box) => box.id).find((candidate) => !before.has(candidate));
+}
+
+/** Commits an edit that added the section `id` and, as for a new text block, selects it and opens its placeholder title for typing. */
+function commitNewSection(ctx: ShellContext, result: PosterEditResult, id: string | undefined, label: string): void {
+  commitPosterEdit(ctx, result, label);
+  if (!result.ok || !id) return;
+  ctx.editor.selectBlocks([id]);
+  ctx.editor.editNewText(id);
+}
+
 /** Adds a section to `column` and moves it to just after the section at `index`. */
 function addSectionBelow(ctx: ShellContext, layout: PosterLayout, column: number, index: number): void {
-  const before = new Set(layout.columns.flat().map((box) => box.id));
   const added = addPosterSection(ctx.view.html, ctx.view.theme, column);
-  if (!added.ok) return commitPosterEdit(ctx, added, "Add section");
-  const id = readPosterLayout(added.html, added.theme)?.columns[column]?.map((box) => box.id).find((candidate) => !before.has(candidate));
-  commitPosterEdit(ctx, id ? movePosterSection(added.html, added.theme, id, column, index + 1) : added, "Add section");
+  const id = addedSection(new Set(layout.columns.flat().map((box) => box.id)), added, column);
+  commitNewSection(ctx, added.ok && id ? movePosterSection(added.html, added.theme, id, column, index + 1) : added, id, "Add section");
 }
 
 async function addFigure(ctx: ShellContext, id: string): Promise<void> {
@@ -160,14 +178,14 @@ function sectionActions(ctx: ShellContext, layout: PosterLayout): HTMLElement | 
 /** The Poster Settings panel of the current poster; `refresh` redraws it from the editor's view. */
 export function createPosterSettings(ctx: ShellContext): { element: HTMLElement; refresh(): void } {
   const element = renderElement("aside", { class: "dw-props dsh-props dsh-poster-settings", "aria-label": "Poster settings" });
-  const state: PanelState = { custom: false, draft: null, error: "" };
+  const state: PanelState = { custom: false, draft: null, error: "", refused: null };
   const refresh = (): void => {
     const canvas = posterCanvas(ctx.view.html);
     const title = renderElement("div", { class: "dw-props-title", text: "Poster" });
     if (!canvas) return element.replaceChildren(title);
     const layout = readPosterLayout(ctx.view.html, ctx.view.theme);
     const children: Array<HTMLElement | null> = [title, sizeSection(ctx, state, canvas.size, layout !== null, refresh), orientationSection(ctx, canvas.size, layout !== null)];
-    if (layout) children.push(...layoutSections(ctx, readPosterSettings(ctx.view.theme, canvas.width, canvas.height), refresh), sectionActions(ctx, layout));
+    if (layout) children.push(...layoutSections(ctx, layout.settings, posterSettingBounds(canvas.width, canvas.height, layout.settings.columns, layout.settings.sectionMargin), state, refresh), sectionActions(ctx, layout));
     else children.push(section("Sections", button("Use sections", () => useSections(ctx), "panel-left")));
     element.replaceChildren(...children.filter((child): child is HTMLElement => child !== null));
     if (ctx.view.readOnly) for (const control of Array.from(element.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("button, input, select"))) control.disabled = true;
@@ -179,9 +197,11 @@ export function createPosterSettings(ctx: ShellContext): { element: HTMLElement;
 /** Turns an unsectioned poster into a sectioned one with a section per column. */
 function useSections(ctx: ShellContext): void {
   let result: PosterEditResult = { ok: true, html: ctx.view.html, theme: ctx.view.theme };
+  let first: string | undefined;
   for (const column of [0, 1, 2]) {
     if (!result.ok) break;
     result = addPosterSection(result.html, result.theme, column);
+    first ??= addedSection(new Set(), result, column);
   }
-  commitPosterEdit(ctx, result, "Use sections");
+  commitNewSection(ctx, result, first, "Use sections");
 }

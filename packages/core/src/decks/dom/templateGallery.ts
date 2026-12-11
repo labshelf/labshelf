@@ -5,14 +5,19 @@ import { deckSizeOrientation, orientDeckSize, type DeckKind, type DeckSize, type
 import { DECK_STYLE_PRESETS } from "../deckStylePresets.js";
 import { sameSize } from "../deckSizes.js";
 import { DEFAULT_DECK_STYLE, type DeckStyle } from "../deckStyleTokens.js";
-import { deckGalleryHeading, listDeckTemplates, listTemplateSizes, type DeckTemplate, type DeckTemplateChoice, type DeckTemplateFormat, type DeckTemplateGalleryInit } from "../deckTemplates.js";
+import { MAX_DECK_TITLE, deckGalleryHeading, listDeckTemplates, listTemplateSizes, parseDeckTemplateChoice, type DeckTemplate, type DeckTemplateChoice, type DeckTemplateFormat, type DeckTemplateGalleryInit } from "../deckTemplates.js";
 
-export interface DeckTemplateGalleryOptions extends DeckTemplateGalleryInit { onCreate(choice: DeckTemplateChoice): void; onCancel(): void }
+/** onCreate may return a promise: the gallery waits for it, and when it throws or rejects shows the error and stays as it is. */
+export interface DeckTemplateGalleryOptions extends DeckTemplateGalleryInit { onCreate(choice: DeckTemplateChoice): void | Promise<void>; onCancel(): void }
+
+/** A mounted gallery: showError puts a failure of the host under the choices, with the input kept. */
+export interface DeckTemplateGallery { readonly element: HTMLElement; showError(message: string): void; destroy(): void }
 
 type Orientation = "portrait" | "landscape";
 interface Palette { label: string; name: string; style: DeckStyle | null; kit: boolean }
 
 const KIND_LABEL: Record<DeckKind, string> = { talk: "Presentation", poster: "Poster" };
+const KIND_NOUN: Record<DeckKind, string> = { talk: "talk", poster: "poster" };
 const FORMAT_LABEL: Record<DeckTemplateFormat, string> = { html: "Visual", latex: "LaTeX", typst: "Typst" };
 const SWATCH_TOKENS = ["primary", "accent", "background", "text"] as const;
 
@@ -97,8 +102,12 @@ interface GalleryView {
   state: GalleryState;
   title: HTMLInputElement;
   create: HTMLButtonElement;
-  /** Says why Create is disabled: shown while the title is empty. */
+  /** Says why Create is disabled: shown while the choice does not parse. */
   hint: HTMLElement;
+  /** The failure of the last create, until the next change. */
+  error: HTMLElement;
+  /** True while the host is creating, so one choice is created once. */
+  busy: boolean;
   cancel: HTMLButtonElement;
   slots: { kind: HTMLElement; format: HTMLElement; template: HTMLElement; size: HTMLElement; palette: HTMLElement };
   element: HTMLElement;
@@ -117,8 +126,10 @@ let hintIds = 0;
 /** The gallery's elements, empty slots included, laid out in order. */
 function createGalleryView(options: DeckTemplateGalleryOptions): GalleryView {
   const formats: DeckTemplateFormat[] = options.formats.length > 0 ? [...options.formats] : ["html"];
-  const title = renderElement("input", { type: "text", class: "ls-input dtg-title-input", "aria-label": "Title" });
-  const hint = renderElement("span", { class: "dtg-hint", id: `dtg-hint-${++hintIds}`, text: "Enter a title to create" });
+  const title = renderElement("input", { type: "text", class: "ls-input dtg-title-input", "aria-label": "Title", maxlength: String(MAX_DECK_TITLE) });
+  const hint = renderElement("span", { class: "dtg-hint", id: `dtg-hint-${++hintIds}` });
+  const error = renderElement("span", { class: "dtg-error", role: "alert" });
+  error.hidden = true;
   const create = renderElement("button", { type: "button", class: "ls-btn ls-btn-primary dtg-create", text: "Create", "aria-describedby": hint.id });
   const cancel = renderElement("button", { type: "button", class: "ls-btn dtg-cancel", text: "Cancel" });
   const slots = {
@@ -133,12 +144,13 @@ function createGalleryView(options: DeckTemplateGalleryOptions): GalleryView {
     renderElement("h2", { class: "dtg-heading", text: heading }),
     slots.kind, slots.format,
     renderElement("label", { class: "dtg-field" }, renderElement("span", { class: "dtg-label", text: "Title" }), title),
+    hint,
     renderElement("div", { class: "dtg-label", text: "Template" }), slots.template,
     slots.size,
     renderElement("div", { class: "dtg-label", text: "Palette" }), slots.palette,
-    renderElement("div", { class: "dtg-actions" }, hint, cancel, create));
+    renderElement("div", { class: "dtg-actions" }, error, cancel, create));
   const state: GalleryState = { kind: options.kind ?? "talk", format: formats[0]!, template: "generic", orientation: "portrait", size: { w: 1920, h: 1080, unit: "px" }, palette: 0 };
-  return { options, formats, palettes: createGalleryPalettes(options), state, title, create, hint, cancel, slots, element };
+  return { options, formats, palettes: createGalleryPalettes(options), state, title, create, hint, error, busy: false, cancel, slots, element };
 }
 
 function renderKind(view: GalleryView): void {
@@ -175,6 +187,8 @@ function renderTemplates(view: GalleryView): void {
     return card;
   });
   slots.template.replaceChildren(group("Template", "dtg-cards", ...cards));
+  // Every change of the choice redraws the cards, so this is where Create follows it.
+  syncCreate(view);
 }
 
 /** The size the gallery keeps for the presets on offer: the current one, its poster orientation, the kind's default, or the first. */
@@ -238,18 +252,69 @@ function changed(view: GalleryView): void {
   renderTemplates(view);
 }
 
+/** The choice as it stands, unchecked. */
+const rawChoice = (view: GalleryView): DeckTemplateChoice => {
+  const { state, title, palettes } = view;
+  return { kind: state.kind, format: state.format, template: state.template, title: title.value, size: { ...state.size }, style: palettes[state.palette]!.style };
+};
+
+/** Why the choice does not parse, in plain words. */
+function refusalReason(view: GalleryView): string {
+  const { state, title } = view;
+  const text = title.value.trim();
+  if (text === "") return `Give the ${KIND_NOUN[state.kind]} a title.`;
+  if (text.length > MAX_DECK_TITLE) return `The title can have at most ${MAX_DECK_TITLE} characters.`;
+  const made = `a ${FORMAT_LABEL[state.format]} ${KIND_NOUN[state.kind]}`;
+  if (!listDeckTemplates(state.kind, state.format).some((entry) => entry.id === state.template)) return `Choose a template for ${made}.`;
+  if (!listTemplateSizes(state.kind, state.format).some((preset) => sameSize(preset.size, state.size))) return `This size is not offered for ${made}.`;
+  return `This choice cannot be created as ${made}.`;
+}
+
+/** Enables Create exactly when the choice parses and no create is pending, else says why under the title; returns the parsed choice. */
+function syncCreate(view: GalleryView): DeckTemplateChoice | null {
+  const choice = parseDeckTemplateChoice(rawChoice(view));
+  view.create.disabled = choice === null || view.busy;
+  view.hint.hidden = choice !== null;
+  view.hint.textContent = choice === null ? refusalReason(view) : "";
+  return choice;
+}
+
+function showGalleryError(view: GalleryView, message: string): void {
+  view.error.textContent = message;
+  view.error.hidden = message === "";
+}
+
+/** Hands the parsed choice to the host and waits for it; a failure is shown in place and the gallery stays as it is. */
+function submitChoice(view: GalleryView): void {
+  if (view.busy) return;
+  const choice = syncCreate(view);
+  if (!choice) return;
+  const failed = (error: unknown): void => showGalleryError(view, error instanceof Error && error.message !== "" ? error.message : "The deck could not be created.");
+  showGalleryError(view, "");
+  let pending: void | Promise<void>;
+  try {
+    pending = view.options.onCreate(choice);
+  } catch (error) {
+    failed(error);
+    return;
+  }
+  if (!(pending instanceof Promise)) return;
+  view.busy = true;
+  syncCreate(view);
+  void pending.catch(failed).then(() => {
+    view.busy = false;
+    syncCreate(view);
+  });
+}
+
 /** Wires the title, keys and buttons; returns the function that removes them. */
 function wireGallery(view: GalleryView): () => void {
-  const { options, state, title, create, hint, cancel, element, palettes } = view;
-  const syncCreate = (): void => {
-    create.disabled = title.value.trim() === "";
-    hint.hidden = !create.disabled;
+  const { options, title, create, cancel, element } = view;
+  const onTitleInput = (): void => {
+    showGalleryError(view, "");
+    syncCreate(view);
   };
-  const submit = (): void => {
-    const text = title.value.trim();
-    if (text === "") return;
-    options.onCreate({ kind: state.kind, format: state.format, template: state.template, title: text, size: { ...state.size }, style: palettes[state.palette]!.style });
-  };
+  const submit = (): void => submitChoice(view);
   const onTitleKey = (event: KeyboardEvent): void => {
     if (event.key !== "Enter" || event.isComposing) return;
     event.preventDefault();
@@ -261,14 +326,13 @@ function wireGallery(view: GalleryView): () => void {
     options.onCancel();
   };
   const onCancelClick = (): void => options.onCancel();
-  title.addEventListener("input", syncCreate);
+  title.addEventListener("input", onTitleInput);
   title.addEventListener("keydown", onTitleKey);
   element.addEventListener("keydown", onKey);
   create.addEventListener("click", submit);
   cancel.addEventListener("click", onCancelClick);
-  syncCreate();
   return () => {
-    title.removeEventListener("input", syncCreate);
+    title.removeEventListener("input", onTitleInput);
     title.removeEventListener("keydown", onTitleKey);
     element.removeEventListener("keydown", onKey);
     create.removeEventListener("click", submit);
@@ -276,11 +340,11 @@ function wireGallery(view: GalleryView): () => void {
   };
 }
 
-export function mountDeckTemplateGallery(host: HTMLElement, options: DeckTemplateGalleryOptions): { readonly element: HTMLElement; destroy(): void } {
+export function mountDeckTemplateGallery(host: HTMLElement, options: DeckTemplateGalleryOptions): DeckTemplateGallery {
   const view = createGalleryView(options);
   const unwire = wireGallery(view);
   changed(view);
   renderPalettes(view);
   host.append(view.element);
-  return { element: view.element, destroy() { unwire(); view.element.remove(); } };
+  return { element: view.element, showError: (message) => showGalleryError(view, message), destroy() { unwire(); view.element.remove(); } };
 }

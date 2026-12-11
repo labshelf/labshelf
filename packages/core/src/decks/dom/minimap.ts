@@ -32,7 +32,7 @@ const place = (element: HTMLElement, box: Box, scale: number): void => {
 const showsAll = (page: { width: number; height: number }, view: Box): boolean =>
   view.left <= SLACK && view.top <= SLACK && view.left + view.width >= page.width - SLACK && view.top + view.height >= page.height - SLACK;
 
-/** The minimap's styled elements: the viewport box, the page sheet that holds the boxes and the frame floating over the stage. */
+/** The minimap's styled elements: the viewport box, the page sheet that holds the boxes and the frame floating over the stage, above the stage's handles and floating bar (as the zoom bar is). */
 function createMinimapElements(): { view: HTMLElement; sheet: HTMLElement; element: HTMLElement } {
   const view = renderElement("div", { class: "dsh-minimap-view" });
   Object.assign(view.style, { border: "1.5px solid var(--ls-focus)", background: "color-mix(in srgb, var(--ls-focus) 12%, transparent)", boxSizing: "border-box", pointerEvents: "none" });
@@ -40,7 +40,7 @@ function createMinimapElements(): { view: HTMLElement; sheet: HTMLElement; eleme
   Object.assign(sheet.style, { position: "relative", overflow: "hidden", cursor: "pointer", background: "var(--ls-bg)", touchAction: "none" });
   const element = renderElement("div", { class: "dsh-minimap-frame", role: "region", "aria-label": "Poster overview" }, sheet);
   Object.assign(element.style, {
-    position: "absolute", right: "var(--ls-space-5)", bottom: "calc(var(--ls-space-5) + 40px)", zIndex: "3", padding: "4px",
+    position: "absolute", right: "var(--ls-space-5)", bottom: "calc(var(--ls-space-5) + 40px)", zIndex: "4", padding: "4px",
     border: "1px solid var(--ls-border)", borderRadius: "var(--ls-radius)", background: "var(--ls-widget-bg)", boxShadow: "var(--ls-widget-shadow)",
   });
   return { view, sheet, element };

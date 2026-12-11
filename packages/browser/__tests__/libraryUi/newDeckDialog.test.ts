@@ -118,6 +118,25 @@ describe("openNewDeckDialog", () => {
   });
 });
 
+describe("openNewDeckDialog with a create step (B22)", () => {
+  it("stays open with the input and shows the error when creating fails, then closes when it succeeds", async () => {
+    const create = jest.fn<Promise<void>, [unknown]>().mockRejectedValueOnce(new Error("The folder cannot be written")).mockResolvedValueOnce(undefined);
+    const result = openNewDeckDialog({ kind: "talk", formats: ["html"], kits: [] }, create);
+    await tick();
+    typeTitle("Thesis defence");
+    control("Create").click();
+    await tick();
+    expect((await settled(result)).done).toBe(false);
+    expect(dialog()).not.toBeNull();
+    expect(text(document.querySelector(".dtg-error")!)).toBe("The folder cannot be written");
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="Title"]')?.value).toBe("Thesis defence");
+    control("Create").click();
+    await expect(result).resolves.toMatchObject({ title: "Thesis defence" });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(dialog()).toBeNull();
+  });
+});
+
 describe("createDeck with a picker", () => {
   const choice = (over: Partial<DeckTemplateChoice>): DeckTemplateChoice => ({
     kind: "talk", format: "html", template: "generic", title: "My Defense", size: { w: 1920, h: 1080, unit: "px" }, style: null, ...over,
@@ -183,6 +202,26 @@ describe("createDeck with a picker", () => {
     const path = await createDeck(fs, latexProject, "talk", { pick: async () => choice({ title: "My Defense" }) });
     expect(path).toMatch(/^talks\/my-defense[^/]+\/deck\.html$/);
     expect(path).not.toBe("talks/my-defense/deck.html");
+  });
+
+  it("B22 without a picker a failed write shows in the open gallery, and the next Create writes the deck", async () => {
+    const fs = writableFs();
+    const writeText = fs.writeText;
+    let fail = true;
+    fs.writeText = async (path: string, value: string) => { if (fail) throw new Error("The folder cannot be written"); await writeText(path, value); };
+    const result = createDeck(fs, latexProject, "talk");
+    await tick();
+    const title = dialog()!.querySelector<HTMLInputElement>('input[aria-label="Title"]')!;
+    title.value = "My Defense";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    control("Create").click();
+    await tick();
+    expect(text(dialog()!)).toContain("The folder cannot be written");
+    expect(title.value).toBe("My Defense");
+    fail = false;
+    control("Create").click();
+    await expect(result).resolves.toMatch(/^talks\/my-defense[^/]*\/deck\.html$/);
+    expect(dialog()).toBeNull();
   });
 
   it("A6 without a picker the gallery opens in the page and Cancel returns undefined", async () => {

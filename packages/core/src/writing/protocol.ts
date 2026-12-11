@@ -41,7 +41,7 @@ export type SourceEditorCommand =
 
 export type SourceEditorInbound =
   | { type: "init"; path: string; projectId: string; language: "latex" | "typst"; text: string; lineBreak: "\n" | "\r\n"; version: number; readOnly: boolean; dirty: boolean; review?: { mode: ReviewMode; author: string }; mathPreview?: boolean; spelling?: boolean; typing?: TypingHelpers; selectionPopup?: SelectionPopupPrefs }
-  | { type: "updates"; version: number; updates: SourceUpdate[] }
+  | { type: "updates"; version: number; updates: SourceUpdate[]; hostUndo?: true }
   | { type: "resync"; text: string; version: number }
   | { type: "dirty"; dirty: boolean }
   | { type: "reveal"; line: number }
@@ -87,8 +87,9 @@ type SourceEditorRequestMethod =
   // Pastes from other applications: an image saved under figures/ beside the file ({ name, base64 } → { path }, project-relative,
   // the first free name), and the paper a DOI or arXiv id names added to the library ({ input } → its PaperRecord).
   | "saveAsset" | "importPaper"
-  // The talk and poster workspace: the built PDF, a build, an image pick, Export PDF and the problems list.
-  | "deckPdf" | "deckBuild" | "deckPickImage" | "deckDropImage" | "deckExportPdf" | "deckStylePreview" | "showProblems"
+  // The talk and poster workspace: the built PDF, a build, an image pick, Export PDF and the problems list; deckOpenFile opens an included
+  // file beside the talk, deckPresent ({ page }, 1-based) opens Present at the page selected in the workspace.
+  | "deckPdf" | "deckBuild" | "deckPickImage" | "deckDropImage" | "deckExportPdf" | "deckStylePreview" | "showProblems" | "deckOpenFile" | "deckPresent"
   // The library's deck Kits: list, save (a kit with an optional logo as base64) and an image pick that gives bytes.
   | "deckKits" | "deckSaveKit" | "deckPickKitImage"
   // The project glossary: the panel's composed view ({ view, readOnlyReason? }), one panel action ({ action }), the own entries for the hover,
@@ -239,7 +240,7 @@ function parseInboundBody(value: Record<string, unknown>): SourceEditorInbound |
       return parseInit(value);
     case "updates": {
       const updates = parseList(value.updates, parseUpdate);
-      return isNumber(value.version) && updates ? { type: "updates", version: value.version, updates } : undefined;
+      return isNumber(value.version) && updates ? { type: "updates", version: value.version, updates, ...(value.hostUndo === true ? { hostUndo: true as const } : {}) } : undefined;
     }
     case "resync":
       return isString(value.text) && isNumber(value.version) ? { type: "resync", text: value.text, version: value.version } : undefined;
@@ -415,6 +416,8 @@ const PARAMS: Record<SourceEditorRequestMethod, Parse<Record<string, unknown>>> 
   deckExportPdf: (p) => isRecord(p) ? {} : undefined,
   deckStylePreview: (p) => isRecord(p) && typeof p.text === "string" && typeof p.key === "string" && isNumber(p.page) ? { path: typeof p.path === "string" ? p.path : "", text: p.text, page: p.page, key: p.key } : undefined,
   showProblems: (p) => isRecord(p) ? {} : undefined,
+  deckOpenFile: parsePathAtLine,
+  deckPresent: (p) => isRecord(p) && isNumber(p.page) && Number.isInteger(p.page) && p.page >= 1 ? { page: p.page } : undefined,
   deckKits: (p) => isRecord(p) ? {} : undefined,
   deckSaveKit: (p) => {
     if (!isRecord(p) || !isRecord(p.kit)) { return undefined; }

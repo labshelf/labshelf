@@ -2,7 +2,7 @@
 // thumbnails and the current slide's notes. A poster gets a bar with Real size, its print size and a print check of text too small at that
 // size. Both fit one page to the view.
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { smallTextThresholdPt } from "../../decks/index.js";
+import { smallTextThresholdPt, talkPageLabel } from "../../decks/index.js";
 import { renderElement, showMenu, type MenuItem } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/index.js";
 import type { PreviewBuildRoot, PreviewDeck, WebviewToHost } from "../index.js";
@@ -88,16 +88,13 @@ interface TalkView {
 
 function createTalkView(ctx: ReaderContext, dom: DeckDom, deck: () => PreviewDeck | undefined, present: () => void): TalkView {
   let drawn: PDFDocumentProxy | undefined;
-  let slideOfPage: number[] | null = null;
-  // A page of a section divider maps to -1 (no source slide); it reads as a plain page.
+  let pages: PreviewDeck | null = null;
+  // A page of a section divider maps to -1 (no source slide): it has no notes.
   const slideAt = (page: number): number | undefined => {
-    const slide = slideOfPage?.[page - 1];
+    const slide = pages?.slideOfPage?.[page - 1];
     return slide === undefined || slide < 0 ? undefined : slide;
   };
-  const label = (page: number): string => {
-    const slide = slideAt(page);
-    return slide === undefined ? String(page) : String(slide + 1);
-  };
+  const label = (page: number): string => talkThumbLabel(page, pages);
   const position = renderElement("span", { class: "rd-deck-position" });
 
   const sync = (): void => {
@@ -105,8 +102,7 @@ function createTalkView(ctx: ReaderContext, dom: DeckDom, deck: () => PreviewDec
     if (talk?.kind !== "talk") return;
     const page = ctx.pdfViewer.currentPageNumber;
     const slide = slideAt(page);
-    const pages = ctx.pdfDocument.numPages;
-    position.textContent = slide === undefined ? `Page ${page} of ${pages}` : `Slide ${slide + 1} of ${Math.max(0, ...(slideOfPage ?? [])) + 1} · page ${page} of ${pages}`;
+    position.textContent = talkPageLabel(page - 1, ctx.pdfDocument.numPages, pages);
     const note = slide === undefined ? "" : talk.notes?.[slide] ?? "";
     dom.notes.textContent = note || "No notes for this slide.";
     dom.notes.classList.toggle("rd-deck-notes-empty", !note);
@@ -124,13 +120,20 @@ function createTalkView(ctx: ReaderContext, dom: DeckDom, deck: () => PreviewDec
     dom.bar.replaceChildren(barButton("play", "Present", present), position, renderElement("span", { class: "rd-deck-spacer" }), notesButton);
     if (drawn !== document) {
       drawn = document;
-      slideOfPage = deck()?.slideOfPage ?? null;
+      pages = deck() ?? null;
       void drawStrip(ctx, dom.strip, document, () => ctx.pdfDocument, label).then(sync);
     }
     sync();
   };
 
-  return { show, sync, redraw: (forgetSlides = false) => { drawn = undefined; if (forgetSlides) slideOfPage = null; } };
+  return { show, sync, redraw: (forgetSlides = false) => { drawn = undefined; if (forgetSlides) pages = null; } };
+}
+
+/** A strip thumbnail's caption for 1-based `page`: the frame number the footer shows, nothing for an unnumbered frame, else the page number. */
+export function talkThumbLabel(page: number, deck: PreviewDeck | null | undefined): string {
+  const number = deck?.numberOfPage?.[page - 1] ?? 0;
+  if (number > 0) return String(number);
+  return deck?.numberOfPage && (deck.slideOfPage?.[page - 1] ?? -1) >= 0 ? "" : String(page);
 }
 
 /** The poster tools: Real size, the print size and the print check, whose menu lists the text too small at print size. */
