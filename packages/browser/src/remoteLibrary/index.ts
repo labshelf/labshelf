@@ -2,9 +2,9 @@
 // and the pull of the edits made on /open/ on this library, one job at a time, and the deck export the share links and the Mirror share.
 import {
   applyMirrorEdits, bindMirrorBucket, createAccessTokenReader, createAccountRemote, createMirrorRelay, createMirrorRunner, createOwnerRemoteAccess,
-  exportDeckFromFiles, parseMirrorState, posixPathOps, selectMirrorFiles, serializeMirrorState, unbindMirrorBucket,
+  exportDeckFromFiles, parseMirrorState, posixPathOps, pullCloudLibrary, selectMirrorFiles, serializeMirrorState, unbindMirrorBucket,
   type AccountRemote, type DeckFileIo, type ILogger, type LibraryFileSystem,
-  type MirrorEditFiles, type MirrorPaper, type MirrorRelay, type MirrorSelectionDeps, type MirrorStateStore, type MirrorStorage,
+  type MirrorEditFiles, type MirrorPaper, type MirrorPullFiles, type MirrorRelay, type MirrorSelectionDeps, type MirrorStateStore, type MirrorStorage,
   type PaperRecord, type RelayAccount, type RemoteAccess, type RemoteAccessResult,
 } from "@labshelf/core";
 import { bx } from "../platform";
@@ -74,9 +74,10 @@ export function createDeckExporter(fs: Pick<LibraryFileSystem, "stat" | "readFil
   return (deckPath) => exportDeckFromFiles(deckPath, io);
 }
 
-/** The library files the edits made on /open/ reach, over the page's (atomic) library file system. */
-export function createPageEditFiles(fs: Pick<LibraryFileSystem, "stat" | "readFile" | "writeFile" | "ensureDir" | "deleteFile">): MirrorEditFiles {
+/** The library files the edits made on /open/ and the pull of a cloud-primary library reach, over the page's (atomic) library file system. */
+export function createPageEditFiles(fs: Pick<LibraryFileSystem, "stat" | "readFile" | "writeFile" | "ensureDir" | "deleteFile">): MirrorPullFiles {
   return {
+    makeDir: (path) => fs.ensureDir(path),
     readBytes: async (path) => ((await fs.stat(path))?.isFile ? fs.readFile(path) : undefined),
     writeBytes: async (path, bytes) => {
       const parent = posixPathOps.dirname(path);
@@ -129,6 +130,8 @@ export interface PageRemoteAccessDeps {
   /** Registers the directory row with the current relay (the invitations' `registerDirectory`); never turns invitations by email on. */
   registerDirectory(): Promise<void>;
   papers(): PaperRecord[] | Promise<PaperRecord[]>;
+  /** Reloads the page's paper records after the pull of a cloud-primary library wrote files, so the first run selects them. */
+  reloadLibrary?(): Promise<void>;
   fs: LibraryFileSystem;
   log: ILogger;
 }
@@ -181,6 +184,10 @@ async function buildMirror(deps: PageRemoteAccessDeps, account: RelayAccount, re
   // Remote access needs only the row labshelf.org/app reads; invitations by email stay as the owner set them.
   const access = createOwnerRemoteAccess({
     accessToken, fetch: fetchNow, relayUrl: account.relayUrl, registerDirectory: () => deps.registerDirectory(), relay, runner, state, selection,
+    pull: async () => {
+      await pullCloudLibrary({ relay, files, state });
+      await deps.reloadLibrary?.();
+    },
   });
   return { access, runner, relay, state, files };
 }

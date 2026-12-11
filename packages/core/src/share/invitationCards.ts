@@ -19,7 +19,7 @@ export interface CardFlow {
   setInvitationsEnabled: (on: boolean) => Promise<void>;
   updateAfterRotation: (change: { previousUrl: string; relayUrl: string }) => Promise<void>;
   registerDirectory: () => Promise<void>;
-  syncDirectory: (options?: { remoteAccess?: boolean }) => Promise<void>;
+  syncDirectory: (options?: { remoteAccess?: boolean; refresh?: boolean }) => Promise<void>;
 }
 
 /** Runs `run` on every open share; a share that fails is logged and skipped. */
@@ -49,9 +49,10 @@ async function register(context: InvitationContext, state: Ready, relayUrl: stri
  * Registers the row with `relayUrl` when it names another relay, or when there is none and `create`; never touches the switch or the
  * cards. The row may predate the switch (Remote access registers it too), so it is read from the directory rather than assumed.
  */
-async function followRelay(context: InvitationContext, relayUrl: string, create: boolean): Promise<void> {
+/** `refresh` registers a row that already names the relay again, as a new owner secret (an adopted relay) needs for its inbox token. */
+async function followRelay(context: InvitationContext, relayUrl: string, create: boolean, refresh = false): Promise<void> {
   const row = await context.directory!.self();
-  if (row === undefined ? !create : row === relayUrl) { return; }
+  if (row === undefined ? !create : row === relayUrl && !refresh) { return; }
   const state = await context.ready(true);
   if (state) { await register(context, state, relayUrl); }
 }
@@ -123,13 +124,13 @@ export function createCards(context: InvitationContext, inbox: InboxReset): Card
       if (!state) { throw new Error(NO_RELAY); }
       await register(context, state, state.account.relayUrl);
     },
-    syncDirectory: async ({ remoteAccess = false } = {}) => {
+    syncDirectory: async ({ remoteAccess = false, refresh = false } = {}) => {
       const invitationPorts = context.invitationPorts;
       if (!invitationPorts) { return; }
       try {
         const account = await context.ports.relay.get();
         if (!account) { return; }
-        await followRelay(context, account.relayUrl, remoteAccess || await invitationPorts.enabled.get());
+        await followRelay(context, account.relayUrl, remoteAccess || await invitationPorts.enabled.get(), refresh);
       } catch (error) {
         await context.ports.logger.error(LOG_MODULE, error, { action: "move the directory row to the current relay" });
       }

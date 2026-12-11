@@ -43,7 +43,7 @@ function call(w: ReturnType<typeof world>, method: string, path: string, init: {
 describe("cloudflare proxy forwards allow-listed calls", () => {
   const allowed: [string, string][] = [
     ["GET", "/accounts"], ["GET", "/accounts?per_page=50"], ["GET", "/user"], ["GET", "/user/tokens/verify"],
-    ["GET", "/accounts/a1/storage/kv/namespaces"], ["POST", "/accounts/a1/storage/kv/namespaces"], ["DELETE", "/accounts/a1/storage/kv/namespaces/ns_1"],
+    ["GET", "/accounts/a1/storage/kv/namespaces"], ["GET", "/accounts/a1/storage/kv/namespaces?per_page=100"], ["POST", "/accounts/a1/storage/kv/namespaces"], ["DELETE", "/accounts/a1/storage/kv/namespaces/ns_1"],
     ["GET", "/accounts/a1/workers/subdomain"], ["PUT", "/accounts/a1/workers/subdomain"],
     ["GET", "/accounts/a1/workers/scripts"], ["PUT", "/accounts/a1/workers/scripts/my-relay"], ["DELETE", "/accounts/a1/workers/scripts/my-relay?force=true"],
     ["GET", "/accounts/a1/workers/scripts/my-relay/settings"], ["PUT", "/accounts/a1/workers/scripts/my-relay/secrets"],
@@ -107,7 +107,7 @@ describe("cloudflare proxy refuses everything else", () => {
     ["GET", "/accounts/a1/workers/scripts/my-relay"], ["POST", "/accounts/a1/workers/scripts/my-relay/secrets"],
     ["GET", "/accounts/../zones"], ["GET", "/accounts/%2e%2e/zones"], ["GET", "/accounts/a1/workers/scripts/../../../../x"], ["GET", "/accounts/a.b/workers/scripts"], ["GET", "/accounts/a%2F1/workers/scripts"],
     ["GET", "/accounts?foo=1"], ["GET", "/accounts?per_page=abc"], ["GET", "/accounts?per_page=5&per_page=6"], ["DELETE", "/accounts/a1/workers/scripts/x?force=false"],
-    ["GET", "/accounts?per_page=5&x=1"],
+    ["GET", "/accounts?per_page=5&x=1"], ["POST", "/graphql"],
   ];
 
   it.each(refused)("answers 403 forbidden for %s %s without calling Cloudflare", async (method, path) => {

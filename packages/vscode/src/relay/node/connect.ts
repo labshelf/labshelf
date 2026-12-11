@@ -39,6 +39,8 @@ export interface RelayDeps {
 export interface ConnectDeps extends RelayDeps {
   /** Offers the relay to the shared projects connected on this device. */
   offerToShares(): Promise<void>;
+  /** Registers an existing directory row again after connect adopted the relay, whose owner secret is new; never throws. */
+  refreshDirectory?(): Promise<void>;
 }
 
 async function confirmSignIn(): Promise<boolean> {
@@ -104,17 +106,26 @@ async function chooseAccount(accounts: CloudflareAccount[]): Promise<string | un
   return picked?.id;
 }
 
-async function deployRelayAccount(deps: ConnectDeps): Promise<string | undefined> {
+const PROGRESS_STEPS = {
+  deploying: "uploading the relay",
+  adopting: "connecting to the relay already in your account",
+  waiting: "waiting for its address to answer, which takes up to 4 minutes the first time",
+} as const;
+
+async function deployRelayAccount(deps: ConnectDeps): Promise<{ relayUrl: string; adopted: boolean } | undefined> {
   const progress = createLazyProgress("Setting up your relay on Cloudflare");
+  let adopted = false;
   try {
-    return await connectRelayAccount({
+    const relayUrl = await connectRelayAccount({
       ...createRelayAccountDeps(deps),
       chooseCredential: () => chooseCredential(deps),
       chooseAccount,
       script: readRelayWorkerScript(),
       offerToShares: () => { progress.close(); return deps.offerToShares(); },
-      progress: (step) => progress.report(step === "deploying" ? "uploading the relay" : "waiting for its address to answer, which takes up to 4 minutes the first time"),
+      adopted: async () => { adopted = true; await deps.refreshDirectory?.(); },
+      progress: (step) => progress.report(PROGRESS_STEPS[step]),
     });
+    return relayUrl === undefined ? undefined : { relayUrl, adopted };
   } finally {
     progress.close();
   }
@@ -131,9 +142,13 @@ export async function connectRelay(deps: ConnectDeps): Promise<boolean> {
     return true;
   }
   try {
-    const relayUrl = await deployRelayAccount(deps);
-    if (relayUrl) { void vscode.window.showInformationMessage(`Cloudflare connected. Your shared projects open here and the ones you share later list your relay at ${relayUrl}.`); }
-    return relayUrl !== undefined;
+    const connected = await deployRelayAccount(deps);
+    if (connected?.adopted) {
+      void vscode.window.showInformationMessage("LabShelf found your library in Cloudflare and connected to it.");
+    } else if (connected) {
+      void vscode.window.showInformationMessage(`Cloudflare connected. Your shared projects open here and the ones you share later list your relay at ${connected.relayUrl}.`);
+    }
+    return connected !== undefined;
   } catch (error) {
     reportRelayFailure(deps.logger, "connect Cloudflare", error);
     return false;

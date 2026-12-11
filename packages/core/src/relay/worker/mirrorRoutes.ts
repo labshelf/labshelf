@@ -192,8 +192,12 @@ export async function answerMirrorRequest(request: Request, env: RelayEnv, deps:
   const isBatch = route === `POST ${MIRROR_ROUTE.editBatch}`;
   const isEdit = pathname.startsWith(MIRROR_ROUTE.edit) && (request.method === "PUT" || request.method === "DELETE");
   if (!isIndex && !isEdit && !isBatch) { return createNotFoundAnswer(); }
+  if (isIndex) {
+    // CONTRACT: the owner's page reads the index with a session, a host pulling a cloud-primary library with the owner secret.
+    const allowed = (await hasValidSession(request, env, deps.now())) || (await checkOwnerSecret(request, env, "mirror"));
+    return allowed ? answerJson({ rows: await (await askMirror(env, MIRROR_PATH.index)).json() }) : createRefusal("unauthorized");
+  }
   if (!(await hasValidSession(request, env, deps.now()))) { return createRefusal("unauthorized"); }
-  if (isIndex) { return answerJson({ rows: await (await askMirror(env, MIRROR_PATH.index)).json() }); }
   if (isBatch) { return forwardBody(request, env, MIRROR_PATH.editBatch, MAX_FILE_BYTES); }
   const path = rowPathOf(pathname, MIRROR_ROUTE.edit, MIRROR_PATH.edit);
   return path === undefined ? createRefusal("malformed") : forwardBody(request, env, path, MAX_FILE_BYTES);

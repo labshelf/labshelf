@@ -194,6 +194,14 @@ describe("browser relay rotation", () => {
       expect(cloud.requests).toEqual([]);
     });
 
+    it("skips the abuse check on the site, whose Cloudflare proxy refuses GraphQL", async () => {
+      await connect();
+      fetchedRelayVersion = "limit";
+      await checkRelayOnce({ ...options(), onSite: () => true });
+      expect(events).toEqual([]);
+      expect(cloud.requests).toEqual([]);
+    });
+
     it("logs a failing check instead of throwing", async () => {
       await connect();
       requestsToday = Number.NaN;

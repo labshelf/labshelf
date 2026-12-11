@@ -23,7 +23,7 @@ export {
   type CloudflareAccount, type CloudflareClient, type CloudflareClientOptions, type RelayAddressRepair, type RelayClock, type WaitForRelayOptions, type WorkerBuild,
 } from "./relayClient.js";
 export {
-  deployRelay, deployShareWorker, removeRelay, updateRelayIfOlder, updateShareWorkerIfOlder,
+  adoptRelay, adoptShareWorker, deployRelay, deployShareWorker, findLabShelfWorkers, removeRelay, updateRelayIfOlder, updateShareWorkerIfOlder,
   type DeployedRelay, type DeployRelayOptions, type DeployShareWorkerOptions, type RelayUpdateOutcome, type RemoveRelayOptions,
   type ShareWorker, type UpdateRelayOptions, type UpdateShareWorkerOptions,
 } from "./relayDeploy.js";

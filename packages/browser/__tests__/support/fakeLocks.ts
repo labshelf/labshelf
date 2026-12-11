@@ -43,7 +43,9 @@ export function installFakeLocks(): FakeLocks {
       if (current) { held.delete(name); current.reject(new DOMException("The lock was stolen", "AbortError")); }
       grant(name, callback, resolve, reject);
     });
-  Object.defineProperty(navigator, "locks", { value: { request }, configurable: true });
+  // query answers like LockManager.query, so code that lists held locks still works in the same jest worker after this fake is installed.
+  const query = async () => ({ held: [...held.keys()].map((name) => ({ name, mode: "exclusive" as const })), pending: [] });
+  Object.defineProperty(navigator, "locks", { value: { request, query }, configurable: true });
   return {
     kill: (name) => {
       const holder = held.get(name);

@@ -388,6 +388,10 @@ export function registerCollab(context: vscode.ExtensionContext, controller: Con
       const root = host.libraryRoot();
       if (root) { await host.invitations.syncDirectory({ remoteAccess: isRemoteAccessOn(context.globalState, root) }); }
     },
+    // An adopted relay has a new owner secret, so an existing row (labshelf.org/app wrote it) gets a fresh inbox token.
+    refreshDirectory: async () => {
+      if (host.libraryRoot()) { await host.invitations.syncDirectory({ refresh: true }); }
+    },
   };
   registerRelay(context, relayDeps);
   registerRemoteAccess(context, controller, host, createAccessToken(host.relay, host.logger), osUserName());

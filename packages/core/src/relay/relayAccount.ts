@@ -7,7 +7,8 @@ import {
   type CloudflareAccount, type CloudflareClient, type RelayClock,
 } from "./relayClient.js";
 import {
-  deployRelay, deployShareWorker, removeRelay, updateRelayIfOlder, updateShareWorkerIfOlder, type RelayUpdateOutcome,
+  adoptRelay, adoptShareWorker, deployRelay, deployShareWorker, findLabShelfWorkers, removeRelay, updateRelayIfOlder, updateShareWorkerIfOlder,
+  type DeployedRelay, type RelayUpdateOutcome, type ShareWorker,
 } from "./relayDeploy.js";
 import { CloudflareOauthError, createCloudflareSession } from "./relayOAuth.js";
 import type { RelayAccount, RelayAccountStore, RelayCredential } from "./relayAccountStore.js";
@@ -70,7 +71,10 @@ export interface ConnectRelayAccountDeps extends RelayAccountDeps {
   shareScript?: string;
   /** Offers the relay to the shared projects connected on this device. */
   offerToShares(): Promise<void>;
-  progress?(step: "deploying" | "waiting"): void;
+  /** Runs once the relay serves when connect adopted Workers already in the account (a library set up on labshelf.org/app).
+   * Their owner secrets are new, so a directory row's inbox token is stale until the row is registered again. */
+  adopted?(): Promise<void>;
+  progress?(step: "deploying" | "adopting" | "waiting"): void;
 }
 
 async function pickAccount(deps: ConnectRelayAccountDeps, client: CloudflareClient): Promise<string | undefined> {
@@ -78,6 +82,34 @@ async function pickAccount(deps: ConnectRelayAccountDeps, client: CloudflareClie
   if (accounts.length === 0) { throw new Error("the credential reaches no Cloudflare account; give it the account permissions LabShelf asks for"); }
   if (accounts.length === 1) { return accounts[0]?.id; }
   return deps.chooseAccount(accounts);
+}
+
+interface ConnectTarget { token: string; accountId: string }
+
+/** Adopts the LabShelf Workers the account already has, deploying what is missing; `adopted` when a share Worker was found. */
+async function setUpWorkers(deps: ConnectRelayAccountDeps, target: ConnectTarget): Promise<{ shareWorker: ShareWorker; deployed: DeployedRelay; adopted: boolean }> {
+  const { logger, fetch } = deps;
+  const { token, accountId } = target;
+  const found = await findLabShelfWorkers({ token, accountId, logger, fetch });
+  deps.progress?.(found.share ? "adopting" : "deploying");
+  // The share Worker goes first: the relay binds its `Mirror` class by script name.
+  const shareWorker = found.share
+    ? await adoptShareWorker({ token, accountId, found: found.share, logger, fetch })
+    : await deployShareWorker({ token, accountId, script: deps.shareScript ?? readShareWorkerScript(), name: createWorkerName(), logger, fetch });
+  const deployed = found.relay
+    ? await adoptRelay({ token, accountId, found: found.relay, logger, fetch })
+    : await deployRelay({ token, accountId, script: deps.script, workerName: createWorkerName(), shareWorkerName: shareWorker.name, logger, fetch });
+  return { shareWorker, deployed, adopted: found.share !== undefined };
+}
+
+/** Brings adopted Workers up to the bundled build; the share Worker keeps the R2 binding it had. */
+async function updateAdopted(deps: ConnectRelayAccountDeps, account: RelayAccount, token: string): Promise<void> {
+  const accessToken = async () => token;
+  await uploadShareWorker(deps, account, { accessToken, r2Bucket: account.shareWorker.r2Bucket, force: false });
+  await updateRelayIfOlder({
+    relayUrl: account.relayUrl, bundledVersion: RELAY_WORKER_BUILD, accessToken, accountId: account.accountId, script: deps.script,
+    workerName: account.workerName, kvNamespaceId: account.kvNamespaceId, shareWorkerName: account.shareWorker.name, logger: deps.logger, fetch: deps.fetch,
+  });
 }
 
 async function connectWith(deps: ConnectRelayAccountDeps, credential: RelayCredential): Promise<string | undefined> {
@@ -88,18 +120,17 @@ async function connectWith(deps: ConnectRelayAccountDeps, credential: RelayCrede
   if (credential.kind === "token") { await verifyCloudflareToken(client); }
   const accountId = await pickAccount(deps, client);
   if (!accountId) { return undefined; }
-  deps.progress?.("deploying");
-  // The share Worker goes first: the relay binds its `Mirror` class by script name.
-  const shareScript = deps.shareScript ?? readShareWorkerScript();
-  const shareWorker = await deployShareWorker({ token, accountId, script: shareScript, name: createWorkerName(), logger, fetch });
-  const deployed = await deployRelay({
-    token, accountId, script: deps.script, workerName: createWorkerName(), shareWorkerName: shareWorker.name, logger, fetch,
-  });
+  const { shareWorker, deployed, adopted } = await setUpWorkers(deps, { token, accountId });
+  const account: RelayAccount = { credential, accountId, ...deployed, shareWorker };
   // CONTRACT: documents/contracts/relay.md#deploy
-  await deps.store.save({ credential, accountId, ...deployed, shareWorker });
+  await deps.store.save(account);
+  if (adopted) { await updateAdopted(deps, account, token); }
   deps.progress?.("waiting");
   await assertRelayServing({ relayUrl: deployed.relayUrl, fetch, logger, clock: deps.clock });
-  await logger.log("INFO", RELAY_ACCOUNT_LOG_MODULE, "Connected Cloudflare", { accountId, relayUrl: deployed.relayUrl, credential: credential.kind });
+  await logger.log("INFO", RELAY_ACCOUNT_LOG_MODULE, "Connected Cloudflare", { accountId, relayUrl: deployed.relayUrl, credential: credential.kind, adopted });
+  if (adopted && deps.adopted) {
+    await deps.adopted().catch((error: unknown) => logger.error(RELAY_ACCOUNT_LOG_MODULE, error, { action: "register the directory row again" }));
+  }
   await deps.offerToShares();
   return deployed.relayUrl;
 }

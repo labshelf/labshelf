@@ -144,6 +144,13 @@ interface WorkerDeploy {
   accountId: string; workerName: string; script: string; kvTitle: string; worker: WorkerKind; migrations: readonly RelayMigration[];
 }
 
+/** Cloudflare never returns a secret, so a Worker's owner secret is only ever replaced by a new one. */
+async function setNewOwnerSecret(client: CloudflareClient, account: string, workerName: string): Promise<string> {
+  const ownerSecret = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(OWNER_SECRET_BYTES)));
+  await client.call("PUT", `${account}/workers/scripts/${workerName}/secrets`, { name: "OWNER_SECRET", text: ownerSecret, type: "secret_text" });
+  return ownerSecret;
+}
+
 /** Creates or reuses the KV namespace, uploads the script with every migration, sets a new owner secret and enables its address. */
 async function deployWorker(client: CloudflareClient, deploy: WorkerDeploy): Promise<{ url: string; ownerSecret: string; kvNamespaceId: string }> {
   const { accountId, workerName, script, worker, migrations } = deploy;
@@ -152,8 +159,7 @@ async function deployWorker(client: CloudflareClient, deploy: WorkerDeploy): Pro
   const subdomain = await ensureWorkersSubdomain(client, accountId);
   // A new Worker applies every step of its own list.
   await uploadWorker(client, { accountId, workerName, script, kvNamespaceId, worker, migrations, fromTag: undefined });
-  const ownerSecret = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(OWNER_SECRET_BYTES)));
-  await client.call("PUT", `${account}/workers/scripts/${workerName}/secrets`, { name: "OWNER_SECRET", text: ownerSecret, type: "secret_text" });
+  const ownerSecret = await setNewOwnerSecret(client, account, workerName);
   await client.call("POST", `${account}/workers/scripts/${workerName}/subdomain`, { enabled: true, previews_enabled: false });
   return { url: `https://${workerName}.${subdomain}.workers.dev`, ownerSecret, kvNamespaceId };
 }
@@ -341,4 +347,107 @@ export async function removeRelay(options: RemoveRelayOptions): Promise<void> {
   }
   if (firstFailure !== undefined) { throw firstFailure; }
   await logger.log("INFO", "relay.deploy", "Relay deleted", { workerName });
+}
+
+// The account's LabShelf Workers, found by their bindings, so a computer adopts the ones labshelf.org/app deployed ([Deploy](relay.md#deploy)).
+
+/** The names `createWorkerName` draws. */
+const WORKER_NAME = /^ls-[a-z2-7]{12}$/;
+
+/** A Worker already in the account; `kvNamespaceId` and `r2Bucket` are read from its bindings when it has them. */
+interface FoundWorker { name: string; url: string; kvNamespaceId?: string; r2Bucket?: string }
+export interface FoundWorkers { share?: FoundWorker; relay?: FoundWorker }
+
+export interface FindWorkersOptions { token: string; accountId: string; logger: ILogger; fetch: typeof fetch }
+
+type Binding = Record<string, unknown>;
+
+async function readBindings(client: CloudflareClient, account: string, name: string): Promise<Binding[]> {
+  const settings = await client.call("GET", `${account}/workers/scripts/${name}/settings`);
+  const bindings = typeof settings === "object" && settings !== null ? (settings as { bindings?: unknown }).bindings : undefined;
+  return Array.isArray(bindings) ? bindings.filter((binding): binding is Binding => typeof binding === "object" && binding !== null) : [];
+}
+
+const isObjectBinding = (binding: Binding, name: string, className: string) =>
+  binding.type === "durable_object_namespace" && binding.name === name && binding.class_name === className;
+const stringOf = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);
+
+function describe(name: string, url: string, bindings: Binding[]): FoundWorker {
+  const kvNamespaceId = stringOf(bindings.find((binding) => binding.type === "kv_namespace" && binding.name === "KV")?.namespace_id);
+  const r2Bucket = stringOf(bindings.find((binding) => binding.type === "r2_bucket" && binding.name === "MIRROR_BUCKET")?.bucket_name);
+  return { name, url, ...(kvNamespaceId ? { kvNamespaceId } : {}), ...(r2Bucket ? { r2Bucket } : {}) };
+}
+
+async function answersVersion(url: string, doFetch: typeof fetch, logger: ILogger): Promise<boolean> {
+  try {
+    await fetchWorkerVersion(url, doFetch, logger);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The share Worker (the `Mirror` class without a `script_name`) and the relay (`ROOM`, `INBOX` and `MIRROR` bound by script name
+ * to that share Worker, answering `/version`) among the account's `ls-` Workers. Others are ignored; nothing is found in an
+ * account without LabShelf Workers. A share Worker without a healthy relay is found alone.
+ */
+export async function findLabShelfWorkers(options: FindWorkersOptions): Promise<FoundWorkers> {
+  const { accountId, logger } = options;
+  const client = createCloudflareClient({ token: options.token, fetch: options.fetch, logger });
+  const account = `/accounts/${accountId}`;
+  const listed = await client.call("GET", `${account}/workers/scripts`);
+  const names = (Array.isArray(listed) ? listed : []).map((item: unknown) => stringOf((item as { id?: unknown } | null)?.id))
+    .filter((name): name is string => name !== undefined && WORKER_NAME.test(name));
+  if (names.length === 0) { return {}; }
+  const shares = new Map<string, Binding[]>();
+  const relays: { name: string; bindings: Binding[]; shareName: string }[] = [];
+  for (const name of names) {
+    const bindings = await readBindings(client, account, name);
+    const mirror = bindings.find((binding) => isObjectBinding(binding, "MIRROR", "Mirror"));
+    if (!mirror) { continue; }
+    const shareName = stringOf(mirror.script_name);
+    if (shareName === undefined) { shares.set(name, bindings); continue; }
+    if (bindings.some((binding) => isObjectBinding(binding, "ROOM", "Room")) && bindings.some((binding) => isObjectBinding(binding, "INBOX", "Inbox"))) {
+      relays.push({ name, bindings, shareName });
+    }
+  }
+  const first = [...shares.entries()][0];
+  if (!first) { return {}; }
+  const subdomain = await ensureWorkersSubdomain(client, accountId);
+  const urlOf = (name: string) => `https://${name}.${subdomain}.workers.dev`;
+  for (const relay of relays) {
+    const shareBindings = shares.get(relay.shareName);
+    if (!shareBindings || !(await answersVersion(urlOf(relay.name), options.fetch, logger))) { continue; }
+    await logger.log("INFO", "relay.deploy", "Found LabShelf Workers to adopt", { relay: relay.name, share: relay.shareName });
+    return { share: describe(relay.shareName, urlOf(relay.shareName), shareBindings), relay: describe(relay.name, urlOf(relay.name), relay.bindings) };
+  }
+  await logger.log("INFO", "relay.deploy", "Found a share Worker to adopt without a healthy relay", { share: first[0] });
+  return { share: describe(first[0], urlOf(first[0]), first[1]) };
+}
+
+export interface AdoptWorkerOptions { token: string; accountId: string; found: FoundWorker; logger: ILogger; fetch: typeof fetch }
+
+/** Gives a found Worker a new owner secret and finds its KV namespace (from its binding, else by title). */
+async function adoptWorker(options: AdoptWorkerOptions, kvTitle: string): Promise<{ ownerSecret: string; kvNamespaceId: string }> {
+  const { accountId, found, logger } = options;
+  const client = createCloudflareClient({ token: options.token, fetch: options.fetch, logger });
+  const account = `/accounts/${accountId}`;
+  const kvNamespaceId = found.kvNamespaceId ?? await createKvNamespace(client, account, kvTitle);
+  const ownerSecret = await setNewOwnerSecret(client, account, found.name);
+  await logger.log("INFO", "relay.deploy", "Adopted a Worker", { name: found.name, kvNamespaceId });
+  return { ownerSecret, kvNamespaceId };
+}
+
+// CONTRACT: documents/contracts/relay.md#deploy
+/** The found share Worker with a new owner secret; the R2 binding it has is kept, since every upload sends it again. */
+export async function adoptShareWorker(options: AdoptWorkerOptions): Promise<ShareWorker> {
+  const { name, url, r2Bucket } = options.found;
+  return { name, url, ...(await adoptWorker(options, SHARE_KV_TITLE)), ...(r2Bucket ? { r2Bucket } : {}) };
+}
+
+/** The found relay with a new owner secret. */
+export async function adoptRelay(options: AdoptWorkerOptions): Promise<DeployedRelay> {
+  const { ownerSecret, kvNamespaceId } = await adoptWorker(options, KV_TITLE);
+  return { workerName: options.found.name, relayUrl: options.found.url, ownerSecret, kvNamespaceId };
 }

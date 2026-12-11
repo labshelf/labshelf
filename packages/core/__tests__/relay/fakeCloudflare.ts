@@ -20,6 +20,8 @@ export interface FakeCloudflareOptions {
   /** The token is account-owned: the user endpoint refuses it. */
   accountOwnedToken?: boolean;
   failScriptUploadWith?: { status: number; code: number; message: string };
+  /** Worker scripts already in the account, answered by GET workers/scripts and GET workers/scripts/<name>/settings. */
+  existingWorkers?: { name: string; bindings: Record<string, unknown>[] }[];
 }
 
 export function fakeCloudflare(options: FakeCloudflareOptions = {}) {
@@ -47,7 +49,13 @@ export function fakeCloudflare(options: FakeCloudflareOptions = {}) {
     const route = `${method} ${path.replace(ACCOUNT, "<A>").replace(/\?.*$/, "")}`
       // Any Worker script name answers like "relay".
       .replace(/^(PUT|POST) \/accounts\/<A>\/workers\/scripts\/[^/]+/, "$1 /accounts/<A>/workers/scripts/relay");
+    const settingsOf = /^GET \/accounts\/<A>\/workers\/scripts\/([^/]+)\/settings$/.exec(route)?.[1];
+    if (settingsOf !== undefined) {
+      const worker = options.existingWorkers?.find((item) => item.name === settingsOf);
+      return worker ? envelope(200, { bindings: worker.bindings }) : failure(404, 10007, "script not found");
+    }
     switch (route) {
+      case "GET /accounts/<A>/workers/scripts": return envelope(200, (options.existingWorkers ?? []).map((worker) => ({ id: worker.name })));
       case "GET /user/tokens/verify":
         return options.accountOwnedToken ? failure(403, 9109, "Unauthorized to access requested resource") : envelope(200, { id: "t", status: "active" });
       case "GET /accounts/<A>/storage/kv/namespaces": return envelope(200, options.existingKvNamespaces ?? []);

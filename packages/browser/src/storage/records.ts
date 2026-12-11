@@ -49,8 +49,34 @@ async function setCachedPaperRecords(records: readonly PaperRecord[]): Promise<v
 
 const REBUILD_MODULE = "browser.storage.rebuild";
 
-/** Fails without touching the cache when the scan fails, so a broken link never empties the library. */
-export async function refreshPaperRecords(fs: Pick<LibraryFileSystem, "listDir" | "stat" | "readText">, logger: ILogger): Promise<void> {
+/** The paper index a computer uploads to its Mirror (core remoteLibrary/mirrorSelection.ts). */
+const MIRROR_PAPERS_INDEX = "index/papers.json";
+
+/** The records of `index/papers.json`; a paper whose record lacks an id or a path is left out. Throws when the index is unreadable. */
+export async function readMirrorPaperIndex(fs: Pick<LibraryFileSystem, "readText">): Promise<PaperRecord[]> {
+  const index: unknown = JSON.parse(await fs.readText(MIRROR_PAPERS_INDEX));
+  const papers = typeof index === "object" && index !== null ? (index as { papers?: unknown }).papers : undefined;
+  if (!Array.isArray(papers)) throw new Error(`${MIRROR_PAPERS_INDEX} lists no papers`);
+  return papers.flatMap((paper: unknown) => {
+    const record = typeof paper === "object" && paper !== null ? (paper as { record?: unknown }).record : undefined;
+    if (typeof record !== "object" || record === null) return [];
+    const { id, path } = record as { id?: unknown; path?: unknown };
+    return typeof id === "string" && typeof path === "string" ? [record as PaperRecord] : [];
+  });
+}
+
+/**
+ * Fails without touching the cache when the scan fails, so a broken link never empties the library. A Mirror that copies a computer's
+ * library (`cloudPrimary` false) holds no metadata.yaml rows, so its records come from the paper index the computer uploads; a Mirror
+ * without that index lists no papers.
+ */
+export async function refreshPaperRecords(fs: Pick<LibraryFileSystem, "listDir" | "stat" | "readText"> & { cloudPrimary?: boolean }, logger: ILogger): Promise<void> {
+  if (fs.cloudPrimary === false) {
+    const records = (await fs.stat(MIRROR_PAPERS_INDEX)) ? await readMirrorPaperIndex(fs) : [];
+    await setCachedPaperRecords(records);
+    void logger.log("INFO", REBUILD_MODULE, "Paper records read from the Mirror's paper index", { papers: records.length });
+    return;
+  }
   const scan = await scanPapers(fs, posixPathOps, PAPERS_DIR, logger);
   await setCachedPaperRecords(scan.papers.map((entry) => entry.record));
   void logger.log("INFO", REBUILD_MODULE, "Paper records rebuilt from the library files", { papers: scan.papers.length });

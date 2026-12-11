@@ -3,19 +3,21 @@
  * carries the owner secret as bearer and rejects with a MirrorRefusal when the Worker refuses. */
 import { isNumber } from "../guards/index.js";
 import { parseJsonObject } from "../json/index.js";
-import type { MirrorKind } from "./mirrorState.js";
+import { isMirrorKind, type MirrorKind } from "./mirrorState.js";
 
 /** One row of a `POST /mirror/rows` request: its library-relative path, kind, content hash, byte size and text. */
 export interface MirrorPut { path: string; kind: MirrorKind; hash: string; size: number; value: string }
 export type MirrorStore = "do" | "r2";
 export interface MirrorStatus {
   generation: string; store: MirrorStore; used: number; limit: number; includePdfs: boolean; rows: number; edits: number;
-  /** The library lives only in the Mirror (no home folder); absent (read as false) from a Worker older than build 2.3.1. */
+  /** The library lives only in the Mirror (no home folder); absent (read as false) from a Worker older than build 2.4.0. */
   cloudPrimary?: boolean;
   r2: { bound: boolean; month: string; operations: number };
 }
 /** A change made on /open/: `base` is the row hash the page edited (`""` for a new file), `hash` the row's hash now (`""` when deleted). */
 export interface MirrorEdit { path: string; base: string; hash: string; deleted: boolean; at: number }
+/** One row of `GET /mirror/index`: what the Mirror holds at a library-relative path. */
+export interface MirrorIndexRow { path: string; kind: MirrorKind; hash: string; size: number }
 export interface MirrorSettings { limit?: number | null; includePdfs?: boolean; store?: MirrorStore; cloudPrimary?: boolean }
 
 export interface MirrorRelay {
@@ -28,6 +30,8 @@ export interface MirrorRelay {
   edits(): Promise<MirrorEdit[]>;
   ackEdits(edits: { path: string; hash: string }[]): Promise<void>;
   readFile(path: string): Promise<Uint8Array>;
+  /** Every row the Mirror holds, by path. */
+  index(): Promise<MirrorIndexRow[]>;
   clear(): Promise<void>;
 }
 
@@ -74,6 +78,13 @@ function parseEdit(value: unknown): MirrorEdit | undefined {
   const { path, base, hash, deleted, at } = value as Record<string, unknown>;
   if (typeof path !== "string" || typeof base !== "string" || typeof hash !== "string" || !isAmount(at)) { return undefined; }
   return { path, base, hash, deleted: deleted === true || deleted === 1, at };
+}
+
+function parseIndexRow(value: unknown): MirrorIndexRow | undefined {
+  if (typeof value !== "object" || value === null) { return undefined; }
+  const { path, kind, hash, size } = value as Record<string, unknown>;
+  if (typeof path !== "string" || path === "" || !isMirrorKind(kind) || typeof hash !== "string" || !isAmount(size)) { return undefined; }
+  return { path, kind, hash, size };
 }
 
 /** The route of a library-relative path, each segment URL-encoded. */
@@ -132,6 +143,14 @@ export function createMirrorRelay(options: { relayUrl: string; ownerSecret: stri
     },
     async readFile(path) {
       return new Uint8Array(await (await call("GET", fileRoute("/mirror/file", path))).arrayBuffer());
+    },
+    async index() {
+      const list = parseJsonObject(await (await call("GET", "/mirror/index")).text())?.["rows"];
+      if (!Array.isArray(list)) { throw new Error("The relay answered an unreadable Mirror index."); }
+      const rows = list.map(parseIndexRow);
+      // A row that does not parse would be skipped by the pull and then lost, so the whole index is refused.
+      if (rows.some((row) => row === undefined)) { throw new Error("The relay answered an unreadable Mirror index."); }
+      return rows as MirrorIndexRow[];
     },
     async clear() {
       await call("DELETE", "/mirror/rows");

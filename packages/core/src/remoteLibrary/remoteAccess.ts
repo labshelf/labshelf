@@ -1,5 +1,5 @@
 /** The Remote access switch and settings: turning on sends the owner email to the relay, registers the directory row when
- * it is missing or names another relay and runs the first sync; turning off deletes the Mirror's rows on the relay and the device's hash table.
+ * it is missing or names another relay, brings a cloud-primary library down into the folder and runs the first sync; turning off deletes the Mirror's rows on the relay and the device's hash table.
  * The settings (paper PDFs, limit, store) go to the Mirror and are followed by a sync. The on/off flag lives in the app. */
 import { createDirectoryClient } from "../share/directoryClient.js";
 import { readCloudflareEmail } from "./cloudflareEmail.js";
@@ -19,6 +19,9 @@ export interface RemoteAccessDeps {
   state: MirrorStateStore;
   /** The same deps the runner's selection reads, for the paper PDF estimate. */
   selection(): Promise<MirrorSelectionDeps>;
+  /** Brings a cloud-primary library into the library folder and turns `cloudPrimary` off (`pullCloudLibrary`), then reloads the
+   * host's library services so the first run selects the pulled files. Without it a cloud-primary Mirror is refused. */
+  pull?(): Promise<void>;
 }
 
 export interface RemoteAccess {
@@ -35,6 +38,9 @@ export interface RemoteAccess {
 
 const SIGN_IN_MESSAGE = "Remote access needs Cloudflare sign-in";
 const NO_BUCKET_MESSAGE = "Create the R2 bucket labshelf-mirror first (R2 needs a card on your Cloudflare account).";
+/** Turning off and a store move delete the Mirror's rows, which hold the only copy of a cloud-primary library. */
+export const CLOUD_ONLY_MESSAGE = "Your library lives only in Cloudflare. Turn Remote access on first so LabShelf copies it to this computer.";
+const NO_PULL_MESSAGE = "Your library lives only in Cloudflare, and this LabShelf cannot copy it to this computer yet. Update LabShelf.";
 const MALFORMED_LIMIT_MESSAGE = "The Durable Object store holds at most 5 GB.";
 
 function reasonOf(error: unknown, fallback: string): string {
@@ -59,6 +65,11 @@ async function turnOn(deps: RemoteAccessDeps): Promise<RemoteAccessResult> {
     // A row left on a rotated-out relay is moved too, so the website never looks for a relay that is gone.
     const row = await deps.directory.self();
     if (row === undefined || row !== deps.directory.relayUrl) { await deps.directory.register(); }
+    // CONTRACT: documents/contracts/remote-library.md#switch — a cloud-primary library comes down before the first run.
+    if ((await deps.relay.status()).cloudPrimary === true) {
+      if (!deps.pull) { return { ok: false, reason: "failed", message: NO_PULL_MESSAGE }; }
+      await deps.pull();
+    }
     await deps.runner.run();
   } catch (error) {
     return { ok: false, reason: "failed", message: reasonOf(error, "Remote access could not be turned on.") };
@@ -66,7 +77,19 @@ async function turnOn(deps: RemoteAccessDeps): Promise<RemoteAccessResult> {
   return { ok: true };
 }
 
+/** The refusal while the Mirror holds the only copy, undefined otherwise; an unreachable relay answers `no_relay`. */
+async function cloudOnlyRefusal(deps: RemoteAccessDeps): Promise<RemoteAccessResult | undefined> {
+  try {
+    if ((await deps.relay.status()).cloudPrimary === true) { return { ok: false, reason: "failed", message: CLOUD_ONLY_MESSAGE }; }
+  } catch (error) {
+    return { ok: false, reason: "no_relay", message: `Remote access could not reach your relay: ${reasonOf(error, "the status was not read.")}` };
+  }
+  return undefined;
+}
+
 async function turnOff(deps: RemoteAccessDeps): Promise<RemoteAccessResult> {
+  const refused = await cloudOnlyRefusal(deps);
+  if (refused) { return refused; }
   try {
     await deps.relay.clear();
   } catch (error) {
@@ -82,6 +105,11 @@ async function turnOff(deps: RemoteAccessDeps): Promise<RemoteAccessResult> {
 
 /** Saves the settings, then (a store move) drops the device table, then syncs; a refusal answers before anything else runs. */
 async function change(deps: RemoteAccessDeps, settings: MirrorSettings, clearTable: boolean): Promise<RemoteAccessResult> {
+  // A store move clears the Mirror and uploads the library again, which a cloud-primary library does not have on disk.
+  if (clearTable) {
+    const refused = await cloudOnlyRefusal(deps);
+    if (refused) { return refused; }
+  }
   try {
     await deps.relay.setSettings(settings);
   } catch (error) {
@@ -110,7 +138,7 @@ export function createRemoteAccess(deps: RemoteAccessDeps): RemoteAccess {
   };
 }
 
-export interface OwnerRemoteAccessDeps extends Pick<RemoteAccessDeps, "relay" | "runner" | "state" | "selection"> {
+export interface OwnerRemoteAccessDeps extends Pick<RemoteAccessDeps, "relay" | "runner" | "state" | "selection" | "pull"> {
   accessToken(): Promise<string>;
   fetch?: typeof fetch;
   /** The owner's current relay, which the directory row must name. */
@@ -125,7 +153,7 @@ export function createOwnerRemoteAccess(deps: OwnerRemoteAccessDeps): RemoteAcce
   const directory = createDirectoryClient({ accessToken, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
   return createRemoteAccess({
     readEmail: async () => readCloudflareEmail(await accessToken()),
-    relay, runner, state, selection,
+    relay, runner, state, selection, ...(deps.pull ? { pull: deps.pull } : {}),
     directory: { relayUrl, self: () => directory.self(), register: registerDirectory },
   });
 }

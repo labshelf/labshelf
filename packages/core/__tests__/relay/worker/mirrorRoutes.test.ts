@@ -239,9 +239,10 @@ describe("1.3c session-token reads", () => {
     expect(await response.text()).toBe("my notes");
   });
 
-  it("1.3c refuses the owner secret in place of a session on a read", async () => {
+  it("1.3c lets a host read the index with the owner secret, to pull a cloud-primary library", async () => {
     const { setup } = await filled();
-    expect((await send(setup, "GET", "/mirror/index", { headers: ownerAuth })).status).toBe(401);
+    expect((await send(setup, "GET", "/mirror/index", { headers: ownerAuth })).status).toBe(200);
+    expect((await send(setup, "GET", "/mirror/index", { headers: bearer("not-the-secret") })).status).toBe(401);
   });
 
   it("1.3c accepts the session until it expires and refuses it after", async () => {
