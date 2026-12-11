@@ -90,12 +90,15 @@ function replyMessage(reply: MathReply): string {
 /** The words for each notation rewrite the reader applied, so the card says how the TeX was taken. */
 const REWRITE_WORDS: Record<string, string> = {
   "euler-e": "e^x read as the exponential",
+  "imaginary-unit": "i in e^{i…} read as the imaginary unit",
+  "function-argument": "a function's argument read as its call (\\sin^2 x as (sin x)^2)",
+  matrix: "a matrix environment read as a matrix",
   differential: "dx read as the integral's differential",
   leibniz: "d/dx fractions read as derivatives",
   "newton-dot": "dots read as time derivatives",
   "derivative-operator": "d/dx read as the derivative operator",
   "derivative-argument": "a primed function given its variable",
-  "implicit-product": "a letter before parentheses read as a product",
+  "implicit-product": "letters side by side read as a product",
   "indexed-name": "a letter with an index (w0, w_0) read as one name",
 };
 

@@ -2,7 +2,12 @@
    Params become Global` symbols before the cell runs. A Manipulate last value gives a PNG frame at the requested values plus its controls.
    A Graphics or Graphics3D last value, or a Manipulate frame that renders to one, answers {text: PNG data URL, plot?: labshelf-plot spec JSON}.
    With preview: true, such a value that yields a spec answers the spec alone and the PNG is not rendered; anything else answers as without preview.
-   Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|latex|error, plot?, controls?, warnings?}; anything the cell prints goes to stdout before it.
+   Every line the driver writes for the host starts with the marker "\u0001LABSHELF:<nonce>\u0001" (the nonce comes in LABSHELF_FRAME), so printed
+   text can never pass for one. A frame is {ready: true} once at startup; {id, part} for a part of run id sent as it happens (Print sends
+   {kind: "stream", name: "stdout", text} in one-line form, or {kind: "image", src, plot?} for a graphic, and a Dataset value sends {kind: "table", text});
+   or the response {id, text|latex|image|error, plot?, controls?, warnings?} that ends request id; other output the cell writes goes to stdout before it.
+   A run stops when the file LABSHELF_ABORT_FILE appears (a cancel or a timeout of the host): a scheduled task aborts it and the session lives on.
+   Input[] and InputString[] fail at once: stdin is the request channel.
    Messages beside a result are warnings, one message per entry; the cell is an error only when there is no result.
    A math request is the line {id, math: {op, tex}} with op eval, numeric, solve or check and tex already normalised by the host. Its response is
    {id, math: {state, latex?, readAs, rewrites, messages, counterexample?, condition?}} with state value, proved, sampled, differs, conditional, unread
@@ -19,7 +24,12 @@ $HistoryLength = 0;
 (* The driver's own symbols live in their own context so a cell that defines "emit" or "line" cannot break the loop. *)
 Begin["LabshelfDriver`"];
 
-sentinel = FromCharacterCode[1] <> "LABSHELF" <> FromCharacterCode[1];
+sentinel = FromCharacterCode[1] <> "LABSHELF:" <> Replace[Environment["LABSHELF_FRAME"], Except[_String] -> ""] <> FromCharacterCode[1];
+abortFile = Environment["LABSHELF_ABORT_FILE"];
+Quiet[SetEnvironment[{"LABSHELF_FRAME" -> None, "LABSHELF_ABORT_FILE" -> None}]];
+
+(* The request in flight: its id (None between requests). The abort task only acts while one runs. *)
+runId = None;
 
 readText[file_] := Module[{text = Quiet[Import[file, "Text", CharacterEncoding -> "UTF-8"]]},
   Quiet[DeleteFile[file]];
@@ -31,11 +41,17 @@ emit[id_, payload_Association, printed_String] := (
   If[printed =!= "",
     WriteString["stdout", printed, If[StringEndsQ[printed, "\n"], "", "\n"]]
   ];
-  (* ExportString gives UTF-8 bytes as characters for non-ASCII text; decode them so the output stream encodes them once. *)
-  WriteString["stdout", sentinel,
-    FromCharacterCode[ToCharacterCode[ExportString[Join[<|"id" -> id|>, payload], "RawJSON", "Compact" -> True]], "UTF-8"], "\n"];
+  writeFrame[Join[<|"id" -> id|>, payload]]
+);
+
+(* ExportString gives UTF-8 bytes as characters for non-ASCII text; decode them so the output stream encodes them once. *)
+writeFrame[payload_Association] := (
+  WriteString["stdout", sentinel, FromCharacterCode[ToCharacterCode[ExportString[payload, "RawJSON", "Compact" -> True]], "UTF-8"], "\n"];
   Quiet[Flush["stdout"]]
 );
+
+(* A part of the request in flight, sent at once so it shows while the cell runs. *)
+emitPart[part_Association] := If[IntegerQ[runId], writeFrame[<|"id" -> runId, "part" -> part|>]];
 
 (* Messages show their arguments as one line of input text instead of two-dimensional output. *)
 oneLine[HoldForm[expr_]] := ToString[Unevaluated[expr], InputForm];
@@ -69,10 +85,19 @@ control[{{v_Symbol, init_, ___}, min_, max_, step_}] := slider[Hold[v], init, mi
 control[{v_Symbol, choices_List}] := With[{c = choices}, If[c === {}, $Failed, choice[Hold[v], First[c], c]]];
 control[{{v_Symbol, init_, ___}, choices_List}] := choice[Hold[v], init, choices];
 control[_] := $Failed;
+(* A control the note cannot draw (Locator, a 2D slider, …) keeps its initial value, or its lower corner, and the cell gets a warning. *)
+SetAttributes[fixedControl, HoldAll];
+fixedControl[{{v_Symbol, init_, ___}, ___}] := <|"symbol" -> Hold[v], "initial" -> init, "fixed" -> SymbolName[Unevaluated[v]]|>;
+fixedControl[{v_Symbol, min_List, ___}] := <|"symbol" -> Hold[v], "initial" -> min, "fixed" -> SymbolName[Unevaluated[v]]|>;
+fixedControl[_] := $Failed;
 parseControl[Hold[spec_]] := With[{parsed = control[spec]},
-  If[AssociationQ[parsed], parsed, Throw["Unsupported Manipulate control " <> ToString[Unevaluated[spec], InputForm], unsupported]]];
+  Which[
+    AssociationQ[parsed], parsed,
+    AssociationQ[fixedControl[spec]], fixedControl[spec],
+    True, Throw["Unsupported Manipulate control " <> ToString[Unevaluated[spec], InputForm], unsupported]]];
 
 (* A requested value replaces the initial one; for a select or checkbox it must be one of the choices (matched by its JSON form). *)
+requested[c_Association, _] /; KeyExistsQ[c, "fixed"] := c["initial"];
 requested[c_Association, params_Association] := With[{name = c["control"]["name"]},
   Which[
     ! KeyExistsQ[params, name], c["initial"],
@@ -242,17 +267,40 @@ toFrame[Manipulate[body_, rest___], params_Association] := Catch[Module[{control
   controls = parseControl /@ Cases[Hold[rest], spec_ /; ! MatchQ[Unevaluated[spec], _Rule | _RuleDelayed] :> Hold[spec]];
   rules = (Replace[#["symbol"], Hold[s_] :> (HoldPattern[s] -> #2)] &) @@@ ({#, requested[#, params]} & /@ controls);
   frame = ReleaseHold[Hold[body] /. rules];
-  frameResult[<|"controls" -> (Function[c, Append[c["control"], "value" -> jsonValue[requested[c, params]]]] /@ controls)|>, frame]
+  frameResult[<|"controls" -> (Function[c, Append[c["control"], "value" -> jsonValue[requested[c, params]]]] /@ Select[controls, KeyExistsQ[#, "control"] &]),
+    "notes" -> ("The control " <> #["fixed"] <> " cannot be drawn in a note, so it stays at its initial value." & /@ Select[controls, KeyExistsQ[#, "fixed"] &])|>, frame]
 ], unsupported, frameResult[<|"error" -> #1|>, None] &];
 toFrame[other_, _] := other;
 
 (* Evaluates expr with Print output and messages sent to temporary streams so they can be told apart from the result: {result, printed, messages}.
    The message stream never wraps, so each message stays on one line. *)
+(* Print sends its text at once as a stdout part, each argument in one-line form (InputForm when OutputForm would take several lines), and each
+   graphic among its arguments as an image part, in order. Input and InputString fail at once, since stdin carries the requests. *)
+printPiece[s_String] := s;
+printPiece[e_] := With[{text = ToString[e, OutputForm, PageWidth -> Infinity]}, If[StringContainsQ[text, "\n"], ToString[e, InputForm], text]];
+visualQ[e_] := ! StringQ[e] && ! FreeQ[e, _Graphics | _Graphics3D | _Image | _Graph];
+imagePart[e_] := Join[<|"kind" -> "image", "src" -> pngText[e]|>, plotEntry[e]];
+labPrint[args___] := Module[{text = ""},
+  Scan[If[visualQ[#],
+      If[text =!= "", emitPart[<|"kind" -> "stream", "name" -> "stdout", "text" -> text <> "\n"|>]; text = ""];
+      emitPart[imagePart[#]],
+      text = text <> printPiece[#]] &, {args}];
+  If[text =!= "" || {args} === {}, emitPart[<|"kind" -> "stream", "name" -> "stdout", "text" -> text <> "\n"|>]];
+];
+noInput = "Cells cannot read input: stdin is not connected. Set the value in the code, or make it a cell param.";
+
 SetAttributes[captured, HoldFirst];
 captured[expr_] := Module[{out, msg, result},
   out = OpenWrite[CharacterEncoding -> "UTF-8", FormatType -> OutputForm];
   msg = OpenWrite[CharacterEncoding -> "UTF-8", PageWidth -> Infinity];
-  result = Block[{$Output = {out}, $Messages = {msg}, $MessagePrePrint = oneLine}, CheckAbort[expr, $Aborted]];
+  result = Internal`InheritedBlock[{Print, Input, InputString},
+    Unprotect[Print, Input, InputString];
+    Print[args___] := labPrint[args];
+    Input::nostdin = noInput;
+    InputString::nostdin = noInput;
+    Input[___] := (Message[Input::nostdin]; $Failed);
+    InputString[___] := (Message[InputString::nostdin]; $Failed);
+    Block[{$Output = {out}, $Messages = {msg}, $MessagePrePrint = oneLine}, CheckAbort[expr, $Aborted]]];
   {result, readText[Close[out]], readText[Close[msg]]}
 ];
 
@@ -303,7 +351,7 @@ evaluate[code_String, params_Association, preview_] := Module[{result, printed, 
       {png, morePrinted, moreMessages} = captured[pngText[result[[2]]]];
       printed = printed <> morePrinted;
       messages = messages <> moreMessages;
-      result = If[png === $Aborted, $Aborted, frameResult[Join[<|"text" -> png|>, result[[1]]], result[[2]]]]
+      result = If[png === $Aborted, $Aborted, frameResult[Join[<|"image" -> png|>, result[[1]]], result[[2]]]]
     ]
   ];
   messages = StringTrim[messages];
@@ -317,14 +365,43 @@ evaluate[code_String, params_Association, preview_] := Module[{result, printed, 
     StringQ[result], <|"text" -> result|>,
     formQ[result], <|"text" -> cutText[ToString[result], maxText]|>,
     graphicOf[result] =!= None, With[{json = specJson[result]},
-      If[preview && StringQ[json], <|"plot" -> json|>, Join[<|"text" -> pngText[result]|>, If[StringQ[json], <|"plot" -> json|>, <||>]]]],
-    graphicsListQ[result], <|"text" -> pngText[graphicsGrid[result]]|>,
-    LeafCount[result] > maxLatexLeaves, <|"text" -> largeText[result]|>,
-    True, <|"latex" -> Quiet[ToString[TeXForm[result]]]|>
+      If[preview && StringQ[json], <|"plot" -> json|>, Join[<|"image" -> pngText[result]|>, If[StringQ[json], <|"plot" -> json|>, <||>]]]],
+    graphicsListQ[result], <|"image" -> pngText[graphicsGrid[result]]|>,
+    (* An image, a graph, and a layout holding graphics (Row, Column, Grid, a list with a plot) are drawn as one picture. *)
+    MatchQ[result, _Image | _Graph] || visualQ[result], <|"image" -> pngText[result]|>,
+    True, valueAnswer[result]
   ];
+  (* Controls of a Manipulate that the note cannot draw are warnings. *)
+  If[KeyExistsQ[answer, "notes"], warnings = Join[warnings, answer["notes"]]; answer = KeyDrop[answer, "notes"]];
   (* An error made of the messages does not repeat them as warnings. *)
   If[warnings =!= {} && Lookup[answer, "error", None] =!= messages, answer = Append[answer, "warnings" -> warnings]];
   {answer, printed}
+];
+
+(* A value that TeXForm cannot typeset is shown as text: TeX that comes out empty or holds box or private-character leftovers is not used. *)
+badTeXQ[tex_] := ! StringQ[tex] || StringTrim[tex] === "" ||
+  StringContainsQ[tex, "\\unicode{f" | "Convert`" | "BoxesToTeX" | "Box[" | "\\left[\\right]" | "\\text{SparseArray}" | "\\text{InterpolatingFunction}"];
+shortText[e_] := cutText[ToString[Short[e, 5], OutputForm, PageWidth -> 160], maxText];
+
+(* A Dataset of rows with the same keys is a table part; any other Dataset is the text of its data. *)
+datasetAnswer[ds_] := Module[{rows = Quiet[Normal[ds]], keys, cell},
+  If[ListQ[rows] && rows =!= {} && AllTrue[rows, AssociationQ] && SameQ @@ (Keys /@ rows),
+    keys = Keys[First[rows]];
+    cell[v_] := StringReplace[If[StringQ[v], v, ToString[v, InputForm]], {"|" -> "\\|", "\n" -> " "}];
+    emitPart[<|"kind" -> "table", "text" -> StringRiffle[Join[
+      {"| " <> StringRiffle[cell /@ keys, " | "] <> " |", "|" <> StringRiffle[ConstantArray["---", Length[keys]], "|"] <> "|"},
+      ("| " <> StringRiffle[cell /@ Values[#], " | "] <> " |" &) /@ Take[rows, UpTo[50]]], "\n"]|>];
+    If[Length[rows] > 50, <|"text" -> ToString[Length[rows] - 50] <> " more rows"|>, <||>],
+    <|"text" -> cutText[ToString[rows, InputForm], maxText]|>]];
+
+valueAnswer[result_] := Which[
+  Head[result] === Dataset, datasetAnswer[result],
+  Head[result] === Sound, <|"text" -> "A sound of " <> ToString[Quiet[Round[QuantityMagnitude[UnitConvert[Duration[result], "Seconds"]], 0.01]]] <> " s, which a note cannot play."|>,
+  Head[result] === SparseArray, With[{dense = If[Times @@ Dimensions[result] <= maxLatexLeaves, Normal[result], None]},
+    If[dense === None, <|"text" -> shortText[result]|>, valueAnswer[dense]]],
+  Head[result] === Association, <|"text" -> cutText[ToString[result, InputForm], maxText]|>,
+  LeafCount[result] > maxLatexLeaves, <|"text" -> largeText[result]|>,
+  True, With[{tex = Quiet[ToString[TeXForm[result]]]}, If[badTeXQ[tex], <|"text" -> shortText[result]|>, <|"latex" -> tex|>]]
 ];
 
 (* mathAnswer: the math request evaluators, which use captured and oneLine above. *)
@@ -360,12 +437,15 @@ listVariables[] := Module[{named, width},
 ];
 
 (* Written once after the startup, so output the kernel prints while it starts (a licence banner on stderr) is told apart from cell output. *)
-announceReady[] := (
-  WriteString["stdout", sentinel, ExportString[<|"ready" -> True|>, "RawJSON", "Compact" -> True], "\n"];
-  Quiet[Flush["stdout"]]
-);
+announceReady[] := writeFrame[<|"ready" -> True|>];
+
+(* A cancel or a timeout of the host creates the abort file; while a request runs, this task removes it and aborts the run. *)
+dropAbortFile[] := If[StringQ[abortFile] && FileExistsQ[abortFile], Quiet[DeleteFile[abortFile]]];
+watchAbort[] := If[StringQ[abortFile],
+  SessionSubmit[ScheduledTask[If[IntegerQ[runId] && FileExistsQ[abortFile], dropAbortFile[]; Abort[]], 0.2]]];
 
 main[] := Module[{line, request, id, code, params, preview, invalid, outcome, math},
+  watchAbort[];
   announceReady[];
   While[True,
     (* PLATFORM: in a kernel run with -script, InputString reads one line of stdin as it arrives and gives EndOfFile at the end. *)
@@ -378,7 +458,9 @@ main[] := Module[{line, request, id, code, params, preview, invalid, outcome, ma
     id = Lookup[request, "id", None];
     math = Lookup[request, "math", None];
     If[IntegerQ[id] && AssociationQ[math],
-      outcome = mathAnswer[math];
+      dropAbortFile[]; runId = id;
+      outcome = CheckAbort[mathAnswer[math], {mathReply["failed", "", {"The math request was stopped."}], ""}];
+      runId = None;
       emit[id, <|"math" -> outcome[[1]]|>, outcome[[2]]];
       Continue[]
     ];
@@ -399,7 +481,9 @@ main[] := Module[{line, request, id, code, params, preview, invalid, outcome, ma
     KeyValueMap[setParam, params];
     preview = Lookup[request, "preview", False] === True;
     (* No Check here: Check also sees the messages that evaluate redirects into the error text. *)
-    outcome = If[SyntaxQ[code], evaluate[code, params, preview], {<|"error" -> syntaxError[code]|>, ""}];
+    dropAbortFile[]; runId = id;
+    outcome = CheckAbort[If[SyntaxQ[code], evaluate[code, params, preview], {<|"error" -> syntaxError[code]|>, ""}], {<|"error" -> "$Aborted"|>, ""}];
+    runId = None;
     emit[id, outcome[[1]], outcome[[2]]]
   ]
 ];

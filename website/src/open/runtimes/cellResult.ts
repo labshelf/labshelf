@@ -1,8 +1,8 @@
 // Turns what a browser runtime printed and answered into a core CellResult, the way the desktop drivers' answers are read.
 import { cellLanguageLabel, type CellLanguage, type CellRequest, type CellResult } from "@labshelf/core";
 
-/** What a browser runtime answers for one cell: its value (`text` or `latex`) or its `error`, beside the text it printed. */
-export interface RuntimeAnswer { printed: string; text?: string; latex?: string; error?: string; warnings?: readonly string[] }
+/** What a browser runtime answers for one cell: its value (`text`, `latex`, or `image`, a figure as a PNG data URL) or its `error`, beside the text it printed. */
+export interface RuntimeAnswer { printed: string; text?: string; latex?: string; image?: string; error?: string; warnings?: readonly string[] }
 
 /** @returns the result of a finished run: printed text first, then the value's text, as the desktop drivers join them. */
 export function toCellResult(answer: RuntimeAnswer, language: CellLanguage, durationMs: number, restarted: boolean): CellResult {
@@ -10,6 +10,11 @@ export function toCellResult(answer: RuntimeAnswer, language: CellLanguage, dura
   const warnings = answer.warnings && answer.warnings.length > 0 ? { warnings: answer.warnings } : {};
   const again = restarted ? { restarted: true } : {};
   if (answer.error !== undefined) { return { status: "error", language, error: answer.error, ...(text ? { text } : {}), ...warnings, durationMs, ...again }; }
+  // A figure value keeps the printed text before it as a stdout part, as the desktop drivers send it.
+  if (answer.image !== undefined) {
+    const outputs = answer.printed ? { outputs: [{ kind: "stream" as const, name: "stdout" as const, text: `${answer.printed}\n` }] } : {};
+    return { status: "ok", language, image: answer.image, ...outputs, ...warnings, durationMs, ...again };
+  }
   return {
     status: "ok",
     language,

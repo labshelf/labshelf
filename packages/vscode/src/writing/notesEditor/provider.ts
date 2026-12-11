@@ -107,7 +107,8 @@ export function createCellBridge(cells: NotesEditorProviderDeps["cells"], noteKe
       if (message.type === "cancel") { running.get(message.id)?.abort(); return; }
       if (message.type === "installPython") { cells?.installPython?.(); return; }
       if (message.method === "runCell") {
-        answer(message.id, (signal) => (runCell ? runCell(message.params, signal) : Promise.reject(new Error("This host has no cell runner."))));
+        const id = message.id;
+        answer(id, (signal) => (runCell ? runCell(message.params, signal, (text) => post({ type: "cellOutput", id, text })) : Promise.reject(new Error("This host has no cell runner."))));
       } else if (message.method === "runMath") {
         const runMath = runCell?.runMath;
         answer(message.id, (signal) => (runMath ? runMath.call(runCell, message.params, signal) : Promise.reject(new Error("This host has no math runner."))));

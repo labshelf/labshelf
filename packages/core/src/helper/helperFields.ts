@@ -93,18 +93,27 @@ const scalar = (value: unknown): number | string => {
   throw new FieldError("invalid-field", "a control value is not a finite number or a string");
 };
 
-/** The parts a cell result reports before its value: stream text or PNG images with an optional plot spec. */
+/** The parts a cell result reports before its value: stream text, a pipe table, display math, or PNG images with an optional plot spec. */
 export function readOutputParts(body: Body, key: string): NonNullable<Extract<ToPageMessage, { type: "cellResult" }>["outputs"]> {
   return readArray(body, key, 1000).map((entry) => {
     if (!isRecord(entry)) { throw new FieldError("invalid-field", `${key} entry is not an object`); }
     if (entry.kind === "stream") { return { kind: "stream" as const, name: readChoice(entry, "name", STREAM_NAMES), text: readString(entry, "text") }; }
+    if (entry.kind === "table") { return { kind: "table" as const, text: readString(entry, "text") }; }
+    if (entry.kind === "math") { return { kind: "math" as const, tex: readString(entry, "tex") }; }
     const src = readString(entry, "src");
-    if (entry.kind !== "image" || !pngOutput(src)) { throw new FieldError("invalid-field", `${key} entry is not a stream or a PNG image`); }
+    if (entry.kind !== "image" || !pngOutput(src)) { throw new FieldError("invalid-field", `${key} entry is not a stream, a table, math or a PNG image`); }
     return { kind: "image" as const, src, ...readOptionalField(entry, "plot", readString) };
   });
 }
 
 const STREAM_NAMES = ["stdout", "stderr"] as const;
+
+/** A PNG data URL: a cell result's value figure. */
+export function readPng(body: Body, key: string): string {
+  const src = readString(body, key);
+  if (!pngOutput(src)) { throw new FieldError("invalid-field", `${key} is not a PNG image`); }
+  return src;
+}
 
 /** The controls a cell result reports: at most 8 sliders, selects and checkboxes named by the parameter rule. */
 export function readControls(body: Body, key: string): NonNullable<Extract<ToPageMessage, { type: "cellResult" }>["controls"]> {

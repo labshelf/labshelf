@@ -1,5 +1,5 @@
 import type { CellLanguage } from "../../../src/qmd/compute/cellLanguage";
-import { deriveCodeHash, findOutputs, formatPlotContent, readOutputPlot } from "../../../src/qmd/item/cellOutput";
+import { deriveCodeHash, findOutputs, formatPlotContent, readOutputParts, readOutputPlot } from "../../../src/qmd/item/cellOutput";
 import { isOutputParamsStale, readOutputParams } from "../../../src/qmd/item/cellOutput";
 import type { CellResult } from "../../../src/qmd/compute/cellRunner";
 import { writeCellOutput } from "../../../src/qmd/compute/writeCellOutput";
@@ -13,7 +13,7 @@ const CODE_B = "print(1 + 1)\n";
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const PLOT = '{"v":1,"dim":2,"axes":{"x":{},"y":{}},"traces":[{"type":"line","x":[0,1],"y":[0,2]}]}';
 
-const okIn = (language: CellLanguage, patch: Record<string, unknown> = {}): CellResult => ({ status: "ok", language, text: PNG, durationMs: 5, ...patch }) as CellResult;
+const okIn = (language: CellLanguage, patch: Record<string, unknown> = {}): CellResult => ({ status: "ok", language, image: PNG, durationMs: 5, ...patch }) as CellResult;
 const cellIn = (language: string, label: string, code: string): string => "```{" + language + "}\n#| label: " + label + "\n" + code + "```\n";
 
 const plotOf = async (language: CellLanguage, patch: Record<string, unknown> = {}): Promise<string> => {
@@ -158,6 +158,10 @@ describe("writeCellOutput", () => {
     expect(await writeCellOutput(LABELED, "bound", { status: "cancelled", language: "python", durationMs: 1 }, META)).toBe(LABELED);
   });
 
+  it("12.1e returns the body unchanged for a cancelled result with empty text and no outputs", async () => {
+    expect(await writeCellOutput(LABELED, "bound", { status: "cancelled", language: "python", text: "", outputs: [], durationMs: 1 }, META)).toBe(LABELED);
+  });
+
   it("12.1e returns the body unchanged for a missing-python result", async () => {
     expect(await writeCellOutput(LABELED, "bound", { status: "missing", language: "python", durationMs: 0 }, META)).toBe(LABELED);
   });
@@ -180,8 +184,14 @@ describe("writeCellOutput", () => {
 
 it("stores a PNG returned by Python as a rendered plot rather than a base64 text block", async () => {
   const png = "data:image/png;base64,iVBORw0KGgo=";
-  const written = await writeCellOutput(LABELED, "bound", { status: "ok", language: "python", text: png, durationMs: 10 }, META);
+  const written = await writeCellOutput(LABELED, "bound", { status: "ok", language: "python", image: png, durationMs: 10 }, META);
   expect(findOutputs(written)[0]!.content).toBe(`![Python plot](${png})\n`);
+});
+
+it("stores a text value that starts with a PNG data URL as text, never as an image", async () => {
+  const text = "data:image/png;base64,iVBORw0KGgo=";
+  const written = await writeCellOutput(LABELED, "bound", { status: "ok", language: "python", text, durationMs: 10 }, META);
+  expect(findOutputs(written)[0]!.content).toBe("```\n" + text + "\n```\n");
 });
 
 
@@ -354,7 +364,7 @@ describe("G21 a result with several parts", () => {
   });
 
   it("P8 writes stderr in a {.stderr} fence after stdout", async () => {
-    const stored = await content(okIn("python", { text: "42", outputs: [{ kind: "stream", name: "stdout", text: "to stdout\n" }, { kind: "stream", name: "stderr", text: "to STDERR\n" }] }));
+    const stored = await content(okIn("python", { image: undefined, text: "42", outputs: [{ kind: "stream", name: "stdout", text: "to stdout\n" }, { kind: "stream", name: "stderr", text: "to STDERR\n" }] }));
     expect(stored).toBe("```\nto stdout\n```\n\n```{.stderr}\nto STDERR\n```\n\n```\n42\n```\n");
   });
 
@@ -364,7 +374,53 @@ describe("G21 a result with several parts", () => {
   });
 
   it("printed backticks get a longer fence so they never close it", async () => {
-    const stored = await content(okIn("python", { text: "a\n```\nb" }));
+    const stored = await content(okIn("python", { image: undefined, text: "a\n```\nb" }));
     expect(stored).toBe("````\na\n```\nb\n````\n");
+  });
+});
+
+describe("a stopped run that printed something", () => {
+  const stored = async (result: CellResult): Promise<ReturnType<typeof findOutputs>[number]> => findOutputs(await writeCellOutput(cellIn("python", "fig", CODE_B), "fig", result, META))[0]!;
+
+  it("writes what it printed and a last line 'stopped after N s'", async () => {
+    const output = await stored({ status: "cancelled", language: "python", text: "step 1\nstep 2", durationMs: 4_200 });
+    expect(output.content).toBe("```\nstep 1\nstep 2\n```\n\n```\nstopped after 4 s\n```\n");
+  });
+
+  it("marks the output as an error", async () => {
+    const written = await writeCellOutput(cellIn("python", "fig", CODE_B), "fig", { status: "cancelled", language: "python", text: "x", durationMs: 1_000 }, META);
+    expect(written).toContain('status="error"');
+  });
+
+  it("keeps the printed parts, stderr and a figure included, before the last line", async () => {
+    const output = await stored({ status: "cancelled", language: "python", outputs: [{ kind: "stream", name: "stderr", text: "warn\n" }, { kind: "image", src: PNG }], durationMs: 2_000 });
+    expect(output.content).toBe("```{.stderr}\nwarn\n```\n\n![Python plot](" + PNG + ")\n\n```\nstopped after 2 s\n```\n");
+  });
+
+  it("replaces the old block of a rerun", async () => {
+    const first = await writeCellOutput(LABELED, "bound", ok("keep"), META);
+    const second = await writeCellOutput(first, "bound", { status: "cancelled", language: "python", text: "partial", durationMs: 1_000 }, META);
+    expect(findOutputs(second)).toHaveLength(1);
+    expect(findOutputs(second)[0]!.content).toBe("```\npartial\n```\n\n```\nstopped after 1 s\n```\n");
+  });
+});
+
+describe("tables and math parts", () => {
+  const content = async (result: CellResult): Promise<string> => findOutputs(await writeCellOutput(cellIn("python", "fig", CODE_B), "fig", result, META))[0]!.content;
+  const TABLE = "| a | b |\n| --- | --- |\n| 1 | 2 |";
+
+  it("writes a table part as an unfenced pipe table between the printed text and the value", async () => {
+    const stored = await content({ status: "ok", language: "python", text: "7", outputs: [{ kind: "stream", name: "stdout", text: "rows\n" }, { kind: "table", text: TABLE }], durationMs: 1 });
+    expect(stored).toBe("```\nrows\n```\n\n" + TABLE + "\n\n```\n7\n```\n");
+  });
+
+  it("writes a math part as display math", async () => {
+    const stored = await content({ status: "ok", language: "python", outputs: [{ kind: "math", tex: "x^{2}" }], durationMs: 1 });
+    expect(stored).toBe("$$ x^{2} $$\n");
+  });
+
+  it("reads back what it wrote as a table part and a math part", async () => {
+    const stored = await content({ status: "ok", language: "python", outputs: [{ kind: "table", text: TABLE }, { kind: "math", tex: "x^{2}" }], durationMs: 1 });
+    expect(readOutputParts(stored)).toEqual([{ kind: "table", rows: [["a", "b"], ["1", "2"]] }, { kind: "math", tex: "x^{2}" }]);
   });
 });

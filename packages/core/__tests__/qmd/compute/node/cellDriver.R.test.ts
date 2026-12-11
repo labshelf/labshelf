@@ -66,10 +66,10 @@ const behaviour = <A extends unknown[]>(body: (...args: A) => Promise<void>) => 
 };
 
 describe("2.2 the R driver sets request params as variables", () => {
-  it("2.2a beta = 0.93 is visible to the R cell", behaviour(async () => {
+  it("2.2a bval = 0.93 is visible to the R cell", behaviour(async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
-    const result = await runR(makeRunner(rscript), "beta", { beta: 0.93 });
+    const result = await runR(makeRunner(rscript), "bval", { bval: 0.93 });
     expect(result.status).toBe("ok");
     expect(result.text?.trim()).toBe("[1] 0.93");
   }));
@@ -79,7 +79,7 @@ describe("2.2 the R driver sets request params as variables", () => {
     if (!rscript) { return; }
     const runner = makeRunner(rscript);
     expect((await runR(runner, "x <- 2")).status).toBe("ok");
-    const result = await runR(runner, "x + beta", { beta: 0.5 });
+    const result = await runR(runner, "x + bval", { bval: 0.5 });
     expect(result.status).toBe("ok");
     expect(result.text?.trim()).toBe("[1] 2.5");
     const later = await runR(runner, "x");
@@ -114,7 +114,7 @@ describe("2.2 the R driver sets request params as variables", () => {
     expect(result.text?.trim()).toBe("[1] 42");
   }));
 
-  it.each(["emit", "SENTINEL"])("2.2b rejects an R param named %s with Invalid parameter name and does not run the cell", behaviour(async (name) => {
+  it.each(["emit", "T", "pi", "c"])("2.2b rejects an R param named %s (a driver or base R name) with Invalid parameter name and does not run the cell", behaviour(async (name) => {
     const rscript = await findRscript();
     if (!rscript) { return; }
     const runner = makeRunner(rscript);
@@ -126,7 +126,7 @@ describe("2.2 the R driver sets request params as variables", () => {
     expect(check.text?.trim()).toBe("[1] FALSE");
   }));
 
-  it.each(["emit", "SENTINEL"])("2.2b keeps the R driver working after a rejected %s param", behaviour(async (name) => {
+  it.each(["emit", "T", "pi", "c"])("2.2b keeps the R driver working after a rejected %s param", behaviour(async (name) => {
     const rscript = await findRscript();
     if (!rscript) { return; }
     const runner = makeRunner(rscript);
@@ -192,6 +192,11 @@ function decodePng(text: string | undefined): Buffer {
   return Buffer.from((text ?? "").slice(PNG_PREFIX.length), "base64");
 }
 
+/** The figures a result carries as image parts, in order. */
+function imagesOf(result: { outputs?: readonly { kind: string }[] }): { src: string; plot?: string }[] {
+  return (result.outputs ?? []).filter((part) => part.kind === "image") as unknown as { src: string; plot?: string }[];
+}
+
 function expectPng(text: string | undefined): void {
   const bytes = decodePng(text);
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
@@ -225,12 +230,15 @@ function specOf(plot: string | undefined) {
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 describe("4.3 the R driver returns graphics, plot specs, install hints and escapes text quickly", () => {
-  it("4.3a plot(1:10) returns a PNG data URL as text and no plot key", async () => {
+  it("4.3a plot(1:10) returns one PNG image part, no text and no plot key", async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
     const result = await runR(makeRunner(rscript), "plot(1:10)");
     expect(result.status).toBe("ok");
-    expectPng(result.text);
+    expect(imagesOf(result)).toHaveLength(1);
+    expectPng(imagesOf(result)[0]?.src);
+    expect(imagesOf(result)[0]?.plot).toBeUndefined();
+    expect(result.text ?? "").toBe("");
     expect(result.plot).toBeUndefined();
     expect(Object.keys(result)).not.toContain("plot");
   });
@@ -248,10 +256,11 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     const rscript = await findRscript();
     if (!rscript) { return; }
     const runner = makeRunner(rscript);
-    expectPng((await runR(runner, "plot(1:10)")).text);
+    expectPng(imagesOf(await runR(runner, "plot(1:10)"))[0]?.src);
     const after = await runR(runner, "2 + 3");
     expect(after.status).toBe("ok");
     expect(after.text?.trim()).toBe("[1] 5");
+    expect(imagesOf(after)).toHaveLength(0);
   });
 
   it("4.3b a ggplot with geom_line returns the PNG and a dim 2 spec with labels and 4-digit values", async () => {
@@ -264,8 +273,9 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     ].join("\n");
     const result = await runR(makeRunner(rscript), code);
     expect(result.status).toBe("ok");
-    expectPng(result.text);
-    const spec = specOf(result.plot);
+    expect(imagesOf(result)).toHaveLength(1);
+    expectPng(imagesOf(result)[0]?.src);
+    const spec = specOf(imagesOf(result)[0]?.plot);
     expect(spec.v).toBe(1);
     expect(spec.dim).toBe(2);
     expect(spec.title).toBe("My plot");
@@ -292,8 +302,9 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     ].join("\n");
     const result = await runR(makeRunner(rscript), code);
     expect(result.status).toBe("ok");
-    expectPng(result.text);
-    const spec = specOf(result.plot);
+    expect(imagesOf(result)).toHaveLength(1);
+    expectPng(imagesOf(result)[0]?.src);
+    const spec = specOf(imagesOf(result)[0]?.plot);
     expect(spec.dim).toBe(2);
     expect(spec.traces).toHaveLength(2);
     const [first, second] = spec.traces;
@@ -320,8 +331,9 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     ].join("\n");
     const result = await runR(makeRunner(rscript), code);
     expect(result.status).toBe("ok");
-    expectPng(result.text);
-    const spec = specOf(result.plot);
+    expect(imagesOf(result)).toHaveLength(1);
+    expectPng(imagesOf(result)[0]?.src);
+    const spec = specOf(imagesOf(result)[0]?.plot);
     expect(spec.axes.y.log).toBe(true);
     expect(spec.axes.x.log).not.toBe(true);
     const trace = spec.traces[0];
@@ -331,7 +343,7 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     expect(trace.y).toEqual([1, 10, 100, 1000]);
   });
 
-  it("4.3c a ggplot with geom_bar returns the PNG and no plot key", async () => {
+  it("4.3c a ggplot with geom_bar returns the PNG part and no plot spec", async () => {
     const rscript = await findRscriptWithGgplot();
     if (!rscript) { return; }
     const code = [
@@ -341,11 +353,13 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     ].join("\n");
     const result = await runR(makeRunner(rscript), code);
     expect(result.status).toBe("ok");
-    expectPng(result.text);
+    expect(imagesOf(result)).toHaveLength(1);
+    expectPng(imagesOf(result)[0]?.src);
+    expect(imagesOf(result)[0]?.plot).toBeUndefined();
     expect(result.plot).toBeUndefined();
   });
 
-  it("4.3c a ggplot with facet_wrap returns the PNG and no plot key", async () => {
+  it("4.3c a ggplot with facet_wrap returns the PNG part and no plot spec", async () => {
     const rscript = await findRscriptWithGgplot();
     if (!rscript) { return; }
     const code = [
@@ -355,7 +369,9 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     ].join("\n");
     const result = await runR(makeRunner(rscript), code);
     expect(result.status).toBe("ok");
-    expectPng(result.text);
+    expect(imagesOf(result)).toHaveLength(1);
+    expectPng(imagesOf(result)[0]?.src);
+    expect(imagesOf(result)[0]?.plot).toBeUndefined();
     expect(result.plot).toBeUndefined();
   });
 
@@ -407,15 +423,30 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     expect(result.error).toContain(MIXED);
   });
 
-  it("4.3e ASCII text with tabs, newlines and carriage returns round-trips unchanged", async () => {
+  it("4.3e ASCII text with tabs and newlines round-trips, and a carriage return overwrites the line as a terminal does", async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
     const result = await runR(makeRunner(rscript), "cat(\"a\\tb\\nc\\rd plain\")");
     expect(result.status).toBe("ok");
-    expect(result.text).toContain("a\tb\nc\rd plain");
+    expect(result.text).toContain("a\tb\nd plain");
   });
 
-  it("4.3e a 200 000 character ASCII value is returned complete and fast", async () => {
+  it("4.3e 130 000 characters over 1 500 lines are returned complete and fast", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const runner = makeRunner(rscript);
+    expect((await runR(runner, "1")).status).toBe("ok");
+    const line = "abcdefghij".repeat(9);
+    const started = Date.now();
+    const result = await runR(runner, `cat(strrep("${line}\\n", 1500))`);
+    const elapsed = Date.now() - started;
+    expect(result.status).toBe("ok");
+    expect(result.text).toContain(`${line}\n`.repeat(1500).trimEnd());
+    // The spec bound is 2 s; this leaves headroom for a loaded machine while still failing a per-character loop.
+    expect(elapsed).toBeLessThan(6000);
+  });
+
+  it("4.3e a 200 000 character line is stored cut to 5 000 characters with a note, and fast", async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
     const runner = makeRunner(rscript);
@@ -424,8 +455,7 @@ describe("4.3 the R driver returns graphics, plot specs, install hints and escap
     const result = await runR(runner, "cat(strrep(\"abcdefghij\", 20000))");
     const elapsed = Date.now() - started;
     expect(result.status).toBe("ok");
-    expect(result.text).toContain("abcdefghij".repeat(20000));
-    // The spec bound is 2 s; this leaves headroom for a loaded machine while still failing a per-character loop.
+    expect(result.text).toBe(`${"abcdefghij".repeat(500)}… (195000 more characters)`);
     expect(elapsed).toBeLessThan(6000);
   });
 });
@@ -455,22 +485,24 @@ describe("G21 the R driver keeps every figure of a cell and draws it at the cell
     return bytes ? [bytes.readUInt32BE(16), bytes.readUInt32BE(20)] : undefined;
   };
 
-  it("F18 two plots in one cell give the first as an image part before the second", async () => {
+  it("F18 two plots in one cell give two image parts in the order they were drawn", async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
     const result = await runR(makeRunner(rscript), "plot(1:10); plot(sin, 0, 2*pi)");
     expect(result.status).toBe("ok");
-    expect(pngSize(result.text)).toBeDefined();
-    const images = (result.outputs ?? []).filter((part) => part.kind === "image");
-    expect(images).toHaveLength(1);
-    expect(images[0]!.kind === "image" && pngSize(images[0]!.src)).toEqual([1024, 768]);
+    expect(result.image).toBeUndefined();
+    const images = imagesOf(result);
+    expect(images).toHaveLength(2);
+    expect(pngSize(images[0]?.src)).toEqual([1024, 768]);
+    expect(pngSize(images[1]?.src)).toEqual([1024, 768]);
+    expect(images[0]?.src).not.toBe(images[1]?.src);
   });
 
   it("F17 #| fig-width and #| fig-height set the PNG size", async () => {
     const rscript = await findRscript();
     if (!rscript) { return; }
     const result = await runR(makeRunner(rscript), "plot(1:3)", undefined, "note-1", "#| label: p\n#| fig-width: 9\n#| fig-height: 3\n");
-    expect(pngSize(result.text)).toEqual([1440, 480]);
+    expect(pngSize(imagesOf(result)[0]?.src)).toEqual([1440, 480]);
   });
 
   it("F17 the request's options size the figure without joining the code, so an unclosed expression's error names no option line", async () => {
@@ -480,5 +512,112 @@ describe("G21 the R driver keeps every figure of a cell and draws it at the cell
     expect(result.status).toBe("error");
     expect(result.error).toMatch(/unexpected end of input/);
     expect(result.error).not.toMatch(/fig-/);
+  });
+});
+
+describe("the R driver behaves like the console", () => {
+  const runConsole = async (code: string, params?: Params, noteKey = "note-console") => {
+    const rscript = await findRscript();
+    return rscript ? runR(makeRunner(rscript), code, params, noteKey) : undefined;
+  };
+  const streams = (result: { outputs?: readonly { kind: string }[] }) =>
+    (result.outputs ?? []).filter((part) => part.kind === "stream") as unknown as { name: string; text: string }[];
+
+  it("every visible top-level value is printed, in order, not only the last", async () => {
+    const result = await runConsole("1\n'two'\ninvisible(3)\nx <- 4\n(x)");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toBe("[1] 1\n[1] \"two\"\n[1] 4");
+  });
+
+  it("a figure drawn before an error is kept beside the error", async () => {
+    const result = await runConsole("plot(1:3)\nstop('after the plot')");
+    if (!result) { return; }
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("after the plot");
+    expect(imagesOf(result)).toHaveLength(1);
+    expectPng(imagesOf(result)[0]?.src);
+  });
+
+  it("a figure is sent before a later visible value is printed", async () => {
+    const result = await runConsole("plot(1:3)\n'after'");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    const kinds = (result.outputs ?? []).map((part) => part.kind);
+    expect(kinds).toEqual(["image", "stream"]);
+    expect(result.outputs?.[1]).toEqual({ kind: "stream", name: "stdout", text: "[1] \"after\"\n" });
+  });
+
+  it("messages are stderr parts that keep their place between printed text", async () => {
+    const result = await runConsole("cat('a\\n')\nmessage('m')\ncat('b\\n')");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.outputs).toEqual([
+      { kind: "stream", name: "stdout", text: "a\n" },
+      { kind: "stream", name: "stderr", text: "m\n" },
+      { kind: "stream", name: "stdout", text: "b\n" },
+    ]);
+  });
+
+  it("a warning names its call like the console: Warning in f() : msg", async () => {
+    const result = await runConsole("f <- function() warning('careful')\nf()");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.warnings).toEqual(["Warning in f() : careful"]);
+  });
+
+  it("options(warn = 2) turns a warning into an error", async () => {
+    const result = await runConsole("options(warn = 2)\nas.integer('x')");
+    if (!result) { return; }
+    expect(result.status).toBe("error");
+    expect(result.error).toMatch(/NAs introduced by coercion/);
+  });
+
+  it("an error in a user function carries a Traceback block of the user's frames", async () => {
+    const result = await runConsole("inner <- function() stop('deep')\nouter <- function() inner()\nouter()");
+    if (!result) { return; }
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("Traceback:");
+    expect(result.error).toContain("outer()");
+    expect(result.error).toContain("inner()");
+  });
+
+  it("setwd() inside a cell is undone after it, with a warning", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const runner = makeRunner(rscript);
+    const before = await runR(runner, "getwd()");
+    const moved = await runR(runner, "setwd(tempdir())\ngetwd()");
+    expect(moved.status).toBe("ok");
+    expect(moved.warnings?.join("\n")).toMatch(/setwd/);
+    const after = await runR(runner, "getwd()");
+    expect(after.text).toBe(before.text);
+  });
+
+  it("a param named like a base R object is rejected without running the cell", async () => {
+    const result = await runConsole("ran_marker <- 1", { pi: 3 });
+    if (!result) { return; }
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("Invalid parameter name pi");
+  });
+
+  it("stdin reads end of file instead of waiting", async () => {
+    const result = await runConsole("length(readLines(file('stdin'), n = 1))");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toBe("[1] 0");
+  });
+
+  it("knitr::kable becomes a table part", async () => {
+    const rscript = await findRscript();
+    if (!rscript) { return; }
+    const runner = makeRunner(rscript);
+    const probe = await runR(runner, "isTRUE(requireNamespace('knitr', quietly = TRUE))");
+    if (probe.text?.trim() !== "[1] TRUE") { console.warn("cellDriver.R kable test skipped: knitr is not installed"); return; }
+    const result = await runR(runner, "knitr::kable(data.frame(a = 1:2, b = c('x', 'y')))");
+    expect(result.status).toBe("ok");
+    const tables = (result.outputs ?? []).filter((part) => part.kind === "table") as unknown as { text: string }[];
+    expect(tables).toHaveLength(1);
+    expect(tables[0]?.text).toMatch(/^\|\s*a\s*\|\s*b\s*\|/);
   });
 });

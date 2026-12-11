@@ -117,12 +117,12 @@ function setup() {
 }
 
 describe("G22 the row says when a session ended", () => {
-  it("says a cancel during a run stopped the session, and a cancel before it started only cancelled", () => {
+  it("says a stop during a run kept what it printed, and a cancel before it started only cancelled", () => {
     const status = createCellRunStatus({ onCancel: () => {} });
     status.start("r1", "a", "python");
     status.show("r1", "running");
     status.show("r1", "cancelled");
-    expect(status.el.textContent).toBe("Run cancelled. Python was stopped, so earlier definitions are gone.");
+    expect(status.el.textContent).toBe("Run stopped; what it printed is kept in its output.");
     status.start("r2", "a", "r");
     status.show("r2", "cancelled");
     expect(status.el.textContent).toBe("Run cancelled.");
@@ -136,6 +136,62 @@ describe("G22 the row says when a session ended", () => {
     const row = t.cell.parentElement!.nextElementSibling as HTMLElement;
     expect(row.hidden).toBe(false);
     expect(row.textContent).toBe("Python restarted, earlier definitions are gone.");
+  });
+});
+
+describe("live output of a running cell", () => {
+  const running = (): ReturnType<typeof createCellRunStatus> => {
+    const row = createCellRunStatus({ onCancel: () => {} });
+    row.start("r1", "a", "python");
+    row.show("r1", "running");
+    return row;
+  };
+
+  it("shows the last lines under the Running row in a pre.qmd-run-status-output, and keeps the Stop button", () => {
+    const row = running();
+    expect(row.el.querySelector("pre")).toBeNull();
+    expect(row.output("r1", "step 1\nstep 2")).toBe(true);
+    const pre = row.el.querySelector("pre.qmd-run-status-output");
+    expect(pre?.textContent).toBe("step 1\nstep 2");
+    expect(row.el.textContent).toContain("Running a…");
+    expect(buttons(row.el)).toEqual(["Stop"]);
+    row.output("r1", "step 3");
+    expect(row.el.querySelectorAll("pre")).toHaveLength(1);
+    expect(row.el.querySelector("pre")!.textContent).toBe("step 3");
+  });
+
+  it("ignores output for another request or for a run that is not running", () => {
+    const row = running();
+    expect(row.output("r9", "x")).toBe(false);
+    expect(row.el.querySelector("pre")).toBeNull();
+    row.show("r1", "done");
+    expect(row.output("r1", "x")).toBe(false);
+    const idle = createCellRunStatus({ onCancel: () => {} });
+    idle.start("r2", "a", "python");
+    expect(idle.output("r2", "x")).toBe(false);
+  });
+
+  it("drops the output of an earlier run when a new request starts", () => {
+    const row = running();
+    row.output("r1", "old");
+    row.start("r2", "a", "python");
+    row.show("r2", "running");
+    expect(row.el.querySelector("pre")).toBeNull();
+  });
+
+  it("the group routes the output to the row that runs the request and says false for an unknown one", () => {
+    const editor = document.createElement("div");
+    document.body.append(editor);
+    const cell = document.createElement("div");
+    cell.className = "qmd-cell is-run-requested";
+    editor.append(cell);
+    let request = "";
+    const group = createCellRunGroup({ onCancel: () => undefined });
+    group.attach("note", editor, (_label, _code, id) => { request = id; })("scale", "x\n", "python");
+    group.show(request, "running");
+    expect(group.showOutput(request, "tick")).toBe(true);
+    expect(cell.parentElement!.nextElementSibling!.querySelector("pre.qmd-run-status-output")?.textContent).toBe("tick");
+    expect(group.showOutput("nope", "tick")).toBe(false);
   });
 });
 

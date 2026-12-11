@@ -9,14 +9,15 @@ export type CellStatus = "ok" | "error" | "timeout" | "cancelled" | "missing";
 /** A widget a cell declares for one of its params; the host draws it and sends `value` back as a param. */
 export interface CellControl { name: string; kind: "slider" | "select" | "checkbox"; min?: number; max?: number; step?: number; choices?: (number | string)[]; value: number | string | boolean }
 
-/** One piece of what a cell made before its value, in order: printed text of one stream, or a figure (a PNG data URL with its labshelf-plot spec JSON when it has one). */
-export type CellOutputPart = { kind: "stream"; name: "stdout" | "stderr"; text: string } | { kind: "image"; src: string; plot?: string };
+/** One piece of what a cell made before its value, in order: printed text of one stream, a table (a Markdown pipe table), display math (TeX), or a figure (a PNG data URL with its labshelf-plot spec JSON when it has one). */
+export type CellOutputPart = { kind: "stream"; name: "stdout" | "stderr"; text: string } | { kind: "table"; text: string } | { kind: "math"; tex: string } | { kind: "image"; src: string; plot?: string };
 
 /**
- * `restarted` is set when the run had to start a fresh session first; `controls` lists the cell's param widgets; `plot` is the cell's labshelf-plot spec JSON, beside the PNG in `text`; `warnings` are the driver's warning lines, never part of `text` and never stored; `durationMs` is the driver round trip only.
+ * `restarted` is set when the run had to start a fresh session first; `controls` lists the cell's param widgets; `image` is the value's figure as a PNG data URL and `plot` its labshelf-plot spec JSON; `text` is always text, never a figure;
+ * `warnings` are the driver's warning lines, never part of `text` and never stored; `durationMs` is the driver round trip only.
  * `outputs` are the parts before the value (stderr, earlier figures, printed text beside a figure, math or an error); a result whose only parts are stdout text has none and carries that text at the start of `text`.
  */
-export interface CellResult { status: CellStatus; language: CellLanguage; latex?: string; text?: string; error?: string; durationMs: number; restarted?: boolean; controls?: CellControl[]; plot?: string; outputs?: readonly CellOutputPart[]; readonly warnings?: readonly string[] }
+export interface CellResult { status: CellStatus; language: CellLanguage; latex?: string; text?: string; image?: string; error?: string; durationMs: number; restarted?: boolean; controls?: CellControl[]; plot?: string; outputs?: readonly CellOutputPart[]; readonly warnings?: readonly string[] }
 
 /**
  * One cell to run: its code, its language, and the key of the note whose session runs it; `params` are the cell's param values and `preview` marks a run whose result is not stored.
@@ -30,9 +31,12 @@ export interface CellVariable { name: string; type: string; summary: string }
 /** The variables of a note's session: `none` when no session lives, `truncated` when the driver listed only the first 200 by name. */
 export type VariablesResult = { state: "none" } | { state: "ok"; variables: CellVariable[]; truncated: boolean } | { state: "failed"; error: string };
 
-/** Cancelling `signal` kills the run; the host passes the timeout (the `cells.timeoutSeconds` setting, 300 s by default). */
+/**
+ * Cancelling `signal` stops the run (the session is kept when the driver stops in time); the host passes the timeout (the `cells.timeoutSeconds` setting, 300 s by default).
+ * `onOutput`, when given, receives the last lines the run printed while it runs.
+ */
 export interface ICellRunner {
-  run(request: CellRequest, opts: { cwd: string; signal: AbortSignal; timeoutMs: number }): Promise<CellResult>;
+  run(request: CellRequest, opts: { cwd: string; signal: AbortSignal; timeoutMs: number; onOutput?: (text: string) => void }): Promise<CellResult>;
   /** Drops the note's session for `language`, so the next run starts fresh. */
   restart(noteKey: string, language: CellLanguage): Promise<void>;
   /**
@@ -58,8 +62,8 @@ export function cellTimeoutMs(seconds: unknown): number {
 
 export type CellRunState = "running" | "done" | "error" | "cancelled" | "missing";
 
-/** What a core host runs a cell with: the app binds its ICellRunner, working directory and timeout; aborting `signal` cancels. */
-export type RunCellPort = (request: CellRequest, signal: AbortSignal) => Promise<CellResult>;
+/** What a core host runs a cell with: the app binds its ICellRunner, working directory and timeout; aborting `signal` cancels; `onOutput`, when the host can stream, receives the last lines printed so far. */
+export type RunCellPort = (request: CellRequest, signal: AbortSignal, onOutput?: (text: string) => void) => Promise<CellResult>;
 
 /** @returns the state a view shows for a finished run. */
 export function toCellRunState(status: CellStatus): Exclude<CellRunState, "running"> {
@@ -88,6 +92,8 @@ export interface CellRunTarget {
   fail(error: unknown): void;
   /** Receives the result of a preview run, which is never written or pushed. */
   preview?(result: CellResult): void;
+  /** Receives the last lines a normal run printed so far, while it runs. */
+  progress?(text: string): void;
 }
 
 /** The runs a host has in flight, by the view's request id. */
@@ -111,11 +117,13 @@ export function createCellRuns(): CellRuns {
         target.post("running");
         const options = readCellOptions(body, label);
         let started = true;
-        const result = await port({ code, language, noteKey, ...(params !== undefined ? { params } : {}), ...(preview ? { preview } : {}), ...(options ? { options } : {}) }, controller.signal)
+        const onOutput = preview || !target.progress ? undefined : (text: string): void => { if (!controller.signal.aborted) target.progress?.(text); };
+        const result = await port({ code, language, noteKey, ...(params !== undefined ? { params } : {}), ...(preview ? { preview } : {}), ...(options ? { options } : {}) }, controller.signal, onOutput)
           .catch((error: unknown) => { started = false; return failedRun(target, language, error); });
         const state = controller.signal.aborted ? "cancelled" : toCellRunState(result.status);
         if (preview) { target.preview?.(result); }
-        else if (state !== "cancelled" && state !== "missing") { await storeResult(target, label, result, params); }
+        // A stopped run keeps what it printed (writeCellOutput writes nothing for one that printed nothing).
+        else if (state !== "missing") { await storeResult(target, label, state === "cancelled" ? { ...result, status: "cancelled" } : result, params); }
         const warnings = result.warnings;
         const info: CellRunInfo | undefined = preview || !started || state === "cancelled" || state === "missing" ? undefined
           : { durationMs: result.durationMs, ...(warnings && warnings.length > 0 ? { warnings } : {}), ...(result.restarted ? { restarted: true } : {}) };

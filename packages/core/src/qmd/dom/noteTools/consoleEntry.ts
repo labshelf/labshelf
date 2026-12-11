@@ -40,9 +40,9 @@ function flash(button: HTMLButtonElement, word: string): void {
 function resultView(result: CellResult): HTMLElement {
   if (result.status === "cancelled") return renderElement("p", { class: "qmd-console-muted" }, "Stopped");
   if (result.status === "missing") return renderElement("p", { class: "qmd-console-muted" }, result.error ?? "The runner for this language is not installed");
-  const src = result.status === "ok" && result.text ? pngOutput(result.text) : null;
+  const src = result.status === "ok" && result.image ? pngOutput(result.image) : null;
   if (src) return renderElement("img", { class: "qmd-console-image", src, alt: "Plot" });
-  if (result.status === "ok" && !result.text && !result.latex) return renderElement("p", { class: "qmd-console-muted" }, "Done, no output");
+  if (result.status === "ok" && !result.text && !result.latex && !result.outputs?.length) return renderElement("p", { class: "qmd-console-muted" }, "Done, no output");
   return renderPreviewResult(result);
 }
 

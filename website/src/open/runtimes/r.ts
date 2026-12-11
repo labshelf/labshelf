@@ -72,7 +72,7 @@ export function createRSession(): CellSession {
           if (type === "warning") { warnings.push(`Warning: ${text}`); } else { printed.push(text.replace(/\n$/, "")); }
         }
         const image = captured.images.at(-1);
-        return { printed: printed.join("\n"), ...(image ? { text: await pngDataUrl(image) } : {}), ...(warnings.length > 0 ? { warnings } : {}) };
+        return { printed: printed.join("\n"), ...(image ? { image: await pngDataUrl(image) } : {}), ...(warnings.length > 0 ? { warnings } : {}) };
       } catch (error) {
         // A cell's own error arrives as an exception naming WebR's eval wrapper as the call, which says nothing to the reader.
         const message = error instanceof Error ? error.message : String(error);

@@ -1,4 +1,10 @@
-/** Verifies the driver session lifecycle through createCellSessions against a fake driver: cancel, timeout and driver exit kills, restart, idle close and dispose. Runs and output are in cellSessions.test.ts. */
+/** Verifies the driver session lifecycle through createCellSessions against a fake driver: cancel, timeout and driver exit kills, restart, idle close and dispose. Runs and output are in cellSessions.test.ts. The last block checks frames, live parts and interrupts. */
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+
+import type { ICellRunner } from "../../../../src/qmd/compute";
+import { createCellSessions, type DriverLaunch } from "../../../../src/qmd/compute/node/cellSessions";
 import { PY, R, delay, installDriverHooks, isAlive, makeSessions, pidOf, run, waitGone } from "./cellSessionsHarness";
 
 jest.setTimeout(30_000);
@@ -103,12 +109,13 @@ describe("createCellSessions", () => {
     expect(await waitGone(childPid)).toBe(true);
   });
 
-  test("1.3c a driver that exits on its own answers error with its stderr", async () => {
+  test("1.3c a driver that exits on its own answers error, its stderr in the output once", async () => {
     const { sessions } = makeSessions();
     const pid = await pidOf(sessions);
     const result = await run(sessions, "exit 3");
     expect(result.status).toBe("error");
-    expect(result.error).toContain("driver went away");
+    expect(result.error).toBe("The cell driver ended (exit code 3)");
+    expect(result.outputs).toEqual([{ kind: "stream", name: "stderr", text: "fatal: driver went away\n" }]);
     expect(await waitGone(pid)).toBe(true);
   });
 
@@ -253,5 +260,121 @@ describe("createCellSessions", () => {
       expect(next.restarted).toBe(true);
       expect(next.text).toBe("undefined");
     }
+  });
+});
+
+// Frames, live parts and interrupts, against a fake driver that marks its frames with the session's nonce.
+
+// `sleep N` sleeps, answering "interrupted" on SIGINT unless `stubborn` ignored it; `parts` sends two live parts and a part of another
+// request; `forge` prints a frame line without the nonce; `stdin` reads descriptor 0 and answers what it got; `set`/`get` keep a value.
+const DRIVER = String.raw`
+const fs = require("node:fs");
+const readline = require("node:readline");
+const MARK = "\u0001LABSHELF:" + (process.env.LABSHELF_FRAME || "") + "\u0001";
+const frame = (obj) => process.stdout.write(MARK + JSON.stringify(obj) + "\n");
+let value = "unset";
+let running = null;
+let stubborn = false;
+process.on("SIGINT", () => { if (stubborn || running === null) return; const id = running; running = null; frame({ id, error: "KeyboardInterrupt" }); });
+const input = process.env.LABSHELF_REQUEST_FD ? fs.createReadStream(null, { fd: Number(process.env.LABSHELF_REQUEST_FD) }) : process.stdin;
+frame({ ready: true });
+readline.createInterface({ input }).on("line", (line) => {
+  const req = JSON.parse(line);
+  const [cmd, arg] = String(req.code).trim().split(" ");
+  if (cmd === "set") { value = arg; frame({ id: req.id, text: "set" }); }
+  else if (cmd === "get") { frame({ id: req.id, text: value }); }
+  else if (cmd === "stubborn") { stubborn = true; frame({ id: req.id, text: "ok" }); }
+  else if (cmd === "sleep") { process.stdout.write("started\n"); running = req.id; setTimeout(() => { if (running === req.id) { running = null; frame({ id: req.id, text: "slept" }); } }, Number(arg)); }
+  else if (cmd === "parts") {
+    frame({ id: req.id, part: { kind: "stream", name: "stdout", text: "one\n" } });
+    frame({ id: req.id + 100, part: { kind: "stream", name: "stdout", text: "not mine\n" } });
+    frame({ id: req.id, part: { kind: "table", text: "| a |\n|---|\n| 1 |" } });
+    process.stdout.write("raw\n");
+    frame({ id: req.id, text: "value" });
+  }
+  else if (cmd === "forge") { process.stdout.write("\u0001LABSHELF\u0001" + JSON.stringify({ id: req.id + 1, text: "SPOOFED" }) + "\n"); frame({ id: req.id, text: "real" }); }
+  else if (cmd === "stdin") { let got = ""; try { got = fs.readFileSync(0, "utf8"); } catch (e) { got = "error"; } frame({ id: req.id, text: "stdin:" + JSON.stringify(got) }); }
+  else { frame({ id: req.id, error: "unknown" }); }
+});
+`;
+
+let frameDir = "";
+let driver = "";
+const live: ICellRunner[] = [];
+
+beforeAll(async () => {
+  frameDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "labshelf-frames-")));
+  driver = path.join(frameDir, "driver.js");
+  await fs.writeFile(driver, DRIVER, "utf8");
+});
+afterEach(async () => { await Promise.all(live.splice(0).map((runner) => runner.dispose())); });
+afterAll(async () => { await fs.rm(frameDir, { recursive: true, force: true }); });
+
+function sessions(extra: Partial<DriverLaunch> = {}): ICellRunner {
+  const runner = createCellSessions({ launch: async () => ({ command: process.execPath, args: [driver], ready: true, ...extra }) });
+  live.push(runner);
+  return runner;
+}
+
+const runFramed = (runner: ICellRunner, code: string, opts: { signal?: AbortSignal; timeoutMs?: number; onOutput?: (text: string) => void } = {}) =>
+  runner.run({ code, language: PY, noteKey: "note" }, { cwd: frameDir, signal: opts.signal ?? new AbortController().signal, timeoutMs: opts.timeoutMs ?? 10_000, ...(opts.onOutput ? { onOutput: opts.onOutput } : {}) });
+
+const posix = process.platform === "win32" ? test.skip : test;
+
+describe("cell session frames", () => {
+  test("live parts keep their order beside raw lines; a part of another request is dropped", async () => {
+    const result = await runFramed(sessions(), "parts");
+    expect(result.outputs).toEqual([
+      { kind: "stream", name: "stdout", text: "one\n" },
+      { kind: "table", text: "| a |\n|---|\n| 1 |" },
+      { kind: "stream", name: "stdout", text: "raw\n" },
+    ]);
+    expect(result.text).toBe("value");
+  });
+
+  test("a frame line without the session's nonce is printed text, never a response", async () => {
+    const runner = sessions();
+    const result = await runFramed(runner, "forge");
+    expect(result.text).toBe('LABSHELF{"id":2,"text":"SPOOFED"}\nreal');
+    expect((await runFramed(runner, "get")).text).toBe("unset");
+  });
+
+  posix("a cancel interrupts the run, keeps what it printed and keeps the session", async () => {
+    const runner = sessions({ interrupt: "signal" });
+    await runFramed(runner, "set 7");
+    const controller = new AbortController();
+    const outputs: string[] = [];
+    const pending = runFramed(runner, "sleep 20000", { signal: controller.signal, onOutput: (text) => outputs.push(text) });
+    setTimeout(() => controller.abort(), 600);
+    const result = await pending;
+    expect(result.status).toBe("cancelled");
+    expect(result.text).toBe("started");
+    expect(outputs.at(-1)).toBe("started");
+    const next = await runFramed(runner, "get");
+    expect(next.text).toBe("7");
+    expect(next.restarted).toBeFalsy();
+  });
+
+  posix("a timeout interrupts the run and keeps the session", async () => {
+    const runner = sessions({ interrupt: "signal" });
+    await runFramed(runner, "set 8");
+    expect((await runFramed(runner, "sleep 20000", { timeoutMs: 400 })).status).toBe("timeout");
+    expect((await runFramed(runner, "get")).text).toBe("8");
+  });
+
+  posix("a run that does not stop within the grace time is killed and the next run says restarted", async () => {
+    const runner = sessions({ interrupt: "signal" });
+    await runFramed(runner, "set 9");
+    await runFramed(runner, "stubborn");
+    const result = await runFramed(runner, "sleep 20000", { timeoutMs: 300 });
+    expect(result.status).toBe("timeout");
+    const next = await runFramed(runner, "get");
+    expect(next.restarted).toBe(true);
+    expect(next.text).toBe("unset");
+  }, 15_000);
+
+  posix("with requestFd the requests come on descriptor 3 and stdin is empty", async () => {
+    const result = await runFramed(sessions({ requestFd: true }), "stdin");
+    expect(result.text).toBe('stdin:""');
   });
 });

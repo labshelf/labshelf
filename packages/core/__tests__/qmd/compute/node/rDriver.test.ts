@@ -111,7 +111,8 @@ describe("R driver through the node runner", () => {
     const result = await runR(makeRunner(rscript), "cat(\"before\\n\")\ng <- function(x) stop(\"in g\")\ng(1)");
     expect(result.status).toBe("error");
     expect(result.text?.trim()).toBe("before");
-    expect(result.error?.trim()).toBe("Error in g(1) : in g");
+    expect(result.error?.trim()).toMatch(/^Error in g\(1\) : in g\nTraceback:\n/);
+    expect(result.error).toContain("1: g(1)");
   });
 
   it("2.3a reports a parse error as status error", async () => {

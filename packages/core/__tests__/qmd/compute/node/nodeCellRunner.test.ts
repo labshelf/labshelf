@@ -113,7 +113,7 @@ describe("NodeCellRunner with the managed Python", () => {
     if (skipReason) { return; }
     const dir = await makeTempDir("cell-driver-");
     const driver = path.join(dir, "driver.py");
-    await fs.writeFile(driver, "import json, sys\nfor line in sys.stdin:\n    print('\\x01LABSHELF\\x01' + json.dumps({'id': json.loads(line)['id'], 'text': 'from custom driver'}), flush=True)\n");
+    await fs.writeFile(driver, "import json, os, sys\nM = '\\x01LABSHELF:' + os.environ.get('LABSHELF_FRAME', '') + '\\x01'\nprint(M + json.dumps({'ready': True}), flush=True)\nfor line in sys.stdin:\n    print(M + json.dumps({'id': json.loads(line)['id'], 'text': 'from custom driver'}), flush=True)\n");
     const result = await run("1", { runner: runnerFor(python, driver) });
     expect(result.status).toBe("ok");
     expect(result.text).toBe("from custom driver");
@@ -158,8 +158,8 @@ describe("NodeCellRunner with the managed Python", () => {
     const result = await run("import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.plot([0, 1], [0, 1], label='y')\nax.legend()\nfig");
     if (result.error?.includes("No module named")) { return; }
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(/^data:image\/png;base64,/);
-    expect(topLeftRgba(result.text!)[3]).toBe(0);
+    expect(result.image).toMatch(/^data:image\/png;base64,/);
+    expect(topLeftRgba(result.image!)[3]).toBe(0);
   });
 });
 

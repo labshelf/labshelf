@@ -13,7 +13,7 @@ mathAllowed = Association[(# -> True) & /@ {
   "Abs", "Sign", "Floor", "Ceiling", "Round", "Max", "Min", "Mod", "GCD", "LCM", "Re", "Im", "Conjugate", "Arg",
   "Factorial", "Factorial2", "Binomial", "Gamma", "Beta", "LogGamma", "PolyGamma", "Zeta", "Erf", "Erfc",
   "BesselJ", "BesselY", "BesselI", "BesselK", "AiryAi", "AiryBi", "LegendreP", "HermiteH", "LaguerreL", "ChebyshevT", "ChebyshevU",
-  "Sum", "Product", "Integrate", "Limit", "D", "Derivative",
+  "Sum", "Product", "Integrate", "Limit", "D", "Derivative", "MatrixPower", "Dot",
   "Equal", "Unequal", "Less", "Greater", "LessEqual", "GreaterEqual",
   "Pi", "E", "I", "Infinity", "ComplexInfinity", "DirectedInfinity", "Degree", "EulerGamma", "GoldenRatio", "Catalan",
   "Rational", "Complex", "Rule", "List"}];
@@ -80,7 +80,19 @@ mathIndexedKeep[Hold[s_Symbol], Hold[i_]] := Module[{index, name},
   index = Which[IntegerQ[Unevaluated[i]] && i >= 0, ToString[i], MatchQ[Unevaluated[i], _Symbol], SymbolName[Unevaluated[i]], True, None];
   If[index === None, Return[None, Module]];
   name = SymbolName[Unevaluated[s]] <> index;
-  If[mathGlobalName[name], ToExpression["Global`" <> name, InputForm, mathKeep], None]];
+  If[! mathGlobalName[name], Return[None, Module]];
+  (* The joined name is shown as the subscript it was written as (x_1, not x1). *)
+  AppendTo[mathIndexShown, Replace[{ToExpression["Global`" <> name, InputForm, Hold], Hold[s], Hold[i]},
+    {Hold[k_], Hold[b_], Hold[j_]} :> (HoldPattern[k] :> HoldForm[Subscript[b, j]])]];
+  ToExpression["Global`" <> name, InputForm, mathKeep]];
+
+(* The subscripts of the request being answered, as rules from each joined name to its subscript form. *)
+mathIndexShown = {};
+
+(* A literal matrix to an integer power is its matrix power (A^{-1} is the inverse) and a product of two literal matrices is their dot product. *)
+mathMatrices[held_Hold] := held //. {
+  Power[m_List?MatrixQ, n_Integer] :> MatrixPower[m, n],
+  Times[a_List?MatrixQ, b_List?MatrixQ] :> Dot[a, b]};
 
 (* Every Subscript[s, i] of the held parse read as the one name it stands for. Nothing evaluates. *)
 mathIndexed[held_Hold] :=
@@ -99,8 +111,8 @@ mathMessages[text_String] := Module[{lines = Select[StringTrim /@ StringSplit[te
 mathReply[state_String, readAs_String, messages_List, extra_Association : <||>] :=
   Join[<|"state" -> state, "readAs" -> readAs, "rewrites" -> {}, "messages" -> messages|>, extra];
 
-(* TeXForm with each formal symbol shown as its letter. *)
-mathTeX[expr_] := Quiet[StringReplace[ToString[TeXForm[expr]],
+(* TeXForm with each formal symbol shown as its letter and each joined indexed name as its subscript. *)
+mathTeX[expr_] := Quiet[StringReplace[ToString[TeXForm[expr /. mathIndexShown]],
   (ToString[TeXForm[#[[2]]]] -> SymbolName[#[[1]]]) & /@ mathFormal]];
 
 (* Variables bound by an iterator or a limit inside the parse, which are not free even when the sum or integral stays unevaluated. *)
@@ -174,11 +186,13 @@ mathAnswer[request_Association] := Module[{op = Lookup[request, "op", None], tex
     held, printed, messages, refused, readAs, result, limit},
   If[! MemberQ[{"eval", "numeric", "solve", "check"}, op] || ! StringQ[tex],
     Return[{mathReply["failed", "", {"Unknown math request"}], ""}, Module]];
-  {held, printed, messages} = captured[ToExpression[tex, TeXForm, Hold]];
+  mathIndexShown = {};
+  (* The reader itself is time-limited too: some TeX keeps it busy for long. *)
+  {held, printed, messages} = captured[TimeConstrained[ToExpression[tex, TeXForm, Hold], 5, $Failed]];
   messages = mathMessages[messages];
   If[! MatchQ[held, Hold[_]] || MatchQ[held, Hold[$Failed]],
     Return[{mathReply["unread", "", If[messages === {}, {"The TeX could not be read"}, messages]], printed}, Module]];
-  held = mathIndexed[mathOperators[held]];
+  held = mathMatrices[mathIndexed[mathOperators[held]]];
   readAs = Replace[held, Hold[e_] :> oneLine[HoldForm[e]]];
   held = mathFormalise[held];
   refused = mathRefused[held];

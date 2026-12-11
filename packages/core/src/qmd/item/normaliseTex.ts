@@ -1,6 +1,6 @@
 // Rewrites the LaTeX forms that the TeX reader misreads or rejects (plan math-in-prose, decision D2) into forms it parses correctly. Pure string code.
 
-export type TexRewrite = "euler-e" | "differential" | "leibniz" | "newton-dot" | "derivative-operator" | "derivative-argument" | "implicit-product" | "indexed-name";
+export type TexRewrite = "euler-e" | "imaginary-unit" | "differential" | "leibniz" | "newton-dot" | "derivative-operator" | "derivative-argument" | "function-argument" | "implicit-product" | "indexed-name" | "matrix";
 
 export interface NormalisedTex { tex: string; rewrites: TexRewrite[] }
 
@@ -30,8 +30,13 @@ function argEnd(s: string, start: number): number {
   return start + 1;
 }
 
+// A lone i in an exponent of e is the imaginary unit I (e^{i\pi}); elsewhere i stays a variable, as in a sum's index.
+function imaginaryExponent(arg: string, imaginary: { value: boolean }): string {
+  return arg.replace(/(?<![A-Za-z\\_^])i(?![A-Za-z])/g, () => { imaginary.value = true; return "I"; });
+}
+
 // e^X, e^{X} and \mathrm{e}^{X} become \exp\left(X\right), a lone \mathrm{e} becomes \exp\left(1\right); a lone e stays a variable.
-function rewriteEuler(s: string, hit: { value: boolean }): string {
+function rewriteEuler(s: string, hit: { value: boolean }, imaginary: { value: boolean } = { value: false }): string {
   let out = "";
   let i = 0;
   while (i < s.length) {
@@ -44,7 +49,7 @@ function rewriteEuler(s: string, hit: { value: boolean }): string {
       if (end > 0) {
         let arg = s.slice(argStart, end);
         if (arg.startsWith("{")) arg = arg.slice(1, -1);
-        out += `\\exp\\left(${rewriteEuler(arg, hit)}\\right)`;
+        out += `\\exp\\left(${imaginaryExponent(rewriteEuler(arg, hit, imaginary), imaginary)}\\right)`;
         hit.value = true;
         i = end;
         continue;
@@ -115,6 +120,79 @@ function rewriteIndexedName(s: string): { tex: string; hit: boolean } {
   return { tex, hit };
 }
 
+const FUNCTIONS = "sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|coth|arcsin|arccos|arctan|log|ln|lg|exp";
+
+/**
+ * A named function takes its argument in \left( \right), the one form the reader takes as a call: \sin x and \sin 2x get parentheses, \sin^2 x
+ * becomes \sin^{2}\left(x\right), and \sin(x)^2 or \sin\left(x\right)^{2} (read as sin times x squared) becomes \sin^{2}\left(x\right).
+ */
+function rewriteFunctionArgument(s: string): { tex: string; hit: boolean } {
+  let hit = false;
+  let out = "";
+  let i = 0;
+  const name = new RegExp(`^\\\\(${FUNCTIONS})(?![A-Za-z])`);
+  while (i < s.length) {
+    const match = s[i] === "\\" ? name.exec(s.slice(i)) : null;
+    if (!match) { out += s[i]; i += 1; continue; }
+    let at = i + match[0].length;
+    let power = "";
+    const skip = (): void => { while (s[at] === " ") at += 1; };
+    skip();
+    if (s[at] === "^") {
+      const end = argEnd(s, at + 1);
+      if (end < 0) { out += s.slice(i, at); i = at; continue; }
+      power = s.slice(at + 1, end);
+      at = end;
+      skip();
+    }
+    let inner: string;
+    let end: number;
+    if (s.startsWith("\\left(", at) || s[at] === "(") {
+      end = groupEnd(s, at);
+      if (end < 0) { out += s.slice(i, at); i = at; continue; }
+      const opener = s[at] === "(" ? 1 : "\\left(".length;
+      const closer = s[at] === "(" ? 1 : "\\right)".length;
+      inner = s.slice(at + opener, end - closer);
+    } else {
+      // A bare argument: a command (\theta), a number with an optional letter (2x), a letter, or a braced group.
+      const bare = /^(\\[A-Za-z]+|\d+(?:\.\d+)?[A-Za-z]?|[A-Za-z]|\{[^{}]*\})/.exec(s.slice(at));
+      if (!bare) { out += s.slice(i, at); i = at; continue; }
+      inner = bare[1]!.startsWith("{") ? bare[1]!.slice(1, -1) : bare[1]!;
+      end = at + bare[1]!.length;
+    }
+    // A power written after the call belongs to the function's value.
+    if (!power && s[end] === "^") {
+      const after = argEnd(s, end + 1);
+      if (after > 0) { power = s.slice(end + 1, after); end = after; }
+    }
+    const exponent = power ? `^{${power.replace(/^\{|\}$/g, "")}}` : "";
+    const next = `\\${match[1]}${exponent}\\left(${inner}\\right)`;
+    if (next !== s.slice(i, end)) hit = true;
+    out += next;
+    i = end;
+  }
+  return { tex: out, hit };
+}
+
+/** Two single letters with only a space between them (\log(a b)) are a product, written a \, b; the reader would take them as the name ab. */
+function rewriteSpacedProduct(s: string): { tex: string; hit: boolean } {
+  let hit = false;
+  const tex = s.replace(/(?<![A-Za-z\\])([A-Za-z])[ \t]+(?=[A-Za-z](?![A-Za-z]))/g, (_w, letter: string) => { hit = true; return `${letter} \\, `; });
+  return { tex, hit };
+}
+
+/** A matrix environment (pmatrix, bmatrix, matrix, or an array in parentheses) becomes a list of rows, which the reader takes as a matrix. */
+function rewriteMatrix(s: string): { tex: string; hit: boolean } {
+  let hit = false;
+  const rows = (body: string): string => {
+    const lines = body.split(/\\\\/).map((row) => row.trim()).filter((row) => row !== "");
+    return `\\left\\{${lines.map((row) => `\\left\\{${row.split("&").map((cell) => cell.trim()).join(",")}\\right\\}`).join(",")}\\right\\}`;
+  };
+  let tex = s.replace(/\\left[(\[]\s*\\begin\{array\}\{[^}]*\}([\s\S]*?)\\end\{array\}\s*\\right[)\]]/g, (_w, body: string) => { hit = true; return rows(body); });
+  tex = tex.replace(/\\begin\{([pbB]?matrix)\}([\s\S]*?)\\end\{\1\}/g, (_w, _kind: string, body: string) => { hit = true; return rows(body); });
+  return { tex, hit };
+}
+
 // Index just after the parenthesis group that opens at `start` with `(` or `\left(`, or -1 when it does not close.
 function groupEnd(s: string, start: number): number {
   if (s.startsWith("\\left", start)) {
@@ -165,7 +243,10 @@ export function normaliseTex(tex: string): NormalisedTex {
     return `${OPEN}${slots.length - 1}${CLOSE}`;
   };
 
-  let s = tex.replace(
+  const matrix = rewriteMatrix(tex);
+  if (matrix.hit) found.add("matrix");
+  let s = matrix.tex.replace(/\\mathrm\{i\}|\\imath(?![A-Za-z])/g, () => { found.add("imaginary-unit"); return "I"; });
+  s = s.replace(
     /\\frac\{\s*(?:\\mathrm\{d\}|d)\s*\}\{\s*(?:\\mathrm\{d\}|d)\s*([A-Za-z])\s*\}/g,
     (_w, v: string) => {
       found.add("derivative-operator");
@@ -190,8 +271,14 @@ export function normaliseTex(tex: string): NormalisedTex {
   });
 
   const euler = { value: false };
-  s = rewriteEuler(s, euler);
+  const imaginary = { value: false };
+  s = rewriteEuler(s, euler, imaginary);
   if (euler.value) found.add("euler-e");
+  if (imaginary.value) found.add("imaginary-unit");
+
+  const call = rewriteFunctionArgument(s);
+  s = call.tex;
+  if (call.hit) found.add("function-argument");
 
   const diff = rewriteDifferential(s);
   s = diff.tex;
@@ -209,9 +296,10 @@ export function normaliseTex(tex: string): NormalisedTex {
   if (indexed.hit) found.add("indexed-name");
 
   const product = rewriteImplicitProduct(s);
-  s = product.tex;
-  if (product.hit) found.add("implicit-product");
+  const spaced = rewriteSpacedProduct(product.tex);
+  s = spaced.tex;
+  if (product.hit || spaced.hit) found.add("implicit-product");
 
-  const order: TexRewrite[] = ["euler-e", "differential", "leibniz", "newton-dot", "derivative-operator", "derivative-argument", "implicit-product", "indexed-name"];
+  const order: TexRewrite[] = ["matrix", "euler-e", "imaginary-unit", "differential", "leibniz", "newton-dot", "derivative-operator", "derivative-argument", "function-argument", "implicit-product", "indexed-name"];
   return { tex: s, rewrites: order.filter((r) => found.has(r)) };
 }

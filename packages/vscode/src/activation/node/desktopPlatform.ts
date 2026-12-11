@@ -222,10 +222,10 @@ function createCellHosts(context: vscode.ExtensionContext, logger: ILogger): Cel
  * Its `runMath` evaluates prose math in the same runner, in the session of the request's note key.
  */
 function createRunCellPort(runner: ICellRunner): RunCellPort & { runMath?: NonNullable<ReaderHostPorts["runMath"]> } {
-  const runCell: RunCellPort = (request, signal) => {
+  const runCell: RunCellPort = (request, signal, onOutput) => {
     const cwd = noteWorkingDir(request.noteKey) ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.tmpdir();
     const timeoutMs = request.preview ? PREVIEW_TIMEOUT_MS : cellTimeoutMs(vscode.workspace.getConfiguration("labshelf.cells").get<unknown>("timeoutSeconds"));
-    return runner.run(request, { cwd, signal, timeoutMs });
+    return runner.run(request, { cwd, signal, timeoutMs, ...(onOutput ? { onOutput } : {}) });
   };
   const runMath = runner.runMath;
   if (!runMath) { return runCell; }

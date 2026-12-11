@@ -219,6 +219,7 @@ function runOptions(s: NoteFileState, item: Item, card: HTMLElement, editor: () 
       write: (next) => { editor()?.setBody(next); change(s, item.id, next); return Promise.resolve(); },
       push: () => undefined,
       post: (state, info) => { group.show(requestId, state, info); },
+      progress: (text) => { group.showOutput(requestId, text); },
       preview: (result) => { group.showPreview(requestId, result); },
       fail: (error) => { options.onError?.("run cell", error); showToast(`The cell could not run — ${formatError(error)}`, "error"); },
     });

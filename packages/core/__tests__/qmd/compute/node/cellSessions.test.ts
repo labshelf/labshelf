@@ -102,11 +102,12 @@ describe("createCellSessions", () => {
     expect((result.text ?? "").indexOf("hello world")).toBeLessThan((result.text ?? "").indexOf("done"));
   });
 
-  test("1.3b stderr lines before the response end up in the result text", async () => {
+  test("1.3b stderr lines before the response are a stderr part, before the value", async () => {
     const { sessions } = makeSessions();
     const result = await run(sessions, "printerr careful now");
     expect(result.status).toBe("ok");
-    expect(result.text).toContain("careful now");
+    expect(result.outputs).toEqual([{ kind: "stream", name: "stderr", text: "careful now\n" }]);
+    expect(result.text).toBe("done");
   });
 
   test("1.3b prints do not break the next run", async () => {
@@ -159,7 +160,7 @@ describe("createCellSessions", () => {
     const readyDriver = path.join(dirs.workDir, "readyDriver.js");
     await fs.writeFile(readyDriver, String.raw`
 const readline = require("node:readline");
-const SENT = "\u0001LABSHELF\u0001";
+const SENT = "\u0001LABSHELF:" + (process.env.LABSHELF_FRAME || "") + "\u0001";
 process.stderr.write("licence banner\n");
 process.stdout.write("startup noise\n");
 setTimeout(() => {

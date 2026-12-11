@@ -22,6 +22,8 @@ export interface CellRunStatus {
   owns(requestId: string): boolean;
   /** Shows that the session of `language` was restarted, so names defined by earlier runs are gone. */
   restarted(language: CellLanguage): void;
+  /** Shows the last lines the running request printed so far under its Running row; false for another request. */
+  output(requestId: string, text: string): boolean;
   /** Shows a run of several cells, 'Running k of n' with one Stop calling `onStop`, over the single-cell display; null brings that back. */
   showProgress(progress: RunProgress | null, onStop?: () => void): void;
   /** Cancels the request in flight, if any, as its Stop does. */
@@ -63,24 +65,28 @@ export function createCellRunStatus(options: CellRunStatusOptions): CellRunStatu
     el.hidden = children.length === 0;
   };
   const restartedText = (): string => `${cellLanguageLabel(currentLanguage)} restarted, earlier definitions are gone.`;
-  // A cancel after the host said running stopped the session's process (a soft interrupt does not exist), so its names are gone too.
+  // A cancel interrupts the run and keeps the session; when the session had to be killed instead, the next run says it restarted.
   const views: Record<Exclude<CellRunState, "running">, (restarted: boolean, wasRunning: boolean) => void> = {
     done: (restarted) => render(restarted ? "muted" : "", ...(restarted ? [textSpan(restartedText())] : [])),
     error: (restarted) => render("error", textSpan(`${restarted ? `${restartedText()} ` : ""}The cell failed; its output shows the error.`)),
-    cancelled: (_restarted, wasRunning) => render("muted", textSpan(wasRunning ? `Run cancelled. ${cellLanguageLabel(currentLanguage)} was stopped, so earlier definitions are gone.` : "Run cancelled.")),
+    cancelled: (_restarted, wasRunning) => render("muted", textSpan(wasRunning ? "Run stopped; what it printed is kept in its output." : "Run cancelled.")),
     missing: () => {
       const install = currentLanguage === "python" ? options.onInstallPython : undefined;
       render("missing", textSpan(MISSING_TEXT[currentLanguage]),
         ...(install ? [button("ls-btn ls-btn-primary", "Install Python", () => install())] : []));
     },
   };
+  // The last lines the run printed, shown under its Running row while it runs.
+  let liveText = "";
   const running = (requestId: string, label: string): void => {
+    const live = liveText ? [renderElement("pre", { class: `${BASE}-output`, text: liveText })] : [];
     render("running", spinnerEl(), textSpan(label ? `Running ${label}…` : "Running cell…"),
-      button("ls-btn ls-btn-ghost", "Stop", () => options.onCancel(requestId)));
+      button("ls-btn ls-btn-ghost", "Stop", () => options.onCancel(requestId)), ...live);
+    for (const pre of live) pre.scrollTop = pre.scrollHeight;
   };
   return {
     el,
-    start(requestId, label, language) { current = requestId; currentLabel = label; currentLanguage = language; isRunning = false; display(() => render("")); },
+    start(requestId, label, language) { current = requestId; currentLabel = label; currentLanguage = language; isRunning = false; liveText = ""; display(() => render("")); },
     show(requestId, state, info) {
       if (current === null || requestId !== current) return false;
       const wasRunning = isRunning;
@@ -90,6 +96,12 @@ export function createCellRunStatus(options: CellRunStatusOptions): CellRunStatu
       return true;
     },
     owns: (requestId) => requestId === current,
+    output(requestId, text) {
+      if (requestId !== current || !isRunning) return false;
+      liveText = text;
+      display(() => running(requestId, currentLabel));
+      return true;
+    },
     restarted: (language) => display(() => render("muted", textSpan(`${cellLanguageLabel(language)} restarted, earlier definitions are gone.`))),
     showProgress(progress, onStop) {
       progressView = progress ? () => render("progress", spinnerEl(), textSpan(`Running ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`),
@@ -120,6 +132,8 @@ export interface CellRunGroup {
   restartCell(key: string): ((language: CellLanguage) => void) | undefined;
   /** Routes a host `cellState`; @returns false for a request no row of this group started. An end state ends a preview without a result; an end state with `info` of a normal run dispatches {@link CELL_RAN_EVENT} on its cell. */
   show(requestId: string, state: CellRunState, info?: CellRunInfo): boolean;
+  /** Routes the live output of a running request to its row; @returns false for a request no row runs. */
+  showOutput(requestId: string, text: string): boolean;
   /** Routes a host `cellPreview`: calls and forgets that preview's callback; @returns false for an unknown request. */
   showPreview(requestId: string, result: CellResult): boolean;
   /** Shows the progress of a run of several cells in the row of `key`; nothing without one. */
@@ -238,6 +252,7 @@ export function createCellRunGroup(options: CellRunStatusOptions): CellRunGroup 
       return false;
     },
     showPreview: (requestId, result) => endPreview(rows, requestId, result),
+    showOutput: (requestId, text) => Array.from(rows.values()).some((run) => run.status.output(requestId, text)),
     showProgress: (key, progress, onStop) => rows.get(key)?.status.showProgress(progress, onStop),
     drop(key) { const run = rows.get(key); rows.delete(key); if (run) endRow(run); },
     clear() { const all = Array.from(rows.values()); rows.clear(); for (const run of all) endRow(run); },

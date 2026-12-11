@@ -30,8 +30,8 @@ const overByteCap = (): string => {
 const cellBody = (eol: string): string => ["```{python}", "#| label: fig", "plot(x)", "```", "", "Tail", ""].join(eol);
 const result = (patch: Record<string, unknown> = {}): CellResult => ({ status: "ok", language: PY, durationMs: 5, ...patch }) as unknown as CellResult;
 const resultIn = (language: CellLanguage, patch: Record<string, unknown> = {}): CellResult =>
-  ({ status: "ok", language, text: PNG, plot: PLOT, durationMs: 5, ...patch }) as CellResult;
-const response = (patch: Record<string, unknown> = {}): Outcome => ({ kind: "response", response: { id: 1, ...patch }, output: [] }) as unknown as Outcome;
+  ({ status: "ok", language, image: PNG, plot: PLOT, durationMs: 5, ...patch }) as CellResult;
+const response = (patch: Record<string, unknown> = {}): Outcome => ({ kind: "response", response: { id: 1, ...patch }, parts: [] }) as unknown as Outcome;
 const pngLine = `![Python plot](${PNG})\n`;
 const fenceBlock = (json: string): string => `${FENCE}\n${json}\n\`\`\`\n`;
 
@@ -53,8 +53,14 @@ const behaviour = (check: () => unknown) => async (): Promise<void> => {
 describe("cell plot spec (3.1)", () => {
   it("3.1a toResult copies a string plot onto the ok result next to text and controls", behaviour(() => {
     const controls = [{ name: "beta", kind: "slider", min: 0, max: 1, step: 0.1, value: 0.5 }];
-    const out = toResult(response({ text: PNG, controls, plot: RAW_PLOT }), PY, 7) as unknown as Record<string, unknown>;
-    expect(out).toMatchObject({ status: "ok", text: PNG, controls, plot: RAW_PLOT, durationMs: 7 });
+    const out = toResult(response({ image: PNG, controls, plot: RAW_PLOT }), PY, 7) as unknown as Record<string, unknown>;
+    expect(out).toMatchObject({ status: "ok", image: PNG, controls, plot: RAW_PLOT, durationMs: 7 });
+  }));
+
+  it("3.1a toResult keeps a PNG value in image and not in text", behaviour(() => {
+    const out = toResult(response({ image: PNG, plot: RAW_PLOT }), PY, 7);
+    expect(out).toMatchObject({ status: "ok", image: PNG, plot: RAW_PLOT });
+    expect(out).not.toHaveProperty("text");
   }));
 
   it("3.1a toResult drops the plot of an error response", behaviour(() => {
@@ -65,7 +71,7 @@ describe("cell plot spec (3.1)", () => {
   }));
 
   it("3.1a toResult drops the plot of an ended outcome", behaviour(() => {
-    const ended = { kind: "ended", status: "timeout", error: "slow", output: ["partial"], plot: RAW_PLOT } as unknown as Outcome;
+    const ended = { kind: "ended", status: "timeout", error: "slow", parts: [{ kind: "stream", name: "stdout", text: "partial\n" }], plot: RAW_PLOT } as unknown as Outcome;
     const out = toResult(ended, PY, 7);
     expect(out).toMatchObject({ status: "timeout", text: "partial" });
     expect(out).not.toHaveProperty("plot");
@@ -83,27 +89,27 @@ describe("cell plot spec (3.1)", () => {
   }));
 
   it("3.1b writeCellOutput writes the PNG line, a blank line and the fence with the normalised spec on one line", behaviour(async () => {
-    const content = await stored(result({ text: PNG, plot: RAW_PLOT }));
+    const content = await stored(result({ image: PNG, plot: RAW_PLOT }));
     expect(content).toBe(`${pngLine}\n${fenceBlock(NORMAL_JSON)}`);
   }));
 
   it("3.1b plotContent returns the same PNG line and fence", behaviour(() => {
-    expect(plotContent(result({ text: PNG, plot: RAW_PLOT }))).toBe(`${pngLine}\n${fenceBlock(NORMAL_JSON)}`);
+    expect(plotContent(result({ image: PNG, plot: RAW_PLOT }))).toBe(`${pngLine}\n${fenceBlock(NORMAL_JSON)}`);
   }));
 
   it("3.1b readOutputPlot of the written content returns the spec and the image", behaviour(async () => {
-    const content = await stored(result({ text: PNG, plot: RAW_PLOT }));
+    const content = await stored(result({ image: PNG, plot: RAW_PLOT }));
     expect(readOutputPlot(content)).toEqual({ image: { alt: "Python plot", src: PNG }, spec: JSON.parse(NORMAL_JSON) });
   }));
 
   it("3.1c an invalid plot JSON writes only the PNG line", behaviour(async () => {
-    const res = result({ text: PNG, plot: "{not json" });
+    const res = result({ image: PNG, plot: "{not json" });
     expect(plotContent(res)).toBeNull();
     expect(await stored(res)).toBe(pngLine);
   }));
 
   it("3.1c a spec over the triangle cap writes only the PNG line", behaviour(async () => {
-    const res = result({ text: PNG, plot: overTriangleCap() });
+    const res = result({ image: PNG, plot: overTriangleCap() });
     expect(plotContent(res)).toBeNull();
     expect(await stored(res)).toBe(pngLine);
   }));
@@ -111,7 +117,7 @@ describe("cell plot spec (3.1)", () => {
   it("3.1c a spec over 256 KB keeps the PNG line and writes no fence", behaviour(async () => {
     const plot = overByteCap();
     expect(Buffer.byteLength(plot)).toBeGreaterThan(262144);
-    const res = result({ text: PNG, plot });
+    const res = result({ image: PNG, plot });
     expect(plotContent(res)).toBe(pngLine);
     const content = await stored(res);
     expect(content).toBe(pngLine);
@@ -130,6 +136,16 @@ describe("cell plot spec (3.1)", () => {
     expect(content).not.toContain("hello");
   }));
 
+  it("3.1d a text value that is a PNG data URL is not the figure: the fence is written alone", behaviour(async () => {
+    const res = result({ text: PNG, plot: RAW_PLOT });
+    expect(plotContent(res)).toBe(fenceBlock(NORMAL_JSON));
+    expect(await stored(res)).toBe(fenceBlock(NORMAL_JSON));
+  }));
+
+  it("3.1d a cancelled result with a plot writes no fence", behaviour(() => {
+    expect(plotContent(result({ status: "cancelled", image: PNG, plot: RAW_PLOT }))).toBeNull();
+  }));
+
   it("3.1d an error result with a plot writes the error block only", behaviour(async () => {
     const res = result({ status: "error", error: "boom", plot: RAW_PLOT });
     expect(plotContent(res)).toBeNull();
@@ -146,7 +162,7 @@ describe("cell plot spec (3.1)", () => {
   }));
 
   it("3.1d a CRLF body gets CRLF inside the written block", behaviour(async () => {
-    const written = await writeCellOutput(cellBody("\r\n"), "fig", result({ text: PNG, plot: RAW_PLOT }), META);
+    const written = await writeCellOutput(cellBody("\r\n"), "fig", result({ image: PNG, plot: RAW_PLOT }), META);
     const block = `![Python plot](${PNG})\r\n\r\n${FENCE}\r\n${NORMAL_JSON}\r\n\`\`\`\r\n:::\r\n`;
     expect(written).toContain(block);
     expect(/(?<!\r)\n/.test(written)).toBe(false);
@@ -173,7 +189,7 @@ describe("plotContent alt", () => {
 
   it("A6 still writes no image line for a spec without a PNG, whatever the language", () => {
     for (const language of ["python", "r", "mathematica"] as const) {
-      const content = plotContent(resultIn(language, { text: undefined }))!;
+      const content = plotContent(resultIn(language, { image: undefined }))!;
       expect(content.startsWith(FENCE)).toBe(true);
     }
     expect(plotContent(resultIn("r"))).toContain("![R plot]");

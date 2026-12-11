@@ -21,6 +21,7 @@ export interface WlResult {
   status: string;
   latex?: string;
   text?: string;
+  image?: string;
   error?: string;
   controls?: Array<Record<string, unknown>>;
   plot?: string;
@@ -60,9 +61,9 @@ export const run = async (active: ICellRunner, noteKey: string, code: string, pa
     { cwd: await makeTempDir("wl-cwd-"), signal: new AbortController().signal, timeoutMs: 150_000 },
   )) as unknown as WlResult;
 
-/** @returns the base64 body of the PNG data URL in the result text, or undefined when the result has no PNG. */
+/** @returns the base64 body of the PNG data URL in the result image, or undefined when the result has no PNG. */
 export function pngOf(result: WlResult): string | undefined {
-  return /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(result.text ?? "")?.[1];
+  return /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(result.image ?? "")?.[1];
 }
 
 /** Turns any failure into "not implemented: 3.3: ..." so a red run shows the behaviour is absent; the original message is kept. */
