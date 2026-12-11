@@ -16,7 +16,7 @@ const MATH = "mathematica" as CellLanguage;
 const DRIVER_SOURCE = String.raw`
 const readline = require("node:readline");
 const fs = require("node:fs");
-const SENT = "\u0001LABSHELF\u0001";
+const SENT = "\u0001LABSHELF:" + (process.env.LABSHELF_FRAME || "") + "\u0001";
 const log = (obj) => fs.appendFileSync(process.env.LABSHELF_REQ_LOG, JSON.stringify(obj) + "\n");
 function reply(obj) { log({ ev: "reply", id: obj.id }); process.stdout.write(SENT + JSON.stringify(obj) + "\n"); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -109,14 +109,14 @@ describe("runMath request", () => {
     await sessions.runMath({ noteKey: "note-a", op: "eval", tex: "e^{x}" });
     const lines = mathLines(await readLog());
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toEqual({ id: expect.any(Number), math: { op: "eval", tex: "\\exp\\left(x\\right)" } });
+    expect(lines[0]).toEqual({ id: expect.any(Number), timeoutMs: expect.any(Number), math: { op: "eval", tex: "\\exp\\left(x\\right)" } });
   });
 
   test("1.2a the op travels as given", async () => {
     const { sessions } = makeSessions();
     await sessions.runMath({ noteKey: "note-a", op: "check", tex: "x+1=1+x" });
     const lines = mathLines(await readLog());
-    expect(lines[0]).toEqual({ id: expect.any(Number), math: { op: "check", tex: "x+1=1+x" } });
+    expect(lines[0]).toEqual({ id: expect.any(Number), timeoutMs: expect.any(Number), math: { op: "check", tex: "x+1=1+x" } });
   });
 
   test("1.2a a math request waits for an earlier queued cell of the same noteKey", async () => {

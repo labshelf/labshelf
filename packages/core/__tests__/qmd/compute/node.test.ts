@@ -45,7 +45,7 @@ afterEach(async () => {
 
 const ECHO_DRIVER = String.raw`
 const readline = require("node:readline");
-const SENT = "\u0001LABSHELF\u0001";
+const SENT = "\u0001LABSHELF:" + (process.env.LABSHELF_FRAME || "") + "\u0001";
 const rl = readline.createInterface({ input: process.stdin });
 rl.on("line", (line) => {
   const req = JSON.parse(line);
@@ -84,12 +84,12 @@ const idOf = (line: string): number => (JSON.parse(line) as { id: number }).id;
 describe("5.1 the session writes preview into the driver request line", () => {
   it("5.1b a run request with preview true writes a driver line with preview true", behaviour("preview in the request line", async () => {
     const line = await lineFor(echoSessions(), { code: "1 + 1", preview: true });
-    expect(JSON.parse(line)).toEqual({ id: idOf(line), code: "1 + 1", preview: true });
+    expect(JSON.parse(line)).toEqual({ id: idOf(line), code: "1 + 1", preview: true, timeoutMs: 10_000 });
   }));
 
   it("5.1b a preview request with params writes the params and preview true on one line", behaviour("preview in the request line", async () => {
     const line = await lineFor(echoSessions(), { code: "beta", params: { beta: 0.5 }, preview: true });
-    expect(JSON.parse(line)).toEqual({ id: idOf(line), code: "beta", params: { beta: 0.5 }, preview: true });
+    expect(JSON.parse(line)).toEqual({ id: idOf(line), code: "beta", params: { beta: 0.5 }, preview: true, timeoutMs: 10_000 });
   }));
 
   it("5.1b a request without preview writes the same line as before: {id, code}", behaviour("preview in the request line", async () => {
@@ -97,7 +97,7 @@ describe("5.1 the session writes preview into the driver request line", () => {
     const previewed = await lineFor(sessions, { code: "1 + 1", preview: true });
     expect(JSON.parse(previewed)).toHaveProperty("preview", true);
     const plain = await lineFor(sessions, { code: "2 + 2" });
-    expect(plain).toBe(JSON.stringify({ id: idOf(plain), code: "2 + 2" }));
+    expect(plain).toBe(JSON.stringify({ id: idOf(plain), code: "2 + 2", timeoutMs: 10_000 }));
   }));
 
   it("5.1b a request with params and no preview writes the same line as before: {id, code, params}", behaviour("preview in the request line", async () => {
@@ -105,7 +105,7 @@ describe("5.1 the session writes preview into the driver request line", () => {
     const previewed = await lineFor(sessions, { code: "beta", params: { beta: 1 }, preview: true });
     expect(JSON.parse(previewed)).toHaveProperty("preview", true);
     const plain = await lineFor(sessions, { code: "beta", params: { beta: 2 } });
-    expect(plain).toBe(JSON.stringify({ id: idOf(plain), code: "beta", params: { beta: 2 } }));
+    expect(plain).toBe(JSON.stringify({ id: idOf(plain), code: "beta", params: { beta: 2 }, timeoutMs: 10_000 }));
   }));
 
   it("5.1b a request with preview false writes no preview key", behaviour("preview in the request line", async () => {
@@ -113,7 +113,7 @@ describe("5.1 the session writes preview into the driver request line", () => {
     const previewed = await lineFor(sessions, { code: "1", preview: true });
     expect(JSON.parse(previewed)).toHaveProperty("preview", true);
     const plain = await lineFor(sessions, { code: "3", preview: false });
-    expect(plain).toBe(JSON.stringify({ id: idOf(plain), code: "3" }));
+    expect(plain).toBe(JSON.stringify({ id: idOf(plain), code: "3", timeoutMs: 10_000 }));
   }));
 });
 
@@ -198,11 +198,11 @@ describe("5.1 the Python driver answers a preview with the spec only", () => {
     const result = await runWith(runner, PY, LINE_PLOT, undefined);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(specOf(result.plot).title).toBe("Preview");
     // The preview gate is real: the same cell with preview true leaves out the PNG.
     const previewed = await runWith(runner, PY, LINE_PLOT, true, "note-2");
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.image).toBeUndefined();
   }));
 
   it("5.1c the same cell with preview false answers the PNG data URL and the spec", behaviour("Python preview answers the spec only", async () => {
@@ -210,10 +210,10 @@ describe("5.1 the Python driver answers a preview with the spec only", () => {
     if (!runner) { return; }
     const result = await runWith(runner, PY, LINE_PLOT, false);
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(specOf(result.plot).title).toBe("Preview");
     const previewed = await runWith(runner, PY, LINE_PLOT, true, "note-2");
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.image).toBeUndefined();
   }));
 
   it("5.1c a preview of a bar chart answers the PNG and no plot", behaviour("Python preview answers the spec only", async () => {
@@ -222,7 +222,7 @@ describe("5.1 the Python driver answers a preview with the spec only", () => {
     const result = await runWith(runner, PY, "import matplotlib.pyplot as plt\nplt.bar([1, 2, 3], [3, 4, 5])", true);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(result.plot).toBeUndefined();
     // Contrast with a figure that has a spec, so a driver that ignores preview altogether fails here too.
     const line = await runWith(runner, PY, LINE_PLOT, true, "note-2");
@@ -234,7 +234,7 @@ describe("5.1 the Python driver answers a preview with the spec only", () => {
     if (!runner) { return; }
     const previewed = await runWith(runner, PY, LINE_PLOT, true);
     expect(previewed.status).toBe("ok");
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.image).toBeUndefined();
     expect(specOf(previewed.plot).traces).toHaveLength(1);
     const after = await runWith(runner, PY, "import matplotlib.pyplot as plt\nplt.get_fignums()", undefined);
     expect(after.status).toBe("ok");
@@ -315,10 +315,11 @@ describe("5.1 the R driver answers a preview with the spec only", () => {
     const runner = rRunner(rscript);
     const result = await runWith(runner, R, GGPLOT_POINTS, undefined);
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
-    expect(specOf(result.plot).traces).toHaveLength(1);
+    const figure = (result.outputs ?? []).find((part) => part.kind === "image");
+    expect(figure?.kind === "image" && figure.src).toMatch(PNG_URL);
+    expect(specOf(figure?.kind === "image" ? figure.plot : undefined).traces).toHaveLength(1);
     const previewed = await runWith(runner, R, GGPLOT_POINTS, true, "note-2");
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.outputs).toBeUndefined();
   }));
 
   it("5.1d a preview of base plot() answers the PNG", behaviour("R preview answers the spec only", async () => {
@@ -328,12 +329,13 @@ describe("5.1 the R driver answers a preview with the spec only", () => {
     const result = await runWith(runner, R, "plot(1:10)", true);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect((result.outputs ?? []).filter((part) => part.kind === "image")).toHaveLength(1);
     expect(result.plot).toBeUndefined();
     // Contrast: a ggplot preview in the same driver answers the spec only, when ggplot2 is installed here.
     if (await findRscriptWithGgplot()) {
       const gg = await runWith(runner, R, GGPLOT_POINTS, true, "note-2");
       expect(gg.text).toBeUndefined();
+      expect(gg.outputs).toBeUndefined();
     }
   }));
 });

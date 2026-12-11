@@ -81,12 +81,17 @@ const nameLabel = (param: CellParam, id: string): HTMLElement[] => [
   renderElement("span", { class: "qmd-param-eq", "aria-hidden": "true", text: "=" }),
 ];
 
+/** A slider declared with whole numbers only (slider(1, 10, 3)) moves in steps of 1, so the keyboard never writes 3.36 to the file. */
+function integerSlider(param: Extract<CellParam, { kind: "slider" }>): boolean {
+  return Number.isInteger(param.min) && Number.isInteger(param.max) && Number.isInteger(param.value);
+}
+
 function sliderRow(param: Extract<CellParam, { kind: "slider" }>, id: string, enabled: boolean, hooks: RowHooks): Row {
   const log = isLog(param);
   const toValue = (position: number): number => (log ? Number((param.min * (param.max / param.min) ** (position / LOG_STEPS)).toPrecision(6)) : position);
   const toPosition = (value: number): number => (log ? Math.round((LOG_STEPS * Math.log(value / param.min)) / Math.log(param.max / param.min)) : value);
   const input = renderElement("input", { class: "qmd-param-range", type: "range", id, "aria-label": param.name,
-    min: log ? 0 : param.min, max: log ? LOG_STEPS : param.max, step: log ? 1 : param.step ?? "any", disabled: !enabled });
+    min: log ? 0 : param.min, max: log ? LOG_STEPS : param.max, step: log ? 1 : param.step ?? (integerSlider(param) ? 1 : "any"), disabled: !enabled });
   const text = renderElement("output", { class: "qmd-param-value", for: id });
   const lowest = log ? 0 : param.min;
   const span = (log ? LOG_STEPS : param.max) - lowest;

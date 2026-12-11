@@ -20,12 +20,13 @@ jest.setTimeout(90_000);
 
 const REAL_DRIVER = path.resolve(__dirname, "../../../../src/qmd/compute/node/cellDriver.py");
 
-// The fake driver speaks the D3 protocol: JSON lines {id, code} in, "\u0001LABSHELF\u0001" + JSON {id, text|latex|error} out, exit on stdin EOF.
+// The fake driver speaks the protocol: JSON lines {id, code} in; out, {ready: true} once and then {id, text|latex|error}, each line starting with the marker "\u0001LABSHELF:<nonce>\u0001" (the host sets LABSHELF_FRAME); exit on stdin EOF.
 const FAKE_DRIVER_SOURCE = String.raw`
 const readline = require("node:readline");
-const SENT = "\u0001LABSHELF\u0001";
+const SENT = "\u0001LABSHELF:" + (process.env.LABSHELF_FRAME || "") + "\u0001";
 const vars = {};
 function reply(obj) { process.stdout.write(SENT + JSON.stringify(obj) + "\n"); }
+reply({ ready: true });
 function handle(line) {
   const req = JSON.parse(line);
   const id = req.id;
@@ -287,7 +288,8 @@ describe("createNodeCellRunner with the real Python driver", () => {
     if (!provider || !hasMatplotlib) { return; }
     const result = await runIn(runner, "import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.plot([0, 1], [0, 1])\nfig");
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(/^data:image\/png;base64,/);
+    expect(result.image).toMatch(/^data:image\/png;base64,/);
+    expect(result.text).toBeUndefined();
   });
 
   it("2.1c leaves no open figure for the next cell after a plot", async () => {
@@ -295,7 +297,7 @@ describe("createNodeCellRunner with the real Python driver", () => {
     if (!provider || !hasMatplotlib) { return; }
     const plotted = await runIn(runner, "import matplotlib.pyplot as plt\nplt.plot([0, 1], [0, 1])");
     expect(plotted.status).toBe("ok");
-    expect(plotted.text).toMatch(/^data:image\/png;base64,/);
+    expect(plotted.image).toMatch(/^data:image\/png;base64,/);
     const next = await runIn(runner, "import matplotlib.pyplot as plt\nlen(plt.get_fignums())");
     expect(next.status).toBe("ok");
     expect(next.text).toBe("0");
@@ -306,7 +308,7 @@ describe("createNodeCellRunner with the real Python driver", () => {
     if (!provider || !hasMatplotlib) { return; }
     const plotted = await runIn(runner, "import matplotlib.pyplot as plt\nplt.plot([0, 1], [1, 0])\nz = 1");
     expect(plotted.status).toBe("ok");
-    expect(plotted.text).toMatch(/^data:image\/png;base64,/);
+    expect(plotted.image).toMatch(/^data:image\/png;base64,/);
     const next = await runIn(runner, "import matplotlib.pyplot as plt\nlen(plt.get_fignums())");
     expect(next.text).toBe("0");
   });

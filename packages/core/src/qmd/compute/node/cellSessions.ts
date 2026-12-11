@@ -1,5 +1,6 @@
 // Runs code cells and the math requests of a note in one persistent driver process per (note key, language): JSON request lines go to stdin, a sentinel-framed JSON line comes back.
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 
 import { isRecord } from "../../../guards/index.js";
 import type { ILogger } from "../../../ports/index.js";
@@ -39,6 +40,12 @@ const MATHEMATICA: CellLanguage = "mathematica" as CellLanguage;
 
 const keyOf = (noteKey: string, language: CellLanguage): string => `${language}\u0000${noteKey}`;
 
+/** @returns the path of the note file a `file:<uri>` note key names; undefined for any other key. */
+export function noteFilePath(noteKey: string): string | undefined {
+  if (!noteKey.startsWith("file:file:")) { return undefined; }
+  try { return fileURLToPath(noteKey.slice("file:".length)); } catch { return undefined; }
+}
+
 function hooksFor(registry: Registry, key: string): SessionHooks {
   return {
     key,
@@ -59,7 +66,9 @@ async function acquire(registry: Registry, key: string, language: CellLanguage, 
   if (!launch) { return "missing"; }
   if ("unavailable" in launch) { return launch; }
   if (opts.signal.aborted || registry.disposed) { return "cancelled"; }
-  const session = startSession(launch, opts.cwd, hooksFor(registry, key));
+  // The note's path reaches the driver, which sets Python's __file__ to it.
+  const file = noteFilePath(key.slice(key.indexOf("\u0000") + 1));
+  const session = startSession(file === undefined ? launch : { ...launch, env: { ...launch.env, LABSHELF_NOTE_FILE: file } }, opts.cwd, hooksFor(registry, key));
   registry.sessions.set(key, session);
   return { session, restarted: registry.restartedKeys.delete(key) };
 }
@@ -79,7 +88,8 @@ async function runCell(registry: Registry, { code, language, noteKey, params, pr
   const line = { code, ...(withParams ? { params } : {}), ...(preview === true ? { preview: true } : {}), ...(options ? { options } : {}) };
   started = registry.now();
   const outcome = await sendRequest(session, registry.nextId++, line, opts, hooks);
-  if (outcome.kind === "ended" && (outcome.status === "cancelled" || outcome.status === "timeout")) { registry.restartedKeys.add(key); }
+  // A run that had to kill its session (an interrupt the driver did not answer, the memory guard) makes the next run say restarted.
+  if (session.dead) { registry.restartedKeys.add(key); }
   armIdle(session, registry.idleMs, hooks, () => { registry.restartedKeys.add(key); });
   const result = toResult(outcome, language, elapsed());
   return restarted ? { ...result, restarted: true } : result;
@@ -101,7 +111,7 @@ function enqueue<T>(registry: Registry, key: string, task: () => Promise<T>): Pr
 const MATH_TIMEOUT_MS = 30_000;
 
 const MISSING_TEXT = "Mathematica cells need Wolfram Engine or Mathematica with wolframscript.";
-const TIMEOUT_TEXT = "The math request took longer than 30 seconds, so Mathematica was restarted.";
+const TIMEOUT_TEXT = "The math request took longer than 30 seconds, so it was stopped.";
 const CANCELLED_TEXT = "The math request was cancelled.";
 const STATES: ReadonlySet<string> = new Set<MathState>(["value", "proved", "sampled", "differs", "conditional", "unread", "failed"]);
 
@@ -182,7 +192,7 @@ function mathPort(registry: Registry): MathPort {
       const { session, restarted } = acquired;
       const hooks = hooksFor(registry, key);
       const outcome = await sendRequest(session, registry.nextId++, line, { signal: new AbortController().signal, timeoutMs }, hooks);
-      if (outcome.kind === "ended" && (outcome.status === "cancelled" || outcome.status === "timeout")) { registry.restartedKeys.add(key); }
+      if (session.dead) { registry.restartedKeys.add(key); }
       armIdle(session, registry.idleMs, hooks, () => { registry.restartedKeys.add(key); });
       return { outcome, restarted };
     },
@@ -214,7 +224,7 @@ function runVariables(registry: Registry, noteKey: string, language: CellLanguag
     const session = registry.sessions.get(key);
     if (!session || session.dead || registry.disposed) { return { state: "none" }; }
     const outcome = await sendRequest(session, registry.nextId++, { variables: true }, { signal: new AbortController().signal, timeoutMs: VARIABLES_TIMEOUT_MS }, hooksFor(registry, key));
-    if (outcome.kind === "ended" && outcome.status === "timeout") { registry.restartedKeys.add(key); }
+    if (session.dead) { registry.restartedKeys.add(key); }
     return parseVariablesReply(outcome);
   });
 }

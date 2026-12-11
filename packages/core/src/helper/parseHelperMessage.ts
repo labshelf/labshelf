@@ -16,7 +16,7 @@ import { FS_REPLY_READERS, FS_REQUEST_READERS } from "./fsMessages.js";
 import { SITE_REPLY_READERS, SITE_REQUEST_READERS } from "./siteMessages.js";
 import { SOURCE_REPLY_READERS, SOURCE_REQUEST_READERS } from "./sourceMessages.js";
 import { TOOLS_REPLY_READERS, TOOLS_REQUEST_READERS } from "./toolsMessages.js";
-import { type Body, boundedText, isNonNegativeInteger, isPositiveInteger, readArray, readBody, readBoolean, readCapabilitiesLeniently, readCellCode, readCellScope, readChoice, readControls, readNoteKey, readNumber, readOptionalField, readOutputParts, readPath, readPaths, readProjectId, readRunParams, readSha256, readString, readText, readWarningsLeniently } from "./helperFields.js";
+import { type Body, boundedText, isNonNegativeInteger, isPositiveInteger, readArray, readBody, readBoolean, readCapabilitiesLeniently, readCellCode, readCellScope, readChoice, readControls, readNoteKey, readNumber, readOptionalField, readOutputParts, readPath, readPng, readPaths, readProjectId, readRunParams, readSha256, readString, readText, readWarningsLeniently } from "./helperFields.js";
 
 // Template publication fields crossing the helper socket.
 
@@ -243,7 +243,7 @@ const TO_PAGE_READERS: ToPageReaders = {
   cellResult: (body, envelope) => ({
     ...envelope, type: "cellResult", status: readChoice(body, "status", CELL_STATUSES), language: readChoice(body, "language", CELL_LANGUAGES), durationMs: readNumber(body, "durationMs", (n) => n >= 0),
     ...readOptionalField(body, "restarted", readBoolean),
-    ...readOptionalField(body, "latex", readString), ...readOptionalField(body, "text", readString), ...readOptionalField(body, "error", readString),
+    ...readOptionalField(body, "latex", readString), ...readOptionalField(body, "text", readString), ...readOptionalField(body, "image", readPng), ...readOptionalField(body, "error", readString),
     ...readOptionalField(body, "controls", readControls),
     ...readOptionalField(body, "plot", readString),
     ...readOptionalField(body, "outputs", readOutputParts),

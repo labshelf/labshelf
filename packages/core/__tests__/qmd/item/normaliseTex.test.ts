@@ -10,12 +10,16 @@ describe("1.1a euler-e", () => {
   it.each([
     ["e^{-x^2}", "\\exp\\left(-x^2\\right)"],
     ["e^x", "\\exp\\left(x\\right)"],
-    ["\\mathrm{e}^{i\\pi}", "\\exp\\left(i\\pi\\right)"],
     ["\\mathrm{e}^{x^{2}}", "\\exp\\left(x^{2}\\right)"],
     ["e^{x^{2}}", "\\exp\\left(x^{2}\\right)"],
     ["2e^{x}", "2\\exp\\left(x\\right)"],
   ])("1.1a rewrites %s to the exp form and reports euler-e", (input, expected) => {
     expect(normaliseTex(input)).toEqual({ tex: expected, rewrites: ["euler-e"] });
+  });
+
+  it("1.1a reads the i in an exponent of e as the imaginary unit and reports imaginary-unit", () => {
+    expect(normaliseTex("\\mathrm{e}^{i\\pi}")).toEqual({ tex: "\\exp\\left(I\\pi\\right)", rewrites: ["euler-e", "imaginary-unit"] });
+    expect(normaliseTex("e^{i\\pi} = -1")).toEqual({ tex: "\\exp\\left(I\\pi\\right) = -1", rewrites: ["euler-e", "imaginary-unit"] });
   });
 
   it("1.1a keeps a lone e as a variable", () => {
@@ -38,8 +42,8 @@ describe("1.1a differential", () => {
   });
 
   it("1.1a rewrites a bare dx at the end of an integral", () => {
-    const out = normaliseTex("\\int_0^1 \\frac{\\ln(1+x)}{x} dx");
-    expect(squash(out.tex)).toBe(squash("\\int_0^1 \\frac{\\ln(1+x)}{x}\\,dx"));
+    const out = normaliseTex("\\int_0^1 \\frac{\\ln\\left(1+x\\right)}{x} dx");
+    expect(squash(out.tex)).toBe(squash("\\int_0^1 \\frac{\\ln\\left(1+x\\right)}{x}\\,dx"));
     expect(out.tex).toContain("\\,dx");
     expect(out.rewrites).toEqual(["differential"]);
   });
@@ -85,8 +89,8 @@ describe("1.1a leibniz", () => {
 
   it("1.1a rewrites every other bare y, with spaces kept", () => {
     expect(normaliseTex("\\frac{dy}{dx} = -k y")).toEqual({
-      tex: "y'(x) = -k y(x)",
-      rewrites: ["leibniz"],
+      tex: "y'(x) = -k \\, y(x)",
+      rewrites: ["leibniz", "implicit-product"],
     });
   });
 
@@ -106,8 +110,8 @@ describe("1.1a leibniz", () => {
 
   it("1.1a does not rewrite the independent variable", () => {
     expect(normaliseTex("\\frac{dy}{dx} = x y")).toEqual({
-      tex: "y'(x) = x y(x)",
-      rewrites: ["leibniz"],
+      tex: "y'(x) = x \\, y(x)",
+      rewrites: ["leibniz", "implicit-product"],
     });
   });
 
@@ -173,7 +177,8 @@ describe("1.1a reporting order", () => {
 describe("1.1b unchanged TeX", () => {
   it.each([
     "\\sum_{k=0}^{t-1}(1-b)b^k",
-    "\\int x\\sin(x)\\,dx",
+    "\\int x\\sin\\left(x\\right)\\,dx",
+    "\\sum_{i=1}^{n} i",
     "\\lim_{n\\to\\infty}(1+1/n)^n",
   ])("1.1b returns %s unchanged with no rewrites", (input) => {
     expect(normaliseTex(input)).toEqual({ tex: input, rewrites: [] });
@@ -195,7 +200,7 @@ describe("A1 normaliseTex", () => {
   });
 
   it("A1 leaves other TeX unchanged", () => {
-    const input = "\\int_0^1 \\frac{\\ln(1+x)}{x}\\,dx + y'(x) = -k\\, y(x)";
+    const input = "\\int_0^1 \\frac{\\ln\\left(1+x\\right)}{x}\\,dx + y'(x) = -k\\, y(x)";
     expect(normaliseTex(input)).toEqual({ tex: input, rewrites: [] });
   });
 });
@@ -240,8 +245,8 @@ describe("1.5a implicit-product", () => {
     "f(x)",
     "g(x, y) + y(t)",
     "f\\left(x\\right)",
-    "\\sin(x)",
-    "\\ln(1+x)",
+    "\\sin\\left(x\\right)",
+    "\\ln\\left(1+x\\right)",
     "\\exp\\left(x\\right)",
     "f'(x+1)",
     "ab(x+1)",
@@ -276,8 +281,8 @@ describe("G24 names with an index and textbook ODE notation", () => {
     expect(normaliseTex(input)).toEqual({ tex: expected, rewrites: ["indexed-name"] });
   });
 
-  it("leaves digits after a command, a subscript or a power alone", () => {
-    expect(normaliseTex("\\log10 + x_a1 + x^21")).toEqual({ tex: "\\log10 + x_a1 + x^21", rewrites: [] });
+  it("leaves digits after a subscript or a power alone and gives a function its number argument", () => {
+    expect(normaliseTex("\\log10 + x_a1 + x^21")).toEqual({ tex: "\\log\\left(10\\right) + x_a1 + x^21", rewrites: ["function-argument"] });
   });
 
   it("reads a Leibniz derivative of a Greek function in its variable", () => {
@@ -288,8 +293,8 @@ describe("G24 names with an index and textbook ODE notation", () => {
 
   it("reads dy/dx = -k y as y'(x) = -k y(x)", () => {
     const out = normaliseTex("dy/dx = -k y");
-    expect(squash(out.tex)).toBe("y'(x)=-ky(x)");
-    expect(out.rewrites).toEqual(["leibniz"]);
+    expect(squash(out.tex)).toBe("y'(x)=-k\\,y(x)");
+    expect(out.rewrites).toEqual(["leibniz", "implicit-product"]);
   });
 
   it("reads Newton dots without braces", () => {
@@ -302,5 +307,70 @@ describe("G24 names with an index and textbook ODE notation", () => {
     const out = normaliseTex("\\theta''+4\\theta(t)=0");
     expect(squash(out.tex)).toBe("\\theta''(t)+4\\theta(t)=0");
     expect(out.rewrites).toEqual(["derivative-argument"]);
+  });
+});
+
+describe("function-argument", () => {
+  it("puts a bare argument of a named function in \\left( \\right)", () => {
+    expect(normaliseTex("\\sin x")).toEqual({ tex: "\\sin\\left(x\\right)", rewrites: ["function-argument"] });
+    expect(normaliseTex("\\cos \\theta")).toEqual({ tex: "\\cos\\left(\\theta\\right)", rewrites: ["function-argument"] });
+    expect(normaliseTex("\\sin 2x")).toEqual({ tex: "\\sin\\left(2x\\right)", rewrites: ["function-argument"] });
+  });
+
+  it("turns plain parentheses of a named function into \\left( \\right)", () => {
+    expect(normaliseTex("\\sin(x)")).toEqual({ tex: "\\sin\\left(x\\right)", rewrites: ["function-argument"] });
+    expect(normaliseTex("\\ln(1+x)")).toEqual({ tex: "\\ln\\left(1+x\\right)", rewrites: ["function-argument"] });
+  });
+
+  it("reads a power before or after the argument as the power of the function's value", () => {
+    expect(normaliseTex("\\sin^2 x + \\cos^2 x = 1")).toEqual({ tex: "\\sin^{2}\\left(x\\right) + \\cos^{2}\\left(x\\right) = 1", rewrites: ["function-argument"] });
+    expect(normaliseTex("\\sin(x)^2").tex).toBe("\\sin^{2}\\left(x\\right)");
+    expect(normaliseTex("\\sin\\left(x\\right)^{2}").tex).toBe("\\sin^{2}\\left(x\\right)");
+  });
+
+  it("leaves a call that is already in \\left( \\right) form unchanged", () => {
+    expect(normaliseTex("\\sin\\left(x\\right)")).toEqual({ tex: "\\sin\\left(x\\right)", rewrites: [] });
+    expect(normaliseTex("\\sin^{2}\\left(x\\right)")).toEqual({ tex: "\\sin^{2}\\left(x\\right)", rewrites: [] });
+  });
+});
+
+describe("implicit-product of spaced letters", () => {
+  it("writes a \\, between two letters that only a space separates", () => {
+    expect(normaliseTex("\\log(a b) = \\log a + \\log b")).toEqual({
+      tex: "\\log\\left(a \\, b\\right) = \\log\\left(a\\right) + \\log\\left(b\\right)",
+      rewrites: ["function-argument", "implicit-product"],
+    });
+  });
+
+  it("does not split a letter from a command or from a longer name", () => {
+    expect(normaliseTex("a \\alpha")).toEqual({ tex: "a \\alpha", rewrites: [] });
+    expect(normaliseTex("a bc")).toEqual({ tex: "a bc", rewrites: [] });
+  });
+});
+
+describe("imaginary-unit", () => {
+  it("reads \\mathrm{i} and \\imath as I", () => {
+    expect(normaliseTex("\\mathrm{i} x")).toEqual({ tex: "I \\, x", rewrites: ["imaginary-unit", "implicit-product"] });
+    expect(normaliseTex("\\imath")).toEqual({ tex: "I", rewrites: ["imaginary-unit"] });
+  });
+
+  it("keeps the i of a sum's index a variable", () => {
+    expect(normaliseTex("\\sum_{i=1}^{n} i")).toEqual({ tex: "\\sum_{i=1}^{n} i", rewrites: [] });
+  });
+});
+
+describe("matrix", () => {
+  it("writes a pmatrix as a list of rows, keeping the power of its inverse", () => {
+    expect(normaliseTex("\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}^{-1}")).toEqual({
+      tex: "\\left\\{\\left\\{1,2\\right\\},\\left\\{3,4\\right\\}\\right\\}^{-1}",
+      rewrites: ["matrix"],
+    });
+  });
+
+  it("writes bmatrix, matrix and a parenthesised array the same way", () => {
+    const want = "\\left\\{\\left\\{a,b\\right\\},\\left\\{c,d\\right\\}\\right\\}";
+    expect(normaliseTex("\\begin{bmatrix}a&b\\\\c&d\\end{bmatrix}")).toEqual({ tex: want, rewrites: ["matrix"] });
+    expect(normaliseTex("\\begin{matrix}a&b\\\\c&d\\end{matrix}").tex).toBe(want);
+    expect(normaliseTex("\\left(\\begin{array}{cc}a&b\\\\c&d\\end{array}\\right)").tex).toBe(want);
   });
 });

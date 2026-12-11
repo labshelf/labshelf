@@ -248,6 +248,23 @@ describe("G21 readOutputParts", () => {
     expect(parts?.[4]).toEqual({ kind: "math", tex: "x^2" });
   });
 
+  it("reads a pipe table as a table part, header row first and the rule row dropped", () => {
+    expect(readOutputParts("| a | b |\n| --- | :-: |\n| 1 | 2 |\n| 3 | 4 |\n")).toEqual([{ kind: "table", rows: [["a", "b"], ["1", "2"], ["3", "4"]] }]);
+  });
+
+  it("reads a table between a fence and display math, and a \\| inside a cell as a bar", () => {
+    expect(readOutputParts("```\nout\n```\n\n| a |\n| --- |\n| x \\| y |\n\n$$ x^2 $$\n")).toEqual([
+      { kind: "text", text: "out", stderr: false },
+      { kind: "table", rows: [["a"], ["x | y"]] },
+      { kind: "math", tex: "x^2" },
+    ]);
+  });
+
+  it("is null for table-looking lines without a rule row", () => {
+    expect(readOutputParts("| a | b |\n| 1 | 2 |\n")).toBeNull();
+    expect(readOutputParts("| a |\n")).toBeNull();
+  });
+
   it("is null for content that holds plain prose", () => {
     expect(readOutputParts("some words\n")).toBeNull();
   });

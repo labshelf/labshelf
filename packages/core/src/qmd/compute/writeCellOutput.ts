@@ -15,16 +15,16 @@ interface CellLocation {
 /**
  * Returns `body` with the result's output block inserted after the cell labelled `cellLabel`, or replacing that
  * cell's existing block. An unlabeled cell is addressed as `cell-<n>` (1-based) and gets that label written.
- * Cancelled and missing results, and a label no cell has, return `body` unchanged.
+ * Missing results, cancelled ones that printed nothing, and a label no cell has, return `body` unchanged.
  */
 export async function writeCellOutput(body: string, cellLabel: string, result: CellResult, meta: { ran: string; params?: Record<string, CellParamValue> }): Promise<string> {
-  if (result.status === "cancelled" || result.status === "missing") { return body; }
+  if (result.status === "missing" || (result.status === "cancelled" && !hasPrinted(result))) { return body; }
   const lines = splitLines(body);
   const cell = findCell(lines, cellLabel);
   if (!cell) { return body; }
   const eol = extractLineEnding(body);
   const code = lines.slice(cell.open + 1, cell.close).join("");
-  const error = result.status === "error" || result.status === "timeout";
+  const error = result.status !== "ok";
   const block = formatOutput({
     cell: cellLabel,
     source: await deriveCodeHash(code),
@@ -52,13 +52,28 @@ export async function writeCellOutput(body: string, cellLabel: string, result: C
   return body.slice(0, openEnd) + labelLine + body.slice(openEnd, closeEnd) + separator + block + body.slice(closeEnd);
 }
 
-/** The stored Markdown of a result: its parts in order (stdout fenced, stderr in a `{.stderr}` fence, figures as PNG lines with their plot fence), then its value or error, one blank line between them. */
+/** Whether a stopped run printed or drew anything, which it then keeps. */
+function hasPrinted(result: CellResult): boolean {
+  return (result.text !== undefined && result.text !== "") || (result.outputs?.length ?? 0) > 0;
+}
+
+/** The error line of a run that ended without its own error text. */
+function endText(result: CellResult): string {
+  const seconds = Math.round(result.durationMs / 1000);
+  if (result.status === "timeout") { return `timed out after ${seconds} s`; }
+  return result.status === "cancelled" ? `stopped after ${seconds} s` : "";
+}
+
+/**
+ * The stored Markdown of a result: its parts in order (stdout fenced, stderr in a `{.stderr}` fence, tables as pipe tables, display math as `$$ … $$`,
+ * figures as PNG lines with their plot fence), then its value or error, one blank line between them.
+ */
 export function formatCellContent(result: CellResult): string {
-  const failed = result.status === "error" || result.status === "timeout";
-  // A failed run's `text` is what the cell printed before the error.
+  const failed = result.status !== "ok";
+  // A failed or stopped run's `text` is what the cell printed before it ended.
   const printed: CellOutputPart[] = failed && result.text ? [{ kind: "stream", name: "stdout", text: result.text }] : [];
   const parts = [...printed, ...(result.outputs ?? [])].map((part) => formatPart(result, part));
-  const value = failed ? fenced(result.error ?? (result.status === "timeout" ? `timed out after ${Math.round(result.durationMs / 1000)} s` : "")) : formatValue(result);
+  const value = failed ? fenced(result.error ?? endText(result)) : formatValue(result);
   return [...parts, value].filter((part) => part !== "").join("\n");
 }
 
@@ -66,13 +81,14 @@ function formatValue(result: CellResult): string {
   if (result.latex !== undefined) { return `$$ ${result.latex} $$\n`; }
   const plot = plotContent(result);
   if (plot !== null) { return plot; }
-  const image = result.text && pngOutput(result.text);
-  if (image) { return `![${plotAlt(result)}](${image})\n`; }
+  if (result.image !== undefined && pngOutput(result.image)) { return `![${plotAlt(result)}](${result.image})\n`; }
   return result.text === undefined ? "" : fenced(result.text);
 }
 
 function formatPart(result: CellResult, part: CellOutputPart): string {
   if (part.kind === "stream") { return fenced(part.text, part.name === "stderr" ? STDERR_FENCE : "```"); }
+  if (part.kind === "table") { return `${part.text.trim()}\n`; }
+  if (part.kind === "math") { return `$$ ${part.tex} $$\n`; }
   const spec = part.plot === undefined ? null : parsePlotSpec(part.plot);
   const image = { alt: plotAlt(result), src: part.src };
   return spec ? formatPlotContent(image, spec) : `![${image.alt}](${image.src})\n`;

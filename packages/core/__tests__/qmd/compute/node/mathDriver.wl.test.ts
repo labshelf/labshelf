@@ -27,7 +27,7 @@ async function mathRunner(): Promise<MathRunner | undefined> {
   if (wolframscript === undefined) { return undefined; }
   runner ??= createCellSessions({
     launch: async (language) => (language === "mathematica"
-      ? { command: wolframscript, args: ["-noprompt", "-script", path.join(NODE_DIR, "cellDriver.wl")], ready: true }
+      ? { command: wolframscript, args: ["-noinit", "-noprompt", "-script", path.join(NODE_DIR, "cellDriver.wl")], ready: true }
       : undefined),
     logger: fakeLogger(),
   }) as unknown as MathRunner;
@@ -300,5 +300,33 @@ describe("1.3 The Mathematica driver answers a math request: Hold parse, symbol 
     const next = await math(active, note, "eval", String.raw`w+1`);
     expect(next.state).toBe("value");
     expect(squash(next.latex)).toBe("43");
+  }));
+});
+
+describe("the Mathematica math driver reads matrices and indexed names as written", () => {
+  it("a literal matrix to an integer power is MatrixPower, not an elementwise power", behaviour(async () => {
+    const active = await mathRunner();
+    if (!active) { return; }
+    const result = await math(active, PURE, "eval", String.raw`\begin{pmatrix}1&1\\0&1\end{pmatrix}^{3}`);
+    expect(result.state).toBe("value");
+    // {{1, 1}, {0, 1}}^3 = {{1, 3}, {0, 1}}; an elementwise power would give all ones.
+    expect(squash(result.latex)).toContain("1&3");
+  }));
+
+  it("a product of literal matrices is a matrix product (Dot)", behaviour(async () => {
+    const active = await mathRunner();
+    if (!active) { return; }
+    const result = await math(active, PURE, "eval", String.raw`\begin{pmatrix}0&1\\1&0\end{pmatrix}\begin{pmatrix}1&2\\3&4\end{pmatrix}`);
+    expect(result.state).toBe("value");
+    // The rows of the second matrix swap: {{3, 4}, {1, 2}}.
+    expect(squash(result.latex)).toMatch(/3.*4.*1.*2/);
+  }));
+
+  it("an indexed name is shown as a subscript: 2 x_1", behaviour(async () => {
+    const active = await mathRunner();
+    if (!active) { return; }
+    const result = await math(active, PURE, "eval", String.raw`x_1 + x_1`);
+    expect(result.state).toBe("value");
+    expect(squash(result.latex)).toMatch(/^2x_\{?1\}?$/);
   }));
 });

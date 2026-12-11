@@ -14,7 +14,7 @@ afterAll(disposeRunner);
 describe("3.3 The Mathematica driver answers a graphic with the PNG plus a labshelf-plot spec, and PNG only when the graphic holds anything else.", () => {
   it("3.3a Plot answers a PNG data URL and a 2D spec of line traces with equal-length x and y, and no latex", behaviour(async (active) => {
     const result = await graphic(active, "wl-g-plot", "Plot[Sin[x], {x, 0, 6}]");
-    expect(result.text).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/);
+    expect(result.image).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/);
     expect(result.latex).toBeUndefined();
     const spec = specOf(result);
     expect(spec.v).toBe(1);
@@ -292,7 +292,7 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     const spec = parsedSpec(result.plot);
     expect(spec.dim).toBe(2);
     expect(spec.traces.length).toBeGreaterThanOrEqual(1);
-    expect(result.text).toBeUndefined();
+    expect(result.image).toBeUndefined();
     expect(result.latex).toBeUndefined();
   }));
 
@@ -300,20 +300,20 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     const result = await runPreview(active, "wl-p-plot-full", SIN_PLOT, undefined);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(parsedSpec(result.plot).dim).toBe(2);
     // The preview gate is real: the same cell with preview true leaves out the PNG.
     const previewed = await runPreview(active, "wl-p-plot-full", SIN_PLOT, true);
     expect(previewed.status).toBe("ok");
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.image).toBeUndefined();
     expect(parsedSpec(previewed.plot).dim).toBe(2);
   }));
 
   it("6.1a the preview spec of a Plot equals the spec of the same cell run without preview", previewBehaviour(async (active) => {
     const full = await runPreview(active, "wl-p-same", SIN_PLOT, false);
-    expect(full.text).toMatch(PNG_URL);
+    expect(full.image).toMatch(PNG_URL);
     const previewed = await runPreview(active, "wl-p-same", SIN_PLOT, true);
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.image).toBeUndefined();
     expect(parsedSpec(previewed.plot)).toEqual(parsedSpec(full.plot));
   }));
 
@@ -327,17 +327,17 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     const trace = spec.traces[0] as { y?: Array<number | null> };
     const ys = (trace.y ?? []).filter((y): y is number => y !== null);
     expect(ys[ys.length - 1]).toBeCloseTo(2, 2);
-    expect(result.text).toBeUndefined();
+    expect(result.image).toBeUndefined();
   }));
 
   it("6.1b the same Manipulate without preview answers the PNG, the control and the spec", previewBehaviour(async (active) => {
     const full = await runPreview(active, "wl-p-manip-full", MANIPULATE, undefined, { a: 2 });
     expect(full.status).toBe("ok");
-    expect(full.text).toMatch(PNG_URL);
+    expect(full.image).toMatch(PNG_URL);
     expect(full.controls).toEqual([{ name: "a", kind: "slider", min: 1, max: 3, value: 2 }]);
     expect(parsedSpec(full.plot).dim).toBe(2);
     const previewed = await runPreview(active, "wl-p-manip-full", MANIPULATE, true, { a: 2 });
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.image).toBeUndefined();
     expect(previewed.controls).toEqual(full.controls);
   }));
 
@@ -346,9 +346,9 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
     expect(parsedSpec(result.plot).dim).toBe(3);
-    expect(result.text).toBeUndefined();
+    expect(result.image).toBeUndefined();
     const full = await runPreview(active, "wl-p-plot3d", PLOT_3D, undefined);
-    expect(full.text).toMatch(PNG_URL);
+    expect(full.image).toMatch(PNG_URL);
     expect(parsedSpec(full.plot).dim).toBe(3);
   }));
 
@@ -356,11 +356,11 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     const result = await runPreview(active, "wl-p-disk", DISK, true);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(result.plot).toBeUndefined();
     // Contrast with a graphic that has a spec, so a driver that ignores preview altogether fails here too.
     const line = await runPreview(active, "wl-p-disk", SIN_PLOT, true);
-    expect(line.text).toBeUndefined();
+    expect(line.image).toBeUndefined();
     expect(parsedSpec(line.plot).dim).toBe(2);
   }));
 
@@ -373,10 +373,10 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     expect(result.status).toBe("ok");
     expect(result.latex).toBe("2");
     expect(result.plot).toBeUndefined();
-    expect(result.text).toBeUndefined();
+    expect(result.image).toBeUndefined();
     // Preview is honoured by the same session: the next plot cell leaves out the PNG.
     const line = await runPreview(active, "wl-p-sum", SIN_PLOT, true);
-    expect(line.text).toBeUndefined();
+    expect(line.image).toBeUndefined();
   }));
 
   it("6.1c a Manipulate whose frame is not a graphic with preview true answers as without preview", previewBehaviour(async (active) => {
@@ -392,7 +392,7 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     expect(result.latex).toBe(plain.latex);
     expect(result.text).toBe(plain.text);
     const graphicFrame = await runPreview(active, "wl-p-nongraphic", MANIPULATE, true, { a: 2 });
-    expect(graphicFrame.text).toBeUndefined();
+    expect(graphicFrame.image).toBeUndefined();
   }));
 
   it("6.1c a Manipulate whose graphic frame has no spec with preview true answers the PNG and the controls without plot", previewBehaviour(async (active) => {
@@ -400,11 +400,11 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     const result = await runPreview(active, "wl-p-manip-disk", code, true, { a: 2 });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(result.controls).toHaveLength(1);
     expect(result.plot).toBeUndefined();
     const line = await runPreview(active, "wl-p-manip-disk", MANIPULATE, true, { a: 2 });
-    expect(line.text).toBeUndefined();
+    expect(line.image).toBeUndefined();
   }));
 
   it("6.1c a failing cell with preview true answers an error as without preview", previewBehaviour(async (active) => {
@@ -416,18 +416,18 @@ describe("6.1 The Mathematica driver honours preview: a spec-bearing graphic ans
     expect(result.status).toBe("error");
     expect(result.error).toBe(plain.error);
     expect(result.plot).toBeUndefined();
-    expect(result.text).toBeUndefined();
+    expect(result.image).toBeUndefined();
     const line = await runPreview(active, "wl-p-error", SIN_PLOT, true);
-    expect(line.text).toBeUndefined();
+    expect(line.image).toBeUndefined();
   }));
 
   it("6.1c the Plot cell with preview false answers the PNG data URL and the spec, as with no preview key", previewBehaviour(async (active) => {
     const result = await runPreview(active, "wl-p-false", SIN_PLOT, false);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(parsedSpec(result.plot).dim).toBe(2);
     const previewed = await runPreview(active, "wl-p-false", SIN_PLOT, true);
-    expect(previewed.text).toBeUndefined();
+    expect(previewed.image).toBeUndefined();
   }));
 });

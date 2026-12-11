@@ -52,7 +52,7 @@ def _labshelf_value(code):
     value = eval(compile(ast.Expression(last.value), "<cell>", "eval"), _labshelf_scope) if last else None
     image = _labshelf_figure(value)
     if image:
-        return {"text": image}
+        return {"image": image}
     _labshelf_close()
     if value is None:
         return {}

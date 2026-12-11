@@ -373,18 +373,33 @@ function split(text: string, separator: string, base = 0): Piece[] {
   return pieces;
 }
 
+/** The cells of one pipe table row, trimmed, with `\|` read as a bar. */
+function tableCells(row: string): string[] {
+  const cells: string[] = [];
+  let cell = "";
+  for (let i = 1; i < row.length; i++) {
+    const char = row[i]!;
+    if (char === "\\" && row[i + 1] === "|") { cell += "|"; i++; }
+    else if (char === "|") { cells.push(cell.trim()); cell = ""; }
+    else { cell += char; }
+  }
+  if (cell.trim() !== "") { cells.push(cell.trim()); }
+  return cells;
+}
+
 /** Opens the fence that holds what a cell printed to stderr; Pandoc and Quarto show it as a code block with the class `stderr`. */
 export const STDERR_FENCE = "```{.stderr}";
 
-/** One part of a stored output, in file order: printed text (`stderr` for the stderr fence), an image, a plot (its PNG and spec), or display math. */
+/** One part of a stored output, in file order: printed text (`stderr` for the stderr fence), a table (its header row first), an image, a plot (its PNG and spec), or display math. */
 export type OutputPart =
   | { kind: "text"; text: string; stderr: boolean }
+  | { kind: "table"; rows: string[][] }
   | { kind: "image"; image: OutputImage }
   | { kind: "plot"; image: OutputImage | null; spec: PlotSpec }
   | { kind: "math"; tex: string };
 
 /**
- * Reads output content as a sequence of parts: code fences (a `{.stderr}` one is stderr), PNG image lines, a plot fence (joined
+ * Reads output content as a sequence of parts: code fences (a `{.stderr}` one is stderr), pipe tables, PNG image lines, a plot fence (joined
  * to the image right before it), and `$$ … $$` math, blank lines between them. Null when the content holds anything else.
  */
 export function readOutputParts(markdown: string): OutputPart[] | null {
@@ -393,6 +408,15 @@ export function readOutputParts(markdown: string): OutputPart[] | null {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trim();
     if (line === "") { continue; }
+    if (line.startsWith("|")) {
+      let end = i;
+      while (end < lines.length && lines[end]!.trim().startsWith("|")) { end++; }
+      const rows = lines.slice(i, end).map((row) => tableCells(row.trim()));
+      if (rows.length < 2 || !rows[1]!.every((cell) => /^:?-+:?$/.test(cell))) { return null; }
+      parts.push({ kind: "table", rows: [rows[0]!, ...rows.slice(2)] });
+      i = end - 1;
+      continue;
+    }
     const fence = /^(`{3,})(.*)$/.exec(line);
     if (fence) {
       const ticks = fence[1]!;

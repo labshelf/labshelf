@@ -309,6 +309,13 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 .qmd-output-text { margin: 0; color: var(--ls-fg); font: var(--ls-text-md) / 1.55 var(--ls-mono); white-space: pre; }
 /* What a cell printed to stderr, in the error colour so it stands apart from stdout; parts of one output stack with a small gap. */
 .qmd-output-stderr, .qmd-output-stderr .qmd-output-text { color: var(--ls-error); }
+/* A failed run: the error text in the error colour, its box marked at the left edge. */
+.qmd-output-text.qmd-output-failure { color: var(--ls-error); }
+.qmd-output-body:has(> .qmd-output-failure), .qmd-output-text-block:has(> .qmd-output-failure), .qmd-output-part:has(.qmd-output-failure) { box-shadow: inset 3px 0 0 var(--ls-error); }
+.qmd-output-table { border-collapse: collapse; font: var(--ls-text-sm) / 1.45 var(--ls-font); color: var(--ls-fg); }
+.qmd-output-table th, .qmd-output-table td { padding: var(--ls-space-1) var(--ls-space-3); border-bottom: 1px solid var(--ls-border-soft); text-align: left; font-variant-numeric: tabular-nums; }
+.qmd-output-table th { font-weight: 600; }
+.qmd-output-part:has(> .qmd-output-table) { overflow-x: auto; }
 .qmd-output-part + .qmd-output-part { margin-top: var(--ls-space-4); }
 .qmd-output-part:has(> .qmd-output-text, > .qmd-output-text-block) { width: fit-content; max-width: 100%; box-sizing: border-box; overflow-x: auto; padding: var(--ls-space-4) var(--ls-space-6); border-radius: var(--ls-radius-lg); background: var(--ls-code-bg); }
 .qmd-output .qmd-math-display { padding: 0; }
@@ -396,12 +403,13 @@ input.qmd-math-input { display: inline; min-width: 2ch; vertical-align: baseline
 @media (max-width: 560px) { .qmd-editor-header { flex-wrap: wrap; } }
 
 /* The run status row under an editor that runs cells, drawn like the cell cards it reports on. */
-.qmd-run-status { display: flex; align-items: center; gap: var(--ls-space-3); min-height: var(--ls-row-h); margin-top: var(--ls-space-2); padding: var(--ls-space-2) var(--ls-space-4); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-lg); background: var(--ls-code-bg); color: var(--ls-desc); font: var(--ls-text-sm) var(--ls-font); }
+.qmd-run-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-3); min-height: var(--ls-row-h); margin-top: var(--ls-space-2); padding: var(--ls-space-2) var(--ls-space-4); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-lg); background: var(--ls-code-bg); color: var(--ls-desc); font: var(--ls-text-sm) var(--ls-font); }
 .qmd-run-status[hidden] { display: none; }
 .qmd-run-status .ls-btn { margin-left: auto; padding: var(--ls-space-1) var(--ls-space-3); font-size: var(--ls-text-sm); }
 .qmd-run-status-spinner { display: inline-flex; animation: qmd-run-spin 1s linear infinite; }
 .qmd-run-status-spinner svg { width: var(--ls-text-md); height: var(--ls-text-md); }
 .qmd-run-status-error { color: var(--ls-error); }
+.qmd-run-status-output { flex: 1 0 100%; max-height: 12em; margin: 0; overflow: auto; color: var(--ls-fg); font: var(--ls-text-sm) / 1.45 var(--ls-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .qmd-run-status-muted { color: var(--ls-desc); }
 .qmd-run-status-missing { color: var(--ls-fg); }
 .qmd-run-status-progress { color: var(--ls-fg); }

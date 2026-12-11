@@ -1,18 +1,199 @@
-# Persistent cell driver: reads one JSON request per stdin line and keeps one namespace for the life of the process.
-# Each response is a line "\u0001LABSHELF\u0001" + JSON {id, text|latex|error, plot?, outputs?, warnings?}.
-# outputs lists, in order, what the cell printed ({kind: "stream", name: "stdout"|"stderr", text}) and its figures other than the value ({kind: "image", src, plot?}).
+# Persistent cell driver: reads one JSON request per line and keeps one namespace, the module registered as __main__, for the life of the process.
+# Every line the driver writes for the host starts with the marker "\u0001LABSHELF:<nonce>\u0001" (the nonce comes in LABSHELF_FRAME), so printed text
+# can never pass for one. A frame is {ready: true} once at startup; {id, part} for a part of run id sent while it runs ({kind: "stream", name, text},
+# {kind: "image", src, plot?}, {kind: "table", text} or {kind: "math", tex}); or the response {id, text|latex|image|error, plot?, warnings?} that ends request id.
 # A request {id, variables: true} is answered {id, variables: [{name, type, summary}], truncated} from the namespace, without running code.
+# Requests come on the descriptor LABSHELF_REQUEST_FD, else on stdin, which the driver then moves off descriptor 0: a cell that reads stdin gets an
+# error at once instead of waiting on the requests. A run stops on SIGINT, or when the file LABSHELF_ABORT_FILE appears: the cell gets
+# KeyboardInterrupt and the namespace lives on.
 # plot is a labshelf-plot v1 spec as a JSON string, sent beside the PNG when the figure is one Axes of lines, scatters and 3D surfaces.
-import ast, base64, contextlib, io, json, linecache, os, re, sys, traceback, types, warnings
+import ast, base64, builtins, html, importlib.machinery, inspect, io, json, linecache, os, re, signal, sys, threading, time, tokenize, traceback, types, warnings
 
 # PLATFORM: cells run headlessly in the helper, including when the user calls pyplot.show().
 os.environ.setdefault("MPLBACKEND", "Agg")
 
-SENTINEL = "\u0001LABSHELF\u0001"
+MARKER = "\u0001LABSHELF:" + os.environ.pop("LABSHELF_FRAME", "") + "\u0001"
+NOTE_FILE = os.environ.pop("LABSHELF_NOTE_FILE", None)
+ABORT_FILE = os.environ.pop("LABSHELF_ABORT_FILE", None)
+REQUEST_FD = os.environ.pop("LABSHELF_REQUEST_FD", None)
+
+# Frames go to a copy of descriptor 1, so a cell that redirects descriptor 1 does not take them, and they stay in order with what the cell writes there.
+FRAMES = open(os.dup(1), "w", encoding="utf-8", newline="\n")
+FRAME_LOCK = threading.RLock()
+
+def frame(payload):
+    line = MARKER + json.dumps(payload) + "\n"
+    with FRAME_LOCK:
+        FRAMES.write(line)
+        FRAMES.flush()
 
 def emit(request_id, payload):
-    sys.stdout.write(SENTINEL + json.dumps({"id": request_id, **payload}) + "\n")
-    sys.stdout.flush()
+    frame({"id": request_id, **payload})
+
+def emit_part(request_id, part):
+    frame({"id": request_id, "part": part})
+
+# The run in flight: its request id (None between runs) and whether it is a preview.
+RUN = types.SimpleNamespace(id=None, preview=False)
+# A pool worker runs each task as the cell that submitted it.
+OWNER = threading.local()
+
+def owner_cell():
+    # The run a write belongs to: the submitting cell in a pool task, else the cell that started the thread, else the run in flight.
+    cell = getattr(OWNER, "cell", None)
+    if cell is not None:
+        return cell
+    thread = threading.current_thread()
+    if thread is threading.main_thread():
+        return RUN.id
+    return getattr(thread, "_labshelf_cell", RUN.id)
+
+_thread_start = threading.Thread.start
+
+def thread_start(self, *args, **kwargs):
+    # A thread belongs to the cell that started it, so what it prints after that cell returned never lands in a later cell's output.
+    if not hasattr(self, "_labshelf_cell"):
+        self._labshelf_cell = owner_cell()
+    return _thread_start(self, *args, **kwargs)
+
+threading.Thread.start = thread_start
+
+class BytesSink(io.RawIOBase):
+    # The `buffer` of a frame stream: bytes are decoded and written as text.
+    def __init__(self, stream):
+        self.stream = stream
+
+    def writable(self):
+        return True
+
+    def write(self, data):
+        self.stream.write(bytes(data).decode("utf-8", "replace"))
+        return len(data)
+
+class FrameStream(io.TextIOBase):
+    # sys.stdout or sys.stderr for the whole session: text is sent as a stream part of the run it belongs to, once it ends a line (or holds a
+    # carriage return, or is long), so progress lines show while the cell runs. Text written while no run owns it is dropped.
+    def __init__(self, name, fd):
+        self.stream_name, self.fd, self.held = name, fd, {}
+
+    encoding = "utf-8"
+    errors = "replace"
+
+    @property
+    def buffer(self):
+        return BytesSink(self)
+
+    def writable(self):
+        return True
+
+    def isatty(self):
+        return False
+
+    def fileno(self):
+        return self.fd
+
+    def write(self, text):
+        if not isinstance(text, str):
+            raise TypeError("write() argument must be str, not " + type(text).__name__)
+        if not text:
+            return 0
+        cell = owner_cell()
+        if cell is None:
+            return len(text)
+        with FRAME_LOCK:
+            # The other stream's held text was written first, so it goes first.
+            for other in STREAMS:
+                if other is not self:
+                    other.send(cell)
+            held = self.held.get(cell, "") + text
+            if "\n" in text or "\r" in text or len(held) > 8192:
+                self.held.pop(cell, None)
+                emit_part(cell, {"kind": "stream", "name": self.stream_name, "text": held})
+            else:
+                self.held[cell] = held
+        return len(text)
+
+    def send(self, cell):
+        with FRAME_LOCK:
+            held = self.held.pop(cell, None)
+            if held:
+                emit_part(cell, {"kind": "stream", "name": self.stream_name, "text": held})
+
+    def flush(self):
+        cell = owner_cell()
+        if cell is not None:
+            self.send(cell)
+
+STREAMS = (FrameStream("stdout", 1), FrameStream("stderr", 2))
+
+def send_streams(cell):
+    for stream in STREAMS:
+        stream.send(cell)
+
+NO_INPUT = "Cells cannot read input: stdin is not connected. Set the value in the code, or make it a cell param."
+
+class NoInput(io.TextIOBase):
+    # sys.stdin for the whole session: input() and every read fail at once with NO_INPUT.
+    encoding = "utf-8"
+
+    def readable(self):
+        return True
+
+    def isatty(self):
+        return False
+
+    def fileno(self):
+        return 0
+
+    def read(self, size=-1):
+        raise EOFError(NO_INPUT)
+
+    def readline(self, size=-1):
+        raise EOFError(NO_INPUT)
+
+def request_stream():
+    # The request lines; when they come on stdin, descriptor 0 becomes the null device, so child processes cannot read them either.
+    if REQUEST_FD:
+        fd = int(REQUEST_FD)
+        os.set_inheritable(fd, False)
+    else:
+        fd = os.dup(0)
+        null = os.open(os.devnull, os.O_RDONLY)
+        os.dup2(null, 0)
+        os.close(null)
+    return open(fd, "r", encoding="utf-8")
+
+def on_interrupt(signum, current):
+    # A cancel or a timeout of the host; between runs it is ignored, so a late one never ends the session.
+    if RUN.id is not None:
+        raise KeyboardInterrupt
+
+def interrupt_main():
+    if hasattr(signal, "pthread_kill"):
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGINT)
+    else:
+        import _thread
+        _thread.interrupt_main()
+
+def watch_abort():
+    # PLATFORM: Windows has no SIGINT for a child process, so there the host creates the abort file instead.
+    while True:
+        time.sleep(0.1)
+        if not os.path.exists(ABORT_FILE):
+            continue
+        try:
+            os.remove(ABORT_FILE)
+        except OSError:
+            pass
+        if RUN.id is not None:
+            interrupt_main()
+
+def drop_abort_file():
+    if ABORT_FILE:
+        try:
+            os.remove(ABORT_FILE)
+        except OSError:
+            pass
 
 MESH_TRIANGLES = 20000
 
@@ -195,7 +376,8 @@ def figure_png(figure, pyplot):
     dpi = min(IMAGE_DPI, MAX_IMAGE_PIXELS / max(width, height, 1e-6))
     buffer = io.BytesIO()
     figure.savefig(buffer, format="png", dpi=dpi, transparent=True, facecolor="none", edgecolor="none", bbox_inches="tight", pad_inches=0.05)
-    pyplot.close(figure)
+    if pyplot is not None:
+        pyplot.close(figure)
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 def figure_part(figure, pyplot):
@@ -203,20 +385,24 @@ def figure_part(figure, pyplot):
     part = {"kind": "image", "src": figure_png(figure, pyplot)}
     return {**part, "plot": plot} if plot else part
 
+
 def other_figures(pyplot, value):
     # The open figures other than the value's, in the order they were made, each as an image part; they are closed.
     figures = [pyplot.figure(number) for number in pyplot.get_fignums()]
     return [figure_part(figure, pyplot) for figure in figures if figure is not value]
 
-def figure_result(value, preview=False):
-    pyplot = sys.modules.get("matplotlib.pyplot")
-    if pyplot is None:
-        return None
+def matplotlib_value(value):
+    module = type(value).__module__.split(".")[0]
     # mplot3d artists (plot_surface, a 3D ax.plot) live in mpl_toolkits and count as matplotlib values.
     plotting = ("matplotlib", "mpl_toolkits")
-    module = type(value).__module__.split(".")[0]
     artists = isinstance(value, (list, tuple)) and value and all(type(item).__module__.split(".")[0] in plotting for item in value)
-    if value is not None and module not in plotting and not artists:
+    return value is None or module in plotting or artists
+
+def figure_result(value, preview=False):
+    # The value's figure (a figure, a matplotlib artist or None with a figure open): {image, plot?} or, for a preview with a spec, {plot}; None otherwise.
+    # The other open figures are sent as parts before it and every figure is closed.
+    pyplot = sys.modules.get("matplotlib.pyplot")
+    if pyplot is None or not matplotlib_value(value):
         return None
     numbers = pyplot.get_fignums()
     figure = value if hasattr(value, "savefig") else pyplot.figure(numbers[-1]) if numbers else None
@@ -227,36 +413,413 @@ def figure_result(value, preview=False):
         # A preview shows the spec only; every figure is still closed so none leaks into the next run.
         pyplot.close("all")
         return {"plot": plot}
-    earlier = [] if preview else other_figures(pyplot, figure)
+    if not preview:
+        for part in other_figures(pyplot, figure):
+            emit_part(RUN.id, part)
     image = figure_png(figure, pyplot)
-    result = {"text": image, "plot": plot} if plot else {"text": image}
-    return {**result, "figures": earlier} if earlier else result
+    return {"image": image, "plot": plot} if plot else {"image": image}
 
 def close_figures():
     pyplot = sys.modules.get("matplotlib.pyplot")
     if pyplot is not None:
         pyplot.close("all")
 
+def send_open_figures():
+    # pyplot.show(): the open figures are shown now, in order, and closed.
+    pyplot = sys.modules.get("matplotlib.pyplot")
+    cell = owner_cell()
+    if pyplot is None or cell is None or RUN.preview:
+        return
+    send_streams(cell)
+    for part in other_figures(pyplot, None):
+        emit_part(cell, part)
+
+# Rich values: what a notebook would show for an object, as one of {latex}, {image, plot?}, {plot}, {table} or {text}.
+
+def png_url(data):
+    if isinstance(data, str):
+        data = base64.b64decode(data)
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+def mime_bundle(value):
+    # The formats an object offers through _repr_mimebundle_ and the _repr_*_ methods; a method that fails or answers None offers nothing.
+    bundle = {}
+    method = getattr(value, "_repr_mimebundle_", None)
+    if callable(method):
+        try:
+            got = method(include=None, exclude=None)
+            got = got[0] if isinstance(got, tuple) else got
+            if isinstance(got, dict):
+                bundle.update(got)
+        except Exception:
+            pass
+    for mime, name in (("image/png", "_repr_png_"), ("text/latex", "_repr_latex_"), ("text/markdown", "_repr_markdown_"), ("text/html", "_repr_html_")):
+        method = getattr(value, name, None)
+        if mime in bundle or not callable(method):
+            continue
+        try:
+            got = method()
+            got = got[0] if isinstance(got, tuple) else got
+            if got is not None:
+                bundle[mime] = got
+        except Exception:
+            pass
+    return bundle
+
+def strip_math(tex):
+    tex = tex.strip()
+    for opener, closer in (("$$", "$$"), ("\\[", "\\]"), ("$", "$")):
+        if tex.startswith(opener) and tex.endswith(closer) and len(tex) > len(opener) + len(closer):
+            return tex[len(opener):-len(closer)].strip()
+    return tex
+
+def is_pipe_table(text):
+    lines = text.strip().splitlines()
+    return len(lines) >= 2 and all(line.strip().startswith("|") for line in lines) and re.fullmatch(r"\s*\|(\s*:?-+:?\s*\|)+\s*", lines[1]) is not None
+
+def html_text(markup):
+    # An HTML-only object is shown as its text, since a note shows no HTML.
+    text = re.sub(r"<(script|style)[\s\S]*?</\1>", "", markup, flags=re.I)
+    text = re.sub(r"<br\s*/?>|</(p|div|tr|li|h[1-6])>", "\n", text, flags=re.I)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    return "\n".join(line.rstrip() for line in text.splitlines() if line.strip())
+
+def represent(value):
+    module = type(value).__module__.split(".")[0]
+    if hasattr(value, "savefig"):
+        pyplot = sys.modules.get("matplotlib.pyplot")
+        plot = plot_spec(value)
+        image = figure_png(value, pyplot)
+        return {"image": image, "plot": plot} if plot else {"image": image}
+    if module == "sympy" or hasattr(value, "_sympy_"):
+        import sympy
+        return {"latex": sympy.latex(value)}
+    if module == "plotly" and hasattr(value, "to_plotly_json"):
+        return plotly_result(value)
+    if type(value).__name__ == "Styler" and hasattr(value, "data"):
+        # A pandas Styler shows its data; the styling is HTML, which a note does not show.
+        return {"text": str(value.data)}
+    bundle = mime_bundle(value)
+    if bundle.get("image/png"):
+        return {"image": png_url(bundle["image/png"])}
+    if isinstance(bundle.get("text/latex"), str) and bundle["text/latex"].strip():
+        return {"latex": strip_math(bundle["text/latex"])}
+    if isinstance(bundle.get("text/markdown"), str):
+        markdown = bundle["text/markdown"].strip()
+        return {"table": markdown} if is_pipe_table(markdown) else {"text": markdown}
+    plain = bundle.get("text/plain")
+    text = plain if isinstance(plain, str) else str(value)
+    # An object that offers only HTML (its text is the default `<… object>` repr) is shown as the HTML's text.
+    if isinstance(bundle.get("text/html"), str) and re.fullmatch(r"<[^\n]*>", text.strip()):
+        return {"text": html_text(bundle["text/html"])}
+    return {"text": text}
+
+def parts_of(value):
+    shown = represent(value)
+    if "latex" in shown:
+        return [{"kind": "math", "tex": shown["latex"]}]
+    if "table" in shown:
+        return [{"kind": "table", "text": shown["table"]}]
+    if "image" in shown:
+        return [{"kind": "image", "src": shown["image"], **({"plot": shown["plot"]} if shown.get("plot") else {})}]
+    if "plot" in shown:
+        return [{"kind": "stream", "name": "stdout", "text": "A plot that could not be drawn as an image (install matplotlib).\n"}]
+    text = shown.get("text", "")
+    return [{"kind": "stream", "name": "stdout", "text": text + "\n"}] if text else []
+
+def display(*values, **options):
+    # IPython's display() for cells: each value is shown where it is called, in order with what the cell prints.
+    cell = owner_cell()
+    if cell is None:
+        return None
+    send_streams(cell)
+    pyplot = sys.modules.get("matplotlib.pyplot")
+    for value in values:
+        for part in parts_of(value):
+            emit_part(cell, part)
+        if pyplot is not None and hasattr(value, "savefig"):
+            pyplot.close(value)
+    return None
+
+builtins.display = display
+
+# plotly figures: a figure of scatter, scatter3d and surface traces becomes a labshelf-plot spec drawn by matplotlib for its PNG; any other
+# figure is a PNG through kaleido when it is installed.
+
+PLOTLY_2D = ("scatter", "scattergl")
+
+def plotly_color(trace):
+    for owner in ("line", "marker"):
+        color = getattr(getattr(trace, owner, None), "color", None)
+        if isinstance(color, str):
+            try:
+                from matplotlib.colors import to_hex
+                return to_hex(color)
+            except Exception:
+                return color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else None
+    return None
+
+def plotly_trace(trace, dim):
+    import numpy
+    kind = trace.type
+    if kind == "surface":
+        z = numpy.asarray(trace.z, dtype=float)
+        if z.ndim != 2 or z.size == 0:
+            return None
+        rows, cols = z.shape
+        x = numpy.arange(cols) if trace.x is None else numpy.asarray(trace.x, dtype=float)
+        y = numpy.arange(rows) if trace.y is None else numpy.asarray(trace.y, dtype=float)
+        if x.ndim == 1:
+            x, y = numpy.meshgrid(x, y)
+        if x.shape != z.shape or y.shape != z.shape or 2 * (rows - 1) * (cols - 1) > MESH_TRIANGLES:
+            return None
+        vertices = [[round4(a), round4(b), round4(c)] for a, b, c in zip(x.ravel(), y.ravel(), z.ravel())]
+        faces = []
+        for r in range(rows - 1):
+            for c in range(cols - 1):
+                i = r * cols + c
+                faces += [[i, i + 1, i + cols], [i + 1, i + cols + 1, i + cols]]
+        return artist_name_text(trace, {"type": "mesh", "vertices": vertices, "faces": faces})
+    if trace.y is None:
+        return None
+    ys = numpy.asarray(trace.y, dtype=float)
+    xs = numpy.arange(len(ys)) if trace.x is None else trace.x
+    mode = trace.mode or ("lines+markers" if len(ys) <= 20 else "lines")
+    out = {"type": "line" if "lines" in mode else "points", "x": plot_values(xs), "y": plot_values(ys)}
+    if dim == 3:
+        if trace.z is None:
+            return None
+        out["z"] = plot_values(trace.z)
+    color = plotly_color(trace)
+    if color:
+        out["color"] = color
+    return artist_name_text(trace, out)
+
+def artist_name_text(trace, out):
+    if isinstance(trace.name, str) and trace.name:
+        out["name"] = trace.name
+    return out
+
+def plotly_axis(axis):
+    out = {}
+    title = getattr(getattr(axis, "title", None), "text", None)
+    if isinstance(title, str) and title:
+        out["label"] = title
+    if getattr(axis, "type", None) == "log":
+        out["log"] = True
+    return out
+
+def plotly_spec(figure):
+    try:
+        kinds = {trace.type for trace in figure.data}
+        if not kinds:
+            return None
+        dim = 2 if kinds <= set(PLOTLY_2D) else 3 if kinds <= {"scatter3d", "surface"} else None
+        if dim is None:
+            return None
+        traces = [plotly_trace(trace, dim) for trace in figure.data]
+        if any(trace is None for trace in traces):
+            return None
+        layout = figure.layout
+        axes = layout.scene if dim == 3 else layout
+        letters = ("x", "y", "z") if dim == 3 else ("x", "y")
+        spec = {"v": 1, "dim": dim, "axes": {letter: plotly_axis(getattr(axes, letter + "axis", None)) for letter in letters}, "traces": traces}
+        title = getattr(layout.title, "text", None)
+        if isinstance(title, str) and title:
+            spec["title"] = title
+        return json.dumps(spec, separators=(",", ":"), allow_nan=False)
+    except Exception:
+        return None
+
+def spec_png(plot):
+    # A PNG of a labshelf-plot spec drawn with matplotlib, or None without it.
+    try:
+        import numpy
+        from matplotlib.figure import Figure
+    except Exception:
+        return None
+    spec = json.loads(plot)
+    figure = Figure(figsize=(6.4, 4.8))
+    axes = figure.add_subplot(projection="3d" if spec["dim"] == 3 else None)
+    values = lambda key, trace: numpy.array([numpy.nan if v is None else v for v in trace[key]], dtype=float)
+    for trace in spec["traces"]:
+        style = {"color": trace["color"]} if trace.get("color") else {}
+        if trace.get("name"):
+            style["label"] = trace["name"]
+        if trace["type"] == "mesh":
+            vertices = numpy.array(trace["vertices"], dtype=float)
+            axes.plot_trisurf(vertices[:, 0], vertices[:, 1], vertices[:, 2], triangles=trace["faces"], cmap=None if style.get("color") else "viridis", **style)
+            continue
+        coords = [values(key, trace) for key in (("x", "y", "z") if spec["dim"] == 3 else ("x", "y"))]
+        if trace["type"] == "line":
+            axes.plot(*coords, **style)
+        else:
+            axes.scatter(*coords, s=12, **style)
+    for letter, axis in spec["axes"].items():
+        if axis.get("label"):
+            getattr(axes, "set_" + letter + "label")(axis["label"])
+        if axis.get("log") and letter != "z":
+            getattr(axes, "set_" + letter + "scale")("log")
+    if spec.get("title"):
+        axes.set_title(spec["title"])
+    if any(trace.get("name") for trace in spec["traces"]):
+        axes.legend()
+    return figure_png(figure, None)
+
+def plotly_result(figure):
+    plot = plotly_spec(figure)
+    image = spec_png(plot) if plot else None
+    if image is None:
+        try:
+            image = png_url(figure.to_image(format="png"))
+        except Exception:
+            image = None
+    if image:
+        return {"image": image, "plot": plot} if plot else {"image": image}
+    if plot:
+        return {"plot": plot}
+    kinds = ", ".join(sorted({trace.type for trace in figure.data})) or "no"
+    return {"text": "A plotly figure with " + kinds + " traces: install kaleido (pip install kaleido) to show it as an image."}
+
+# Patches applied when a module is first imported: pyplot.show() and Figure.show() show the open figures, plotly's show() and IPython's display()
+# show in the cell, and a multiprocessing child started by spawn gets the cell's definitions.
+
+def patch_pyplot(module):
+    module.show = lambda *args, **kwargs: send_open_figures()
+
+def patch_figure(module):
+    module.Figure.show = lambda self, *args, **kwargs: display(self)
+
+def patch_plotly_io(module):
+    module.show = lambda figure, *args, **kwargs: display(figure)
+
+def patch_ipython_display(module):
+    module.display = lambda *values, **options: display(*values)
+
+def patch_pool(module):
+    submit = module.ThreadPoolExecutor.submit
+    def labshelf_submit(self, fn, /, *args, **kwargs):
+        cell = owner_cell()
+        def run(*inner, **named):
+            OWNER.cell = cell
+            try:
+                return fn(*inner, **named)
+            finally:
+                OWNER.cell = None
+        return submit(self, run, *args, **kwargs)
+    module.ThreadPoolExecutor.submit = labshelf_submit
+
+# The statements a spawned multiprocessing child runs as its __main__: every import, function, class and literal assignment the cells ran, in order.
+DEFINITIONS = []
+DEFINITION_NODES = (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+def keep_definitions(tree, code):
+    for node in tree.body:
+        literal = isinstance(node, ast.Assign) and all(isinstance(target, ast.Name) for target in node.targets)
+        if literal:
+            try:
+                ast.literal_eval(node.value)
+            except Exception:
+                literal = False
+        if isinstance(node, DEFINITION_NODES) or literal:
+            segment = ast.get_source_segment(code, node, padded=True)
+            if segment:
+                DEFINITIONS.append(segment.lstrip())
+
+def patch_spawn(module):
+    prepare = module.get_preparation_data
+    def get_preparation_data(name):
+        data = prepare(name)
+        data.pop("init_main_from_name", None)
+        import tempfile
+        path = os.path.join(tempfile.gettempdir(), "labshelf-cells-" + str(os.getpid()) + ".py")
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("\n\n".join(DEFINITIONS) + "\n")
+        data["init_main_from_path"] = path
+        return data
+    module.get_preparation_data = get_preparation_data
+
+class PostImport:
+    # A meta path finder that runs a patch right after a module's own code, on its first import.
+    def __init__(self, patches):
+        self.patches = patches
+
+    def find_spec(self, name, path=None, target=None):
+        patch = self.patches.get(name)
+        if patch is None:
+            return None
+        spec = importlib.machinery.PathFinder.find_spec(name, path)
+        if spec is None or spec.loader is None or not hasattr(spec.loader, "exec_module"):
+            return None
+        run = spec.loader.exec_module
+        def exec_module(module):
+            run(module)
+            try:
+                patch(module)
+            except Exception:
+                pass
+        spec.loader.exec_module = exec_module
+        return spec
+
+sys.meta_path.insert(0, PostImport({
+    "matplotlib.pyplot": patch_pyplot,
+    "matplotlib.figure": patch_figure,
+    "plotly.io": patch_plotly_io,
+    "IPython.core.display_functions": patch_ipython_display,
+    "concurrent.futures.thread": patch_pool,
+    "multiprocessing.spawn": patch_spawn,
+}))
+
+def ends_with_semicolon(code):
+    # `1+1;` shows nothing, as in a notebook.
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(code).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return False
+    quiet = (tokenize.NEWLINE, tokenize.NL, tokenize.COMMENT, tokenize.ENDMARKER, tokenize.INDENT, tokenize.DEDENT)
+    for token in reversed(tokens):
+        if token.type not in quiet:
+            return token.type == tokenize.OP and token.string == ";"
+    return False
+
+TOP_LEVEL_AWAIT = getattr(ast, "PyCF_ALLOW_TOP_LEVEL_AWAIT", 0)
+EVENT_LOOP = []
+
+def run_code(code, scope):
+    # Code with a top-level await runs on the session's event loop.
+    result = eval(code, scope)
+    if code.co_flags & inspect.CO_COROUTINE:
+        import asyncio
+        if not EVENT_LOOP:
+            EVENT_LOOP.append(asyncio.new_event_loop())
+        result = EVENT_LOOP[0].run_until_complete(result)
+    return result
+
 def run_cell(code, scope, preview=False):
     tree = ast.parse(code, "<cell>")
-    last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
-    exec(compile(tree, "<cell>", "exec"), scope)
-    value = eval(compile(ast.Expression(last.value), "<cell>", "eval"), scope) if last else None
+    keep_definitions(tree, code)
+    quiet = ends_with_semicolon(code)
+    last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) and not quiet else None
+    run_code(compile(tree, "<cell>", "exec", flags=TOP_LEVEL_AWAIT), scope)
+    value = run_code(compile(ast.Expression(last.value), "<cell>", "eval", flags=TOP_LEVEL_AWAIT), scope) if last else None
     figure = figure_result(value, preview)
     if figure:
         return figure
     pyplot = sys.modules.get("matplotlib.pyplot")
     # Figures left open beside a value that is not one are kept before it, as a notebook shows them.
-    figures = other_figures(pyplot, None) if pyplot is not None and not preview else []
+    if pyplot is not None and not preview:
+        for part in other_figures(pyplot, None):
+            emit_part(RUN.id, part)
     close_figures()
-    result = {} if value is None else value_result(value)
-    return {**result, "figures": figures} if figures else result
+    return {} if value is None else value_result(value)
 
 def value_result(value):
-    if type(value).__module__.split(".")[0] == "sympy" or hasattr(value, "_sympy_"):
-        import sympy
-        return {"latex": sympy.latex(value)}
-    return {"text": str(value)}
+    shown = represent(value)
+    if "table" in shown:
+        emit_part(RUN.id, {"kind": "table", "text": shown["table"]})
+        return {}
+    return shown
+
 
 PARAM_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
@@ -327,29 +890,50 @@ def list_variables(scope):
         listed.append({"name": name, "type": cut(str(kind), 40), "summary": cut(str(summary), 80)})
     return {"variables": listed, "truncated": len(names) > MAX_VARIABLES}
 
-class StreamPart(io.TextIOBase):
-    # Writes of one stream append to the shared list of (stream name, text), joined with the previous one while the stream is the same.
-    def __init__(self, streams, name):
-        self.streams, self.name = streams, name
 
-    def writable(self):
-        return True
+def main_scope():
+    # The cells run in a fresh module registered as __main__, so pickle finds what they define; __file__ is the note.
+    module = types.ModuleType("__main__")
+    module.__dict__["__builtins__"] = builtins
+    if NOTE_FILE:
+        module.__file__ = NOTE_FILE
+    sys.modules["__main__"] = module
+    return module.__dict__
 
-    def write(self, text):
-        if not text:
-            return 0
-        if self.streams and self.streams[-1][0] == self.name:
-            self.streams[-1] = (self.name, self.streams[-1][1] + text)
-        else:
-            self.streams.append((self.name, text))
-        return len(text)
+def serve(request_id, code, scope, preview):
+    # Runs one cell and answers it; an interrupt that arrives while it answers is ignored, since RUN.id is cleared first.
+    RUN.id, RUN.preview = request_id, preview
+    drop_abort_file()
+    payload = {}
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            try:
+                payload = run_cell(code, scope, preview)
+            finally:
+                send_streams(request_id)
+                RUN.id = None
+        except BaseException as error:
+            close_figures()
+            payload = {"error": error_text(error, code)}
+    if caught:
+        payload = {**payload, "warnings": warning_lines(caught)}
+    send_streams(request_id)
+    emit(request_id, payload)
 
 def main():
     sys.path.insert(0, os.getcwd())
-    for stream in (sys.stdin, sys.stdout, sys.stderr):
+    requests = request_stream()
+    for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
-    scope = {"__name__": "__main__"}
-    for line in sys.stdin:
+    scope = main_scope()
+    sys.stdout, sys.stderr = STREAMS
+    sys.stdin = NoInput()
+    signal.signal(signal.SIGINT, on_interrupt)
+    if ABORT_FILE:
+        threading.Thread(target=watch_abort, name="labshelf-abort", daemon=True).start()
+    frame({"ready": True})
+    for line in requests:
         if not line.strip():
             continue
         try:
@@ -369,21 +953,7 @@ def main():
         if rejected is not None:
             emit(request_id, {"error": "Invalid parameter name " + rejected})
             continue
-        preview = request.get("preview") is True
         scope.update(params)
-        streams = []
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            try:
-                with contextlib.redirect_stdout(StreamPart(streams, "stdout")), contextlib.redirect_stderr(StreamPart(streams, "stderr")):
-                    payload = run_cell(code, scope, preview)
-            except BaseException as error:
-                close_figures()
-                payload = {"error": error_text(error, code)}
-        if caught:
-            payload = {**payload, "warnings": warning_lines(caught)}
-        # The printed text comes first, then the figures other than the value.
-        outputs = [{"kind": "stream", "name": name, "text": text} for name, text in streams] + payload.pop("figures", [])
-        emit(request_id, {**payload, "outputs": outputs} if outputs else payload)
+        serve(request_id, code, scope, request.get("preview") is True)
 
 main()

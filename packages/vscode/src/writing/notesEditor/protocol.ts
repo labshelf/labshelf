@@ -13,6 +13,7 @@ export type NotesEditorInbound =
   | LibraryReply
   | { type: "notePopup"; notePopup: SelectionPopupPrefs }
   | { type: "update"; text: string }
+  | { type: "cellOutput"; id: number; text: string }
   | { type: "response"; id: number; ok: true; value?: CellResult | MathResult | VariablesResult }
   | { type: "response"; id: number; ok: false; error: string }
   | NoteFileReply

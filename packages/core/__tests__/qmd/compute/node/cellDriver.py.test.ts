@@ -223,10 +223,10 @@ const runPlot = async (code: string) => {
 
 const PNG_URL = /^data:image\/png;base64,/;
 
-const specOf = (result: { status: string; error?: string; text?: string; plot?: string }): PlotSpec => {
+const specOf = (result: { status: string; error?: string; image?: string; plot?: string }): PlotSpec => {
   expect(result.error).toBeUndefined();
   expect(result.status).toBe("ok");
-  expect(result.text).toMatch(PNG_URL);
+  expect(result.image).toMatch(PNG_URL);
   expect(typeof result.plot).toBe("string");
   const spec = parsePlotSpec(result.plot as string);
   expect(spec).not.toBeNull();
@@ -424,7 +424,7 @@ describe("4.2 the Python driver returns a plot spec beside the PNG", () => {
     if (!result) { return; }
     expect(result.error).toBeUndefined();
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     expect(result).not.toHaveProperty("plot");
   });
 });
@@ -485,7 +485,8 @@ describe("G21 the Python driver keeps every output of a cell", () => {
     const result = await runPlot("import matplotlib.pyplot as plt\nfig, ax = plt.subplots(2, 2)\nprint('printed next to a figure')\nfig");
     if (!result) { return; }
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
+    expect(result.image).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
+    expect(result.text).toBeUndefined();
     expect(result.outputs).toEqual([{ kind: "stream", name: "stdout", text: "printed next to a figure\n" }]);
   });
 
@@ -493,7 +494,7 @@ describe("G21 the Python driver keeps every output of a cell", () => {
     const result = await runPlot("import matplotlib.pyplot as plt\nplt.figure()\nplt.plot([1, 2])\nplt.figure()\nplt.plot([2, 1])");
     if (!result) { return; }
     expect(result.status).toBe("ok");
-    expect(result.text).toMatch(PNG_URL);
+    expect(result.image).toMatch(PNG_URL);
     const images = (result.outputs ?? []).filter((part) => part.kind === "image");
     expect(images).toHaveLength(1);
     expect(images[0]).toMatchObject({ kind: "image", src: expect.stringMatching(PNG_URL) });
@@ -509,7 +510,7 @@ describe("G21 the Python driver keeps every output of a cell", () => {
   it("P7 a huge figure is written at most 2000 pixels on its longer side", async () => {
     const result = await runPlot("import matplotlib.pyplot as plt\nplt.figure(figsize=(40, 30))\nplt.plot([1, 2])");
     if (!result) { return; }
-    const size = pngSize(result.text ?? "");
+    const size = pngSize(result.image ?? "");
     expect(Math.max(size.width, size.height)).toBeLessThanOrEqual(2000);
     expect(size.width).toBeGreaterThan(1000);
   });
@@ -599,5 +600,78 @@ describe("1.1 the Python driver lists the session's variables", () => {
     expect(result.variables[0]?.summary).toBe("249");
     expect(result.variables[1]?.summary.length).toBe(80);
     expect(result.variables[1]?.summary.endsWith("…")).toBe(true);
+  });
+});
+
+describe("the Python driver runs cells as a console session would", () => {
+  const runBasic = async (code: string, noteKey = "note-console") => {
+    const interpreter = await testInterpreter();
+    if (!interpreter.exe) {
+      console.warn("cellDriver.py console tests skipped: no python3 on this machine");
+      return undefined;
+    }
+    return runPy(runnerFor(interpreter.exe), code, undefined, noteKey);
+  };
+
+  it("input() raises an EOFError with a clear message instead of waiting for a keyboard", async () => {
+    const result = await runBasic("input('name? ')");
+    if (!result) { return; }
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("EOFError");
+    expect(result.error).toMatch(/stdin|input/i);
+  });
+
+  it("a trailing semicolon hides the value: 1 + 1; shows nothing", async () => {
+    const result = await runBasic("1 + 1;");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text ?? "").toBe("");
+    expect(result.outputs).toBeUndefined();
+  });
+
+  it("top-level await works and its value is shown", async () => {
+    const result = await runBasic("import asyncio\nawait asyncio.sleep(0)\n5 * 2");
+    if (!result) { return; }
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe("ok");
+    expect(result.text).toBe("10");
+  });
+
+  it("cells run in __main__, so a class defined in a cell can be pickled and loaded again", async () => {
+    const result = await runBasic("import pickle\nclass P:\n    def __init__(self): self.v = 3\npickle.loads(pickle.dumps(P())).v");
+    if (!result) { return; }
+    expect(result.error).toBeUndefined();
+    expect(result.text).toBe("3");
+  });
+
+  it("a cell's functions live in the module sys.modules['__main__']", async () => {
+    const result = await runBasic("import sys\nsys.modules['__main__'].__dict__ is globals()");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toBe("True");
+  });
+
+  it("display() shows a value mid-cell as a stream part before the final value", async () => {
+    const result = await runBasic("display('shown')\n7");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toContain("7");
+    expect(`${result.text ?? ""}${JSON.stringify(result.outputs ?? [])}`).toContain("shown");
+  });
+
+  it("a sympy value comes back as LaTeX", async () => {
+    const interpreter = await testInterpreter();
+    if (!interpreter.exe || (await execText(interpreter.exe, ["-c", "import sympy"])) === undefined) { return; }
+    const result = await runPy(runnerFor(interpreter.exe), "import sympy\nsympy.Symbol('x')**2 / 3");
+    expect(result.status).toBe("ok");
+    expect(result.latex).toContain("x^{2}");
+  });
+
+  it("plt.show() sends the open figures at once and leaves none open", async () => {
+    const result = await runPlot("import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()\nlen(plt.get_fignums())");
+    if (!result) { return; }
+    expect(result.status).toBe("ok");
+    expect(result.text).toBe("0");
+    expect((result.outputs ?? []).filter((part) => part.kind === "image")).toHaveLength(1);
   });
 });

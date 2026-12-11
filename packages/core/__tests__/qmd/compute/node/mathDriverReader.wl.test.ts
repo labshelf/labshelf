@@ -22,7 +22,7 @@ async function mathRunner(): Promise<MathRunner | undefined> {
   if (wolframscript === undefined) { return undefined; }
   runner ??= createCellSessions({
     launch: async (language) => (language === "mathematica"
-      ? { command: wolframscript, args: ["-noprompt", "-script", path.join(NODE_DIR, "cellDriver.wl")], ready: true }
+      ? { command: wolframscript, args: ["-noinit", "-noprompt", "-script", path.join(NODE_DIR, "cellDriver.wl")], ready: true }
       : undefined),
     logger: fakeLogger(),
   }) as unknown as MathRunner;

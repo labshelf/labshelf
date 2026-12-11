@@ -22,8 +22,11 @@ interface WlResult {
   status: string;
   latex?: string;
   text?: string;
+  image?: string;
   error?: string;
   controls?: Array<Record<string, unknown>>;
+  outputs?: Array<{ kind: string; name?: string; text?: string; src?: string }>;
+  warnings?: string[];
 }
 
 let runner: ICellRunner | undefined;
@@ -55,9 +58,9 @@ const run = async (active: ICellRunner, noteKey: string, code: string, params?: 
     { cwd: await makeTempDir("wl-cwd-"), signal: new AbortController().signal, timeoutMs: 150_000 },
   )) as unknown as WlResult;
 
-/** @returns the base64 body of the PNG data URL in the result text, or undefined when the result has no PNG. */
+/** @returns the base64 body of the PNG data URL in the result's `image`, or undefined when the result has no PNG. */
 function pngOf(result: WlResult): string | undefined {
-  return /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(result.text ?? "")?.[1];
+  return /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(result.image ?? "")?.[1];
 }
 
 /** Turns any failure into "not implemented: ..." so a red run shows the behaviour is absent; the original message is kept. */
@@ -406,9 +409,9 @@ describe("G21 the Mathematica driver shows forms as text, reports syntax errors 
   it("F8 text printed before a plot stays as a stdout part beside the PNG", async () => {
     const active = await mathematicaRunner();
     if (!active) { return; }
-    const result = await run(active, "wl-g21-print", "Print[\"side effect\"]; Plot[Tan[x], {x, 0, 3}]") as WlResult & { outputs?: Array<{ kind: string; text?: string }> };
+    const result = await run(active, "wl-g21-print", "Print[\"side effect\"]; Plot[Tan[x], {x, 0, 3}]");
     expect(pngOf(result)).toBeDefined();
-    expect(result.text?.startsWith("data:image/png;base64,")).toBe(true);
+    expect(result.text).toBeUndefined();
     expect(result.outputs).toEqual([{ kind: "stream", name: "stdout", text: expect.stringContaining("side effect") }]);
   });
 
@@ -433,5 +436,51 @@ describe("G21 the Mathematica driver shows forms as text, reports syntax errors 
     const matrix = await run(active, "wl-g21-large", "Table[0.5, {300}, {300}]");
     expect(matrix.text?.split("\n")[0]).toBe("300×300 matrix");
     expect(matrix.text!.length).toBeLessThanOrEqual(20_100);
+  });
+});
+
+describe("the Mathematica driver sends live parts and refuses a keyboard", () => {
+  it("Input[] fails with Input::nostdin instead of waiting for a keyboard", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-live-input", "Input[\"name?\"]");
+    expect(JSON.stringify(result)).toContain("Input::nostdin");
+  });
+
+  it("Print sends one-line stdout parts that keep their order before the value", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-live-print", "Print[\"one\"]; Print[\"two\"]; 40 + 2");
+    expect(result.status).toBe("ok");
+    expect(result.latex).toBe("42");
+    const printed = (result.outputs ?? []).filter((part) => part.kind === "stream").map((part) => part.text ?? "").join("");
+    expect(printed.replace(/\r?\n/g, "|")).toBe("one|two|");
+  });
+
+  it("a Dataset of rows is a table part, not text", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-live-dataset", "Dataset[{<|\"a\" -> 1, \"b\" -> 2|>, <|\"a\" -> 3, \"b\" -> 4|>}]");
+    expect(result.status).toBe("ok");
+    const tables = (result.outputs ?? []).filter((part) => part.kind === "table");
+    expect(tables).toHaveLength(1);
+    expect(tables[0]?.text).toMatch(/^\|\s*a\s*\|\s*b\s*\|/);
+  });
+
+  it("an Association is shown as text", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-live-assoc", "<|\"k\" -> 1|>");
+    expect(result.status).toBe("ok");
+    expect(result.text).toContain("k");
+    expect(result.image).toBeUndefined();
+  });
+
+  it("a Row of graphics is an image", async () => {
+    const active = await mathematicaRunner();
+    if (!active) { return; }
+    const result = await run(active, "wl-live-row", "Row[{Plot[x, {x, 0, 1}], Plot[x^2, {x, 0, 1}]}]");
+    expect(result.status).toBe("ok");
+    expect(pngOf(result)).toBeDefined();
   });
 });

@@ -30,10 +30,14 @@ let nextId = 1;
 const waiting = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
 
 /** Sends one request and resolves with the host's answer; aborting `signal` posts a cancel for it. */
-function request<T>(message: Omit<Extract<NotesEditorOutbound, { type: "request" }>, "id">, signal?: AbortSignal): Promise<T> {
+/** The live output listeners of the cell runs in flight, by request id. */
+const outputs = new Map<number, (text: string) => void>();
+
+function request<T>(message: Omit<Extract<NotesEditorOutbound, { type: "request" }>, "id">, signal?: AbortSignal, onOutput?: (text: string) => void): Promise<T> {
   const id = nextId++;
+  if (onOutput) outputs.set(id, onOutput);
   return new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve: (value) => resolve(value as T), reject });
+    waiting.set(id, { resolve: (value) => { outputs.delete(id); resolve(value as T); }, reject: (error) => { outputs.delete(id); reject(error); } });
     signal?.addEventListener("abort", () => post({ type: "cancel", id }), { once: true });
     post({ ...message, id } as NotesEditorOutbound);
   });
@@ -87,7 +91,7 @@ transport.subscribe((message) => {
       ...(message.paperObjects ? { paperObjects: { port: paperObjects, ...(message.defaultPaperId ? { defaultPaperId: message.defaultPaperId } : {}) } } : {}),
       ...(message.canRun ? {
         cells: {
-          runCell: (params, signal) => request<CellResult>({ type: "request", method: "runCell", params }, signal),
+          runCell: (params, signal, onOutput) => request<CellResult>({ type: "request", method: "runCell", params }, signal, onOutput),
           runMath: (params) => request<MathResult>({ type: "request", method: "runMath", params }),
           variables: (language) => request<VariablesResult>({ type: "request", method: "variables", params: { language } }),
           restart: async (language) => { await request({ type: "request", method: "restartCell", params: { language } }); },
@@ -96,6 +100,8 @@ transport.subscribe((message) => {
       } : {}),
       onError: (action, error) => { console.error(`[notesEditor] ${action}`, error); },
     });
+  } else if (message.type === "cellOutput") {
+    outputs.get(message.id)?.(message.text);
   } else if (message.type === "notePopup") {
     notePopup = message.notePopup;
   } else if (message.type === "update") {

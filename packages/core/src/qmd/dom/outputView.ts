@@ -50,6 +50,16 @@ export function outputContent(raw: string): string {
   return lines.slice(1).join("\n");
 }
 
+/** Whether an output block's opening line says `status="error"` (its last attribute, as LabShelf writes it). */
+function isErrorOutput(raw: string): boolean {
+  return /\bstatus="error"/.test(raw.split(/\r\n|\n|\r/, 1)[0] ?? "");
+}
+
+/** Whether a preview result is a failed run, which its output shows in the error style. */
+function previewFailed(result: CellResult | undefined): boolean {
+  return result !== undefined && result.status !== "ok";
+}
+
 /** What a preview result shows in place of the stored output: the content a run would store. */
 function previewContent(result: CellResult): string {
   return formatCellContent(result);
@@ -202,6 +212,7 @@ class OutputView implements NodeView {
         this.destroyPartPlots();
         this.renderContent(content, plot);
       }
+      this.markError(preview === null ? isErrorOutput(raw) : previewFailed(result));
     }
     this.checkSource();
     this.maybe.update();
@@ -237,7 +248,7 @@ class OutputView implements NodeView {
   private renderContent(content: string, plot: ReturnType<typeof readOutputPlot>): void {
     const image = plot?.image ?? readOutputImage(content);
     const parts = plot || image ? null : readOutputParts(content);
-    if (parts && (parts.length > 1 || parts.some((part) => part.kind === "text" && part.stderr))) {
+    if (parts && (parts.length > 1 || parts.some((part) => (part.kind === "text" && part.stderr) || part.kind === "table"))) {
       this.renderParts(parts);
       return;
     }
@@ -259,6 +270,14 @@ class OutputView implements NodeView {
     }
   }
 
+  /** A failed run's output is drawn in the error style: its last text (the error, or the timeout or stop line) in the error colour, with a mark at its edge. */
+  private markError(failed: boolean): void {
+    this.dom.classList.toggle("qmd-output-error", failed);
+    const texts = this.body.querySelectorAll(".qmd-output-text");
+    texts.forEach((text) => text.classList.remove("qmd-output-failure"));
+    if (failed) texts[texts.length - 1]?.classList.add("qmd-output-failure");
+  }
+
   /** Draws an output of several parts in order: printed text (stderr marked), images with their expand button, interactive plots and display math. */
   private renderParts(parts: OutputPart[]): void {
     this.dom.classList.toggle("qmd-output-figure", parts.some((part) => part.kind === "image" || part.kind === "plot"));
@@ -266,6 +285,13 @@ class OutputView implements NodeView {
     const key = this.node.attrs.cell as string;
     this.body.replaceChildren(...parts.map((part) => {
       const box = renderElement("div", { class: "qmd-output-part" });
+      if (part.kind === "table") {
+        const [header = [], ...rows] = part.rows;
+        box.append(renderElement("table", { class: "qmd-output-table" },
+          renderElement("thead", {}, renderElement("tr", {}, ...header.map((cell) => renderElement("th", { text: cell })))),
+          renderElement("tbody", {}, ...rows.map((row) => renderElement("tr", {}, ...row.map((cell) => renderElement("td", { text: cell })))))));
+        return box;
+      }
       if (part.kind === "text" || part.kind === "math") {
         const shown = renderOutputText(part.kind === "math" ? `$$${part.tex}$$` : part.text, this.loadMath);
         if (part.kind === "text" && part.stderr) shown.classList.add("qmd-output-stderr");

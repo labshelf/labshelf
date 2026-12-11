@@ -9,11 +9,11 @@ export function plotAlt(result: CellResult): string {
   return `${cellLanguageLabel(result.language)} plot`;
 }
 
-/** The content for a non-error result whose `plot` parses to a spec (the PNG in `text` is kept as the image); null otherwise. */
+/** The content for a successful result whose `plot` parses to a spec (its `image` is kept as the PNG); null otherwise. */
 export function plotContent(result: CellResult): string | null {
-  if (result.status === "error" || result.status === "timeout" || typeof result.plot !== "string") { return null; }
+  if (result.status !== "ok" || typeof result.plot !== "string") { return null; }
   const spec = parsePlotSpec(result.plot);
   if (!spec) { return null; }
-  const src = result.text ? pngOutput(result.text) : null;
+  const src = result.image ? pngOutput(result.image) : null;
   return formatPlotContent(src ? { alt: plotAlt(result), src } : null, spec);
 }

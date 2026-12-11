@@ -31,10 +31,10 @@ function createRunCell(options: CellHandlersOptions, running: Map<string, AbortC
     running.set(id, controller);
     try {
       const result = await runner.run({ code: message.code, language: message.language, noteKey: message.noteKey, ...(message.params !== undefined && { params: message.params }), ...(message.preview === true && { preview: true }), ...(message.options !== undefined && { options: message.options }) }, { cwd, signal: controller.signal, timeoutMs: message.timeoutMs });
-      const { status, language, restarted, latex, text, error, controls, plot, outputs, warnings, durationMs } = result;
+      const { status, language, restarted, latex, text, image, error, controls, plot, outputs, warnings, durationMs } = result;
       send({
         v: PROTOCOL_VERSION, id, type: "cellResult", status, language, ...(restarted !== undefined && { restarted }),
-        ...(latex !== undefined && { latex }), ...(text !== undefined && { text }), ...(error !== undefined && { error }), ...(controls !== undefined && { controls }), ...(plot !== undefined && { plot }),
+        ...(latex !== undefined && { latex }), ...(text !== undefined && { text }), ...(image !== undefined && { image }), ...(error !== undefined && { error }), ...(controls !== undefined && { controls }), ...(plot !== undefined && { plot }),
         ...(outputs !== undefined && outputs.length > 0 && { outputs: [...outputs] }),
         ...(warnings !== undefined && warnings.length > 0 && { warnings: [...warnings] }), durationMs,
       });
