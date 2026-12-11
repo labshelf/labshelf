@@ -3,15 +3,16 @@
 import { bytesToBase64 } from "../encoding/index.js";
 import { escapeHtml } from "../ui/index.js";
 import { cssReferences, tagReferences, type AssetReference } from "./deckAssetRefs.js";
+import { DECK_IMAGE_MIME } from "./deckImages.js";
 import { deckBaseCss, deckPrintCss } from "./deckLayoutCss.js";
 import { parseDeck } from "./deckParse.js";
 import { tokenizeDeckHtml, type DeckRange, type DeckToken } from "./deckTokens.js";
 import { validateDeck } from "./deckValidate.js";
 
-export interface DeckExportOptions { theme: string; readAsset(path: string): Promise<Uint8Array | undefined>; renderMath?: (tex: string, display: boolean) => string }
+export interface DeckExportOptions { theme: string; readAsset(path: string): Promise<Uint8Array | undefined>; renderMath(tex: string, display: boolean): string }
 
 const MIME_BY_EXTENSION: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml", webp: "image/webp", avif: "image/avif",
+  ...DECK_IMAGE_MIME,
   woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf", pdf: "application/pdf",
 };
 
@@ -25,7 +26,7 @@ export function deckAssetMime(path: string): string {
 
 interface Splice { from: number; to: number; text: string }
 
-interface MathElement { startTag: DeckRange; content: DeckRange; tex: string; display: boolean }
+interface MathElement { startTag: DeckRange; content: DeckRange; tex: string; display: boolean; classValue: DeckRange | null }
 
 /** The asset references of the deck source and its outermost data-math elements, in source order. */
 function scanDeck(html: string, tokens: DeckToken[]): { references: AssetReference[]; math: MathElement[] } {
@@ -39,7 +40,8 @@ function scanDeck(html: string, tokens: DeckToken[]): { references: AssetReferen
       if (open && token.name === open.name && !token.selfClosing) open.depth++;
       else if (!open && !token.selfClosing) {
         const attribute = token.attributes.find((a) => a.name === "data-math");
-        if (attribute) open = { name: token.name, depth: 0, element: { startTag: token.range, content: { from: token.range.to, to: token.range.to }, tex: "", display: attribute.value?.trim().toLowerCase() === "display" } };
+        const classValue = token.attributes.find((a) => a.name === "class")?.valueRange ?? null;
+        if (attribute) open = { name: token.name, depth: 0, element: { startTag: token.range, content: { from: token.range.to, to: token.range.to }, tex: "", display: attribute.value?.trim().toLowerCase() === "display", classValue } };
       }
     } else if (token.kind === "end") {
       if (open && token.name === open.name && open.depth-- === 0) {
@@ -91,19 +93,33 @@ async function inlineTheme(theme: string, readAsset: DeckExportOptions["readAsse
   }));
 }
 
-/** The math splices: the rendered output replaces the content and the TeX goes into a data-tex attribute; none when rendering fails. */
-function mathSplices(html: string, element: MathElement, renderMath: NonNullable<DeckExportOptions["renderMath"]>): Splice[] {
+const MATH_ERROR_CLASS = "deck-math-error";
+// Zero specificity, so a theme can restyle it.
+const MATH_ERROR_CSS = `:where(.${MATH_ERROR_CLASS}){font-family:ui-monospace,monospace;outline:1px dashed currentColor}`;
+
+/**
+ * The math splices: the rendered output replaces the content and the TeX goes into a data-tex attribute. TeX the renderer rejects stays
+ * as written and its element gets deck-math-error, the class the editor gives it.
+ */
+function mathSplices(html: string, element: MathElement, renderMath: DeckExportOptions["renderMath"]): { splices: Splice[]; rejected: boolean } {
+  const tagEnd = html.slice(element.startTag.from, element.startTag.to).endsWith("/>") ? element.startTag.to - 2 : element.startTag.to - 1;
   let rendered: string;
   try {
     rendered = renderMath(element.tex, element.display);
   } catch {
-    return [];
+    const { classValue } = element;
+    if (!classValue) return { rejected: true, splices: [{ from: tagEnd, to: tagEnd, text: ` class="${MATH_ERROR_CLASS}"` }] };
+    // An unquoted class value cannot take a second name without rewriting the attribute; it stays unmarked.
+    const quoted = /["']/.test(html[classValue.from - 1] ?? "");
+    return { rejected: true, splices: quoted ? [{ from: classValue.to, to: classValue.to, text: ` ${MATH_ERROR_CLASS}` }] : [] };
   }
-  const tagEnd = html.slice(element.startTag.from, element.startTag.to).endsWith("/>") ? element.startTag.to - 2 : element.startTag.to - 1;
-  return [
-    { from: tagEnd, to: tagEnd, text: ` data-tex="${escapeHtml(element.tex)}"` },
-    { from: element.content.from, to: element.content.to, text: rendered },
-  ];
+  return {
+    rejected: false,
+    splices: [
+      { from: tagEnd, to: tagEnd, text: ` data-tex="${escapeHtml(element.tex)}"` },
+      { from: element.content.from, to: element.content.to, text: rendered },
+    ],
+  };
 }
 
 // INVARIANT: no `//` anywhere (no comments, no URLs) and under 2 KB; the export test checks both.
@@ -136,7 +152,7 @@ export async function exportDeckHtml(html: string, options: DeckExportOptions): 
   const { tokens } = tokenizeDeckHtml(html);
   const { references, math } = scanDeck(html, tokens);
   const themeLink = model.themeLink;
-  const replaced = [themeLink, ...(options.renderMath ? math.map((element) => element.content) : [])];
+  const replaced = [themeLink, ...math.map((element) => element.content)];
   const kept = references.filter((reference) => !replaced.some((range) => inside(reference.range, range)));
   const uris = await readDataUris(kept.map((reference) => reference.path), options.readAsset);
   const theme = await inlineTheme(options.theme, options.readAsset);
@@ -145,8 +161,13 @@ export async function exportDeckHtml(html: string, options: DeckExportOptions): 
     const uri = uris.get(path);
     if (uri !== undefined) splices.push({ ...range, text: uri });
   }
-  if (options.renderMath) for (const element of math) splices.push(...mathSplices(html, element, options.renderMath));
-  const styles = `<style data-deck-base>${deckBaseCss(model.size)}\n${deckPrintCss(model.size)}</style><style data-deck-theme>${theme}</style>`;
+  let rejected = false;
+  for (const element of math) {
+    const result = mathSplices(html, element, options.renderMath);
+    rejected ||= result.rejected;
+    splices.push(...result.splices);
+  }
+  const styles = `<style data-deck-base>${deckBaseCss(model.size)}\n${deckPrintCss(model.size)}</style><style data-deck-theme>${theme}</style>${rejected ? `<style data-deck-math>${MATH_ERROR_CSS}</style>` : ""}`;
   splices.push({ ...themeLink, text: styles });
   splices.push({ from: model.bodyContentRange.to, to: model.bodyContentRange.to, text: `<script data-deck-runtime>${RUNTIME}</script>` });
   // The export is a copy, not a deck: renaming the root's data-deck keeps apps from listing or opening it as a second talk or poster.

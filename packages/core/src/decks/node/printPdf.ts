@@ -87,8 +87,8 @@ export interface ExportDeckPdfOptions {
 }
 
 const INSTALL_HINT = "Install Chrome or Chromium to save the PDF automatically.";
-const NOT_FOUND_MESSAGE = `No Chromium was found, so the deck opened for printing. ${INSTALL_HINT}`;
-const PRINT_FAILED_MESSAGE = "Chromium could not print the deck, so the deck opened for printing.";
+const notFoundMessage = (file: string): string => `No Chromium was found, so the deck opened for printing from ${file}. ${INSTALL_HINT}`;
+const printFailedMessage = (file: string): string => `Chromium could not print the deck, so the deck opened for printing from ${file}.`;
 const MARKS_LOST = "The printed copy has no bleed or crop marks.";
 const LAYOUT_LOST = "The printed copy has one slide per page, not the handout or notes pages.";
 
@@ -105,15 +105,18 @@ function failureDetail(error: unknown): string {
   return `Chromium exited with code ${printed[1]}${line ? `: ${line}` : ""}`;
 }
 
+/** A name of its own beside `out`: `<out>.html` is where an HTML export of the same deck goes, and the fallback is written without asking. */
 function fallbackHtmlPath(out: string): string {
-  return /\.pdf$/i.test(out) ? out.replace(/\.pdf$/i, ".html") : `${out}.html`;
+  return `${out.replace(/\.pdf$/i, "")}-print.html`;
 }
 
-/** Gives a PDF at `out` (with bleed and crop marks when `marks` is set, laid out as a handout or notes pages when `talk` is), or with no Chromium (or a failed print) the HTML beside it for the host to open with #print. */
+/** Gives a PDF at `out` (with bleed and crop marks when `marks` is set, laid out as a handout or notes pages when `talk` is), or with no Chromium (or a failed print) the HTML beside it (`<out base>-print.html`) for the host to open with #print. */
 export async function exportDeckPdf(html: string, options: ExportDeckPdfOptions): Promise<DeckPdfResult> {
   const { out, logger } = options;
   const chromium = await (options.find ?? (() => findSystemChromium()))();
-  let message = NOT_FOUND_MESSAGE;
+  const htmlPath = fallbackHtmlPath(out);
+  const file = path.basename(htmlPath);
+  let message = notFoundMessage(file);
   if (chromium) {
     let bytes: Uint8Array | undefined;
     try {
@@ -126,7 +129,7 @@ export async function exportDeckPdf(html: string, options: ExportDeckPdfOptions)
     } catch (error) {
       if (options.signal?.aborted) { throw error; }
       const detail = failureDetail(error);
-      message = detail ? `${PRINT_FAILED_MESSAGE} ${detail.replace(/[.\s]*$/, ".")}` : PRINT_FAILED_MESSAGE;
+      message = detail ? `${printFailedMessage(file)} ${detail.replace(/[.\s]*$/, ".")}` : printFailedMessage(file);
       await logger.log("WARN", MODULE_PRINT, "Chromium could not print the deck", { error: error instanceof Error ? error.message : String(error) }).catch(() => undefined);
     }
     if (bytes) {
@@ -135,7 +138,6 @@ export async function exportDeckPdf(html: string, options: ExportDeckPdfOptions)
       return { kind: "pdf", path: out };
     }
   }
-  const htmlPath = fallbackHtmlPath(out);
   await fs.writeFile(htmlPath, html, "utf8");
   const lost = [options.marks ? MARKS_LOST : "", options.talk ? LAYOUT_LOST : ""].filter(Boolean);
   return { kind: "fallback", htmlPath, message: [message, ...lost].join(" "), chromiumFound: chromium !== undefined };

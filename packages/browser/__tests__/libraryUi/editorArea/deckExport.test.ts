@@ -50,19 +50,21 @@ function fakeAssets() {
   };
 }
 
+const FAKE_MATH = (tex: string, display: boolean): string => `<svg data-fake="${encodeURIComponent(tex)}" data-display="${display}"></svg>`;
+
 function setup(helper: ILatexHelper | undefined, html = SAMPLE_TALK) {
   const download = jest.fn(async (_bytes: Uint8Array, _filename: string, _mime: string) => undefined);
   const openTab = jest.fn(async (_text: string, _mime: string, _fragment?: string) => undefined);
   const notify = jest.fn((_message: string) => undefined);
   const assets = fakeAssets();
-  const ports: DeckExportPorts = { helper: () => helper, download, openTab, notify };
+  const ports: DeckExportPorts = { helper: () => helper, download, openTab, notify, loadMath: async () => ({ renderMathSvg: FAKE_MATH }) };
   const deck = { html, theme: THEME, name: NAME, size: SIZE, assets };
   return { ports, deck, download, openTab, notify, assets };
 }
 
-/** The single-file HTML the spec says both formats build: original assets, theme inlined, no math renderer. */
+/** The single-file HTML both formats build: original assets, theme inlined, math rendered by the port's renderer. */
 const expectedHtml = (): Promise<string> =>
-  exportDeckHtml(SAMPLE_TALK, { theme: THEME, readAsset: async (path) => (path === "assets/plot.png" ? PLOT : undefined) });
+  exportDeckHtml(SAMPLE_TALK, { theme: THEME, readAsset: async (path) => (path === "assets/plot.png" ? PLOT : undefined), renderMath: FAKE_MATH });
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 const bytesOf = (value: unknown): number[] => Array.from(value as Uint8Array);
@@ -280,7 +282,7 @@ describe("exportDeckFromBrowser: poster PDF with bleed and crop marks (10c.3)", 
     const [bytes, filename, mime] = download.mock.calls[0]!;
     expect(bytesOf(bytes)).toEqual(Array.from(await addPrintMarks(REAL_PDF, marks)));
     expect(bytesOf(bytes)).not.toEqual(Array.from(REAL_PDF));
-    expect(filename).toBe(`${NAME}.pdf`);
+    expect(filename).toBe(`${NAME}-bleed-marks.pdf`);
     expect(mime).toBe("application/pdf");
   });
 
@@ -303,14 +305,14 @@ describe("exportDeckFromBrowser: poster PDF with bleed and crop marks (10c.3)", 
 describe("exportDeckFromBrowser: talk handout and notes pages (11.3)", () => {
   const notes = { notes: ["First note"] };
 
-  it("11.3 lays the Helper's PDF out as a handout and downloads <name>-handout.pdf", async () => {
+  it("11.3 lays the Helper's PDF out as a handout and downloads <name>-handout-4.pdf", async () => {
     const { helper } = fakeHelper(ready(["printPdf"]), { ok: true, pdf: REAL_PDF });
     const { ports, deck, download } = setup(helper);
     const talk = { layout: { kind: "handout" as const, perPage: 4 as const }, notes };
     await expect(exportDeckFromBrowser("pdf", { ...deck, talk }, ports)).resolves.toBe("pdf");
     const [bytes, filename] = download.mock.calls[0]!;
     expect(bytesOf(bytes)).toEqual(Array.from(await layoutTalkPdf(REAL_PDF, talk.layout, notes)));
-    expect(filename).toBe(`${NAME}-handout.pdf`);
+    expect(filename).toBe(`${NAME}-handout-4.pdf`);
   });
 
   it("11.3 notes pages download <name>-notes.pdf", async () => {
@@ -326,5 +328,30 @@ describe("exportDeckFromBrowser: talk handout and notes pages (11.3)", () => {
     expect(openTab).toHaveBeenCalledWith(await expectedHtml(), "text/html", "print");
     expect(notify).toHaveBeenCalledWith("Handouts and notes pages need the LabShelf Helper; printed as slides.");
     expect(download).not.toHaveBeenCalled();
+  });
+});
+
+describe("exportDeckFromBrowser: one name per variant (A7)", () => {
+  it("downloads every talk choice, every poster choice and the HTML file under its own name, and says what was saved", async () => {
+    const names: string[] = [];
+    const run = async (format: "pdf" | "html", extra: Record<string, unknown>): Promise<void> => {
+      const { ports, deck, download, notify } = setup(fakeHelper(ready(["printPdf"]), { ok: true, pdf: REAL_PDF }).helper);
+      await exportDeckFromBrowser(format, { ...deck, ...extra }, ports);
+      const name = download.mock.calls[0]![1] as string;
+      expect(notify).toHaveBeenCalledWith(`Saved ${name}`);
+      names.push(name);
+    };
+    const notes = { notes: [] };
+    await run("html", {});
+    await run("pdf", {});
+    for (const perPage of [2, 3, 4, 6] as const) await run("pdf", { talk: { layout: { kind: "handout", perPage }, notes } });
+    await run("pdf", { talk: { layout: { kind: "notes" }, notes } });
+    await run("pdf", { marks: { bleedMm: 3, cropMarks: false } });
+    await run("pdf", { marks: { bleedMm: 3, cropMarks: true } });
+    expect(names).toEqual([
+      `${NAME}.html`, `${NAME}.pdf`, `${NAME}-handout-2.pdf`, `${NAME}-handout-3.pdf`, `${NAME}-handout-4.pdf`, `${NAME}-handout-6.pdf`,
+      `${NAME}-notes.pdf`, `${NAME}-bleed.pdf`, `${NAME}-bleed-marks.pdf`,
+    ]);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

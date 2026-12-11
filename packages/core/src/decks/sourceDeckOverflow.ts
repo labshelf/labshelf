@@ -1,6 +1,9 @@
-// Which slides of a talk overflow: LaTeX frames holding an Overfull \vbox line, Typst slides that spill onto extra pages (D10).
+// Which slides of a talk overflow: LaTeX frames holding an Overfull \vbox line, Typst slides that spill onto extra pages (D10); and
+// which blocks of a compiled poster run off its page.
 import type { SourceDeckNode } from "./sourceDeckBlocks.js";
 import { sameSourcePath } from "./sourceDeckFiles.js";
+import type { SourceDeckRect } from "./sourceDeckPositions.js";
+import type { SourceDeckPath } from "./sourceDeckSelect.js";
 
 /** Where a build reported content taller than the page: the project-relative '/' path of the source file and the 1-based line. */
 export interface DeckOverflowMark { file: string; line: number }
@@ -14,6 +17,38 @@ export function overfullSlides(tree: readonly SourceDeckNode[], marks: readonly 
     if (marks.some((mark) => node.line <= mark.line && mark.line <= node.endLine && sameSourcePath(mark.file, file, "/"))) marked.add(index);
   });
   return marked;
+}
+
+// How far past a page's edge a box may reach, in pt, before it counts as off the page: the positions TeX saves are rounded.
+const PAGE_EDGE_TOLERANCE = 1;
+
+/** Whether a box, in PDF points from the page's top-left corner, reaches past an edge of a page of `size` (also in points). */
+export function leavesPage(box: { left: number; top: number; right: number; bottom: number }, size: { width: number; height: number }): boolean {
+  return box.left < -PAGE_EDGE_TOLERANCE || box.top < -PAGE_EDGE_TOLERANCE
+    || box.right > size.width + PAGE_EDGE_TOLERANCE || box.bottom > size.height + PAGE_EDGE_TOLERANCE;
+}
+
+// PLATFORM: tikzposter never warns about a column that runs off the page (its nodes just leave it), and beamerposter's Overfull \vbox
+// names the frame's last line, inside no block. Both still record where the block really ends, so the box shows the overflow.
+/**
+ * The `c.b` keys (column and child index, as `overflowingPosterBlocks` gives them) of the poster blocks whose box in the build's page map
+ * leaves its page. `boxOf` gives a block's box by its [column, block] path and `sizeOf` the size of a 1-based page in points; a block
+ * without a box, or on a page of unknown size, is not judged.
+ */
+export function offPagePosterBlocks(
+  tree: readonly SourceDeckNode[], boxOf: (path: SourceDeckPath) => SourceDeckRect | undefined,
+  sizeOf: (page: number) => { width: number; height: number } | undefined,
+): string[] {
+  const keys: string[] = [];
+  tree.forEach((column, c) => {
+    if (column.kind !== "column") return;
+    (column.children ?? []).forEach((child, b) => {
+      const box = child.kind === "block" ? boxOf([c, b]) : undefined;
+      const size = box && sizeOf(box.page);
+      if (box && size && leavesPage(box, size)) keys.push(`${c}.${b}`);
+    });
+  });
+  return keys;
 }
 
 // A Typst slide with overlays makes several pages on purpose.

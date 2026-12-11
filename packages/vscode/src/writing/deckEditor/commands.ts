@@ -79,8 +79,9 @@ async function newDeckPanelHtml(webview: vscode.Webview, extensionUri: vscode.Ur
 /**
  * The New talk or poster panel: shows the core template gallery (dist/newDeck/newDeck.js, page in webview/newDeckEntry.ts) in an editor tab
  * with the kind, formats and Kits of init. Resolves once, with the first valid choice, or null when the user cancels or closes the tab.
+ * With `create`, a choice runs it first: when it fails the gallery shows the error and the panel stays open with its input.
  */
-export function openNewDeckPanel(extensionUri: vscode.Uri, init: DeckTemplateGalleryInit): Promise<DeckTemplateChoice | null> {
+export function openNewDeckPanel(extensionUri: vscode.Uri, init: DeckTemplateGalleryInit, create?: (choice: DeckTemplateChoice) => Promise<void>): Promise<DeckTemplateChoice | null> {
   return new Promise((resolve) => {
     // The tab says what the gallery heading says: New poster or New presentation when the command named the kind.
     const panel = vscode.window.createWebviewPanel(NEW_DECK_VIEW_TYPE, deckGalleryHeading(init.kind), vscode.ViewColumn.Active, {
@@ -90,6 +91,11 @@ export function openNewDeckPanel(extensionUri: vscode.Uri, init: DeckTemplateGal
     panel.iconPath = createTabIcon(extensionUri);
     const disposables: vscode.Disposable[] = [];
     let done = false;
+    let creating = false;
+    const fail = (message: string): void => {
+      const answer: NewDeckHostMessage = { type: "error", message };
+      void panel.webview.postMessage(answer);
+    };
     const finish = (choice: DeckTemplateChoice | null): void => {
       if (done) return;
       done = true;
@@ -108,9 +114,18 @@ export function openNewDeckPanel(extensionUri: vscode.Uri, init: DeckTemplateGal
           return;
         }
         case "create": {
+          if (creating) return;
           const choice = parseDeckTemplateChoice(message.choice);
-          if (choice) finish(choice);
-          else console.warn("[labshelf] New talk or poster: ignored an invalid template choice", message.choice);
+          // The gallery only sends a choice that parses, so this is a page out of step with the host: say so, the panel stays open.
+          if (!choice) fail("The choice could not be read. Check the title, the template and the size, then press Create again.");
+          else if (!create) finish(choice);
+          else {
+            creating = true;
+            create(choice).then(() => finish(choice), (error: unknown) => {
+              creating = false;
+              fail(error instanceof Error && error.message !== "" ? error.message : "The deck could not be created.");
+            });
+          }
           return;
         }
         case "cancel":
@@ -143,20 +158,22 @@ async function newDeck(deps: DeckCommandDeps, given?: DeckKind): Promise<void> {
     return;
   }
   const kits = await listKits(deps);
-  const choice = await openNewDeckPanel(deps.extensionUri, { ...(given && { kind: given }), formats: deckTemplateFormats(project.settings.format), kits });
-  if (!choice) return;
   const { paths } = deps.projects;
-  const root = paths.join(project.folder, deckRootOf(choice.kind));
-  const name = await findFreeDeckName(deps.projects, root, deckFolderName(choice.title));
-  const folder = paths.join(root, name);
-  const encoder = new TextEncoder();
-  let main: vscode.Uri | undefined;
-  for (const file of scaffoldDeckFromTemplate(choice, name)) {
-    const uri = vscode.Uri.file(paths.join(folder, ...file.path.split("/")));
-    await vscode.workspace.fs.writeFile(uri, encoder.encode(file.text));
-    if (file.path === "deck.html" || /^main\.(tex|typ)$/.test(file.path)) main = uri;
-  }
-  if (!main) return;
+  const written: { main?: vscode.Uri } = {};
+  // The files are written while the gallery is still open, so a failed write shows there with the input kept.
+  const choice = await openNewDeckPanel(deps.extensionUri, { ...(given && { kind: given }), formats: deckTemplateFormats(project.settings.format), kits }, async (chosen) => {
+    const root = paths.join(project.folder, deckRootOf(chosen.kind));
+    const name = await findFreeDeckName(deps.projects, root, deckFolderName(chosen.title));
+    const folder = paths.join(root, name);
+    const encoder = new TextEncoder();
+    for (const file of scaffoldDeckFromTemplate(chosen, name)) {
+      const uri = vscode.Uri.file(paths.join(folder, ...file.path.split("/")));
+      await vscode.workspace.fs.writeFile(uri, encoder.encode(file.text));
+      if (file.path === "deck.html" || /^main\.(tex|typ)$/.test(file.path)) written.main = uri;
+    }
+  });
+  const { main } = written;
+  if (!choice || !main) return;
   if (main.path.endsWith("/deck.html")) await vscode.commands.executeCommand("vscode.openWith", main, DECK_EDITOR_VIEW_TYPE);
   else await vscode.commands.executeCommand("vscode.open", main);
 }
@@ -202,7 +219,7 @@ async function readPdfSource(deps: DeckCommandDeps, uri: vscode.Uri): Promise<(P
     return undefined;
   }
   const pages = readTalkPages(lastDeckPageMap(project.folder, root), root, text);
-  return { pdf: vscode.Uri.file(pdf), format, text, kind: detectSourceDeckKind(format, text), ...(pages && { slideOfPage: pages.slideOfPage }) };
+  return { pdf: vscode.Uri.file(pdf), format, text, kind: detectSourceDeckKind(format, text), ...(pages && { pages }) };
 }
 
 /** The 0-based slide a Present call starts at: `{ slide }` from the deck editor's Present button, else the first. */

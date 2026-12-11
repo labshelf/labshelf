@@ -2,7 +2,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-import { BIBLIOGRAPHY_HEADER } from "@labshelf/core";
+import { BIBLIOGRAPHY_HEADER, keepDeckPageMap } from "@labshelf/core";
 import { createPreviewBuildRootsMessage, createProjectPreprints } from "../../../src/writing/preview/buildRoots";
 import { fakeDocument } from "../../support/textDocument";
 import { fakeLogger, fakeProjectData, readyEntry } from "../../support/writingFixtures";
@@ -67,6 +67,22 @@ describe("roots message", () => {
       expect(root).not.toHaveProperty("pdfProblems");
       expect(root).not.toHaveProperty("cites");
       expect(logger.error).toHaveBeenCalledWith("writing/preview", expect.any(Error), expect.objectContaining({ root: ROOT }));
+    });
+
+    it("gives a talk root each page's frame number and part total from the build's page map", async () => {
+      const talk = "talks/t/main.tex";
+      const text = ["\\documentclass{beamer}", "\\begin{document}", "\\begin{frame}{A}", "\\pause", "\\end{frame}",
+        "\\begin{frame}[noframenumbering]{B}", "\\end{frame}", "\\begin{frame}{C}", "\\end{frame}", "\\end{document}", ""].join("\n");
+      const openDocuments = vscode.workspace.textDocuments as unknown as unknown[];
+      openDocuments.splice(0, openDocuments.length, fakeDocument("/lib/paper/talks/t/main.tex", text));
+      const unit = (line: number) => ({ kind: "frame" as const, line, file: "./main.tex" });
+      keepDeckPageMap("/lib/paper", talk, { pages: [unit(3), unit(3), unit(6), unit(8)], blocks: [] });
+      try {
+        const [root] = (await createPreviewBuildRootsMessage({ ...input(), built: [talk], focused: talk, shown: talk })).roots;
+        expect(root!.deck).toMatchObject({ kind: "talk", slideOfPage: [0, 0, 1, 2], numberOfPage: [1, 1, 0, 2], totalOfPage: [2, 2, 2, 2] });
+      } finally {
+        openDocuments.splice(0, openDocuments.length);
+      }
     });
 
     it("leaves words absent when counting fails", async () => {

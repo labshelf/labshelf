@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
 // Spec 7.1: Split follows the selection both ways. In a talk the editor shows only the picked slide's lines (or the preamble's): a stage pick
 // selects the slide the build's page map names for the shown page and puts the cursor at its start, a panel pick focuses the slide, an included file's slide
-// opens that file beside, keeping the focus, the cursor moving selects the slide under it, and the workspace's own moves are not echoed back.
+// is selected like any other (the code shows its include's line and a notice with Open file, and nothing opens by itself), the cursor moving
+// selects the slide under it, and the workspace's own moves are not echoed back.
 // A talk's Split and Code always follow the cursor (the Sync toggle only matters to posters); Code by File shows the whole file.
 // Acceptance ids: 7.1a, 7.1b, 7.1c, A7.
 // These tests run Typst decks, which are off in the product.
@@ -9,7 +10,7 @@ jest.mock("../../../../src/decks/typstDecks", () => ({ TYPST_DECKS_ENABLED: true
 import { findSourceDeckPathAt, readSourceDeckBlocks, type SourceDeckNode } from "../../../../src/decks/index.js";
 import type { DeckPageMap } from "../../../../src/latex/index";
 import type { DeckWorkspaceMode } from "../../../../src/decks/dom/workspace/types";
-import { flush, mount, selectedRows, type Rig } from "./workspaceHarness";
+import { button, flush, mount, press, selectedRows, type Rig } from "./workspaceHarness";
 
 const openPdfDeck = jest.fn();
 jest.mock("../../../../src/decks/dom/pdfDeck", () => ({ ...jest.requireActual("../../../../src/decks/dom/pdfDeck"), openPdfDeck: (...args: unknown[]) => openPdfDeck(...args) }));
@@ -153,17 +154,159 @@ describe("7.1b source -> stage", () => {
   });
 });
 
-describe("7.1c included files", () => {
-  it("7.1c picking an included-file slide opens that file at its line without taking the focus", async () => {
+describe("B15 a slide of an included file is selected inside the workspace", () => {
+  const INCLUDE = MAIN.indexOf("\\input{part}");
+  const INCLUDE_LINE: [number, number] = [INCLUDE, INCLUDE + "\\input{part}".length];
+  const notice = (rig: Rig): HTMLElement => rig.root.querySelector<HTMLElement>(".dw-included-notice")!;
+  const shownPage = (rig: Rig): string | undefined => rig.root.querySelector<HTMLElement>(".dw-canvas")!.dataset["page"];
+  const gridCell = (rig: Rig, title: string): HTMLElement =>
+    [...rig.root.querySelectorAll<HTMLElement>('.dw-slide-grid [role="option"]')].find((cell) => cell.textContent?.includes(title))!;
+
+  it("B15.1 a strip pick highlights it, shows its page and the include's line in the code, and opens nothing", async () => {
     const rig = await open("split", true);
     slideRow(rig, "Two").click();
     await flush();
-    rig.opens.length = 0;
+    expect(rig.opens).toEqual([]);
+    expect(selectedSlide(rig)).toContain("Two");
+    expect(shownPage(rig)).toBe("2");
+    expect(rig.focuses.at(-1)).toEqual(INCLUDE_LINE);
+    expect(rig.cursor()).toBe(INCLUDE);
+  });
+
+  it("B15.1 a click on its page selects it and opens nothing", async () => {
+    const rig = await open("split", true);
+    slideRow(rig, "Two").click();
+    await flush();
     await stageClick(rig);
-    expect(rig.opens).toEqual([[PART_PATH, 1, { preserveFocus: true }]]);
+    expect(rig.opens).toEqual([]);
     expect(rig.selects).toEqual([]);
+    expect(rig.reveals).toEqual([]);
+    expect(selectedSlide(rig)).toContain("Two");
+    expect(shownPage(rig)).toBe("2");
+  });
+
+  it("B15.1 a Grid click, an arrow key and opening its cell select it and open nothing", async () => {
+    const rig = await open("grid", true);
+    gridCell(rig, "Two").click();
+    await flush();
+    expect(gridCell(rig, "Two").getAttribute("aria-selected")).toBe("true");
+    gridCell(rig, "One").click();
+    press(gridCell(rig, "One"), "ArrowRight");
+    await flush();
+    expect(gridCell(rig, "Two").getAttribute("aria-selected")).toBe("true");
+    press(gridCell(rig, "Two"), "Enter");
+    await flush();
+    expect(rig.workspace.mode()).toBe("split");
+    expect(selectedSlide(rig)).toContain("Two");
+    expect(shownPage(rig)).toBe("2");
+    expect(rig.opens).toEqual([]);
+  });
+
+  it("B15.1 a cursor on the include's line keeps the included slide selected", async () => {
+    const rig = await open("split", true);
+    slideRow(rig, "Two").click();
+    await flush();
+    rig.moveCursor(INCLUDE + 3);
+    await afterDebounce();
     expect(selectedSlide(rig)).toContain("Two");
   });
+
+  it("B15.2 the code shows where the slide is, and only Open file opens it", async () => {
+    const rig = await open("split", true);
+    expect(notice(rig).hidden).toBe(true);
+    slideRow(rig, "Two").click();
+    await flush();
+    expect(notice(rig).hidden).toBe(false);
+    expect(notice(rig).textContent).toContain(`This slide is in ${PART_PATH}.`);
+    const openFile = [...notice(rig).querySelectorAll("button")].find((action) => action.textContent === "Open file")!;
+    expect(rig.opens).toEqual([]);
+    openFile.click();
+    expect(rig.opens).toEqual([[PART_PATH, 1]]);
+    slideRow(rig, "One").click();
+    await flush();
+    expect(notice(rig).hidden).toBe(true);
+    expect(rig.opens).toHaveLength(1);
+  });
+
+  it("B15.2 the Preamble hides the notice of the included slide it replaces in the code", async () => {
+    const rig = await open("split", true);
+    slideRow(rig, "Two").click();
+    await flush();
+    rig.root.querySelector<HTMLElement>(".dw-preamble")!.click();
+    await flush();
+    expect(notice(rig).hidden).toBe(true);
+  });
+});
+
+describe("B17 Present starts on the selected slide's first page", () => {
+  /** One ships pages 1 and 2 (an overlay), a section divider page 3, the included Two page 4, Three page 5. */
+  const OVERLAYS: DeckPageMap = {
+    pages: [
+      { file: "main.tex", line: ONE.line, kind: "frame" }, { file: "main.tex", line: ONE.line, kind: "frame" }, { file: "main.tex", line: 3, kind: "section" },
+      { file: "part.tex", line: 1, kind: "frame" }, { file: "main.tex", line: THREE.line, kind: "frame" },
+    ],
+    blocks: [],
+  };
+  const pdfOf = (count: number): void => {
+    openPdfDeck.mockImplementation(async () => ({ count, labels: null, pageSize: () => ({ width: 480, height: 270 }), render: async () => undefined, textRuns: async () => [], destroy: () => undefined }));
+  };
+  async function openWith(pageMap: DeckPageMap | undefined, pages: number): Promise<Rig> {
+    pdfOf(pages);
+    const rig = mount("talks/demo/main.tex", MAIN, { mode: "split", pdf: true, files: { [PART_PATH]: PART }, ...(pageMap ? { pageMap } : {}) });
+    await flush();
+    return rig;
+  }
+  const present = (rig: Rig): number => { button(rig.root, "Present").click(); return rig.presents.at(-1)!; };
+
+  it("B17.1 a slide starts on the page the map links it to", async () => {
+    const rig = await openWith(OVERLAYS, 5);
+    slideRow(rig, "Two").click();
+    await flush();
+    expect(present(rig)).toBe(4);
+  });
+
+  it("B17.1 a slide with overlay pages starts on the first of them", async () => {
+    const rig = await openWith(OVERLAYS, 5);
+    slideRow(rig, "Three").click();
+    slideRow(rig, "One").click();
+    await flush();
+    expect(present(rig)).toBe(1);
+    slideRow(rig, "Three").click();
+    await flush();
+    expect(present(rig)).toBe(5);
+  });
+
+  it("B17.1 a section divider starts on its page", async () => {
+    const rig = await openWith(OVERLAYS, 5);
+    rig.root.querySelector<HTMLElement>('[aria-label="Slides"] .dw-section-card')!.click();
+    await flush();
+    expect(present(rig)).toBe(3);
+  });
+
+  it("B17.1 the preamble starts on page 1", async () => {
+    const rig = await openWith(OVERLAYS, 5);
+    slideRow(rig, "Three").click();
+    rig.root.querySelector<HTMLElement>(".dw-preamble")!.click();
+    await flush();
+    expect(present(rig)).toBe(1);
+  });
+
+  it("B17.1 without a map, a PDF with one page per slide starts on the slide's place", async () => {
+    const rig = await openWith(undefined, 3);
+    slideRow(rig, "Three").click();
+    await flush();
+    expect(present(rig)).toBe(2);
+  });
+
+  it("B17.1 without a map, a PDF with another page count starts on page 1", async () => {
+    const rig = await openWith(undefined, 5);
+    slideRow(rig, "Three").click();
+    await flush();
+    expect(present(rig)).toBe(1);
+  });
+});
+
+describe("7.1c included files", () => {
 
   it("7.1c a cursor in the included file selects the slide under it, and never opens or selects back", async () => {
     const rig = await open("split", true);

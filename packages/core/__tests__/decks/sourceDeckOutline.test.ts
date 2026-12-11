@@ -142,7 +142,7 @@ describe("scaffoldSourceDeck", () => {
       expect(detectSourceDeckKind(format, text)).toBe(shape.kind);
       expect(readSourceDeckOutline(format, shape.kind, text).length).toBeGreaterThan(1);
     }
-    expect(scaffoldSourceDeck("latex", "T", cases[2][1])).toContain("[25pt, a1paper, landscape]{tikzposter}");
+    expect(scaffoldSourceDeck("latex", "T", cases[2][1])).toContain("[17pt, a1paper, landscape]{tikzposter}");
     expect(scaffoldSourceDeck("typst", "T", cases[3][1])).toContain("#set page(width: 36in, height: 48in");
     expect(scaffoldSourceDeck("latex", "My {title} #1", cases[0][1])).toContain("\\title{My \\{title\\} \\#1}");
   });

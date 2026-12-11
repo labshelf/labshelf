@@ -41,6 +41,28 @@ describe("registerLatexBuild", () => {
   beforeEach(() => jest.clearAllMocks());
 
   describe("LatexBuilds", () => {
+    it("L1b.5 skips the build of a save that a build of the same root, requested since, already holds", async () => {
+      const { builds, request } = setup();
+      const saved = Date.now();
+      await builds.request("/p/paper", "main.tex", "focus");
+      expect(await builds.request("/p/paper", "main.tex", "save", undefined, saved)).toBeUndefined();
+      expect(request).toHaveBeenCalledTimes(1);
+      // A later save, another root, or one chapter alone is not in that build.
+      await builds.request("/p/paper", "main.tex", "save", undefined, Date.now() + 1);
+      await builds.request("/p/paper", "other.tex", "save", undefined, saved);
+      await builds.request("/p/paper", "other.tex", "save", "ch/one", saved);
+      expect(request).toHaveBeenCalledTimes(4);
+    });
+
+    it("L1b.5 builds for the save when the build requested since was cancelled", async () => {
+      const { builds, request, answer } = setup();
+      const saved = Date.now();
+      answer({ status: "cancelled" });
+      await builds.request("/p/paper", "main.tex", "focus");
+      await builds.request("/p/paper", "main.tex", "save", undefined, saved);
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+
     it("asks the queue for the root and publishes the problems under that root's own file", async () => {
       const { builds, diagnostics, request } = setup();
       await builds.request("/p/paper", "a/main.tex", "command", "ch/two");

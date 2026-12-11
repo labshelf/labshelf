@@ -22,6 +22,16 @@ function readOverflow(raw: unknown): DeckOverflowMark[] {
   });
 }
 
+/** The problems of a deckBuild message: undefined when the host sent none (an older host), else the well-formed entries. */
+function readProblems(raw: unknown): DeckBuildState["problems"] {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.flatMap((entry: unknown) => {
+    const { file, line, severity, message, hint } = (entry ?? {}) as Record<string, unknown>;
+    if ((severity !== "error" && severity !== "warning") || typeof message !== "string") return [];
+    return [{ severity, message, ...(typeof file === "string" && { file }), ...(typeof line === "number" && { line }), ...(typeof hint === "string" && { hint }) }];
+  });
+}
+
 /**
  * What the host posts the workspace: the build state it last posted (deckBuild) and the cursor in another project file open in a
  * VS Code editor (deckCursor, project-relative path and 1-based line), with their listeners.
@@ -37,17 +47,18 @@ export function createBuildFeed(): {
   const cursorListeners = new Set<CursorListener>();
   return {
     deliver(raw) {
-      const message = raw as { type?: unknown; state?: unknown; errors?: unknown; overflow?: unknown; pageMap?: DeckBuildState["pageMap"]; path?: unknown; line?: unknown };
+      const message = raw as { type?: unknown; state?: unknown; errors?: unknown; overflow?: unknown; problems?: unknown; pageMap?: DeckBuildState["pageMap"]; path?: unknown; line?: unknown };
       if (message?.type === "deckCursor" && typeof message.path === "string" && typeof message.line === "number") {
         for (const listener of [...cursorListeners]) listener(message.path, message.line);
         return true;
       }
       if (message?.type !== "deckBuild" || typeof message.state !== "string") return false;
       const overflow = readOverflow(message.overflow);
+      const problems = readProblems(message.problems);
       // The page map comes from the extension host's own build result, so it is taken as the host sent it.
       state = {
         state: message.state as DeckBuildState["state"], errors: typeof message.errors === "number" ? message.errors : 0, ...(overflow.length ? { overflow } : {}),
-        ...(message.pageMap && { pageMap: message.pageMap }),
+        ...(message.pageMap && { pageMap: message.pageMap }), ...(problems && { problems }),
       };
       for (const listener of [...listeners]) listener(state);
       return true;
@@ -79,12 +90,12 @@ export function createKitsPort(ports: Pick<HostPorts, "request">): DeckKitsPort 
 
 type FilesPort = NonNullable<DeckWorkspacePorts["files"]>;
 
-/** The project files as readFile, writeFile and openFile requests, with the host's cursor feed. */
+/** The project files as readFile, writeFile and deckOpenFile requests (the host opens the file beside the talk), with the host's cursor feed. */
 function createFilesPort(ports: Pick<HostPorts, "request">, onCursor: NonNullable<FilesPort["onCursor"]>): FilesPort {
   return {
     read: async (path) => { const text = await ports.request("readFile", { path }).catch(() => undefined); return typeof text === "string" ? text : undefined; },
     write: async (path, text) => { await ports.request("writeFile", { path, text }); },
-    open: (path, line, options) => { void ports.request("openFile", options?.preserveFocus ? { path, line, preserveFocus: true } : { path, line }).catch(() => undefined); },
+    open: (path, line) => { void ports.request("deckOpenFile", { path, line }).catch(() => undefined); },
     onCursor,
   };
 }
@@ -123,7 +134,7 @@ export async function mountWorkspaceInWebview(deps: WorkspaceHostDeps): Promise<
     stylePreview: async ({ text, page, key }) => await requestPdfBytes(ports, "deckStylePreview", { path: deps.path, text, page, key }).catch(() => undefined),
     kits: createKitsPort(ports),
     files: createFilesPort(ports, deps.builds.onCursor),
-    present: () => ports.runAction("presentDeck"),
+    present: (page) => { void ports.request("deckPresent", { page }).catch(() => undefined); },
     posterPreview: () => ports.runAction("posterPreview"),
     exportPdf: () => { void ports.request("deckExportPdf", {}).catch(() => undefined); },
     showProblems: () => { void ports.request("showProblems", {}).catch(() => undefined); },
@@ -137,6 +148,15 @@ export async function mountWorkspaceInWebview(deps: WorkspaceHostDeps): Promise<
     mode: {
       read: () => { const mode = stored()["deckMode"]; return MODES.find((m) => m === mode); },
       write: (mode) => state.setState({ ...stored(), deckMode: mode }),
+    },
+    panels: {
+      read: () => {
+        const kept = stored()["deckPanels"];
+        if (typeof kept !== "object" || kept === null) return undefined;
+        const { notes, props } = kept as Record<string, unknown>;
+        return { ...(typeof notes === "boolean" ? { notes } : {}), ...(typeof props === "boolean" ? { props } : {}) };
+      },
+      write: (panels) => state.setState({ ...stored(), deckPanels: panels }),
     },
   });
 }

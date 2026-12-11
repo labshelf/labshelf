@@ -95,7 +95,17 @@ describe("pdfSlideSource over a map with divider pages", () => {
     expect(s.notes(2)).toBe("notes zero");
     expect(s.notes(3)).toBe("notes one");
     expect(s.notes(6)).toBe("notes three");
-    expect(s.label?.(1, 7)).toContain("page 2 of 7");
+    expect(s.label?.(1, 7)).toBe("Page 2 of 7");
+  });
+
+  it("labels a page with Beamer's frame number from the map, as the workspace numbers it", () => {
+    // Divider (1), frame A over two pages (2), frame B unnumbered, divider (3), frames C (1) and D (2) of a restarted appendix.
+    const s = pdfSlideSource(fakePdf(7).pdf, NOTES, MAP, { numberOfPage: [1, 2, 2, 0, 3, 1, 2], totalOfPage: [3, 3, 3, 3, 3, 2, 2] });
+    expect(s.label?.(0, 7)).toBe("Slide 1 of 3 · page 1 of 7");
+    expect(s.label?.(2, 7)).toBe("Slide 2 of 3 · page 3 of 7");
+    expect(s.label?.(3, 7)).toBe("Unnumbered slide · 3 in all · page 4 of 7");
+    expect(s.label?.(4, 7)).toBe("Slide 3 of 3 · page 5 of 7");
+    expect(s.label?.(6, 7)).toBe("Slide 2 of 2 · page 7 of 7");
   });
 
   it("A11 nextOf skips the overlay pages of the same slide", () => {

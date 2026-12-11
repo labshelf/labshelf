@@ -4,6 +4,7 @@ import { applyDeckEdit, type DeckEdit, type DeckEditResult } from "../deckEdit.j
 import { parseDeck, type DeckBlock, type DeckModel, type DeckRect } from "../deckParse.js";
 import type { DeckLinkSources } from "../deckLinks.js";
 import { deckCanvasPx } from "../deckSizes.js";
+import { contentOverflow } from "../posterMeasure.js";
 import { validateDeck, type DeckDiagnostic } from "../deckValidate.js";
 import type { DeckSelection } from "../deckGestures.js";
 import type { DeckGrid } from "../deckGrid.js";
@@ -29,6 +30,12 @@ export interface DeckEditorController {
   /** Replaces deck.html and theme.css together as one undo step and one change labelled `label`; the same pair records nothing. */
   replace(html: string, theme: string, label: string): void;
   selectBlocks(ids: readonly string[]): void; editText(block: string): void;
+  /** Opens the text leaf of the block under, or nearest, a point in slide px. */
+  editTextAt(block: string, at: SlidePoint): void;
+  /** Opens the first text leaf of a block that was just inserted, once the frame shows it, with its placeholder text selected. */
+  editNewText(block: string): void;
+  /** Calls `listener` when a math leaf is asked to be edited (a double-click on it, or Enter on an equation block): math is edited as TeX by the host, not in place. Returns the unsubscribe. */
+  onMathRequest(listener: (block: string, leaf: number) => void): () => void;
   /** Replaces theme.css with `css` as one undo step labelled `label`. */
   editThemeCss(css: string, label: string): void;
   /** Renders the frame with `css` as its theme without touching the deck, history or change events; null shows the real theme again. Any change clears it. */
@@ -76,6 +83,8 @@ export interface Editor {
   leaf: LeafEditing;
   /** Listeners of Mod+K in an open leaf. */
   linkListeners?: Set<() => void>;
+  /** Listeners of a request to edit a math leaf's TeX. */
+  mathListeners?: Set<(block: string, leaf: number) => void>;
   frameSlide: number;
   /** The theme the frame shows in place of `theme` while a Style candidate is previewed. */
   previewTheme?: string | null;
@@ -126,7 +135,7 @@ function overflowingBlocks(ed: Editor, ids: readonly string[]): string[] {
   if (!doc || ed.frameSlide !== ed.selection.slide) return [];
   return ids.filter((id) => {
     const element = doc.querySelector(`[data-slide] > [data-block="${id}"]`);
-    return !!element && (element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1);
+    return !!element && contentOverflow(element) !== null;
   });
 }
 
@@ -258,18 +267,51 @@ function leafNear<T extends { element: HTMLElement }>(leaves: readonly T[], at: 
   return best;
 }
 
-/** Opens a leaf of the block for text editing: the leaf holding `target` when it is a frame element, the leaf under or nearest it when it is a slide point, else the first. */
-export function beginEditing(ed: Editor, block: string, target: Element | SlidePoint | null): void {
+/** Whether the element's box in the frame holds the slide point. */
+export function holdsPoint(element: Element, at: SlidePoint): boolean {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && at.x >= rect.left && at.x <= rect.right && at.y >= rect.top && at.y <= rect.bottom;
+}
+
+/**
+ * Opens a leaf of the block for text editing: the leaf holding `target` when it is a frame element, the leaf under or nearest it when it is a slide point, else the first;
+ * `selectAll` selects its text. A math leaf is not edited in place: when `target` is on one, or the block has no text leaf, the block is selected and the math listeners get the leaf.
+ */
+export function beginEditing(ed: Editor, block: string, target: Element | SlidePoint | null, selectAll = false): void {
   if (isReadOnly(ed) || ed.destroyed) return;
   commitEditing(ed);
   const model = findBlock(ed, block);
   if (!model) return;
-  const leaves = ed.frame.leaves().filter((leaf) => leaf.block === block && !model.leaves[leaf.index]?.math);
+  const all = ed.frame.leaves().filter((leaf) => leaf.block === block);
+  const leaves = all.filter((leaf) => !model.leaves[leaf.index]?.math);
+  const maths = all.filter((leaf) => model.leaves[leaf.index]?.math);
+  const onMath = target === null ? undefined : maths.find((candidate) => ("nodeType" in target ? candidate.element.contains(target) : holdsPoint(candidate.element, target)));
+  const math = onMath ?? (leaves.length === 0 ? maths[0] : undefined);
+  if (math) {
+    setSelection(ed, { slide: ed.selection.slide, blocks: [block] });
+    for (const listener of ed.mathListeners ?? []) listener(block, math.index);
+    return;
+  }
   const picked = target === null ? undefined : "nodeType" in target ? leaves.find((candidate) => candidate.element.contains(target)) : leafNear(leaves, target);
   const leaf = picked ?? leaves[0];
   if (!leaf) return;
-  ed.leaf.begin(leaf.element, block, leaf.index);
+  ed.leaf.begin(leaf.element, block, leaf.index, selectAll);
   setSelection(ed, { slide: ed.selection.slide, blocks: [block] });
+}
+
+/** Opens the text of a block that was just inserted, its placeholder selected: the frame only holds the block after the load of the edit that added it. */
+export function editNewText(ed: Editor, block: string): void {
+  const ready = ed.frame.ready;
+  void ready.then(() => {
+    if (ed.destroyed || ready !== ed.frame.ready || ed.leaf.block() !== null || !ed.selection.blocks.includes(block)) return;
+    beginEditing(ed, block, null, true);
+  });
+}
+
+export function onMathRequest(ed: Editor, listener: (block: string, leaf: number) => void): () => void {
+  const listeners = (ed.mathListeners ??= new Set());
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 export const commitEditing = (ed: Editor): void => ed.leaf.commit(); export const cancelEditing = (ed: Editor): void => ed.leaf.cancel();

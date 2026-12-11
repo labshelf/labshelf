@@ -59,12 +59,15 @@ function resyncMessage(text: string, version: number): Message {
   return { type: "resync", text, version };
 }
 
-/** Sends every panel the updates the authority accepted after `from`; a version outside the kept history resyncs them instead. */
-function broadcastSince(shared: Shared, from: number): void {
+/**
+ * Sends every panel the updates the authority accepted after `from`; a version outside the kept history resyncs them instead.
+ * `hostUndo` marks the updates as VS Code's own undo or redo of the document, so each panel drops its undo history.
+ */
+function broadcastSince(shared: Shared, from: number, hostUndo = false): void {
   const { authority } = shared;
   try {
     const updates = authority.since(from);
-    if (updates.length > 0) broadcast(shared, { type: "updates", version: authority.version, updates });
+    if (updates.length > 0) broadcast(shared, { type: "updates", version: authority.version, updates, ...(hostUndo ? { hostUndo: true } : {}) });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     broadcast(shared, resyncMessage(authority.text(), authority.version));
@@ -83,7 +86,9 @@ function onDocumentChange(shared: Shared, event: vscode.TextDocumentChangeEvent)
   } else if (shared.pending === 0) {
     const before = shared.authority.version;
     shared.authority.external(changes);
-    broadcastSince(shared, before);
+    // INVARIANT: an edit has one owner of undo. VS Code's Edit > Undo and Redo revert edits the panels' histories also hold.
+    const hostUndo = event.reason === vscode.TextDocumentChangeReason.Undo || event.reason === vscode.TextDocumentChangeReason.Redo;
+    broadcastSince(shared, before, hostUndo);
   }
   postDirty(shared);
 }

@@ -413,3 +413,65 @@ describe("broken images (qa_poster3 R9)", () => {
     expect(describePrintIssue(issues[0]!)).toBe("Image did not load: assets/theta lowres.png");
   });
 });
+
+describe("clipped blocks (HTML poster QA B3)", () => {
+  const page = { width: 841, height: 1189 };
+  const methods = { block: "s2", name: "Methods", overflow: 38.04, box: box(300, 200, 250, 400) };
+
+  it("a block whose content does not fit is a clipped issue with its name, its box and the amount rounded to one decimal", () => {
+    const issues = checkPosterPrint({ page, texts: [filler()], images: [], clipped: [methods] });
+    expect(issues).toEqual([{ kind: "clipped", block: "s2", name: "Methods", overflow: 38, box: methods.box }]);
+  });
+
+  it("gives one issue per clipped block, in input order", () => {
+    const logo = { block: "logo", name: "", overflow: 2.26, box: box(600, 900, 100, 100) };
+    const issues = checkPosterPrint({ page, texts: [filler()], images: [], clipped: [methods, logo] });
+    expect(ofKind(issues, "clipped").map((i) => [i.block, i.name, i.overflow])).toEqual([["s2", "Methods", 38], ["logo", "", 2.3]]);
+  });
+
+  it("comes after the images that did not load and before the low DPI images and the rest", () => {
+    const issues = checkPosterPrint({
+      page,
+      texts: [filler()],
+      images: [image("fig", 0, box(300, 300, 100, 100), 100, 100)],
+      broken: [{ block: "fig", index: 0, src: "assets/a.png", box: box(10, 10, 0, 0) }],
+      clipped: [methods],
+    });
+    // The filler is a background, so the small image alone underfills the page.
+    expect(issues.map((i) => i.kind)).toEqual(["brokenImage", "clipped", "lowDpi", "underfill"]);
+  });
+
+  it("skips a clipped block with an invalid box or amount and never throws", () => {
+    const bad = [
+      { ...methods, overflow: 0 },
+      { ...methods, overflow: -3 },
+      { ...methods, overflow: Number.NaN },
+      { ...methods, box: box(300, 200, 0, 400) },
+      { ...methods, box: box(Number.NaN, 200, 250, 400) },
+    ];
+    let issues: PrintIssue[] = [];
+    expect(() => {
+      issues = checkPosterPrint({ page, texts: [filler()], images: [], clipped: bad });
+    }).not.toThrow();
+    expect(issues).toEqual([]);
+  });
+
+  it("an amount too small to show in one decimal still reads as 0.1 mm, never 0", () => {
+    const issues = checkPosterPrint({ page, texts: [filler()], images: [], clipped: [{ ...methods, overflow: 0.02 }] });
+    expect(ofKind(issues, "clipped").map((i) => i.overflow)).toEqual([0.1]);
+  });
+
+  it("a poster without clipped blocks (every compiled poster) has no clipped issue", () => {
+    expect(checkPosterPrint({ page, texts: [filler()], images: [] })).toEqual([]);
+    expect(checkPosterPrint({ page, texts: [filler()], images: [], clipped: [] })).toEqual([]);
+  });
+
+  it("describes a clipped section by its heading and how much does not fit", () => {
+    expect(describePrintIssue({ kind: "clipped", block: "s2", name: "Methods", overflow: 38, box: methods.box })).toBe('Section "Methods": content is cut off (38 mm do not fit)');
+    expect(describePrintIssue({ kind: "clipped", block: "s2", name: "Methods", overflow: 1, box: methods.box })).toBe('Section "Methods": content is cut off (1 mm does not fit)');
+  });
+
+  it("describes a clipped block without a heading by its id", () => {
+    expect(describePrintIssue({ kind: "clipped", block: "logo", name: "", overflow: 2.3, box: methods.box })).toBe("Block logo: content is cut off (2.3 mm do not fit)");
+  });
+});

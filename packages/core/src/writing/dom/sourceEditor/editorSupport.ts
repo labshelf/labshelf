@@ -4,7 +4,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { lintKeymap, setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { EditorState, type ChangeSet, type Extension, type Text } from "@codemirror/state";
+import { Compartment, EditorState, type ChangeSet, type Extension, type Text } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
 import { AUTO_SAVE_DELAY_MS, createDebouncer, type ILogger } from "../../../index.js";
 import type { EditorHelperPort, HelperProblem } from "../../../helper/index.js";
@@ -148,13 +148,26 @@ export interface EditorExtensionOptions {
   notesGutter?: Extension;
 }
 
+/** Holds the undo history, so it can be emptied: the compartment leaves with its field and comes back with a new one. */
+const undoHistory = new Compartment();
+
+/**
+ * Forgets every undo and redo step of the editor. For a change the history cannot map its steps through: the host's own undo or redo of
+ * the document (a step of the editor would re-apply what the host already restored) and a text replaced whole.
+ */
+export function dropUndoHistory(view: EditorView): void {
+  if (undoHistory.get(view.state) === undefined) return;
+  view.dispatch({ effects: undoHistory.reconfigure([]) });
+  view.dispatch({ effects: undoHistory.reconfigure(history()) });
+}
+
 export function createEditorExtensions(languageSupport: Extension, { history: withHistory = true, onSave, notesGutter }: EditorExtensionOptions): Extension[] {
   return [
     // A snippet's repeated field (\begin{…} … \end{…}) is one selection per place; without this only the first is edited.
     EditorState.allowMultipleSelections.of(true),
     // TRAP: A webview's CSP blocks the stylesheet CodeMirror injects unless it carries the page's nonce; without it the gutter and the text stack.
     EditorView.cspNonce.of(readPageNonce()),
-    lineNumbers(), ...(notesGutter ? [notesGutter] : []), ...(withHistory ? [history()] : []), drawSelection(), highlightActiveLine(), indentOnInput(), bracketMatching(),
+    lineNumbers(), ...(notesGutter ? [notesGutter] : []), ...(withHistory ? [undoHistory.of(history())] : []), drawSelection(), highlightActiveLine(), indentOnInput(), bracketMatching(),
     highlightSelectionMatches(), EditorView.lineWrapping, createIndentGuides(), editorTheme, languageSupport,
     keymap.of([{ key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } }, ...defaultKeymap, ...searchKeymap, ...(withHistory ? historyKeymap : []), ...completionKeymap, ...lintKeymap, indentWithTab]),
   ];

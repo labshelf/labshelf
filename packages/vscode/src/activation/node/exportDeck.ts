@@ -1,31 +1,22 @@
-// Desktop deck export: Export HTML writes the single-file deck beside it, Export PDF prints it through Chromium or opens the print fallback.
+// Desktop deck export: Export HTML writes the single-file deck, Export PDF prints it through Chromium or opens the print fallback; each asks where to save, under a name of its own per variant.
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
 import {
-  Logger, POSTER_PDF_CHOICES, TALK_PDF_CHOICES, exportDeckHtml, formatError, parseDeck, type ILogger, type PrintMarksOptions, type TalkPdfLayout,
+  Logger, POSTER_PDF_CHOICES, TALK_PDF_CHOICES, deckExportFileName, deckExportName, exportDeckHtml, formatError, keepDeckExportFolder, lastDeckExportFolder, parseDeck,
+  type DeckExportVariant, type ILogger, type PrintMarksOptions, type TalkPdfLayout,
 } from "@labshelf/core";
 import { createSharedChromiumProvider, exportDeckPdf, findSystemChromium, type ChromiumCandidate, type ManagedChromiumProvider } from "@labshelf/core/decks/node";
+import { renderMathSvg } from "@labshelf/core/math";
+import { announceExported } from "../../ui/index.js";
 
 export interface DeckExportDeps { exportPdf: typeof exportDeckPdf; exportHtml: typeof exportDeckHtml; logger: ILogger; chromium?: ManagedChromiumProvider }
 
 const MODULE = "decks/export";
 const EXPORT_PDF = "labshelf.decks.exportPdf";
 const EXPORT_HTML = "labshelf.decks.exportHtml";
-const OPEN = "Open";
-const REVEAL = "Reveal";
-const REPLACE = "Replace";
 const INSTALL_CHROMIUM = "Install Chromium";
-
-async function exists(uri: vscode.Uri): Promise<boolean> {
-  try {
-    await vscode.workspace.fs.stat(uri);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** The deck's document with its unsaved edits written to disk. */
 async function savedDeckText(deckUri: vscode.Uri): Promise<string> {
@@ -49,30 +40,35 @@ function readerOf(folder: string): { theme: Promise<string>; readAsset(assetPath
   };
 }
 
-/** Tells the user a file was written, with Open (and Reveal for the HTML). Not awaited by callers: the export must not wait for the user. */
-function announce(file: vscode.Uri, reveal: boolean): void {
-  const name = path.basename(file.fsPath);
-  const buttons = reveal ? [OPEN, REVEAL] : [OPEN];
-  void Promise.resolve(vscode.window.showInformationMessage(`Exported ${name}`, ...buttons)).then(async (choice) => {
-    if (choice === OPEN) { await vscode.env.openExternal(file); }
-    else if (choice === REVEAL) { await vscode.commands.executeCommand("revealFileInOS", file); }
+/**
+ * Asks where to save the variant: the dialog starts at its own default name in the folder this deck's last export of the session went to,
+ * else beside the deck, and confirms replacing an existing file itself. Undefined when the dialog is cancelled.
+ */
+async function askTarget(deckUri: vscode.Uri, folder: string, variant: DeckExportVariant): Promise<vscode.Uri | undefined> {
+  const fileName = deckExportFileName(deckExportName(deckUri.fsPath), variant);
+  const html = variant.format === "html";
+  const target = await vscode.window.showSaveDialog({
+    defaultUri: vscode.Uri.file(path.join(lastDeckExportFolder(deckUri.fsPath) ?? folder, fileName)),
+    filters: html ? { HTML: ["html"] } : { PDF: ["pdf"] },
+    saveLabel: html ? "Export HTML" : "Export PDF",
   });
+  if (target) { keepDeckExportFolder(deckUri.fsPath, path.dirname(target.fsPath)); }
+  return target;
 }
 
-/** The deck as one offline file: theme and assets inlined, base layout and @page print CSS added, notes hidden. */
+/** The deck as one offline file: theme and assets inlined, math rendered, base layout and @page print CSS added, notes hidden. */
 async function singleFileDeck(folder: string, html: string, deps: DeckExportDeps): Promise<string> {
   const assets = readerOf(folder);
-  return deps.exportHtml(html, { theme: await assets.theme, readAsset: assets.readAsset });
+  return deps.exportHtml(html, { theme: await assets.theme, readAsset: assets.readAsset, renderMath: renderMathSvg });
 }
 
 async function exportHtmlFile(deckUri: vscode.Uri, folder: string, html: string, deps: DeckExportDeps): Promise<vscode.Uri | undefined> {
-  const out = vscode.Uri.file(path.join(folder, `${path.basename(folder)}.html`));
-  const name = path.basename(out.fsPath);
-  if (await exists(out) && await vscode.window.showWarningMessage(`Replace ${name}?`, { modal: true }, REPLACE) !== REPLACE) { return undefined; }
+  const out = await askTarget(deckUri, folder, { format: "html" });
+  if (!out) { return undefined; }
   const single = await singleFileDeck(folder, html, deps);
   await vscode.workspace.fs.writeFile(out, new TextEncoder().encode(single));
   await deps.logger.log("INFO", MODULE, "deck exported as HTML", { deck: deckUri.fsPath, out: out.fsPath });
-  announce(out, true);
+  announceExported(out);
   return out;
 }
 
@@ -120,11 +116,6 @@ async function pickTalkLayout(): Promise<TalkPdfLayout | null | undefined> {
   return picked ? picked.layout : undefined;
 }
 
-/** The suffix a laid-out talk PDF's name gets: -handout or -notes, none for the plain PDF. */
-function talkPdfSuffix(layout: TalkPdfLayout | null): string {
-  return layout === null ? "" : layout.kind === "handout" ? "-handout" : "-notes";
-}
-
 async function exportPdfFile(deckUri: vscode.Uri, folder: string, html: string, deps: DeckExportDeps): Promise<vscode.Uri | undefined> {
   const model = parseDeck(html).model;
   const marks = model?.kind === "poster" ? await pickPosterMarks() : null;
@@ -132,7 +123,9 @@ async function exportPdfFile(deckUri: vscode.Uri, folder: string, html: string, 
   const layout = model?.kind === "talk" ? await pickTalkLayout() : null;
   if (layout === undefined) { return undefined; }
   const talk = layout && model ? { layout, notes: { notes: model.slides.map((slide) => slide.notes?.text ?? "") } } : undefined;
-  const out = path.join(folder, `${path.basename(folder)}${talkPdfSuffix(layout)}.pdf`);
+  const target = await askTarget(deckUri, folder, { format: "pdf", layout, marks });
+  if (!target) { return undefined; }
+  const out = target.fsPath;
   const find = await managedFinder(deps.chromium);
   // Chromium prints the single-file export, never the raw deck.html: alone in a temp folder the source has no theme, assets, @page or hidden notes.
   const single = await singleFileDeck(folder, html, deps);
@@ -147,11 +140,11 @@ async function exportPdfFile(deckUri: vscode.Uri, folder: string, html: string, 
   }
   await deps.logger.log("INFO", MODULE, "deck exported as PDF", { deck: deckUri.fsPath, out: result.path });
   const written = vscode.Uri.file(result.path);
-  announce(written, false);
+  announceExported(written);
   return written;
 }
 
-/** Exports the deck beside itself as `<folder name>.pdf` or `<folder name>.html`; the uri of the file written, undefined on cancel, fallback or failure. */
+/** Exports the deck to the file the user picks in the save dialog; the uri of the file written, undefined on cancel, fallback or failure. */
 export async function runDeckExport(deckUri: vscode.Uri, format: "pdf" | "html", deps: DeckExportDeps): Promise<vscode.Uri | undefined> {
   try {
     const html = await savedDeckText(deckUri);

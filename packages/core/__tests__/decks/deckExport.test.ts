@@ -2,6 +2,7 @@
 // print CSS, math pre-rendered with its TeX in data-tex, one runtime script before </body>, refusal of decks with errors, and no external URL.
 // Written as if the file sat at packages/core/__tests__/decks/deckExport.test.ts; relative imports are resolved from there.
 import { deckAssetMime, exportDeckHtml, type DeckExportOptions } from "../../src/decks/deckExport.js";
+import { renderMathSvg } from "../../src/latex/hover/index.js";
 import { deckBaseCss, deckPrintCss } from "../../src/decks/deckLayoutCss.js";
 import { scaffoldDeck } from "../../src/decks/deckProject.js";
 import { detectHtmlDeckKind } from "../../src/decks/deckFiles.js";
@@ -39,7 +40,7 @@ const THEME_FONT = [
   "",
 ].join("\n");
 
-const options = (extra: Partial<DeckExportOptions> = {}): DeckExportOptions => ({ theme: THEME_FONT, readAsset, ...extra });
+const options = (extra: Partial<DeckExportOptions> = {}): DeckExportOptions => ({ theme: THEME_FONT, readAsset, renderMath: (tex, display) => fakeSvg(tex, display), ...extra });
 
 const HEAD_WITH_STYLE = HEAD.replace("</head>", "<style>@font-face{font-family:Body;src:url('fonts/body.woff') format('woff')}</style>\n</head>");
 
@@ -196,10 +197,27 @@ describe("exportDeckHtml: math", () => {
     for (const m of math) expect(m.attributes).toMatch(/\sdata-tex=/);
   });
 
-  it("3.3c without renderMath the TeX stays as escaped in the deck", async () => {
-    const out = await exportDeckHtml(MATH_DECK, options());
-    expect(mathElements(out).map((m) => m.content)).toEqual(["a^2", "a &lt; b", "\\frac{a}{b}"]);
-    expect(out).not.toContain("<svg");
+  it("A4 the Node renderer draws inline and display math as inline SVG, with no network reference", async () => {
+    const deck = talk(block("m", '<p>Inline <span data-math>a^2+b^2=c^2</span></p><div data-math="display">\\int_0^1 x\\,dx</div>'));
+    const out = await exportDeckHtml(deck, options({ renderMath: renderMathSvg }));
+    const math = mathElements(out);
+    expect(math.map((m) => m.tex)).toEqual(["a^2+b^2=c^2", "\\int_0^1 x\\,dx"]);
+    for (const m of math) {
+      expect(m.content).toMatch(/^<svg[\s\S]*<\/svg>$/);
+      expect(m.content).toContain("<path");
+      expect(m.content).not.toMatch(/(src|href)="https?:/);
+    }
+    expect(out).not.toContain(">a^2+b^2=c^2<");
+  });
+
+  it("A4 TeX the renderer rejects stays as its source, marked deck-math-error, and the export succeeds", async () => {
+    const deck = talk(block("m", '<p><span data-math>\\frac{a}</span> <span class="eq" data-math>\\frac{b}</span> <span data-math>x^2</span></p>'));
+    const out = await exportDeckHtml(deck, options({ renderMath: renderMathSvg }));
+    expect(out).toContain('<span data-math class="deck-math-error">\\frac{a}</span>');
+    expect(out).toContain('<span class="eq deck-math-error" data-math>\\frac{b}</span>');
+    expect(out).toMatch(/<span data-math data-tex="x\^2"><svg/);
+    expect(out).toContain(":where(.deck-math-error)");
+    expect(await exportDeckHtml(MATH_DECK, options())).not.toContain("deck-math-error");
   });
 
   it("3.3c when renderMath throws the TeX stays", async () => {
@@ -301,7 +319,7 @@ describe("exportDeckHtml: offline single file (A7)", () => {
   });
 
   it("A7 the sample poster has no external URL and every asset inline", async () => {
-    const out = await exportDeckHtml(SAMPLE_POSTER, { theme: scaffoldDeck("poster", "sample").theme, readAsset });
+    const out = await exportDeckHtml(SAMPLE_POSTER, { theme: scaffoldDeck("poster", "sample").theme, readAsset, renderMath: MATHJAX_LIKE });
     expect(externalReferences(out)).toEqual([]);
     expect(nonInlineReferences(out)).toEqual([]);
     const size = { w: 841, h: 1189, unit: "mm" } as const;

@@ -124,9 +124,10 @@ export interface BuildOptions {
 
 /**
  * A root that is a LaTeX talk or poster: the preview shows its slides or its print size, and a talk's notes per source slide with each
- * page's slide from the build's page map (readTalkPages; -1 for none, absent when the build left no map).
+ * page's slide, frame number and part total from the build's page map (readTalkPages; slide -1 and number 0 for none, absent when the
+ * build left no map).
  */
-export interface PreviewDeck { kind: "talk" | "poster"; notes?: string[]; slideOfPage?: number[] }
+export interface PreviewDeck { kind: "talk" | "poster"; notes?: string[]; slideOfPage?: number[]; numberOfPage?: number[]; totalOfPage?: number[] }
 
 /** One document a writing project builds, with what the reader needs to show its problems and logs. */
 export interface PreviewBuildRoot {

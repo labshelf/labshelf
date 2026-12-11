@@ -70,20 +70,66 @@ const LATEX_TALK_FRAMES = `
 \\end{frame}
 `;
 
-function latexPoster(title: string, paper: LatexPosterPaper, landscape: boolean): string {
+const PAPER_MM: Record<LatexPosterPaper, [number, number]> = { a0: [841, 1189], a1: [594, 841], a2: [420, 594] };
+
+/** The font options of the tikzposter class with the \normalsize each sets, in points. The class does not scale type with the paper. */
+const TIKZPOSTER_FONT_OPTIONS: ReadonlyArray<readonly [option: number, normal: number]> = [[12, 12], [14, 14.4], [17, 17.28], [20, 20.74], [25, 24.88]];
+/** The sizes the 25pt option sets (font size and line skip in points), which is what the class writes for an A0 poster. */
+const TIKZPOSTER_25PT_SIZES: ReadonlyArray<readonly [command: string, size: number, skip: number]> = [
+  ["tiny", 12, 14], ["scriptsize", 14.4, 18], ["footnotesize", 17.28, 22], ["small", 20.74, 25], ["normalsize", 24.88, 30],
+  ["large", 29.86, 37], ["Large", 35.83, 45], ["LARGE", 43, 54], ["huge", 51.6, 64], ["Huge", 61.92, 77],
+];
+/** An option is used when its \normalsize is within this share of the wanted one; otherwise the sizes are written out. */
+const FONT_OPTION_TOLERANCE = 0.1;
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/** The type of a tikzposter: the 25pt sizes of an A0 scaled by the paper's side over A0's and by the type scale, as the nearest class option, or with every size written in the preamble when no option is close. */
+export function tikzposterType(paper: LatexPosterPaper, typeScale: number): { option: number; lines: string[] } {
+  const factor = (PAPER_MM[paper][0] / PAPER_MM.a0[0]) * typeScale;
+  const wanted = 24.88 * factor;
+  const [option, normal] = TIKZPOSTER_FONT_OPTIONS.reduce((best, entry) => (Math.abs(entry[1] - wanted) < Math.abs(best[1] - wanted) ? entry : best));
+  if (Math.abs(normal / wanted - 1) <= FONT_OPTION_TOLERANCE) {
+    // The 12pt option stops at 24.88pt for both \huge and \Huge, which would set the title no larger than the authors.
+    return { option, lines: option === 12 ? ["% The 12pt option sets \\Huge no larger than \\huge: one step more, so the title stands above the authors.", "\\renewcommand{\\Huge}{\\fontsize{29.86}{36}\\selectfont}"] : [] };
+  }
+  const scale = round2(factor);
+  return {
+    option: 25,
+    lines: [
+      `% Type: the sizes of the 25pt option times ${scale} (tikzposter has no class option of this size).`,
+      ...TIKZPOSTER_25PT_SIZES.map(([command, size, skip]) => `\\renewcommand{\\${command}}{\\fontsize{${round2(size * scale)}}{${round2(skip * scale)}}\\selectfont}`),
+      "\\normalsize",
+    ],
+  };
+}
+
+/** The lines of a new tikzposter up to \begin{document}: type sized for the paper, no class watermark, and a title that wraps in a band as wide as the page allows. */
+function tikzposterPreamble(title: string, paper: LatexPosterPaper, landscape: boolean, typeScale: number, author: string, institute: string): string {
+  const type = tikzposterType(paper, typeScale);
   return `% labshelf: poster
-\\documentclass[25pt, ${paper}paper, ${landscape ? "landscape" : "portrait"}]{tikzposter}
+\\documentclass[${type.option}pt, ${paper}paper, ${landscape ? "landscape" : "portrait"}]{tikzposter}
 ${LATEX_ENGINE_PACKAGES}
 \\usepackage{amsmath,amssymb,graphicx}
 \\usetheme{Default}
+\\tikzposterlatexaffectionproofoff
+${type.lines.map((line) => `${line}\n`).join("")}% The class sets the title on one line in a band 600 mm wide: let a long title wrap, in a band that follows the page.
+\\makeatletter
+\\renewcommand{\\title}[1]{\\gdef\\@title{#1}}
+\\makeatother
+\\usetitlestyle[width=0.72\\textwidth]{Default}
 
 \\title{${escapeLatexText(title)}}
-\\author{}
-\\institute{}
+\\author{${author}}
+\\institute{${institute}}
 
 \\begin{document}
 \\maketitle
+`;
+}
 
+function latexPoster(title: string, paper: LatexPosterPaper, landscape: boolean): string {
+  return `${tikzposterPreamble(title, paper, landscape, 1, "", "")}
 \\begin{columns}
   \\column{0.5}
   \\block{Introduction}{
@@ -175,32 +221,39 @@ function typstPoster(title: string, size: DeckSize): string {
 `;
 }
 
-/** The sections of a new LaTeX or Typst poster: the column ratios, the type scale (Typst multiplies its base text size by it) and each section in order. */
-export interface SourcePosterLayout { columns: number[]; typeScale: number; sections: Array<{ title: string; text: string; column: number; takeaway?: boolean }> }
+/** The sections of a new LaTeX or Typst poster: the column ratios, the type scale (LaTeX scales its type sizes by it, Typst its base text size) and each section in order; `id` is its section template, which picks the LaTeX placeholder. */
+export interface SourcePosterLayout { columns: number[]; typeScale: number; sections: Array<{ id?: string; title: string; text: string; column: number; takeaway?: boolean }> }
 
 const columnFraction = (ratio: number, sum: number): string => String(Math.round((ratio / sum) * 100) / 100);
+
+// A framed empty box, so a new poster builds before it has a figure file.
+const LATEX_FIGURE_PLACEHOLDER = ["\\begin{center}", "  \\fbox{\\parbox[c][0.5\\linewidth][c]{0.8\\linewidth}{\\centering Figure}}", "\\end{center}"];
+
+/** What follows a section template's sentence in a new LaTeX poster, by template id: a sentence or two more on what goes there, a short list for Methods and the figure box. */
+const LATEX_SECTION_PLACEHOLDERS: Record<string, string[]> = {
+  introduction: ["Say what was unknown before this work, and state the question you answer in one sentence."],
+  methods: ["\\begin{itemize}", "  \\item The data or the sample you worked with", "  \\item The procedure or the model", "  \\item How you measured the result", "\\end{itemize}"],
+  results: ["Lead with the strongest result and give its size and its uncertainty. A figure or a small table says it better than a paragraph."],
+  conclusion: ["Answer the question of the introduction, and say what a reader should do with it."],
+  references: ["Three or four entries in a short form are enough: first author, journal and year."],
+  acknowledgements: ["Name the grants by their numbers, as the funders ask."],
+  contact: ["A QR code to the paper or to the code works well here."],
+  "key-figure": ["Replace the box with it, as wide as the column.", ...LATEX_FIGURE_PLACEHOLDER],
+};
+
+function latexSection(section: SourcePosterLayout["sections"][number]): string {
+  if (section.takeaway === true) return `  \\block{}{\\Huge ${escapeLatexText(section.text)}}`;
+  const lines = [escapeLatexText(section.text), ...(LATEX_SECTION_PLACEHOLDERS[section.id ?? ""] ?? [])];
+  return `  \\block{${escapeLatexText(section.title)}}{\n${lines.map((line) => `    ${line}`).join("\n")}\n  }`;
+}
 
 function latexLayoutPoster(title: string, paper: LatexPosterPaper, landscape: boolean, layout: SourcePosterLayout): string {
   const sum = layout.columns.reduce((total, ratio) => total + ratio, 0);
   const columns = layout.columns.map((ratio, column) => [
     `  \\column{${columnFraction(ratio, sum)}}`,
-    ...layout.sections.filter((section) => section.column === column).map((section) => (section.takeaway === true
-      ? `  \\block{}{\\Huge ${escapeLatexText(section.text)}}`
-      : `  \\block{${escapeLatexText(section.title)}}{\n    ${escapeLatexText(section.text)}\n  }`)),
+    ...layout.sections.filter((section) => section.column === column).map(latexSection),
   ].join("\n"));
-  return `% labshelf: poster
-\\documentclass[25pt, ${paper}paper, ${landscape ? "landscape" : "portrait"}]{tikzposter}
-${LATEX_ENGINE_PACKAGES}
-\\usepackage{amsmath,amssymb,graphicx}
-\\usetheme{Default}
-
-\\title{${escapeLatexText(title)}}
-\\author{Author names}
-\\institute{Institution}
-
-\\begin{document}
-\\maketitle
-
+  return `${tikzposterPreamble(title, paper, landscape, layout.typeScale, "Author names", "Institution")}
 \\begin{columns}
 ${columns.join("\n\n")}
 \\end{columns}
@@ -250,8 +303,6 @@ export function scaffoldSourceDeck(format: SourceDeckFormat, title: string, shap
   if (shape.kind === "talk") return format === "latex" ? latexTalk(title, shape.aspect) : typstTalk(title, shape.aspect);
   return format === "latex" ? latexPoster(title, shape.paper ?? "a0", shape.landscape === true) : typstPoster(title, shape.size);
 }
-
-const PAPER_MM: Record<LatexPosterPaper, [number, number]> = { a0: [841, 1189], a1: [594, 841], a2: [420, 594] };
 
 /** One size a new source talk or poster can take, as a picker shows it. */
 export interface SourceDeckShapeChoice { label: string; description?: string; shape: SourceDeckShape }

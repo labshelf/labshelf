@@ -443,3 +443,44 @@ describe("applyDeckEdit keeps every other byte and validates", () => {
     expect(applyDeckEdit(odd, { kind: "setText", block: "title", leaf: 0, text: "New" })).toEqual({ ok: true, html: expected });
   });
 });
+
+import { clampDeckRect, DECK_MIN_BLOCK_PX } from "../../src/decks/deckEdit";
+
+describe("clampDeckRect", () => {
+  const canvas = { width: 1920, height: 1080 };
+  const previous = { left: 240, top: 400, width: 400, height: 160 };
+  const clamp = (change: Partial<typeof previous>, keepRatio = false) => clampDeckRect({ ...previous, ...change }, previous, canvas, keepRatio);
+
+  it("leaves a rect inside the limits as it is", () => {
+    expect(clamp({ left: 10.5, width: 300 })).toEqual({ ...previous, left: 10.5, width: 300 });
+  });
+
+  it("raises a zero, negative or too small size to the gesture's minimum", () => {
+    expect(DECK_MIN_BLOCK_PX).toBe(8);
+    expect(clamp({ width: 0 }).width).toBe(8);
+    expect(clamp({ height: -5 }).height).toBe(8);
+    expect(clamp({ width: 3, height: 4 })).toEqual({ ...previous, width: 8, height: 8 });
+  });
+
+  it("reverts a value that is not a finite number to the previous one", () => {
+    expect(clamp({ width: NaN })).toEqual(previous);
+    expect(clamp({ left: Infinity, top: NaN })).toEqual(previous);
+    expect(clamp({ height: "12" as unknown as number })).toEqual(previous);
+  });
+
+  it("keeps a strip of the block on the canvas", () => {
+    expect(clamp({ left: 99999 }).left).toBe(1893);
+    expect(clamp({ left: -99999 }).left).toBe(-373);
+    expect(clamp({ top: 5000 }).top).toBe(1053);
+    expect(clamp({ top: -5000 }).top).toBe(-133);
+    expect(clamp({ left: 99999, width: 8 }).left).toBe(1912);
+  });
+
+  it("keeps the ratio when the aspect is locked", () => {
+    expect(clamp({ width: 0, height: 0 }, true)).toEqual({ ...previous, width: 20, height: 8 });
+    expect(clamp({ width: 10, height: 4 }, true)).toEqual({ ...previous, width: 20, height: 8 });
+    expect(clamp({ width: 200, height: 80 }, true)).toEqual({ ...previous, width: 200, height: 80 });
+    expect(clamp({ width: 400, height: 2 }, true)).toEqual({ ...previous, width: 20, height: 8 });
+    expect(clamp({ width: NaN, height: NaN }, true)).toEqual(previous);
+  });
+});

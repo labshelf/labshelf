@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { exportDeckHtml, formatError } from "@labshelf/core";
+import { deckExportFileName, deckExportName, exportDeckHtml, formatError } from "@labshelf/core";
 import { exportDeckPdf, type ChromiumCandidate } from "@labshelf/core/decks/node";
 import { loadCoreMath } from "@labshelf/core/math";
 import type { runCancellable } from "@labshelf/core/node";
@@ -60,15 +60,15 @@ export async function runDeck(
   try {
     const { file, folder } = await locateDeck(target);
     const html = await buildHtml(file, folder);
-    const base = path.join(folder, path.basename(folder));
+    const defaultPath = (format: "pdf" | "html"): string => path.join(folder, deckExportFileName(deckExportName(file), { format }));
     if (wantHtml) {
-      const htmlPath = out ?? `${base}.html`;
+      const htmlPath = out ?? defaultPath("html");
       await fs.mkdir(path.dirname(htmlPath), { recursive: true });
       await fs.writeFile(htmlPath, html, "utf8");
       io.out(`Wrote ${htmlPath}`);
       return 0;
     }
-    const result = await exportDeckPdf(html, { out: out ?? `${base}.pdf`, ...(deps.find && { find: deps.find }), ...(deps.run && { run: deps.run }), logger: ctx.logger });
+    const result = await exportDeckPdf(html, { out: out ?? defaultPath("pdf"), ...(deps.find && { find: deps.find }), ...(deps.run && { run: deps.run }), logger: ctx.logger });
     if (result.kind === "pdf") {
       io.out(`Wrote ${result.path}`);
       return 0;

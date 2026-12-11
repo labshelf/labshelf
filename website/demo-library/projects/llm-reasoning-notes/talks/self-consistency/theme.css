@@ -1,8 +1,15 @@
 :root {
+  /* labshelf:style */
+  --deck-primary: #1e3a8a;
+  --deck-accent: #2563eb;
   --deck-bg: #ffffff;
   --deck-fg: #1a1a1a;
-  --deck-accent: #2563eb;
-  --deck-font: system-ui, sans-serif;
+  --deck-muted: #6b7280;
+  --deck-heading-font: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --deck-font: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --deck-mono-font: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --deck-scale: 1;
+  /* labshelf:style end */
 }
 
 body {
@@ -12,8 +19,87 @@ body {
   font-family: var(--deck-font);
 }
 
-h1 {
+/* The type scale of a 1920 px wide slide: every element without a size of its own reads at the body size. */
+[data-slide] {
+  background: var(--deck-bg);
+  font-size: 36px;
+  line-height: 1.3;
+}
+
+h1, h2, h3 {
   margin: 0;
-  font-size: 64px;
+  font-family: var(--deck-heading-font, var(--deck-font));
+  line-height: 1.15;
+}
+
+h1 {
+  font-size: 96px;
   color: var(--deck-accent);
+}
+
+h2 {
+  font-size: 56px;
+  color: var(--deck-primary, var(--deck-fg));
+}
+
+h3 {
+  margin-bottom: 0.4em;
+  font-size: 44px;
+  color: var(--deck-primary, var(--deck-fg));
+}
+
+p, ul, ol, pre, table, figure, blockquote {
+  margin: 0 0 0.5em;
+}
+
+ul, ol {
+  padding-left: 1.2em;
+}
+
+li {
+  margin-bottom: 0.25em;
+}
+
+blockquote {
+  padding-left: 0.8em;
+  border-left: 6px solid var(--deck-accent);
+}
+
+a {
+  color: var(--deck-accent);
+}
+
+/* Captions and small notes sit under the body size and stay readable from the back of the room. */
+figcaption, small {
+  font-size: 0.8em;
+  color: var(--deck-muted, var(--deck-fg));
+}
+
+/* A named family keeps code at the size around it; the browser shrinks the bare generic monospace. */
+code, pre, kbd, samp {
+  font-family: var(--deck-mono-font, ui-monospace, Menlo, Consolas, monospace);
+  font-size: 0.9em;
+}
+
+pre {
+  white-space: pre-wrap;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 0.25em 0.7em;
+  border-bottom: 2px solid var(--deck-muted, var(--deck-fg));
+  text-align: left;
+}
+
+th {
+  color: var(--deck-primary, var(--deck-fg));
+}
+
+[data-math="display"] {
+  display: block;
+  text-align: center;
 }

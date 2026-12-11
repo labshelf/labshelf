@@ -61,6 +61,8 @@
 .dw-insert,
 .dw-header-button,
 .dw-build,
+.dw-build-text,
+.dw-build-problems,
 .dw-button {
   display: inline-flex;
   align-items: center;
@@ -96,15 +98,51 @@
   white-space: nowrap;
 }
 
-.dw-build[data-state="succeeded"] svg {
+.dw-build:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: none;
+}
+
+/* The build state beside Build: text, and after a failure the button that shows the problems. */
+.dw-build-group,
+.dw-build-state,
+.dw-build-text,
+.dw-build-problems {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ls-space-2);
+  white-space: nowrap;
+}
+
+.dw-build-state[hidden] {
+  display: none;
+}
+
+.dw-build-text,
+.dw-build-problems {
+  color: var(--ls-muted);
+}
+
+.dw-build-text {
+  cursor: default;
+}
+
+.dw-build-problems {
+  color: var(--ls-error);
+  cursor: pointer;
+}
+
+.dw-build-problems:hover {
+  background: var(--ls-toolbar-hover);
+}
+
+.dw-build-state[data-state="succeeded"] svg {
   color: var(--ls-green);
 }
 
-.dw-build[data-state="failed"] {
-  color: var(--ls-error);
-}
-
-.dw-build[data-state="building"] svg {
+.dw-build-state[data-state="building"] svg {
   animation: dw-spin 1s linear infinite;
 }
 
@@ -191,6 +229,12 @@
   min-width: 0;
 }
 
+/* The sash keeps its narrow basis whatever the order of the style sheets: the rule above has the specificity of .ls-split-sash and would
+   give the sash half of the code pane. */
+.dw-code > .dw-divider {
+  flex: 0 0 var(--ls-space-2);
+}
+
 .dw-stage-column {
   display: flex;
   flex-direction: column;
@@ -208,8 +252,10 @@
 .dw:not([data-mode="split"]) .dw-preamble,
 .dw-check,
 .dw-reveal,
-.dw[data-mode="split"] .dw-props:not(.dsh-style):not(.dsh-poster-settings),
-.dw[data-mode="split"] .dw-notes,
+.dw.dsh[data-mode="split"] .dw-props:not(.dsh-style):not(.dsh-poster-settings),
+.dw:not(.dsh):not([data-props="true"]) .dw-props:not(.dsh-style):not(.dsh-poster-settings),
+.dw.dsh[data-mode="split"] .dw-notes,
+.dw[data-grid="true"] .dw-notes,
 .dw[data-mode="visual"] .dw-code,
 .dw[data-mode="visual"] .dw-divider,
 .dw:not([data-mode="split"]) .dw-insertbar > .dw-insert:not([aria-label="Style"]):not([aria-label="Poster"]) {
@@ -545,6 +591,8 @@
 .dw.dsh[data-mode="code"] .dw-zoombar,
 .dw.dsh[data-mode="code"] .dsh-floatbar,
 .dw.dsh[data-mode="code"] .dsh-rulers,
+.dw.dsh[data-mode="code"] .dsh-minimap-frame,
+.dw.dsh[data-mode="code"] .dsh-poster,
 .dw.dsh[data-mode="code"] .dw-notes {
   display: none;
 }
@@ -580,6 +628,12 @@
 
 .dw-pane-end:empty {
   display: none;
+}
+
+/* The code's bar wraps in a narrow pane, so Build and the build state are never scrolled out of sight. */
+.dw-code-bar {
+  flex-wrap: wrap;
+  row-gap: var(--ls-space-2);
 }
 
 .dw-icon-only .dw-insert > span {

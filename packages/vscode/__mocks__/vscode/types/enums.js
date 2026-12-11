@@ -39,6 +39,7 @@ const QuickPickItemKind = { Separator: -1, Default: 0 };
 const StatusBarAlignment = { Left: 1, Right: 2 };
 const ConfigurationTarget = { Global: 1, Workspace: 2, WorkspaceFolder: 3 };
 const ViewColumn = { One: 1, Two: 2, Active: -1, Beside: -2 };
+const TextDocumentChangeReason = { Undo: 1, Redo: 2 };
 
 const TextEditorRevealType = { Default: 0, InCenter: 1, InCenterIfOutsideViewport: 2, AtTop: 3 };
 
@@ -57,5 +58,6 @@ module.exports = {
   StatusBarAlignment,
   ConfigurationTarget,
   ViewColumn,
+  TextDocumentChangeReason,
   TextEditorRevealType,
 };

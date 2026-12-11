@@ -1,4 +1,5 @@
-/** Reads image placements from a pdf.js operator list for the print check: a pure walker (no pdfjs import) that follows the transformation matrix through save, restore, transform and form XObjects and returns each image's bounds in PDF points from the page's top left. Never throws on malformed args. */
+/** The print check of a compiled poster from its PDF: a pure module (no pdfjs import) that reads image placements from a pdf.js operator list (following the transformation matrix through save, restore, transform and form XObjects), recognises the tikzposter class watermark among the text runs, and turns the runs and the images into the input of checkPosterPrint. Never throws on malformed args. */
+import type { PrintCheckInput } from "./deckPrintCheck.js";
 
 /** The pdf.js `OPS` codes the walker needs; the caller passes them in so core does not import pdfjs. */
 export interface PdfOperatorCodes { save: number; restore: number; transform: number; paintFormXObjectBegin: number; paintFormXObjectEnd: number; paintImageXObject: number; paintInlineImageXObject: number }
@@ -74,4 +75,62 @@ export function pdfImagePlacements(list: { fnArray: readonly number[]; argsArray
     }
   }
   return placements;
+}
+
+/** One text run of a page in PDF points from the page's top left: `pt` is its font size, which is taken as its height. */
+export interface PdfTextBox { text: string; pt: number; left: number; top: number; width: number }
+
+// tikzposter prints "LaTeX TikZposter" 7 pt inside the bottom right corner of the text area unless \tikzposterlatexaffectionproofoff is given.
+// pdf.js gives it as several runs (L, A, TEX, Ti, k, Z, poster), so the runs are matched together.
+const WATERMARK_TEXT = "LATEXTikZposter";
+/** The corner band the watermark lies in, in points from the page's right and bottom edges: its width (about 150 pt on an A0) and height, with room for a class `margin` of up to about 30 mm. */
+const WATERMARK_BAND_PT = { width: 300, height: 150 };
+
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+function isTextBox(run: unknown): run is PdfTextBox {
+  if (!run || typeof run !== "object") return false;
+  const { text, pt, left, top, width } = run as Record<string, unknown>;
+  return typeof text === "string" && isFiniteNumber(pt) && isFiniteNumber(left) && isFiniteNumber(top) && isFiniteNumber(width);
+}
+
+/** The indices of the runs that draw the tikzposter watermark: consecutive runs that spell it and lie in the page's bottom right corner. The same words elsewhere on the page, or inside a longer text, are content and are not matched. */
+export function tikzposterWatermarkRuns(runs: readonly PdfTextBox[], page: { width: number; height: number }): Set<number> {
+  const found = new Set<number>();
+  if (!Array.isArray(runs) || !page || !isFiniteNumber(page.width) || !isFiniteNumber(page.height)) return found;
+  for (let start = 0; start < runs.length; start++) {
+    let spelled = "";
+    for (let end = start; end < runs.length; end++) {
+      const run: unknown = runs[end];
+      if (!isTextBox(run)) break;
+      const inCorner = run.left >= page.width - WATERMARK_BAND_PT.width && run.top >= page.height - WATERMARK_BAND_PT.height && run.left + run.width <= page.width && run.top + run.pt <= page.height;
+      if (!inCorner) break;
+      spelled += run.text.replace(/\s+/g, "");
+      if (!WATERMARK_TEXT.startsWith(spelled)) break;
+      if (spelled === WATERMARK_TEXT) {
+        for (let index = start; index <= end; index++) found.add(index);
+        start = end;
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+const ptMm = (pt: number): number => (pt / 72) * 25.4;
+
+/** The print check input of a PDF poster page, in mm: its text runs (the tikzposter watermark left out, so it is neither a margin item nor part of the content bounds) and its images. A text item's index is its run's. */
+export function pdfPrintCheckInput(page: { width: number; height: number }, runs: readonly PdfTextBox[], images: readonly PdfImagePlacement[]): PrintCheckInput {
+  const watermark = tikzposterWatermarkRuns(runs, page);
+  const texts = (Array.isArray(runs) ? runs : []).flatMap((run: unknown, index) => (isTextBox(run) && run.pt > 0 && !watermark.has(index)
+    ? [{ box: { left: ptMm(run.left), top: ptMm(run.top), width: ptMm(run.width), height: ptMm(run.pt) }, block: "", index }]
+    : []));
+  return {
+    page: { width: ptMm(page?.width), height: ptMm(page?.height) },
+    texts,
+    images: (Array.isArray(images) ? images : []).map((image, index) => ({
+      box: { left: ptMm(image.left), top: ptMm(image.top), width: ptMm(image.width), height: ptMm(image.height) },
+      pixelWidth: image.pixelWidth, pixelHeight: image.pixelHeight, block: "", index,
+    })),
+  };
 }

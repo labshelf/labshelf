@@ -1,6 +1,7 @@
 // The presenter view's DOM (head with label, clock and timer, current and next slide, notes, buttons) and how it redraws for a state.
 import { renderElement } from "../../ui/dom/index.js";
 import { formatPresenterTime, presenterElapsedMs, type PresenterAction, type PresenterState } from "../presenterState.js";
+import { talkPositionLabel } from "../talkNumbers.js";
 import type { MountedSlide, PresenterSlideSource, SlidesPresenterOptions } from "./openPresenter.js";
 
 /** One mounted slide in a box, scaled to fit the measured box (the host for the audience) by a CSSOM transform. */
@@ -80,7 +81,7 @@ export function renderPresenter(dom: PresenterDom, slides: { current: SlideView;
   if (!last) showSlide(slides.next, next);
   dom.nextBox.hidden = last;
   dom.end.hidden = !last;
-  dom.label.textContent = shared.source.label?.(state.slide, state.count) ?? `Slide ${state.slide + 1} of ${state.count}`;
+  dom.label.textContent = shared.source.label?.(state.slide, state.count) ?? talkPositionLabel(state.slide + 1, state.count);
   dom.notes.textContent = shared.source.notes(state.slide) || "No notes";
   dom.pause.textContent = state.pausedAt === null ? "Pause" : "Resume";
   dom.black.setAttribute("aria-pressed", String(state.black));

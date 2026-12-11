@@ -3,7 +3,7 @@
 import type { DeckEdit } from "../deckEdit.js";
 import { selectBlock } from "../deckGestures.js";
 import { deckCellFits, deckGridFromTheme, defaultDeckGrid } from "../deckGrid.js";
-import { expandGroups, groupEdits, groupGesture, groupRect, marqueeBlocks } from "../deckGroupGesture.js";
+import { expandGroups, groupEdits, groupGesture, groupMemberRects, groupRect, marqueeBlocks, unionRect } from "../deckGroupGesture.js";
 import type { DeckRect } from "../deckParse.js";
 import type { DeckSnapResult, ResizeHandle } from "../deckSnap.js";
 import { gestureTransform } from "./deckOverlay.js";
@@ -42,25 +42,20 @@ export function beginDrag(ed: Editor, origin: { x: number; y: number }, handle: 
   ed.drag = { gesture: groupGesture(handle ? "resize" : "move", members, origin, handle ?? undefined), others, grid, result: null };
 }
 
-/** The member's rect when the union `start` becomes `target`. */
-function memberRect(rect: DeckRect, start: DeckRect, target: DeckRect): DeckRect {
-  const sx = start.width > 0 ? target.width / start.width : 1;
-  const sy = start.height > 0 ? target.height / start.height : 1;
-  return { left: target.left + (rect.left - start.left) * sx, top: target.top + (rect.top - start.top) * sy, width: rect.width * sx, height: rect.height * sy };
-}
-
+/** Shows the gesture at `target` as transforms of the members' boxes and frame elements and of the union box; null clears them. */
 function setDragTransform(ed: Editor, drag: Drag, target: DeckRect | null): void {
   ed.root.classList.toggle("is-dragging", target !== null);
   const { start, members } = drag.gesture;
-  for (const { id, rect } of members) {
-    const next = target ? memberRect(rect, start, target) : null;
+  const rects = target ? groupMemberRects(drag.gesture, target) : null;
+  members.forEach(({ id, rect }, index) => {
+    const next = rects?.[index]?.rect;
     const box = ed.overlay.box(id);
     const element = frameBlock(ed, id);
     if (box) box.style.transform = next ? gestureTransform(rect, next, ed.scale) : "";
     if (element) element.style.transform = next ? gestureTransform(rect, next, 1) : "";
-  }
+  });
   const union = ed.overlay.selectionBox();
-  if (union) union.style.transform = target ? gestureTransform(start, target, ed.scale) : "";
+  if (union) union.style.transform = rects ? gestureTransform(start, unionRect(rects.map(({ rect }) => rect)), ed.scale) : "";
 }
 
 export function moveDrag(ed: Editor, event: PointerEvent): void {

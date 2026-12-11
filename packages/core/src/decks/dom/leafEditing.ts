@@ -18,7 +18,8 @@ export interface LeafEditingCallbacks {
 export interface LeafEditing {
   /** The block of the open leaf, or null. */
   block(): string | null;
-  begin(element: HTMLElement, block: string, leaf: number): void;
+  /** Opens the leaf; `selectAll` selects its whole content, so typing replaces a placeholder. */
+  begin(element: HTMLElement, block: string, leaf: number, selectAll?: boolean): void;
   commit(): void;
   cancel(): void;
   contains(node: Node | null): boolean;
@@ -136,12 +137,18 @@ export function createLeafEditing(callbacks: LeafEditingCallbacks): LeafEditing 
 
   const editing: LeafEditing = {
     block: () => session?.block ?? null,
-    begin(element, block, leaf) {
+    begin(element, block, leaf, selectAll = false) {
       editing.commit();
       const math = element.querySelector("[data-math]") !== null;
       session = { block, leaf, element, original: element.innerHTML, text: leafText(element), inline: math ? "" : leafInlineHtml(element), math };
       element.setAttribute("contenteditable", "true");
       element.focus({ preventScroll: true });
+      if (!selectAll) return;
+      const range = element.ownerDocument.createRange();
+      range.selectNodeContents(element);
+      const selection = element.ownerDocument.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
     },
     commit() {
       const open = close();

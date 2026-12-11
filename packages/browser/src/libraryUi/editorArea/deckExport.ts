@@ -1,5 +1,5 @@
 // Browser deck export: Export HTML downloads the single-file deck; Export PDF downloads the Helper's PDF or opens the single-file HTML to print.
-import { addPrintMarks, exportDeckHtml, formatError, layoutTalkPdf, type PrintMarksOptions, type TalkPdfLayout, type TalkPdfNotes } from "@labshelf/core";
+import { addPrintMarks, deckExportFileName, exportDeckHtml, formatError, layoutTalkPdf, type PrintMarksOptions, type TalkPdfLayout, type TalkPdfNotes } from "@labshelf/core";
 import { helperCanPrintPdf, type HelperPrintResult, type ILatexHelper } from "@labshelf/core/helper";
 import type { downloadBytes, openBlobTab } from "../../platform";
 import type { DeckAssetResolver } from "./deckAssets";
@@ -12,7 +12,8 @@ export interface DeckExportPorts {
   download: typeof downloadBytes;
   openTab: typeof openBlobTab;
   notify: (message: string) => void;
-  loadMath?: DeckMathLoader;
+  /** Loads the math renderer: the export pre-renders every equation. */
+  loadMath: DeckMathLoader;
 }
 
 const INSTALL_HELPER = "The deck opened for printing. Install LabShelf Helper to save PDFs automatically.";
@@ -24,8 +25,8 @@ type Outcome = "pdf" | "html" | "fallback";
 /**
  * Exports a deck as the single-file HTML (original assets) or as a PDF. A PDF is the Helper's when it can print; otherwise the HTML
  * opens in a tab with `#print` and a message says what saves PDFs automatically. With `marks`, the Helper's PDF gets bleed and crop marks before
- * the download; with `talk`, it is laid out as a handout (`<name>-handout.pdf`) or notes pages (`<name>-notes.pdf`). The print tab applies
- * neither and says so for a layout.
+ * the download; with `talk`, it is laid out as a handout or notes pages. The print tab applies
+ * neither and says so for a layout. Every variant downloads under its own name (`deckExportFileName`) and a message names the file saved.
  * @returns what was produced: `fallback` when the print tab opened or the deck could not be exported
  */
 export async function exportDeckFromBrowser(
@@ -35,19 +36,17 @@ export async function exportDeckFromBrowser(
 ): Promise<Outcome> {
   let single: string;
   try {
-    const math = ports.loadMath ? await ports.loadMath() : undefined;
-    single = await exportDeckHtml(deck.html, {
-      theme: deck.theme,
-      readAsset: deck.assets.original,
-      ...(math && { renderMath: math.renderMathSvg }),
-    });
+    const math = await ports.loadMath();
+    single = await exportDeckHtml(deck.html, { theme: deck.theme, readAsset: deck.assets.original, renderMath: math.renderMathSvg });
   } catch (error) {
     ports.notify(formatError(error));
     return "fallback";
   }
 
   if (format === "html") {
-    await ports.download(new TextEncoder().encode(single), `${deck.name}.html`, "text/html");
+    const fileName = deckExportFileName(deck.name, { format: "html" });
+    await ports.download(new TextEncoder().encode(single), fileName, "text/html");
+    ports.notify(`Saved ${fileName}`);
     return "html";
   }
 
@@ -63,8 +62,9 @@ export async function exportDeckFromBrowser(
       .then(async (printed): Promise<HelperPrintResult> => (printed.ok ? { ok: true, pdf: await finish(printed.pdf) } : printed))
       .catch((error: unknown): HelperPrintResult => ({ ok: false, reason: "failed", message: formatError(error) }));
     if (result.ok) {
-      const suffix = talk ? (talk.layout.kind === "handout" ? "-handout" : "-notes") : "";
-      await ports.download(result.pdf, `${deck.name}${suffix}.pdf`, "application/pdf");
+      const fileName = deckExportFileName(deck.name, { format: "pdf", layout: talk?.layout, marks });
+      await ports.download(result.pdf, fileName, "application/pdf");
+      ports.notify(`Saved ${fileName}`);
       return "pdf";
     }
     if (result.reason === "noChromium") message = INSTALL_CHROMIUM;

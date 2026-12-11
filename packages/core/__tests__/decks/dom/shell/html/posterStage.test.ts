@@ -7,7 +7,7 @@
 import { parseDeck } from "../../../../../src/decks/deckParse";
 import { readPosterLayout, type PosterGap, type PosterLayout } from "../../../../../src/decks/posterSections";
 import { movePosterSection, reflowPoster, resizePosterGap } from "../../../../../src/decks/posterSectionEdits";
-import { DECK, buttonIn, host, lastChange, openWs, POSTER, settle, toolbarOf, workspace } from "./shellHarness";
+import { DECK, buttonIn, headerButton, host, lastChange, openWs, POSTER, root, settle, toolbarOf, workspace } from "./shellHarness";
 
 const THEME = ":root { --deck-bg: #ffffff; --deck-fg: #1a1a1a; --poster-columns: 1 1 1; }\n";
 const section = (id: string, column: number, title: string): string =>
@@ -569,14 +569,113 @@ describe("inserting on a sectioned poster (qa_poster2 Q9, qa_poster3 R7)", () =>
     expect(sectionHtml(html, "s4")).toContain('<img src="assets/plot.png"');
   });
 
-  it("a rectangle is a free block put behind the sections", async () => {
+  it("a rectangle is a free block put in front of the sections", async () => {
     const onChange = await openPoster();
     buttonIn(toolbarOf("Insert"), "Shapes")!.click();
     await settle();
     Array.from(document.querySelectorAll<HTMLElement>("[role='menuitem']")).find((item) => item.textContent!.trim() === "Rectangle")!.click();
     await settle();
     const ids = blocksOf(lastChange(onChange).html).map((b) => b.id);
-    expect(ids[0]).toMatch(/^shape/);
-    expect(ids.slice(1)).toEqual(blocksOf(START.html).map((b) => b.id));
+    expect(ids[ids.length - 1]).toMatch(/^shape/);
+    expect(ids.slice(0, -1)).toEqual(blocksOf(START.html).map((b) => b.id));
+  });
+});
+
+describe("stage overlays of an HTML poster (QA B5, C0)", () => {
+  const minimap = (): HTMLElement => host.querySelector<HTMLElement>(".dsh-minimap-frame")!;
+
+  it("B5 in Code mode the minimap is hidden, and it shows again in Visual", async () => {
+    await openPoster();
+    await settle();
+    expect(minimap().hidden).toBe(false);
+    headerButton("Code")!.click();
+    await settle();
+    expect(root().getAttribute("data-mode")).toBe("code");
+    expect(minimap().hidden).toBe(true);
+    headerButton("Visual")!.click();
+    await settle();
+    expect(minimap().hidden).toBe(false);
+  });
+
+  it("C0 the zoom bar and the minimap are outside the handles' layer and stacked above it", async () => {
+    await openPoster();
+    const bar = toolbarOf("Zoom")!;
+    expect(bar.closest(".dsh-poster")).toBeNull();
+    expect(minimap().closest(".dsh-poster")).toBeNull();
+    // poster.css puts the handles' layer at z-index 2; shell-stage.css puts the zoom bar at 4, as the minimap's own style does.
+    expect(minimap().style.zIndex).toBe("4");
+  });
+
+  it("C0 a press and drag that start on a zoom button start no handle drag and change nothing", async () => {
+    const onChange = await openPoster();
+    const gap = layoutOf().gaps.find((g) => g.kind === "column")!;
+    const at = centre(gap.rect);
+    const button = buttonIn(toolbarOf("Zoom"), "Zoom in")!;
+    drag(() => button, at, { x: at.x + 80, y: at.y });
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(host.querySelector(".dsh-poster-gap.is-active")).toBeNull();
+    expect(root().classList.contains("is-dragging")).toBe(false);
+  });
+});
+
+describe("double-click on text too small to edit (QA D5)", () => {
+  const frameDoc = (): Document => host.querySelector<HTMLIFrameElement>("iframe.deck-editor-frame")!.contentDocument!;
+  const editable = (): HTMLElement | null => frameDoc().querySelector<HTMLElement>("[contenteditable='true']");
+  const scaleOf = (): number => Number(host.querySelector<HTMLElement>(".deck-editor-stage")!.style.getPropertyValue("--deck-editor-scale"));
+  /** Lays the heading and the paragraph of s3 out in the frame, the paragraph in 42 px text, in a 1000 x 800 viewport; returns a point on the paragraph. */
+  function layOut(): { x: number; y: number } {
+    const rect = layoutOf().columns[1]![0]!.rect;
+    const block = frameDoc().querySelector('[data-block="s3"]')!;
+    const place = (el: Element, top: number, height: number): void => {
+      el.getBoundingClientRect = () => ({ left: rect.left, top, width: rect.width, height, right: rect.left + rect.width, bottom: top + height, x: rect.left, y: top, toJSON: () => ({}) }) as DOMRect;
+    };
+    place(block.querySelector("h2")!, rect.top, 40);
+    place(block.querySelector("p")!, rect.top + 60, 40);
+    block.querySelector<HTMLElement>("p")!.style.fontSize = "42px";
+    const viewport = host.querySelector<HTMLElement>(".deck-editor-viewport")!;
+    Object.defineProperty(viewport, "clientWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 800 });
+    return { x: rect.left + rect.width / 2, y: rect.top + 80 };
+  }
+  const doubleClick = (at: { x: number; y: number }, scale: number): void => fire("dblclick", boxOf("s3"), at.x * scale, at.y * scale);
+
+  it("at a zoom where the text is under 10 screen px, it zooms to the section and then opens the paragraph under the pointer", async () => {
+    await openPoster();
+    const at = layOut();
+    workspace!.setZoom(0.14);
+    await settle();
+    expect(scaleOf()).toBeCloseTo(0.14, 5);
+    doubleClick(at, 0.14);
+    await settle();
+    const rect = layoutOf().columns[1]![0]!.rect;
+    const fitted = Math.min(4, Math.floor(100 * Math.min((1000 - 48) / rect.width, (800 - 48) / rect.height) + 1e-9) / 100);
+    expect(scaleOf()).toBeCloseTo(fitted, 5);
+    expect(scaleOf()).toBeGreaterThan(0.14);
+    expect(editable()?.textContent).toBe("Text of Three.");
+    expect(selected()).toEqual(["s3"]);
+  });
+
+  it("Fit then shows the whole page again", async () => {
+    await openPoster();
+    const at = layOut();
+    workspace!.setZoom(0.14);
+    await settle();
+    doubleClick(at, 0.14);
+    await settle();
+    buttonIn(toolbarOf("Zoom"), "Fit")!.click();
+    await settle();
+    expect(toolbarOf("Zoom")!.querySelector(".dw-zoom-label")!.textContent).toMatch(/^Fit/);
+  });
+
+  it("at a legible zoom it only opens the paragraph: the zoom stays", async () => {
+    await openPoster();
+    const at = layOut();
+    workspace!.setZoom(0.5);
+    await settle();
+    doubleClick(at, 0.5);
+    await settle();
+    expect(scaleOf()).toBeCloseTo(0.5, 5);
+    expect(editable()?.textContent).toBe("Text of Three.");
   });
 });

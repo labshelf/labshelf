@@ -9,7 +9,7 @@ import { mountDeckFrame } from "./deckFrame.js";
 import { createDeckOverlay, createLinkBadgeSync } from "./deckOverlay.js";
 import { createDeckSourceToggle } from "./deckSourceView.js";
 import {
-  beginEditing, cancelEditing, changeThemeCss, previewThemeCss, commitEditing, commitSteps, createLeaf, leafFormatting, onLinkRequest, record, remarkOverflowWhenReady, renderChrome, setSelection, selectSlide, show, step,
+  beginEditing, cancelEditing, editNewText, onMathRequest, changeThemeCss, previewThemeCss, commitEditing, commitSteps, createLeaf, leafFormatting, onLinkRequest, record, remarkOverflowWhenReady, renderChrome, setSelection, selectSlide, show, step,
   type DeckEditorController, type DeckEditorOptions, type Editor,
 } from "./deckEditorCore.js";
 import { bindEditorEvents } from "./deckEditorInput.js";
@@ -57,6 +57,9 @@ function editorController(ed: Editor, resize: ResizeObserver | null): DeckEditor
     replace: (html, theme, label) => commitSteps(ed, [() => ({ ok: true, html })], label, undefined, theme),
     selectBlocks: (ids) => { commitEditing(ed); setSelection(ed, { slide: ed.selection.slide, blocks: [...ids] }); },
     editText: (block) => beginEditing(ed, block, null),
+    editTextAt: (block, at) => beginEditing(ed, block, at),
+    editNewText: (block) => editNewText(ed, block),
+    onMathRequest: (listener) => onMathRequest(ed, listener),
     editThemeCss: (css, label) => changeThemeCss(ed, css, label),
     previewThemeCss: (css) => previewThemeCss(ed, css),
     setZoom(zoom) { ed.zoom = zoom; renderChrome(ed); },

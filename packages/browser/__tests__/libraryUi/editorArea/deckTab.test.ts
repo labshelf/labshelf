@@ -234,6 +234,12 @@ describe("deck tab edit view", () => {
     t.body.dispose();
   });
 
+  it("L2c.2 gives the deck editor an image picker, so its Image button works", async () => {
+    const t = await mountEditor();
+    expect(typeof (editorOptions() as unknown as { pickImage?: unknown }).pickImage).toBe("function");
+    t.body.dispose();
+  });
+
   it("9.1b a missing or unknown view mounts the editor", async () => {
     const t = await mountEditor({ projectId: "p1", path: PATH, view: "slideshow" });
     expect(mockDeck.openDeckWorkspace).toHaveBeenCalledTimes(1);

@@ -167,6 +167,36 @@ function formatPx(value: number): string {
   return `${Object.is(rounded, -0) ? 0 : rounded}px`;
 }
 
+/** The smallest width and height in px the editor gives a block: the minimum of the resize gesture. */
+export const DECK_MIN_BLOCK_PX = 8;
+
+/**
+ * The rect the editor writes for a typed or dragged `rect` of a block now at `previous`: a value that is not a finite number stays as it
+ * was, a side is at least DECK_MIN_BLOCK_PX (with `keepRatio`, `previous` scaled so both sides are), and a strip of the block stays on
+ * the canvas so it can be found again. Rounded to 2 decimals. applyDeckEdit itself writes any non-negative size it is given.
+ */
+export function clampDeckRect(rect: { left: number; top: number; width: number; height: number }, previous: { left: number; top: number; width: number; height: number }, canvas: { width: number; height: number }, keepRatio = false): { left: number; top: number; width: number; height: number } {
+  const finite = (value: number, fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
+  let width = finite(rect.width, previous.width);
+  let height = finite(rect.height, previous.height);
+  if (keepRatio && previous.width > 0 && previous.height > 0) {
+    const asked = width !== previous.width ? width / previous.width : height / previous.height;
+    const scale = Math.max(asked, DECK_MIN_BLOCK_PX / previous.width, DECK_MIN_BLOCK_PX / previous.height);
+    width = previous.width * scale;
+    height = previous.height * scale;
+  } else {
+    width = Math.max(DECK_MIN_BLOCK_PX, width);
+    height = Math.max(DECK_MIN_BLOCK_PX, height);
+  }
+  const strip = Math.max(DECK_MIN_BLOCK_PX, Math.round(Math.min(canvas.width, canvas.height) / 40));
+  const within = (start: number, size: number, extent: number): number => {
+    const reach = Math.min(size, strip);
+    return Math.max(reach - size, Math.min(start, extent - reach));
+  };
+  const round = (value: number): number => Math.round(value * 100) / 100 + 0;
+  return { left: round(within(finite(rect.left, previous.left), width, canvas.width)), top: round(within(finite(rect.top, previous.top), height, canvas.height)), width: round(width), height: round(height) };
+}
+
 function checkRect(values: RectValues): string | null {
   for (const property of RECT_ORDER) {
     const value = values[property];

@@ -2,7 +2,7 @@
 // Spec 2.3: HTML decks run in the shell. openDeckWorkspace renders the shell's header, insert bar, zoom bar and status around the bare editor; the shell moved to shell/html/.
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { DECK, POSTER, INVALID, host, workspace, settle, openWs, root, header, toolbarOf, buttonIn, headerButton, zoomLabel, blockIds, lastChange, moveA, leftOfA } from "./shellHarness";
+import { DECK, POSTER, INVALID, host, workspace, settle, openWs, root, header, toolbarOf, buttonIn, headerButton, zoomLabel, blockIds, lastChange, moveA, leftOfA, stage } from "./shellHarness";
 
 describe("openDeckWorkspace renders the shell", () => {
   it("A4 mounts the shell root with data-format html, data-kind and data-mode visual", async () => {
@@ -33,11 +33,14 @@ describe("openDeckWorkspace renders the shell", () => {
     expect(root().dataset["kind"]).toBe("poster");
   });
 
-  it("A4 the header has Visual and Code mode tabs with Visual selected", async () => {
+  it("A4 a talk's header has Visual, Code and Grid mode tabs with Visual selected; a poster's has no Grid", async () => {
     await openWs();
     const tabs = Array.from(header()!.querySelectorAll<HTMLElement>("[role='tab']"));
-    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Visual", "Code"]);
-    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Visual", "Code", "Grid"]);
+    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
+    workspace!.destroy();
+    await openWs(POSTER);
+    expect(Array.from(header()!.querySelectorAll<HTMLElement>("[role='tab']")).map((t) => t.getAttribute("aria-label"))).toEqual(["Visual", "Code"]);
   });
 
   it("A4 the Code tab opens the HTML source view and the Visual tab selects back", async () => {
@@ -242,5 +245,84 @@ describe("the deck shell moved", () => {
       expect(target).not.toContain("deckShell");
       expect(fs.existsSync(path.resolve(core, target))).toBe(true);
     }
+  });
+});
+
+describe("a redraw never leaves the focus on the body", () => {
+  const leftTab = (name: string): HTMLButtonElement =>
+    Array.from(host.querySelectorAll<HTMLButtonElement>(".dsh-left [role='tab']")).find((tab) => tab.textContent === name)!;
+  const rows = (): HTMLButtonElement[] => Array.from(host.querySelectorAll<HTMLButtonElement>(".dsh-left .dw-tree-row"));
+
+  it("a focused Elements row that is rebuilt gives the focus to the stage", async () => {
+    await openWs();
+    leftTab("Elements").click();
+    const row = rows()[1]!;
+    row.focus();
+    row.click();
+    await settle();
+    expect(row.isConnected).toBe(false);
+    expect(document.activeElement).toBe(stage());
+  });
+
+  it("a chosen left tab keeps the focus although the tab row is rebuilt", async () => {
+    await openWs();
+    const tab = leftTab("Elements");
+    tab.focus();
+    tab.click();
+    await settle();
+    expect(tab.isConnected).toBe(false);
+    expect(document.activeElement).toBe(leftTab("Elements"));
+  });
+
+  it("a focused floating bar button gives the focus to the stage when the bar hides", async () => {
+    await openWs();
+    workspace!.selectBlocks(["a"]);
+    await settle();
+    const bar = host.querySelector<HTMLElement>(".dsh-floatbar")!;
+    expect(bar.hidden).toBe(false);
+    buttonIn(bar, "Duplicate")!.focus();
+    workspace!.selectBlocks([]);
+    await settle();
+    expect(bar.hidden).toBe(true);
+    expect(document.activeElement).toBe(stage());
+  });
+
+  it("a focused Undo button that becomes disabled gives the focus to the stage", async () => {
+    await openWs();
+    workspace!.edit([moveA(480)], "Move block");
+    await settle();
+    const undo = buttonIn(toolbarOf("Insert"), "Undo")!;
+    undo.focus();
+    undo.click();
+    await settle();
+    expect(undo.disabled).toBe(true);
+    expect(document.activeElement).toBe(stage());
+  });
+
+  it("a focus outside the shell is left where it is", async () => {
+    await openWs();
+    const outside = document.createElement("input");
+    document.body.append(outside);
+    outside.focus();
+    workspace!.selectBlocks(["a"]);
+    await settle();
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it("showing the Slides tab again brings the current slide into view", async () => {
+    await openWs();
+    leftTab("Elements").click();
+    await settle();
+    const revealed: Element[] = [];
+    const proto = Element.prototype as unknown as { scrollIntoView?: () => void };
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = function scrollIntoView(this: Element) { revealed.push(this); };
+    try {
+      leftTab("Slides").click();
+      await settle();
+    } finally {
+      proto.scrollIntoView = original;
+    }
+    expect(revealed).toContain(host.querySelector(".deck-editor-strip-list [aria-selected='true']"));
   });
 });

@@ -450,3 +450,126 @@ describe("openDeckEditor strip edits", () => {
     expect(optionsOf(editorStrip())).toHaveLength(3);
   });
 });
+
+// --- B10: the strip follows the current slide ---------------------------------------------------------------------------------------
+
+describe("mountSlideStrip follows the current slide", () => {
+  const proto = Element.prototype as unknown as { scrollIntoView?: unknown };
+  let scrolled: jest.Mock;
+  beforeEach(() => {
+    scrolled = jest.fn();
+    proto.scrollIntoView = scrolled;
+  });
+  afterEach(() => {
+    delete proto.scrollIntoView;
+  });
+
+  it("B10 a new current slide is scrolled into view at the nearest edge without taking the focus", async () => {
+    await mountStrip();
+    scrolled.mockClear();
+    strip!.update(3, 2);
+    expect(scrolled.mock.instances).toEqual([optionsOf(stripList())[2]]);
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("B10 a re-render with the same current slide asks for no scroll and keeps the scroll offset", async () => {
+    await mountStrip();
+    stripList().scrollTop = 240;
+    scrolled.mockClear();
+    strip!.update(3, 1);
+    strip!.update(4, 1);
+    expect(scrolled).not.toHaveBeenCalled();
+    expect(stripList().scrollTop).toBe(240);
+  });
+
+  it("B10 the shell keeps the strip attached through a slide change and an edit, so its scroll offset and focus survive", async () => {
+    await open();
+    const stripElement = editorStrip().closest<HTMLElement>(".dsh-strip")!;
+    const removed: Node[] = [];
+    const watch = new MutationObserver((records) => { for (const record of records) removed.push(...Array.from(record.removedNodes)); });
+    watch.observe(stripElement.parentElement!, { childList: true });
+    editorStrip().scrollTop = 240;
+    scrolled.mockClear();
+    editor!.selectSlide(2);
+    editor!.edit([(html) => applyDeckEdit(html, { kind: "move", block: "three", left: 300, top: 400 })], "Move block");
+    await settle();
+    watch.disconnect();
+    expect(removed).not.toContain(stripElement);
+    expect(editorStrip().scrollTop).toBe(240);
+    expect(scrolled.mock.instances).toEqual([optionsOf(editorStrip())[2]]);
+  });
+});
+
+// --- B11: the focus stays on a thumbnail after a strip action -----------------------------------------------------------------------
+
+/** A drag of one option onto another; jsdom has no DragEvent, and the strip reads only the optional dataTransfer. */
+function dragOnto(from: HTMLElement, to: HTMLElement): void {
+  const fire = (target: HTMLElement, type: string) => target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+  fire(from, "dragstart");
+  fire(to, "dragover");
+  fire(to, "drop");
+  fire(from, "dragend");
+}
+const focused = () => document.activeElement as HTMLElement;
+
+describe("openDeckEditor strip focus", () => {
+  it("B11 after a keyboard reorder the moved slide is current and focused, and Mod+D then Delete act without a click", async () => {
+    const onChange = await open();
+    editorCurrentOption().focus();
+    key(focused(), "ArrowDown", { altKey: true });
+    await settle();
+    expect(editor!.currentSlide()).toBe(1);
+    expect(focused()).toBe(optionsOf(editorStrip())[1]);
+    key(focused(), "d", MOD);
+    await settle();
+    expect(lastChange(onChange).label).toBe("Duplicate slide");
+    expect(editor!.currentSlide()).toBe(2);
+    expect(focused()).toBe(optionsOf(editorStrip())[2]);
+    key(focused(), "Delete");
+    await settle();
+    expect(lastChange(onChange).label).toBe("Delete slide");
+    expect(slideCount(lastChange(onChange).html)).toBe(3);
+    expect(focused()).toBe(editorCurrentOption());
+  });
+
+  it("B11 after a drag reorder the moved slide is current and focused, and Mod+D then Delete act without a click", async () => {
+    const onChange = await open();
+    const options = optionsOf(editorStrip());
+    dragOnto(options[0]!, options[2]!);
+    await settle();
+    expect(lastChange(onChange)).toEqual({ html: edited(DECK, { kind: "moveSlide", from: 0, to: 2 }), theme: THEME, label: "Move slide" });
+    expect(editor!.currentSlide()).toBe(2);
+    expect(focused()).toBe(optionsOf(editorStrip())[2]);
+    key(focused(), "d", MOD);
+    await settle();
+    expect(lastChange(onChange).label).toBe("Duplicate slide");
+    expect(slideCount(lastChange(onChange).html)).toBe(4);
+    key(focused(), "Delete");
+    await settle();
+    expect(lastChange(onChange).label).toBe("Delete slide");
+    expect(slideCount(lastChange(onChange).html)).toBe(3);
+  });
+
+  it("B11 the Duplicate slide and Delete slide buttons leave the focus on the current thumbnail, not on the body", async () => {
+    await open();
+    editorStripButton("Duplicate slide").focus();
+    editorStripButton("Duplicate slide").click();
+    await settle();
+    expect(focused()).toBe(optionsOf(editorStrip())[1]);
+    editorStripButton("Delete slide").focus();
+    editorStripButton("Delete slide").click();
+    await settle();
+    expect(focused()).toBe(editorCurrentOption());
+    expect(focused()).not.toBe(document.body);
+  });
+
+  it("B11 a slide change from outside the strip leaves the focus where it was", async () => {
+    await open();
+    const stageElement = host.querySelector<HTMLElement>(".deck-editor-stage")!;
+    stageElement.focus();
+    editor!.selectSlide(2);
+    await settle();
+    expect(focused()).toBe(stageElement);
+  });
+});

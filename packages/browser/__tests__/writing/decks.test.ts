@@ -17,6 +17,9 @@ function writableFs() {
   };
 }
 
+/** A picker that answers with the choice after running the create step, as the gallery dialog does on Create. */
+const picking = (picked: DeckTemplateChoice) => async (_init: unknown, create?: (choice: DeckTemplateChoice) => Promise<void>) => { await create?.(picked); return picked; };
+
 const choice = (over: Partial<DeckTemplateChoice>): DeckTemplateChoice => ({
   kind: "talk", format: "html", template: "generic", title: "My Defense", size: { w: 1920, h: 1080, unit: "px" }, style: null, ...over,
 });
@@ -24,17 +27,17 @@ const choice = (over: Partial<DeckTemplateChoice>): DeckTemplateChoice => ({
 describe("createDeck", () => {
   it("writes a visual presentation into talks/<name>/ and asks the picker for the kind", async () => {
     const fs = writableFs();
-    const pick = jest.fn(async () => choice({}));
+    const pick = jest.fn(picking(choice({})));
     expect(await createDeck(fs, project, "talk", { pick })).toBe("talks/my-defense/deck.html");
     expect(await fs.readText("/projects/p/talks/my-defense/deck.html")).toContain('data-deck="talk"');
     expect(await fs.exists("/projects/p/talks/my-defense/theme.css")).toBe(true);
-    expect(pick).toHaveBeenCalledWith({ kind: "talk", formats: ["html", "latex"], kits: [] });
+    expect(pick).toHaveBeenCalledWith({ kind: "talk", formats: ["html", "latex"], kits: [] }, expect.any(Function));
   });
 
   it("writes a LaTeX poster into posters/<name>/main.tex", async () => {
     const fs = writableFs();
     const picked = choice({ kind: "poster", format: "latex", title: "Big Poster", size: { w: 841, h: 1189, unit: "mm" } });
-    expect(await createDeck(fs, project, "poster", { pick: async () => picked })).toBe("posters/big-poster/main.tex");
+    expect(await createDeck(fs, project, "poster", { pick: picking(picked) })).toBe("posters/big-poster/main.tex");
     expect(await fs.readText("/projects/p/posters/big-poster/main.tex")).toContain("labshelf: poster");
   });
 
@@ -42,5 +45,16 @@ describe("createDeck", () => {
     const fs = writableFs();
     expect(await createDeck(fs, project, "talk", { pick: async () => null })).toBeUndefined();
     expect(await fs.exists("/projects/p/talks")).toBe(false);
+  });
+
+  it("runs the folder writes as the picker's create step, so a failed write reaches the open dialog", async () => {
+    const fs = { ...writableFs(), writeText: async () => { throw new Error("The disk is full."); } };
+    let failure: unknown;
+    const pick = async (_init: unknown, create?: (picked: DeckTemplateChoice) => Promise<void>) => {
+      await create?.(choice({})).catch((error: unknown) => { failure = error; });
+      return null;
+    };
+    expect(await createDeck(fs, project, "talk", { pick })).toBeUndefined();
+    expect(failure).toEqual(new Error("The disk is full."));
   });
 });

@@ -217,4 +217,12 @@ describe("sameSourcePath", () => {
   it("6.1f stays case-sensitive for paths without a drive letter", () => {
     expect(sameSourcePath("/P/x.tex", "/p/x.tex", "/")).toBe(false);
   });
+
+  it("B14.2 lists only the real frames of an included file that defines a frame macro", () => {
+    const part = "\\newcommand{\\myframe}{\\begin{frame}{Macro}\\end{frame}}\n\\begin{frame}{Real}\nx\n\\end{frame}\n\\begin{verbatim}\n\\input{ghost}\n\\end{verbatim}\n";
+    const main = beamer("\\input{part}\n", "\\begin{frame}{Main}\\end{frame}\n");
+    const files: Record<string, string> = { "main.tex": main, "part.tex": part, "ghost.tex": "\\begin{frame}{Ghost}\\end{frame}\n" };
+    expect(readSourceDeckBlocks("latex", "talk", part).map((node) => [node.kind, node.title, node.line])).toEqual([["slide", "Real", 2]]);
+    expect(readSourceDeckProject("latex", "talk", "main.tex", (path) => files[path]).map((node) => [node.title, node.file])).toEqual([["Real", "part.tex"], ["Main", undefined]]);
+  });
 });

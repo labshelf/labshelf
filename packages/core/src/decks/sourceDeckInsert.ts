@@ -1,6 +1,6 @@
 // Edits a node of a source deck tree as a whole: a new element after it or at the end of its body, and moving, duplicating or deleting it among its siblings.
 import type { SourceDeckNode, SourceDeckRange } from "./sourceDeckBlocks.js";
-import type { SourceDeckChange } from "./sourceDeckEdit.js";
+import { FIGURE_PLACEHOLDER, SNIPPET_CURSOR, indentAt, placeSnippet, sourceDeckFigure, type SourceDeckChange } from "./sourceDeckEdit.js";
 import { lineStart } from "./sourceDeckOutline.js";
 import type { SourceDeckFormat } from "./sourceDecks.js";
 import { trimEnd } from "./sourceDeckScan.js";
@@ -8,30 +8,38 @@ import { trimEnd } from "./sourceDeckScan.js";
 /** The elements the insert toolbar adds. */
 export type SourceDeckElementKind = "text" | "figure" | "equation" | "table" | "list";
 
-const LATEX_ELEMENT: Record<SourceDeckElementKind, (src: string) => string> = {
-  text: () => "New text.",
-  figure: (src) => `\\begin{center}\n  \\includegraphics[width=0.8\\linewidth]{${src}}\n\\end{center}`,
-  equation: () => "\\[ E = mc^2 \\]",
-  table: () => "\\begin{tabular}{ll}\n  A & B \\\\\n  1 & 2\n\\end{tabular}",
-  list: () => "\\begin{itemize}\n  \\item First point\n  \\item Second point\n\\end{itemize}",
+/** Each element's source, the cursor's marker at the start of its placeholder text. */
+const LATEX_ELEMENT: Record<SourceDeckElementKind, (src?: string) => string> = {
+  text: () => `${SNIPPET_CURSOR}New text.`,
+  figure: (src) => `\\begin{center}\n  ${SNIPPET_CURSOR}${sourceDeckFigure("latex", "0.8", src)}\n\\end{center}`,
+  equation: () => `\\[ ${SNIPPET_CURSOR}E = mc^2 \\]`,
+  table: () => `\\begin{tabular}{ll}\n  ${SNIPPET_CURSOR}A & B \\\\\n  1 & 2\n\\end{tabular}`,
+  list: () => `\\begin{itemize}\n  \\item ${SNIPPET_CURSOR}First point\n  \\item Second point\n\\end{itemize}`,
 };
 
-const TYPST_ELEMENT: Record<SourceDeckElementKind, (src: string) => string> = {
-  text: () => "New text.",
-  figure: (src) => `#figure(image("${src}", width: 80%), caption: [Caption])`,
-  equation: () => "$ E = m c^2 $",
-  table: () => "#table(columns: 2, [A], [B], [1], [2])",
-  list: () => "- First point\n- Second point",
+const TYPST_ELEMENT: Record<SourceDeckElementKind, (src?: string) => string> = {
+  text: () => `${SNIPPET_CURSOR}New text.`,
+  figure: (src) => `${SNIPPET_CURSOR}#figure(${sourceDeckFigure("typst", "80%", src)}, caption: [Caption])`,
+  equation: () => `$ ${SNIPPET_CURSOR}E = m c^2 $`,
+  table: () => `${SNIPPET_CURSOR}#table(columns: 2, [A], [B], [1], [2])`,
+  list: () => `- ${SNIPPET_CURSOR}First point\n- Second point`,
 };
-
-/** The leading whitespace of the line that holds `offset`. */
-const indentAt = (text: string, offset: number): string => /^[ \t]*/.exec(text.slice(lineStart(text, offset)))![0];
 
 /**
  * A new element of `kind` after `target`: at the end of a container's body (a column, block or slide), else right after an element,
- * as its own paragraph with the indentation of its neighbour. `src` is the figure's path. Null for a container without a body.
+ * as its own paragraph with the indentation of its neighbour; the cursor goes to the start of its placeholder text. `src` is the
+ * figure's path: without one the figure is a placeholder that builds with no file, and a figure with one takes the place of an untouched
+ * placeholder in the target. Null for a container without a body.
  */
-export function insertSourceElement(format: SourceDeckFormat, text: string, target: Pick<SourceDeckNode, "range" | "bodyRange" | "children">, kind: SourceDeckElementKind, src = "figure"): SourceDeckChange | null {
+export function insertSourceElement(format: SourceDeckFormat, text: string, target: Pick<SourceDeckNode, "range" | "bodyRange" | "children">, kind: SourceDeckElementKind, src?: string): SourceDeckChange | null {
+  if (kind === "figure" && src !== undefined) {
+    const [from, to] = target.bodyRange ?? target.range;
+    const placeholder = FIGURE_PLACEHOLDER[format].exec(text.slice(from, to));
+    if (placeholder) {
+      const start = from + placeholder.index;
+      return { text: text.slice(0, start) + sourceDeckFigure(format, placeholder[1]!, src) + text.slice(start + placeholder[0].length), cursor: start };
+    }
+  }
   let at: number; let indent: string;
   if (target.children) {
     if (!target.bodyRange) return null;
@@ -44,8 +52,7 @@ export function insertSourceElement(format: SourceDeckFormat, text: string, targ
   }
   const snippet = (format === "latex" ? LATEX_ELEMENT : TYPST_ELEMENT)[kind](src).replace(/\n/g, `\n${indent}`);
   const empty = target.children !== undefined && target.children.length === 0 && at === target.bodyRange?.[0];
-  const insert = `${empty ? "\n" : "\n\n"}${indent}${snippet}`;
-  return { text: text.slice(0, at) + insert + text.slice(at), cursor: at + insert.length };
+  return placeSnippet(text, at, `${empty ? "\n" : "\n\n"}${indent}${snippet}`);
 }
 
 /** A node's span with the whole lines it stands alone on, so moving or deleting it leaves no blank indentation behind. */

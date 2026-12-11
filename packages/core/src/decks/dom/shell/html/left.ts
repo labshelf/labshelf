@@ -42,7 +42,7 @@ const insertMenu = (ctx: ShellContext, anchor: HTMLElement): void =>
   showMenu(anchor, INSERTS.map(([kind, label, icon]) => ({ label, icon, disabled: kind === "image" && !ctx.options.pickImage, onSelect: () => void insertBlock(ctx, kind) })));
 
 /** The strip edits keep the shown slide on the slide they made or moved. */
-function stripEdit(ctx: ShellContext, edit: DeckEdit, label: string): void {
+export function stripEdit(ctx: ShellContext, edit: DeckEdit, label: string): void {
   ctx.edit([(html) => applyDeckEdit(html, edit)], label);
   const to = edit.kind === "addSlide" ? edit.at : edit.kind === "duplicateSlide" ? edit.slide + 1 : edit.kind === "deleteSlide" ? Math.max(0, edit.slide - 1) : edit.kind === "moveSlide" ? edit.to : undefined;
   if (to !== undefined) ctx.editor.selectSlide(to);
@@ -78,7 +78,15 @@ function draw(ls: LeftState, root: HTMLElement): void {
   const { ctx } = ls;
   const talk = ctx.view.model?.kind !== "poster";
   const names = talk ? ([["slides", "Slides"], ["elements", "Elements"]] as const) : ([["slides", "Structure"], ["elements", "Elements"]] as const);
-  const tabRow = tabs(names, ls.tab, (tab) => { ls.tab = tab; draw(ls, root); });
+  // The strip was hidden under the other tab, which reset its scroll: showing it again brings the current slide back into view.
+  const tabRow = tabs(names, ls.tab, (tab) => {
+    const focused = root.contains(root.ownerDocument.activeElement);
+    ls.tab = tab;
+    draw(ls, root);
+    // The tab row was rebuilt: the chosen tab keeps the focus its old button had.
+    if (focused) root.querySelector<HTMLElement>("[role='tab'][aria-selected='true']")?.focus({ preventScroll: true });
+    if (tab === "slides") ls.strip?.reveal();
+  });
   ls.stripHost.hidden = !(talk && ls.tab === "slides");
   if (talk && ls.tab === "slides" && !ctx.view.readOnly) syncStrip(ls);
   let content: HTMLElement[];
@@ -86,13 +94,16 @@ function draw(ls: LeftState, root: HTMLElement): void {
   else if (ls.tab === "slides") { drawOverview(ls); content = [renderElement("div", { class: "dsh-overview" }, ls.overview), renderElement("div", { class: "dw-panel-heading", text: "Blocks" }), renderElement("div", { class: "dw-tree", role: "tree", "aria-label": "Blocks" }, ...blockRows(ctx)), addButton("Add block", (anchor) => insertMenu(ctx, anchor))]; }
   else content = [palette(ctx)];
   ls.body.replaceChildren(...content);
-  root.replaceChildren(renderElement("div", { class: "dsh-left-head", text: talk ? "Talk" : "Poster" }), tabRow, ls.stripHost, ls.body);
+  // Only the head and the tabs are replaced: re-inserting the strip would take the focus from its thumbnail and reset its scroll.
+  while (root.firstChild !== ls.stripHost) root.firstChild!.remove();
+  ls.stripHost.before(renderElement("div", { class: "dsh-left-head", text: talk ? "Talk" : "Poster" }), tabRow);
 }
 
-export function createLeftPanel(ctx: ShellContext): { element: HTMLElement; render(): void; destroy(): void } {
+export function createLeftPanel(ctx: ShellContext): { element: HTMLElement; thumbnails: DeckThumbnails; render(): void; destroy(): void } {
   const element = renderElement("aside", { class: "dw-structure dsh-left", "aria-label": "Structure" });
   const thumbnails = createDeckThumbnails({ deck: () => ({ html: ctx.view.html, theme: ctx.view.theme, canvas: canvasOf(ctx) }), resolveAsset: ctx.options.resolveAsset, ...(ctx.options.assetOrigin ? { assetOrigin: ctx.options.assetOrigin } : {}), ...(ctx.options.loadMath ? { loadMath: ctx.options.loadMath } : {}) });
   const ls: LeftState = { ctx, tab: "slides", strip: null, thumbnails, overview: renderElement("img", { class: "dsh-overview-image", alt: "Poster overview" }), overviewKey: "", body: renderElement("div", { class: "dsh-left-body" }), stripHost: renderElement("div", { class: "dsh-strip" }) };
+  element.append(ls.stripHost, ls.body);
   let shown = "";
   return {
     element,
@@ -102,6 +113,7 @@ export function createLeftPanel(ctx: ShellContext): { element: HTMLElement; rend
       const key = `${view.slide}|${view.blocks.join()}|${view.readOnly}|${view.theme}|${view.html}`;
       if (key !== shown) { shown = key; draw(ls, element); }
     },
+    thumbnails,
     destroy: () => ls.strip?.destroy(),
   };
 }

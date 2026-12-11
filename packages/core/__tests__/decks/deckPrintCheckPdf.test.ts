@@ -2,7 +2,8 @@
  * Spec 10c.1: pdfImagePlacements walks a pdf.js operator list and returns each painted image as a box in PDF points
  * from the page top left, with its pixel size.
  */
-import { pdfImagePlacements, type PdfOperatorCodes } from "../../src/decks/deckPrintCheckPdf";
+import { checkPosterPrint } from "../../src/decks/deckPrintCheck";
+import { pdfImagePlacements, pdfPrintCheckInput, tikzposterWatermarkRuns, type PdfOperatorCodes, type PdfTextBox } from "../../src/decks/deckPrintCheckPdf";
 
 const codes: PdfOperatorCodes = {
   save: 1,
@@ -198,5 +199,72 @@ describe("print check core PDF walker", () => {
       PAGE_H,
     );
     expect(out).toEqual([{ left: 50, top: 640, width: 200, height: 100, pixelWidth: 1000, pixelHeight: 500 }]);
+  });
+});
+
+// B21: the text runs below are what pdf.js gives for real builds of the Generic scaffold with the class watermark left on
+// (A0 portrait under XeLaTeX, A2 landscape under pdflatex), in points from the page's top left.
+describe("the tikzposter watermark", () => {
+  const A0_PAGE = { width: 2383.94, height: 3370.39 };
+  const A0_WATERMARK: PdfTextBox[] = [
+    { text: "L", pt: 17.22, left: 2231.86, top: 3338.19, width: 11.64 },
+    { text: "A", pt: 11.96, left: 2237.3, top: 3340.17, width: 10.16 },
+    { text: "TEX", pt: 17.22, left: 2244.88, top: 3338.19, width: 35.78 },
+    { text: "Ti", pt: 17.22, left: 2285.86, top: 3338.19, width: 15.8 },
+    { text: "k", pt: 17.22, left: 2301.66, top: 3338.19, width: 7.75 },
+    { text: "Z", pt: 17.22, left: 2310.17, top: 3338.19, width: 9.69 },
+    { text: "poster", pt: 17.22, left: 2319.86, top: 3338.19, width: 52.9 },
+  ];
+  const A2_PAGE = { width: 1683.78, height: 1190.55 };
+  const A2_WATERMARK: PdfTextBox[] = [
+    { text: "L", pt: 9.96, left: 1595.92, top: 1167.22, width: 5.98 },
+    { text: "A", pt: 6.97, left: 1598.31, top: 1168.15, width: 5.27 },
+    { text: "TEX", pt: 9.96, left: 1602.08, top: 1167.22, width: 18.06 },
+    { text: "Ti", pt: 9.96, left: 1623.45, top: 1167.22, width: 9.96 },
+    { text: "k", pt: 9.96, left: 1633.4, top: 1167.22, width: 4.58 },
+    { text: "Z", pt: 9.96, left: 1639.04, top: 1167.22, width: 6.09 },
+    { text: "poster", pt: 9.96, left: 1645.13, top: 1167.22, width: 27.49 },
+  ];
+  // A title band and one block near the top of the A0 page: the poster fills about a fifth of its height.
+  const A0_CONTENT: PdfTextBox[] = [
+    { text: "Cell migration", pt: 61.68, left: 900, top: 120, width: 580 },
+    { text: "What the problem is and why it matters.", pt: 29.75, left: 110, top: 560, width: 640 },
+    { text: "What you found, with the numbers that matter.", pt: 29.75, left: 1650, top: 640, width: 620 },
+  ];
+
+  it("finds the runs of the watermark in the bottom right corner, whatever the paper and the engine", () => {
+    expect([...tikzposterWatermarkRuns([...A0_CONTENT, ...A0_WATERMARK], A0_PAGE)]).toEqual([3, 4, 5, 6, 7, 8, 9]);
+    expect([...tikzposterWatermarkRuns(A2_WATERMARK, A2_PAGE)]).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it("keeps the same words when they are not in the bottom right corner, and text that only mentions the class", () => {
+    const inABlock = A0_WATERMARK.map((run) => ({ ...run, left: run.left - 1200, top: run.top - 1500 }));
+    expect(tikzposterWatermarkRuns([...A0_CONTENT, ...inABlock], A0_PAGE).size).toBe(0);
+    const mention: PdfTextBox[] = [{ text: "Made with LaTeX and Tikzposter", pt: 17.22, left: 2000, top: 3338.19, width: 370 }];
+    expect(tikzposterWatermarkRuns(mention, A0_PAGE).size).toBe(0);
+    expect(tikzposterWatermarkRuns(A0_WATERMARK.slice(0, 5), A0_PAGE).size).toBe(0);
+  });
+
+  it("never throws on malformed runs", () => {
+    expect(tikzposterWatermarkRuns(null as never, A0_PAGE).size).toBe(0);
+    expect(tikzposterWatermarkRuns([null, { text: 3 }] as never, null as never).size).toBe(0);
+  });
+
+  it("reports an underfilled poster as underfill and no margin issue for the watermark", () => {
+    const issues = checkPosterPrint(pdfPrintCheckInput(A0_PAGE, [...A0_CONTENT, ...A0_WATERMARK], []));
+    expect(issues.map((issue) => issue.kind)).toEqual(["underfill"]);
+    expect(issues[0]).toMatchObject({ kind: "underfill", dimension: "height", empty: "bottom" });
+  });
+
+  it("reports nothing for a poster that fills its page, with the watermark present", () => {
+    const filled: PdfTextBox[] = [...A0_CONTENT, { text: "References", pt: 29.75, left: 110, top: 3200, width: 300 }];
+    expect(checkPosterPrint(pdfPrintCheckInput(A0_PAGE, [...filled, ...A0_WATERMARK], []))).toEqual([]);
+  });
+
+  it("gives boxes in mm with each run's own index, so a text entry still names its run", () => {
+    const input = pdfPrintCheckInput({ width: 720, height: 1440 }, [{ text: "a", pt: 72, left: 72, top: 144, width: 36 }, { text: "b", pt: 0, left: 0, top: 0, width: 5 }, { text: "c", pt: 36, left: 0, top: 720, width: 72 }], [{ left: 72, top: 72, width: 144, height: 72, pixelWidth: 600, pixelHeight: 300 }]);
+    expect(input.page).toEqual({ width: 254, height: 508 });
+    expect(input.texts).toEqual([{ box: { left: 25.4, top: 50.8, width: 12.7, height: 25.4 }, block: "", index: 0 }, { box: { left: 0, top: 254, width: 25.4, height: 12.7 }, block: "", index: 2 }]);
+    expect(input.images).toEqual([{ box: { left: 25.4, top: 25.4, width: 50.8, height: 25.4 }, pixelWidth: 600, pixelHeight: 300, block: "", index: 0 }]);
   });
 });

@@ -144,3 +144,72 @@ describe("8.3d the panel with several blocks", () => {
     expect(rectOf(lastChange(onChange).html, "a")!.left).toBe(0);
   });
 });
+
+describe("the Arrange fields keep the block visible and reachable", () => {
+  const fieldInput = (label: string): HTMLInputElement =>
+    Array.from(host.querySelectorAll<HTMLElement>(".dsh-props .dw-field")).find((field) => field.querySelector(".dw-field-label")?.textContent === label)!.querySelector("input")!;
+  async function openArrange(): Promise<ReturnType<typeof openWs>> {
+    const onChange = await openWs();
+    await choose(["a"]);
+    Array.from(host.querySelectorAll<HTMLButtonElement>("[role='tab']")).find((tab) => tab.textContent === "Arrange")!.click();
+    return onChange;
+  }
+  async function type(label: string, value: string): Promise<void> {
+    const element = fieldInput(label);
+    element.value = value;
+    element.dispatchEvent(new Event("change"));
+    await settle();
+  }
+
+  it("typing 0 in Width writes the minimum width and the field shows it", async () => {
+    const onChange = await openArrange();
+    await type("Width (px)", "0");
+    expect(rectOf(lastChange(onChange).html, "a")).toEqual({ left: 240, top: 400, width: 8, height: 160 });
+    expect(fieldInput("Width (px)").value).toBe("8");
+  });
+
+  it("a negative Height becomes the minimum height", async () => {
+    const onChange = await openArrange();
+    await type("Height (px)", "-40");
+    expect(rectOf(lastChange(onChange).html, "a")!.height).toBe(8);
+    expect(fieldInput("Height (px)").value).toBe("8");
+  });
+
+  it("an X far outside the slide keeps a strip of the block on it", async () => {
+    const onChange = await openArrange();
+    await type("X (px)", "99999");
+    expect(rectOf(lastChange(onChange).html, "a")!.left).toBe(1893);
+    expect(fieldInput("X (px)").value).toBe("1893");
+  });
+
+  it("an emptied Width changes nothing and the field shows the width again", async () => {
+    const onChange = await openArrange();
+    const before = onChange.mock.calls.length;
+    await type("Width (px)", "");
+    expect(onChange.mock.calls.length).toBe(before);
+    expect(fieldInput("Width (px)").value).toBe("400");
+  });
+
+  it("with the aspect locked a typed Width scales the height without rounding it", async () => {
+    const onChange = await openArrange();
+    named("Keep the aspect ratio")!.click();
+    await type("Width (px)", "333");
+    expect(rectOf(lastChange(onChange).html, "a")).toEqual({ left: 240, top: 400, width: 333, height: 133.2 });
+    expect(fieldInput("Height (px)").value).toBe("133");
+  });
+
+  it("with the aspect locked a Width under the minimum keeps both sides at least the minimum", async () => {
+    const onChange = await openArrange();
+    named("Keep the aspect ratio")!.click();
+    await type("Width (px)", "1");
+    expect(rectOf(lastChange(onChange).html, "a")).toEqual({ left: 240, top: 400, width: 20, height: 8 });
+    expect(fieldInput("Width (px)").value).toBe("20");
+  });
+
+  it("Width and Height have the minimum block size as their min", async () => {
+    await openArrange();
+    expect(fieldInput("Width (px)").min).toBe("8");
+    expect(fieldInput("Height (px)").min).toBe("8");
+    expect(fieldInput("X (px)").min).toBe("");
+  });
+});

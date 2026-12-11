@@ -3,7 +3,7 @@
 import { deckCanvasPx } from "../../../../../src/decks/deckSizes";
 import { parseDeck } from "../../../../../src/decks/deckParse";
 import { readPosterLayout } from "../../../../../src/decks/posterSections";
-import { DECK, POSTER, THEME, lastChange, openWs, settle, workspace } from "./shellHarness";
+import { DECK, POSTER, THEME, host, lastChange, openWs, settle, workspace } from "./shellHarness";
 import {
   SECTIONED, anyButton, boxesOf, callCount, chooseCustom, chooseOrientation, choosePreset, control, insertButton, layoutOf, openPanel, openSectioned, panel,
   panelButton, pick, presetSelect, props, reflowed, sectionEl, sectionIds, sectionedHtml, setField, settingsOf, sizeOf, stylePanel,
@@ -457,6 +457,31 @@ describe("section content (10.3d)", () => {
     expect(["s1", "s2", "s3", "s4"]).not.toContain(column0[1]);
   });
 
+  it("Add section below selects the new section and opens its title for typing, the placeholder selected", async () => {
+    const onChange = await openSectioned({ pickImage: async () => undefined });
+    workspace!.selectBlocks(["s1"]);
+    await settle();
+    openPanel();
+    panelButton("Add section below")!.click();
+    await settle();
+    const id = layoutOf(lastChange(onChange)).columns[0]![1]!.id;
+    const frame = host.querySelector<HTMLIFrameElement>("iframe.deck-editor-frame")!.contentDocument!;
+    expect(frame.querySelector(`[data-block="${id}"] h2`)!.getAttribute("contenteditable")).toBe("true");
+    expect(frame.getSelection()!.toString()).toBe("New section");
+    expect(callCount(onChange)).toBe(1);
+  });
+
+  it("Use sections opens the title of the first new section for typing", async () => {
+    const onChange = await openWs(POSTER);
+    openPanel();
+    panelButton("Use sections")!.click();
+    await settle();
+    const id = layoutOf(lastChange(onChange)).columns[0]![0]!.id;
+    const frame = host.querySelector<HTMLIFrameElement>("iframe.deck-editor-frame")!.contentDocument!;
+    expect(frame.querySelector(`[data-block="${id}"] h2`)!.getAttribute("contenteditable")).toBe("true");
+    expect(frame.getSelection()!.toString()).toBe("New section");
+  });
+
   it("10.3d a read-only deck disables the section actions", async () => {
     await openWs(sectionedHtml("841x1189mm", "Bad_Id"), { pickImage: async () => "assets/fig.png" });
     const poster = insertButton("Poster");
@@ -466,5 +491,26 @@ describe("section content (10.3d)", () => {
       const button = panelButton(name);
       if (button) expect(button.disabled).toBe(true);
     }
+  });
+});
+
+describe("Poster Settings length bounds", () => {
+  const margin = (): HTMLInputElement => control("Content margin") as unknown as HTMLInputElement;
+
+  it("a content margin beyond the bound is refused with the bound, and the field keeps the last valid value", async () => {
+    const onChange = await openSectioned();
+    openPanel();
+    const before = margin().value;
+    expect(margin().getAttribute("max")).toBe("6.3");
+    const calls = callCount(onChange);
+    setField("Content margin", "50");
+    await settle();
+    expect(callCount(onChange)).toBe(calls);
+    expect(margin().value).toBe(before);
+    expect(panel()!.textContent).toContain("At most 6.3 cm on this poster");
+    setField("Content margin", "1");
+    await settle();
+    expect(callCount(onChange)).toBe(calls + 1);
+    expect(panel()!.textContent).not.toContain("At most");
   });
 });

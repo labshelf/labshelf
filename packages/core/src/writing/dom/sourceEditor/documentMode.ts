@@ -3,14 +3,18 @@ import { collab, getSyncedVersion, receiveUpdates, sendableUpdates, type Update 
 import { ChangeSet, Compartment, EditorState, Facet, Transaction, type Extension } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type PluginValue, type ViewUpdate } from "@codemirror/view";
 import { listChanges, type SourceUpdate } from "../../authority.js";
+import { dropUndoHistory } from "./editorSupport.js";
 import { fromDisk } from "./openEditors.js";
 
 export interface SourceDocument {
   text: string; lineBreak: "\n" | "\r\n"; version: number; dirty: boolean;
   /** Sends the editor's unconfirmed updates made on top of `version`. */
   push(version: number, updates: SourceUpdate[]): void;
-  /** Host updates and confirmations of the editor's own; `resync` replaces the text. */
-  subscribe(listener: { updates(version: number, updates: SourceUpdate[]): void; resync(text: string, version: number): void; dirty(dirty: boolean): void }): () => void;
+  /**
+   * Host updates and confirmations of the editor's own; `resync` replaces the text. `hostUndo` marks updates made by the host's own undo
+   * or redo of the document, after which the editor's undo history no longer applies.
+   */
+  subscribe(listener: { updates(version: number, updates: SourceUpdate[], hostUndo?: boolean): void; resync(text: string, version: number): void; dirty(dirty: boolean): void }): () => void;
   save(): void;
 }
 
@@ -58,7 +62,7 @@ class DocumentConnection implements PluginValue, DocumentSync {
 
   constructor(private readonly view: EditorView, private readonly document: SourceDocument, private readonly sync: Compartment, private readonly clientID: string) {
     this.unsubscribe = document.subscribe({
-      updates: (version, updates) => this.receive(version, updates),
+      updates: (version, updates, hostUndo) => this.receive(version, updates, hostUndo === true),
       resync: (text, version) => this.resync(text, version),
       dirty: (dirty) => this.reportDirty(dirty),
     });
@@ -114,7 +118,7 @@ class DocumentConnection implements PluginValue, DocumentSync {
   }
 
   /** `version` is the host's version after `updates`; updates the editor already has are skipped. */
-  private receive(version: number, updates: SourceUpdate[]): void {
+  private receive(version: number, updates: SourceUpdate[], hostUndo: boolean): void {
     const synced = getSyncedVersion(this.view.state);
     const start = version - updates.length;
     // A gap means updates were missed; the host resyncs the editor then.
@@ -128,6 +132,8 @@ class DocumentConnection implements PluginValue, DocumentSync {
     });
     const before = pending.length;
     this.view.dispatch(receiveUpdates(this.view.state, fresh));
+    // The host undid or redid an edit the editor's history also holds; undoing it here again would restore the same text twice.
+    if (hostUndo) dropUndoHistory(this.view);
     this.inFlight = Math.max(0, this.inFlight - (before - this.pending().length));
     this.afterSync();
   }
@@ -146,6 +152,8 @@ class DocumentConnection implements PluginValue, DocumentSync {
         annotations: [Transaction.addToHistory.of(false), Transaction.remote.of(true), fromDisk.of(true)],
       });
       this.view.dispatch({ effects: this.sync.reconfigure(collab({ startVersion: version, clientID: this.clientID })) });
+      // The steps of the old text have no place in the new one.
+      dropUndoHistory(this.view);
     } finally {
       this.resyncing = false;
     }

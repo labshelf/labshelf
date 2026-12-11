@@ -435,3 +435,43 @@ describe("switchPosterOrientation", () => {
     expect(px(prop(twice.theme, "--poster-header-height"))).toBeCloseTo(500, 0);
   });
 });
+
+describe("Poster Settings bounds in the edits", () => {
+  const html = fourSections();
+  const refused = (change: Parameters<typeof setPosterSettings>[2]): string => {
+    const result = setPosterSettings(html, THEME, change);
+    return result.ok ? "" : result.error;
+  };
+
+  it("refuses a margin or header height beyond its bound and accepts the bound", () => {
+    expect(refused({ sectionMargin: 240.01 })).toMatch(/section margin must be at most 240 px/);
+    expect(refused({ contentMargin: 1890 })).toMatch(/content margin must be at most 144 px/);
+    expect(refused({ headerHeight: 1153 })).toMatch(/header height must be at most 1152 px/);
+    expect(setPosterSettings(html, THEME, { sectionMargin: 240, contentMargin: 80, headerHeight: 1152 }).ok).toBe(true);
+    expect(refused({ sectionMargin: 240, contentMargin: 81 })).toMatch(/content margin must be at most 80 px/);
+  });
+
+  it("more columns clamp a content margin that no longer fits", () => {
+    const set = must(setPosterSettings(html, THEME, { contentMargin: 144 }));
+    const six = must(setPosterSettings(set.html, set.theme, { columns: [1, 1, 1, 1, 1, 1] }));
+    expect(px(prop(six.theme, "--poster-content-margin"))).toBe(66);
+  });
+
+  it("a smaller size and a switched orientation clamp the margins that no longer fit", () => {
+    const wide = must(setPosterSettings(html, THEME, { size: { w: 30, h: 20, unit: "in" } }));
+    const set = must(setPosterSettings(wide.html, wide.theme, { contentMargin: 224, sectionMargin: 48 }));
+    const turned = must(switchPosterOrientation(set.html, set.theme));
+    expect(px(prop(turned.theme, "--poster-content-margin"))).toBe(144);
+    const small = must(setPosterSettings(set.html, set.theme, { size: { w: 10, h: 5, unit: "in" } }));
+    expect(px(prop(small.theme, "--poster-section-margin"))).toBe(48);
+    expect(px(prop(small.theme, "--poster-content-margin"))).toBe(64);
+    const tiny = must(setPosterSettings(set.html, set.theme, { size: { w: 5, h: 4, unit: "in" } }));
+    expect(px(prop(tiny.theme, "--poster-section-margin"))).toBe(48);
+    expect(px(prop(tiny.theme, "--poster-content-margin"))).toBe(24);
+  });
+
+  it("an edit leaves a theme within the bounds as it was", () => {
+    const set = must(setPosterSettings(html, THEME, { contentMargin: 144 }));
+    expect(must(reflowPoster(set.html, set.theme)).theme).toBe(set.theme);
+  });
+});

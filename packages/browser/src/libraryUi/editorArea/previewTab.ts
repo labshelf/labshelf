@@ -34,7 +34,7 @@ async function deckOfBuild(fs: { readText(path: string): Promise<string> }, proj
   const text = await fs.readText(`${build.folder}/${main}`);
   const found = describeSourceDeck(build.format === "typst" ? "typst" : "latex", main, text);
   const pages = found?.kind === "talk" ? readTalkPages(lastDeckPageMap(projectId, main), main, text) : undefined;
-  return found && (pages ? { ...found, slideOfPage: pages.slideOfPage } : found);
+  return found && (pages ? { ...found, slideOfPage: pages.slideOfPage, numberOfPage: pages.numberOfPage, totalOfPage: pages.totalOfPage } : found);
 }
 
 /**

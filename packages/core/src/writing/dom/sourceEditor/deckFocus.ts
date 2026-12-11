@@ -2,6 +2,7 @@
 // It is one document with one history, so undo, review and saving see the whole file.
 import { EditorSelection, EditorState, StateEffect, StateField, type Extension, type Text } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
+import { deckProblemMarks } from "./deckProblemMarks.js";
 
 /** The focused range: offsets whose lines show; null shows the whole file. */
 export type DeckFocusRange = { from: number; to: number } | null;
@@ -68,7 +69,8 @@ const focusTheme = EditorView.baseTheme({
   ".cm-deck-hidden": { padding: "2px 8px", fontSize: "0.85em", opacity: "0.6", borderTop: "1px dashed currentColor", borderBottom: "1px dashed currentColor" },
 });
 
-export const deckFocus: Extension = [focusField, keepInside, focusTheme];
+// The build's line marks come with the focus: both belong to a talk's or poster's code, and every editor that has one has the other.
+export const deckFocus: Extension = [focusField, keepInside, focusTheme, deckProblemMarks];
 
 /**
  * Focuses the editor on the lines of `range` (null shows the whole file). A cursor outside the new range moves to `cursor` (the range's start

@@ -208,7 +208,7 @@ describe("exportDeckPdf with marks", () => {
     const out = path.join(root, "poster.pdf");
     const result = await exportDeckPdf(HTML, { out, find: async () => undefined, logger: makeLogger(), marks: { bleedMm: 3, cropMarks: true } });
     expect(result.kind).toBe("fallback");
-    expect(await fs.readFile(path.join(root, "poster.html"), "utf8")).toBe(HTML);
+    expect(await fs.readFile(path.join(root, "poster-print.html"), "utf8")).toBe(HTML);
   });
 });
 

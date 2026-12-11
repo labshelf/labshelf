@@ -3,6 +3,7 @@
 // with nothing selected, the slide's title and a hint (the Style panel edits the deck's look).
 import { renderElement } from "../../../../ui/dom/index.js";
 import { describeDeckBlock } from "../../../deckBlocks.js";
+import { DECK_MIN_BLOCK_PX } from "../../../deckEdit.js";
 import type { DeckBlock, DeckRect } from "../../../deckParse.js";
 import { alignSelected, deleteSelected, duplicateSelected, orderSelected, placeBlock, selectedBlock, type AlignSide } from "./actions.js";
 import { alignBlocks, distributeBlocks, groupSelected, selectedGroups, ungroupSelected, unitCount } from "./arrange.js";
@@ -20,14 +21,20 @@ function geometry(ctx: ShellContext, block: DeckBlock & { rect: DeckRect }, ps: 
   const poster = ctx.view.model?.kind === "poster";
   const unit = poster ? "cm" : "px";
   const shown = (px: number): string => String(poster ? Math.round((px / PX_PER_CM) * 10) / 10 : Math.round(px));
-  const fromUnit = (value: string): number => Math.round((poster ? Number(value) * PX_PER_CM : Number(value)) * 100) / 100;
+  // An empty or non-number entry is NaN, which clampDeckRect reads as "keep the side".
+  const fromUnit = (value: string): number => (value.trim() === "" ? NaN : Math.round((poster ? Number(value) * PX_PER_CM : Number(value)) * 100) / 100);
   const rect = block.rect;
-  const side = (name: keyof DeckRect, label: string): HTMLElement => field(`${label} (${unit})`, input("number", shown(rect[name]), (value) => {
-    const next = { ...rect, [name]: fromUnit(value) };
-    if (ps.lock && name === "width") next.height = Math.round((next.width * rect.height) / rect.width);
-    if (ps.lock && name === "height") next.width = Math.round((next.height * rect.width) / rect.height);
-    placeBlock(ctx, block.id, next);
-  }, { step: poster ? "0.1" : "1" }));
+  const inputs = new Map<keyof DeckRect, HTMLInputElement>();
+  const side = (name: keyof DeckRect, label: string): HTMLElement => {
+    const sized = name === "width" || name === "height";
+    const element = input("number", shown(rect[name]), (value) => {
+      const applied = placeBlock(ctx, block.id, { ...rect, [name]: fromUnit(value) }, ps.lock && sized);
+      // Show what was written: a clamped or refused entry must not stay in the field.
+      if (applied) for (const [key, shownInput] of inputs) shownInput.value = shown(applied[key]);
+    }, { step: poster ? "0.1" : "1", ...(sized ? { min: shown(DECK_MIN_BLOCK_PX) } : {}) });
+    inputs.set(name, element);
+    return field(`${label} (${unit})`, element);
+  };
   const lock = toggle({ icon: "lock" }, "Keep the aspect ratio", ps.lock, () => { ps.lock = !ps.lock; redraw(); });
   return section("Position and size", grid(side("left", "X"), side("top", "Y"), side("width", "Width"), side("height", "Height")), row(lock, renderElement("span", { class: "dw-field-label", text: "Keep aspect ratio" })));
 }
@@ -69,7 +76,12 @@ function blockPanel(ctx: ShellContext, block: DeckBlock, ps: PanelState, redraw:
   return [head, tabRow, ...(ps.tab === "style" ? styleTab(ctx, block) : arrangeTab(ctx, block, ps, redraw))];
 }
 
-export interface PropertiesPanel { element: HTMLElement; render(): void }
+export interface PropertiesPanel {
+  element: HTMLElement;
+  render(): void;
+  /** Shows the Style tab of the selected block and puts the focus in the TeX field of its math leaf `leaf`. */
+  editEquation(leaf: number): void;
+}
 
 export function createPropertiesPanel(ctx: ShellContext): PropertiesPanel {
   const element = renderElement("aside", { class: "dw-props dsh-props", "aria-label": "Properties" });
@@ -89,6 +101,13 @@ export function createPropertiesPanel(ctx: ShellContext): PropertiesPanel {
       if (key === ps.key) return;
       ps.key = key;
       draw();
+    },
+    editEquation(leaf) {
+      ps.tab = "style";
+      draw();
+      const area = element.querySelector<HTMLTextAreaElement>(`textarea.dsh-tex[data-leaf="${leaf}"]`);
+      area?.focus();
+      area?.select();
     },
   };
 }

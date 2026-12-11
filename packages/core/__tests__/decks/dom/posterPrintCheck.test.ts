@@ -14,7 +14,7 @@ import { checkPosterPrint, describePrintIssue, type PrintCheckInput, type PrintI
 import type { PdfImagePlacement } from "../../../src/decks/deckPrintCheckPdf";
 import {
   A0, OP, PLACEMENTS, PT, PX_PER_MM, VIEW, checkSection, entries, expectBox, fakeContent, fakeFrame, fakePdf, fakeStore, installPosterPreviewHooks, kindsOf, makeHost,
-  mm, mockOps, mountPdf, openContent, opened, rectOf, settle, sizeImage, transformOf,
+  mm, mockOps, mountPdf, openContent, opened, rectOf, setContentSize, settle, sizeImage, transformOf,
 } from "./posterPrintCheckHarness";
 
 installPosterPreviewHooks();
@@ -478,5 +478,104 @@ describe("poster print check in every format", () => {
     const pdf = await openContent(pdfPosterContent(fakePdf(async () => PLACEMENTS)));
     expect(kindsOf(checkSection(pdf.host)!)).toEqual(["lowDpi", "margin", "underfill"]);
     expect(pdf.preview.printIssues().map((i) => i.kind)).toEqual(["lowDpi", "margin", "underfill"]);
+  });
+});
+
+// --- HTML poster QA B3: sections whose text is cut -----------------------------------------------------------------------------------
+
+describe("clipped blocks of an HTML poster (QA B3)", () => {
+  const BODY = [
+    '<div data-block="head" data-poster="header"><h1>Poster title</h1><p>Authors</p></div>',
+    '<div data-block="s1" data-poster="section"><h2>Intro</h2><p>Fits</p></div>',
+    '<div data-block="s2" data-poster="section"><h2> Methods\n and  materials </h2><p>Too long</p></div>',
+    '<div data-block="logo"><p>Logo</p></div>',
+  ].join("");
+  function frameWith(sizes: Record<string, { scroll: [number, number]; rect: [number, number, number, number] }>) {
+    const { deckFrame, doc } = fakeFrame(BODY);
+    for (const [id, { scroll, rect }] of Object.entries(sizes)) {
+      const el = doc.querySelector<HTMLElement>(`[data-block="${id}"]`)!;
+      setContentSize(el, scroll, [rect[2], rect[3]]);
+      el.getBoundingClientRect = rectOf(...rect);
+    }
+    return deckFrame;
+  }
+
+  it("framePrintInput lists a section whose content is taller than its box: its heading, its box and the cut amount in mm", () => {
+    const input = framePrintInput(frameWith({
+      head: { scroll: [1000, 150], rect: [80, 80, 1000, 150] },
+      s1: { scroll: [400, 360], rect: [100, 300, 400, 360] },
+      s2: { scroll: [400, 553], rect: [600, 300, 400, 360] },
+      logo: { scroll: [130, 100], rect: [40, 40, 100, 100] },
+    }), A0);
+    expect(input.clipped!.map((c) => [c.block, c.name])).toEqual([["s2", "Methods and materials"], ["logo", ""]]);
+    expect(input.clipped![0]!.overflow).toBeCloseTo(mm(193), 5);
+    expectBox(input.clipped![0]!.box, [mm(600), mm(300), mm(400), mm(360)]);
+    // Wider than its box: the amount is the larger of the two overflows.
+    expect(input.clipped![1]!.overflow).toBeCloseTo(mm(30), 5);
+  });
+
+  it("a header band is named by its title", () => {
+    const input = framePrintInput(frameWith({ head: { scroll: [1000, 210], rect: [80, 80, 1000, 150] } }), A0);
+    expect(input.clipped!.map((c) => [c.block, c.name])).toEqual([["head", "Poster title"]]);
+  });
+
+  it("uses the measure of the editor's Overflow badge: one px of rounding is not a cut", () => {
+    const within = framePrintInput(frameWith({ s2: { scroll: [400, 361], rect: [600, 300, 400, 360] } }), A0);
+    expect(within.clipped).toBeUndefined();
+    const over = framePrintInput(frameWith({ s2: { scroll: [400, 362], rect: [600, 300, 400, 360] } }), A0);
+    expect(over.clipped!.map((c) => c.block)).toEqual(["s2"]);
+  });
+
+  it("showPrintCheck lists a clipped block with its text and marks its box on the canvas", () => {
+    const { aside, canvasBox } = asideAndCanvas();
+    const clipped: PrintIssue = { kind: "clipped", block: "s2", name: "Methods", overflow: 38, box: { left: 10, top: 20, width: 30, height: 40 } };
+    showPrintCheck(aside, canvasBox, [clipped], 2, () => undefined);
+    expect(aside.querySelector(".ls-poster-print-heading")!.textContent).toBe("Print check");
+    expect(entries(aside).map((e) => [e.getAttribute("data-print-kind"), e.textContent])).toEqual([["clipped", 'Section "Methods": content is cut off (38 mm do not fit)']]);
+    const marker = canvasBox.querySelector<HTMLElement>('.ls-poster-print-marker[data-print-kind="clipped"]')!;
+    expect([marker.style.left, marker.style.top, marker.style.width, marker.style.height]).toEqual(["20px", "40px", "60px", "80px"]);
+    expect(marker.title).toBe('Section "Methods": content is cut off (38 mm do not fit)');
+  });
+
+  it("the preview lists a clipped block before the low DPI images, and its entry centres the view on the block", async () => {
+    const input: PrintCheckInput = { ...A0_INPUT, clipped: [{ block: "s2", name: "Methods", overflow: 38, box: { left: 500, top: 700, width: 200, height: 300 } }] };
+    const { host, preview } = await openContent(fakeContent(input));
+    expect(kindsOf(checkSection(host)!)).toEqual(["clipped", "lowDpi", "margin", "underfill"]);
+    expect(preview.printIssues()[0]).toEqual({ kind: "clipped", block: "s2", name: "Methods", overflow: 38, box: { left: 500, top: 700, width: 200, height: 300 } });
+    expect(host.querySelectorAll('.ls-poster-print-marker[data-print-kind="clipped"]')).toHaveLength(1);
+    preview.setZoom(1);
+    await settle();
+    entries(host)[0]!.click();
+    await settle();
+    const after = transformOf(host);
+    expect(after.x + 600 * PX_PER_MM * after.scale).toBeCloseTo(VIEW.width / 2, 0);
+    expect(after.y + 850 * PX_PER_MM * after.scale).toBeCloseTo(VIEW.height / 2, 0);
+  });
+
+  it("a page whose only problem is a clipped block does not read 'no issues'", async () => {
+    const full: PrintCheckInput = {
+      page: { width: 841, height: 1189 }, texts: [{ box: { left: 20, top: 20, width: 800, height: 1150 }, block: "body", index: 0 }], images: [],
+      clipped: [{ block: "body", name: "", overflow: 12.5, box: { left: 20, top: 20, width: 800, height: 1150 } }],
+    };
+    const { host } = await openContent(fakeContent(full));
+    expect(checkSection(host)!.querySelector(".ls-poster-print-heading")!.textContent).toBe("Print check");
+    expect(entries(host).map((e) => e.textContent)).toEqual(["Block body: content is cut off (12.5 mm do not fit)"]);
+  });
+
+  it("the preview of an HTML poster finds the section whose text is cut, lists it and marks it", async () => {
+    const html = HTML_POSTER.replace("</section>", '<div data-block="methods" data-poster="section" data-column="0" style="left: 100px; top: 700px; width: 600px; height: 360px;" data-test-rect="100,700,600,360" data-test-scroll="600,553"><h2>Methods</h2><p>Long text</p></div>\n</section>');
+    const host = makeHost();
+    const pending = openPosterPreview(host, { html, theme: THEME, store: fakeStore(), resolveAsset: async (p: string) => `blob:asset/${p}` });
+    await settle();
+    const preview = await pending;
+    opened.push(preview);
+    await settle();
+    const clipped = preview.printIssues().filter((i) => i.kind === "clipped");
+    expect(clipped).toHaveLength(1);
+    expect(clipped[0]).toMatchObject({ kind: "clipped", block: "methods", name: "Methods", overflow: 51.1 });
+    expect(kindsOf(checkSection(host)!)[0]).toBe("clipped");
+    expect(entries(host)[0]!.textContent).toBe('Section "Methods": content is cut off (51.1 mm do not fit)');
+    const marker = host.querySelector<HTMLElement>('.ls-poster-print-marker[data-print-kind="clipped"]')!;
+    [marker.style.left, marker.style.top, marker.style.width, marker.style.height].forEach((value, i) => expect(Number.parseFloat(value)).toBeCloseTo([100, 700, 600, 360][i]!, 1));
   });
 });

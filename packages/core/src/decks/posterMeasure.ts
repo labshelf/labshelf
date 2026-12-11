@@ -1,4 +1,4 @@
-// Poster measures (D10): the small-text threshold, the card calibration, the ruler ticks and the zoom limits. Pure and runtime-neutral.
+// Poster measures (D10): the small-text threshold, the card calibration, the ruler ticks, the zoom limits and the overflow of a block's content. Pure and runtime-neutral.
 import type { DeckSize } from "./deckSizes.js";
 
 export type RulerUnit = "mm" | "in";
@@ -70,4 +70,14 @@ export function rulerTicks(lengthCanvasPx: number, unit: RulerUnit, screenPxPerC
 export function clampPosterZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return 1;
   return Math.min(POSTER_ZOOM_MAX, Math.max(POSTER_ZOOM_MIN, zoom));
+}
+
+/** The scroll and client sizes of a box, as its element gives them. */
+export interface ContentBox { scrollWidth: number; scrollHeight: number; clientWidth: number; clientHeight: number }
+
+/** How far the content of a box reaches past it, in the box's own px; null when it fits (one px of rounding allowed). The editor's Overflow badge and the print check's clipped blocks both come from this one measure. */
+export function contentOverflow(box: ContentBox): { width: number; height: number } | null {
+  const width = box.scrollWidth - box.clientWidth;
+  const height = box.scrollHeight - box.clientHeight;
+  return width > 1 || height > 1 ? { width: Math.max(0, width), height: Math.max(0, height) } : null;
 }

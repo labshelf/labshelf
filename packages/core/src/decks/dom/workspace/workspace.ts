@@ -49,6 +49,14 @@ export function mountDeckWorkspace(host: HTMLElement, ports: DeckWorkspacePorts)
   attachCursor(ws, () => cursorSoon.timer.cancel());
   const stopFileCursor = ports.files?.onCursor?.((path, line) => fileCursorMoved(ws, path, line)) ?? ((): void => undefined);
   const stopBuild = ports.build.onState((next) => buildStateChanged(ws, next));
+  // Saving builds, whatever the host does on a save: a fix typed after a failed build must be able to clear Errors (n). The editor
+  // still gets the key; the build port saves before it builds.
+  const onSaveKey = (event: KeyboardEvent): void => {
+    if (event.key.toLowerCase() !== "s" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || ws.build.state === "building") return;
+    ws.buildSoon.cancel();
+    ports.build.run();
+  };
+  ws.ui.root.addEventListener("keydown", onSaveKey, true);
 
   setMode(ws, ws.mode);
   loadFirst(ws);
@@ -57,6 +65,7 @@ export function mountDeckWorkspace(host: HTMLElement, ports: DeckWorkspacePorts)
     mode: () => (ws.gridShown ? "grid" : ws.mode),
     setMode: (next) => setMode(ws, next),
     dispose() {
+      ws.ui.root.removeEventListener("keydown", onSaveKey, true);
       unsubscribe(); stopFileCursor(); stopBuild(); ws.buildSoon.cancel(); onText.cancel(); cursorSoon.timer.cancel(); ws.ui.unbindKeys(); ws.ui.stage.dispose();
       ws.ui.shell.destroy();
     },

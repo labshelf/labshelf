@@ -69,15 +69,38 @@ function readScale(value: string | undefined): number | null {
   return scale >= 0.5 && scale <= 2 ? scale : null;
 }
 
-/** The Poster Settings of the theme for a canvas of width x height px, each invalid or missing value read as its default; never throws. */
+/** The largest section margin, content margin and header height in px a poster keeps room for content with. */
+export interface PosterSettingBounds { sectionMargin: number; contentMargin: number; headerHeight: number }
+
+const floor2 = (value: number): number => Math.max(0, Math.floor(value * 100 + 1e-6) / 100);
+
+/**
+ * The upper bounds of the lengths of the Poster Settings on a width x height canvas: the section margin at most the shorter side / 8 (so
+ * six columns keep width), the content margin at most a quarter of the narrowest column at these columns and this section margin (so text
+ * keeps half the column), the header height at most 40% of the height. Each is floored to 2 decimals.
+ */
+export function posterSettingBounds(width: number, height: number, columns: readonly number[], sectionMargin: number): PosterSettingBounds {
+  const area = width - (columns.length + 1) * sectionMargin;
+  const sum = columns.reduce((total, ratio) => total + ratio, 0);
+  const narrowest = sum > 0 ? (area * Math.min(...columns)) / sum : 0;
+  return { sectionMargin: floor2(Math.min(width, height) / 8), contentMargin: floor2(narrowest / 4), headerHeight: floor2(height * 0.4) };
+}
+
+/**
+ * The Poster Settings of the theme for a canvas of width x height px, each invalid or missing value read as its default and each length
+ * beyond its bound (posterSettingBounds) read as the bound, so a hand-written theme still gives a layout with room for content; never throws.
+ */
 export function readPosterSettings(theme: string, width: number, height: number): PosterSettings {
   const values = themeValues(typeof theme === "string" ? theme : "");
   const short = Math.min(width, height);
+  const columns = readColumns(values.get(POSTER_SETTING_PROPERTIES.columns)) ?? [1, 1, 1];
+  const sectionMargin = Math.min(readLength(values.get(POSTER_SETTING_PROPERTIES.sectionMargin), false) ?? round2(short / 40), posterSettingBounds(width, height, columns, 0).sectionMargin);
+  const bounds = posterSettingBounds(width, height, columns, sectionMargin);
   return {
-    columns: readColumns(values.get(POSTER_SETTING_PROPERTIES.columns)) ?? [1, 1, 1],
-    sectionMargin: readLength(values.get(POSTER_SETTING_PROPERTIES.sectionMargin), false) ?? round2(short / 40),
-    contentMargin: readLength(values.get(POSTER_SETTING_PROPERTIES.contentMargin), false) ?? round2(short / 80),
-    headerHeight: readLength(values.get(POSTER_SETTING_PROPERTIES.headerHeight), true) ?? round2(height * 0.12),
+    columns,
+    sectionMargin,
+    contentMargin: Math.min(readLength(values.get(POSTER_SETTING_PROPERTIES.contentMargin), false) ?? round2(short / 80), bounds.contentMargin),
+    headerHeight: Math.min(readLength(values.get(POSTER_SETTING_PROPERTIES.headerHeight), true) ?? round2(height * 0.12), bounds.headerHeight),
     typeScale: readScale(values.get(POSTER_SETTING_PROPERTIES.typeScale)) ?? 1,
   };
 }

@@ -2,7 +2,7 @@
 // the status bar and the shared keys.
 import { renderElement, renderIcon, type FileDrop } from "../../../ui/dom/index.js";
 import {
-  BLOCK_LAYOUTS, SLIDE_LAYOUTS, listSourceDeckShapes, readSourceDeckShape, readSourceSlideLayout,
+  BLOCK_LAYOUTS, SLIDE_LAYOUTS, findSourceDeckNode, listSourceDeckShapes, readSourceDeckShape, readSourceSlideLayout,
   setSourceDeckShape, setSourceNote, setSourceSlideLayout, type SourceDeckElementKind, type SourceDeckPath,
 } from "../../index.js";
 import {
@@ -11,12 +11,17 @@ import {
 } from "../shell/index.js";
 import { createMinimap } from "../minimap.js";
 import { createSlideGrid, type SlideGrid } from "./slideGrid.js";
+import { createProblemsPanel } from "./problemsPanel.js";
+import { createNotesField, type NotesField } from "./notesField.js";
 import { createPropertiesPanel } from "./propertiesPanel.js";
+import { mountBlockBar } from "./blockBar.js";
 import { createStage, type Stage } from "./stage.js";
 import { createStructurePanel } from "./structurePanel.js";
+import type { DeckWorkspacePanels } from "./types.js";
+import { createIncludedNotice, textOf } from "./workspaceFiles.js";
 import { createStyleToggle, createWorkspacePoster, type WorkspacePoster } from "./workspaceStyle.js";
-import { act, apply, arrangeSlide, dropFigure, insertElement, insertTarget, moveSlideTo, newBlock, newSlide, slideAct, writeProp } from "./workspaceEdits.js";
-import { attachGrid, cursorMoved, drawOutlines, hover, pick, render, select, selectPreamble, selectSection, setMode, stripUnits } from "./workspaceView.js";
+import { act, apply, arrangeSlide, dropFigure, insertElement, insertTarget, moveSlideTo, newBlock, newSlide, newSlideAfter, slideAct, writeProp } from "./workspaceEdits.js";
+import { attachGrid, cursorMoved, drawOutlines, goToProblem, hover, pick, presentPage, render, select, selectPreamble, selectSection, setMode, showProblems, stripUnits, unitOfProblem } from "./workspaceView.js";
 import { codeFirst, selectedNode, slideIndex, type WorkspaceState, type WorkspaceUi } from "./workspaceState.js";
 
 const ELEMENTS: ReadonlyArray<{ kind: SourceDeckElementKind; label: string; icon: InsertItem["icon"] }> = [
@@ -70,12 +75,45 @@ function buildInsertBar(ws: WorkspaceState, panels: HTMLElement[]): WorkspaceUi[
   ], [...panels, syncButton, reveal]);
 }
 
-/** The speaker notes box under a talk's stage. */
-function buildNotes(ws: WorkspaceState): { notes: HTMLTextAreaElement; notesPanel: HTMLElement } {
-  const notes = renderElement("textarea", { class: "dw-notes-input", placeholder: "Speaker notes for this slide", "aria-label": "Speaker notes" });
-  notes.addEventListener("change", () => { const slide = ws.tree[slideIndex(ws)]; if (slide) apply(ws, setSourceNote(ws.format, ws.ports.editing.text(), slide, notes.value.trim())); });
-  const notesPanel = renderElement("section", { class: "dw-notes" }, renderElement("div", { class: "dw-panel-heading", text: "Speaker notes" }), notes);
-  return { notes, notesPanel };
+/** A talk's open panels, kept per file through the host's port. */
+interface OpenPanels { kept: DeckWorkspacePanels; set(change: Partial<DeckWorkspacePanels>): void }
+function openPanels(ws: WorkspaceState): OpenPanels {
+  const kept: DeckWorkspacePanels = { notes: false, props: false, ...ws.ports.panels?.read() };
+  return { kept, set(change) { Object.assign(kept, change); ws.ports.panels?.write({ ...kept }); } };
+}
+
+/** The speaker notes of the selected slide under a talk's page, written to the slide's file as one undo step. */
+function buildNotes(ws: WorkspaceState, panels: OpenPanels): NotesField {
+  const pair = ws.format === "latex" ? "braces { }" : "brackets [ ]";
+  return createNotesField({
+    open: panels.kept.notes, onToggle: (open) => panels.set({ notes: open }),
+    commit(note) {
+      const slide = ws.tree[slideIndex(ws)];
+      if (slide?.kind !== "slide") return undefined;
+      const change = setSourceNote(ws.format, textOf(ws, slide.file), slide, note);
+      if (!change) return `Not written: the note's ${pair} must pair up, so it stays inside the note.`;
+      apply(ws, change, undefined, slide.file);
+      return undefined;
+    },
+  });
+}
+
+/**
+ * A talk's Properties button of the preview's bar: it shows the selected slide's properties in the right panel, where Style opens, so
+ * opening one closes the other. `attach` gives it the mounted root and opens the panel when the file had it open.
+ */
+function createPropsToggle(panels: OpenPanels, style: HTMLButtonElement): { button: HTMLButtonElement; attach(root: HTMLElement): void } {
+  let root: HTMLElement | undefined;
+  const show = (open: boolean): void => {
+    if (open && style.getAttribute("aria-pressed") === "true") style.click();
+    button.setAttribute("aria-pressed", String(open));
+    if (root) root.dataset["props"] = String(open);
+    if (panels.kept.props !== open) panels.set({ props: open });
+  };
+  const button = shellButton("list", "Properties", "dw-insert", () => show(button.getAttribute("aria-pressed") !== "true"));
+  button.setAttribute("aria-pressed", "false");
+  style.addEventListener("click", () => { if (style.getAttribute("aria-pressed") === "true") show(false); });
+  return { button, attach(mounted) { root = mounted; show(panels.kept.props); } };
 }
 
 /** The selected poster block's path (the block holding a selected element), or undefined when no block is selected. */
@@ -138,15 +176,21 @@ function keyActions(ws: WorkspaceState, zoomBar: ShellZoomBar, stage: Stage, tar
   } as ShellKeyActions; // The getters answer undefined while their key does not apply, so the page keeps it.
 }
 
+/** The slide actions the Grid's cells and the strip's cards share, through the workspace's edits. */
+const slideActions = (ws: WorkspaceState) => ({
+  move: (from: number, to: number): void => moveSlideTo(ws, from, to),
+  duplicate: (slide: number): void => slideAct(ws, slide, "duplicate"),
+  remove: (slide: number): void => slideAct(ws, slide, "delete"),
+  arrange: (slide: number, arrangement: Parameters<typeof arrangeSlide>[2]): void => arrangeSlide(ws, slide, arrangement),
+  newSlideAfter: (slide: number): void => newSlideAfter(ws, slide),
+});
+
 /** A talk's slide grid: its cells select, open in Visual, reorder, duplicate, delete and arrange slides through the workspace's edits. */
 function buildGrid(ws: WorkspaceState): SlideGrid {
   const grid = createSlideGrid({
     select: (slide) => select(ws, [slide]),
     open: (slide) => { ws.selected = [slide]; setMode(ws, "split"); },
-    move: (from, to) => moveSlideTo(ws, from, to),
-    duplicate: (slide) => slideAct(ws, slide, "duplicate"),
-    remove: (slide) => slideAct(ws, slide, "delete"),
-    arrange: (slide, arrangement) => arrangeSlide(ws, slide, arrangement),
+    ...slideActions(ws),
     pageOfSlide: (slide) => ws.linking.pageOfSlide(slide),
     overflowOfSlide: (slide) => ws.overflow?.has(slide) ?? false,
     units: () => stripUnits(ws),
@@ -210,10 +254,11 @@ function placePaneBars(ws: WorkspaceState, parts: { header: WorkspaceUi["header"
   groups[1]?.classList.add("dw-icon-only");
   const ends = [...insert.children].filter((child) => !child.classList.contains("dw-insert-group") && !child.classList.contains("dw-spacer")) as HTMLElement[];
   const shows = [...head.querySelectorAll<HTMLElement>(".dw-header-button")];
-  const build = head.querySelector<HTMLElement>(".dw-build");
+  // Build and the build state travel together, so neither is ever left in the hidden header.
+  const build = renderElement("div", { class: "dw-build-group" }, ...head.querySelectorAll<HTMLElement>(".dw-build, .dw-build-state"));
   const codeEnd = renderElement("div", { class: "dw-pane-end" });
   const codeBar = renderElement("div", { class: "dw-pane-bar dw-code-bar", role: "toolbar", "aria-label": "Code" },
-    ...(codeGroup ? [codeGroup] : []), ...groups, renderElement("span", { class: "dw-spacer" }), ...(build ? [build] : []), codeEnd, ...(eye ? [eye] : []));
+    ...(codeGroup ? [codeGroup] : []), ...groups, renderElement("span", { class: "dw-spacer" }), build, codeEnd, ...(eye ? [eye] : []));
   const stageEnd = renderElement("div", { class: "dw-pane-end" }, ...shows);
   const stageBar = renderElement("div", { class: "dw-pane-bar dw-stage-bar", role: "toolbar", "aria-label": "Preview" },
     ...(gridButton ? [gridButton] : []), ...(shape ? [shape] : []), renderElement("span", { class: "dw-spacer" }), ...ends, stageEnd);
@@ -229,19 +274,28 @@ function placePaneBars(ws: WorkspaceState, parts: { header: WorkspaceUi["header"
 function buildStructure(ws: WorkspaceState): ReturnType<typeof createStructurePanel> {
   const { ports } = ws;
   return createStructurePanel({
-    select: (path) => select(ws, path, true), selectPreamble: () => selectPreamble(ws), selectSection: (section) => selectSection(ws, section),
+    select: (path) => select(ws, path), selectPreamble: () => selectPreamble(ws), selectSection: (section) => selectSection(ws, section),
     newSlide: (layout) => newSlide(ws, layout), pageOfSlide: (slide) => ws.linking.pageOfSlide(slide), units: () => stripUnits(ws),
     overflowOfSlide: (slide) => ws.overflow?.has(slide) ?? false,
+    // The Grid cell's actions, through the same edits.
+    actions: {
+      ...slideActions(ws),
+      openCode: (slide) => { select(ws, [slide]); act(ws, "code"); },
+    },
     ...(ports.dropImage ? { dropImage: (path: SourceDeckPath, drop: FileDrop) => void dropFigure(ws, drop, path) } : {}),
   });
 }
 
-/** The properties panel of the selected block. */
+/** The properties of a talk's selected slide: each write goes to the slide's or element's own file as one undo step. */
 function buildProps(ws: WorkspaceState): ReturnType<typeof createPropertiesPanel> {
-  const { ports } = ws;
+  const { pickImage } = ws.ports;
+  const nodeAt = (path: SourceDeckPath): ReturnType<typeof findSourceDeckNode> => findSourceDeckNode(ws.tree, [slideIndex(ws), ...path]);
   return createPropertiesPanel({
-    write: (prop, value) => writeProp(ws, prop, value), action: (action) => act(ws, action), columns: () => ws.tree.filter((n) => n.kind === "column").length,
-    ...(ports.pickImage ? { replaceImage: () => void ports.pickImage!().then((src) => { if (src) writeProp(ws, "src", src); }) } : {}),
+    format: ws.format,
+    write: (path, prop, value) => { const node = nodeAt(path); return node !== undefined && writeProp(ws, prop, value, node); },
+    layout: (layout) => { const slide = nodeAt([]); if (slide) apply(ws, setSourceSlideLayout(ws.format, textOf(ws, slide.file), slide, layout), undefined, slide.file); },
+    // The pick may take a while: the figure is read again from the tree as it is now.
+    ...(pickImage ? { replaceImage: (path: SourceDeckPath) => void pickImage().then((src) => { const node = nodeAt(path); if (src && node) writeProp(ws, "src", src, node); }) } : {}),
   });
 }
 
@@ -250,8 +304,9 @@ export function buildUi(ws: WorkspaceState, host: HTMLElement): WorkspaceUi {
   const { kind, ports } = ws;
   const header = createShellHeader({
     title: ws.name, badge: ws.format === "latex" ? "LaTeX" : "Typst", modes: [], onMode: (next) => setMode(ws, next),
-    build: { run: () => ports.build.run(), showProblems: () => ports.showProblems() },
-    show: kind === "talk" ? { label: "Present", icon: "play", run: () => ports.present() } : { label: "Real size", icon: "eye", run: () => ports.posterPreview() },
+    // Errors (n) shows and hides the list under the code.
+    build: { run: () => ports.build.run(), showProblems: () => showProblems(ws, true) },
+    show: kind === "talk" ? { label: "Present", icon: "play", run: () => ports.present(presentPage(ws)) } : { label: "Real size", icon: "eye", run: () => ports.posterPreview() },
     exports: [{ label: "PDF", icon: "download", run: () => ports.exportPdf() }],
   });
   header.element.prepend(viewControls(ws, header));
@@ -261,7 +316,10 @@ export function buildUi(ws: WorkspaceState, host: HTMLElement): WorkspaceUi {
   const stage = createStage(ports, (point) => pick(ws, point), () => zoomBar?.render(),
     ports.dropImage ? (drop, point) => void dropFigure(ws, drop, point) : undefined);
   if (kind === "poster") { poster = createWorkspacePoster(ws, style.button); stage.onHover((point) => void hover(ws, point)); }
-  const bar = buildInsertBar(ws, poster ? [style.button, poster.button] : [style.button]);
+  const panels = openPanels(ws);
+  // A poster's parity is its block bar: it gets no Properties.
+  const propsToggle = kind === "talk" ? createPropsToggle(panels, style.button) : undefined;
+  const bar = buildInsertBar(ws, poster ? [style.button, poster.button] : propsToggle ? [style.button, propsToggle.button] : [style.button]);
   const insertBar = { element: bar.element, refresh: () => { bar.refresh(); style.render(); } };
   const structure = kind === "talk" ? buildStructure(ws) : undefined;
   const target = zoomTarget(ws, stage);
@@ -270,21 +328,36 @@ export function buildUi(ws: WorkspaceState, host: HTMLElement): WorkspaceUi {
   const surface = kind === "poster" ? stage.surface : talkSurface;
   // A talk or poster is edited in its code: the page only zooms, and a click goes to the slide's or block's code.
   zoomBar = createZoomBar(surface, kind === "poster" ? { section: target, tools: false } : { tools: false });
-  if (kind === "poster") { mountMinimap(ws, stage); stage.onView(() => zoomBar?.render()); }
+  if (kind === "poster") { mountMinimap(ws, stage); mountBlockBar(ws, stage); stage.onView(() => zoomBar?.render()); }
   const props = buildProps(ws);
-  const { notes, notesPanel } = buildNotes(ws);
+  const notes = kind === "talk" ? buildNotes(ws, panels) : undefined;
   const grid = kind === "talk" ? buildGrid(ws) : undefined;
   const status = createShellStatus();
   const shell = mountDeckShell(host, {
     format: ws.format, kind, header: header.element, insert: insertBar.element, ...(structure ? { left: structure.element } : {}), stage: stage.element, zoom: zoomBar.element,
-    props: props.element, status: status.element, code: ports.editor, ...(kind === "talk" ? { notes: notesPanel } : {}), ...(grid ? { grid: grid.element } : {}),
+    props: props.element, status: status.element, code: ports.editor, ...(notes ? { notes: notes.element } : {}), ...(grid ? { grid: grid.element } : {}),
   });
   const { root } = shell;
+  // Under the page and above the strip.
+  if (notes) stage.element.after(notes.element);
+  propsToggle?.attach(root);
   placePaneBars(ws, { header, insert: insertBar.element, editor: ports.editor, stage: stage.element });
+  // Between the code's bar and the code: where a selected slide of an included file is, with Open file.
+  const included = kind === "talk" ? createIncludedNotice(ports.files?.open && ((file, line) => ports.files?.open?.(file, line))) : undefined;
+  if (included) ports.editor.querySelector(".dw-code-bar")?.after(included.element);
+  // At the foot of the code's window: the last build's problems, each going to its line.
+  const problems = createProblemsPanel({
+    mainName: ports.path.slice(ports.path.lastIndexOf("/") + 1),
+    target: (problem) => (problem.file === undefined ? (problem.line === undefined ? undefined : "unit") : unitOfProblem(ws, problem) ? "unit" : ports.files?.open ? "file" : undefined),
+    go: (problem) => goToProblem(ws, problem),
+    openFile: (file, line) => ports.files?.open?.(file, line),
+    openInHost: () => ports.showProblems(),
+  });
+  ports.editor.append(problems.element);
   const destroyShell = shell.destroy;
   shell.destroy = () => { style.destroy(); poster?.destroy(); destroyShell(); };
   // Focusable, so a click anywhere in the workspace keeps its keys.
   root.tabIndex = -1;
   const unbindKeys = bindShellKeys(root, keyActions(ws, zoomBar, stage, target));
-  return { root, shell, unbindKeys, header, insertBar, ...(structure ? { structure } : {}), stage, ...(poster ? { poster } : {}), props, notes, status };
+  return { root, shell, unbindKeys, header, insertBar, ...(structure ? { structure } : {}), ...(included ? { included } : {}), stage, problems, ...(poster ? { poster } : {}), props, ...(notes ? { notes } : {}), status };
 }

@@ -31,6 +31,25 @@ export function freeDeckBlockId(model: DeckModel | undefined, prefix: string): s
   return `${prefix}-${n}`;
 }
 
+/** How close in px the left and top of two blocks are for one to sit on the other's spot. */
+const SAME_SPOT = 4;
+const SPOT_TRIES = 500;
+
+/**
+ * `rect` at its place, or stepped down and right until no rect of `taken` has its left and top: by the duplicate offset on a 1080 px
+ * high canvas, in proportion on a larger one. A step that would leave the canvas wraps back to its left or top edge.
+ */
+export function freeDeckSpot(rect: DeckRect, taken: readonly DeckRect[], canvas: { width: number; height: number }): DeckRect {
+  const step = Math.max(DUPLICATE_OFFSET, Math.round((Math.min(canvas.width, canvas.height) * DUPLICATE_OFFSET) / 1080));
+  const along = (start: number, room: number, n: number): number => (room < step ? start : Math.round(((start + n * step) % (Math.floor(room) + 1)) * 100) / 100);
+  for (let n = 0; n < SPOT_TRIES; n++) {
+    const left = along(rect.left, canvas.width - rect.width, n);
+    const top = along(rect.top, canvas.height - rect.height, n);
+    if (!taken.some((other) => Math.abs(other.left - left) <= SAME_SPOT && Math.abs(other.top - top) <= SAME_SPOT)) return { ...rect, left, top };
+  }
+  return rect;
+}
+
 const openTag = (id: string, rect: DeckRect): string => `<div data-block="${id}" style="left: ${px(rect.left)}; top: ${px(rect.top)}; width: ${px(rect.width)}; height: ${px(rect.height)};">`;
 
 /** A text block holding one paragraph, or one heading when `tag` is h1 or h2. */
