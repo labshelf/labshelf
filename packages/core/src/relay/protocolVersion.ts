@@ -5,7 +5,7 @@ export const RELAY_PROTOCOL_MAJOR = 2;
 export const RELAY_PROTOCOL_MINOR = 3;
 export const RELAY_PROTOCOL_VERSION = `${RELAY_PROTOCOL_MAJOR}.${RELAY_PROTOCOL_MINOR}`;
 /** The Worker build `/version` reports; the patch counts Worker changes that keep the protocol. */
-export const RELAY_WORKER_BUILD = `${RELAY_PROTOCOL_VERSION}.0`;
+export const RELAY_WORKER_BUILD = `${RELAY_PROTOCOL_VERSION}.1`;
 
 export interface RelayVersion { major: number; minor: number }
 

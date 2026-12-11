@@ -10,11 +10,13 @@ export interface MirrorPut { path: string; kind: MirrorKind; hash: string; size:
 export type MirrorStore = "do" | "r2";
 export interface MirrorStatus {
   generation: string; store: MirrorStore; used: number; limit: number; includePdfs: boolean; rows: number; edits: number;
+  /** The library lives only in the Mirror (no home folder); absent (read as false) from a Worker older than build 2.3.1. */
+  cloudPrimary?: boolean;
   r2: { bound: boolean; month: string; operations: number };
 }
 /** A change made on /open/: `base` is the row hash the page edited (`""` for a new file), `hash` the row's hash now (`""` when deleted). */
 export interface MirrorEdit { path: string; base: string; hash: string; deleted: boolean; at: number }
-export interface MirrorSettings { limit?: number | null; includePdfs?: boolean; store?: MirrorStore }
+export interface MirrorSettings { limit?: number | null; includePdfs?: boolean; store?: MirrorStore; cloudPrimary?: boolean }
 
 export interface MirrorRelay {
   putOwner(email: string): Promise<void>;
@@ -56,14 +58,15 @@ const isAmount = (value: unknown): value is number => isNumber(value) && value >
 function parseStatus(text: string): MirrorStatus {
   const body = parseJsonObject(text);
   const r2 = body?.["r2"];
-  const { generation, store, used, limit, includePdfs, rows, edits } = body ?? {};
+  const { generation, store, used, limit, includePdfs, rows, edits, cloudPrimary } = body ?? {};
   if (typeof generation !== "string" || generation === "" || (store !== "do" && store !== "r2") || !isAmount(used) || !isAmount(limit)
-    || typeof includePdfs !== "boolean" || !isAmount(rows) || !isAmount(edits) || typeof r2 !== "object" || r2 === null) {
+    || typeof includePdfs !== "boolean" || !isAmount(rows) || !isAmount(edits) || typeof r2 !== "object" || r2 === null
+    || (cloudPrimary !== undefined && typeof cloudPrimary !== "boolean")) {
     throw new Error("The relay answered an unreadable Mirror status.");
   }
   const { bound, month, operations } = r2 as Record<string, unknown>;
   if (typeof bound !== "boolean" || typeof month !== "string" || !isAmount(operations)) { throw new Error("The relay answered an unreadable Mirror status."); }
-  return { generation, store, used, limit, includePdfs, rows, edits, r2: { bound, month, operations } };
+  return { generation, store, used, limit, includePdfs, rows, edits, ...(cloudPrimary === undefined ? {} : { cloudPrimary }), r2: { bound, month, operations } };
 }
 
 function parseEdit(value: unknown): MirrorEdit | undefined {

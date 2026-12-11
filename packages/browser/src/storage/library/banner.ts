@@ -37,7 +37,7 @@ export async function connectSiteHelper(site: SiteHelper = readSiteHelper()): Pr
 const MIRROR_PROBLEMS: Record<Exclude<OpenState["kind"], "ready" | "failed" | "unreachable">, string> = {
   off: "Remote access is off. Turn it on in the Account tab of LabShelf on your computer.",
   other_account: "This Cloudflare account is not the one your library's Remote access uses.",
-  not_registered: "No LabShelf relay is registered for this Cloudflare account.",
+  not_registered: "This Cloudflare account has no LabShelf library yet. The Cloudflare Mirror is a copy of the library on your computer: in LabShelf there (VS Code or the browser extension), connect Cloudflare and turn on Remote access in the Account tab, then open it here.",
 };
 
 /** A token slot that lives in this closure only: the Mirror sign-in is never written to storage (contract). */

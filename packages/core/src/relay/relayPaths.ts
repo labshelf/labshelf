@@ -9,7 +9,7 @@ export const RELAY_PATH = {
 export const MIRROR_ROUTE = {
   prefix: "/mirror/", owner: "/mirror/owner", lease: "/mirror/lease", rows: "/mirror/rows", session: "/mirror/session", index: "/mirror/index",
   file: "/mirror/file/", status: "/mirror/status", settings: "/mirror/settings", edits: "/mirror/edits", editsAck: "/mirror/edits/ack",
-  edit: "/mirror/edit/",
+  edit: "/mirror/edit/", editBatch: "/mirror/edit-batch",
 } as const;
 
 export const RELAY_REFUSAL = {

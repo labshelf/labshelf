@@ -14,9 +14,17 @@ const KINDS: ReadonlySet<string> = new Set<MirrorKind>(["papers", "notes", "sour
 /** True for one of the kinds a Mirror row may have. */
 export const isMirrorKind = (value: unknown): value is MirrorKind => typeof value === "string" && KINDS.has(value);
 
-// CONTRACT: documents/contracts/remote-library.md — the kind the Mirror gives a row first written by an edit on /open/.
-/** The kind of a row an edit creates, from its path: home.json, spaces/, papers/, else source. */
+/** Extensions of binary files other than PDFs, which an edit stores as kind `asset` so their bytes round-trip. */
+const ASSET_EXTENSIONS: ReadonlySet<string> = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "tif", "tiff", "zip", "gz"]);
+
+// CONTRACT: documents/contracts/remote-library.md#edits — the kind the Mirror gives a row first written by an edit on /open/.
+/** The kind of a row an edit creates, from its path: a PDF is `pdf`, a common binary `asset`; else home.json, spaces/, papers/, else source. */
 export function mirrorKindOfPath(path: string): MirrorKind {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const dot = name.lastIndexOf(".");
+  const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  if (extension === "pdf") { return "pdf"; }
+  if (ASSET_EXTENSIONS.has(extension)) { return "asset"; }
   if (path === "home.json") { return "home"; }
   if (path.startsWith("spaces/")) { return "space"; }
   return path.startsWith("papers/") ? "notes" : "source";

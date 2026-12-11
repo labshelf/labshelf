@@ -38,7 +38,7 @@ Row paths are library-relative and joined with `/`. They are the Mirror's keys. 
 | `home.json` | `home` | Home's text |
 | the compiled PDF's own library path (`projects/thesis/main.pdf`) | `output` | the PDF's bytes, one row |
 
-A row an [edit](#edits) creates gets its kind from its path (`mirrorKindOfPath`): `home.json` is `home`, `spaces/` is `space`, `papers/` is `notes`, anything else `source`; an edit of an existing row keeps that row's kind.
+A row an [edit](#edits) creates gets its kind from its path (`mirrorKindOfPath`): a `.pdf` file is `pdf` and a common binary (`png`, `jpg`, `jpeg`, `gif`, `webp`, `avif`, `bmp`, `ico`, `tif`, `tiff`, `zip`, `gz`, any case) is `asset`, wherever it lies, so its bytes round-trip; otherwise `home.json` is `home`, `spaces/` is `space`, `papers/` is `notes`, anything else `source`; an edit of an existing row keeps that row's kind.
 
 ## Paper index
 
@@ -71,7 +71,9 @@ A row an [edit](#edits) creates gets its kind from its path (`mirrorKindOfPath`)
   - otherwise a conflict: the web version is written beside the file as a conflict copy named by `conflictCopyPath` (`<file>.labshelf-conflict-<id>`), the local file is kept and the next sync uploads it over the Mirror's row.
 - After each applied or conflicted edit the device table records the row as the Mirror holds it (applied: the edit's hash; conflict: left so the next diff re-uploads the local file) and the edit is acked with `POST /mirror/edits/ack`, which deletes it only when its hash still matches. When the edit list is empty a pull is one cheap request.
 - On the device a failed edit (the file cannot be written) pauses uploads for that run, so a local file is not sent over an edit not yet applied.
-- Not editable from the page: the paper index and paper metadata, and the trash, rename and removal of Spaces and folders, which the page refuses.
+- Not editable from the page: the paper index and paper metadata, and the trash, rename and removal of Spaces and folders, which the page refuses, unless the Mirror is [cloud-primary](#switch).
+- In a cloud-primary Mirror no edit is recorded (no home folder will ack it): `PUT`/`DELETE /mirror/edit/<path>` only write, `GET /mirror/edits` answers `[]` and the status counts `edits: 0`; turning cloud-primary on drops the pending edits.
+- A cloud-primary page may also send `POST /mirror/edit-batch` `{ops: [op]}`, all or nothing. An op is `{op: "put", path, base, data}` (`data` the bytes in standard padded base64), `{op: "delete", path, base}` or `{op: "move", path, base, to}`. The ops apply in order, and each `base` is checked against the row as the earlier ops of the batch leave it (`""` for no row). Before anything is written the Mirror checks every base (the first mismatch answers `409 {error: "conflict", path, hash}`, `hash` the row's current one, `""` when missing), refuses a move onto an existing row the same way with `to`'s path and hash, a move of a missing row `notFound` (404, with `path`), and checks the whole batch's final sizes against the limit and, in `r2`, its puts and moves against the month's operations (`full`). A put keeps an existing row's kind, else takes `mirrorKindOfPath`; a move keeps the row's kind, hash and size (store `do` renames the chunks; `r2` copies the object to the new key, one operation, and deletes the old). A delete of a missing row with base `""` is a no-op. The answer is `{results: [...]}`, one per op in order: `{op: "put", path, hash}`, `{op: "delete", path, hash: ""}`, `{op: "move", path, to, hash}`. A Mirror that is not cloud-primary refuses the batch `forbidden` (403).
 
 ## Storage and limits
 
@@ -107,20 +109,21 @@ All on the owner's relay Worker, JSON with `v` like the other [relay endpoints](
 | `POST /mirror/rows` | owner secret | `{put: [{path, kind, hash, size, value}], delete: [path]}`, body at most 8 MiB | `{v}` |
 | `PUT /mirror/file/<path>` | owner secret | the raw bytes, headers `x-labshelf-kind` and `x-labshelf-hash`, body at most 64 MiB | `{v}` |
 | `DELETE /mirror/rows` | owner secret | none | `{v}`; clears the rows, chunks, R2 objects of the generation, edits and the owner email, and draws a new generation |
-| `GET /mirror/status` | owner secret | none | `{v, generation, store, used, limit, includePdfs, rows, edits, r2: {bound, month, operations}}` |
-| `PUT /mirror/settings` | owner secret | `{limit?: number \| null, includePdfs?: boolean, store?: "do" \| "r2"}` | the status answer |
+| `GET /mirror/status` | owner secret or session | none | `{v, generation, store, used, limit, includePdfs, cloudPrimary, rows, edits, r2: {bound, month, operations}}` |
+| `PUT /mirror/settings` | owner secret | `{limit?: number \| null, includePdfs?: boolean, store?: "do" \| "r2", cloudPrimary?: boolean}` | the status answer |
 | `GET /mirror/edits` | owner secret | none | `{v, edits: [{path, base, hash, deleted, at}]}` |
 | `POST /mirror/edits/ack` | owner secret | `{edits: [{path, hash}]}` | `{v}` |
-| `POST /mirror/session` | none | `{accessToken}` | `{v, session, expires}`, or `{v, error}` |
+| `POST /mirror/session` | none | `{accessToken}` | `{v, session, expires, cloudPrimary}`, or `{v, error}` |
 | `GET /mirror/index` | session | none | `{v, rows: [{path, kind, hash, size, updated}]}` |
 | `GET /mirror/file/<path>` | session or owner secret | none | the row's value, whole, as bytes |
 | `PUT /mirror/edit/<path>` | session | the raw bytes, header `x-labshelf-base`, body at most 64 MiB | `{v, hash}`, or `409 {v, error: "conflict", hash}` |
 | `DELETE /mirror/edit/<path>` | session | header `x-labshelf-base` | `{v}`, or the same conflict |
+| `POST /mirror/edit-batch` | session | `{ops: [{op: "put", path, base, data} \| {op: "delete", path, base} \| {op: "move", path, base, to}]}`, body at most 64 MiB ([Edits](#edits)) | `{v, results: [{op, path, to?, hash}]}`, or `409 {v, error: "conflict", path, hash}`, `403 forbidden` when not cloud-primary |
 
-- Size limits: a `POST /mirror/rows` body over 8 MiB, and a file or edit body over 64 MiB, is refused `tooLarge` (413), checked on `Content-Length` before the body is read and again on the bytes read. A sync keeps its batches under 8 MiB.
+- Size limits: a `POST /mirror/rows` body over 8 MiB, and a file, edit or edit-batch body over 64 MiB (base64 included, so a batch carries about 48 MiB of bytes), is refused `tooLarge` (413), checked on `Content-Length` before the body is read and again on the bytes read. A sync keeps its batches under 8 MiB.
 - `POST /mirror/session` errors: `off` (no owner email is stored, 403), `other_account` (the stored owner email differs from the Cloudflare account's, 403), `unauthorized` (Cloudflare rejects the access token, 401) and `rateLimited` (the hourly counter is spent, 429).
 - A page route without a valid, unexpired session, or an owner route without the owner secret, is refused `unauthorized` (401). `GET /mirror/file/<path>` for a path with no row is refused `notFound` (404).
-- Other refusals: `conflict` (409, an edit whose base is stale), `full` (507, with `reason` `storage` or `operations`), `noBucket` (409, `store: "r2"` with no bucket bound) and `malformed` (an unreadable body or path, a `do` limit over 5 GB).
+- Other refusals: `conflict` (409, an edit whose base is stale), `forbidden` (403, an edit batch on a Mirror that is not cloud-primary), `full` (507, with `reason` `storage` or `operations`), `noBucket` (409, `store: "r2"` with no bucket bound) and `malformed` (an unreadable body or path, a `do` limit over 5 GB).
 - `expires` and the session's expiry are epoch milliseconds.
 
 ## Page session
@@ -128,7 +131,7 @@ All on the owner's relay Worker, JSON with `v` like the other [relay endpoints](
 - The page (the app at `labshelf.org/app/`, reached by `labshelf.org/open/` forwarding to it, see below) signs in with Cloudflare (Authorization Code with PKCE, scope `user-details.read`, no refresh token), finds the owner's relay through the directory and sends the access token once, to `POST /mirror/session`.
 - The Worker calls `GET https://api.cloudflare.com/client/v4/user` with it and compares the answer's email, case-insensitively, with the stored owner email. It then discards the token: never stored, never logged.
 - A Worker with no owner email answers `off`, so a different Cloudflare account and a switched-off library both see no data. Only a stored owner email that differs answers `other_account`.
-- On a match it answers a session token, valid 4 hours, and `expires`. The token is `<expMs>.<HMAC>`: `expMs` is the expiry in epoch milliseconds and the HMAC (base64url) is over `expMs`, keyed from the owner secret with the purpose `mirror-session`. The Worker keeps no session; it recomputes the HMAC on each read and each edit.
+- On a match it answers a session token, valid 4 hours, `expires` and `cloudPrimary` (the Mirror setting, see [Switch](#switch)); a session may also read `GET /mirror/status`. The token is `<expMs>.<HMAC>`: `expMs` is the expiry in epoch milliseconds and the HMAC (base64url) is over `expMs`, keyed from the owner secret with the purpose `mirror-session`. The Worker keeps no session; it recomputes the HMAC on each read and each edit.
 - The page keeps the Cloudflare token and the session token in memory only and writes nothing to storage. Sign out drops them, closes every open view and clears the page's session storage.
 - `labshelf.org/open/` is an alias of the app (`website/src/open.ts`, `forward.ts`). A visit with a popup sign-in return (state `popup.`) hands `{code, state}` back over BroadcastChannel `labshelf-oauth` and closes. A visit with a Mirror sign-in code exchanges it through `/api/oauth/token`, leaves the access token in sessionStorage under `labshelf.open.mirrorToken` (never in the URL; the key is repeated in `packages/browser/src/storage/library/banner.ts`, which the app cannot import from the site) and moves to `/app/?source=mirror` with `location.replace`; the app reads the token once, removes it and opens the Mirror. Any other visit moves to `/app/`. The page no longer has a library interface of its own. The app is the page client; its library gate offers "Open my Cloudflare Mirror" (site only): a popup sign-in returned through `/open/` (`handBackPopupSignIn`), whose tokens go to an in-memory slot, never the relay account store; then the same session request. The library location becomes `{kind: "mirror", workerUrl}` for that page only (`openMirrorLibrary` in `packages/browser/src/storage/libraryFileSystem.ts`), never remembered: a reload shows the gate again, and no Mirror data is kept offline. Its reads and edits go through the one client and file system in `packages/browser/src/remoteLibrary/` (`mirrorClient.ts`, `mirrorFileSystem.ts`), so its edits follow [Edits](#edits): base hash, three-way merge on 409, one-second coalescing, waiting writes sent when the page is hidden.
 - A Worker answers at most 60 session requests per hour. Every `POST /mirror/session` counts, before the Cloudflare call, whatever its outcome; the counter is per hour and lives in the Mirror. The 61st request of an hour is refused `rateLimited` (429).
@@ -146,6 +149,7 @@ All on the owner's relay Worker, JSON with `v` like the other [relay endpoints](
 - The switch works only with Cloudflare connected by sign-in: the owner email is read from `GET /client/v4/user` with the sign-in's access token. A pasted API token has no user-details access, so the switch answers "Remote access needs Cloudflare sign-in" and stays off. With no Cloudflare connection the switch is disabled and says "Connect Cloudflare first".
 - Turning it on stores the owner's Cloudflare email (`PUT /mirror/owner`), registers the directory row (`registerDirectory`) when it is missing or names another relay, without turning invitations by email on, runs the first sync and keeps the on flag. The flag is stored per library, on the device that turned it on.
 - Turning it off sends `DELETE /mirror/rows`, which deletes every row, the pending edits and the owner email, so the page answers `off`, and removes the device's table. The flag is kept only after the change succeeded; a failure shows its message under the switch.
+- Cloud-primary: the Mirror setting `cloudPrimary` (off by default, `PUT /mirror/settings` with the owner secret, column `cloud_primary` of the settings table, added off to an older Mirror when it starts) marks a library that lives only in the Mirror, set up from `labshelf.org/app` with no computer behind it. The page then records no pending edits and may edit in batches, moves and deletes of folders included ([Edits](#edits)). It needs share Worker build 2.3.1 or later; `updateShareWorkerIfOlder` updates an older one at app start.
 
 ## Account tab
 
