@@ -3,13 +3,15 @@
 // prompt to reopen a picked folder after a restart.
 import { formatError, type ILogger, type IconName, type StoredSecret } from "@labshelf/core";
 import type { SiteHelperStatus } from "@labshelf/core/helper";
-import { renderElement, renderInlineCode, showToast } from "@labshelf/core/dom";
+import { pickQuickEntry, renderElement, renderInlineCode, showToast } from "@labshelf/core/dom";
 import { createHelperDownloadUrl } from "../../helper/setup";
 import { readSiteHelper } from "../../helper/client";
 import type { SiteHelper } from "../../helper/siteHelper";
 import { readPlatformInfo } from "../../platform/platformInfo";
 import { runsOnSite } from "../../platform/extensionPort";
 import { RelaySignInCancelledError, signInInPopup } from "../../relay/signIn";
+import { openBrowserRelayAccountStore } from "../../relay/account";
+import { CLOUD_SETUP_EXPLANATION, CLOUD_SETUP_PROGRESS, createSiteCloudSetupDeps, keepSignInTokens, setUpCloudLibrary } from "../../relay/cloudSetup";
 import { openRemoteLibrary, type OpenState } from "../../remoteLibrary/mirrorClient";
 import { createMirrorFileSystem } from "../../remoteLibrary/mirrorFileSystem";
 import { attachPickedDir, openMirrorLibrary, readLibraryLocation, refreshFromFiles, type LibraryLocation } from "../libraryFileSystem";
@@ -34,10 +36,13 @@ export async function connectSiteHelper(site: SiteHelper = readSiteHelper()): Pr
   if (status !== "ready") throw new Error(HELPER_PROBLEMS[status] ?? `LabShelf Helper is not ready (${status}).`);
 }
 
+const MIRROR_BUTTON = "Use LabShelf with Cloudflare";
+const RELAY_SETUP_AGAIN = "LabShelf sets up a new relay in your Cloudflare account for the library that is still there. Nothing of the library changes.";
+
 const MIRROR_PROBLEMS: Record<Exclude<OpenState["kind"], "ready" | "failed" | "unreachable">, string> = {
   off: "Remote access is off. Turn it on in the Account tab of LabShelf on your computer.",
   other_account: "This Cloudflare account is not the one your library's Remote access uses.",
-  not_registered: "No LabShelf relay is registered for this Cloudflare account.",
+  not_registered: `This Cloudflare account has no LabShelf library yet. Choose "${MIRROR_BUTTON}" to set one up in it, or turn on Remote access in the Account tab of LabShelf on your computer (VS Code or the browser extension) to open your computer's library here.`,
 };
 
 /** A token slot that lives in this closure only: the Mirror sign-in is never written to storage (contract). */
@@ -51,7 +56,15 @@ const fetchNow: typeof fetch = (input, init) => globalThis.fetch(input, init);
 
 const REPAIR_URL = "https://labshelf.org/api/relay/repair";
 const RELAY_UNREACHABLE = "Your LabShelf relay cannot be reached right now. Try again in a few minutes.";
-const RELAY_MISSING = "Your relay is no longer in your Cloudflare account. Open LabShelf on your computer (VS Code or the browser extension): it sets up a new relay by itself. Then try again.";
+const RELAY_MISSING = "Your library's relay is no longer in your Cloudflare account. If your library lives only in Cloudflare, sign in again "
+  + `with "Use LabShelf with Cloudflare" to set it up again. If LabShelf on your computer keeps it, open LabShelf there (VS Code or the `
+  + "browser extension): it sets up a new relay by itself. Then try again.";
+
+/** The repair endpoint found no relay Worker in the account; a site that set the library up can deploy a new one (cloudSetup.ts). */
+class RelayMissingError extends Error {
+  override readonly name = "RelayMissingError";
+  constructor() { super(RELAY_MISSING); }
+}
 const RELAY_NOT_SERVED = "LabShelf turned your relay back on, but Cloudflare is not serving it yet. Try again in a minute.";
 /** Cloudflare takes seconds to serve a re-enabled workers.dev address: 30 tries, 3 s apart. */
 const RETRY_EVERY_MS = 3000;
@@ -82,7 +95,7 @@ export async function openMirrorRepairing(
   let state = await openRemoteLibrary(accessToken, { fetch: deps.fetch });
   if (state.kind !== "unreachable") return state;
   const repaired = await askRelayRepair(accessToken, deps.fetch);
-  if (repaired === "missing") throw new Error(RELAY_MISSING);
+  if (repaired === "missing") throw new RelayMissingError();
   if (repaired !== "reEnabled") throw new Error(RELAY_UNREACHABLE);
   await logger.log("INFO", "library.libraryLocation", "Turned the relay's address back on");
   for (let attempt = 0; attempt < RETRY_TRIES && state.kind === "unreachable"; attempt += 1) {
@@ -95,7 +108,10 @@ export async function openMirrorRepairing(
 
 /** Opens the Mirror an access token reaches and makes it this page's library: the part the sign-in button and the /open/ handoff share. */
 async function openMirrorWithToken(accessToken: string, logger: ILogger): Promise<LibraryLocation> {
-  const state = await openMirrorRepairing(accessToken, logger);
+  return openMirrorState(await openMirrorRepairing(accessToken, logger), logger);
+}
+
+async function openMirrorState(state: OpenState, logger: ILogger): Promise<LibraryLocation> {
   if (state.kind === "failed") throw new Error(state.message);
   // openMirrorRepairing throws instead of answering "unreachable"; the check narrows the type.
   if (state.kind === "unreachable") throw new Error(RELAY_UNREACHABLE);
@@ -104,21 +120,59 @@ async function openMirrorWithToken(accessToken: string, logger: ILogger): Promis
   // Waiting writes go out when the page is hidden, as on /open/.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void fs.flush(); });
   const source = await openMirrorLibrary({ workerUrl: state.workerUrl, fs });
-  await logger.log("INFO", "library.libraryLocation", "Mirror opened", { workerUrl: state.workerUrl });
+  await logger.log("INFO", "library.libraryLocation", "Mirror opened", { workerUrl: state.workerUrl, cloudPrimary: state.cloudPrimary });
   return source;
 }
+
+/**
+ * The Mirror opened, or an account the setup may run in, whose sign-in (the tokens as stored, in memory only) it may keep: one with no
+ * LabShelf yet, or one whose relay is gone while this site holds the account it set up (the setup puts a new relay on the same library).
+ */
+type MirrorSignIn = { kind: "opened"; location: LibraryLocation } | { kind: "notRegistered" | "relayMissing"; tokens: string; accessToken: string };
+type SetupSignIn = Exclude<MirrorSignIn, { kind: "opened" }>;
 
 /**
  * Signs in to Cloudflare in a popup, opens the owner's Mirror and makes it this page's library. The tokens stay in memory, so a
  * reload asks to sign in again; nothing of the Mirror is kept offline. Needs a click (the popup).
  */
-async function openCloudflareMirror(logger: ILogger, signal?: AbortSignal): Promise<LibraryLocation> {
+async function openCloudflareMirror(logger: ILogger, signal?: AbortSignal): Promise<MirrorSignIn> {
   const tokens = memorySecret();
   await signInInPopup({ store: { tokens }, fetch: fetchNow, logger, signal });
-  const stored = JSON.parse((await tokens.get()) ?? "{}") as { accessToken?: unknown };
+  const raw = (await tokens.get()) ?? "{}";
   await tokens.delete();
+  const stored = JSON.parse(raw) as { accessToken?: unknown };
   if (typeof stored.accessToken !== "string") throw new Error("Cloudflare did not return a sign-in.");
-  return openMirrorWithToken(stored.accessToken, logger);
+  let state: OpenState;
+  try {
+    state = await openMirrorRepairing(stored.accessToken, logger);
+  } catch (err) {
+    // Only an account this site set up is known to be a library that lives in Cloudflare alone; a computer's library is repaired there.
+    if (err instanceof RelayMissingError && runsOnSite() && await openBrowserRelayAccountStore(logger).get()) {
+      return { kind: "relayMissing", tokens: raw, accessToken: stored.accessToken };
+    }
+    throw err;
+  }
+  if (state.kind === "not_registered") return { kind: "notRegistered", tokens: raw, accessToken: stored.accessToken };
+  return { kind: "opened", location: await openMirrorState(state, logger) };
+}
+
+async function chooseCloudflareAccount(accounts: readonly { id: string; name: string }[]): Promise<string | undefined> {
+  return pickQuickEntry(accounts.map((account) => ({ label: account.name, description: account.id, icon: "cloud" as const, value: account.id })), {
+    title: "Use LabShelf with Cloudflare", placeholder: "Account to set up your library in",
+  });
+}
+
+/**
+ * Sets up a cloud library in the signed-in account and opens it; undefined when the owner cancelled at the account choice. Only now the
+ * sign-in is kept, in the site's relay account store, so the site keeps the Workers current at later visits.
+ */
+async function setUpCloudMirror(signIn: SetupSignIn, logger: ILogger, progress: (text: string) => void): Promise<LibraryLocation | undefined> {
+  await keepSignInTokens(signIn.tokens);
+  const relayUrl = await setUpCloudLibrary(createSiteCloudSetupDeps({
+    logger, chooseAccount: chooseCloudflareAccount, progress: (step) => progress(CLOUD_SETUP_PROGRESS[step]),
+  }));
+  if (relayUrl === undefined) return undefined;
+  return openMirrorWithToken(signIn.accessToken, logger);
 }
 
 /** The sessionStorage key /open/ leaves the Mirror's access token under (website/src/open/forward.ts MIRROR_TOKEN_KEY; the app cannot import the site). */
@@ -245,9 +299,42 @@ export function mountSourceBanner(host: HTMLElement, options: SourceBannerOption
   };
   // The page cannot tell when the Cloudflare tab is closed (signIn.ts waitForHandBack), so while the sign-in waits the button stays
   // clickable and cancels it.
-  const mirrorButton = (): HTMLButtonElement => {
+  // Shown in the gate when the signed-in account has no LabShelf yet: what the setup creates, then its progress; back redraws the gate.
+  const setupStep = (signIn: SetupSignIn, back: () => void): void => {
+    const missing = signIn.kind === "relayMissing";
+    const { root, text } = createBannerShell("neutral", "cloud");
+    markGate(root, missing ? "Set up your library's relay again" : "Set up LabShelf in your Cloudflare account");
+    const status = renderElement("div", { class: "lsrc-reason", role: "status" });
+    const start = renderElement("button", { class: "ls-btn ls-btn-primary", type: "button" });
+    const cancel = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button" });
+    setButton(start, "cloud", "Set up my library", false);
+    setButton(cancel, "close", "Cancel", false);
+    cancel.addEventListener("click", () => back());
+    start.addEventListener("click", () => void (async () => {
+      setButton(start, "cloud", "Set up my library", true);
+      cancel.disabled = true;
+      try {
+        const next = await setUpCloudMirror(signIn, options.logger, (line) => { status.textContent = line; });
+        if (next) return toLocation(next);
+      } catch (err) {
+        await options.logger.error("library.libraryLocation", err, { action: "set up the cloud library" });
+        showToast(`LabShelf could not set up your library: ${formatError(err)}`, "error");
+      }
+      back();
+    })());
+    text.append(
+      renderElement("div", { class: "lsrc-title", text: missing ? "Your library's relay is gone from Cloudflare" : "This Cloudflare account has no LabShelf library yet" }),
+      renderElement("div", { class: "lsrc-reason", text: missing ? RELAY_SETUP_AGAIN : CLOUD_SETUP_EXPLANATION }),
+      renderElement("div", { class: "lsrc-reason", text: "Setting it up takes a minute, or a few on a new Cloudflare account. Keep this page open." }),
+      status,
+      renderElement("div", { class: "lsrc-actions" }, start, cancel),
+    );
+    host.replaceChildren(root);
+    setGated(true);
+  };
+  const mirrorButton = (back: () => void): HTMLButtonElement => {
     const button = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button" });
-    const idle = (): void => setButton(button, "cloud", "Open my Cloudflare Mirror", false);
+    const idle = (): void => setButton(button, "cloud", MIRROR_BUTTON, false);
     let waiting: AbortController | undefined;
     idle();
     button.addEventListener("click", () => void (async () => {
@@ -260,10 +347,11 @@ export function mountSourceBanner(host: HTMLElement, options: SourceBannerOption
       try {
         const next = await openCloudflareMirror(options.logger, controller.signal);
         waiting = undefined;
-        return toLocation(next);
+        if (next.kind !== "opened") return setupStep(next, back);
+        return toLocation(next.location);
       } catch (err) {
         if (!(err instanceof RelaySignInCancelledError)) {
-          await options.logger.error("library.libraryLocation", err, { action: "Open my Cloudflare Mirror" });
+          await options.logger.error("library.libraryLocation", err, { action: MIRROR_BUTTON });
           showToast(formatError(err), "error");
         }
       }
@@ -315,8 +403,8 @@ export function mountSourceBanner(host: HTMLElement, options: SourceBannerOption
     else if (pickable) text.append(renderElement("div", { class: "lsrc-actions" }, mainButton()));
     if (site) {
       text.append(renderElement("div", { class: "lsrc-alt" },
-        renderElement("p", { text: "Or open the library your computer mirrors to your Cloudflare account, for this visit." }),
-        mirrorButton()));
+        renderElement("p", { text: "Or keep your library in your own Cloudflare account and use it from any browser. If LabShelf on your computer already mirrors its library there, this opens it." }),
+        mirrorButton(() => render(source))));
     }
     if (canUseTrial()) {
       text.append(renderElement("div", { class: "lsrc-alt" },

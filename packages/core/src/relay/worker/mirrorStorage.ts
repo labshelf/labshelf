@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS owner (one INTEGER PRIMARY KEY CHECK (one = 1), email
 CREATE TABLE IF NOT EXISTS lease (one INTEGER PRIMARY KEY CHECK (one = 1), device TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (one INTEGER PRIMARY KEY CHECK (one = 1), hour INTEGER NOT NULL, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (one INTEGER PRIMARY KEY CHECK (one = 1), generation TEXT NOT NULL, store TEXT NOT NULL,
-  limit_bytes INTEGER, include_pdfs INTEGER NOT NULL, ops_month TEXT NOT NULL, ops_count INTEGER NOT NULL);
+  limit_bytes INTEGER, include_pdfs INTEGER NOT NULL, ops_month TEXT NOT NULL, ops_count INTEGER NOT NULL, cloud_primary INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS edits (path TEXT PRIMARY KEY, base TEXT NOT NULL, hash TEXT NOT NULL, deleted INTEGER NOT NULL, at INTEGER NOT NULL);
 `;
 
@@ -29,12 +29,16 @@ export interface MirrorWrite { path: string; kind: string; hash: string; bytes: 
 /** One row of `GET /index`; `updated` is epoch ms. */
 interface MirrorIndexEntry { path: string; kind: string; hash: string; size: number; updated: number }
 interface MirrorEdit { path: string; base: string; hash: string; deleted: boolean; at: number }
-interface MirrorSettings { generation: string; store: MirrorStore; limitBytes: number | null; includePdfs: boolean; opsMonth: string; opsCount: number }
+interface MirrorSettings {
+  generation: string; store: MirrorStore; limitBytes: number | null; includePdfs: boolean; opsMonth: string; opsCount: number;
+  /** The library lives only in the Mirror: edits from the page are not recorded for a home folder, and the page may edit in batches. */
+  cloudPrimary: boolean;
+}
 type MirrorLeaseAction = "acquire" | "renew" | "release";
 
 /** A request the Mirror refuses; `fetch` answers it as `{error, ...details}`, which the relay passes on with the refusal's status. */
 export class MirrorRefusal extends Error {
-  constructor(readonly kind: "malformed" | "notFound" | "conflict" | "full" | "noBucket", readonly details: Record<string, unknown> = {}) {
+  constructor(readonly kind: "malformed" | "notFound" | "conflict" | "full" | "noBucket" | "forbidden", readonly details: Record<string, unknown> = {}) {
     super(kind);
   }
 }
@@ -46,30 +50,38 @@ const utcMonthOf = (now: number): string => new Date(now).toISOString().slice(0,
 export class MirrorStorage {
   constructor(private readonly sql: SqlStorage, private readonly transaction: <T>(work: () => T) => T) {
     sql.exec(SCHEMA);
+    // MIGRATION: a Mirror created before cloud-primary has a settings table without `cloud_primary`; it is added off.
+    const columns = sql.exec<{ name: string }>("PRAGMA table_info(settings)").toArray();
+    if (!columns.some((column) => column.name === "cloud_primary")) {
+      sql.exec("ALTER TABLE settings ADD COLUMN cloud_primary INTEGER NOT NULL DEFAULT 0");
+    }
   }
 
   /** The settings, written with a new generation and store `do` the first time they are read. */
   settings(): MirrorSettings {
     const row = this.sql.exec<{
-      generation: string; store: MirrorStore; limit_bytes: number | null; include_pdfs: number; ops_month: string; ops_count: number;
-    }>("SELECT generation, store, limit_bytes, include_pdfs, ops_month, ops_count FROM settings WHERE one = 1").toArray()[0];
+      generation: string; store: MirrorStore; limit_bytes: number | null; include_pdfs: number; ops_month: string; ops_count: number; cloud_primary: number;
+    }>("SELECT generation, store, limit_bytes, include_pdfs, ops_month, ops_count, cloud_primary FROM settings WHERE one = 1").toArray()[0];
     if (!row) {
-      const fresh: MirrorSettings = { generation: drawGeneration(), store: "do", limitBytes: null, includePdfs: false, opsMonth: "", opsCount: 0 };
+      const fresh: MirrorSettings = {
+        generation: drawGeneration(), store: "do", limitBytes: null, includePdfs: false, opsMonth: "", opsCount: 0, cloudPrimary: false,
+      };
       this.writeSettings(fresh);
       return fresh;
     }
     return {
       generation: row.generation, store: row.store, limitBytes: row.limit_bytes, includePdfs: row.include_pdfs === 1,
-      opsMonth: row.ops_month, opsCount: row.ops_count,
+      opsMonth: row.ops_month, opsCount: row.ops_count, cloudPrimary: row.cloud_primary === 1,
     };
   }
 
   writeSettings(settings: MirrorSettings): void {
     this.sql.exec(
-      `INSERT INTO settings (one, generation, store, limit_bytes, include_pdfs, ops_month, ops_count) VALUES (1, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO settings (one, generation, store, limit_bytes, include_pdfs, ops_month, ops_count, cloud_primary) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (one) DO UPDATE SET generation = excluded.generation, store = excluded.store, limit_bytes = excluded.limit_bytes,
-       include_pdfs = excluded.include_pdfs, ops_month = excluded.ops_month, ops_count = excluded.ops_count`,
+       include_pdfs = excluded.include_pdfs, ops_month = excluded.ops_month, ops_count = excluded.ops_count, cloud_primary = excluded.cloud_primary`,
       settings.generation, settings.store, settings.limitBytes, settings.includePdfs ? 1 : 0, settings.opsMonth, settings.opsCount,
+      settings.cloudPrimary ? 1 : 0,
     );
   }
 
@@ -123,6 +135,19 @@ export class MirrorStorage {
     } catch {
       throw refuseFull("storage");
     }
+  }
+
+  /** Gives row `from` (metadata and, in store `do`, chunks) the path `to`, keeping its kind, hash and size; `to` must be free. */
+  moveRow(from: string, to: string, now: number): void {
+    this.transaction(() => {
+      this.sql.exec("UPDATE rows SET path = ?, updated = ? WHERE path = ?", to, now, from);
+      this.sql.exec("UPDATE chunks SET path = ? WHERE path = ?", to, from);
+    });
+  }
+
+  /** Drops every pending edit, as turning cloud-primary on does: no home folder will acknowledge them. */
+  clearEdits(): void {
+    this.sql.exec("DELETE FROM edits");
   }
 
   removeRow(path: string): void {

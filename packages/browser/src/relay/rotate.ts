@@ -1,5 +1,6 @@
 // The hourly relay check while a share is open: retires a rotated-out relay once due, and rotates a relay that heavy traffic or Cloudflare's limit page calls for.
 import { createCloudflareAbuseSignal, createRelayProbe, readRelayWorkerScript, rotateRelayOnAbuse, type ILogger, type RelayClock } from "@labshelf/core";
+import { runsOnSite } from "../platform/extensionPort";
 import { createBackgroundRelayDeps, relayUpdateLock, retireOwnRelayIfDue, updateRegistrationsAfterRotation } from "./account";
 
 const LOG_MODULE = "relay";
@@ -16,16 +17,19 @@ export interface RelayCheckOptions {
   offerToShares(): Promise<void>;
   /** Takes the relay out of the shares of this page. */
   withdrawFromShares(relayUrl: string): Promise<void>;
+  /** True on labshelf.org, whose Cloudflare proxy has no GraphQL, so the abuse check is skipped there; defaults to `runsOnSite`. */
+  onSite?(): boolean;
 }
 
 /**
  * One tick: retires a rotated-out relay whose grace period has passed (also with no share open, it only deletes), then, while a share
- * is open, rotates when D13 calls for it. Failures are logged, never thrown.
+ * is open and not on the site, rotates when D13 calls for it. Failures are logged, never thrown.
  */
 export async function checkRelayOnce(options: RelayCheckOptions): Promise<void> {
   const { logger } = options;
   await retireOwnRelayIfDue(logger, options);
-  if (!options.hasOpenShare()) { return; }
+  // The abuse signal is a GraphQL call the site's proxy refuses (documents/contracts/directory.md#endpoints).
+  if (!options.hasOpenShare() || (options.onSite ?? runsOnSite)()) { return; }
   try {
     const deps = createBackgroundRelayDeps(logger, options);
     const account = await deps.store.get();

@@ -13,7 +13,7 @@ import { MIRROR_PATH } from "./mirror.js";
 // CONTRACT: documents/contracts/remote-library.md#routes
 /** A `POST /mirror/rows` body above this is refused `tooLarge`; a sync splits its rows across requests. */
 const MAX_ROWS_BYTES = 8 * 1024 * 1024;
-/** A `PUT /mirror/file/<path>` or `PUT /mirror/edit/<path>` body above this is refused `tooLarge`. */
+/** A `PUT /mirror/file/<path>`, `PUT /mirror/edit/<path>` or `POST /mirror/edit-batch` body above this is refused `tooLarge`. */
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 // CONTRACT: documents/contracts/remote-library.md#page-session
 const SESSION_MS = 4 * 60 * 60 * 1000;
@@ -92,7 +92,8 @@ async function openSession(request: Request, env: RelayEnv, deps: MirrorRouteDep
   const email = await cloudflareEmailOf(accessToken, deps);
   if (email === undefined) { return createRefusal("unauthorized"); }
   if (email.toLowerCase() !== ownerEmail.toLowerCase()) { return createRefusal("otherAccount"); }
-  return answerJson(await mintSession(env.OWNER_SECRET, now));
+  const { cloudPrimary } = (await (await askMirror(env, MIRROR_PATH.status)).json()) as { cloudPrimary?: boolean };
+  return answerJson({ ...(await mintSession(env.OWNER_SECRET, now)), cloudPrimary: cloudPrimary === true });
 }
 
 /**
@@ -150,7 +151,6 @@ async function answerOwnerRoute(request: Request, env: RelayEnv, route: string, 
     case `POST ${MIRROR_ROUTE.lease}`: return forward(MIRROR_PATH.lease);
     case `POST ${MIRROR_ROUTE.rows}`: return forwardBody(request, env, MIRROR_PATH.rows, MAX_ROWS_BYTES);
     case `DELETE ${MIRROR_ROUTE.rows}`: return forward(MIRROR_PATH.rows);
-    case `GET ${MIRROR_ROUTE.status}`: return forward(MIRROR_PATH.status);
     case `PUT ${MIRROR_ROUTE.settings}`: return forward(MIRROR_PATH.settings);
     case `GET ${MIRROR_ROUTE.edits}`: return forward(MIRROR_PATH.edits);
     case `POST ${MIRROR_ROUTE.editsAck}`: return forward(MIRROR_PATH.editsAck);
@@ -163,7 +163,7 @@ async function answerOwnerRoute(request: Request, env: RelayEnv, route: string, 
 
 const OWNER_ROUTES = new Set([
   `PUT ${MIRROR_ROUTE.owner}`, `POST ${MIRROR_ROUTE.lease}`, `POST ${MIRROR_ROUTE.rows}`, `DELETE ${MIRROR_ROUTE.rows}`,
-  `GET ${MIRROR_ROUTE.status}`, `PUT ${MIRROR_ROUTE.settings}`, `GET ${MIRROR_ROUTE.edits}`, `POST ${MIRROR_ROUTE.editsAck}`,
+  `PUT ${MIRROR_ROUTE.settings}`, `GET ${MIRROR_ROUTE.edits}`, `POST ${MIRROR_ROUTE.editsAck}`,
 ]);
 
 /** Answers a /mirror/* request, or undefined for any other path so the relay's other routes answer it. */
@@ -183,11 +183,22 @@ export async function answerMirrorRequest(request: Request, env: RelayEnv, deps:
     const allowed = (await hasValidSession(request, env, deps.now())) || (await checkOwnerSecret(request, env, "mirror"));
     return allowed ? readFile(env, pathname) : createRefusal("unauthorized");
   }
+  if (route === `GET ${MIRROR_ROUTE.status}`) {
+    // CONTRACT: the owner's page reads the status (cloud-primary, usage) with a session, a syncing host with the owner secret.
+    const allowed = (await checkOwnerSecret(request, env, "mirror")) || (await hasValidSession(request, env, deps.now()));
+    return allowed ? relayMirrorAnswer(await askMirror(env, MIRROR_PATH.status)) : createRefusal("unauthorized");
+  }
   const isIndex = route === `GET ${MIRROR_ROUTE.index}`;
+  const isBatch = route === `POST ${MIRROR_ROUTE.editBatch}`;
   const isEdit = pathname.startsWith(MIRROR_ROUTE.edit) && (request.method === "PUT" || request.method === "DELETE");
-  if (!isIndex && !isEdit) { return createNotFoundAnswer(); }
+  if (!isIndex && !isEdit && !isBatch) { return createNotFoundAnswer(); }
+  if (isIndex) {
+    // CONTRACT: the owner's page reads the index with a session, a host pulling a cloud-primary library with the owner secret.
+    const allowed = (await hasValidSession(request, env, deps.now())) || (await checkOwnerSecret(request, env, "mirror"));
+    return allowed ? answerJson({ rows: await (await askMirror(env, MIRROR_PATH.index)).json() }) : createRefusal("unauthorized");
+  }
   if (!(await hasValidSession(request, env, deps.now()))) { return createRefusal("unauthorized"); }
-  if (isIndex) { return answerJson({ rows: await (await askMirror(env, MIRROR_PATH.index)).json() }); }
+  if (isBatch) { return forwardBody(request, env, MIRROR_PATH.editBatch, MAX_FILE_BYTES); }
   const path = rowPathOf(pathname, MIRROR_ROUTE.edit, MIRROR_PATH.edit);
   return path === undefined ? createRefusal("malformed") : forwardBody(request, env, path, MAX_FILE_BYTES);
 }

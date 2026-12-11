@@ -5,9 +5,9 @@ import * as path from "node:path";
 
 import {
   applyMirrorEdits, createAccountRemote, createMirrorRelay, createMirrorRunner, createOwnerRemoteAccess, exportDeckFromFiles,
-  selectMirrorFiles,
+  pullCloudLibrary, selectMirrorFiles,
   type AccountRemote, type DeckFileIo, type ILogger, type LibraryFileSystem,
-  type MirrorEditFiles, type MirrorPaper, type MirrorRelay, type MirrorSelectionDeps, type MirrorStateStore,
+  type MirrorEditFiles, type MirrorPaper, type MirrorPullFiles, type MirrorRelay, type MirrorSelectionDeps, type MirrorStateStore,
   type MirrorStorage, type RelayAccountStore, type RemoteAccess, type RemoteAccessResult,
 } from "@labshelf/core";
 import { createDeviceIdentity, createDeviceLocalLayout, createFileMirrorStateStore, deriveLibraryKey, readOptionalFile, writeFileAtomic } from "@labshelf/core/node";
@@ -152,9 +152,10 @@ export function createNodeDeckFileIo(): DeckFileIo {
   };
 }
 
-/** The library files the edits made on /open/ reach, by library-relative path, over the library's (atomic) file system. */
-function createLibraryEditFiles(fs: Pick<LibraryFileSystem, "stat" | "readFile" | "writeFile" | "ensureDir" | "deleteFile">, absolute: (relative: string) => string): MirrorEditFiles {
+/** The library files the edits made on /open/ and the pull of a cloud-primary library reach, by library-relative path, over the library's (atomic) file system. */
+function createLibraryEditFiles(fs: Pick<LibraryFileSystem, "stat" | "readFile" | "writeFile" | "ensureDir" | "deleteFile">, absolute: (relative: string) => string): MirrorPullFiles {
   return {
+    makeDir: (folder) => fs.ensureDir(absolute(folder)),
     readBytes: async (file) => ((await fs.stat(absolute(file)))?.isFile ? fs.readFile(absolute(file)) : undefined),
     writeBytes: async (file, bytes) => {
       const target = absolute(file);
@@ -241,10 +242,13 @@ async function buildRemote(deps: DesktopRemoteDeps, record: (root: string, stora
   const io = createNodeDeckFileIo();
   const fs = services.fileSystem;
   const absolute = (relative: string): string => path.join(root, ...relative.split("/"));
+  // A getter, so a run after the pull of a cloud-primary library reads the papers the reload found.
   const selection: MirrorSelectionDeps = {
-    papers: [...services.library.snapshot.papers.values()].map((entry): MirrorPaper => ({
-      id: entry.record.id, folder: entry.collection, trashed: entry.record.trashedAt !== undefined, record: entry.record,
-    })),
+    get papers() {
+      return [...services.library.snapshot.papers.values()].map((entry): MirrorPaper => ({
+        id: entry.record.id, folder: entry.collection, trashed: entry.record.trashedAt !== undefined, record: entry.record,
+      }));
+    },
     listFiles: () => listLibraryFiles(root, fs),
     readText: (file) => fs.readText(absolute(file)),
     readBytes: (file) => fs.readFile(absolute(file)),
@@ -263,6 +267,11 @@ async function buildRemote(deps: DesktopRemoteDeps, record: (root: string, stora
   const access = createOwnerRemoteAccess({
     accessToken: deps.accessToken, relayUrl: account.relayUrl, registerDirectory: () => deps.registerDirectory(),
     relay, runner, state, selection: async () => selection,
+    // The pulled files reach the library store before the first run selects them.
+    pull: async () => {
+      await pullCloudLibrary({ relay, files, state });
+      await services.library.reload();
+    },
   });
   return { access, runner, relay, state, files };
 }

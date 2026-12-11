@@ -16,7 +16,7 @@ import { openHandedOverMirror } from "../storage/library/banner";
 import { createBrowserConsultIo } from "../consult/consultHost";
 import { createPickedFiles } from "../consult/pickedFile";
 import { createPageRelay, openBrowserRelayAccountStore, type PageRelay } from "../relay";
-import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, movePaperNotes, onPaperRecordsRebuilt } from "../storage";
+import { cachePaperRecords, createLibraryFileSystem, createLibraryMutationContext, movePaperNotes, onPaperRecordsRebuilt, refreshFromFiles } from "../storage";
 import { invitationsOf, onLocalFileChanges, reportPageWrites } from "../collab";
 import { createBrowserProjectContent, showInOpenEditor } from "../writing";
 import { createBrowserCiteKeyRenameIo } from "./citeKeyRenameIo";
@@ -219,6 +219,11 @@ function createRelayParts(project: () => ProjectWiring | null): { relay: PageRel
     logger: log,
     offerToShares: async () => { await project()?.offerRelayToShares(); },
     withdrawFromShares: async (relayUrl) => { await project()?.withdrawRelayFromShares(relayUrl); },
+    // Connect adopted a library set up on labshelf.org/app: its row names the same relay, but the owner secret behind the inbox token is new.
+    refreshDirectory: async () => {
+      const wiring = project();
+      if (wiring) await invitationsOf(wiring.projectSharing.ports).syncDirectory({ refresh: true });
+    },
   });
   return { relay, relayAccounts: openBrowserRelayAccountStore(log) };
 }
@@ -387,7 +392,9 @@ async function boot(): Promise<void> {
     if (!project) { throw new Error("LabShelf is still loading this library; try again in a moment."); }
     await invitationsOf(project.projectSharing.ports).registerDirectory();
   };
-  const remoteAccess = createPageRemoteAccess({ relayAccounts, registerDirectory, papers: libraryHost.papers, fs, log });
+  // A pull of a cloud-primary library wrote files the cached records do not know yet; the first run selects from the rebuilt ones.
+  const reloadLibrary = async (): Promise<void> => { await refreshFromFiles(log); await libraryHost.reloadSnapshots(); };
+  const remoteAccess = createPageRemoteAccess({ relayAccounts, registerDirectory, papers: libraryHost.papers, reloadLibrary, fs, log });
   startMirrorTriggers(remoteAccess);
   setPaperTabNames(libraryHost.paperTabName);
   attachHashHandlers(host, libraryHost.paperIdAtPath);

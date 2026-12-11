@@ -57,7 +57,8 @@ export interface Invitations {
    * Re-registers the directory row with the current relay when it names another one; a missing row is registered only while
    * invitations or `remoteAccess` are on. Never turns invitations on; a failure is logged, never thrown. The apps run it at start-up.
    */
-  syncDirectory(options?: { remoteAccess?: boolean }): Promise<void>;
+  /** `refresh` registers a row that already names the current relay again (its owner secret changed when connect adopted it). */
+  syncDirectory(options?: { remoteAccess?: boolean; refresh?: boolean }): Promise<void>;
 }
 
 export const INVITATION_NOT_FOUND = "No LabShelf invitations for this email; copy the invite link instead";

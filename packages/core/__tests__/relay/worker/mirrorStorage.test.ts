@@ -8,7 +8,7 @@ import { BASE, T0, rowOf, setup, at, useFakeClock } from "./mirrorFixtures";
 useFakeClock();
 
 type Status = {
-  generation: string; store: string; used: number; limit: number; includePdfs: boolean; rows: number; edits: number;
+  generation: string; store: string; used: number; limit: number; includePdfs: boolean; cloudPrimary: boolean; rows: number; edits: number;
   r2: { bound: boolean; month: string; operations: number };
 };
 
@@ -31,7 +31,8 @@ describe("status and settings", () => {
   it("B starts in store do with the 5 GB limit, paper PDFs off and a base64url generation", async () => {
     const status = await statusOf(setup());
     expect(status).toEqual({
-      generation: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), store: "do", used: 0, limit: 5_000_000_000, includePdfs: false, rows: 0, edits: 0,
+      generation: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), store: "do", used: 0, limit: 5_000_000_000, includePdfs: false, cloudPrimary: false, rows: 0,
+      edits: 0,
       r2: { bound: true, month: "2026-06", operations: 0 },
     });
   });
@@ -247,6 +248,16 @@ describe("edits from /open/", () => {
     });
   });
 
+  it("C gives a new PDF kind pdf and a new image kind asset, wherever it lies", async () => {
+    const mirror = setup();
+    await edit(mirror, "papers/a/paper.pdf", "", "%PDF");
+    await edit(mirror, "spaces/s/figures/plot.PNG", "", "png");
+    await edit(mirror, "projects/p/fig.jpeg", "", "jpg");
+    expect(Object.fromEntries((await index(mirror)).map((entry) => [entry.path, entry.kind]))).toEqual({
+      "papers/a/paper.pdf": "pdf", "spaces/s/figures/plot.PNG": "asset", "projects/p/fig.jpeg": "asset",
+    });
+  });
+
   it("C gives a new file outside home, spaces and papers the kind source", async () => {
     const mirror = setup();
     await edit(mirror, "other/x.txt", "", "x");
@@ -309,5 +320,179 @@ describe("edits from /open/", () => {
     await edit(mirror, "home.json", "", "a");
     await mirror.send("/rows", "DELETE");
     expect(await editsOf(mirror)).toEqual([]);
+  });
+});
+
+type BatchOp = { op: "put" | "delete" | "move"; path: string; base: string; data?: string; to?: string };
+const batch = (mirror: ReturnType<typeof setup>, ops: BatchOp[]) => mirror.send("/edit-batch", "POST", { ops });
+const put = (path: string, base: string, text: string): BatchOp => ({ op: "put", path, base, data: Buffer.from(text).toString("base64") });
+const cloudPrimary = async () => {
+  const mirror = setup();
+  expect((await settings(mirror, { cloudPrimary: true })).status).toBe(200);
+  return mirror;
+};
+
+describe("cloud-primary", () => {
+  it("is off by default, round-trips through PUT /settings and survives a restart", async () => {
+    const mirror = setup();
+    expect(await statusOf(mirror)).toMatchObject({ cloudPrimary: false });
+    expect(await (await settings(mirror, { cloudPrimary: true })).json()).toMatchObject({ cloudPrimary: true });
+    mirror.restart();
+    expect(await statusOf(mirror)).toMatchObject({ cloudPrimary: true });
+    expect(await (await settings(mirror, { cloudPrimary: false })).json()).toMatchObject({ cloudPrimary: false });
+  });
+
+  it("refuses a non-boolean cloudPrimary as malformed", async () => {
+    expect(await (await settings(setup(), { cloudPrimary: "yes" })).json()).toMatchObject({ error: "malformed" });
+  });
+
+  it("adds the setting, off, to a settings table created before it", async () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec(`CREATE TABLE settings (one INTEGER PRIMARY KEY CHECK (one = 1), generation TEXT NOT NULL, store TEXT NOT NULL,
+      limit_bytes INTEGER, include_pdfs INTEGER NOT NULL, ops_month TEXT NOT NULL, ops_count INTEGER NOT NULL)`);
+    db.exec("INSERT INTO settings VALUES (1, 'gen', 'do', NULL, 1, '', 0)");
+    const mirror = new Mirror(fakeMirrorState(db), {});
+    const status = (await (await mirror.fetch(new Request(`${BASE}/status`))).json()) as Record<string, unknown>;
+    expect(status).toMatchObject({ generation: "gen", includePdfs: true, cloudPrimary: false });
+  });
+
+  it("records no pending edit and answers GET /edits empty", async () => {
+    const mirror = await cloudPrimary();
+    await edit(mirror, "home.json", "", "a");
+    await edit(mirror, "home.json", await sha("a"));
+    expect(await editsOf(mirror)).toEqual([]);
+    expect(await statusOf(mirror)).toMatchObject({ edits: 0 });
+  });
+
+  it("drops the pending edits when turned on", async () => {
+    const mirror = setup();
+    await edit(mirror, "home.json", "", "a");
+    expect(await editsOf(mirror)).toHaveLength(1);
+    await settings(mirror, { cloudPrimary: true });
+    expect(await editsOf(mirror)).toEqual([]);
+    await settings(mirror, { cloudPrimary: false });
+    expect(await editsOf(mirror)).toEqual([]);
+  });
+
+  it("still records edits when off", async () => {
+    const mirror = setup();
+    await edit(mirror, "home.json", "", "a");
+    expect(await editsOf(mirror)).toEqual([{ path: "home.json", base: "", hash: await sha("a"), deleted: false, at: T0 }]);
+  });
+});
+
+describe("POST /edit-batch", () => {
+  it("is forbidden when cloud-primary is off, and writes nothing", async () => {
+    const mirror = setup();
+    const response = await batch(mirror, [put("home.json", "", "{}")]);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "forbidden" });
+    expect(await index(mirror)).toEqual([]);
+  });
+
+  it("applies puts, deletes and moves in order and answers each row's hash", async () => {
+    const mirror = await cloudPrimary();
+    await mirror.rows([rowOf("a.qmd", "A", "source", "ha"), rowOf("b.qmd", "B", "source", "hb")]);
+    const response = await batch(mirror, [
+      put("c.qmd", "", "C"), { op: "delete", path: "b.qmd", base: "hb" }, { op: "move", path: "a.qmd", base: "ha", to: "dir/a.qmd" },
+    ]);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ results: [
+      { op: "put", path: "c.qmd", hash: await sha("C") },
+      { op: "delete", path: "b.qmd", hash: "" },
+      { op: "move", path: "a.qmd", to: "dir/a.qmd", hash: "ha" },
+    ] });
+    expect((await index(mirror)).map((entry) => [entry.path, entry.kind, entry.hash])).toEqual([
+      ["c.qmd", "source", await sha("C")], ["dir/a.qmd", "source", "ha"],
+    ]);
+    expect(await (await mirror.file("dir/a.qmd")).text()).toBe("A");
+    expect(await editsOf(mirror)).toEqual([]);
+  });
+
+  it("moves a chunked row whole, leaving no chunk at the old path", async () => {
+    const mirror = await cloudPrimary();
+    const big = "x".repeat(8 * 1024 * 1024);
+    await mirror.rows([rowOf("papers/p/a.pdf", big, "pdf", "hp")]);
+    await batch(mirror, [{ op: "move", path: "papers/p/a.pdf", base: "hp", to: "papers/q/a.pdf" }]);
+    expect(await (await mirror.file("papers/q/a.pdf")).text()).toBe(big);
+    expect(mirror.db.prepare("SELECT COUNT(*) AS n FROM chunks WHERE path = ?").get("papers/p/a.pdf")).toEqual({ n: 0 });
+  });
+
+  it("checks bases against the rows as earlier operations leave them", async () => {
+    const mirror = await cloudPrimary();
+    await mirror.rows([rowOf("a.qmd", "A", "source", "ha")]);
+    const response = await batch(mirror, [{ op: "move", path: "a.qmd", base: "ha", to: "b.qmd" }, put("a.qmd", "", "new"), put("b.qmd", "ha", "B2")]);
+    expect(response.status).toBe(200);
+    expect(await (await mirror.file("a.qmd")).text()).toBe("new");
+    expect(await (await mirror.file("b.qmd")).text()).toBe("B2");
+  });
+
+  it("answers the first stale base as conflict with its path and hash, and writes nothing", async () => {
+    const mirror = await cloudPrimary();
+    await mirror.rows([rowOf("a.qmd", "A", "source", "ha"), rowOf("b.qmd", "B", "source", "hb")]);
+    const before = await index(mirror);
+    const response = await batch(mirror, [
+      put("c.qmd", "", "C"), { op: "delete", path: "a.qmd", base: "ha" }, put("b.qmd", "stale", "B2"), put("d.qmd", "old", "D"),
+    ]);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "conflict", path: "b.qmd", hash: "hb" });
+    expect(await index(mirror)).toEqual(before);
+  });
+
+  it("refuses a move onto an existing row as conflict with that row's hash, and writes nothing", async () => {
+    const mirror = await cloudPrimary();
+    await mirror.rows([rowOf("a.qmd", "A", "source", "ha"), rowOf("b.qmd", "B", "source", "hb")]);
+    const response = await batch(mirror, [put("c.qmd", "", "C"), { op: "move", path: "a.qmd", base: "ha", to: "b.qmd" }]);
+    expect(await response.json()).toEqual({ error: "conflict", path: "b.qmd", hash: "hb" });
+    expect((await index(mirror)).map((entry) => entry.path)).toEqual(["a.qmd", "b.qmd"]);
+  });
+
+  it("refuses a move of a missing row as notFound", async () => {
+    const response = await batch(await cloudPrimary(), [{ op: "move", path: "a.qmd", base: "", to: "b.qmd" }]);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "notFound", path: "a.qmd" });
+  });
+
+  it("refuses a batch past the limit as full and writes nothing, counting its deletes", async () => {
+    const mirror = await cloudPrimary();
+    await settings(mirror, { limit: 10 });
+    await mirror.rows([rowOf("a.qmd", "12345678", "source", "ha")]);
+    const over = await batch(mirror, [{ op: "delete", path: "a.qmd", base: "ha" }, put("b.qmd", "", "x".repeat(11))]);
+    expect(await over.json()).toEqual({ error: "full", reason: "storage" });
+    expect((await index(mirror)).map((entry) => entry.path)).toEqual(["a.qmd"]);
+    const fits = await batch(mirror, [{ op: "delete", path: "a.qmd", base: "ha" }, put("b.qmd", "", "x".repeat(10))]);
+    expect(fits.status).toBe(200);
+    expect((await index(mirror)).map((entry) => entry.path)).toEqual(["b.qmd"]);
+  });
+
+  it("refuses a malformed operation, an unsafe path, a move to itself and bad base64", async () => {
+    const mirror = await cloudPrimary();
+    for (const ops of [
+      [{ op: "rename", path: "a.qmd", base: "" }], [{ op: "put", path: "../a.qmd", base: "", data: "" }],
+      [{ op: "move", path: "a.qmd", base: "", to: "a.qmd" }], [{ op: "put", path: "a.qmd", base: "", data: "not base64!" }],
+      [{ op: "delete", path: "a.qmd" }],
+    ]) {
+      expect(await (await batch(mirror, ops as BatchOp[])).json()).toMatchObject({ error: "malformed" });
+    }
+    expect(await (await mirror.send("/edit-batch", "POST", {})).json()).toMatchObject({ error: "malformed" });
+  });
+
+  it("gives a new PDF kind pdf and returns its bytes whole", async () => {
+    const mirror = await cloudPrimary();
+    const bytes = allBytes(1000);
+    await batch(mirror, [{ op: "put", path: "papers/p/paper.pdf", base: "", data: Buffer.from(bytes).toString("base64") }]);
+    expect((await index(mirror))[0]).toMatchObject({ path: "papers/p/paper.pdf", kind: "pdf", size: 1000 });
+    expect(new Uint8Array(await (await mirror.file("papers/p/paper.pdf")).arrayBuffer())).toEqual(bytes);
+  });
+
+  it("in store r2 moves the object to the new key and counts the copy as one operation", async () => {
+    const mirror = await cloudPrimary();
+    await settings(mirror, { store: "r2" });
+    await mirror.rows([rowOf("a.qmd", "A", "source", "ha")]);
+    const before = (await statusOf(mirror)).r2.operations;
+    expect((await batch(mirror, [{ op: "move", path: "a.qmd", base: "ha", to: "d/a.qmd" }])).status).toBe(200);
+    expect([...mirror.bucket.objects.keys()].map((key) => key.split("/").slice(1).join("/"))).toEqual(["d/a.qmd"]);
+    expect(await (await mirror.file("d/a.qmd")).text()).toBe("A");
+    expect((await statusOf(mirror)).r2.operations).toBe(before + 1);
   });
 });

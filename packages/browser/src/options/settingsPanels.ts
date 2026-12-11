@@ -20,7 +20,7 @@ function sourceRow(source: LibraryLocation): HTMLElement {
     const via = source.via === "helper" ? " (through LabShelf Helper)" : "";
     return renderSettingRow({ label: "Stored in" }, renderElement("span", {}, "Folder: ", renderInlineCode(source.name), via));
   }
-  if (source.kind === "mirror") return renderSettingRow({ label: "Stored in" }, renderElement("span", { text: "Your Cloudflare Mirror (until this page closes)" }));
+  if (source.kind === "mirror") return renderSettingRow({ label: "Stored in" }, renderElement("span", { text: "Your library in Cloudflare" }));
   const where = source.kind === "trial" ? "Trial library in this browser" : "No folder chosen";
   return renderSettingRow({ label: "Stored in", description: describeSourceReason(source) }, renderElement("span", { text: where }));
 }

@@ -7,6 +7,7 @@ import {
 } from "./common";
 import { BUSYTEX_PREFIX, handleBusytexRequest, type AssetBucket } from "./busytexAssets";
 import { handleRuntimeRequest, RUNTIME_PREFIX } from "./runtimeAssets";
+import { CLOUDFLARE_PREFIX, cloudflarePreflight, proxyCloudflare } from "./cloudflareProxy";
 import { proxyOauthToken } from "./oauthToken";
 import { relayRepair } from "./relayRepair";
 import { self } from "./self";
@@ -20,7 +21,7 @@ const FIELD_MAX = 2048;
 const EMAIL_MAX = 320;
 
 /** Upper bound of rows each route writes, the global usage row included; charged before the route runs. */
-const ROUTE_WRITES = { register: 3, unregister: 2, lookup: 2, send: 3, self: 3, oauthToken: 1, relayRepair: 3 } as const;
+const ROUTE_WRITES = { register: 3, unregister: 2, lookup: 2, send: 3, self: 3, oauthToken: 1, relayRepair: 3, cloudflare: 1 } as const;
 type Route = keyof typeof ROUTE_WRITES;
 
 /** Charges one request and the route's writes to today's usage row, unless a global cap is already reached; prunes past periods on the day's first call. */
@@ -173,10 +174,13 @@ const ROUTES: Record<string, Route> = {
 
 /** Answers one /api request; `deps` replaces fetch and the clock in tests. */
 export async function handleDirectoryRequest(request: Request, env: DirectoryEnv, deps: DirectoryDeps = { fetch: (input, init) => fetch(input, init), now: () => Date.now() }): Promise<Response> {
-  const route = ROUTES[new URL(request.url).pathname];
+  const pathname = new URL(request.url).pathname;
+  // /api/cloudflare/* is a prefix route (its own methods, so it comes before the POST-only check).
+  const route: Route | undefined = pathname.startsWith(CLOUDFLARE_PREFIX) ? "cloudflare" : ROUTES[pathname];
+  if (route === "cloudflare" && request.method === "OPTIONS") { return cloudflarePreflight(); }
   if (request.method === "OPTIONS") { return new Response(null, { status: route ? 204 : 404, headers: CORS }); }
   if (!route) { return json({ error: "not_found" }, 404); }
-  if (request.method !== "POST") { return json({ error: "bad_request" }, 405); }
+  if (route !== "cloudflare" && request.method !== "POST") { return json({ error: "bad_request" }, 405); }
   const now = deps.now();
   try {
     await chargeUsage(env.DB, now, ROUTE_WRITES[route]);
@@ -188,6 +192,7 @@ export async function handleDirectoryRequest(request: Request, env: DirectoryEnv
       case "self": return await self(request, env, deps, now);
       case "oauthToken": return await proxyOauthToken(request, deps);
       case "relayRepair": return await relayRepair(request, env, deps, now);
+      case "cloudflare": return await proxyCloudflare(request, deps);
     }
   } catch (error) {
     return errorResponse(error);

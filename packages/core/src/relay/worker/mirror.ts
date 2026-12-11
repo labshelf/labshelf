@@ -1,8 +1,9 @@
 // Holds the owner's remote library as a Durable Object of the share Worker: the mirrored rows with their values (7 MiB SQLite chunks, or one
-// R2 object per row), the settings (store, limit, paper PDFs, the R2 operations of the month), the edits made on /open/, the owner email, the
-// writer lease and the hourly session counter, in SQLite.
+// R2 object per row), the settings (store, limit, paper PDFs, cloud-primary, the R2 operations of the month), the edits made on /open/, the
+// owner email, the writer lease and the hourly session counter, in SQLite.
 // The Mirror trusts its caller: the owner secret and session checks are made by the relay routes before a request reaches it.
 
+import { base64ToBytes } from "../../encoding/index.js";
 import { isString } from "../../guards/index.js";
 import { deriveSha256Hex } from "../../hash/index.js";
 import { checkRelativePath } from "../../path/relativePath.js";
@@ -19,11 +20,30 @@ const R2_PAGE = 1000;
 /** The paths the relay Worker uses to reach the Mirror; `file` and `edit` take the row's path as the `path` query parameter. */
 export const MIRROR_PATH = {
   owner: "/owner", lease: "/lease", rows: "/rows", index: "/index", file: "/file", sessions: "/sessions", status: "/status",
-  settings: "/settings", edit: "/edit", edits: "/edits", editsAck: "/edits/ack",
+  settings: "/settings", edit: "/edit", edits: "/edits", editsAck: "/edits/ack", editBatch: "/edit-batch",
 } as const;
 
 /** One row a sync puts in JSON: its library-relative path, its metadata and its whole text value. */
 interface MirrorPutRow { path: string; kind: string; hash: string; size: number; value: string }
+
+/** One operation of `POST /edit-batch`; `base` is the hash the page last saw at `path` (`""` for no row), `data` the base64 bytes of a put. */
+type BatchOp =
+  | { op: "put"; path: string; base: string; data: string }
+  | { op: "delete"; path: string; base: string }
+  | { op: "move"; path: string; base: string; to: string };
+/** A checked batch operation, ready to apply. */
+type BatchStep = { op: "put"; write: MirrorWrite } | { op: "delete"; path: string } | { op: "move"; path: string; to: string; hash: string };
+/** What a batch operation answers: the row's path afterwards (`to` for a move), and its hash (`""` once deleted). */
+interface BatchResult { op: BatchOp["op"]; path: string; to?: string; hash: string }
+interface RowView { kind: string; hash: string; size: number }
+
+const isBatchOp = (value: unknown): value is BatchOp => {
+  const op = value as Partial<{ op: unknown; path: unknown; base: unknown; data: unknown; to: unknown }> | null;
+  if (typeof op !== "object" || op === null || !isRowPath(op.path) || !isString(op.base)) { return false; }
+  if (op.op === "put") { return isString(op.data); }
+  if (op.op === "move") { return isRowPath(op.to) && op.to !== op.path; }
+  return op.op === "delete";
+};
 
 const r2KeyOf = (generation: string, path: string): string => `${generation}/${path}`;
 
@@ -35,6 +55,8 @@ const isPutRow = (value: unknown): value is MirrorPutRow => {
   return typeof row === "object" && row !== null && isString(row.path) && isString(row.kind) && isString(row.hash)
     && isMirrorKind(row.kind) && typeof row.size === "number" && isString(row.value);
 };
+
+const REFUSAL_STATUS: Partial<Record<MirrorRefusal["kind"], number>> = { notFound: 404, forbidden: 403, conflict: 409 };
 
 const isRowPath = (path: unknown): path is string => typeof path === "string" && checkRelativePath(path) === undefined;
 
@@ -62,7 +84,7 @@ export class Mirror {
     try {
       return await this.answer(request);
     } catch (error) {
-      if (error instanceof MirrorRefusal) { return json({ ...error.details, error: error.kind }, error.kind === "notFound" ? 404 : 400); }
+      if (error instanceof MirrorRefusal) { return json({ ...error.details, error: error.kind }, REFUSAL_STATUS[error.kind] ?? 400); }
       throw error;
     }
   }
@@ -102,7 +124,8 @@ export class Mirror {
       case `PUT ${MIRROR_PATH.settings}`: return this.putSettings(request);
       case `PUT ${MIRROR_PATH.edit}`: return this.edit(pathParam(url), request, false);
       case `DELETE ${MIRROR_PATH.edit}`: return this.edit(pathParam(url), request, true);
-      case `GET ${MIRROR_PATH.edits}`: return json({ edits: this.storage.edits() });
+      case `GET ${MIRROR_PATH.edits}`: return json({ edits: this.storage.settings().cloudPrimary ? [] : this.storage.edits() });
+      case `POST ${MIRROR_PATH.editBatch}`: return this.editBatch(request);
       case `POST ${MIRROR_PATH.editsAck}`: return this.ackEdits(request);
       default: return new Response(null, { status: 404 });
     }
@@ -145,19 +168,28 @@ export class Mirror {
     return this.bucket;
   }
 
+  /**
+   * Refuses `full` when giving each path of `sizes` its size (0 once removed) would pass the limit or, in R2, when `puts` more operations would
+   * pass the month's, so a refused batch writes nothing.
+   */
+  private checkRoom(sizes: ReadonlyMap<string, number>, puts: number, now: number): void {
+    const settings = this.storage.settings();
+    let used = this.storage.used();
+    for (const [path, size] of sizes) { used += size - this.storage.sizeOf(path); }
+    if (used > this.storage.limit(settings)) { throw refuseFull("storage"); }
+    if (settings.store !== "r2" || puts === 0) { return; }
+    this.requireBucket();
+    if (this.storage.operations(now).operations + puts > R2_MONTHLY_OPERATIONS) { throw refuseFull("operations"); }
+  }
+
   /** Writes rows after checking the whole batch against the limit and, in R2, the month's operations, so a refused batch writes nothing. */
   private async writeRows(writes: MirrorWrite[]): Promise<void> {
     if (writes.length === 0) { return; }
     const now = Date.now();
     const settings = this.storage.settings();
-    const sizes = new Map<string, number>();
-    for (const write of writes) { sizes.set(write.path, write.bytes.byteLength); }
-    let used = this.storage.used();
-    for (const [path, size] of sizes) { used += size - this.storage.sizeOf(path); }
-    if (used > this.storage.limit(settings)) { throw refuseFull("storage"); }
+    this.checkRoom(new Map(writes.map((write) => [write.path, write.bytes.byteLength])), writes.length, now);
     if (settings.store === "r2") {
       const bucket = this.requireBucket();
-      if (this.storage.operations(now).operations + writes.length > R2_MONTHLY_OPERATIONS) { throw refuseFull("operations"); }
       for (const write of writes) {
         await bucket.put(r2KeyOf(settings.generation, write.path), write.bytes);
         this.storage.countOperations(1, now);
@@ -209,17 +241,19 @@ export class Mirror {
     const { month, operations } = this.storage.operations(Date.now());
     return {
       generation: settings.generation, store: settings.store, used: this.storage.used(), limit: this.storage.limit(settings),
-      includePdfs: settings.includePdfs, rows: this.storage.count("rows"), edits: this.storage.count("edits"),
+      includePdfs: settings.includePdfs, cloudPrimary: settings.cloudPrimary, rows: this.storage.count("rows"),
+      edits: settings.cloudPrimary ? 0 : this.storage.count("edits"),
       r2: { bound: this.bucket !== undefined, month, operations },
     };
   }
 
   private async putSettings(request: Request): Promise<Response> {
-    const body = (await readJson(request)) as { limit?: unknown; includePdfs?: unknown; store?: unknown } | undefined;
+    const body = (await readJson(request)) as { limit?: unknown; includePdfs?: unknown; store?: unknown; cloudPrimary?: unknown } | undefined;
     if (typeof body !== "object" || body === null) { throw new MirrorRefusal("malformed"); }
-    const { limit, includePdfs, store } = body;
+    const { limit, includePdfs, store, cloudPrimary } = body;
     const isLimit = limit === undefined || limit === null || (typeof limit === "number" && Number.isSafeInteger(limit) && limit > 0);
     if (!isLimit || (includePdfs !== undefined && typeof includePdfs !== "boolean")
+      || (cloudPrimary !== undefined && typeof cloudPrimary !== "boolean")
       || (store !== undefined && store !== "do" && store !== "r2")) { throw new MirrorRefusal("malformed"); }
     const current = this.storage.settings();
     const nextStore = store ?? current.store;
@@ -227,13 +261,20 @@ export class Mirror {
     if (nextStore === "do" && nextLimit !== null && nextLimit > DO_LIMIT_BYTES) { throw new MirrorRefusal("malformed"); }
     if (nextStore === "r2" && !this.bucket) { throw new MirrorRefusal("noBucket"); }
     if (nextStore !== current.store) { await this.clearRows(); }
+    const nextCloudPrimary = cloudPrimary ?? current.cloudPrimary;
+    // INVARIANT: in cloud-primary no home folder acknowledges edits, so the pending ones are dropped and none are recorded.
+    if (nextCloudPrimary && !current.cloudPrimary) { this.storage.clearEdits(); }
     this.storage.writeSettings({
       ...this.storage.settings(), store: nextStore, limitBytes: nextLimit, includePdfs: includePdfs ?? current.includePdfs,
+      cloudPrimary: nextCloudPrimary,
     });
     return json(this.status());
   }
 
-  /** Applies an edit from /open/ when `x-labshelf-base` still names the row's hash (`""` for no row), and records it for the home folder. */
+  /**
+   * Applies an edit from /open/ when `x-labshelf-base` still names the row's hash (`""` for no row), and records it for the home folder unless
+   * the Mirror is cloud-primary.
+   */
   private async edit(path: string, request: Request, deleted: boolean): Promise<Response> {
     const base = request.headers.get("x-labshelf-base");
     if (base === null) { throw new MirrorRefusal("malformed"); }
@@ -241,17 +282,94 @@ export class Mirror {
     const current = row?.hash ?? "";
     if (base !== current) { throw new MirrorRefusal("conflict", { hash: current }); }
     const now = Date.now();
+    const record = !this.storage.settings().cloudPrimary;
     if (deleted) {
       if (!row) { return json({}); }
       await this.removeRows([path]);
-      this.storage.recordEdit(path, base, "", true, now);
+      if (record) { this.storage.recordEdit(path, base, "", true, now); }
       return json({});
     }
     const kind = row?.kind ?? mirrorKindOfPath(path);
     const bytes = new Uint8Array(await request.arrayBuffer());
     const hash = await deriveSha256Hex(bytes);
     await this.writeRows([{ path, kind, hash, bytes }]);
-    this.storage.recordEdit(path, base, hash, false, now);
+    if (record) { this.storage.recordEdit(path, base, hash, false, now); }
     return json({ hash });
+  }
+
+  /**
+   * Applies a cloud-primary page's batch of puts, deletes and moves, in order, all or nothing: every base is checked against the row as the
+   * earlier operations of the batch leave it, then the whole batch against the limit, before anything is written.
+   */
+  private async editBatch(request: Request): Promise<Response> {
+    if (!this.storage.settings().cloudPrimary) { throw new MirrorRefusal("forbidden"); }
+    const body = (await readJson(request)) as { ops?: unknown } | undefined;
+    const ops = body?.ops;
+    if (!Array.isArray(ops) || !ops.every(isBatchOp)) { throw new MirrorRefusal("malformed"); }
+    const view = new Map<string, RowView | undefined>();
+    const rowAt = (path: string): RowView | undefined => (view.has(path) ? view.get(path) : this.storage.row(path));
+    const steps: BatchStep[] = [];
+    const results: BatchResult[] = [];
+    let puts = 0;
+    for (const op of ops) {
+      const row = rowAt(op.path);
+      if (op.base !== (row?.hash ?? "")) { throw new MirrorRefusal("conflict", { path: op.path, hash: row?.hash ?? "" }); }
+      if (op.op === "put") {
+        let bytes: Uint8Array;
+        try { bytes = base64ToBytes(op.data); } catch { throw new MirrorRefusal("malformed"); }
+        const write = { path: op.path, kind: row?.kind ?? mirrorKindOfPath(op.path), hash: await deriveSha256Hex(bytes), bytes };
+        view.set(op.path, { kind: write.kind, hash: write.hash, size: bytes.byteLength });
+        steps.push({ op: "put", write });
+        results.push({ op: "put", path: op.path, hash: write.hash });
+        puts += 1;
+      } else if (op.op === "delete") {
+        if (row) {
+          view.set(op.path, undefined);
+          steps.push({ op: "delete", path: op.path });
+        }
+        results.push({ op: "delete", path: op.path, hash: "" });
+      } else {
+        if (!row) { throw new MirrorRefusal("notFound", { path: op.path }); }
+        const taken = rowAt(op.to);
+        if (taken) { throw new MirrorRefusal("conflict", { path: op.to, hash: taken.hash }); }
+        view.set(op.to, row);
+        view.set(op.path, undefined);
+        steps.push({ op: "move", path: op.path, to: op.to, hash: row.hash });
+        results.push({ op: "move", path: op.path, to: op.to, hash: row.hash });
+        puts += 1;
+      }
+    }
+    const now = Date.now();
+    this.checkRoom(new Map([...view].map(([path, row]) => [path, row?.size ?? 0])), puts, now);
+    for (const step of steps) {
+      if (step.op === "delete") { await this.removeRows([step.path]); continue; }
+      if (step.op === "move") { await this.moveRow(step.path, step.to, now); continue; }
+      await this.putRow(step.write, now);
+    }
+    return json({ results });
+  }
+
+  /** Writes one row already checked against the limit and the month's operations. */
+  private async putRow(write: MirrorWrite, now: number): Promise<void> {
+    const settings = this.storage.settings();
+    if (settings.store === "r2") {
+      await this.requireBucket().put(r2KeyOf(settings.generation, write.path), write.bytes);
+      this.storage.countOperations(1, now);
+    }
+    this.storage.writeRow(write, settings.store, now);
+  }
+
+  /** Moves a row to a free path: in store `do` by renaming its chunks, in R2 by copying its object to the new key and deleting the old. */
+  private async moveRow(from: string, to: string, now: number): Promise<void> {
+    const { store, generation } = this.storage.settings();
+    if (store === "r2") {
+      const bucket = this.requireBucket();
+      const object = await bucket.get(r2KeyOf(generation, from));
+      if (!object) { throw new MirrorRefusal("notFound", { path: from }); }
+      await bucket.put(r2KeyOf(generation, to), new Uint8Array(await object.arrayBuffer()));
+      this.storage.countOperations(1, now);
+      await bucket.delete(r2KeyOf(generation, from));
+    }
+    this.storage.moveRow(from, to, now);
   }
 }

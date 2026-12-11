@@ -106,7 +106,12 @@ export interface PageRelayOptions {
   offerToShares(): Promise<void>;
   /** Takes the relay out of the relay lists and stored invites of the shared projects on this page. */
   withdrawFromShares(relayUrl: string): Promise<void>;
+  /** Registers the library's directory row again after connect adopted a library set up on labshelf.org/app (its owner secret is new). */
+  refreshDirectory?(): Promise<void>;
 }
+
+const ADOPTED_NOTICE = "LabShelf found your library in Cloudflare and connected to it.";
+const ADOPTING_NOTICE = "LabShelf found your library in Cloudflare and is connecting to it. Keep this page open.";
 
 export interface PageRelay {
   /** Resolves the connected account, or runs the connect after the owner confirms; undefined on cancel or failure. */
@@ -173,7 +178,20 @@ function ensureDepsOf(relay: EnsureRelayDeps["relay"], logger: EnsureRelayDeps["
 
 export function createPageRelay(options: PageRelayOptions): PageRelay {
   const { logger } = options;
-  const relay = createBrowserRelayAccount({ ...options, chooseAccount, confirmSignInAgain });
+  // Whether the last connect adopted the Workers already in the account, announced then rather than as a new relay.
+  let adopted = false;
+  const relay = createBrowserRelayAccount({
+    ...options, chooseAccount, confirmSignInAgain,
+    progress: (step) => { if (step === "adopting") { showToast(ADOPTING_NOTICE); } },
+    adopted: async () => {
+      adopted = true;
+      try {
+        await options.refreshDirectory?.();
+      } finally {
+        showToast(ADOPTED_NOTICE, "ok");
+      }
+    },
+  });
   const deps = ensureDepsOf(relay, logger);
   const requireBrowserRelay = (): Promise<RelayAccount | undefined> => ensureRelay(deps);
   const rotate = (): Promise<void> => rotateRelay(relay, deps);
@@ -186,8 +204,10 @@ export function createPageRelay(options: PageRelayOptions): PageRelay {
     }
   };
   const connect = async (): Promise<void> => {
+    adopted = false;
     const account = await requireBrowserRelay();
-    if (account) { showToast(`Cloudflare connected, with your relay at ${new URL(account.relayUrl).host}.`, "ok"); }
+    // An adopted library was already announced when connect adopted it.
+    if (account && !adopted) { showToast(`Cloudflare connected, with your relay at ${new URL(account.relayUrl).host}.`, "ok"); }
   };
   const cloudflareEmail = createEmailReader(relay, logger);
   return {

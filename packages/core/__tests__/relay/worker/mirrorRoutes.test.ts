@@ -239,9 +239,10 @@ describe("1.3c session-token reads", () => {
     expect(await response.text()).toBe("my notes");
   });
 
-  it("1.3c refuses the owner secret in place of a session on a read", async () => {
+  it("1.3c lets a host read the index with the owner secret, to pull a cloud-primary library", async () => {
     const { setup } = await filled();
-    expect((await send(setup, "GET", "/mirror/index", { headers: ownerAuth })).status).toBe(401);
+    expect((await send(setup, "GET", "/mirror/index", { headers: ownerAuth })).status).toBe(200);
+    expect((await send(setup, "GET", "/mirror/index", { headers: bearer("not-the-secret") })).status).toBe(401);
   });
 
   it("1.3c accepts the session until it expires and refuses it after", async () => {
@@ -476,6 +477,97 @@ describe("C page edits with a session", () => {
     const response = await send(mirrorSetup(), "OPTIONS", "/mirror/edit/home.json");
     expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/X-Labshelf-Base/);
     expect(response.headers.get("Access-Control-Allow-Headers")).toMatch(/X-Labshelf-Kind/);
+  });
+});
+
+const b64 = (text: string) => Buffer.from(text).toString("base64");
+const batchRequest = (setup: Setup, ops: unknown[], auth: Record<string, string>) =>
+  send(setup, "POST", "/mirror/edit-batch", { headers: auth, body: { ops } });
+const setCloudPrimary = async (setup: Setup, on: boolean) =>
+  expect((await send(setup, "PUT", "/mirror/settings", { headers: ownerAuth, body: { cloudPrimary: on } })).status).toBe(200);
+
+describe("cloud-primary page routes", () => {
+  it("answers cloudPrimary with the session, false by default and true once set", async () => {
+    const setup = mirrorSetup();
+    await setOwner(setup);
+    const off = await jsonOf(await send(setup, "POST", "/mirror/session", { body: { accessToken: OWNER_TOKEN } }));
+    expect(off.cloudPrimary).toBe(false);
+    await setCloudPrimary(setup, true);
+    const on = await jsonOf(await send(setup, "POST", "/mirror/session", { body: { accessToken: OWNER_TOKEN } }));
+    expect(on.cloudPrimary).toBe(true);
+  });
+
+  it("lets a session read GET /mirror/status, cloudPrimary included", async () => {
+    const setup = mirrorSetup();
+    await setOwner(setup);
+    await setCloudPrimary(setup, true);
+    const session = await openSession(setup);
+    const response = await send(setup, "GET", "/mirror/status", { headers: bearer(session) });
+    expect(response.status).toBe(200);
+    expect(await jsonOf(response)).toMatchObject({ v: RELAY_PROTOCOL_VERSION, cloudPrimary: true });
+    expect((await send(setup, "GET", "/mirror/status", { headers: bearer(`${session}x`) })).status).toBe(401);
+  });
+
+  it("answers GET /mirror/edits empty in cloud-primary after a page edit", async () => {
+    const setup = mirrorSetup();
+    await setOwner(setup);
+    await setCloudPrimary(setup, true);
+    const session = await openSession(setup);
+    expect((await editRequest(setup, "PUT", "home.json", "", bearer(session), "{}")).status).toBe(200);
+    expect(await jsonOf(await send(setup, "GET", "/mirror/edits", { headers: ownerAuth }))).toEqual({ v: RELAY_PROTOCOL_VERSION, edits: [] });
+  });
+
+  it("applies a batch with a session and answers its results", async () => {
+    const setup = mirrorSetup();
+    await setOwner(setup);
+    await setCloudPrimary(setup, true);
+    await putRows(setup, [row("papers/a/notes.qmd", "v1")]);
+    const session = await openSession(setup);
+    const response = await batchRequest(setup, [
+      { op: "move", path: "papers/a/notes.qmd", base: HASH, to: "papers/b/notes.qmd" }, { op: "put", path: "home.json", base: "", data: b64("{}") },
+    ], bearer(session));
+    expect(response.status).toBe(200);
+    expect(await jsonOf(response)).toEqual({ v: RELAY_PROTOCOL_VERSION, results: [
+      { op: "move", path: "papers/a/notes.qmd", to: "papers/b/notes.qmd", hash: HASH },
+      { op: "put", path: "home.json", hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
+    ] });
+    expect((await indexedPaths(setup, session)).sort()).toEqual(["home.json", "papers/b/notes.qmd"]);
+  });
+
+  it("answers a stale base in a batch as conflict 409 with its path and hash, writing nothing", async () => {
+    const setup = mirrorSetup();
+    await setOwner(setup);
+    await setCloudPrimary(setup, true);
+    await putRows(setup, [row("papers/a/notes.qmd", "v1")]);
+    const session = await openSession(setup);
+    const response = await batchRequest(setup, [
+      { op: "put", path: "home.json", base: "", data: b64("{}") }, { op: "delete", path: "papers/a/notes.qmd", base: "stale" },
+    ], bearer(session));
+    expect(response.status).toBe(409);
+    expect(await jsonOf(response)).toEqual({ v: RELAY_PROTOCOL_VERSION, error: "conflict", path: "papers/a/notes.qmd", hash: HASH });
+    expect(await indexedPaths(setup, session)).toEqual(["papers/a/notes.qmd"]);
+  });
+
+  it("refuses a batch as forbidden 403 when cloud-primary is off", async () => {
+    const setup = mirrorSetup();
+    await setOwner(setup);
+    const session = await openSession(setup);
+    const response = await batchRequest(setup, [{ op: "put", path: "home.json", base: "", data: b64("{}") }], bearer(session));
+    expect(response.status).toBe(403);
+    expect(await jsonOf(response)).toMatchObject({ error: "forbidden" });
+    expect(await indexedPaths(setup, session)).toEqual([]);
+  });
+
+  it("refuses a batch without a session, or with the owner secret, and one over 64 MiB as tooLarge", async () => {
+    const setup = mirrorSetup();
+    await setOwner(setup);
+    await setCloudPrimary(setup, true);
+    const ops = [{ op: "put", path: "home.json", base: "", data: b64("{}") }];
+    expect((await batchRequest(setup, ops, {})).status).toBe(401);
+    expect((await batchRequest(setup, ops, ownerAuth)).status).toBe(401);
+    const session = await openSession(setup);
+    const huge = [{ op: "put", path: "big.bin", base: "", data: "A".repeat(64 * 1024 * 1024) }];
+    expect((await batchRequest(setup, huge, bearer(session))).status).toBe(413);
   });
 });
 

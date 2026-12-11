@@ -55,7 +55,9 @@ export function accountWorld(options: WorldOptions = {}) {
     // The fake routes the Worker named "relay"; the account workflows deploy a random `ls-` name.
     const script = WORKER_SCRIPT.exec(url)?.[1];
     if (script) { scriptCalls.push(`${init?.method ?? "GET"} ${script}`); }
-    const response = await cloudflare.fetch(url.replace(WORKER_SCRIPT, "/workers/scripts/relay"), init);
+    // GETs keep the name, so the fake answers each existing Worker's settings.
+    const routed = (init?.method ?? "GET") === "GET" ? url : url.replace(WORKER_SCRIPT, "/workers/scripts/relay");
+    const response = await cloudflare.fetch(routed, init);
     if (script && init?.method === "PUT" && response.ok) { recordScript(script, url, init); }
     if (init?.method === "POST" && KV_NAMESPACES.test(url) && response.ok) {
       createdNamespaces += 1;

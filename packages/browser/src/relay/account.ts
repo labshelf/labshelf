@@ -39,14 +39,26 @@ function relayTokensSecret(): StoredSecret {
 const CLOUDFLARE_TOKEN_URL = "https://dash.cloudflare.com/oauth2/token";
 const SITE_TOKEN_URL = "https://labshelf.org/api/oauth/token";
 
+const CLOUDFLARE_API_PREFIX = "https://api.cloudflare.com/client/v4/";
+const SITE_API_PREFIX = "https://labshelf.org/api/cloudflare/";
+
+/** Where a Cloudflare call goes on the website: the token endpoint and the API through labshelf.org's proxies; any other URL as it is. */
+export function siteCloudflareUrl(url: string): string {
+  if (url === CLOUDFLARE_TOKEN_URL) { return SITE_TOKEN_URL; }
+  return url.startsWith(CLOUDFLARE_API_PREFIX) ? SITE_API_PREFIX + url.slice(CLOUDFLARE_API_PREFIX.length) : url;
+}
+
 /**
- * The fetch core refreshes the tokens with. On the website Cloudflare's token endpoint sends no CORS header, so the refresh goes
- * through labshelf.org's proxy; in the extension it is untouched.
+ * The fetch core reaches Cloudflare with. On the website Cloudflare's token endpoint and API send no CORS header, so the token refresh and
+ * every API call go through labshelf.org's proxies (documents/contracts/directory.md#endpoints); in the extension it is untouched.
  */
-function tokenFetch(base: typeof fetch): typeof fetch {
+export function tokenFetch(base: typeof fetch, onSite: () => boolean = runsOnSite): typeof fetch {
   return ((input, init) => {
-    const direct = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
-    return base(runsOnSite() && direct === CLOUDFLARE_TOKEN_URL ? SITE_TOKEN_URL : input, init);
+    if (!onSite()) { return base(input, init); }
+    const direct = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const routed = siteCloudflareUrl(direct);
+    if (routed === direct) { return base(input, init); }
+    return base(typeof input === "string" || input instanceof URL ? routed : new Request(routed, input), init);
   }) as typeof fetch;
 }
 
@@ -125,6 +137,9 @@ export interface BrowserRelayAccountOptions {
   confirmSignInAgain(): Promise<boolean>;
   /** Tests pass a clock that does not wait out the rotation's listing period. */
   clock?: RelayClock;
+  /** Runs once connect adopted the LabShelf Workers already in the account (a library set up on labshelf.org/app); never throws. */
+  adopted?(): Promise<void>;
+  progress?(step: "deploying" | "adopting" | "waiting"): void;
 }
 
 export interface BrowserRelayAccount {
@@ -138,6 +153,14 @@ export interface BrowserRelayAccount {
   disconnect(): Promise<{ relayUrl: string } | undefined>;
   /** Moves the shares to a new relay under the update lock; undefined when no account is connected. */
   rotate(): Promise<RelayRotationOutcome | undefined>;
+}
+
+/**
+ * Runs `task` under the relay lifecycle lock, waiting for a page that holds it: the site's cloud setup, whose second tab then finds the
+ * account the first stored rather than deploying again.
+ */
+export function withRelayLifecycleLock<T>(task: () => Promise<T>): Promise<T> {
+  return navigator.locks.request(LIFECYCLE_LOCK, { mode: "exclusive" }, task);
 }
 
 // INVARIANT: two pages never deploy or delete at once; the second fails fast rather than repeating the first's work.
@@ -172,6 +195,8 @@ export function createBrowserRelayAccount(options: BrowserRelayAccountOptions): 
       chooseAccount: options.chooseAccount,
       offerToShares: options.offerToShares,
       script: readRelayWorkerScript(),
+      ...(options.adopted ? { adopted: options.adopted } : {}),
+      ...(options.progress ? { progress: options.progress } : {}),
     });
   };
   return {
@@ -223,6 +248,27 @@ export interface RelayStartOptions {
   syncDirectory?(): Promise<void>;
 }
 
+/**
+ * On the website: when the stored relay refuses the stored owner secret (a computer adopted the Cloudflare account and reset its secrets),
+ * forgets the stored account and tokens, logged at INFO only; the Cloudflare sign-in still opens the Mirror. Resolves whether it forgot.
+ * Any other answer, or no answer, keeps the account. SECURITY: the secret goes only to the relay and is never logged.
+ */
+export async function forgetAdoptedSiteAccount(deps: Pick<RelayAccountDeps, "store" | "fetch" | "logger">): Promise<boolean> {
+  const account = await deps.store.get();
+  if (!account) { return false; }
+  let status: number;
+  try {
+    const response = await deps.fetch(`${account.relayUrl.replace(/\/+$/, "")}/mirror/status`, { headers: { authorization: `Bearer ${account.ownerSecret}` } });
+    status = response.status;
+  } catch {
+    return false;
+  }
+  if (status !== 401) { return false; }
+  await deps.store.forget();
+  await deps.logger.log("INFO", LOG_MODULE, "The relay no longer accepts this site's owner secret; forgot the stored Cloudflare account", { relayUrl: account.relayUrl });
+  return true;
+}
+
 /** Repairs the owner's relay when it does not answer (address back on, or a new relay for a deleted one), then updates its version. */
 export async function updateOwnRelayOnStart(logger: ILogger, options: RelayStartOptions): Promise<void> {
   try {
@@ -230,6 +276,8 @@ export async function updateOwnRelayOnStart(logger: ILogger, options: RelayStart
       // Another page holds the lock and does the same check.
       if (!lock) { return; }
       const deps = createBackgroundRelayDeps(logger);
+      // The site's account is the one its cloud setup stored; a computer that adopted it leaves the site nothing to update.
+      if (runsOnSite() && await forgetAdoptedSiteAccount(deps)) { return; }
       const script = readRelayWorkerScript();
       // This page already holds the update lock, so the repair runs inside it rather than waiting for it again.
       const repair = await repairOwnRelay({

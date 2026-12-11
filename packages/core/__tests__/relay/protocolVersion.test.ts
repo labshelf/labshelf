@@ -2,8 +2,8 @@
 import { isCompatibleRelay, parseRelayVersion, RELAY_PROTOCOL_MINOR, RELAY_PROTOCOL_VERSION, RELAY_WORKER_BUILD } from "../../src/relay/index";
 
 describe("relay protocol version", () => {
-  it("is 2.3", () => {
-    expect(RELAY_PROTOCOL_VERSION).toBe("2.3");
+  it("is 2.4", () => {
+    expect(RELAY_PROTOCOL_VERSION).toBe("2.4");
   });
 
   it("raises the protocol minor above 1 and keeps the major, so the Worker build moves with it", () => {

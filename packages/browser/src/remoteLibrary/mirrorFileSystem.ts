@@ -1,9 +1,10 @@
 // The library file system over the Mirror (the app's Mirror location and /open/): Space and Home rows read at mount, other rows on first read, every write sent as an edit, a refused text edit merged with the Mirror's row and sent again, and watched files re-checked against the Mirror's index.
+// A cloud-primary Mirror (the library lives only there) also renames, trashes and removes folders, each in one edit batch, and keeps an empty folder as a hidden marker row.
 // CONTRACT: documents/contracts/remote-library.md#edits
 // PLATFORM: imported by the website's /open/ page too, so it imports only @labshelf/core, node-diff3 and the Mirror client.
 import { createTextMerge, mergeLocalFile, type LibraryFileSystem, type TextMerge } from "@labshelf/core";
 import { diff3Merge } from "node-diff3";
-import type { RemoteLibraryClient } from "./mirrorClient.js";
+import type { BatchOp, RemoteLibraryClient } from "./mirrorClient.js";
 
 /** One Mirror index row as the file system takes it at mount. */
 export interface MirrorRow { path: string; kind: string; size?: number; updated?: number }
@@ -23,7 +24,14 @@ const WRITE_DELAY_MS = 1000;
 const MAX_SENDS = 3;
 
 type Data = string | Uint8Array;
-type Client = Pick<RemoteLibraryClient, "file" | "bytes" | "hashOf" | "write" | "remove"> & Partial<Pick<RemoteLibraryClient, "index">>;
+type Client = Pick<RemoteLibraryClient, "file" | "bytes" | "hashOf" | "write" | "remove"> & Partial<Pick<RemoteLibraryClient, "index" | "editBatch" | "cloudPrimary">>;
+
+/** The row that keeps an empty folder of a cloud-primary Mirror; listDir, stat and exists never show it. */
+export const KEEP_MARKER = ".labshelf-keep";
+const isMarker = (key: string): boolean => key === KEEP_MARKER || key.endsWith(`/${KEEP_MARKER}`);
+const markerOf = (dir: string): string => `${dir}/${KEEP_MARKER}`;
+const parentOf = (key: string): string => key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "";
+const under = (key: string, dir: string): boolean => key === dir || key.startsWith(`${dir}/`);
 
 /** A text the file system took in from the Mirror: `previous` is the text it held (or sent), `text` the one it holds now. */
 export interface MirrorTextChange { path: string; previous: string; text: string }
@@ -32,7 +40,11 @@ export interface MirrorTextChange { path: string; previous: string; text: string
  * The file system plus `flush`, which sends every waiting write now (on page hide), `watch`, which tells a listener of every text
  * taken in from the Mirror for a path, and `recheck`, which reads watched files whose row changed in the Mirror's index.
  */
-export type MirrorFileSystem = LibraryFileSystem & { flush(): Promise<void>; watch(path: string, listener: (change: MirrorTextChange) => void): () => void; recheck(): Promise<void> }
+export type MirrorFileSystem = LibraryFileSystem & {
+  /** The Mirror holds the library itself; false for a copy of a computer's library, whose paper list comes from `index/papers.json`. */
+  readonly cloudPrimary: boolean;
+  flush(): Promise<void>; watch(path: string, listener: (change: MirrorTextChange) => void): () => void; recheck(): Promise<void>;
+}
 
 type Listener = (change: MirrorTextChange) => void;
 interface Pending { data: Data; timer: ReturnType<typeof setTimeout>; waiters: { resolve(): void; reject(error: unknown): void }[] }
@@ -40,7 +52,7 @@ interface Pending { data: Data; timer: ReturnType<typeof setTimeout>; waiters: {
 interface Base { hash: string; text: string }
 
 interface State {
-  client: Client; textMerge: TextMerge; delayMs: number; rows: readonly MirrorRow[];
+  client: Client; textMerge: TextMerge; delayMs: number; rows: readonly MirrorRow[]; cloudPrimary: boolean;
   kinds: Map<string, string>; updated: Map<string, number>; files: Map<string, Data>; dirs: Set<string>; bases: Map<string, Base>;
   pending: Map<string, Pending>;
   /** Writes taken out of `pending` that wait for the send before them; their data is read when they are sent. */
@@ -167,15 +179,129 @@ function write(s: State, path: string, data: Data): Promise<void> {
   s.files.set(key, data);
   s.kinds.set(key, s.kinds.get(key) ?? (typeof data === "string" ? "source" : "asset"));
   addDirs(s.dirs, key);
-  return new Promise<void>((resolve, reject) => {
+  const written = new Promise<void>((resolve, reject) => {
     const entry: Pending = { data, timer: setTimeout(() => { void send(s, key); }, s.delayMs), waiters: [...(waiting?.waiters ?? []), { resolve, reject }] };
     if (waiting) { clearTimeout(waiting.timer); }
     s.pending.set(key, entry);
   });
+  if (!s.cloudPrimary || isMarker(key)) { return written; }
+  return Promise.all([written, ...ancestorMarkers(s, key).map((marker) => dropMarker(s, marker))]).then(() => undefined);
+}
+
+/** The marker rows of `key`'s folders, nearest first. */
+function ancestorMarkers(s: State, key: string): string[] {
+  const markers: string[] = [];
+  for (let dir = parentOf(key); dir !== ""; dir = parentOf(dir)) { if (s.kinds.has(markerOf(dir))) { markers.push(markerOf(dir)); } }
+  return markers;
+}
+
+/** A folder that got content no longer needs its marker: one still waiting is dropped, one the Mirror holds is deleted. */
+async function dropMarker(s: State, marker: string): Promise<void> {
+  const waiting = s.pending.get(marker);
+  if (waiting && !s.queued.has(marker) && !s.sending.has(marker) && s.client.hashOf(marker) === "") {
+    clearTimeout(waiting.timer);
+    s.pending.delete(marker);
+    s.kinds.delete(marker);
+    s.files.delete(marker);
+    for (const w of waiting.waiters) { w.resolve(); }
+    return;
+  }
+  await deleteFile(s, marker);
+}
+
+/** Every row at `key` (a file) or under it (a folder), markers included. */
+const rowsAt = (s: State, key: string): string[] => [...s.kinds.keys()].filter((path) => under(path, key));
+
+/** Sends the writes waiting under `key` now, so the batch's bases are the rows' current hashes. */
+async function settle(s: State, key: string): Promise<void> {
+  await Promise.all([...s.pending.keys()].filter((path) => under(path, key)).map((path) => send(s, path)));
+  await Promise.all([...s.sending.entries()].filter(([path]) => under(path, key)).map(([, run]) => run.catch(() => undefined)));
+}
+
+/** A put of `dir`'s marker when the folder holds no row once `leaving` are gone; none for the root or a folder kept otherwise. */
+function keepOp(s: State, dir: string, leaving: readonly string[]): BatchOp[] {
+  if (dir === "" || s.kinds.has(markerOf(dir))) { return []; }
+  const gone = new Set(leaving);
+  return [...s.kinds.keys()].some((path) => under(path, dir) && !gone.has(path)) ? [] : [{ op: "put", path: markerOf(dir), base: "", data: "" }];
+}
+
+async function applyBatch(s: State, ops: BatchOp[]): Promise<void> {
+  if (!s.client.editBatch) { throw new Error(MOVE_NOTICE); }
+  const answer = await s.client.editBatch(ops);
+  if (!answer.ok) { throw conflict(); }
+  for (const op of ops) {
+    if (op.op === "put") { s.kinds.set(op.path, s.kinds.get(op.path) ?? "source"); addDirs(s.dirs, op.path); }
+  }
+}
+
+function forget(s: State, key: string): void {
+  s.kinds.delete(key);
+  s.files.delete(key);
+  s.bases.delete(key);
+  s.updated.delete(key);
+}
+
+/** Deletes every row at or under `target` in one batch; the folder it leaves keeps a marker when it is left empty. */
+async function removeRows(s: State, target: string): Promise<void> {
+  const key = trim(target);
+  await settle(s, key);
+  const rows = rowsAt(s, key);
+  if (rows.length > 0) {
+    await applyBatch(s, [...rows.map((path): BatchOp => ({ op: "delete", path, base: baseHash(s, path) })), ...keepOp(s, parentOf(key), rows)]);
+  }
+  for (const path of rows) { forget(s, path); }
+  for (const dir of [...s.dirs]) { if (dir !== "" && under(dir, key)) { s.dirs.delete(dir); } }
+}
+
+/** Moves every row at or under `from` to `to` in one batch, failing when `to` exists unless only the letter case changes. */
+async function moveRows(s: State, fromPath: string, toPath: string): Promise<void> {
+  const from = trim(fromPath);
+  const to = trim(toPath);
+  const caseOnly = from !== to && from.toLowerCase() === to.toLowerCase();
+  if (!caseOnly && (s.kinds.has(to) || s.dirs.has(to))) { throw new Error(`Already exists: ${toPath}`); }
+  await settle(s, from);
+  const rows = rowsAt(s, from);
+  if (rows.length === 0 && !s.dirs.has(from)) { throw new Error(`Not in the remote library: ${fromPath}`); }
+  const target = (path: string): string => to + path.slice(from.length);
+  const ops: BatchOp[] = rows.map((path) => ({ op: "move", path, base: baseHash(s, path), to: target(path) }));
+  // An empty folder held only in memory gets its marker at the new place.
+  if (rows.length === 0) { ops.push({ op: "put", path: markerOf(to), base: "", data: "" }); }
+  for (const marker of ancestorMarkers(s, `${to}/x`)) { if (!under(marker, from)) { ops.push({ op: "delete", path: marker, base: baseHash(s, marker) }); } }
+  ops.push(...keepOp(s, parentOf(from), rows));
+  await applyBatch(s, ops);
+  for (const op of ops) { if (op.op === "delete") { forget(s, op.path); } }
+  for (const path of rows) {
+    const next = target(path);
+    s.kinds.set(next, s.kinds.get(path)!);
+    const data = s.files.get(path);
+    if (data !== undefined) { s.files.set(next, data); }
+    const base = s.bases.get(path);
+    if (base) { s.bases.set(next, base); }
+    s.updated.set(next, s.updated.get(path) ?? 0);
+    forget(s, path);
+    addDirs(s.dirs, next);
+  }
+  for (const dir of [...s.dirs]) { if (dir !== "" && under(dir, from)) { s.dirs.delete(dir); } }
+  addDirs(s.dirs, `${to}/x`);
+}
+
+/** Creates the folder; in a cloud-primary Mirror a folder with no row gets a marker row, so it is still there after a reload. */
+async function makeDir(s: State, path: string): Promise<void> {
+  const key = trim(path);
+  if (key === "") { return; }
+  addDirs(s.dirs, `${key}/x`);
+  // Not awaited: the marker waits like any write, and a file written into the folder before it is sent drops it unsent. A marker that
+  // fails to send only loses the empty folder at the next reload.
+  if (s.cloudPrimary && rowsAt(s, key).length === 0) { void write(s, markerOf(key), "").catch(() => undefined); }
 }
 
 async function deleteFile(s: State, path: string): Promise<void> {
   const key = trim(path);
+  if (s.cloudPrimary && !isMarker(key) && s.client.hashOf(key) !== "" && keepOp(s, parentOf(key), [key]).length > 0) {
+    // The last file of a folder goes with a marker in its place, as a folder on disk stays when its last file is deleted.
+    await removeRows(s, key);
+    return;
+  }
   const waiting = s.pending.get(key);
   if (waiting) { clearTimeout(waiting.timer); s.pending.delete(key); for (const w of waiting.waiters) { w.resolve(); } }
   await s.sending.get(key)?.catch(() => undefined);
@@ -240,13 +366,14 @@ function listDir(s: State, path: string): string[] {
   for (const key of [...s.kinds.keys(), ...s.dirs]) {
     if (key !== dir && key.startsWith(prefix)) { names.add(key.slice(prefix.length).split("/")[0]!); }
   }
-  return [...names].filter(Boolean).sort();
+  return [...names].filter((name) => name !== "" && name !== KEEP_MARKER).sort();
 }
 
 const size = (data: Data): number => typeof data === "string" ? new TextEncoder().encode(data).length : data.length;
 
 function stat(s: State, path: string): { isFile: boolean; isDirectory: boolean; mtimeMs: number; size: number } | undefined {
   const key = trim(path);
+  if (isMarker(key)) { return undefined; }
   if (s.kinds.has(key)) {
     const data = s.files.get(key);
     const row = s.rows.find((r) => r.path === key);
@@ -255,7 +382,7 @@ function stat(s: State, path: string): { isFile: boolean; isDirectory: boolean; 
   return s.dirs.has(key) ? { isFile: false, isDirectory: true, mtimeMs: 0, size: 0 } : undefined;
 }
 
-async function createState(rows: readonly MirrorRow[], client: Client, delayMs: number, textMerge: TextMerge): Promise<State> {
+async function createState(rows: readonly MirrorRow[], client: Client, delayMs: number, textMerge: TextMerge, cloudPrimary: boolean): Promise<State> {
   const bases = new Map<string, Base>();
   const files = await preload(rows, async (path) => {
     const hash = client.hashOf(path);
@@ -264,7 +391,7 @@ async function createState(rows: readonly MirrorRow[], client: Client, delayMs: 
     return text;
   });
   const s: State = {
-    client, textMerge, delayMs, rows, files, bases,
+    client, textMerge, delayMs, rows, files, bases, cloudPrimary,
     kinds: new Map(rows.map((row) => [row.path, row.kind])), updated: new Map(rows.map((row) => [row.path, row.updated ?? 0])),
     dirs: new Set<string>([""]), pending: new Map(), queued: new Map(), sending: new Map(), watchers: new Map(), rechecking: undefined,
   };
@@ -277,23 +404,29 @@ async function createState(rows: readonly MirrorRow[], client: Client, delayMs: 
  * to one path within {@link WRITE_DELAY_MS} send once, the last one winning, with the base hash the file system holds for the path.
  * A refused text edit is merged with the Mirror's row (qmd item by item, other text line by line) and sent again; an overlapping
  * change, a refused byte edit or a refused delete keeps the page's text in memory and rejects with {@link CONFLICT_NOTICE}.
+ * With the client's `cloudPrimary` (the session's answer) rename, trash and removeTree go to the Mirror in one edit batch each; otherwise they are refused.
  */
 export async function createMirrorFileSystem(rows: readonly MirrorRow[], client: Client, delayMs = WRITE_DELAY_MS, textMerge: TextMerge = mirrorTextMerge): Promise<MirrorFileSystem> {
-  const s = await createState(rows, client, delayMs, textMerge);
+  const cloudPrimary = client.cloudPrimary === true;
+  const s = await createState(rows, client, delayMs, textMerge, cloudPrimary);
   const refuse = async (): Promise<never> => { throw new Error(MOVE_NOTICE); };
   return {
+    cloudPrimary,
     async readText(path) { const data = await load(s, path); return typeof data === "string" ? data : new TextDecoder().decode(data); },
     async readFile(path) { const data = await load(s, path); return typeof data === "string" ? new TextEncoder().encode(data) : data; },
-    async exists(path) { return s.kinds.has(trim(path)) || s.dirs.has(trim(path)); },
+    async exists(path) { const key = trim(path); return !isMarker(key) && (s.kinds.has(key) || s.dirs.has(key)); },
     async listDir(path) { return listDir(s, path); },
     async stat(path) { return stat(s, path); },
     writeText: (path, data) => write(s, path, data),
     writeFile: (path, data) => write(s, path, data),
     deleteFile: (path) => deleteFile(s, path),
-    async ensureDir(path) { const key = trim(path); if (key !== "") { addDirs(s.dirs, `${key}/x`); } },
-    async mkdir(path) { const key = trim(path); if (key !== "") { addDirs(s.dirs, `${key}/x`); } },
-    // CONTRACT: a deletion made here deletes the file on the owner's computer, where trash keeps it; so trash, tree removal and moves stay refused.
-    rename: refuse, trash: refuse, removeTree: refuse,
+    ensureDir: (path) => makeDir(s, path),
+    mkdir: (path) => makeDir(s, path),
+    // CONTRACT: in a copy of a computer's library a deletion made here deletes the file on the owner's computer, where trash keeps it; so
+    // trash, tree removal and moves stay refused there. A cloud-primary Mirror has no computer behind it.
+    rename: cloudPrimary ? (from, to) => moveRows(s, from, to) : refuse,
+    trash: cloudPrimary ? (target) => removeRows(s, target) : refuse,
+    removeTree: cloudPrimary ? (target) => removeRows(s, target) : refuse,
     async flush() { await Promise.all([...s.pending.keys()].map((key) => send(s, key))); await Promise.all([...s.sending.values()].map((p) => p.catch(() => undefined))); },
     watch: (path, listener) => watch(s, path, listener),
     recheck: () => recheck(s),
