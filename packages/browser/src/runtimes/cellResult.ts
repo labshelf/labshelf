@@ -1,11 +1,12 @@
 // Turns what a browser runtime printed and answered into a core CellResult, the way the desktop drivers' answers are read.
-import { cellLanguageLabel, type CellLanguage, type CellRequest, type CellResult } from "@labshelf/core";
+import { capOutputText, cellLanguageLabel, type CellLanguage, type CellRequest, type CellResult } from "@labshelf/core";
 
 /** What a browser runtime answers for one cell: its value (`text`, `latex`, or `image`, a figure as a PNG data URL) or its `error`, beside the text it printed. */
 export interface RuntimeAnswer { printed: string; text?: string; latex?: string; image?: string; error?: string; warnings?: readonly string[] }
 
 /** @returns the result of a finished run: printed text first, then the value's text, as the desktop drivers join them. */
-export function toCellResult(answer: RuntimeAnswer, language: CellLanguage, durationMs: number, restarted: boolean): CellResult {
+export function toCellResult(raw: RuntimeAnswer, language: CellLanguage, durationMs: number, restarted: boolean): CellResult {
+  const answer = { ...raw, printed: capOutputText(raw.printed), ...(raw.text === undefined ? {} : { text: capOutputText(raw.text) }) };
   const text = [answer.printed, answer.error === undefined ? answer.text : undefined].filter((part): part is string => part !== undefined && part !== "").join("\n");
   const warnings = answer.warnings && answer.warnings.length > 0 ? { warnings: answer.warnings } : {};
   const again = restarted ? { restarted: true } : {};

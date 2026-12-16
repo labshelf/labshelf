@@ -4,11 +4,14 @@ import type { BuildProblem, LatexEngine } from "@labshelf/core";
 import type { BrowserCompileInput, BrowserCompileResult } from "../compileTypes.js";
 import { sha256Hex } from "../runtimeManifest.js";
 import { runBiber } from "./biber.js";
+import { loadBundleIndex } from "./release.js";
 import { startEngine, type TexEngine, type TexEngineKind } from "./engine.js";
-import { asksForRerun, deriveBibliographyProblems, deriveBiberFiles, deriveLatexJob, deriveLatexProblems, nestedAuxFiles, readBibtexRequest, repairBiberText, type LatexJob } from "./latexInputs.js";
+import { asksForRerun, deriveBibliographyProblems, deriveBiberFiles, deriveLatexJob, deriveLatexProblems, missingFiles, nestedAuxFiles, readBibtexRequest, readPreamble, repairBiberText, type LatexJob } from "./latexInputs.js";
 
 const ENGINE_OF: Record<LatexEngine, TexEngineKind> = { pdflatex: "pdftex", xelatex: "xetex", lualatex: "luatex" };
 const MAX_PASSES = 5;
+/** A document that loops never ends by itself; a long book takes well under this. */
+const COMPILE_LIMIT_MS = 180_000;
 /** How long a cancelled compile may finish the pass it is in before its engines are stopped; restarting them costs more than most passes. */
 const CANCEL_GRACE_MS = 3000;
 /** Files a pass writes and the next one reads; a change in one asks for another pass even when the log does not. */
@@ -135,12 +138,19 @@ async function convertXdv(job: LatexJob, xdv: Uint8Array): Promise<{ output: Uin
   return dvipdfm.run(`${job.stem}.xdv`);
 }
 
+/** The files among `names` that TeX Live has, by the package index. */
+async function findUnreachable(names: readonly string[]): Promise<Set<string>> {
+  if (names.length === 0) { return new Set(); }
+  const index = textOf(await loadBundleIndex());
+  return new Set(names.filter((name) => index.includes(`/${name}"`)));
+}
+
 async function runPasses(input: BrowserCompileInput, engine: LatexEngine, signal: AbortSignal | undefined): Promise<BrowserCompileResult> {
   const kind = ENGINE_OF[engine];
   const others = Object.values(ENGINE_OF).filter((other) => other !== kind);
   closeEngines(kind === "xetex" ? others : [...others, "dvipdfm"]);
   const job = deriveLatexJob(input.main, input.files);
-  const key = [input.project, input.main, engine].join("\n");
+  const key = [input.project, input.main, engine, readPreamble(textOf(input.files.get(input.main)))].join("\n");
   const state: Settled = settled?.key === key ? settled : { key, generated: new Map(), bibliographyProblems: [], listings: new Map() };
   // A compile that fails half way leaves files that do not belong together, so the state counts again only after a finished pass.
   settled = undefined;
@@ -163,16 +173,19 @@ async function runPasses(input: BrowserCompileInput, engine: LatexEngine, signal
     run = { output: converted.output, log: `${run.log}\n${converted.log}` };
   }
   if (run?.output) { settled = state; }
-  const problems = [...deriveLatexProblems(run?.log ?? "", engine, run?.output !== undefined), ...state.bibliographyProblems]
+  const log = run?.log ?? "";
+  const problems = [...deriveLatexProblems(log, engine, run?.output !== undefined, await findUnreachable(missingFiles(log, engine))), ...state.bibliographyProblems]
     .map((problem) => problem.file === undefined ? problem : { ...problem, file: job.toProjectPath(problem.file) });
   return run?.output ? { pdf: run.output, problems } : { problems };
 }
 
 /** Compiles one LaTeX project after any compile already running; aborting `signal` rejects with its reason once the running pass ends or its grace is over. */
 export function compileLatex(input: BrowserCompileInput, signal?: AbortSignal): Promise<BrowserCompileResult> {
-  const run = queue.then(async () => {
+  const run = queue.then(async (): Promise<BrowserCompileResult> => {
     signal?.throwIfAborted();
     let grace: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
+    const limit = setTimeout(() => { timedOut = true; closeEngines(); }, COMPILE_LIMIT_MS);
     const onAbort = (): void => { grace = setTimeout(() => closeEngines(), CANCEL_GRACE_MS); };
     signal?.addEventListener("abort", onAbort, { once: true });
     try { return await runPasses(input, input.engine ?? "pdflatex", signal); }
@@ -180,8 +193,10 @@ export function compileLatex(input: BrowserCompileInput, signal?: AbortSignal): 
       // A crashed or stopped engine is in an unknown state; the next compile starts new ones.
       if (!settled) { closeEngines(); }
       signal?.throwIfAborted();
+      if (timedOut) { return { problems: [{ severity: "error", message: `LaTeX ran for ${COMPILE_LIMIT_MS / 60_000} minutes without finishing and was stopped.`, hint: "Look for a loop, or an \\input that includes itself." }] }; }
       throw error;
     } finally {
+      clearTimeout(limit);
       clearTimeout(grace);
       signal?.removeEventListener("abort", onAbort);
     }

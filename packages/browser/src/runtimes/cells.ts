@@ -17,6 +17,9 @@ type BrowserCellLanguage = Extract<CellLanguage, "python" | "r">;
 
 export interface BrowserCellPort { run: RunCellPort; restart(noteKey: string, language: CellLanguage): void; dispose(): void }
 
+/** How long a session waits for its next cell before its interpreter, 100 MB or more, is closed; as on the desktop. */
+const IDLE_MS = 10 * 60 * 1000;
+
 const isBrowserLanguage = (language: CellLanguage): language is BrowserCellLanguage => language === "python" || language === "r";
 
 const keyOf = (noteKey: string, language: CellLanguage): string => `${language}\u0000${noteKey}`;
@@ -57,9 +60,12 @@ function settleRun(session: CellSession, request: CellRequest, signal: AbortSign
 export function createCellPort(open: OpenCellSession): BrowserCellPort {
   const sessions = new Map<string, CellSession>();
   const enqueue = createKeyedQueue();
+  const idle = new Map<string, ReturnType<typeof setTimeout>>();
   const restartedNext = new Set<string>();
 
   function drop(key: string): void {
+    clearTimeout(idle.get(key));
+    idle.delete(key);
     sessions.get(key)?.dispose();
     sessions.delete(key);
   }
@@ -77,9 +83,11 @@ export function createCellPort(open: OpenCellSession): BrowserCellPort {
     if (signal.aborted) { return Promise.resolve(cancelledResult(language, 0)); }
     const started = Date.now();
     const elapsed = (): number => Date.now() - started;
+    clearTimeout(idle.get(key));
     const { session, restarted } = sessionOf(key, language);
     const kill = (): void => { if (sessions.get(key) === session) { drop(key); restartedNext.add(key); } };
-    return settleRun(session, request, signal, { elapsed, restarted, kill });
+    return settleRun(session, request, signal, { elapsed, restarted, kill })
+      .finally(() => { if (sessions.get(key) === session) { idle.set(key, setTimeout(kill, IDLE_MS)); } });
   }
 
   const run: RunCellPort = (request, signal) => {

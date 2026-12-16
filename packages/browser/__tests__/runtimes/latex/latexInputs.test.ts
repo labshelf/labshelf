@@ -1,6 +1,6 @@
 // Pins what the page's LaTeX compiler reads from a project and its logs: paths as TeX sees them, when BibTeX, Biber and another pass are due, and the problems.
 import {
-  asksForRerun, deriveBiberFiles, deriveBibliographyProblems, deriveLatexJob, deriveLatexProblems, nestedAuxFiles, readBibtexRequest, repairBiberText,
+  asksForRerun, deriveBiberFiles, deriveBibliographyProblems, deriveLatexJob, deriveLatexProblems, missingFiles, nestedAuxFiles, readBibtexRequest, readPreamble, repairBiberText,
 } from "../../../src/runtimes/latex/latexInputs";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -17,6 +17,14 @@ describe("deriveLatexJob", () => {
 
   it("keeps the paths of a project whose main file is at its root", () => {
     expect([...deriveLatexJob("main.tex", new Map([["main.tex", bytes("")], ["ch/one.tex", bytes("")]])).files.keys()]).toEqual(["main.tex", "ch/one.tex"]);
+  });
+});
+
+describe("a main file TeX cannot take by its name", () => {
+  it("compiles under a plain name, and problems still name the file", () => {
+    const job = deriveLatexJob("a/meu artigo.tex", new Map([["a/meu artigo.tex", bytes("x")]]));
+    expect([job.main, job.stem, [...job.files.keys()]]).toEqual(["labshelf-main.tex", "labshelf-main", ["meu artigo.tex", "labshelf-main.tex"]]);
+    expect(job.toProjectPath("labshelf-main.tex")).toBe("a/meu artigo.tex");
   });
 });
 
@@ -90,8 +98,19 @@ describe("deriveLatexProblems", () => {
     expect(JSON.stringify(problems)).not.toMatch(/tlmgr|not installed/);
   });
 
+  it("says a package TeX Live has could not be downloaded", () => {
+    const log = "(./main.tex\n! LaTeX Error: File `tikz.sty' not found.\n)";
+    expect(missingFiles(log, "pdflatex")).toEqual(["tikz.sty"]);
+    expect(deriveLatexProblems(log, "pdflatex", false, new Set(["tikz.sty"]))[0]).toMatchObject({ message: 'Package "tikz" could not be downloaded.', hint: expect.stringContaining("connection") });
+  });
+
   it("answers one error when the run made no PDF and the log names no problem", () => {
     expect(deriveLatexProblems("", "pdflatex", false)).toEqual([{ severity: "error", message: "LaTeX stopped without a PDF and its log names no error." }]);
     expect(deriveLatexProblems("", "pdflatex", true)).toEqual([]);
   });
+});
+
+it("reads the preamble, the whole file when it has no body", () => {
+  expect(readPreamble("\\usepackage{a}\\begin{document}b")).toBe("\\usepackage{a}");
+  expect(readPreamble("only")).toBe("only");
 });

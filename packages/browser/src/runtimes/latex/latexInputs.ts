@@ -10,6 +10,9 @@ export interface LatexJob {
   toProjectPath(path: string): string;
 }
 
+/** The name TeX gets for a main file whose own name its command line would split or misread. */
+const MAIN_ALIAS = "labshelf-main.tex";
+
 export function deriveLatexJob(main: string, files: ReadonlyMap<string, Uint8Array>): LatexJob {
   const folder = main.split("/").slice(0, -1);
   const relative = (path: string): string => {
@@ -18,10 +21,17 @@ export function deriveLatexJob(main: string, files: ReadonlyMap<string, Uint8Arr
     while (shared < folder.length && shared < parts.length - 1 && folder[shared] === parts[shared]) { shared++; }
     return [...folder.slice(shared).map(() => ".."), ...parts.slice(shared)].join("/");
   };
-  const name = main.slice(main.lastIndexOf("/") + 1);
+  const own = main.slice(main.lastIndexOf("/") + 1);
+  const name = /^[\w.+-]+$/.test(own) ? own : MAIN_ALIAS;
   const projectPaths = new Map([...files.keys()].map((path) => [relative(path), path]));
+  const source = files.get(main);
+  const staged = new Map([...files].map(([path, bytes]) => [relative(path), bytes]));
+  if (name !== own && source) {
+    staged.set(name, source);
+    projectPaths.set(name, main);
+  }
   return {
-    main: name, stem: name.replace(/\.[^.]+$/, ""), files: new Map([...files].map(([path, bytes]) => [relative(path), bytes])),
+    main: name, stem: name.replace(/\.[^.]+$/, ""), files: staged,
     toProjectPath: (path) => projectPaths.get(path) ?? (path.startsWith("/") ? main : [...folder, path].join("/")),
   };
 }
@@ -78,10 +88,30 @@ export function asksForRerun(log: string): boolean {
 const NO_SHELL = /^Package epstopdf: Shell escape feature is not enabled/;
 const NOT_INSTALLED = /^(Package|Document class) "(.+)" is not installed\.$/;
 
-/** The problems of the run's log, named by the paths TeX used, and one error when it made no PDF yet names none. */
-export function deriveLatexProblems(log: string, engine: LatexEngine, hasPdf: boolean): BuildProblem[] {
+/** Everything before the document's body. The .aux files of another preamble can hold commands this one does not define. */
+export function readPreamble(source: string): string {
+  const body = source.indexOf("\\begin{document}");
+  return body === -1 ? source : source.slice(0, body);
+}
+
+/** The files of the packages and classes the log says are missing. */
+export function missingFiles(log: string, engine: LatexEngine): string[] {
+  return parseTexLog(log, engine).flatMap(({ message }) => {
+    const missing = NOT_INSTALLED.exec(message);
+    return missing ? [`${missing[2]}${missing[1] === "Package" ? ".sty" : ".cls"}`] : [];
+  });
+}
+
+/**
+ * The problems of the run's log, named by the paths TeX used, and one error when it made no PDF yet names none.
+ * `unreachable` holds the missing files TeX Live does have, so only their download failed.
+ */
+export function deriveLatexProblems(log: string, engine: LatexEngine, hasPdf: boolean, unreachable: ReadonlySet<string> = new Set()): BuildProblem[] {
   const problems = parseTexLog(log, engine).filter(({ message }) => !NO_SHELL.test(message)).map((problem): BuildProblem => {
     const missing = NOT_INSTALLED.exec(problem.message);
+    if (missing && unreachable.has(`${missing[2]}${missing[1] === "Package" ? ".sty" : ".cls"}`)) {
+      return { ...problem, message: `${missing[1]} "${missing[2]}" could not be downloaded.`, hint: "Check your connection, then compile again." };
+    }
     // core's explanation points at tlmgr; the page has all of TeX Live and installs nothing.
     return missing ? { ...problem, message: `${missing[1]} "${missing[2]}" is not in TeX Live.`, hint: "Check the name, or add its file to the project." } : problem;
   });
