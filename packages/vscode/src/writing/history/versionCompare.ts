@@ -69,6 +69,10 @@ export interface BuildPurpose {
 export async function buildCurrentPdf(
   builders: ProjectBuilders, projects: Pick<WritingProjects, "data" | "paths" | "fs">, project: ReadyProject, purpose: BuildPurpose,
 ): Promise<string | undefined> {
+  if (project.settings.kind === "notebook") {
+    await vscode.window.showInformationMessage(`${purpose.action} works on manuscripts; a notebook has no PDF.`);
+    return undefined;
+  }
   await vscode.workspace.saveAll(false);
   const build = await builders[project.settings.format].request(project.folder, project.main ?? "", "command");
   if (build?.status !== "succeeded") {

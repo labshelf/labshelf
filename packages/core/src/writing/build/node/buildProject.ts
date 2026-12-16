@@ -4,7 +4,7 @@ import * as path from "node:path";
 import type { ILogger, LibraryFileSystem } from "../../../ports/index.js";
 import { deriveTexProblemClass, type DeckPageMap, type LatexBuildResult, type LatexToolchain, type TexInstallKind } from "../../../latex/index.js";
 import { readDeckPageMap, runLatexBuild, type ManagedTexProvider } from "../../../latex/node/index.js";
-import { deriveBuildRootFolder, deriveRootFormat, type LatexEngine, type ProjectEntry } from "../../project/index.js";
+import { deriveBuildRootFolder, deriveRootFormat, isNotebookRoot, type LatexEngine, type ProjectEntry } from "../../project/index.js";
 import type { ProjectContentPort } from "../../projectService.js";
 import { removeFlatBuildFiles, updateProjectValues } from "../../project/node/index.js";
 import type { TypstBuildResult, TypstSession } from "../../../typst/index.js";
@@ -178,6 +178,8 @@ async function buildTypst(project: ReadyProject, root: string, deps: ProjectBuil
 export async function buildProject(project: ReadyProject, deps: ProjectBuildDeps, options: ProjectBuildOptions = {}): Promise<ProjectBuildResult> {
   const root = options.root ?? project.main;
   if (!root) { return { status: "no-main" }; }
+  // A notebook runs its cells and has no PDF; TeX must never see a .qmd.
+  if (isNotebookRoot(root)) { return { status: "notebook" }; }
   const started = Date.now();
   const result = deriveRootFormat(project.settings.format, root) === "typst"
     ? await buildTypst(project, root, deps, options)

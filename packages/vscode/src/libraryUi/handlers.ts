@@ -47,7 +47,7 @@ import {
 } from '@labshelf/core';
 import { createPaperNoteFiles, createUnavailableNoteFileIo } from '../reader/index.js';
 import { LOG_MODULE, importCitationWork, showCitationMap } from './citationMap.js';
-import { onEntryMessage, openNote, openPaperNotes, openSpace, resolveBelow } from './noteOpen.js';
+import { notebookFromPaperNotes, onEntryMessage, openNote, openPaperNotes, openSpace, resolveBelow } from './noteOpen.js';
 import type { ListPanelDeps } from './listPanel.js';
 import type { LibraryPaths } from './paths.js';
 
@@ -122,6 +122,7 @@ export async function onPaperFileMessage(ctx: ListHostContext, m: UiToHost): Pro
     case 'paper.revealFile':
     case 'paper.copyFilePath': await onEntryMessage(ctx, m); return true;
     case 'paper.openNotes': await openPaperNotes(ctx, m.id); return true;
+    case 'paper.notebookFromNotes': await notebookFromPaperNotes(ctx, m.id); return true;
     default: return false;
   }
 }

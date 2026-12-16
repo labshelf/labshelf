@@ -5,7 +5,7 @@ import type { PaperRecord } from "../../model/index.js";
 import { deriveLineOffsets, findLineOfOffset } from "../../text/index.js";
 import type { ReadingOrderPiece } from "../checks/index.js";
 import { derivePapersByCiteKey, findCiteKeyOccurrences, parseBibEntries, readBibField } from "../citations/index.js";
-import type { ProjectFormat } from "../project/index.js";
+import type { SourceMarkup } from "../project/index.js";
 import type { ProjectBibEntry, ProjectSourceLine } from "./projectModel.js";
 
 /** A project .bib file: its project-relative path and its text. */
@@ -44,7 +44,7 @@ function indexBibFiles(files: readonly ProjectBibFile[]): Map<string, BibFileEnt
 }
 
 /** How often each key is cited and where first, in reading order. */
-function countCiteUses(format: ProjectFormat, pieces: readonly ReadingOrderPiece[]): Map<string, { uses: number; firstUse: ProjectSourceLine }> {
+function countCiteUses(format: SourceMarkup, pieces: readonly ReadingOrderPiece[]): Map<string, { uses: number; firstUse: ProjectSourceLine }> {
   const uses = new Map<string, { uses: number; firstUse: ProjectSourceLine }>();
   for (const piece of pieces) {
     const starts = deriveLineOffsets(piece.text);
@@ -71,7 +71,7 @@ function fromLibrary(paper: PaperRecord, bib: BibFileEntry | undefined): Partial
 
 /** One row per cited key and per .bib entry, in key order; a library paper wins over a .bib entry for the title, authors and year. */
 export function deriveProjectBibEntries(
-  format: ProjectFormat, pieces: readonly ReadingOrderPiece[], papers: readonly PaperRecord[], files: readonly ProjectBibFile[],
+  format: SourceMarkup, pieces: readonly ReadingOrderPiece[], papers: readonly PaperRecord[], files: readonly ProjectBibFile[],
 ): ProjectBibEntry[] {
   const cited = countCiteUses(format, pieces);
   const library = derivePapersByCiteKey(papers);

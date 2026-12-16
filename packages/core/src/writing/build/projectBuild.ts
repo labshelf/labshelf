@@ -40,6 +40,8 @@ export type ProjectBuildResult =
   | LatexBuildResult
   | TypstBuildResult
   | { status: "no-main" }
+  /** The root is a notebook: its cells run in the editor and nothing builds. */
+  | { status: "notebook" }
   | { status: "toolchain-missing"; reason: "declined" }
   | { status: "toolchain-missing"; reason: "install-failed"; message: string }
   /** The user chose the system TeX in Settings > Tools and none is found; nothing is installed, since a LabShelf TeX would not be used. */

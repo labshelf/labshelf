@@ -36,7 +36,8 @@ function buildChip(build: ProjectRow["build"]): string {
 /** The status comes from the row until the detail, which knows the warning count, arrives. */
 export function renderProjectPaneHeadHtml(row: ProjectRow, detail: ProjectPaneContent | undefined, o: ProjectHeadOptions): string {
   const build = detail?.build ?? row.build;
-  const status = buildChip(build) + targetMark(row, o.now);
+  const builds = row.format !== "qmd";
+  const status = (builds ? buildChip(build) : "") + targetMark(row, o.now);
   const location = detail ? ` title="${escapeHtml(detail.location)}"` : "";
   return `<div class="detail-head">` +
     `<div class="head-more">${renderIconButton("more", "more", "More actions")}</div>` +
@@ -44,7 +45,7 @@ export function renderProjectPaneHeadHtml(row: ProjectRow, detail: ProjectPaneCo
     `<div class="detail-meta"${location}>${escapeHtml(formatMetaLine(row, detail, o.now))}</div>` +
     `<div class="detail-toolbar">` +
       `<button class="ls-btn ls-button-soft open-btn" type="button" data-action="open">${escapeHtml(o.openLabel)}</button>` +
-      `<button class="ls-btn ls-btn-ghost" type="button" data-action="preview">Preview</button>` +
+      (builds ? `<button class="ls-btn ls-btn-ghost" type="button" data-action="preview">Preview</button>` : "") +
     `</div>` +
     (status ? `<div class="detail-status-row">${status}</div>` : "") +
     `</div>`;
@@ -85,7 +86,7 @@ async function copyToClipboard(text: string, done: string): Promise<void> {
 
 function copyEntry(action: "copyCite" | "copyBibtex", key: string, row: ProjectRow, detail: ProjectPaneContent | undefined): void {
   if (action === "copyCite") {
-    const cite = createCitationSnippet(row.format ?? "latex", key);
+    const cite = row.format === "qmd" ? `[@${key}]` : createCitationSnippet(row.format ?? "latex", key);
     void copyToClipboard(cite, `Copied ${cite}`);
     return;
   }

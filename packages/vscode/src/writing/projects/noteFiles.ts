@@ -1,19 +1,21 @@
-// The file port of the project notes store: a project's `notes/*.qmd` files on the project disk.
-import type { IProjectNoteFiles } from "@labshelf/core";
+// The file port of the project notes store: a project's `notes/*.qmd` files on the project disk, and every .qmd of a notebook project.
+import { listProjectFiles, type IProjectNoteFiles, type ReadyProject } from "@labshelf/core";
 import type { WritingProjects } from "./session.js";
 
 const NOTES_DIR = "notes";
 
 export function createProjectNoteFiles(projects: Pick<WritingProjects, "fs" | "paths" | "list">): IProjectNoteFiles {
   const { fs, paths } = projects;
-  const folderOf = (projectId: string): string => {
-    const folder = projects.list().find((entry) => entry.kind === "ready" && entry.settings.id === projectId)?.folder;
-    if (folder === undefined) { throw new Error(`No open project has the id ${projectId}`); }
-    return folder;
+  const projectOf = (projectId: string): ReadyProject => {
+    const project = projects.list().find((entry): entry is ReadyProject => entry.kind === "ready" && entry.settings.id === projectId);
+    if (project === undefined) { throw new Error(`No open project has the id ${projectId}`); }
+    return project;
   };
+  const folderOf = (projectId: string): string => projectOf(projectId).folder;
   return {
     // Recursive, since a source's note file keeps the source's folders (`notes/chapters/intro.tex.qmd`).
     async list(projectId) {
+      if (projectOf(projectId).settings.kind === "notebook") { return listProjectFiles({ fs, paths }, folderOf(projectId)); }
       const walk = async (relative: string): Promise<string[]> => {
         const dir = paths.join(folderOf(projectId), relative);
         if (!(await fs.exists(dir))) { return []; }

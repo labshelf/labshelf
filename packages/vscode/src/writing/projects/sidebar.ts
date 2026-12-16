@@ -18,6 +18,7 @@ import {
   type SidebarProjectItem,
   buildChecklist,
   type Counted,
+  CREATE_PROJECT_KINDS,
   type CreateProjectKind,
   type PaperRecord,
   type PdfjsLoader,
@@ -28,10 +29,11 @@ import {
 } from "@labshelf/core";
 import type { BuildOutcomes } from "../build/index.js";
 import { copyProjectEntry } from "./commands.js";
+import { openProjectFile } from "./notebooks.js";
 import type { ReadyProject } from "./projectFigures.js";
 import { readBuiltPdf, readRawLogFile } from "../preview/index.js";
 import { OPEN_PROJECT_COMMAND, type ProjectSession, type WritingHost, type WritingProjects } from "./session.js";
-import { PROJECT_COMMANDS, isSidebarProjectCommand } from "../../libraryUi/index.js";
+import { PROJECT_COMMANDS, isManuscriptCommand, isSidebarProjectCommand } from "../../libraryUi/index.js";
 import { disposeAll } from "../../disposables/index.js";
 import { projectShareFacts } from "./shareFacts.js";
 import { UPDATE_BIBLIOGRAPHY_COMMAND } from "../citations/completionItems.js";
@@ -201,7 +203,7 @@ const EXTERNAL_ONLY = "labshelf.writing.removeProject";
 
 function projectMenuCommands(): ProjectMenuCommand[] {
   return PROJECT_COMMANDS.filter((c) => c.command !== OPEN).map((c) => ({
-    command: c.command, label: c.label, group: c.group, ...(c.command === EXTERNAL_ONLY ? { externalOnly: true } : {}),
+    command: c.command, label: c.label, group: c.group, ...(c.command === EXTERNAL_ONLY ? { externalOnly: true } : {}), ...(isManuscriptCommand(c.command) ? { manuscriptOnly: true } : {}),
   }));
 }
 
@@ -229,7 +231,9 @@ export interface VscodeProjectLibraryDeps {
 const SHOW_PREVIEW_COMMAND = "labshelf.writing.showPreview";
 
 const CREATE_COMMANDS: Record<CreateProjectKind, string> = {
-  blank: "labshelf.writing.newBlankProject",
+  blank: "labshelf.writing.newManuscript",
+  notebook: "labshelf.notebook.new",
+  ipynb: "labshelf.notebook.importJupyter",
   template: "labshelf.templates.open",
   folder: "labshelf.writing.addExistingFolder",
 };
@@ -259,7 +263,7 @@ function createHostFunctions(deps: VscodeProjectLibraryDeps): ProjectHostFunctio
     createProject: async (kind) => { await vscode.commands.executeCommand(CREATE_COMMANDS[kind]); },
     openFile: async (entry, file, line) => {
       const uri = vscode.Uri.file(projects.paths.join(entry.folder, ...file.split("/")));
-      await vscode.commands.executeCommand("vscode.open", uri, ...(line === undefined ? [] : [{ selection: new vscode.Range(line, 0, line, 0) }]));
+      await openProjectFile(projects, uri, ...(line === undefined ? [] : [{ selection: new vscode.Range(line, 0, line, 0) }]));
     },
     build: async (entry, root) => { await deps.recompile(entry.folder, root); },
     preview: async (entry) => {
@@ -273,7 +277,7 @@ function createHostFunctions(deps: VscodeProjectLibraryDeps): ProjectHostFunctio
     duplicate: (entry, title) => copyProjectEntry({ host: deps.host, projects }, entry, title),
     runCommand: runProjectCommand,
     commands: () => projectMenuCommands(),
-    newKinds: () => ["blank", "template", "folder"],
+    newKinds: () => [...CREATE_PROJECT_KINDS],
     openLabel: () => "Open in VS Code",
     isOpen: (entry) => session.project?.folder === entry.folder,
     onChange(listener) {

@@ -3,7 +3,7 @@ import { countWords } from "../../latex/index.js";
 import { deriveLineOffsets } from "../../text/index.js";
 import type { ReadingOrderPiece } from "../checks/index.js";
 import { deriveNestedHeadings, findOutlineHeadings, type HeadingNode } from "../outline/index.js";
-import type { ProjectFormat } from "../project/index.js";
+import type { SourceMarkup } from "../project/index.js";
 import type { ProjectOutlineSection } from "./projectModel.js";
 
 interface PlacedHeading {
@@ -18,7 +18,7 @@ interface PlacedHeading {
 }
 
 /** Each heading of each piece, its line moved to the piece's file and its offsets to the joined text. */
-function placeHeadings(format: ProjectFormat, pieces: readonly ReadingOrderPiece[]): PlacedHeading[] {
+function placeHeadings(format: SourceMarkup, pieces: readonly ReadingOrderPiece[]): PlacedHeading[] {
   const placed: PlacedHeading[] = [];
   let base = 0;
   for (const piece of pieces) {
@@ -44,7 +44,7 @@ function toSection(node: HeadingNode<PlacedHeading & { own: number }>): ProjectO
 }
 
 /** Text before the first heading belongs to no section; a section's own words run from its heading's line to the next heading. */
-export function deriveProjectOutline(format: ProjectFormat, pieces: readonly ReadingOrderPiece[]): ProjectOutlineSection[] {
+export function deriveProjectOutline(format: SourceMarkup, pieces: readonly ReadingOrderPiece[]): ProjectOutlineSection[] {
   const headings = placeHeadings(format, pieces);
   const text = pieces.map((piece) => piece.text).join("\n");
   const counted = headings.map((heading, index) => ({

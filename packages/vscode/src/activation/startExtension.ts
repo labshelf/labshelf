@@ -18,7 +18,7 @@ import { registerLibrarySidebar } from "./registerLibrarySidebar.js";
 import { registerPanelCommands, type PanelCommandsDeps } from "./registerPanelCommands.js";
 import { registerSettingsTab } from "./settingsPanel.js";
 import { registerWritingView } from "./registerWritingView.js";
-import { registerProjectNoteCommands } from "../writing/projects/index.js";
+import { registerNotebookCommands, registerProjectNoteCommands } from "../writing/projects/index.js";
 import { registerNoteLens } from "../writing/citations/index.js";
 import { registerCodeLinks, registerNoteLinks } from "../writing/index.js";
 import { registerOutputLinks } from "../writing/outputs/index.js";
@@ -234,8 +234,13 @@ function registerLibraryEditors(
   // One merge of disk changes into dirty documents for every LabShelf editor.
   const diskMerge = createDiskMerge({ textMerge: adapters.textMerge, logger: writing.logger });
   context.subscriptions.push(diskMerge);
+  const noteLibrary = notesEditorLibrary(controller, adapters, paperObjects);
+  registerNotebookCommands({
+    context, host: writing.host, projects: writing.projects, paperOf: async (uri) => await noteLibrary.paperOf?.(uri),
+    listPapers: async () => await controller.currentServices()?.paperService.listPapers() ?? [],
+  });
   registerCustomEditors(context, writing, cells, adapters.reader.locatePdfjs, diskMerge, {
-    ...notesEditorLibrary(controller, adapters, paperObjects), editorPrefs,
+    ...noteLibrary, editorPrefs,
     openPaperLink: (href) => openPaperLinkText({ session: () => {
       const services = controller.currentServices();
       return services ? { listPapers: () => services.paperService.listPapers(), logger: services.logger } : undefined;

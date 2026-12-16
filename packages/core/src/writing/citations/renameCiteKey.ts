@@ -1,6 +1,6 @@
-/** Rewrites the uses of a renamed cite key: citations in a LaTeX or Typst source, labshelf: links in a note, and the `papers` entries of labshelf.yaml. Pure; hosts read and write the files. */
+/** Rewrites the uses of a renamed cite key: citations in a LaTeX, Typst or notebook source, labshelf: links in a note, and the `papers` entries of labshelf.yaml. Pure; hosts read and write the files. */
 import { findPaperLinkMatches, formatPaperLink } from "../../library/record.js";
-import type { ListedPaper, ProjectFormat } from "../project/index.js";
+import type { ListedPaper, SourceMarkup } from "../project/index.js";
 import { findCiteKeyOccurrences } from "./citeKeys.js";
 
 /** The rewritten text and how many uses of the old key it replaced; `text` is the input when `count` is 0. */
@@ -19,7 +19,7 @@ function splice(text: string, ranges: readonly { start: number; end: number; rep
 }
 
 /** Every citation of `oldKey` in a source becomes `newKey`; comments and other keys stay as written. */
-export function renameInSource(text: string, format: ProjectFormat, oldKey: string, newKey: string): RenameResult {
+export function renameInSource(text: string, format: SourceMarkup, oldKey: string, newKey: string): RenameResult {
   const ranges = findCiteKeyOccurrences(format, text)
     .filter((cited) => cited.key === oldKey)
     .map((cited) => ({ start: cited.start, end: cited.end, replacement: newKey }));

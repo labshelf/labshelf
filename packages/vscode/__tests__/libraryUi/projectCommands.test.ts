@@ -15,6 +15,18 @@ describe('canApplyProjectCommand', () => {
     expect(commands({ kind: 'broken', external: false })).toEqual(['labshelf.writing.reveal']);
   });
 
+  it('leaves what needs a PDF out of a notebook and the Jupyter export out of a manuscript', () => {
+    const notebook = { kind: 'ready', external: false, format: 'qmd' } as const;
+    const manuscript = { kind: 'ready', external: false, format: 'latex' } as const;
+    for (const command of ['labshelf.writing.checkBeforeSubmitting', 'labshelf.writing.markVersion', 'labshelf.templates.publish', 'labshelf.writing.downloadPdf']) {
+      expect(canApplyProjectCommand(command, notebook)).toBe(false);
+      expect(canApplyProjectCommand(command, manuscript)).toBe(true);
+    }
+    expect(canApplyProjectCommand('labshelf.notebook.exportJupyter', notebook)).toBe(true);
+    expect(canApplyProjectCommand('labshelf.notebook.exportJupyter', manuscript)).toBe(false);
+    expect(canApplyProjectCommand('labshelf.writing.downloadSource', notebook)).toBe(true);
+  });
+
   it('rejects a command that is not on the menu', () => {
     expect(canApplyProjectCommand('workbench.action.quit', { kind: 'ready', external: true })).toBe(false);
   });

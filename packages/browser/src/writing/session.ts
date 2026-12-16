@@ -3,6 +3,7 @@ import {
   deckFolderName, deckRootOf, deckTemplateFormats, findFreeDeckName, listDeckKits, scaffoldDeckFromTemplate, sourceDeckMainFile,
   parseTab, toggleNoteTask, formatError, posixPathOps, readFilesRowPath,
   type ChecklistGrouping, type DeckKind, type DeckKit, type DeckKitStoreDeps, type DeckTemplateChoice, type DeckTemplateGalleryInit, type ILogger, type LibraryFileSystem, type ProjectEntry, type ProjectTreeView, type SidebarOpenProject,
+  createNotebookText,
 } from "@labshelf/core";
 import { QMD_VOCABULARY, askDialog, askInputBox, showToast } from "@labshelf/core/dom";
 import { mountSourceEditor as mountCoreSourceEditor, type SourceEditor, type SourceEditorDeps } from "@labshelf/core/sourceEditor";
@@ -150,7 +151,8 @@ async function createNote(context: SessionContext, projectId: string): Promise<v
   });
   if (title === undefined || title.trim() === "") { return; }
   try {
-    const path = await notes.store.create(projectId, title.trim());
+    const isNotebook = state.open?.kind === "ready" && state.open.settings.kind === "notebook";
+    const path = await notes.store.create(projectId, title.trim(), isNotebook ? { folder: "", text: createNotebookText(title.trim()) } : undefined);
     workspace.openTab("source", { projectId, path }, 0);
     const open = state.open;
     if (open !== undefined) { await publish(context, open, ++state.generation); }
