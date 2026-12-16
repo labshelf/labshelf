@@ -1,5 +1,5 @@
-// The self-hosted runtimes (Typst wasm and fonts, Pyodide, WebR): the website Worker serves them from the labshelf-assets R2 bucket at
-// /runtimes/<name>/<version>/<path> (uploaded by tools/uploadRuntimes.mjs, which writes the generated block below). Dynamic imports and
+// The self-hosted runtimes but LaTeX (latex/release.ts): Typst wasm and fonts, Pyodide and WebR with their packages. The website Worker serves them from the labshelf-assets R2 bucket at
+// /runtimes/<name>/<version>/<path> (uploaded by website/tools/uploadRuntimes.mjs, which writes the generated block below). Dynamic imports and
 // workers cannot carry SRI, so every runtime checks the sha256 of the bytes it fetched here, in JS, before instantiating them.
 
 export type RuntimeName = "typst" | "pyodide" | "webr";
@@ -17,6 +17,7 @@ export const RUNTIME_FILES: Readonly<Record<string, { sha256: string; bytes: num
   "pyodide/314.0.7/mpmath-1.4.1-py3-none-any.whl": { sha256: "e5ebd537e74b9066341a5152e83b63ff2fc37a6388fa7351e766b6e4640f7eee", bytes: 430985 },
   "pyodide/314.0.7/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl": { sha256: "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf", bytes: 2960568 },
   "pyodide/314.0.7/packaging-26.1-py3-none-any.whl": { sha256: "565acbbea54da30348b6d68b6a54373e6f777987db9f1db6966b4b3a5060d303", bytes: 95852 },
+  "pyodide/314.0.7/pandas-3.0.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl": { sha256: "45ff57772cc2f366a8582c7d3097cc4e6676342ecd5a3c08184a43462d5a02ae", bytes: 4177749 },
   "pyodide/314.0.7/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl": { sha256: "e29838b7a756e4ee0f27a9cfa9a387ee0dfa2e9dd44be2dd595130b9f9d93ac3", bytes: 1037806 },
   "pyodide/314.0.7/pyodide-lock.json": { sha256: "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010", bytes: 119077 },
   "pyodide/314.0.7/pyodide.asm.mjs": { sha256: "f7cdc8ece80678ceb712f8e65ebe6d3a83203a180c399865f49612a051693635", bytes: 1250344 },
@@ -26,6 +27,7 @@ export const RUNTIME_FILES: Readonly<Record<string, { sha256: string; bytes: num
   "pyodide/314.0.7/python_dateutil-2.9.0.post0-py2.py3-none-any.whl": { sha256: "9b13365edf9c188f570baf9c540bbb3029ada2a2dacb9694b3659941693ee9e5", bytes: 229892 },
   "pyodide/314.0.7/python_stdlib.zip": { sha256: "fa1957e5777068fc4f7437f96d860ae2fbe9c19732ba06c84e004ec16dd7dd7a", bytes: 2545637 },
   "pyodide/314.0.7/pytz-2026.1.post1-py2.py3-none-any.whl": { sha256: "b8249d6450146e0b61e6d710dc02ebb35a904796c4c2f97fe87d4ac5872db36a", bytes: 510489 },
+  "pyodide/314.0.7/scipy-1.18.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl": { sha256: "17ee329a957863516d1bb6a6aaa0c60576fac027e9cd3d43de27f58b5b599b50", bytes: 14029750 },
   "pyodide/314.0.7/six-1.17.0-py2.py3-none-any.whl": { sha256: "228c50f73aa7addf2c2ccf2979c256802a59ab69cad8152b31b9443cc8140f42", bytes: 11050 },
   "pyodide/314.0.7/sympy-1.14.0-py3-none-any.whl": { sha256: "61ea8bb98049ba1c702ba3ad2607acb7ab94b9af0b6f97498741f50d3249f428", bytes: 4185567 },
   "typst/0.7.0/fonts/DejaVuSansMono-Bold.ttf": { sha256: "bce60f1b4421acd9ea51ba6623d7024ecbe6817a953e3654df62a5e6bdf8f769", bytes: 331992 },
@@ -50,6 +52,73 @@ export const RUNTIME_FILES: Readonly<Record<string, { sha256: string; bytes: num
   "webr/0.6.1/R.wasm": { sha256: "8111f2043558ffccd1f5230786c34405b000936e02da4847373d15229449fdb6", bytes: 18653928 },
   "webr/0.6.1/libRblas.so": { sha256: "e1d923dc48c5161ed7fea282001d9f6ae9187776ea4adef9c5fb130eec271d9c", bytes: 384530 },
   "webr/0.6.1/libRlapack.so": { sha256: "3de3362ba5bacf43fd635e67c2fa5021177e7c77b0d609df4e2c29df6ce8e488", bytes: 1895617 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/MASS_7.3-66.tgz": { sha256: "2abe66de8f442fdc0cd221bdb0e774ea17f56ff963dc0275bcfcd2add27ee3b5", bytes: 873258 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/Matrix_1.7-6.tgz": { sha256: "a6caf93b993de359eab932fff8ac0c39d7e2f372b885458f0f98051a9be82237", bytes: 2934190 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/PACKAGES": { sha256: "5366f2e00e17191ff5049992c2c1b3aa1a627726b585c5c099bb1d5bb43f6eae", bytes: 25215 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/R6_2.6.1.tgz": { sha256: "134d30277b1c64afe9ae31a4a52857822bc21d32db46479eb3ea2f3a7397c8d6", bytes: 67949 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/RColorBrewer_1.1-3.tgz": { sha256: "cf5564fee1b54d547dd5656afbea17e34d48f74ef97b376e495dd4e223ecafc9", bytes: 26996 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/Rcpp_1.1.2.tgz": { sha256: "87746dcb2b15bb70f944a9585287d5e2876fc7dcb120473d2cb27b9a2ed410b4", bytes: 2087828 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/Rdpack_2.6.6.tgz": { sha256: "98a070922d7ffc9036152a73f8a0e5feb0915105b3384eb6f777eb2235f7baf0", bytes: 525340 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/S7_0.2.2.tgz": { sha256: "76b7d1dcbab977c592a2d951a07336f509243c34fa0d56f6c2c56f2b71c3aec4", bytes: 225283 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/backports_1.5.1.tgz": { sha256: "5d69010c0f924e56e2ee1f9caff212ac351b2a00f821f97ca48b2e4c5d926fa8", bytes: 91246 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/bit64_4.8.6.tgz": { sha256: "52770de052321f4899c617d210b7baf51a7028ea7b6202e1fbbd86bfa1908e71", bytes: 358043 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/bit_4.6.0.tgz": { sha256: "9bb31d547e7fdf83ff1f8fc5aaa820389dd968293da29d12f7a2a7790a3eb058", bytes: 489541 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/boot_1.3-32.tgz": { sha256: "8ffe8cb4b051ae4d1d01753b25b84e0133cc2311bf68c42afe172e2482d851dd", bytes: 510819 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/broom_1.0.13.tgz": { sha256: "5e9c62e1a56a8a20dd80806e9c9771bf741f3097b616d6165458966863b4cfa7", bytes: 1428717 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/cli_3.6.6.tgz": { sha256: "efa9c2b12c2da09cccb0a27d2e7a079ebd4c38fc1d03560d599f7634eb7f9932", bytes: 967089 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/clipr_0.8.1.tgz": { sha256: "f156ca79153f38eb3c7943413858af396cff05577e7bf4893949e6aba5bff811", bytes: 45223 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/cluster_2.1.8.3.tgz": { sha256: "d473c2f205ddbdb561910736beb2ebdee4f5c5ee84b7b0746090b241bf960254", bytes: 455232 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/crayon_1.5.3.tgz": { sha256: "0b01044f0b8f531516427ee784bf80d0cc1a6993519b93d362d9a1ae193911d5", bytes: 112144 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/data.table_1.18.6.1.tgz": { sha256: "087d1fc68eb220195a2ef746fd6dc980e38087c40e3e61a1dd1c1f389734d9bb", bytes: 2416255 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/dplyr_1.2.1.tgz": { sha256: "58c606c81e4539318c705f6d40a640b4cc9121e60aac3e3632d0029cf6841d08", bytes: 1130500 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/evaluate_1.0.5.tgz": { sha256: "78e951393968c4d2298d9ea380bb06ab31f037dc9eaf74fac9b59a77c3801c3c", bytes: 72262 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/farver_2.1.2.tgz": { sha256: "f7555f2c1926f88d431ff1919c81cff48ff6eadc09de4471610312695be6cea8", bytes: 1317442 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/forcats_1.0.1.tgz": { sha256: "80a463ce801987ea71e36df19d0296fd136fce08e913011eca023a18539a8bfa", bytes: 383238 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/generics_0.1.4.tgz": { sha256: "a9c7ca26beaef02a95fb0c971a9a1a5b8e09db3d99baf17796537d2bf9a396bc", bytes: 75687 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/ggplot2_4.0.3.tgz": { sha256: "1a299608d88c92d5741666229c1125848e4c210b0624ebd0012af97957976ae6", bytes: 7481119 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/glue_1.8.1.tgz": { sha256: "3b025aa5fd067ad9b87fecd219e561d4537d488b33581af8beabe2b06024d44d", bytes: 152905 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/gtable_0.3.6.tgz": { sha256: "dae6408ed2ed1d759e50c5fb7e45f81348ff3f4f914cb418ac12bdeaae2ee80b", bytes: 184798 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/highr_0.12.tgz": { sha256: "007f33651dca953ffa35db7362776aa8a00993c6f3986c46cfdc2e0759581871", bytes: 30097 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/hms_1.1.4.tgz": { sha256: "dcbf8846b7d9c1cade75c25952c9794a8f1db8a4c06bdee1498940f76a12a739", bytes: 75650 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/isoband_0.3.0.tgz": { sha256: "bc7494f286084e8861331256df0f6ab27e519e1797e807ec100db1116d3e7a8e", bytes: 1627614 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/jsonlite_2.0.0.tgz": { sha256: "35df0622339690661adc69521caab76a7b54e3a2f39b4b0d53832d2be3ccd5ea", bytes: 1033131 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/knitr_1.52.tgz": { sha256: "7d6a45ce61a39380eae654dbcf1cc79b9a4f4d3d06560e20c08fd017faaf80ac", bytes: 777341 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/labeling_0.4.3.tgz": { sha256: "1d89f92c8b15aee3b4f9c8c6c0e7697f79c515558c274279fddfd03a34a6d63d", bytes: 42861 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/lattice_0.23-1.tgz": { sha256: "b1f6c45be57330e13595bfeb87550c21e3b09d6ee2a58551c19911d345a72722", bytes: 1046940 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/lifecycle_1.0.5.tgz": { sha256: "c2f8c5905f58b4526c3b68c6163f891b9a12f81d7e50347ad49a70b1f6592527", bytes: 102893 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/lme4_2.0-6.tgz": { sha256: "b952a58300df9161b9ccc0d1cc42ee5a6365ffc565764140bf6ac682e8e857a1", bytes: 4985647 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/lubridate_1.9.5.tgz": { sha256: "cc501cff3f730dc8defdd866bb04384bfa43c909a23731320fb5146551a3d558", bytes: 815509 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/magrittr_2.0.5.tgz": { sha256: "ff7c81a6839f611a9a7d16b2e03ba6e99859992128012f8e9d3d7a8ef1ad5588", bytes: 218148 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/mgcv_1.9-4.tgz": { sha256: "719ca805aaf34eaf142990bc9d9b81862682950d3b19ed95475212ef8e02c8da", bytes: 1724694 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/minqa_1.2.8.tgz": { sha256: "717a589602cd8600369631ed65de78421b693df66ace2dc1af8ed99607ee4639", bytes: 85538 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/nlme_3.1-171.tgz": { sha256: "367d4c9dc2fcff190a7762b0db9a1b694dc3199258934c0be7071449079c552d", bytes: 1753155 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/nloptr_2.2.1.9000.tgz": { sha256: "ff7eef53f2ae539a878b12b54ab06f01345b0313297284185c579d4fdb30efa3", bytes: 364263 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/nnet_7.3-21.tgz": { sha256: "9959de8cc6084c7bf8b29e8669203e4057bede66dbbe9e2e3b16352808bfe21f", bytes: 66946 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/patchwork_1.3.2.tgz": { sha256: "729f2264553e2bf8d4ba035b3ef6fe80c500861bdf79e9ba06fdcbc846f3897f", bytes: 3199000 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/pillar_1.11.1.tgz": { sha256: "40c9fcfbfd39a0aa3e7ea784b73abcd7a0a1d4677628bb394ab0c56a0aad9be6", bytes: 497042 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/pkgconfig_2.0.3.tgz": { sha256: "fc97bdb16f209e9e79fc8e64234a1bb1263035f5f244ea8b748885b28e3c5d97", bytes: 18480 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/purrr_1.2.2.tgz": { sha256: "bd87e3e08ace87d8d6be7a47f4d2620843f15beb2f6e54f28eb90b1bdbb731e0", bytes: 447884 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/rbibutils_2.4.1.tgz": { sha256: "f9be998342d3075d87254c78c968a45ea018bbf9c7d7c9de8b57d4554f0f0143", bytes: 1070443 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/readr_2.2.0.tgz": { sha256: "e865f2a383b658502f19fc7eedea7010676721dd4068a70c893984b2a5f94acf", bytes: 497640 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/reformulas_0.4.4.tgz": { sha256: "aec634511cc48030c90777fa5f04a1cb879a65f73a09f5f0d799fb9d907412dc", bytes: 120851 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/rlang_1.3.0.tgz": { sha256: "c5562dc07b5d3c62fb85ee856a670b83105ba7793c778a30c1d9512d914e208a", bytes: 1140560 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/rpart_4.1.27.tgz": { sha256: "e29a047a182e792ff20d02219c7956993605a289aa0360f574e44791b91c551e", bytes: 602455 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/scales_1.4.0.tgz": { sha256: "1e3fd9c44c6bba3ea2911ee8a2ee9a8cf5a47013a2ca6db8862cb10a1512ba96", bytes: 620880 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/stringi_1.8.9.tgz": { sha256: "9dbaf879802701c962215cea056873187e4034ea8aa4d9c3309871c3fa190a1c", bytes: 14091735 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/stringr_1.6.0.tgz": { sha256: "be6e72ef1c8ddecbf44aa42a7ba7c7a333645e218ab57f92992a8a5b7a4030f3", bytes: 279560 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/survival_3.8-12.tgz": { sha256: "a1e35add8cb37a3e7096ffc7a3f4484b1a8a3d0c9d7b59947095837a09bf3935", bytes: 7297264 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/tibble_3.3.1.tgz": { sha256: "b7f65a179045923b66d9e749aac9c9183b32eef1c4b1a7242eb889f07b948578", bytes: 534486 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/tidyr_1.3.2.tgz": { sha256: "78ce1111b32640d981f9e5ff92095c7b3d21fb7ef1a39238fb1643f3359ace95", bytes: 1024746 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/tidyselect_1.2.1.tgz": { sha256: "df3668720dcce42a097cdef7e92d344dfd069a913647cbc1c0fa19ed0704285b", bytes: 166200 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/timechange_0.4.0.tgz": { sha256: "22bdfaf86e120df672607bbf1db5f481a21d8dae26f1ac6a8817b08c51ec136c", bytes: 102429 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/tzdb_0.5.0.tgz": { sha256: "ad6d066b0a31948acc122f8c170f07cb7457c6293c9f8a9734251fddfc8ff93f", bytes: 620281 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/utf8_1.2.6.tgz": { sha256: "51702a5960a8e85bca8a9064c37ec2f006f9f2655b1e8f35b7c6ef18362340c3", bytes: 120303 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/vctrs_0.7.3.tgz": { sha256: "42cc19d325e7de2160490273d97099049f261e8b6c3e6736391d96e43923798d", bytes: 1433335 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/viridisLite_0.4.3.tgz": { sha256: "cbb327d9e0efe61bfa40ba89c9af3dc05fc5bd76ea69fc485ef3f64fe1785983", bytes: 1295884 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/vroom_1.7.1.9000.tgz": { sha256: "e012147ccabe8e1dbed5e56fe188e11d4aa23f8c4286fafe877b0af1c81ce177", bytes: 401471 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/withr_3.0.3.tgz": { sha256: "65530833ac1e34d41a8e991aab69713aae1a24500af11257b637256af7cc2195", bytes: 185986 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/xfun_0.61.tgz": { sha256: "62e6499ecbf49a3a2fc7343ac836c91c80f4d6bab5edeaed97fc1450230ff686", bytes: 434074 },
+  "webr/0.6.1/repo/bin/emscripten/contrib/4.6/yaml_2.3.12.tgz": { sha256: "027e4bd87fcd16d0ba744dd41c51e2eb711c07d873f6050e65c8daf454d74f13", bytes: 88482 },
   "webr/0.6.1/vfs/etc/fonts/fonts.conf": { sha256: "a93efbf9eec83d72a463f1d52f54043a8afa6ae7cc05609deda73232525e7bc0", bytes: 1089 },
   "webr/0.6.1/vfs/etc/ssl/cert.pem": { sha256: "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285", bytes: 200116 },
   "webr/0.6.1/vfs/usr/lib/R/doc.data.gz": { sha256: "472346ae4d13dea3c5273dd6ace97462607452d012cd1b28b0bb550d62932ee1", bytes: 4000106 },
@@ -183,8 +252,8 @@ export function listRuntimeFiles(name: RuntimeName, prefix = ""): string[] {
 }
 
 /** The SHA-256 of `bytes` as lowercase hex. */
-async function sha256Hex(bytes: BufferSource): Promise<string> {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+export async function sha256Hex(bytes: BufferSource | Uint8Array): Promise<string> {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** Fetches one runtime file from /runtimes/ and returns its bytes only when their sha256 matches the manifest; a mismatch or an HTTP error throws. */

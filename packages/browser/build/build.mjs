@@ -27,6 +27,8 @@ const ENTRIES = [
   // The PDF reader page: the shared reader UI from @labshelf/core/dom over an in-page host. It hosts notes, so the math chunk loads lazily
   // here too, emitted under reader/chunks.
   { entry: "libraryUi/reader/readerPage.ts", out: "reader/index.js", format: "esm", splitting: true, siteOnly: true },
+  // The Typst compiler's worker; the PDF preview of a Typst project starts it.
+  { entry: "runtimes/typstWorker.ts", out: "runtimes/typstWorker.js", format: "esm", splitting: true, siteOnly: true },
   // Chrome's offscreen document, where pdf.js reads page 1 of a PDF the background matches to a paper.
   { entry: "capture/offscreen.ts", out: "import/offscreen.js", format: "esm", chromeOnly: true },
   // Classic script: runs in <head> before the stylesheets so the theme is set pre-paint.
@@ -41,9 +43,9 @@ const ENTRIES = [
 const EXTENSION_TARGETS = ["chrome", "firefox"];
 const TARGETS = [...EXTENSION_TARGETS, "site"];
 
-// The site has the library, reader and options pages only: no background, popup, content script or offscreen document.
+// The site has the library, reader and options pages and the Typst worker only: no background, popup, content script or offscreen document.
 // The theme script is classic and the pages load it in <head>, so it stays. The shared chunks land in one chunks/ folder.
-const SITE_ENTRIES = new Set(["libraryUi/libraryPage.ts", "libraryUi/reader/readerPage.ts", "options/entry.ts", "platform/themeStartup.ts"]);
+const SITE_ENTRIES = new Set(["libraryUi/libraryPage.ts", "libraryUi/reader/readerPage.ts", "options/entry.ts", "runtimes/typstWorker.ts", "platform/themeStartup.ts"]);
 
 /** On the site platform/bx.ts (the WebExtension API) is replaced by platform/bx.web.ts (the page's own APIs). */
 const siteBxPlugin = {
@@ -90,6 +92,8 @@ async function buildOne(target, workerScripts) {
         // pdf.js 6.3 (the reader) needs Chrome 125 / Firefox 128; the manifests declare the same minimums.
         target: ["chrome125", "firefox128"],
         platform: "browser",
+        // typst.ts names its optional renderer in code the PDF compiler never reaches.
+        external: ["@myriaddreamin/typst-ts-renderer"],
         // The site ships no source maps: they carry the sources, which would name modules the site never loads.
         sourcemap: !site,
         // A stylesheet imported from TS is its text (shadow-root styles in content scripts).

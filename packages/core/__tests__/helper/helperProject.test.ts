@@ -54,6 +54,19 @@ describe("createHelperProject", () => {
     expect(opened).toEqual(["a"]);
   });
 
+  it("takes a whole PDF as it is, from a compiler that sends no single pages", async () => {
+    const pdf = new Uint8Array([37, 80, 68, 70]);
+    const fake = fakeHelper(READY, { status: "succeeded", problems: [], changed: [], pdf });
+    const hp = createHelperProject({ helper: fake.helper, logger, buildSettings, timers: instantTimers });
+    await hp.projectChanged(project("a"));
+    const sent: BuildEvent[] = [];
+    hp.onBuild((event) => sent.push(event));
+    await hp.build("a");
+    await flush();
+    expect(sent.filter((event) => event.type === "pdf")).toEqual([{ type: "pdf", bytes: pdf, mode: "full" }]);
+    expect(hp.lastFullPdf("a")).toBe(pdf);
+  });
+
   it("works without a helper and opens the project once the setup card connects", async () => {
     const fake = fakeHelper({ state: "not-installed" });
     const hp = createHelperProject({ helper: fake.helper, logger, buildSettings, timers: instantTimers });

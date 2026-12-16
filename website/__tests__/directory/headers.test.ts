@@ -137,7 +137,9 @@ describe("_headers", () => {
   test.each(STRICT_PATHS)("%s connects only to itself and the fixed origins the app's code reaches", (path) => {
     const connect = cspOf(path).get("connect-src") ?? [];
     expect(connect[0]).toBe("'self'");
-    expect([...connect].sort()).toEqual([...new Set(["'self'", ...APP_ORIGINS])].sort());
+    // The app's preview fetches the PDF its page built.
+    const built = path === "/app/*" ? ["blob:"] : [];
+    expect([...connect].sort()).toEqual([...new Set(["'self'", ...built, ...APP_ORIGINS])].sort());
   });
 
   test.each(STRICT_PATHS)("%s allows every fixed network origin the app's code uses", (path) => {
@@ -147,7 +149,7 @@ describe("_headers", () => {
 
   test.each(STRICT_PATHS)("%s lists no catch-all connect source (custom AI endpoints go through the extension or the Helper)", (path) => {
     const connect = cspOf(path).get("connect-src") ?? [];
-    expect(connect.filter((source) => /^(\*|https?:|wss?:|data:|blob:)$/.test(source) || /^https?:\/\/\*$/.test(source))).toEqual([]);
+    expect(connect.filter((source) => /^(\*|https?:|wss?:|data:)$/.test(source) || /^https?:\/\/\*$/.test(source))).toEqual([]);
     expect(allows(connect, "https://openrouter.ai")).toBe(false);
     expect(allows(connect, "http://localhost:11434")).toBe(false);
   });

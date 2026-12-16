@@ -13,9 +13,10 @@ import {
   createOfflineConflictNotices,
   removeOwnRelayOfferFromShares,
 } from "@labshelf/core";
-import { createHelperProject } from "@labshelf/core/helper";
+import { createHelperProject, type ILatexHelper } from "@labshelf/core/helper";
 import { createBrowserLatexHelper } from "../helper";
-import { readSettings } from "../platform";
+import { bx, readSettings } from "../platform";
+import { compileInPage, createProjectHelper, PAGE_BUILD_NOTICE } from "../runtimes";
 import { readRemoteAccessFlag } from "../remoteLibrary";
 import { retireOwnRelayIfDue, startRelayChecks, updateOwnRelayOnStart, type PageRelay } from "../relay";
 import { createBrowserProjectContent, createOpenProjectSnapshot, createProjectSession, createProjectsSource, openRestoredProject, showInOpenEditor, type SessionNotes } from "../writing";
@@ -23,6 +24,7 @@ import { createSidebarProjects, type SidebarProjects } from "./sidebar";
 import type { ProjectServices } from "./editorArea";
 import type { Workspace } from "./editorArea";
 import { runJoinProjectDialog, showToast } from "@labshelf/core/dom";
+import { readOpenEditorText } from "@labshelf/core/sourceEditor";
 import { createBrowserProjects, createProjectNoteFiles, readCurrentLibraryId, readLibraryLocations } from "../storage";
 import { createCommentThreads, createFileSuggestions, createPageShare, invitationsOf, createResumeReports, createRoutedCommentThreads, createRoutedSuggestions, type PageShare, type PageShareSpaces } from "../collab";
 
@@ -116,9 +118,16 @@ function createNotesStore(fs: LibraryFileSystem, logger: ILogger): ProjectNotesS
   return createProjectNotesStore(createProjectNoteFiles(fs, folderOf), logger);
 }
 
+/** The page's Helper client for builds; on the site, which alone hosts the page's compilers, it builds in the page while there is no Helper. */
+function createBuildHelper(fs: LibraryFileSystem, logger: ILogger): ILatexHelper {
+  const native = createBrowserLatexHelper(logger);
+  if (!bx.site) { return native; }
+  return createProjectHelper(native, { fs, logger, readOpenText: readOpenEditorText, compile: compileInPage, onFirstBuild: () => showToast(PAGE_BUILD_NOTICE, "info") });
+}
+
 export function mountProjectWiring({ workspace, fs, logger, openTab, relay, relayAccounts, sharing: host, spaces }: ProjectWiringOptions): ProjectWiring {
   const helperProject = createHelperProject({
-    helper: createBrowserLatexHelper(logger), logger,
+    helper: createBuildHelper(fs, logger), logger,
     buildSettings: async () => { const { autoCompile, haltOnError } = await readSettings(); return { autoCompile, haltOnError }; },
   });
   const notes: SessionNotes = { store: createNotesStore(fs, logger), tasks: new Map() };

@@ -1,8 +1,8 @@
 // Pins the browser cell port: results read like the desktop drivers', unsupported languages refuse, a cancel kills the session and the next run says restarted.
 import type { CellRequest } from "@labshelf/core";
 
-import { deriveRParamCode, toCellResult } from "../../../src/open/runtimes/cellResult";
-import { createCellPort, type CellSession } from "../../../src/open/runtimes/cells";
+import { deriveRParamCode, toCellResult } from "../../src/runtimes/cellResult";
+import { createCellPort, type CellSession } from "../../src/runtimes/cells";
 
 interface FakeSession extends CellSession { language: string; disposed: boolean; release(): void }
 
@@ -51,7 +51,7 @@ describe("createCellPort", () => {
   it("answers other languages with the run-on-your-computer error", async () => {
     const { open, opened } = fakeSessions();
     const result = await createCellPort(open).run(request("x", "mathematica"), signal());
-    expect(result).toEqual({ status: "error", language: "mathematica", error: "Mathematica cells run only on your computer.", durationMs: 0 });
+    expect(result).toEqual({ status: "error", language: "mathematica", error: "Mathematica cells run only on your computer, through LabShelf Helper.", durationMs: 0 });
     expect(opened).toHaveLength(0);
   });
 

@@ -28,7 +28,7 @@ export function toCellResult(answer: RuntimeAnswer, language: CellLanguage, dura
 
 /** @returns the answer for a language the browser cannot run. */
 export function unsupportedResult(language: CellLanguage): CellResult {
-  return { status: "error", language, error: `${cellLanguageLabel(language)} cells run only on your computer.`, durationMs: 0 };
+  return { status: "error", language, error: `${cellLanguageLabel(language)} cells run only on your computer, through LabShelf Helper.`, durationMs: 0 };
 }
 
 export function cancelledResult(language: CellLanguage, durationMs: number): CellResult {

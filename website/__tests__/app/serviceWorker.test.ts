@@ -1,4 +1,4 @@
-// Pins the app's service worker (/app/): the shell is precached under the build hash and served cache-first, /api/, /busytex/, /runtimes/, /open/, /s/,
+// Pins the app's service worker (/app/): the shell is precached under the build hash and served cache-first, /api/, /runtimes/, /open/, /s/,
 // any non-GET and the OAuth return (/app/?code=) are left to the network, a response marked no-store is never cached, and a new build
 // hash replaces the old cache on activate.
 import { readFileSync } from "node:fs";
@@ -140,7 +140,6 @@ describe("fetch: app shell", () => {
 describe("fetch: passed through to the network", () => {
   it.each([
     "/api/directory/spaces",
-    "/busytex/busytex.wasm",
     "/runtimes/pyodide/0.27.7/pyodide.asm.wasm",
     "/runtimes/webr/0.5.4/webr.mjs",
     "/open/",
@@ -155,7 +154,7 @@ describe("fetch: passed through to the network", () => {
     expect(worker.handle(get(path))).toBeNull();
   });
 
-  it.each(["/runtimes/typst/0.13.1/typst.wasm", "/runtimes/pyodide/0.27.7/pyodide.js", "/busytex/busytex.wasm", "/api/directory/spaces"])(
+  it.each(["/runtimes/typst/0.13.1/typst.wasm", "/runtimes/pyodide/0.27.7/pyodide.js", "/api/directory/spaces"])(
     "leaves %s alone even when the worker is registered with the site root as its scope",
     async (path) => {
       const caches = new FakeCaches();

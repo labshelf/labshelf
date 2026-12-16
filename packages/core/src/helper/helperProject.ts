@@ -116,7 +116,7 @@ class HelperProjectSession {
       try {
         const started = Date.now();
         const previous = pdf.latest;
-        pdf.latest = await mergePdfPages(pdf.latest, { pageCount: result.pageCount ?? 0, changed: result.changed });
+        pdf.latest = result.pdf ?? await mergePdfPages(pdf.latest, { pageCount: result.pageCount ?? 0, changed: result.changed });
         if (mode === "full") pdf.full = pdf.latest;
         if (!pdf.closed && pdf.latest !== previous) this.emit({ type: "pdf", bytes: pdf.latest, mode });
         void this.options.logger.log("INFO", MODULE, "Preview PDF assembled", { projectId, mode, changedPages: result.changed.length, reused: pdf.latest === previous, ms: Date.now() - started });

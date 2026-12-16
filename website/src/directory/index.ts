@@ -5,8 +5,7 @@ import {
   bumpCounter, callerEmail, CORS, day, emailKey, encoder, errorResponse, findRow, hour, json, LIMITS, readCounter, Refusal,
   type D1Database, type DirectoryDeps, type DirectoryEnv, type Row,
 } from "./common";
-import { BUSYTEX_PREFIX, handleBusytexRequest, type AssetBucket } from "./busytexAssets";
-import { handleRuntimeRequest, RUNTIME_PREFIX } from "./runtimeAssets";
+import { handleRuntimeRequest, RUNTIME_PREFIX, type AssetBucket } from "./runtimeAssets";
 import { CLOUDFLARE_PREFIX, cloudflarePreflight, proxyCloudflare } from "./cloudflareProxy";
 import { proxyOauthToken } from "./oauthToken";
 import { relayRepair } from "./relayRepair";
@@ -199,21 +198,19 @@ export async function handleDirectoryRequest(request: Request, env: DirectoryEnv
   }
 }
 
-/** The website Worker's bindings: the directory's, plus the R2 bucket holding the browser LaTeX engine and the self-hosted runtimes. */
+/** The website Worker's bindings: the directory's, plus the R2 bucket holding the self-hosted browser runtimes. */
 interface WebsiteEnv extends DirectoryEnv { ASSETS_BUCKET: AssetBucket }
 
 /**
- * The website Worker entry named by wrangler.jsonc `main`: /busytex/* and /runtimes/* from R2, every other routed path (/api/*) to the directory.
+ * The website Worker entry named by wrangler.jsonc `main`: /runtimes/* from R2, every other routed path (/api/*) to the directory.
  * @public
  */
 export default {
   fetch: (request: Request, env: WebsiteEnv, ctx: { waitUntil(promise: Promise<unknown>): void }) => {
-    const { pathname } = new URL(request.url);
-    const fromBucket = pathname.startsWith(BUSYTEX_PREFIX) ? handleBusytexRequest : pathname.startsWith(RUNTIME_PREFIX) ? handleRuntimeRequest : undefined;
-    if (fromBucket) {
+    if (new URL(request.url).pathname.startsWith(RUNTIME_PREFIX)) {
       // caches.default is the Workers runtime's edge cache; the DOM typings do not declare it.
       const cache = (caches as unknown as { default: Cache }).default;
-      return fromBucket(request, { bucket: env.ASSETS_BUCKET, cache, waitUntil: (promise) => ctx.waitUntil(promise) });
+      return handleRuntimeRequest(request, { bucket: env.ASSETS_BUCKET, cache, waitUntil: (promise) => ctx.waitUntil(promise) });
     }
     return handleDirectoryRequest(request, env);
   },

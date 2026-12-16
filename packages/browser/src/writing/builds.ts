@@ -27,12 +27,11 @@ import {
 import { createWindowRailChannel, showToast, type RailToReader, type ReaderToRail, type ViewRailChannel } from "@labshelf/core/dom";
 import type { BuildKind, HelperCompileResult } from "@labshelf/core/helper";
 import type { Workspace } from "../libraryUi/editorArea";
+import { appPageUrl } from "../libraryUi/reader";
 import type { ExtensionSettings } from "../platform";
 import { writeProjectVersion } from "./history";
 import { onProjectFileChange } from "./fileChanges";
 import { findOpenEditorCursor, readOpenEditorText, showInOpenEditor } from "./session";
-
-const READER_PAGE = "../reader/index.html";
 
 type PreviewBuildState = Omit<Extract<HostToWebview, { type: "buildStatus" }>, "type">;
 type PreviewFrameMessage = Extract<HostToWebview, { type: "reloadDocument" | "buildStatus" | "previewRoots" | "documentMap" | "revealSourceLine" }>;
@@ -56,7 +55,7 @@ export interface PreviewFrame {
 
 function previewReaderUrl(projectId: string, title: string): string {
   const query = new URLSearchParams({ preview: "1", project: projectId, title });
-  return `${READER_PAGE}?${query.toString()}`;
+  return appPageUrl("reader", `?${query.toString()}`);
 }
 
 export function createPreviewFrame(container: HTMLElement, project: { id: string; title: string }): PreviewFrame {

@@ -4,12 +4,12 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { fetchVerified, deriveFetchGuardSource, expectedSha256, listRuntimeFiles, RUNTIME_FILES, RUNTIME_VERSIONS, runtimeUrl } from "../../../src/open/runtimes/runtimeManifest";
-import { derivePythonWorkerSource } from "../../../src/open/runtimes/python";
-import { createRSession } from "../../../src/open/runtimes/r";
+import { fetchVerified, deriveFetchGuardSource, expectedSha256, listRuntimeFiles, RUNTIME_FILES, RUNTIME_VERSIONS, runtimeUrl } from "../../src/runtimes/runtimeManifest";
+import { derivePythonWorkerSource } from "../../src/runtimes/python";
+import { createRSession, findRPackages } from "../../src/runtimes/r";
 
 const sha = (bytes: Uint8Array | string): string => createHash("sha256").update(bytes).digest("hex");
-const RUNTIMES = join(__dirname, "../../../src/open/runtimes");
+const RUNTIMES = join(__dirname, "../../src/runtimes");
 
 describe("the manifest", () => {
   it("pins the versions the runtimes shipped with", () => {
@@ -31,8 +31,14 @@ describe("the manifest", () => {
     expect(expectedSha256("typst", "typst_ts_web_compiler_bg.wasm")).toBe("1fc968438a672366dfec39c96c842c26ed29caff4eb1bcaab19a6c60867de5fd");
     expect(listRuntimeFiles("typst", "fonts/").length).toBeGreaterThanOrEqual(17);
     for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]) { expect(RUNTIME_FILES[`pyodide/314.0.7/${file}`]).toBeDefined(); }
-    for (const prefix of ["numpy-", "sympy-", "matplotlib-"]) { expect(listRuntimeFiles("pyodide", prefix).length).toBe(1); }
+    for (const prefix of ["numpy-", "sympy-", "matplotlib-", "pandas-", "scipy-"]) { expect(listRuntimeFiles("pyodide", prefix).length).toBe(1); }
     for (const file of ["webr.mjs", "webr-worker.js", "R.js", "R.wasm"]) { expect(RUNTIME_FILES[`webr/0.6.1/${file}`]).toBeDefined(); }
+  });
+
+  it("holds the R package repository's index and the packages a cell loads", () => {
+    const packages = listRuntimeFiles("webr", "repo/bin/emscripten/contrib/4.6/").map((path) => path.slice(path.lastIndexOf("/") + 1));
+    expect(packages).toContain("PACKAGES");
+    for (const name of ["ggplot2", "dplyr", "lme4", "rlang"]) { expect(packages.filter((file) => file.startsWith(`${name}_`))).toHaveLength(1); }
   });
 
   it("builds same-origin /runtimes/ URLs", () => {
@@ -108,8 +114,10 @@ describe("the fetch guard Pyodide's worker installs", () => {
 
 describe("the runtimes load from /runtimes/ only", () => {
   it("references no third-party origin in any runtime source", () => {
-    for (const file of readdirSync(RUNTIMES).filter((name) => name.endsWith(".ts"))) {
-      expect([file, readFileSync(join(RUNTIMES, file), "utf8").match(/https?:\/\/[^\s"'`)]+/g)]).toEqual([file, null]);
+    // Typst Universe packages are sources the compiler reads, not scripts; the CSP lists their registry.
+    const allowed: Record<string, string[]> = { "typstPackages.ts": ["https://packages.typst.org/preview/"] };
+    for (const file of readdirSync(RUNTIMES, { recursive: true }).map(String).filter((name) => name.endsWith(".ts"))) {
+      expect([file, readFileSync(join(RUNTIMES, file), "utf8").match(/https?:\/\/[^\s"'`)]+/g)]).toEqual([file, allowed[file] ?? null]);
     }
   });
 
@@ -132,5 +140,11 @@ describe("the runtimes load from /runtimes/ only", () => {
       expect(urls.length).toBeGreaterThan(0);
       for (const url of urls) { expect(url).toMatch(/^\/runtimes\/webr\/0\.6\.1\//); }
     } finally { globalThis.fetch = real; session.dispose(); }
+  });
+});
+
+describe("findRPackages", () => {
+  it("names the packages the code loads, not those in comments", () => {
+    expect(findRPackages('library(dplyr)\n# library(old)\nrequire("MASS"); if (requireNamespace(\'tidyr\')) tidyr::pivot_longer(x)\nggplot2::qplot(1)')).toEqual(["dplyr", "MASS", "tidyr", "ggplot2"]);
   });
 });
