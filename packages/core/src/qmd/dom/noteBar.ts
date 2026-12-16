@@ -121,7 +121,9 @@ function noteMenuEntries(options: BarOptions, run: (scope: RunScope) => void, ou
     { label: "Next problem", hint: shortcutLabel(NEXT_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, 1) },
     { label: "Previous problem", hint: shortcutLabel(PREVIOUS_PROBLEM_KEY), onSelect: () => jumpFromMenu(() => options.editors(), from, -1) },
   ];
-  if (options.tools?.available?.() !== false) entries.push({ label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle });
+  const own = (options.menuActions ?? []).map(({ label, run: act }): MenuEntry => ({ label, onSelect: act }));
+  if (own.length > 0) entries.push("separator", ...own);
+  if (options.tools?.available?.() !== false) entries.push(...(own.length > 0 ? ["separator" as const] : []), { label: "Outline", checked: outline.isOpen(), onSelect: outline.toggle });
   return entries;
 }
 
@@ -178,6 +180,9 @@ function renderBar(options: BarOptions, run: (scope: RunScope) => void, menuEntr
 /** The bar's run coordinator, with the language of the cell it runs now and a signal when a run starts, moves on or ends. */
 export type NoteBarRuns = ReturnType<typeof createNoteRuns> & { readonly language: string | null; onChange(listener: () => void): () => void };
 
+/** An action of the host on the whole note, listed in the ⋯ menu. */
+export interface NoteMenuAction { readonly label: string; run(): void }
+
 /** A host's Tools column as the bar's Tools toggle drives it; `available` false (a note sharing its host with a paper or code) hides the toggle
  * and the menu's Outline. */
 export interface NoteBarTools { isOpen(): boolean; toggle(): void; available?(): boolean }
@@ -221,7 +226,7 @@ function createBarRuns(options: BarOptions, place: (el: HTMLElement) => void): {
  * `start` goes before Run all (a host's back button) and `end` before Tools and ⋯ (the buttons a host moves over from its own header), so Tools and ⋯
  * close every note's bar alike. Tools has an icon of its own (layers): a host's panel-right button (the reader's paper) stays apart from it.
  */
-export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools; compact?: boolean; start?: HTMLElement; end?: HTMLElement }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
+export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools; menuActions?: readonly NoteMenuAction[]; compact?: boolean; start?: HTMLElement; end?: HTMLElement }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
   const { runs, cleanRun } = createBarRuns(options, (el) => advanced.after(el));
   const run = (scope: RunScope): void => { if (options.canRun()) void runs.run(scope); };
   const outline = createOutlinePanel(() => options.editors());

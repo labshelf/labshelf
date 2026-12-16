@@ -12,7 +12,7 @@ import { formatLocalDay } from "../../time/index.js";
 import { renderElement, showToast } from "../../ui/dom/index.js";
 import { createCellRunGroup, type CellRunGroup } from "./cellRunStatus.js";
 import { createCellsAbove, type OnEvalMath } from "./evalMathBridge.js";
-import { mountNoteBar, type NoteBarEditor } from "./noteBar.js";
+import { mountNoteBar, type NoteBarEditor, type NoteMenuAction } from "./noteBar.js";
 import { barToolsOf, mountNoteTools, type NoteTools, type RunCodePort } from "./noteTools/index.js";
 import { createLineNumbering, type LineNumbering } from "./lineGutter.js";
 import { mountQmdEditor, QMD_VOCABULARY, type QmdEditorHandle, type QmdEditorOptions } from "./qmdEditor.js";
@@ -62,6 +62,8 @@ export interface NoteFileOptions {
   onOpenLink?(href: string): void;
   /** The bubble's settings (the notePopup of editor-prefs.json), with `setPrefs` to save them from Customize popup…. */
   popup?: QmdPopupOptions;
+  /** The host's own actions on the file, in the bar's ⋯ menu. */
+  menuActions?: readonly NoteMenuAction[];
   /** Receives every failure the mount handles itself (a cell run, a restart). */
   onError?(action: string, error: unknown): void;
 }
@@ -187,7 +189,7 @@ function barPorts(s: NoteFileState) {
 // The bar reads the editors only on an action, so it is mounted before them and hands each its actions; an empty file has it too, for the Advanced switch.
 function showBar(s: NoteFileState, shown: boolean): NoteBarActions | undefined {
   if (shown && !s.bar) {
-    s.bar = mountNoteBar(s.barHost, { ...barPorts(s), tools: barToolsOf(() => s.tools), compact: true });
+    s.bar = mountNoteBar(s.barHost, { ...barPorts(s), tools: barToolsOf(() => s.tools), ...(s.options.menuActions ? { menuActions: s.options.menuActions } : {}), compact: true });
   } else if (!shown && s.bar) { s.bar.destroy(); s.bar = undefined; s.barHost.replaceChildren(); }
   return s.bar;
 }
