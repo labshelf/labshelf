@@ -88,7 +88,7 @@ function isProjectNotePath(path: string | undefined, ctx: TabContext, projectId:
  * sidebar last read it, else from the talks/<name>/deck.html and posters/<name>/deck.html folders.
  */
 async function loadSource(): Promise<TabModule> {
-  const [{ mountTab: mountSource, projectFolderOf }, { mountNoteFileTab, lazyFiles }, { mountTab: mountDeck, isDeckPath }, { knownDeckKind }] = await Promise.all([
+  const [{ mountTab: mountSource, projectFolderOf }, { mountNoteFileTab, lazyFiles }, { mountTab: mountDeck, isDeckPath }, { createBrowserProjectContent, createNotebookFromProjectNote, knownDeckKind }] = await Promise.all([
     import("./sourceTab.js"), import("./noteFileTab.js"), import("./deckTab.js"), import("../../writing"),
   ]);
   /** Shows a project note: every item of the file in the shared note view, saved through the project notes store, its cells run in the project folder. */
@@ -96,6 +96,12 @@ async function loadSource(): Promise<TabModule> {
     const projectId = params["projectId"] ?? "";
     const path = params["path"] ?? "";
     const notes = () => ctx.project().notes;
+    const files = lazyFiles(async () => {
+      const folder = projectFolderOf(ctx, projectId);
+      if (folder === undefined) throw new Error("project not open");
+      // Reads may climb from notes/ to the project folder (`../figures/x.png`), as Quarto resolves them.
+      return noteFilesPortFor(createBrowserNoteFileIo(ctx.fs), path.startsWith("notes/") ? `${folder}/notes` : posixPathOps.dirname(`${folder}/${path}`), folder);
+    });
     return mountNoteFileTab(host, ctx, {
       label: path,
       // The D2 note key: the cells of one project note share a process per language.
@@ -106,12 +112,8 @@ async function loadSource(): Promise<TabModule> {
       editItem: (itemId, body) => notes().editItem(projectId, path, itemId, body),
       runCell: (ports) => ports.runCellIn(projectId),
       ...(ctx.paperObjects ? { paperObjects: { port: ctx.paperObjects } } : {}),
-      files: lazyFiles(async () => {
-        const folder = projectFolderOf(ctx, projectId);
-        if (folder === undefined) throw new Error("project not open");
-        // Reads may climb from notes/ to the project folder (`../figures/x.png`), as Quarto resolves them.
-        return noteFilesPortFor(createBrowserNoteFileIo(ctx.fs), path.startsWith("notes/") ? `${folder}/notes` : posixPathOps.dirname(`${folder}/${path}`), folder);
-      }),
+      toNotebook: (text) => createNotebookFromProjectNote({ data: createBrowserProjectContent(ctx), session: ctx.project().session }, { text, path, read: (file) => files.read(file) }),
+      files,
     });
   };
   return {

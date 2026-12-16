@@ -1,7 +1,7 @@
 // Exports the writing features other folders use: open source editors and project sessions, the project list, project content and library ports, history, source actions and notices, the search host, the preview builds and the template publication workflow.
 export { watchBuilds, createPreviewFrame, createPreviewRequestHandler, followDocumentMap } from "./builds";
 export { addProjectUpdateEvent, mountHistoryHost } from "./history";
-export { createNotebookFromPaper } from "./notebooks";
+export { createNotebookFromPaper, createNotebookFromProjectNote } from "./notebooks";
 export { askProjectTitle, createBrowserProjectContent, createPageProjectLibrary, findProject } from "./project";
 export { createBrowserReaderCiteIo, createLibraryCitationWiring, createReaderCite, type LibraryCitationWiring } from "./libraryCitation";
 export { createProjectsSource, type BrowserProjectRow, type ProjectsSource } from "./projectList";

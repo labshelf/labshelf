@@ -23,6 +23,11 @@ const ports = {
   runMath: undefined,
   installPython: jest.fn(),
 };
+const downloads: Array<{ name: string; text: string }> = [];
+jest.mock("../../../src/platform", () => ({
+  ...jest.requireActual<object>("../../../src/platform"),
+  downloadBytes: async (bytes: Uint8Array, name: string) => { downloads.push({ name, text: new TextDecoder().decode(bytes) }); },
+}));
 jest.mock("../../../src/helper", () => ({ getBrowserCellPorts: () => ports }));
 
 /** Turns any failure into "not implemented: ..." so a red run shows the behaviour is absent; the original message is kept. */
@@ -116,6 +121,22 @@ describe("project note tab note bar", () => {
     const keys = port.load.mock.calls.map((call) => call[0]);
     expect(keys).toContain(`project:p1:${PATH}\nitem-b`);
     expect(keys).toContain(`project:p1:${PATH}\nitem-a`);
+    t.tab.dispose();
+  });
+});
+
+describe("project note tab menu", () => {
+  it("offers to make a notebook of the note, and exports it as a Jupyter notebook under its own name", async () => {
+    downloads.length = 0;
+    const t = await open(FILE);
+    t.host.querySelector<HTMLButtonElement>(".qmd-note-more")!.click();
+    const labels = [...document.querySelectorAll<HTMLElement>(".ls-menu-label")];
+    expect(labels.map((l) => l.textContent)).toEqual(expect.arrayContaining(["Make a notebook project…", "Export as Jupyter notebook"]));
+    labels.find((l) => l.textContent === "Export as Jupyter notebook")!.click();
+    await until(() => downloads.length > 0);
+    expect(downloads[0]!.name).toBe("n.ipynb");
+    const cells = JSON.parse(downloads[0]!.text).cells as { cell_type: string; source: string[] }[];
+    expect(cells.filter((c) => c.cell_type === "code").map((c) => c.source.at(-1))).toEqual(['print("cb")', 'print("ca")']);
     t.tab.dispose();
   });
 });

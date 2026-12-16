@@ -1,8 +1,9 @@
 // Shows a whole notes file in a tab through the core mountNoteFile (a project note, a paper's notes.qmd): reads it once, queues the item saves and new items one after another, and runs cells through the helper.
-import { DEFAULT_NOTE_POPUP, PAPER_NOTES_FILE, PaperNotesStore, posixPathOps, formatError, noteFilesPortFor, parsePaperLink, serializeItemFile, type CellLanguage, type ILogger, type SelectionPopupPrefs, type MathRequest, type NoteFilesPort, type RunCellPort } from "@labshelf/core";
+import { DEFAULT_NOTE_POPUP, PAPER_NOTES_FILE, PaperNotesStore, exportJupyterNotebook, posixPathOps, stemOf, formatError, noteFilesPortFor, parsePaperLink, serializeItemFile, type CellLanguage, type ILogger, type SelectionPopupPrefs, type MathRequest, type NoteFilesPort, type RunCellPort } from "@labshelf/core";
 import { mountNoteFile, renderElement, showToast, type NoteFileHandle, type NoteFileOptions } from "@labshelf/core/dom";
 import type { PaperObjectsPort } from "@labshelf/core/paperObjects";
 import { getBrowserCellPorts } from "../../helper";
+import { downloadBytes } from "../../platform";
 import { createBrowserNoteFileIo, createPaperNotesPort, listCachedPaperRecords, readCachedPaperRecord } from "../../storage";
 import { readPageLiveFiles } from "../../storage/libraryFileSystem";
 import { editorPrefsOf } from "../../writing/editorPrefs";
@@ -52,6 +53,8 @@ export interface NoteFileSource {
   runCell?(ports: ReturnType<typeof getBrowserCellPorts>): RunCellPort;
   /** The files beside the note (a chart's CSV); without it the note cannot import or keep files. */
   files?: NoteFilesPort;
+  /** Copies the note, whose saved text is given, into a notebook project of its own and opens it; the menu offers it when given. */
+  toNotebook?(text: string): Promise<void>;
   /** Offers From paper… in the note's editors, starting on `defaultPaperId` when given; the inserted images go to `files`. */
   paperObjects?: { port: PaperObjectsPort; defaultPaperId?: string };
 }
@@ -114,6 +117,28 @@ function noteCells(source: NoteFileSource, ports: ReturnType<typeof getBrowserCe
   };
 }
 
+/** The note menu's own actions: each first writes what is still being typed, then works on the text in the library folder. */
+function noteActions(ctx: TabContext, source: NoteFileSource, flush: () => Promise<void>): NonNullable<NoteFileOptions["menuActions"]> {
+  const action = (label: string, work: (text: string) => Promise<void>) => ({
+    label,
+    run: () => {
+      void flush().then(async () => work(await source.read() ?? "")).catch((error: unknown) => {
+        void ctx.logger.error(MODULE, error, { action: label, note: source.label });
+        showToast(formatError(error), "error");
+      });
+    },
+  });
+  const { toNotebook } = source;
+  return [
+    ...(toNotebook ? [action("Make a notebook project…", (text) => toNotebook(text))] : []),
+    action("Export as Jupyter notebook", async (text) => {
+      const name = `${stemOf(source.label)}.ipynb`;
+      await downloadBytes(new TextEncoder().encode(exportJupyterNotebook(text)), name, "application/x-ipynb+json");
+      showToast(`Saved ${name}`, "info");
+    }),
+  ];
+}
+
 export function mountNoteFileTab(host: HTMLElement, ctx: TabContext, source: NoteFileSource): { dispose(): void } {
   const body = host.appendChild(renderElement("div", { class: "ls-workspace-fill ls-note-file" }));
   const writer = createNoteWriter(ctx, source);
@@ -134,12 +159,19 @@ export function mountNoteFileTab(host: HTMLElement, ctx: TabContext, source: Not
     const text = "text" in loaded ? loaded.text : null;
     notePopup = stored;
     placeholder.remove();
+    const flush = async (): Promise<void> => {
+      for (const editor of handle?.editors ?? []) editor.handle.flush();
+      if (binding) { await binding.live.persist(); return; }
+      // The writer shows its own failure; going on would export or copy an older text.
+      if (!await writer.flush()) throw new Error("The note could not be saved, so nothing was made from it.");
+    };
     handle = mountNoteFile(body, {
       popup, onOpenLink: (href) => { void openNoteLink(ctx, href); },
       text: text ?? "", ...(binding ? { live: binding.live } : {}), noteKey: source.noteKey, ...(source.files ? { files: source.files } : {}),
       ...(source.paperObjects ? { paperObjects: source.paperObjects } : {}), ...(ctx.noteViewState ? { viewState: ctx.noteViewState } : {}),
       save: writer.save, ...(source.addItem ? { create: writer.create } : {}), flush: async () => { await writer.flush(); },
       cells: noteCells(source, ports), library: createNoteLibraryPort(ctx.logger),
+      menuActions: noteActions(ctx, source, flush),
       onError: (action, error) => { void ctx.logger.error(MODULE, error, { action, note: source.label }); },
     });
   }, (error: unknown) => {
@@ -178,6 +210,12 @@ export const mountPaperNoteTab: TabModule["mountTab"] = (host, params, ctx) => {
     read: async () => serializeItemFile(await store.read(paperId)),
     editItem: (itemId, body) => store.editItem(paperId, itemId, body),
     addItem: async (itemId, body) => { await store.addItem(paperId, { id: itemId, body }); },
+    toNotebook: async () => {
+      const paper = await readCachedPaperRecord(paperId);
+      if (!paper) throw new Error("That paper is not in the library.");
+      const { createBrowserProjectContent, createNotebookFromPaper } = await import("../../writing");
+      await createNotebookFromPaper({ fs: ctx.fs, data: createBrowserProjectContent(ctx), session: ctx.project().session }, paper);
+    },
     ...(ctx.paperObjects ? { paperObjects: { port: ctx.paperObjects, defaultPaperId: paperId } } : {}),
     files: lazyFiles(async () => {
       const paper = await readCachedPaperRecord(paperId);

@@ -1,7 +1,7 @@
-// Creates notebook projects in the browser's library folder: an empty one, one from a Jupyter file and one from a paper's notes.
+// Creates notebook projects in the browser's library folder: an empty one, one from a Jupyter file and one from a paper's or a project's note.
 import {
-  createBlankNotebook, createImportedNotebook, createNotebookFromNote, createPaperFiles, deriveNotebookTitle, importJupyterNotebook, noteFilesPortFor, posixPathOps,
-  type LibraryFileSystem, type NotebookFiles, type PaperRecord, type ProjectContentPort, type ProjectEntry,
+  createBlankNotebook, createImportedNotebook, createNotebookFromNote, createPaperFiles, deriveNotebookTitle, deriveNoteHeading, importJupyterNotebook, noteFilesPortFor, posixPathOps,
+  type LibraryFileSystem, type ListedPaper, type NotebookFiles, type NotebookFromNote, type PaperRecord, type ProjectContentPort, type ProjectEntry,
 } from "@labshelf/core";
 import { askInputBox, showToast } from "@labshelf/core/dom";
 import { createBrowserNoteFileIo } from "../storage";
@@ -38,9 +38,20 @@ export async function importNotebookFile(fs: LibraryFileSystem, data: CreateProj
   return entry;
 }
 
+interface NotebookDeps { data: ProjectContentPort; session: Pick<ProjectSession, "openProject"> }
+
+/** Installs the copy of a note, lists `papers` in it, opens it and names the files that could not be copied. */
+async function installNoteCopy({ data, session }: NotebookDeps, title: string, notebook: NotebookFromNote, papers?: ListedPaper[]): Promise<void> {
+  const entry = await install(data, title, notebook);
+  if (papers) await data.updateProjectSettings(entry.folder, { papers });
+  const listed = (await data.listProjects(ROOT)).find((candidate) => candidate.folder === entry.folder);
+  await session.openProject(listed ?? entry);
+  if (notebook.missing.length > 0) showToast(`Not found and not copied: ${notebook.missing.join(", ")}`, "error");
+}
+
 /** Copies a paper's notes into a notebook project that lists the paper, and opens it. Throws a sentence for the user when the paper has no notes. */
-export async function createNotebookFromPaper(deps: { fs: LibraryFileSystem; data: ProjectContentPort; session: Pick<ProjectSession, "openProject"> }, paper: PaperRecord): Promise<void> {
-  const { fs, data, session } = deps;
+export async function createNotebookFromPaper(deps: NotebookDeps & { fs: LibraryFileSystem }, paper: PaperRecord): Promise<void> {
+  const { fs } = deps;
   const file = createPaperFiles(paper.path, posixPathOps.join).notes;
   const text = (await fs.stat(file))?.isFile ? await fs.readText(file) : "";
   if (text.trim() === "") throw new Error("This paper has no notes yet.");
@@ -49,9 +60,12 @@ export async function createNotebookFromPaper(deps: { fs: LibraryFileSystem; dat
   if (title === undefined) return;
   const files = noteFilesPortFor(createBrowserNoteFileIo(fs), paper.path);
   const notebook = await createNotebookFromNote({ text, title, paperKey, read: (path) => files.read(path) });
-  const entry = await install(data, title, notebook);
-  if (paperKey !== undefined) await data.updateProjectSettings(entry.folder, { papers: [{ key: paperKey, ...(paper.doi ? { doi: paper.doi } : {}) }] });
-  const listed = (await data.listProjects(ROOT)).find((candidate) => candidate.folder === entry.folder);
-  await session.openProject(listed ?? entry);
-  if (notebook.missing.length > 0) showToast(`Not found and not copied: ${notebook.missing.join(", ")}`, "error");
+  await installNoteCopy(deps, title, notebook, paperKey === undefined ? undefined : [{ key: paperKey, ...(paper.doi ? { doi: paper.doi } : {}) }]);
+}
+
+/** Copies a project's note, with the images it shows, into a notebook project and opens it. `read` takes paths relative to the note and stays inside its project. */
+export async function createNotebookFromProjectNote(deps: NotebookDeps, note: { text: string; path: string; read(path: string): Promise<Uint8Array | null> }): Promise<void> {
+  const title = await askTitle(deriveNoteHeading(note.text) ?? deriveNotebookTitle(note.path));
+  if (title === undefined) return;
+  await installNoteCopy(deps, title, await createNotebookFromNote({ text: note.text, title, read: note.read }));
 }
