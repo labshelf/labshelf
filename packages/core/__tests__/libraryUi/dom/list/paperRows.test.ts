@@ -283,3 +283,21 @@ describe("the reading-status buttons of the rows", () => {
     expect(names.slice(0, 2)).toEqual(["Mark as Reading: A own", "Mark as Reading: B own"]);
   });
 });
+
+describe("keys typed in an editor of the workspace", () => {
+  it("stay the editor's: / and Cmd+Backspace never reach the list", () => {
+    const t = mounted();
+    t.lib.store.set({ selected: new Set(["own1"]), anchor: "own1", cursor: "own1" });
+    const editor = document.body.appendChild(document.createElement("div"));
+    editor.setAttribute("contenteditable", "true");
+    editor.tabIndex = 0;
+    editor.focus();
+    const press = (init: KeyboardEventInit): boolean => editor.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    expect(press({ key: "/" })).toBe(true);
+    expect(press({ key: "Backspace", metaKey: true })).toBe(true);
+    expect(document.activeElement).toBe(editor);
+    editor.blur();
+    expect(press({ key: "/" })).toBe(false);
+    editor.remove();
+  });
+});

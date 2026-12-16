@@ -294,7 +294,8 @@ function ignored(e: KeyboardEvent, ctx: UiContext): boolean {
   const active = document.activeElement as HTMLElement | null;
   // An overlay that took the key (Escape closing a menu) has already handled it.
   if (isOverlayOpen() || e.defaultPrevented || ctx.store.get().citationMap) return true;
-  if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return true;
+  // The editors of the workspace (notes, cells, sources) are editable elements, not fields.
+  if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.closest('[contenteditable="true"]'))) return true;
   if (active && ctx.root.querySelector(".sidebar")?.contains(active)) return true;
   return !!active && active.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ");
 }
