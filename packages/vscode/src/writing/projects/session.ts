@@ -7,6 +7,7 @@ import {
 import { runSafely } from "../../command/index.js";
 import { BUILD_COMMAND } from "../build/index.js";
 import { findOwningProject, readCurrentProject, type ReadyProject } from "./commands.js";
+import { openInNotesEditor } from "../notesEditor/index.js";
 import { readBuiltPdf } from "../preview/index.js";
 import type { ActiveSource } from "../activeSource.js";
 import { disposeAll } from "../../disposables/index.js";
@@ -73,7 +74,17 @@ async function openProjectMain(paths: PathOps, entry: ProjectEntry | undefined):
     await vscode.window.showInformationMessage(`Project "${entry.settings.id}" has no main file yet.`);
     return;
   }
-  await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(paths.join(entry.folder, entry.main)));
+  const main = vscode.Uri.file(paths.join(entry.folder, entry.main));
+  if (entry.settings.kind === "notebook") {
+    // The notes editor creates a missing file, but a main file that is gone may only be late: in a synced folder an empty one would clash with it.
+    try { await vscode.workspace.fs.stat(main); } catch {
+      await vscode.window.showWarningMessage(`${entry.main} of "${entry.settings.title ?? entry.settings.id}" is missing. If the folder syncs, wait for it; otherwise change main in labshelf.yaml.`);
+      return;
+    }
+    await openInNotesEditor(main);
+    return;
+  }
+  await vscode.commands.executeCommand("vscode.open", main);
 }
 
 const SAVED_FOLDER_KEY = "labshelf.writing.openProject";
@@ -125,7 +136,8 @@ export class ProjectSession implements vscode.Disposable {
     await this.deps.workspaceState.update(SAVED_FOLDER_KEY, entry.folder);
     await this.log("open", entry.folder);
     await openProjectMain(this.deps.projects.paths, entry);
-    if (!entry.main) { return; }
+    // A notebook has no PDF: opening it neither builds nor shows a preview.
+    if (!entry.main || entry.settings.kind === "notebook") { return; }
     const pdf = await readBuiltPdf(this.deps.projects, entry, entry.main);
     if (pdf) {
       // The main file's LabShelf editor tab shows the PDF inline.

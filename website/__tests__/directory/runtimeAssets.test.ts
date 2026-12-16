@@ -1,6 +1,5 @@
-// Pins GET/HEAD /runtimes/<name>/<version>/<path>: the self-hosted Typst, Pyodide and WebR files from R2, typed and cached for a year, 404 for anything else.
-import type { AssetBucket, AssetObjectBody, BusytexDeps } from "../../src/directory/busytexAssets";
-import { handleRuntimeRequest, runtimeAsset } from "../../src/directory/runtimeAssets";
+// Pins GET/HEAD /runtimes/<name>/<version>/<path>: the self-hosted runtimes from R2, typed and cached for a year, 404 for anything else.
+import { handleRuntimeRequest, runtimeAsset, type AssetBucket, type AssetObjectBody, type RuntimeDeps } from "../../src/directory/runtimeAssets";
 
 const ORIGIN = "https://labshelf.org";
 
@@ -16,7 +15,7 @@ function fake(objects: Record<string, string>) {
     get: async (key) => { reads.push(key); return object(key); },
     head: async (key) => { const found = object(key); return found && { httpEtag: found.httpEtag, size: found.size }; },
   };
-  const deps: BusytexDeps = { bucket };
+  const deps: RuntimeDeps = { bucket };
   return { deps, reads };
 }
 
@@ -52,6 +51,17 @@ describe("handleRuntimeRequest", () => {
     expect(response.headers.get("etag")).toBe('"etag-runtimes/webr/0.6.1/R.wasm"');
     expect(await response.text()).toBe("wasm-bytes");
     expect(f.reads).toEqual(["runtimes/webr/0.6.1/R.wasm"]);
+  });
+
+  it("says a LaTeX bundle, format or index is stored gzipped, and does not put it in the edge cache", async () => {
+    const cache = { match: jest.fn(async () => undefined), put: jest.fn(async () => undefined) };
+    const f = fake({ "runtimes/latex/abc/bundles/b/00/core.tar": "gz", "runtimes/latex/abc/pdftex.wasm": "wasm" });
+    const bundle = await handleRuntimeRequest(get("/runtimes/latex/abc/bundles/b/00/core.tar"), { ...f.deps, cache });
+    expect(bundle.headers.get("content-encoding")).toBe("gzip");
+    expect(cache.put).not.toHaveBeenCalled();
+    const engine = await handleRuntimeRequest(get("/runtimes/latex/abc/pdftex.wasm"), { ...f.deps, cache });
+    expect(engine.headers.get("content-encoding")).toBeNull();
+    expect(cache.put).toHaveBeenCalledTimes(1);
   });
 
   it("serves a nested file", async () => {

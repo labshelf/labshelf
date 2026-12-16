@@ -15,7 +15,7 @@ import { createPageProjectChat } from "./projectChat";
 const extensionAvailable = (): boolean => getExtensionPort().available();
 
 export const PAGE_CAPABILITIES: LibraryUiCapabilities = {
-  addFromTabs: false, attachPdf: true, spaces: true, editFields: true,
+  addFromTabs: false, attachPdf: true, spaces: true, editFields: true, notebookFromNotes: true,
   // No Git and no files of the computer: the page adds no other kind and cannot open a repo, and it opens what the library stores of the rest.
   openSources: ["web", "transcript", "dataset", "talk"],
   get findPdf() { return extensionAvailable(); },

@@ -6,7 +6,7 @@ const hasSources = document.getElementById("root")?.dataset["librarySources"] ==
 
 export const libraryUiCapabilities: LibraryUiCapabilities = {
   textLayer: true, similar: true, reveal: true, openExternal: true,
-  fetchMetadata: true, spaces: true, editFields: true,
+  fetchMetadata: true, spaces: true, editFields: true, notebookFromNotes: true,
   ...(hasSources ? { addSources: ADDABLE_SOURCE_KINDS, openSources: ["repo", "dataset", "web", "transcript", "talk"], checkSources: true } : { openSources: ["talk"] }),
 };
 

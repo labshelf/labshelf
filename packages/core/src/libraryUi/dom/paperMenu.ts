@@ -72,6 +72,7 @@ function organizeEntries(ctx: UiContext, ids: string[], one: ListPaper | null): 
   entries.push({ icon: "folder-move", label: "Move to…", onSelect: () => { void pickMoveFolder(ctx, ids); } });
   if (ctx.caps.spaces) entries.push({ icon: "folder", label: "Add to Space…", onSelect: () => ctx.transport.post({ type: "paper.addToSpace", ids }) });
   if (one && ctx.caps.reveal) entries.push({ icon: "folder", label: ctx.labels.revealPaper ?? "Reveal Folder", onSelect: () => runHostFileAction(ctx, "paper.reveal", one.id) });
+  if (one && ctx.caps.notebookFromNotes) entries.push({ icon: "code", label: "New Notebook from Notes…", onSelect: () => ctx.transport.post({ type: "paper.notebookFromNotes", id: one.id }) });
   const fix = ctx.caps.textLayer ? findFixablePapers(ctx, ids) : [];
   if (fix.length) entries.push({ icon: "file-no-text", label: ids.length > 1 ? `Make ${fix.length} Searchable` : "Make Searchable (OCR)", onSelect: () => createTextLayer(ctx, fix) });
   if (one && isPaperItem(one) && ctx.caps.fetchMetadata) entries.push({ icon: "refresh", label: "Fetch Metadata Online", onSelect: () => runHostFileAction(ctx, "paper.fetchMetadata", one.id) });

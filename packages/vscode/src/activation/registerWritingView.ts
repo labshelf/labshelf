@@ -37,6 +37,8 @@ import { openLibraryLogger } from "./openLibraryLogger.js";
 
 /** What other views read from the Writing view: its project list and the backlink index. */
 export interface WritingViewResult {
+  /** The open library, or the setup offer when there is none. */
+  host: WritingHost;
   projects: WritingProjects;
   readingLists: ProjectReadingLists;
   /** The list panel reads it to show where papers are cited. */
@@ -347,5 +349,5 @@ export function registerWritingView(
   });
   registerEditingSupport(parts);
   void projects.reload();
-  return { projects, readingLists, backlinks, projectsSource, projectTrees, projectLibrary, notes, logger, activeSource, session, recompile };
+  return { host, projects, readingLists, backlinks, projectsSource, projectTrees, projectLibrary, notes, logger, activeSource, session, recompile };
 }

@@ -53,6 +53,7 @@ export const OPEN_PROJECT_PANEL: readonly ProjectPanelSpec[] = [
     { command: "labshelf.writing.exportWord", label: "Word", icon: "file-text" },
     { command: "labshelf.writing.exportMarkdown", label: "Markdown", icon: "file-text" },
     { command: "labshelf.writing.exportHtml", label: "HTML", icon: "file-text" },
+    { command: "labshelf.notebook.exportJupyter", label: "Jupyter", icon: "file-text" },
   ] },
   { title: "References", commands: [
     { command: "labshelf.writing.linkLibraryFolder", label: "Add a library folder…", icon: "plus" },
@@ -85,9 +86,20 @@ export const isSidebarProjectCommand = (command: string): boolean =>
 
 const BROKEN_COMMANDS: readonly string[] = ["labshelf.writing.reveal", "labshelf.writing.removeProject"];
 
-/** Whether a command is offered on a row: only folders outside the library can be removed, and a broken project can only be revealed or removed. */
-export function canApplyProjectCommand(command: string, row: Pick<SidebarProjectItem, "kind" | "external">): boolean {
+/** What only a manuscript has: a PDF with its checks, versions and exports, templates, and decks in its format. */
+const MANUSCRIPT_COMMANDS: ReadonlySet<string> = new Set([
+  "labshelf.writing.checkBeforeSubmitting", "labshelf.writing.markVersion", "labshelf.writing.compareVersions", "labshelf.templates.saveProject", "labshelf.templates.publish",
+  "labshelf.writing.downloadPdf", "labshelf.writing.downloadArxiv", "labshelf.writing.exportWord", "labshelf.writing.exportMarkdown", "labshelf.writing.exportHtml",
+  "labshelf.decks.newTalk", "labshelf.decks.newPoster",
+]);
+const NOTEBOOK_COMMANDS: ReadonlySet<string> = new Set(["labshelf.notebook.exportJupyter"]);
+
+export const isManuscriptCommand = (command: string): boolean => MANUSCRIPT_COMMANDS.has(command);
+
+/** Whether a command is offered on a row: only folders outside the library can be removed, a notebook has no PDF to check or export, and a broken project can only be revealed or removed. */
+export function canApplyProjectCommand(command: string, row: Pick<SidebarProjectItem, "kind" | "external" | "format">): boolean {
   if (!isSidebarProjectCommand(command)) { return false; }
   if (command === "labshelf.writing.removeProject" && !row.external) { return false; }
+  if (row.format === "qmd" ? isManuscriptCommand(command) : NOTEBOOK_COMMANDS.has(command)) { return false; }
   return row.kind === "ready" || BROKEN_COMMANDS.includes(command);
 }

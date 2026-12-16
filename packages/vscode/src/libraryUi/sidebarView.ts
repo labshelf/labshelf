@@ -16,6 +16,7 @@ import {
   type ProjectTreeMessage,
   type SidebarToHost,
   type ProjectAction,
+  deriveSourceMarkup,
 } from "@labshelf/core";
 import { onPaperChange, type LibraryEvents } from "../library/index.js";
 import { sharingWebviews } from "../share/index.js";
@@ -51,7 +52,7 @@ async function handleProjectMessage(m: ProjectMessage, projects: SidebarProjects
   const entry = projects.find(m.id);
   if (!entry) { return; }
   const command = m.type === "openProject" ? "labshelf.writing.openProject" : m.command;
-  if (!canApplyProjectCommand(command, { kind: entry.kind, external: entry.location === "external" })) { return; }
+  if (!canApplyProjectCommand(command, { kind: entry.kind, external: entry.location === "external", ...(entry.kind === "ready" ? { format: deriveSourceMarkup(entry.settings) } : {}) })) { return; }
   await (m.type === "projectCommand" && m.folder !== undefined
     ? vscode.commands.executeCommand(command, entry, m.folder)
     : vscode.commands.executeCommand(command, entry));

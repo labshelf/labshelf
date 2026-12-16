@@ -1,5 +1,5 @@
 /** Finds the TODO and FIXME markers in a project source: `\todo{…}` and `% TODO` comments in LaTeX, `// TODO` comments in Typst. */
-import type { ProjectFormat } from "../project/index.js";
+import type { SourceMarkup } from "../project/index.js";
 
 // --- TODO markers ---
 
@@ -47,8 +47,15 @@ function typstLineTodos(line: string): string[] {
   return marker ? [marker[1]!.trim()] : [];
 }
 
-/** Every marker in text order: `\todo{…}`, `% TODO`, `% FIXME` in LaTeX; `// TODO`, `// FIXME` in Typst. Markers are upper-case only. */
-export function scanTodos(format: ProjectFormat, file: string, text: string): TodoItem[] {
-  const scanLine = format === "typst" ? typstLineTodos : latexLineTodos;
+const QMD_MARKER = /(?:#|<!--)[ \t]*((?:TODO|FIXME)\b.*?)[ \t]*(?:-->.*)?$/;
+
+function qmdLineTodos(line: string): string[] {
+  const marker = QMD_MARKER.exec(line);
+  return marker ? [marker[1]!.trim()] : [];
+}
+
+/** Every marker in text order: `\todo{…}`, `% TODO`, `% FIXME` in LaTeX; `// TODO`, `// FIXME` in Typst; `# TODO` in a cell and `<!-- TODO -->` in a notebook. Markers are upper-case only. */
+export function scanTodos(format: SourceMarkup, file: string, text: string): TodoItem[] {
+  const scanLine = format === "typst" ? typstLineTodos : format === "qmd" ? qmdLineTodos : latexLineTodos;
   return text.split("\n").flatMap((line, index) => scanLine(line.replace(/\r$/, "")).map((todo) => ({ file, line: index, text: todo })));
 }

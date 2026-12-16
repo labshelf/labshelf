@@ -5,7 +5,8 @@ import { deriveCiteKeySlug, STATUS_LABEL } from "../../library/index.js";
 import { escapeLatexText, scanLatexSource } from "../../latex/index.js";
 import { scanTypstHeadings } from "../../typst/language/index.js";
 import { findLineOfOffset, deriveLineOffsets, normalizePdfText } from "../../text/index.js";
-import type { ProjectFormat } from "../project/index.js";
+import { findCodeFences, scanQmdHeadings, splitLines } from "../../qmd/item/index.js";
+import type { ProjectFormat, SourceMarkup } from "../project/index.js";
 
 // --- Citation scanning ---
 
@@ -84,13 +85,39 @@ function typstKeys(text: string): CiteKeyOccurrence[] {
   return [...references, ...labels].sort((a, b) => a.start - b.start);
 }
 
+// Pandoc citation keys: `@key`, `[-@key, p. 4]` and `@{any key}`; a word character before the `@` makes it an e-mail address.
+const PANDOC_REFERENCE = /(?<![\p{L}\p{N}_.\\])@(?:\{([^}\s]+)\}|([\p{L}\p{N}_](?:[\p{L}\p{N}_]|[:.#$%&\-+?<>~/](?=[\p{L}\p{N}_]))*))/gu;
+// Quarto's cross-reference prefixes: `@fig-loss` names a figure of the document, never a paper.
+const QUARTO_REFERENCE = /^(?:fig|tbl|lst|eq|sec|thm|lem|cor|prp|cnj|def|exm|exr|sol|rem|alg|tip|nte|wrn|imp|cau)-/;
+const INLINE_CODE_OR_MATH = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\$\$[\s\S]*?\$\$|<!--[\s\S]*?-->/g;
+
+/** Blanks fenced code (cells, their printed text) while keeping every offset. */
+function blankFences(text: string): string {
+  const lines = splitLines(text);
+  const blanked = [...lines];
+  for (const [open, close] of findCodeFences(lines)) {
+    for (let i = open; i <= close; i++) { blanked[i] = lines[i]!.replace(/[^\r\n]/g, " "); }
+  }
+  return blanked.join("");
+}
+
+function qmdKeys(text: string): CiteKeyOccurrence[] {
+  const source = blank(blank(blankFences(text), INLINE_CODE_OR_MATH), TYPST_URL);
+  return [...source.matchAll(PANDOC_REFERENCE)].flatMap((match) => {
+    const key = (match[1] ?? match[2])!;
+    if (QUARTO_REFERENCE.test(key)) { return []; }
+    const start = match.index + match[0].indexOf(key);
+    return [{ key, start, end: start + key.length, command: match[0] }];
+  });
+}
+
 /** Every citation in the text with its position, in text order; `*` (cite everything) is not a key. */
-export function findCiteKeyOccurrences(format: ProjectFormat, text: string): CiteKeyOccurrence[] {
-  return (format === "latex" ? latexKeys(text) : typstKeys(text)).filter((cited) => cited.key !== "*");
+export function findCiteKeyOccurrences(format: SourceMarkup, text: string): CiteKeyOccurrence[] {
+  return (format === "latex" ? latexKeys(text) : format === "qmd" ? qmdKeys(text) : typstKeys(text)).filter((cited) => cited.key !== "*");
 }
 
 /** Every key cited in the text, without duplicates. */
-export function scanCiteKeys(format: ProjectFormat, text: string): string[] {
+export function scanCiteKeys(format: SourceMarkup, text: string): string[] {
   return [...new Set(findCiteKeyOccurrences(format, text).map((cited) => cited.key))];
 }
 
@@ -100,8 +127,9 @@ export interface SourceHeading {
   title: string;
 }
 
-/** Headings of a LaTeX or Typst source in text order, each with the line it starts on. */
-export function findSourceHeadings(format: ProjectFormat, text: string): SourceHeading[] {
+/** Headings of a LaTeX, Typst or Quarto source in text order, each with the line it starts on. */
+export function findSourceHeadings(format: SourceMarkup, text: string): SourceHeading[] {
+  if (format === "qmd") { return scanQmdHeadings(text).map(({ line, title }) => ({ line, title })); }
   if (format === "typst") { return scanTypstHeadings(text).map(({ line, title }) => ({ line, title })); }
   return scanLatexSource(text).sections.map((section) => ({ line: section.range.start.line, title: section.title }));
 }
@@ -117,7 +145,7 @@ export interface CitationSite {
 }
 
 /** Every citation in the text, in text order, placed by line and by the heading it falls under. */
-export function findCitationSites(format: ProjectFormat, text: string): CitationSite[] {
+export function findCitationSites(format: SourceMarkup, text: string): CitationSite[] {
   const starts = deriveLineOffsets(text);
   const headings = findSourceHeadings(format, text);
   let next = 0;

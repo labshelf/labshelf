@@ -105,7 +105,7 @@ function projectContextMenu(e: MouseEvent, r: HTMLElement | null, p: SidebarProj
     ]);
   } else if (r?.dataset["group"] === "projects.list") {
     const entries: MenuEntry[] = [
-      ...(offers.newBlank ? [{ label: "New Blank Project…", icon: "new-file" as const, onSelect: () => p.newBlank() }] : []),
+      ...(offers.newBlank ? [{ label: "New Project…", icon: "new-file" as const, onSelect: () => p.newBlank() }] : []),
       ...(offers.projectFolders ? [{ label: "New Folder…", icon: "new-folder" as const, onSelect: () => p.newFolder("") }] : []),
       ...(offers.addExisting ? [{ label: "Add Existing Folder…", icon: "folder-open" as const, onSelect: () => p.addExisting() }] : []),
       ...(sharing?.offers().projects ? [{ label: "Join Shared Project…", icon: "link" as const, onSelect: () => void runJoinProjectDialog(sharing) }] : []),

@@ -265,6 +265,16 @@ describe("add and refresh commands", () => {
   });
 
   describe("labshelf.writing.newBlankProject", () => {
+    it.each(["labshelf.writing.newManuscript", "labshelf.notebook.new", "labshelf.notebook.importJupyter"])("asks what the project is and hands over to %s", async (command) => {
+      setup();
+      window["showQuickPick"]!.mockImplementation(async (items: { command: string }[]) => items.find((item) => item.command === command));
+      await commandHandler("labshelf.writing.newBlankProject")();
+      expect(vscode.commands.executeCommand).toHaveBeenCalledWith(command);
+      expect(data.createProjectFromTemplate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("labshelf.writing.newManuscript", () => {
     it("creates the project from the blank template of the picked format, reloads the list and opens the project", async () => {
       const { projects } = setup();
       window["showInputBox"]!.mockResolvedValue("  Deep nets survey ");
@@ -272,7 +282,7 @@ describe("add and refresh commands", () => {
       const entry = readyEntry("/lib/projects/deep-nets-survey", { main: "main.typ" });
       data.createProjectFromTemplate.mockResolvedValue(entry);
 
-      await commandHandler("labshelf.writing.newBlankProject")();
+      await commandHandler("labshelf.writing.newManuscript")();
 
       expect(data.createProjectFromTemplate).toHaveBeenCalledWith("/lib", expect.objectContaining({
         title: "Deep nets survey",
@@ -285,18 +295,18 @@ describe("add and refresh commands", () => {
 
     it("creates nothing when the title or the format is cancelled", async () => {
       setup();
-      await commandHandler("labshelf.writing.newBlankProject")();
+      await commandHandler("labshelf.writing.newManuscript")();
       expect(window["showQuickPick"]).not.toHaveBeenCalled();
 
       window["showInputBox"]!.mockResolvedValue("Title");
-      await commandHandler("labshelf.writing.newBlankProject")();
+      await commandHandler("labshelf.writing.newManuscript")();
       expect(data.createProjectFromTemplate).not.toHaveBeenCalled();
     });
 
     it("does nothing when the library setup is cancelled", async () => {
       const { host } = setup();
       (host.require as jest.Mock).mockResolvedValue(undefined);
-      await commandHandler("labshelf.writing.newBlankProject")();
+      await commandHandler("labshelf.writing.newManuscript")();
       expect(window["showInputBox"]).not.toHaveBeenCalled();
     });
   });
@@ -315,6 +325,18 @@ describe("add and refresh commands", () => {
       expect(window["showQuickPick"]).not.toHaveBeenCalled();
       expect(data.addExistingFolder).toHaveBeenCalledWith("/lib", { folder: "/code/paper", format: "typst" });
       expect(projects.reload).toHaveBeenCalled();
+    });
+
+    it("registers a folder of .qmd files as a notebook without asking, and one with a .tex file as a manuscript", async () => {
+      setup();
+      pick("/code/study");
+      data.rootFileNames.mockResolvedValue(["analysis.qmd", "data.csv"]);
+      await commandHandler("labshelf.writing.addExistingFolder")();
+      expect(data.addExistingFolder).toHaveBeenLastCalledWith("/lib", { folder: "/code/study", format: "latex", kind: "notebook" });
+      data.rootFileNames.mockResolvedValue(["analysis.qmd", "main.tex"]);
+      await commandHandler("labshelf.writing.addExistingFolder")();
+      expect(data.addExistingFolder).toHaveBeenLastCalledWith("/lib", { folder: "/code/study", format: "latex" });
+      expect(window["showQuickPick"]).not.toHaveBeenCalled();
     });
 
     it("asks for the format only when the folder has no source file", async () => {

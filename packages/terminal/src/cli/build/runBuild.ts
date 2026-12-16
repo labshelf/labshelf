@@ -43,6 +43,9 @@ function report(result: ProjectBuildResult, project: ReadyProject, io: Output): 
     case "no-main":
       io.err(`${project.folder} has no main file. Set main: in labshelf.yaml.`);
       return 1;
+    case "notebook":
+      io.err(`${project.folder} is a notebook project: its cells run in the LabShelf editor and there is nothing to build.`);
+      return 1;
     case "cancelled":
       return 1;
   }

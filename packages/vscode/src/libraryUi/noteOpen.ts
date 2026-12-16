@@ -74,6 +74,20 @@ export async function openPaperNotes(ctx: ListHostContext, id: string): Promise<
   await openInNotesEditor(vscode.Uri.file(createPaperFiles(paper.path, ctx.deps.pathOps.join).notes));
 }
 
+/** Makes a notebook project from the paper's notes; the command asks its title. */
+export async function notebookFromPaperNotes(ctx: ListHostContext, id: string): Promise<void> {
+  const [paper] = await ctx.papers([id]);
+  if (!paper) { return; }
+  const notes = vscode.Uri.file(createPaperFiles(paper.path, ctx.deps.pathOps.join).notes);
+  try {
+    await vscode.workspace.fs.stat(notes);
+  } catch {
+    ctx.notice('info', 'This paper has no notes yet');
+    return;
+  }
+  await vscode.commands.executeCommand('labshelf.notebook.fromNote', notes);
+}
+
 export async function onEntryMessage(ctx: ListHostContext, m: UiToHost & { name: string; id: string }): Promise<void> {
   const uri = await entryUri(ctx, m.id, m.name);
   if (!uri) { return; }

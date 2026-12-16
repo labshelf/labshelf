@@ -44,6 +44,7 @@ export * from "./spaces/index.js";
 export * from "./glossary/index.js";
 export * from "./projectChat/index.js";
 export * from "./qmd/index.js";
+export * from "./notebook/index.js";
 export * from "./decks/index.js";
 export * from "./qr/index.js";
 export * from "./migration/index.js";

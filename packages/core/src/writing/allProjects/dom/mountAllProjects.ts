@@ -8,7 +8,7 @@ import type { PanePrefsPort } from "../../../libraryUi/store/index.js";
 import { showMenu, showToast, type MenuAnchor, renderElement, mountPlaceHeader, type PlaceHeader, type PlaceHeaderHandlers } from "../../../ui/dom/index.js";
 import {
   DEFAULT_PROJECT_VIEW, deriveProjectView, deriveFirstProjectSortDir, countPlaces,
-  type CreateProjectKind, type ProjectMenuCommand, type ProjectPlace, type ProjectRow, type ProjectSortField, type ProjectViewState,
+  CREATE_PROJECT_KINDS, type CreateProjectKind, type ProjectMenuCommand, type ProjectPlace, type ProjectRow, type ProjectSortField, type ProjectViewState,
 } from "../projectModel.js";
 import type { AllProjectsToHost, AllProjectsTransport, HostToAllProjects } from "../protocol.js";
 import { removeAllTrash, createProjectMenuEntries } from "./projectActions.js";
@@ -17,7 +17,7 @@ import { createPaneRequests, mountProjectPane, type PaneRequests, type ProjectDe
 import { createProjectExpansion, type ProjectExpansion } from "./projectTray.js";
 import { runShareProjectDialog } from "../../../collab/dom/index.js";
 import { mountInvitations } from "./invitations.js";
-import { escapeHtml, renderIcon } from "../../../ui/index.js";
+import { escapeHtml, renderIcon, type IconName } from "../../../ui/index.js";
 
 const PLACES: { id: ProjectPlace; label: string }[] = [
   { id: "projects", label: "All projects" }, { id: "archived", label: "Archived" }, { id: "trash", label: "Trash" },
@@ -77,9 +77,11 @@ export interface AllProjectsChannel {
   withDetail?: boolean;
 }
 
-const NEW_ENTRIES: ReadonlyArray<{ kind: CreateProjectKind; label: string; icon: "file" | "layers" | "folder-open" }> = [
-  { kind: "blank", label: "Blank project", icon: "file" },
+const NEW_ENTRIES: ReadonlyArray<{ kind: CreateProjectKind; label: string; icon: IconName }> = [
+  { kind: "blank", label: "Blank manuscript", icon: "file" },
+  { kind: "notebook", label: "Notebook", icon: "code" },
   { kind: "template", label: "From template…", icon: "layers" },
+  { kind: "ipynb", label: "Import Jupyter notebook…", icon: "upload" },
   { kind: "folder", label: "Add existing folder…", icon: "folder-open" },
 ];
 
@@ -102,7 +104,8 @@ function routeMessages(transport: AllProjectsTransport, on: {
     else if (message.type === "files") on.files(message);
     else if (message.type === "detail") on.detail(message);
     else if (message.type === "libraryPapers") on.libraryPapers(message);
-    else on.projects(message);
+    // The share host posts its own messages on the same channel; taking one for the list would empty it.
+    else if (message.type === "projects") on.projects(message);
   });
 }
 
@@ -158,7 +161,7 @@ function mountPaneColumn(column: HTMLElement, s: PageState, post: AllProjectsTra
 }
 
 export function mountAllProjects(root: HTMLElement, { transport, prefs, sharing, withDetail = false }: AllProjectsChannel): void {
-  const s: PageState = { view: DEFAULT_PROJECT_VIEW, rows: [], commands: [], newKinds: ["blank", "template", "folder"], selected: null, openLabel: "Open" };
+  const s: PageState = { view: DEFAULT_PROJECT_VIEW, rows: [], commands: [], newKinds: [...CREATE_PROJECT_KINDS], selected: null, openLabel: "Open" };
   const post = transport.post.bind(transport);
   const frame = buildPageFrame(root, prefs, sharing, withDetail);
   const details = createPaneRequests(post);

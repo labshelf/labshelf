@@ -2,6 +2,7 @@
 import {
   COMMENTS_PATH, PDF_FILE, PaperNotesStore, PaperSidecarStore, createProjectNotesStore, deriveCodeLanguage, derivePapersByCiteKey, formatError, listProjectCiteKeys, listProjectFiles, posixPathOps,
   type ILogger, type LibraryFileSystem, type NoteInsertSource, type ProjectEntry,
+  deriveSourceMarkup,
 } from "@labshelf/core";
 import { showToast } from "@labshelf/core/dom";
 import type { createDeckWorkspaceFeed } from "@labshelf/core/deckWorkspace";
@@ -91,7 +92,7 @@ function noteLinkSource(fs: LibraryFileSystem, logger: ILogger, entry: ProjectEn
     listProjectNotes: () => safe("listProjectNotes", [], () => store.list(projectId)),
     readProjectNote: (path) => safe("readProjectNote", undefined, async () => (await store.read(projectId, path)) ?? undefined),
     listCitedPaperIds: () => safe("listCitedPaperIds", [], async () => {
-      const keys = await listProjectCiteKeys({ fs, paths: posixPathOps }, entry.folder, entry.settings.format);
+      const keys = await listProjectCiteKeys({ fs, paths: posixPathOps }, entry.folder, deriveSourceMarkup(entry.settings));
       const byKey = derivePapersByCiteKey(await listCachedPaperRecords());
       return [...new Set(keys.flatMap((key) => byKey.get(key)?.id ?? []))];
     }),

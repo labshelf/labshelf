@@ -98,9 +98,9 @@ const download = (label: string, actions: SetupActions): HTMLButtonElement =>
 const retry = (label: string, actions: SetupActions): HTMLButtonElement =>
   renderActionButton({ label, icon: "refresh", primary: true, onClick: actions.retry });
 
-const WHAT_IT_IS = "LabShelf Helper is a small program that runs on your computer. A browser cannot run TeX, so LabShelf sends your "
-  + "LaTeX project to the helper, which compiles it with a TeX distribution on this computer and sends back the PDF. Your files "
-  + "never leave this computer. Typst projects compile in the page and do not need it.";
+const WHAT_IT_IS = "LabShelf Helper is a small program that runs on your computer. It compiles your projects with a TeX distribution on this "
+  + "computer and runs code cells with your own Python and R. Your files never leave this computer. Without it, projects and cells run in "
+  + "the page, with fewer packages.";
 
 function notInstalled(os: string, actions: SetupActions): SetupView {
   const isMac = os === "mac";

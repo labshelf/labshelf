@@ -4,6 +4,7 @@
 import { renderElement } from "../../ui/dom/index.js";
 import { renderIcon, type IconName } from "../../ui/icons/index.js";
 import { attachHoverCard, showMenu, type MenuEntry } from "../../ui/dom/widgets/index.js";
+import { createCleanRunMark, type CleanRunMark } from "./cleanRunMark.js";
 import { createNoteRuns, type NotebookCell, type RunScope } from "../noteRuns.js";
 import type { QmdEditorHandle } from "./qmdEditor.js";
 import { renderNoteOutline } from "./noteOutline.js";
@@ -31,6 +32,7 @@ function noteCells(editors: readonly NoteBarEditor[], running: { language: strin
     key: cell.key,
     itemId: cell.itemId,
     language: cell.language,
+    ...(cell.code === undefined ? {} : { code: cell.code }),
     sectionKeys: cell.sectionKeys.map((section) => `${itemId}#${section}`),
     run: async () => {
       running.language = cell.language;
@@ -180,6 +182,36 @@ export type NoteBarRuns = ReturnType<typeof createNoteRuns> & { readonly languag
  * and the menu's Outline. */
 export interface NoteBarTools { isOpen(): boolean; toggle(): void; available?(): boolean }
 
+/** The run coordinator behind the bar, and the mark its restarted runs leave; `place` puts the mark in the bar. */
+function createBarRuns(options: BarOptions, place: (el: HTMLElement) => void): { runs: NoteBarRuns; cleanRun: CleanRunMark } {
+  const cleanRun = createCleanRunMark({
+    cells: () => noteCells(options.editors(), { language: null }),
+    onProblem: () => jumpFromMenu(() => options.editors(), undefined, 1),
+    place,
+  });
+  const running = { language: null as string | null };
+  const listeners = new Set<() => void>();
+  const coordinator = createNoteRuns({
+    cells: () => noteCells(options.editors(), running), flush: () => options.flush(), restart: (language) => options.restart(language),
+    onProgress: () => { for (const listener of [...listeners]) listener(); },
+  });
+  const runs: NoteBarRuns = {
+    run: (scope) => {
+      // A run asked for during another one joins it, so only a restarted run of its own can vouch for the note.
+      const clean = scope.kind === "restartAll" && !coordinator.running;
+      if (clean) cleanRun.begin();
+      const result = coordinator.run(scope);
+      if (clean) result.then((ended) => cleanRun.end(ended), () => undefined);
+      return result;
+    },
+    stop: () => coordinator.stop(),
+    get running() { return coordinator.running; },
+    get language() { return coordinator.running ? running.language : null; },
+    onChange(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+  return { runs, cleanRun };
+}
+
 /**
  * Appends the note bar to `host`: Run all (Mod-Shift-Enter), the Advanced switch, with `tools` the Tools toggle, and the ⋯ note menu; then the note
  * outline panel (D15) under the bar, which the menu's Outline opens and closes. The switch sets every editor; the bar follows the first editor's flag and hands it to editors that differ (an item
@@ -190,18 +222,7 @@ export interface NoteBarTools { isOpen(): boolean; toggle(): void; available?():
  * close every note's bar alike. Tools has an icon of its own (layers): a host's panel-right button (the reader's paper) stays apart from it.
  */
 export function mountNoteBar(host: HTMLElement, options: { editors(): readonly NoteBarEditor[]; flush(): Promise<void> | void; restart(language: string): Promise<void>; canRun(): boolean; menuRoot?: ShadowRoot; tools?: NoteBarTools; compact?: boolean; start?: HTMLElement; end?: HTMLElement }): { refresh(): void; destroy(): void; actionsFor(itemId: string): NoteActions; readonly runs: NoteBarRuns } {
-  const running = { language: null as string | null };
-  const listeners = new Set<() => void>();
-  const coordinator = createNoteRuns({
-    cells: () => noteCells(options.editors(), running), flush: () => options.flush(), restart: (language) => options.restart(language),
-    onProgress: () => { for (const listener of [...listeners]) listener(); },
-  });
-  const runs: NoteBarRuns = {
-    run: (scope) => coordinator.run(scope), stop: () => coordinator.stop(),
-    get running() { return coordinator.running; },
-    get language() { return coordinator.running ? running.language : null; },
-    onChange(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-  };
+  const { runs, cleanRun } = createBarRuns(options, (el) => advanced.after(el));
   const run = (scope: RunScope): void => { if (options.canRun()) void runs.run(scope); };
   const outline = createOutlinePanel(() => options.editors());
   let on = false;
@@ -234,7 +255,7 @@ export function mountNoteBar(host: HTMLElement, options: { editors(): readonly N
   host.append(bar, outline.panel);
   return {
     refresh,
-    destroy: () => { outline.destroy(); bar.remove(); },
+    destroy: () => { cleanRun.destroy(); outline.destroy(); bar.remove(); },
     actionsFor: (itemId) => ({ runScope: (scope) => run(noteScope(itemId, scope)), canRun: () => options.canRun(), jumpProblem: (dir) => jumpProblem(() => options.editors(), itemId, dir) }),
     runs,
   };

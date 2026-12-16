@@ -26,6 +26,7 @@ import {
   createLibraryCodeSource,
   type ProjectNotesStore,
   type Progress,
+  deriveSourceMarkup,
 } from '@labshelf/core';
 import { downloadTextFile, watchVisibility } from '../platform';
 import { onPaperRecordsRebuilt } from '../storage';
@@ -57,7 +58,7 @@ interface SpaceProjectsOptions {
 
 function rowOf(entry: ReadyProject): ProjectRow {
   return {
-    id: entry.folder, title: entry.settings.title ?? entry.settings.id, format: entry.settings.format,
+    id: entry.folder, title: entry.settings.title ?? entry.settings.id, format: deriveSourceMarkup(entry.settings),
     place: entry.settings.trashed ? 'trash' : entry.settings.archived ? 'archived' : 'projects',
     ...(entry.main === undefined ? {} : { main: entry.main }),
     ...(entry.settings.target === undefined ? {} : { target: entry.settings.target }),

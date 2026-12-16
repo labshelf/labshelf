@@ -16,7 +16,7 @@ export interface ProjectReadContext {
   logger: ILogger;
 }
 
-const SOURCE_EXTENSIONS = new Set([".tex", ".typ", ".bib", ".sty", ".cls", ".yaml"]);
+const SOURCE_EXTENSIONS = new Set([".tex", ".typ", ".qmd", ".bib", ".sty", ".cls", ".yaml"]);
 
 /** Reads a text file through the file-system port, treating anything that is not a file as absent. */
 export async function readOptionalText(fs: LibraryFileSystem, file: string): Promise<string | undefined> {

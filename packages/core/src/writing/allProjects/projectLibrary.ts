@@ -4,7 +4,7 @@ import type { PdfjsLoader } from "../../import/index.js";
 import type { PaperRecord } from "../../model/index.js";
 import { isInside, type PathOps } from "../../path/index.js";
 import type { ILogger, LibraryFileSystem } from "../../ports/index.js";
-import type { ProjectEntry, ProjectSettingsUpdate, ProjectSubmission, ReadyProject } from "../project/index.js";
+import { deriveSourceMarkup, type ProjectEntry, type ProjectSettingsUpdate, type ProjectSubmission, type ReadyProject } from "../project/index.js";
 import type { ProjectContentPort } from "../projectService.js";
 import { formatAuthors } from "../../library/index.js";
 import { isInProjectBibliography, withListedPaper } from "../citations/index.js";
@@ -129,7 +129,7 @@ function deriveProjectRow(paths: PathOps, entry: ProjectEntry, modified: number 
   return {
     id: entry.folder,
     title: settings.title ?? settings.id,
-    format: settings.format,
+    format: deriveSourceMarkup(settings),
     ...(entry.main ? { main: paths.relative(entry.folder, paths.resolve(entry.folder, entry.main)).split(paths.sep).join("/") } : {}),
     ...(settings.folder ? { folder: settings.folder } : {}),
     place: placeOf(entry),

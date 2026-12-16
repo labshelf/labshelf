@@ -4,7 +4,7 @@
 export type CellRunEnd = 'ok' | 'error' | 'cancelled' | 'missing';
 
 /** One runnable cell as the host exposes it, in note order across items. */
-export interface NotebookCell { readonly key: string; readonly itemId: string; readonly language: string; readonly sectionKeys: readonly string[]; run(): Promise<CellRunEnd>; cancel(): void; setQueue(state: 'queued' | 'not-run' | null): void }
+export interface NotebookCell { readonly key: string; readonly itemId: string; readonly language: string; readonly sectionKeys: readonly string[]; /** The code as it is now, without its `#|` options; absent where a host does not give it. */ readonly code?: string; run(): Promise<CellRunEnd>; cancel(): void; setQueue(state: 'queued' | 'not-run' | null): void }
 
 /** Which cells a note run covers. */
 export type RunScope = { kind: 'all' } | { kind: 'above'; cell: string } | { kind: 'below'; cell: string } | { kind: 'section'; section: string } | { kind: 'restartAll' }

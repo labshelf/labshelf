@@ -9,6 +9,7 @@ import { writeProjectVersion } from "../../src/writing/history";
 import { createPreviewFrame, createPreviewRequestHandler, watchBuilds, type PreviewBuildEvent, type PreviewBuildSource, type PreviewRequestDeps } from "../../src/writing/builds";
 
 jest.mock("../../src/writing/session", () => ({ ...jest.requireActual("../../src/writing/session"), showInOpenEditor: jest.fn() }));
+jest.mock("../../src/libraryUi/reader", () => ({ appPageUrl: (page: string, suffix: string) => `/app/${page}/${suffix}` }));
 jest.mock("../../src/writing/history", () => ({ writeProjectVersion: jest.fn(async () => true) }));
 
 const logger: ILogger = { log: jest.fn(async () => undefined), error: jest.fn(async () => undefined) };

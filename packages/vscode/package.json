@@ -214,6 +214,9 @@
           },
           {
             "filenamePattern": "**/notes/**/*.qmd"
+          },
+          {
+            "filenamePattern": "**/notebook.qmd"
           }
         ],
         "priority": "default"
@@ -626,7 +629,32 @@
       },
       {
         "command": "labshelf.writing.newBlankProject",
-        "title": "New Blank Project…",
+        "title": "New Project…",
+        "category": "LabShelf"
+      },
+      {
+        "command": "labshelf.writing.newManuscript",
+        "title": "New Manuscript…",
+        "category": "LabShelf"
+      },
+      {
+        "command": "labshelf.notebook.new",
+        "title": "New Notebook…",
+        "category": "LabShelf"
+      },
+      {
+        "command": "labshelf.notebook.importJupyter",
+        "title": "Import Jupyter Notebook…",
+        "category": "LabShelf"
+      },
+      {
+        "command": "labshelf.notebook.exportJupyter",
+        "title": "Export as Jupyter Notebook…",
+        "category": "LabShelf"
+      },
+      {
+        "command": "labshelf.notebook.fromNote",
+        "title": "Make a Notebook Project from This Note…",
         "category": "LabShelf"
       },
       {
@@ -1225,6 +1253,14 @@
           "when": "activeCustomEditorId == labshelf.notesEditor"
         },
         {
+          "command": "labshelf.notebook.fromNote",
+          "when": "resourceExtname == .qmd"
+        },
+        {
+          "command": "labshelf.notebook.exportJupyter",
+          "when": "resourceExtname == .qmd"
+        },
+        {
           "command": "labshelf.sourceEditor.reopen",
           "when": "resourceExtname =~ /^\\.(tex|typ)$/ && activeCustomEditorId != labshelf.sourceEditor"
         },
@@ -1619,8 +1655,18 @@
           "group": "navigation@0"
         },
         {
+          "command": "labshelf.notebook.fromNote",
+          "when": "activeCustomEditorId == 'labshelf.notesEditor'",
+          "group": "2_labshelf@1"
+        },
+        {
+          "command": "labshelf.notebook.exportJupyter",
+          "when": "activeCustomEditorId == 'labshelf.notesEditor'",
+          "group": "2_labshelf@2"
+        },
+        {
           "command": "labshelf.notesEditor.reopen",
-          "when": "resourceExtname == .qmd && resourceFilename == notes.qmd && activeEditor == 'workbench.editors.files.textFileEditor' || resourceExtname == .qmd && resourceDirname =~ /[\\/]notes$/ && activeEditor == 'workbench.editors.files.textFileEditor'",
+          "when": "resourceExtname == .qmd && activeEditor == 'workbench.editors.files.textFileEditor'",
           "group": "navigation@0"
         },
         {

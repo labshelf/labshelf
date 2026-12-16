@@ -1,11 +1,11 @@
 // Uploads the self-hosted browser runtimes to the labshelf-assets R2 bucket, where the website Worker serves them at
-// /runtimes/<name>/<version>/<path>, and writes the hash manifest into src/open/runtimes/runtimeManifest.ts (between its GENERATED markers).
+// /runtimes/<name>/<version>/<path>, and writes the hash manifest into packages/browser/src/runtimes/runtimeManifest.ts (between its GENERATED markers).
 //   typst   the Typst compiler wasm (@myriaddreamin/typst-ts-web-compiler) and the default fonts core pins (packages/core/src/typst/typst.ts)
-//   pyodide the core files plus the packages the Python runner loads (numpy, sympy, matplotlib and their dependencies, from the lock file)
+//   pyodide the core files plus PYODIDE_PACKAGES and their dependencies, from the lock file
 //   webr    the files of the npm package webr: webr.mjs (its dist/webr.js, the browser ESM build), webr-worker.js, R.js, R.wasm, the BLAS and LAPACK
-//           libraries and the vfs/ tree the base library loads from
+//           libraries and the vfs/ tree the base library loads from; and repo/, the part of the WebR package repository with WEBR_PACKAGES and their dependencies
 // Usage: node website/tools/uploadRuntimes.mjs [--dry-run]
-// --dry-run downloads, checks and hashes everything and writes the manifest without uploading; without it each file is also put into R2 through wrangler
+// --dry-run downloads, checks and hashes everything and writes the manifest without uploading; without it the files are also put into R2 through wrangler
 // (sign in first: npx wrangler login). Upgrading a runtime is a separate change: edit the versions below, rerun, commit the manifest.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -13,18 +13,27 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { putFiles } from "./r2Files.mjs";
 
 const VERSIONS = { typst: "0.7.0", pyodide: "314.0.7", webr: "0.6.1" };
-const BUCKET = "labshelf-assets";
 // The Typst compiler wasm (28 MB, over the static assets' 25 MiB limit) and the checksum the runtime has always pinned for it.
 const TYPST_WASM_URL = `https://cdn.jsdelivr.net/npm/@myriaddreamin/typst-ts-web-compiler@${VERSIONS.typst}/pkg/typst_ts_web_compiler_bg.wasm`;
 const TYPST_WASM_SHA256 = "1fc968438a672366dfec39c96c842c26ed29caff4eb1bcaab19a6c60867de5fd";
 const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/v${VERSIONS.pyodide}/full/`;
 const PYODIDE_CORE = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"];
 // The packages the Python runner's cells load (python.ts); their dependencies come from the lock file.
-const PYODIDE_PACKAGES = ["numpy", "sympy", "matplotlib"];
+const PYODIDE_PACKAGES = ["numpy", "sympy", "matplotlib", "pandas", "scipy"];
 const WEBR_TARBALL_URL = `https://registry.npmjs.org/webr/-/webr-${VERSIONS.webr}.tgz`;
 const WEBR_ROOT_FILES = ["webr-worker.js", "R.js", "R.wasm", "libRblas.so", "libRlapack.so"];
+// The R packages a cell can load; every dependency the repository lists comes along. The repository keeps only each package's latest build for this R.
+const WEBR_REPOSITORY = "https://repo.r-wasm.org/bin/emscripten/contrib/4.6/";
+const WEBR_REPOSITORY_PATH = "repo/bin/emscripten/contrib/4.6/";
+const WEBR_PACKAGES = [
+  "ggplot2", "dplyr", "tidyr", "readr", "tibble", "stringr", "purrr", "forcats", "lubridate", "broom", "patchwork", "data.table", "jsonlite", "knitr",
+  "MASS", "Matrix", "nlme", "lme4", "survival", "mgcv", "lattice", "nnet", "rpart", "cluster", "boot",
+];
+// Packages inside WebR itself, which the repository does not list.
+const R_BASE = new Set(["R", "base", "compiler", "datasets", "graphics", "grDevices", "grid", "methods", "parallel", "splines", "stats", "stats4", "tcltk", "tools", "utils"]);
 const CONTENT_TYPES = {
   wasm: "application/wasm", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8",
   otf: "font/otf", ttf: "font/ttf", pem: "text/plain; charset=utf-8", conf: "text/plain; charset=utf-8",
@@ -32,7 +41,7 @@ const CONTENT_TYPES = {
 
 const website = join(dirname(fileURLToPath(import.meta.url)), "..");
 const coreTypst = join(website, "../packages/core/src/typst/typst.ts");
-const manifestPath = join(website, "src/open/runtimes/runtimeManifest.ts");
+const manifestPath = join(website, "../packages/browser/src/runtimes/runtimeManifest.ts");
 
 if (process.argv.slice(2).some((arg) => arg !== "--dry-run")) {
   console.error("Usage: node uploadRuntimes.mjs [--dry-run]");
@@ -118,6 +127,43 @@ async function collectWebr(work) {
   return entries;
 }
 
+/** The records of a PACKAGES index by package: each its text and its fields. */
+function readPackageIndex(text) {
+  return new Map(text.split(/\n\s*\n/).filter((record) => record.trim()).map((record) => {
+    const lines = record.trim().replace(/\n\s+/g, " ").split("\n");
+    const fields = Object.fromEntries(lines.map((line) => /^([^:]+):\s*(.*)$/.exec(line)).filter(Boolean).map(([, name, value]) => [name, value]));
+    return [fields.Package, { record: record.trim(), fields }];
+  }));
+}
+
+async function collectRPackages(work) {
+  const folder = join(work, "r-packages");
+  await download(`${WEBR_REPOSITORY}PACKAGES`, join(folder, "ALL"));
+  const index = readPackageIndex(await readFile(join(folder, "ALL"), "utf8"));
+  const wanted = new Map();
+  const want = (name) => {
+    if (R_BASE.has(name) || wanted.has(name)) { return; }
+    const found = index.get(name);
+    if (!found) { throw new Error(`The WebR repository has no package ${name}.`); }
+    wanted.set(name, found);
+    for (const item of [found.fields.Depends, found.fields.Imports].join(",").split(",")) {
+      const dependency = /^[A-Za-z][A-Za-z0-9.]*/.exec(item.trim())?.[0];
+      if (dependency) { want(dependency); }
+    }
+  };
+  WEBR_PACKAGES.forEach(want);
+  const base = `webr/${VERSIONS.webr}/${WEBR_REPOSITORY_PATH}`;
+  const entries = [{ key: `${base}PACKAGES`, file: join(folder, "PACKAGES") }];
+  await writeFile(join(folder, "PACKAGES"), `${[...wanted.values()].map(({ record }) => record).join("\n\n")}\n`);
+  for (const { fields } of wanted.values()) {
+    const name = `${fields.Package}_${fields.Version}.tgz`;
+    await download(WEBR_REPOSITORY + name, join(folder, name));
+    if (createHash("md5").update(await readFile(join(folder, name))).digest("hex") !== fields.MD5sum) { throw new Error(`${name} does not match the repository's index.`); }
+    entries.push({ key: base + name, file: join(folder, name) });
+  }
+  return entries;
+}
+
 function generatedBlock(entries) {
   const lines = entries.map(({ key, sha256: digest, bytes }) => `  "${key}": { sha256: "${digest}", bytes: ${bytes} },`);
   return [
@@ -134,18 +180,13 @@ function generatedBlock(entries) {
 
 const work = await mkdtemp(join(tmpdir(), "runtimes-"));
 try {
-  const collected = [...await collectTypst(work), ...await collectPyodide(work), ...await collectWebr(work)];
+  const collected = [...await collectTypst(work), ...await collectPyodide(work), ...await collectWebr(work), ...await collectRPackages(work)];
   const entries = [];
   for (const { key, file } of collected) {
     entries.push({ key, file, sha256: sha256(await readFile(file)), bytes: (await stat(file)).size });
   }
   entries.sort((a, b) => (a.key < b.key ? -1 : 1));
-  for (const { key, file, bytes } of entries) {
-    const command = ["wrangler", "r2", "object", "put", `${BUCKET}/runtimes/${key}`, "--file", file, "--content-type", contentType(key), "--remote"];
-    if (dryRun) { console.log(`[dry run] npx ${command.join(" ")}  (${bytes} bytes)`); continue; }
-    console.log(`Uploading ${key} (${bytes} bytes)`);
-    execFileSync("npx", command, { cwd: website, stdio: "inherit" });
-  }
+  if (!dryRun) { await putFiles(entries.map(({ key, file }) => ({ key: `runtimes/${key}`, file, contentType: contentType(key) })), work); }
   const source = await readFile(manifestPath, "utf8");
   const next = source.replace(/\/\/ BEGIN GENERATED[\s\S]*?\/\/ END GENERATED/, () => generatedBlock(entries));
   if (next === source && !source.includes("// BEGIN GENERATED")) { throw new Error("runtimeManifest.ts has no GENERATED block."); }

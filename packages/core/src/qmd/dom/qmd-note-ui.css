@@ -60,6 +60,10 @@
 .qmd-note-bar button:hover:not(:disabled) { background: var(--ls-toolbar-hover); color: var(--ls-fg); }
 .qmd-note-bar button:disabled { cursor: default; opacity: 0.5; }
 .qmd-note-bar button[hidden] { display: none; }
+/* The result of the last Restart and run all, after the Advanced switch; only a failed one is a button that does something. */
+.qmd-note-bar .qmd-clean-run { white-space: nowrap; cursor: default; }
+.qmd-note-bar .qmd-clean-run.is-ok { color: var(--ls-green); }
+.qmd-note-bar .qmd-clean-run.is-problem { color: var(--ls-error); cursor: pointer; }
 .qmd-note-bar button:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: 0; }
 /* The note outline (D15) under the note bar: headings indented by level, cells and figures with their problem badges in words and a glyph. */
 .qmd-outline-panel { border-bottom: 1px solid var(--ls-border); padding: var(--ls-space-1) 0; }
@@ -128,6 +132,8 @@
 .qmd-note-bar.is-compact :is(.qmd-note-run-icon, .qmd-note-bar-icon) svg { width: 16px; height: 16px; }
 .qmd-note-bar.is-compact > .qmd-note-advanced { position: relative; margin-left: 5px; margin-right: auto; }
 .qmd-note-bar.is-compact > .qmd-note-advanced::before { content: ""; position: absolute; left: -4px; top: 3px; bottom: 3px; width: 1px; background: var(--ls-border); }
+/* The clean run mark keeps its words in a compact bar, whose other buttons are square icons. */
+.qmd-note-bar.is-compact > .qmd-clean-run { width: auto; padding: 0 var(--ls-space-2); opacity: 1; font-size: var(--ls-text-xs); }
 .qmd-note-bar.is-compact > .qmd-note-more { margin-left: var(--ls-space-3); }
 /* The notes file's bar: the editor's ground, a line under it, the source toolbar's height, stuck to the card's top. */
 .qmd-note-file-bar { position: sticky; top: 0; z-index: 20; flex-shrink: 0; }

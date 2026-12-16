@@ -313,3 +313,18 @@ describe("updateProjectBibliography papers sync", () => {
     expect(yamlOf(context)).toBe("id: p\nformat: typst\npapers: nope\n");
   });
 });
+
+describe("updateProjectBibliography in a notebook", () => {
+  it("writes labshelf.bib from every .qmd and never touches the notebook itself", async () => {
+    const context = memoryCatalog();
+    const body = "# N\n\n[@smith2020]\n\n```{python}\n@doe2021\n```\n";
+    await writeTree(context.fs, DIR, { "labshelf.yaml": "id: p\nkind: notebook\nmain: notebook.qmd\n", "notebook.qmd": body, "more.qmd": "@doe2021\n" });
+    const notebook = { folder: DIR, main: "notebook.qmd", settings: { id: "p", kind: "notebook" as const, format: "latex" as const } };
+    const result = await updateProjectBibliography(context, notebook, papers);
+    expect(result).toMatchObject({ written: true, mainLine: "not-needed", missing: [] });
+    expect(read(context, "notebook.qmd")).toBe(body);
+    expect(read(context, "labshelf.bib")).toContain("@article{doe2021,");
+    expect(read(context, "labshelf.yaml")).not.toContain("format");
+    expect((await updateProjectBibliography(context, notebook, papers)).written).toBe(false);
+  });
+});

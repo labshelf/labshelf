@@ -31,6 +31,8 @@ export interface LibraryUiCapabilities {
   /** Reaches repos and the files of datasets: Check for updates, Add new version and Verify. */
   checkSources?: boolean;
   spaces?: boolean;
+  /** Makes a notebook project from a paper's notes (`paper.notebookFromNotes`). */
+  notebookFromNotes?: boolean;
   /** Edits the paper's bibliographic fields and cite key in the Details tab (`paper.setFields`). */
   editFields?: boolean;
   /** Imports a paper from an identifier the user types (the Add menu's Import by Identifier…, `paper.importIdentifier`). */

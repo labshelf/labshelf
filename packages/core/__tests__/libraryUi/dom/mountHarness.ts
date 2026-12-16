@@ -14,7 +14,7 @@ export function paper(id: string, dir: string, extra: Partial<PaperRecord> = {})
 
 /** Every capability a host can declare. */
 export const ALL_CAPABILITIES: LibraryUiCapabilities = {
-  textLayer: true, similar: true, reveal: true, openExternal: true,
+  notebookFromNotes: true, textLayer: true, similar: true, reveal: true, openExternal: true,
   fetchMetadata: true,
 };
 

@@ -13,4 +13,4 @@ export { createCitationMapPorts } from './citationMap.js';
 export { LibrarySidebarView } from './sidebarView.js';
 export type { SidebarProjectTreesDep, SidebarProjectsDep } from './sidebarView.js';
 export { checkFolderNameInput } from './organizer.js';
-export { PROJECT_COMMANDS, isSidebarProjectCommand } from './projectCommands.js';
+export { PROJECT_COMMANDS, isManuscriptCommand, isSidebarProjectCommand } from './projectCommands.js';

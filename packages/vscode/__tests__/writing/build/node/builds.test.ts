@@ -71,6 +71,12 @@ describe("registerLatexBuild", () => {
       expect(window["setStatusBarMessage"]).toHaveBeenLastCalledWith("$(error) Build of a/main.tex failed: 1 error", 5000);
     });
 
+    it.each(["command", "focus", "save"] as const)("never hands a notebook to TeX on %s", async (trigger) => {
+      const { builds, request } = setup();
+      expect(await builds.request("/p/paper", "notebook.qmd", trigger)).toBeUndefined();
+      expect(request).not.toHaveBeenCalled();
+    });
+
     it("passes the halt-on-error setting to the queue", async () => {
       (vscode.workspace as unknown as { _config: Record<string, unknown> })._config["labshelf.writing"] = { haltOnError: true };
       const { builds, request } = setup();

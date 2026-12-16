@@ -129,11 +129,11 @@ function paperCard(ctx: HomeContext, c: Extract<HomeDeskCard, { kind: "paper" }>
 
 function projectCard(ctx: HomeContext, c: Extract<HomeDeskCard, { kind: "project" }>): HTMLElement {
   const p = c.project;
-  const file = p.mainFile ?? (p.format === "typst" ? "main.typ" : "main.tex");
+  const file = p.mainFile ?? (p.format === "typst" ? "main.typ" : p.format === "qmd" ? "notebook.qmd" : "main.tex");
   const top = c.excerpt?.length
     ? renderElement("ol", { class: "hm-code", "aria-hidden": "true" }, ...c.excerpt.map((line) => renderElement("li", {}, ...(file.endsWith(".tex") ? tintTex(line) : [line]))))
     : renderElement("div", { class: "hm-code hm-code-empty" }, renderElement("span", { "aria-hidden": "true", html: renderIcon("file-text") }), file);
-  const glyph = p.format === "typst" ? "<span class=\"hm-typ\">typ</span>" : "<span class=\"hm-tex\">T<sub>E</sub>X</span>";
+  const glyph = p.format === "typst" ? "<span class=\"hm-typ\">typ</span>" : p.format === "qmd" ? "<span class=\"hm-typ\">nb</span>" : "<span class=\"hm-tex\">T<sub>E</sub>X</span>";
   return card(ctx, c, p.title, {
     top, missing: !p.available,
     foot: [footGlyph(glyph), footText(p.title, p.available ? `Project · ${file}` : "Not on this device"), p.available ? arrow() : ""],

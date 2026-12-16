@@ -532,6 +532,13 @@ describe("the summary line shows the run of its cell (QA 0.0.4 G23)", () => {
     expect(summaryOf(view, cells(view)[2]!)!.querySelector(".qmd-cell-summary-hint")!.textContent).toBe("z = 3");
   });
 
+  it("keeps Pandoc's code to show open, since it is text and no cell", () => {
+    const { view } = mountBody(cellText(".python", null, "x = 1"));
+    const cell = view.dom.querySelector(".qmd-cell")!;
+    expect(cell.classList.contains("qmd-cell-folded")).toBe(false);
+    expect(cell.textContent).not.toContain("not supported");
+  });
+
   it("says a cell in a language no host runs is not supported, instead of 'not run'", () => {
     const { view } = mountBody(cellText("julia", null, "x = 1"));
     const summary = summaryOf(view, cells(view)[0]!)!;

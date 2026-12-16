@@ -6,6 +6,7 @@ import type { EditorView } from "prosemirror-view";
 import { renderElement } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
 import type { CellRunInfo } from "../compute/index.js";
+import { assignCellNames } from "../item/index.js";
 import { fenceCellLanguage, isNoteCell } from "./inlineViews.js";
 
 /** A change to a cell, in the plugin state: where it is (-1 for a change relayed from another item), its language, and when it happened (ms). */
@@ -82,18 +83,15 @@ export function markUpstreamChange(view: EditorView, language: string, at: numbe
   view.dispatch(view.state.tr.setMeta(key, { language: fenceCellLanguage(language) ?? language, at }));
 }
 
-/** The item-local key of the cell at `cellPos`: its label, else `cell-` and its ordinal. */
+/** The item-local key of the cell at `cellPos`: its label, else the free `cell-<n>` it answers to. */
 function cellKeyAt(doc: ProseNode, cellPos: number, labelOf: (options: string) => string): string {
-  let ordinal = 0;
-  let found = "";
+  const cells: { pos: number; label: string }[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name !== "code_cell") return found === "" && !node.isTextblock;
-    if (!isNoteCell(node)) return false;
-    ordinal += 1;
-    if (pos === cellPos) found = labelOf(node.attrs.options as string) || `cell-${ordinal}`;
+    if (node.type.name !== "code_cell") return !node.isTextblock;
+    if (isNoteCell(node)) cells.push({ pos, label: labelOf(node.attrs.options as string) });
     return false;
   });
-  return found;
+  return assignCellNames(cells.map((cell) => cell.label))[cells.findIndex((cell) => cell.pos === cellPos)] ?? "";
 }
 
 /** The time (ms) of the last run in this view, by run info; never stored. */

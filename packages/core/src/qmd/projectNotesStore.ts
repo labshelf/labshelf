@@ -42,8 +42,8 @@ export interface ProjectNoteEntry { path: string; title: string }
 
 export interface ProjectNotesStore {
   list(projectId: string): Promise<ProjectNoteEntry[]>;
-  /** @returns the path of the new note file. */
-  create(projectId: string, title: string): Promise<string>;
+  /** @returns the path of the new note file: `notes/<slug>.qmd` with a heading, or `place.folder` (empty for the project's own) with `place.text`. */
+  create(projectId: string, title: string, place?: { folder: string; text: string }): Promise<string>;
   /** @returns the file text, or null when the file does not exist. */
   read(projectId: string, path: string): Promise<string | null>;
   /** @returns the item id: `id` when given, else a new one. A missing file is created with that one item. */
@@ -113,11 +113,16 @@ export function createProjectNotesStore(files: IProjectNoteFiles, logger: ILogge
         paths.map(async (path) => ({ path, title: titleOf((await files.read(projectId, path)) ?? "", path) })),
       );
     },
-    async create(projectId, title) {
+    async create(projectId, title, place) {
       // Serialised per project so two creates with one title get distinct slugs.
       return queue.run(`${projectId}\u0000create`, async () => {
         const taken = new Set((await listPaths(projectId)).map(stemOf));
-        const path = `${NOTES_DIR}/${deriveNoteSlug(title, taken)}.qmd`;
+        const folder = place?.folder ?? NOTES_DIR;
+        const path = `${folder === "" ? "" : `${folder}/`}${deriveNoteSlug(title, taken)}.qmd`;
+        if (place) {
+          await files.write(projectId, path, place.text);
+          return path;
+        }
         await add(projectId, path, `# ${title}\n`);
         return path;
       });

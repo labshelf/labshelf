@@ -1,6 +1,6 @@
 // The service worker of the app under /app/ (built to website/app/sw.js by build/build.mjs, which defines __APP_BUILD__).
 // It precaches the app shell and the vendor files under a cache named by the build hash and serves /app/ cache-first.
-// It never handles anything outside /app/ (/api/, /busytex/, /runtimes/, /open/, /s/ and the rest of the site; those paths stay the network's
+// It never handles anything outside /app/ (/api/, /runtimes/, /open/, /s/ and the rest of the site; those paths stay the network's
 // even under a wider scope, since the runtimes check their bytes against the manifest and answer immutable), any non-GET or range request,
 // or the OAuth return (/app/?code=), and it never stores a response that is not a full 200 or that says Cache-Control: no-store.
 // A new build changes the hash, hence this file's bytes: the browser installs it, and on activate every older build's cache is deleted.
@@ -12,7 +12,7 @@ export interface WorkerBuild {
 }
 
 /** Site paths served by the Worker or other pages: never answered from this cache, whatever the scope. */
-const NETWORK_ONLY_PREFIXES: readonly string[] = ["/api/", "/busytex/", "/runtimes/", "/open/", "/s/"];
+const NETWORK_ONLY_PREFIXES: readonly string[] = ["/api/", "/runtimes/", "/open/", "/s/"];
 
 /** Every cache this worker creates starts with this, so activate can tell its own from anyone else's. */
 export const CACHE_PREFIX = "labshelf-app-";
