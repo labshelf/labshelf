@@ -338,3 +338,29 @@ describe("deriveSuggestedCiteKey", () => {
     expect(deriveSuggestedCiteKey("vaswani2017", keys)).toBeUndefined();
   });
 });
+
+describe("citations in a notebook", () => {
+  it.each([
+    ["See [@a, p. 4] and @b.", ["a", "b"]],
+    ["[-@a; @b2020x]", ["a", "b2020x"]],
+    ["@{odd key}? @{doi:10.1/x}", ["doi:10.1/x"]],
+    ["@smith:2020-ab: yes", ["smith:2020-ab"]],
+    ["mail a@b.com, \\@not, https://x.org/@me", []],
+    ["@fig-one @tbl-x @eq-y @sec-z @thm-t", []],
+    ["`@code` and <!-- @hidden --> @kept", ["kept"]],
+    ["```{python}\n@decorator\ndef f(): pass\n```\n\n@after", ["after"]],
+    ["~~~\n@no\n~~~\n@yes", ["yes"]],
+  ])("finds the keys of %j", (text, keys) => {
+    expect(scanCiteKeys("qmd", text)).toEqual(keys);
+  });
+
+  it("places each key at its own offsets, so a rename changes only it", () => {
+    const text = "```\n@a\n```\né @a and @ab, @{a}";
+    expect(findCiteKeyOccurrences("qmd", text).map(({ key, start, end }) => [key, text.slice(start, end)])).toEqual([["a", "a"], ["ab", "ab"], ["a", "a"]]);
+  });
+
+  it("lists headings outside cells and the header", () => {
+    const text = "---\n# not: one\n---\n# One {#sec-one}\n\n```{python}\n# comment\n```\n\n## Two ##\n#no\n";
+    expect(findSourceHeadings("qmd", text)).toEqual([{ line: 3, title: "One" }, { line: 9, title: "Two" }]);
+  });
+});

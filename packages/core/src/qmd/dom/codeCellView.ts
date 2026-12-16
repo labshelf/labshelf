@@ -5,12 +5,12 @@ import type { Decoration, EditorView, NodeView, NodeViewConstructor } from "pros
 import { renderElement } from "../../ui/dom/index.js";
 import { completionStatus } from "@codemirror/autocomplete";
 import type { EditorView as CodeEditorView, KeyBinding } from "@codemirror/view";
-import type { CellLanguage, CellResult, CellRunInfo } from "../compute/index.js";
+import { toCellLanguage, type CellLanguage, type CellResult, type CellRunInfo } from "../compute/index.js";
 import { paramValues, type CellParamValue } from "../item/index.js";
 import type { CellParamValues } from "./cellParamStrip.js";
 import { createCellParams, type CellParams } from "./codeCellParams.js";
 import { createCodeCellEditor, setCodeCellEditable, setCodeCellLanguage, syncCodeCellEditor } from "./codeCellEditor.js";
-import { exitNode, fenceCellLanguage, isNoteCell, registerCellControls, registerNodeEditor, setViewNodeAttribute, type CellControls, type EditSide } from "./inlineViews.js";
+import { displayLanguageOf, exitNode, fenceCellLanguage, isNoteCell, registerCellControls, registerNodeEditor, setViewNodeAttribute, type CellControls, type EditSide } from "./inlineViews.js";
 import { CELL_RAN_EVENT } from "./cellRunStatus.js";
 import { cellLanguageName, cellSummary, type CellSummary } from "./cellSummary.js";
 import { advancedOf, collapsedSummary, setFold } from "./foldPlugin.js";
@@ -212,7 +212,8 @@ class CodeCellView implements NodeView {
    * folds behind its outputs and one without behind its summary line. An unfolded cell with a result leaves its line to the outputs.
    */
   private showPanel(): void {
-    if (!this.hasOutput && (this.node.attrs.code as string).trim() === "") this.open = true;
+    const lang = this.node.attrs.lang as string | null;
+    if (!this.hasOutput && ((this.node.attrs.code as string).trim() === "" || displayLanguageOf(lang) !== undefined)) this.open = true;
     const shown = !this.panel.hidden;
     this.panel.hidden = !this.advanced && !this.open;
     // The code editor measured nothing while hidden.
@@ -269,7 +270,8 @@ class CodeCellView implements NodeView {
   private render(): void {
     const label = readCellLabel(this.node.attrs.options as string);
     this.renderActions();
-    setCodeCellLanguage(this.editor, this.language());
+    const shown = displayLanguageOf(this.node.attrs.lang as string | null);
+    setCodeCellLanguage(this.editor, shown === undefined ? this.language() : toCellLanguage(shown));
     this.dom.dataset.cellLabel = label;
     this.cellParams.render();
     const code = this.node.attrs.code as string;

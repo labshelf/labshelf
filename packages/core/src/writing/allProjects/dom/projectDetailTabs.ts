@@ -9,7 +9,7 @@ import {
   type ProjectRow, type ProjectSourceLine,
 } from "../projectModel.js";
 
-const FORMAT_NAME = { latex: "LaTeX", typst: "Typst" } as const;
+const FORMAT_NAME = { latex: "LaTeX", typst: "Typst", qmd: "Notebook" } as const;
 const BUILD_STATUS: Record<ProjectBuildState, string> = {
   ok: "Built", warnings: "Built, with warnings", failed: "Build failed", building: "Building", earlier: "Built", never: "Never built",
 };

@@ -2,7 +2,7 @@
 import { randomHex } from "../../encoding/index.js";
 import { ensureCiteKey, createLibraryLayout } from "../../library/index.js";
 import type { PathOps } from "../../path/index.js";
-import { deriveTemplatePathProblem, deriveTemplateTreeProblem, type ProjectTemplate, type TemplateFile } from "../../templates/index.js";
+import { deriveTemplatePathProblem, deriveTemplateStructureProblem, deriveTemplateTreeProblem, type ProjectTemplate, type TemplateFile } from "../../templates/index.js";
 import type { ProjectEntry } from "./projectEntry.js";
 import {
   PROJECT_FILE, parseProjectFile, serializeProjectFile, updateProjectFile, deriveProjectIdSlug,
@@ -68,15 +68,18 @@ function checkTemplateFiles(template: ProjectTemplate, files: readonly TemplateF
     const problem = deriveTemplatePathProblem(file.path);
     if (problem !== undefined) { throw new Error(`template ${template.id}: ${problem}`); }
   }
-  const treeProblem = deriveTemplateTreeProblem(files.map((file) => ({ path: file.path, size: file.bytes.byteLength })));
+  const tree = files.map((file) => ({ path: file.path, size: file.bytes.byteLength }));
+  // The size limits guard against downloads; a notebook is made from the user's own files, whose data may be large.
+  const treeProblem = template.kind === "notebook" ? deriveTemplateStructureProblem(tree) : deriveTemplateTreeProblem(tree);
   if (treeProblem !== undefined) { throw new Error(`template ${template.id}: ${treeProblem}`); }
   if (!files.some((file) => file.path === template.main)) {
     throw new Error(`template ${template.id}: main file "${template.main}" is not among its files`);
   }
 }
 
-function projectSettings(id: string, template: ProjectTemplate): ProjectSettings {
-  const { format, main, engine } = template;
+function projectSettings(id: string, template: ProjectTemplate, title: string): ProjectSettings {
+  const { kind, format, main, engine } = template;
+  if (kind === "notebook") { return { id, kind, format, main, ...(title === id ? {} : { title }) }; }
   // A typst template's engine is "typst", which labshelf.yaml never stores.
   return format === "latex" && engine !== undefined && engine !== "typst" ? { id, format, main, engine } : { id, format, main };
 }
@@ -101,7 +104,9 @@ export async function createProjectFromTemplate(
       await fs.writeFile(paths.join(staging, ...file.path.split("/")), file.bytes);
     }
     step = `writing ${PROJECT_FILE}`;
-    await fs.writeText(paths.join(staging, PROJECT_FILE), serializeProjectFile(projectSettings(id, template)));
+    await fs.writeText(paths.join(staging, PROJECT_FILE), serializeProjectFile(projectSettings(id, template, request.title)));
+    // Cells run in the project folder, so `data/x.csv` is where a notebook's files are expected.
+    if (template.kind === "notebook") { await fs.ensureDir(paths.join(staging, "data")); }
     step = `moving into ${folder}`;
     // A folder that appeared since the id was claimed is never reused or merged into, whatever the store's rename does.
     if ((await fs.stat(folder)) !== undefined) { throw new Error(`${folder} already exists`); }
@@ -127,7 +132,7 @@ async function checkIdIsFree(context: ProjectCatalogContext, libraryRoot: string
 
 /** Registers a folder outside the library as a project, writing labshelf.yaml only when the folder has none. Never touches anything in the folder but labshelf.yaml (its git repository included). */
 export async function addExistingFolder(
-  context: ProjectCatalogContext, libraryRoot: string, request: { folder: string; format: ProjectFormat },
+  context: ProjectCatalogContext, libraryRoot: string, request: { folder: string; format: ProjectFormat; kind?: "notebook" | undefined },
 ): Promise<ProjectEntry> {
   const { fs, paths, logger, registry } = context;
   const folder = paths.resolve(request.folder);
@@ -138,7 +143,7 @@ export async function addExistingFolder(
   const existing = await readOptionalText(fs, file);
   if (existing === undefined) {
     const id = await createProjectId(context, libraryRoot, paths.basename(folder));
-    await fs.writeText(file, serializeProjectFile({ id, format: request.format }));
+    await fs.writeText(file, serializeProjectFile({ id, ...(request.kind ? { kind: request.kind } : {}), format: request.format }));
   } else {
     const parsed = parseProjectFile(existing);
     if (!parsed.ok) { throw new Error(`${file}: ${parsed.reason}`); }

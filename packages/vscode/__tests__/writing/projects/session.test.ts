@@ -144,6 +144,24 @@ describe("projectSession", () => {
       expect(previews.setInlineShown).not.toHaveBeenCalled();
     });
 
+    it("opens a notebook in the notes editor and neither builds it nor shows a PDF", async () => {
+      const notebook = readyEntry("/code/nb", { main: "notebook.qmd", settings: { id: "nb", kind: "notebook", format: "latex" } });
+      const { session, previews } = setup([notebook]);
+      await session.open(notebook);
+      expect(executeCommand).toHaveBeenCalledWith("vscode.openWith", expect.objectContaining({ fsPath: "/code/nb/notebook.qmd" }), "labshelf.notesEditor");
+      expect(executeCommand).not.toHaveBeenCalledWith("labshelf.writing.build");
+      expect(previews.setInlineShown).not.toHaveBeenCalled();
+    });
+
+    it("never creates a notebook's main file that is missing: it may still be syncing", async () => {
+      const notebook = readyEntry("/code/nb", { main: "notebook.qmd", settings: { id: "nb", kind: "notebook", format: "latex" } });
+      const { session } = setup([notebook]);
+      stat.mockRejectedValueOnce(new Error("ENOENT"));
+      await session.open(notebook);
+      expect(vscode.workspace.fs.writeFile).not.toHaveBeenCalled();
+      expect(window["showWarningMessage"]).toHaveBeenCalledWith(expect.stringContaining("notebook.qmd of \"nb\" is missing"));
+    });
+
     it("keeps the same project open when it is opened again", async () => {
       const { session } = setup();
       await session.open(a);

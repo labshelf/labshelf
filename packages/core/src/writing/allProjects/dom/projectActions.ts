@@ -65,7 +65,7 @@ export interface ProjectMenuContext {
 
 /** The host commands that apply to `row`, a separator between command groups. */
 function hostEntries(row: ProjectRow, ctx: ProjectMenuContext): MenuEntry[] {
-  const shown = ctx.commands.filter((c) => !c.externalOnly || row.external).sort((a, b) => a.group - b.group);
+  const shown = ctx.commands.filter((c) => (!c.externalOnly || row.external) && !(c.manuscriptOnly && row.format === "qmd")).sort((a, b) => a.group - b.group);
   const entries: MenuEntry[] = [];
   shown.forEach((c, i) => {
     if (i > 0 && shown[i - 1]!.group !== c.group) entries.push("separator");
@@ -98,7 +98,7 @@ export function createProjectMenuEntries(row: ProjectRow, ctx: ProjectMenuContex
     [open, rename,
       { label: "Duplicate…", icon: "copy", onSelect: () => void copyProject(row, post) },
       { label: "Move to folder…", icon: "folder-move", onSelect: () => void moveProject(row, ctx.rows, post) }],
-    [{ label: "Build now", onSelect: () => post({ type: "build", id: row.id }) },
+    row.format === "qmd" ? [] : [{ label: "Build now", onSelect: () => post({ type: "build", id: row.id }) },
       { label: "Open build log", onSelect: () => post({ type: "openLog", id: row.id }) }],
     hostEntries(row, ctx),
     ctx.sharing ? createProjectShareMenuEntries(ctx.sharing, { id: row.id, shared: !!row.shared }) : [],

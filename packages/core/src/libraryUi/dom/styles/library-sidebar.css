@@ -83,6 +83,7 @@
 }
 .tree-ref.tex { color: var(--ls-file-tex); }
 .tree-ref.typ { color: var(--ls-file-typ); }
+.tree-ref.nb { color: var(--ls-green); }
 .tree-count { flex-shrink: 0; margin-left: var(--ls-space-4); font-family: var(--ls-mono); font-size: var(--ls-text-md); font-variant-numeric: tabular-nums; color: var(--ls-desc); }
 /* A folder's paper count shows only under the pointer, so the tree reads as plain names like the Explorer. */
 .tree-row[data-path] .tree-count, .tree-row[data-tag] .tree-count, .tree-row[data-project-folder] .tree-count { visibility: hidden; }

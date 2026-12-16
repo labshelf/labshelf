@@ -4,6 +4,7 @@
 // CONTRACT: documents/contracts/qmd-items.md#cell-parameters
 import { deriveTextSha256Hex } from "../../hash/index.js";
 import { formatPlotSpec, parsePlotSpec, type PlotSpec } from "./plotSpec.js";
+import { assignCellNames } from "./cellNames.js";
 import { readAttribute, formatDivOpener, isBalanced, extractLineContent, parseDivOpener, splitLines, findTopLevelDivs, findCodeFences } from "./itemFile.js";
 
 export const OUTPUT_CLASS = "labshelf-output";
@@ -27,7 +28,8 @@ export interface CreateOutputInput {
   readonly cell: string;
   readonly source: string;
   readonly engine: string;
-  readonly ran: string;
+  /** ISO time of the run; absent when it is not known, as for an output that came with an imported notebook. */
+  readonly ran?: string | undefined;
   /** Written as the `params` attribute (see `formatOutputParams`) when the cell has parameters. */
   readonly params?: string;
   readonly content: string;
@@ -39,8 +41,8 @@ const LABEL_LINE = /^#\|[ \t]*label:[ \t]*(.*?)[ \t]*$/;
 /** The opener of a raw block of another format (```` ```{=latex} ````, ```` ```{=labshelf-svg} ````): never a code cell. */
 const RAW_FENCE = /^ {0,3}(?:`{3,}|~{3,})[ \t]*\{=/;
 
-/** A code cell of an item body by line index: its fences, its `#| label:` (undefined without one) and its 1-based position among the cells. */
-export interface CellFence { readonly open: number; readonly close: number; readonly label: string | undefined; readonly position: number }
+/** A code cell of an item body by line index: its fences, its `#| label:` (undefined without one), its 1-based position among the cells and the name it answers to (`assignCellNames`). */
+export interface CellFence { readonly open: number; readonly close: number; readonly label: string | undefined; readonly position: number; readonly name: string }
 
 /** Whether `line` opens a raw block of another format rather than a code cell. */
 export function isRawFenceOpener(line: string): boolean {
@@ -50,13 +52,14 @@ export function isRawFenceOpener(line: string): boolean {
 /** The code cells of `lines` in order, as the editor reads them: a raw-format fence and a fence inside a div (an output, a figure, a callout) are not cells. */
 export function findCellFences(lines: readonly string[]): CellFence[] {
   const divs = findTopLevelDivs(lines);
-  const cells: CellFence[] = [];
+  const cells: Omit<CellFence, "name">[] = [];
   for (const [open, close] of findCodeFences(lines)) {
     if (divs.some((div) => open > div.open && open < div.close) || isRawFenceOpener(extractLineContent(lines[open]!))) { continue; }
     const label = lines.slice(open + 1, close).map((line) => LABEL_LINE.exec(extractLineContent(line))?.[1]).find((value) => value !== undefined);
     cells.push({ open, close, label, position: cells.length + 1 });
   }
-  return cells;
+  const names = assignCellNames(cells.map((cell) => cell.label));
+  return cells.map((cell, index) => ({ ...cell, name: names[index]! }));
 }
 
 /** Output blocks at the top level of `body`; a block without `cell` or `source` is text, not an output. */
@@ -93,7 +96,8 @@ export function formatOutput(output: CreateOutputInput, eol = "\n"): string {
   const opener = formatDivOpener({
     classes: [OUTPUT_CLASS],
     pairs: [
-      ["cell", output.cell], ["source", output.source], ["engine", output.engine], ["ran", output.ran],
+      ["cell", output.cell], ["source", output.source], ["engine", output.engine],
+      ...(output.ran === undefined ? [] : [["ran", output.ran] as [string, string]]),
       ...(output.params === undefined ? [] : [["params", output.params] as [string, string]]),
       ...(output.status === undefined ? [] : [["status", output.status] as [string, string]]),
     ],

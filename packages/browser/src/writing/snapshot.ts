@@ -3,6 +3,7 @@ import {
   buildChecklist, deriveChecklistSidebarNodes, deriveCitationSections, deriveNestedHeadings, findOutlineHeadings, nestSourceNotes, posixPathOps, createDeckShortcutRows, listProjectDeckFiles, listProjectFileTree, readChecklistSignals, createSectionPlacer, createLibraryCodeSource,
   type ChecklistGrouping, type DeckKind, type HeadingNode, type NoteTask, type ProjectNotesStore, type ILogger, type LibraryFileSystem, type OutlineHeading, type ProjectEntry, type ProjectReadContext,
   type SidebarOpenProject, type SidebarProjectTree, type SidebarTreeNode,
+  deriveSourceMarkup,
 } from "@labshelf/core";
 import { QMD_VOCABULARY } from "@labshelf/core/dom";
 
@@ -37,7 +38,7 @@ function outlineNodes(main: string, headings: HeadingNode<OutlineHeading>[]): Si
 async function readOutline(context: ProjectReadContext, project: ReadyProject): Promise<SidebarTreeNode[]> {
   if (project.main === undefined) { return []; }
   const text = await context.fs.readText(context.paths.join(project.folder, project.main));
-  return outlineNodes(project.main, deriveNestedHeadings(findOutlineHeadings(project.settings.format, text)));
+  return outlineNodes(project.main, deriveNestedHeadings(findOutlineHeadings(deriveSourceMarkup(project.settings), text)));
 }
 
 async function checklistNodes(context: ProjectReadContext, project: ReadyProject, grouping: ChecklistGrouping, notes: SessionNotes | undefined): Promise<SidebarTreeNode[]> {
@@ -77,7 +78,7 @@ export function createOpenProjectSnapshot({ fs, logger, notes }: OpenProjectSnap
       guard("checklist", entry, () => checklistNodes(context, entry, grouping, notes)),
     ]);
     return {
-      id: entry.folder, name: entry.settings.title ?? entry.settings.id, format: entry.settings.format,
+      id: entry.folder, name: entry.settings.title ?? entry.settings.id, format: deriveSourceMarkup(entry.settings),
       trees: [
         { view: "files", title: "Files", actions: [...(notes ? [{ action: "newNote", label: `New ${QMD_VOCABULARY.item}`, icon: "plus" as const }] : []), { action: "importFiles", label: "Import files from your computer", icon: "upload" }, { action: "history", label: "History", icon: "history" }, { action: "comments", label: "Comments", icon: "message" }], nodes: files, empty: "No files." },
         { view: "outline", title: "Outline", actions: [], nodes: outline, empty: "Open a source file to see its outline." },

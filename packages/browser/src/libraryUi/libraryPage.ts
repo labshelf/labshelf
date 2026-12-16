@@ -386,6 +386,11 @@ async function boot(): Promise<void> {
     onSelection: (ids) => hub.publish("list", ids.length ? { kind: "paper", ids } : null),
     openPaper: async (paperId) => { workspace.openTab("paper", { paperId }); },
     openPaperNotes: (paperId) => { workspace.openTab("paper-notes", { paperId }); },
+    notebookFromNotes: async (paper) => {
+      if (!project) throw new Error("LabShelf is still loading the projects; try again in a moment.");
+      const { createBrowserProjectContent, createNotebookFromPaper } = await import("../writing/index.js");
+      await createNotebookFromPaper({ fs, data: createBrowserProjectContent({ fs, logger: log }), session: project.services.session }, paper);
+    },
   });
   // The invitations exist once the Projects load; they hold the identity the directory row is registered with.
   const registerDirectory = async (): Promise<void> => {

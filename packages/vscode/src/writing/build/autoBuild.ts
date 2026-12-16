@@ -53,6 +53,9 @@ export interface LatexOpenBuildDeps {
   request(projectFolder: string, root: string): Promise<unknown>;
 }
 
+/** A notebook reads as "latex" but compiles nothing: typing in it must not save it, nor opening its folder build it. */
+const isLatexProject = (project: ReadyProject | undefined): boolean => project?.settings.format === "latex" && project.settings.kind !== "notebook";
+
 /** Builds each open LaTeX project once per session, so its PDF matches its sources without waiting for a save. */
 export function registerLatexOpenBuild(deps: LatexOpenBuildDeps): void {
   const built = new Set<string>();
@@ -60,7 +63,7 @@ export function registerLatexOpenBuild(deps: LatexOpenBuildDeps): void {
   const buildOpened = (): void => {
     const open = new Set((vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath));
     for (const project of deps.projects.list()) {
-      if (project.kind !== "ready" || project.settings.format !== "latex" || !project.main) { continue; }
+      if (project.kind !== "ready" || !isLatexProject(project) || !project.main) { continue; }
       if (!open.has(project.folder) || built.has(project.folder) || !autoCompile.allows("save")) { continue; }
       built.add(project.folder);
       deps.request(project.folder, project.main).catch((error: unknown) =>
@@ -79,7 +82,7 @@ export interface LatexTypingWritesDeps {
 
 function isLatexSource(projects: LatexTypingWritesDeps["projects"], file: vscode.Uri): boolean {
   if (file.scheme !== "file") { return false; }
-  return findOwningProject(projects, file.fsPath)?.settings.format === "latex";
+  return isLatexProject(findOwningProject(projects, file.fsPath));
 }
 
 /** Saves a LaTeX source shortly after typing stops, so the save trigger compiles it, while auto compile is in typing mode. */
@@ -129,7 +132,7 @@ export interface LatexWriteBuildsDeps {
 function latexProjectOf(projects: LatexWriteBuildsDeps["projects"], file: vscode.Uri): ReadyProject | undefined {
   if (file.scheme !== "file") { return undefined; }
   const project = findOwningProject(projects, file.fsPath);
-  return project?.settings.format === "latex" ? project : undefined;
+  return isLatexProject(project) ? project : undefined;
 }
 
 /** Starts a build of the saved file's root after each save of a LaTeX project's sources, while auto compile is on. */
@@ -213,7 +216,7 @@ export function registerLatexWorkshopNotice(deps: NoticeDeps): void {
     if (deps.context.workspaceState.get<boolean>(SHOWN_KEY)) { return; }
     if (!vscode.extensions.getExtension(LATEX_WORKSHOP_ID)) { return; }
     const project = readActiveProject(deps.projects);
-    if (project?.settings.format === "latex") { void showNotice(deps); }
+    if (isLatexProject(project)) { void showNotice(deps); }
   };
   deps.context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(check));
   check();

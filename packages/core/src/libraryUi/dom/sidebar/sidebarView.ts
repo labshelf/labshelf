@@ -310,8 +310,10 @@ function renderTagRow(tag: string, count: number, current: boolean): HTMLElement
     `<span class="tree-twisty leaf">${renderIcon("chevron-down")}</span><span class="tree-label"><span class="tree-hash" aria-hidden="true">#</span>${escapeHtml(tag)}</span>${countHtml(count)}`);
 }
 
+const FORMAT_TAG = { latex: ["tex", "TEX"], typst: ["typ", "TYP"], qmd: ["nb", "NB"] } as const;
+
 export const formatLabel = (format: SidebarProject["format"]): string =>
-  format ? `<span class="tree-ref ${format === "latex" ? "tex" : "typ"}">${format === "latex" ? "TEX" : "TYP"}</span>` : `<span class="tree-ref"></span>`;
+  format ? `<span class="tree-ref ${FORMAT_TAG[format][0]}">${FORMAT_TAG[format][1]}</span>` : `<span class="tree-ref"></span>`;
 
 /** A folder of My projects; it exists only while a project sits under it. */
 export function renderProjectFolderRow(name: string, path: string, s: FolderRowState): HTMLElement {
@@ -319,7 +321,7 @@ export function renderProjectFolderRow(name: string, path: string, s: FolderRowS
     `<span class="tree-twisty">${renderIcon("chevron-down")}</span><span class="tree-label">${escapeHtml(name)}</span>` + countHtml(s.count));
 }
 
-/** A writing project: its format label (TEX or TYP, like a paper's REF), name and optional count. */
+/** A writing project: its format label (TEX, TYP or NB for a notebook, like a paper's REF), name and optional count. */
 export function renderProjectRow(p: SidebarProject, depth: number): HTMLElement {
   return renderTreeItem(`project:${p.id}`, depth, false, { "data-project": p.id, "aria-selected": "false", title: p.tooltip },
     `<span class="tree-twisty leaf">${renderIcon("chevron-down")}</span>${formatLabel(p.format)}<span class="tree-label">${escapeHtml(p.name)}</span>` +

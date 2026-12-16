@@ -2,7 +2,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-import { formatError, type CheckProblem, type FinishedBuild, type ILogger, type PdfjsLoader, type ProjectBuildResult, type ProjectEntry } from "@labshelf/core";
+import { formatError, isNotebookRoot, type CheckProblem, type FinishedBuild, type ILogger, type PdfjsLoader, type ProjectBuildResult, type ProjectEntry } from "@labshelf/core";
 import { ProjectBuildQueue, checkProject, type ProjectBuildDeps } from "@labshelf/core/node";
 import { runSafely } from "../../../command/index.js";
 import { readBuiltPdf } from "../../preview/index.js";
@@ -48,6 +48,11 @@ export class LatexBuilds {
     const session = this.deps.host.current();
     const project = this.project(projectFolder);
     if (!session || !project || (trigger !== "command" && this.declined.has(projectFolder))) { return undefined; }
+    // Every trigger (open, save, focus, preview, command) comes through here, so a notebook never reaches TeX nor asks to install it.
+    if (isNotebookRoot(root || project.main || "")) {
+      if (trigger === "command") { await vscode.window.showInformationMessage(`"${project.settings.title ?? project.settings.id}" is a notebook: run its cells with Run all. There is no PDF to build.`); }
+      return undefined;
+    }
     if (!project.main) {
       this.deps.previews.couldNotBuild?.(projectFolder, NO_MAIN_DETAIL);
       // Only the command asks: a save or a preview attach would raise the modal again every time.
@@ -100,7 +105,7 @@ export class LatexBuilds {
       return undefined;
     }
     if (result.status === "no-main") { this.deps.previews.couldNotBuild?.(project.folder, NO_MAIN_DETAIL); }
-    if (result.status === "cancelled" || result.status === "no-main") { return undefined; }
+    if (result.status === "cancelled" || result.status === "no-main" || result.status === "notebook") { return undefined; }
     this.declined.delete(project.folder);
     this.deps.diagnostics.publish(path.join(project.folder, root), result.problems);
     this.deps.previews.finished(project, root, result, trigger);
@@ -165,6 +170,10 @@ async function checkBeforeSubmitting(deps: CheckCommandDeps, diagnostics: Projec
     const project = entry?.kind === "ready" ? entry : readActiveProject(deps.projects);
     if (!project) {
       await vscode.window.showInformationMessage("Open a file of a writing project to check it.");
+      return;
+    }
+    if (project.settings.kind === "notebook") {
+      await vscode.window.showInformationMessage("Check Before Submitting reads a manuscript's PDF. Use Restart and run all to check a notebook.");
       return;
     }
     // The check reads the PDF of the sources as they are now, so it builds first.

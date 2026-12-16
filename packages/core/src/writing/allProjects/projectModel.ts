@@ -1,5 +1,5 @@
 // Models the All projects page: its rows, detail pane, storage port, view state and derived groups, and the deadline text.
-import type { ProjectFormat, ProjectSubmission } from "../project/index.js";
+import type { ProjectSubmission, SourceMarkup } from "../project/index.js";
 
 /** The page keeps each place apart: archived and trashed projects never mix with the others. */
 export type ProjectPlace = "projects" | "archived" | "trash";
@@ -13,14 +13,16 @@ export interface BuildMark {
   at?: number;
 }
 
-export type CreateProjectKind = "blank" | "template" | "folder";
+/** `blank` is a manuscript and `notebook` an empty notebook; `ipynb` is a notebook made from a Jupyter file. */
+export const CREATE_PROJECT_KINDS = ["blank", "notebook", "template", "ipynb", "folder"] as const;
+export type CreateProjectKind = (typeof CREATE_PROJECT_KINDS)[number];
 
 export interface ProjectRow {
   /** The project's key: its folder. */
   id: string;
   title: string;
-  /** Absent when the project's labshelf.yaml cannot be read. */
-  format?: ProjectFormat;
+  /** "qmd" is a notebook, which runs its cells and never builds. Absent when the project's labshelf.yaml cannot be read. */
+  format?: SourceMarkup;
   /** Sidebar folder, segments joined by "/"; absent at the top level. */
   folder?: string;
   place: ProjectPlace;
@@ -51,6 +53,8 @@ export interface ProjectMenuCommand {
   /** Rows of the same group sit together between separators. */
   group: number;
   externalOnly?: boolean;
+  /** Left out of a notebook's menu. */
+  manuscriptOnly?: boolean;
 }
 
 export interface ProjectBuildReport extends BuildMark {
@@ -108,6 +112,8 @@ export interface ProjectPaneContent {
   id: string;
   /** Absolute project folder. */
   location: string;
+  /** Absent for a manuscript; a notebook has no build, pages or limits to show. */
+  kind?: "notebook";
   /** The LaTeX engine, or "Typst <version>". */
   engine?: string;
   /** Pages of the last PDF. */

@@ -102,7 +102,7 @@ export class TypstBuilds {
       const result = await this.deps.queue.request(project, { root, onCompile: () => this.deps.previews.building(projectFolder, root) });
       if (result.status === "no-main") { this.deps.previews.couldNotBuild?.(projectFolder, NO_MAIN_DETAIL); }
       if (result.status === "toolchain-missing") { this.deps.previews.couldNotBuild?.(projectFolder, TYPST_UNAVAILABLE_DETAIL); }
-      if (result.status === "cancelled" || result.status === "no-main" || result.status === "toolchain-missing") { return undefined; }
+      if (result.status === "cancelled" || result.status === "no-main" || result.status === "notebook" || result.status === "toolchain-missing") { return undefined; }
       const errors = result.problems.filter((problem) => problem.severity === "error").length;
       this.deps.diagnostics.publish(path.join(project.folder, root), result.problems);
       this.deps.previews.finished(project, root, result, trigger);

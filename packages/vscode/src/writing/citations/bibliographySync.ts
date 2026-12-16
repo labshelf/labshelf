@@ -1,8 +1,8 @@
 // Keeps each project's labshelf.bib current, one update at a time.
 import * as vscode from "vscode";
 
-import { DEFAULT_BIBLIOGRAPHY, formatError } from "@labshelf/core";
-import type { ReadyProject } from "../projects/index.js";
+import { DEFAULT_BIBLIOGRAPHY, formatError, isNotebookRoot } from "@labshelf/core";
+import { findOwningProject, type ReadyProject } from "../projects/index.js";
 import { findCitingProject, openEditorSources, type CitationWorkspace } from "./backlinks.js";
 
 export class BibliographySync {
@@ -11,9 +11,10 @@ export class BibliographySync {
 
   constructor(private readonly workspace: CitationWorkspace) {}
 
-  /** Updates the bibliography of the project owning the file; a file outside a ready project is ignored. */
+  /** Updates the bibliography of the project owning the file, a manuscript's source or a notebook; a file outside a ready project is ignored. */
   update(file: string): Promise<void> {
-    const project = findCitingProject(this.workspace.projects, file);
+    const owner = isNotebookRoot(file) ? findOwningProject(this.workspace.projects, file) : undefined;
+    const project = owner?.settings.kind === "notebook" ? owner : findCitingProject(this.workspace.projects, file);
     return project ? this.updateProject(project) : Promise.resolve();
   }
 

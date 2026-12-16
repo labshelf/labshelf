@@ -102,7 +102,7 @@ export function setFileText(doc: Doc, next: string, origin: unknown): void {
 
 // INVARIANT: id, folder, archived, trashed and shared are per user and never in this list.
 export const SHARED_SETTING_KEYS = [
-  "format", "main", "engine", "bibliography", "title", "figures", "values", "check", "target", "papers", "typst",
+  "kind", "format", "main", "engine", "bibliography", "title", "figures", "values", "check", "target", "papers", "typst",
 ] as const;
 
 /** Shared labshelf.yaml keys as plain JSON values. */

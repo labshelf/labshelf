@@ -80,14 +80,14 @@ async function listFromNote(text: string, notePath: string, title: string): Prom
   return Promise.all(found.map((entry) => entry.build()));
 }
 
-/** The code of each cell in `body`: by its `#| label:` option, or as `cell-<n>` (n-th cell, counted from 1) when it has none. Raw-format fences and fences inside divs are not cells. */
+/** The code of each cell in `body`: by its `#| label:` option, or by the free `cell-<n>` it answers to when it has none. Raw-format fences and fences inside divs are not cells. */
 function readCells(body: string): { labeled: Map<string, string>; unlabeled: Map<string, string> } {
   const lines = splitLines(body);
   const labeled = new Map<string, string>();
   const unlabeled = new Map<string, string>();
-  for (const { open, close, label, position } of findCellFences(lines)) {
+  for (const { open, close, label, name } of findCellFences(lines)) {
     const code = lines.slice(open + 1, close).join("");
-    if (label === undefined) { unlabeled.set(`cell-${position}`, code); } else if (!labeled.has(label)) { labeled.set(label, code); }
+    if (label === undefined) { unlabeled.set(name, code); } else if (!labeled.has(label)) { labeled.set(label, code); }
   }
   return { labeled, unlabeled };
 }

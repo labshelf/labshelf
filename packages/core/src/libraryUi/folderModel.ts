@@ -1,7 +1,7 @@
 // Derives the folders and trees the sidebar shows: the library tree, the folder tree, folder rules, project rows, text-layer state and the open project's trees.
 import { PAPERS_DIR, type FolderTreeNode, type LibrarySnapshot, findNode, checkFolderName } from "../library/index.js";
 import type { PaperRecord, TextLayerDetails } from "../model/index.js";
-import type { ProjectEntry } from "../writing/project/index.js";
+import { deriveSourceMarkup, type ProjectEntry } from "../writing/project/index.js";
 import type { LibraryFolderCount, ReadingList } from "../writing/citations/index.js";
 import type { TextLayerJobView } from "./protocol/index.js";
 import type { IconName } from "../ui/index.js";
@@ -90,7 +90,8 @@ export interface SidebarProject {
   id: string;
   name: string;
   /** Absent when the project's settings cannot be read. */
-  format?: "latex" | "typst";
+  /** "qmd" is a notebook. */
+  format?: "latex" | "typst" | "qmd";
   /** Folder path inside My projects, segments joined by "/"; absent at the top level. */
   folder?: string;
   /** Archived or trashed: left out of the tree, listed only in the All projects tab. */
@@ -119,6 +120,7 @@ export interface LastBuild { ok: boolean; at: Date }
 const pad = (value: number): string => String(value).padStart(2, "0");
 
 function engineOf(entry: ReadyEntry): string {
+  if (entry.settings.kind === "notebook") return "notebook";
   if (entry.settings.format === "typst") return "typst";
   return entry.settings.engine ?? "default compiler";
 }
@@ -144,7 +146,7 @@ export function createReadyProjectItem(
   return {
     id: entry.folder,
     name: entry.settings.title ?? entry.settings.id,
-    format: entry.settings.format,
+    format: deriveSourceMarkup(entry.settings),
     ...(entry.settings.folder ? { folder: entry.settings.folder } : {}),
     ...(entry.settings.archived || entry.settings.trashed ? { hidden: true as const } : {}),
     ...(entry.settings.shared ? { shared: true as const } : {}),
@@ -265,7 +267,8 @@ export interface SidebarProjectTree {
 export interface SidebarOpenProject {
   id: string;
   name: string;
-  format?: "latex" | "typst";
+  /** "qmd" is a notebook. */
+  format?: "latex" | "typst" | "qmd";
   trees: SidebarProjectTree[];
 }
 

@@ -162,9 +162,9 @@ function createView(session: Session): EditorView {
     markViews: { link: createLinkView() },
     // PLATFORM: without layout (jsdom, a detached host) ranges have no client rects and ProseMirror's scroll throws.
     handleScrollToSelection: () => typeof document.createRange().getClientRects !== "function",
-    dispatchTransaction(tr) {
+    dispatchTransaction(this: EditorView, tr) { // TRAP: a live note's Yjs binding dispatches before `view` exists; ProseMirror passes it as `this`.
       if (session.destroyed) return;
-      view.updateState(view.state.apply(tr));
+      this.updateState(this.state.apply(tr));
       session.gutter?.update(tr.docChanged);
       if (tr.docChanged && !tr.getMeta(EXTERNAL)) session.changed.call();
     },

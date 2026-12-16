@@ -1,7 +1,7 @@
 /** Reads and edits a project's Checklist through the file-system port: the open-item signals of its sources and the hand-added items in .labshelf/checklist.json. */
 import { readFigureBuildStates } from "../figures/index.js";
 import { readLatexProjectTexts, findUndefinedReferences } from "../../latex/index.js";
-import { readOptionalText, type ProjectEntry, type ProjectReadContext } from "../project/index.js";
+import { deriveSourceMarkup, readOptionalText, type ProjectEntry, type ProjectReadContext } from "../project/index.js";
 import {
   CHECKLIST_DIR, CHECKLIST_FILE, listManualItems, parseChecklistFile, serializeChecklistFile,
   type BrokenReference, type ChecklistDocument, type ChecklistSource, type ManualItem, type StaleFigure,
@@ -127,9 +127,10 @@ async function readLatexSources(context: ProjectReadContext, folder: string, mai
 }
 
 async function readSources(context: ProjectReadContext, project: ReadyProject, main: string): Promise<{ sources: ChecklistSource[]; brokenRefs: BrokenReference[] }> {
-  if (project.settings.format === "latex") { return readLatexSources(context, project.folder, main); }
+  const format = deriveSourceMarkup(project.settings);
+  if (format === "latex") { return readLatexSources(context, project.folder, main); }
   const text = await readProjectFile(context, project.folder, main);
-  return { sources: text === undefined ? [] : [{ path: main, format: "typst", text }], brokenRefs: [] };
+  return { sources: text === undefined ? [] : [{ path: main, format, text }], brokenRefs: [] };
 }
 
 async function readStaleFigures(context: ProjectReadContext, project: ReadyProject): Promise<StaleFigure[]> {

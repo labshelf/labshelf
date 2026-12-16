@@ -66,7 +66,8 @@ function readParagraph(lines: readonly Line[], start: number, nested: boolean): 
 const FENCE_START = /^ {0,3}(?:`{3}|~{3})/;
 const OPENER = /^(`{3,}|~{3,})(.*)$/;
 // A raw block of another format (`{=latex}`) keeps its `=`, so its language is never a cell language.
-const LANG = /^[ \t]*(?:\{(=?[^\s{}.#=]+)[^}]*\}|([^\s{`]+))/;
+// `{.python}` is Pandoc's code to show, not to run: it keeps its dot, so its language is no cell language either.
+const LANG = /^[ \t]*(?:\{(=?[^\s{}.#=]+|\.[^\s{}.#=]+)[^}]*\}|([^\s{`]+))/;
 
 /** A closed fence becomes a code cell; an indented one stays raw; an unclosed one turns the rest of its container raw. */
 function readCodeCell(lines: readonly Line[], start: number): BodyBlock | undefined {

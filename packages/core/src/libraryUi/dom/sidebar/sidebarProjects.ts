@@ -52,7 +52,7 @@ export const createProjectFolderKey = (path: string): string => `project-folder:
 
 // The Explorer's own title actions, in its order: new file, new folder, refresh, collapse all.
 export const createProjectListActions = (offers: ProjectOffers, canJoin: boolean): string =>
-  (offers.newBlank ? `<button class="ls-icon-btn" data-tree="blank" title="New blank project">${renderIcon("new-file")}</button>` : "") +
+  (offers.newBlank ? `<button class="ls-icon-btn" data-tree="blank" title="New project">${renderIcon("new-file")}</button>` : "") +
   (offers.projectFolders ? `<button class="ls-icon-btn" data-tree="project-folder" title="New folder">${renderIcon("new-folder")}</button>` : "") +
   (canJoin ? `<button class="ls-icon-btn" data-tree="join" title="Join Shared Project" aria-label="Join Shared Project">${renderIcon("link")}</button>` : "") +
   `<button class="ls-icon-btn" data-tree="project-refresh" title="Refresh">${renderIcon("reload")}</button>` +
@@ -63,7 +63,7 @@ const emptyButton = (action: string, label: string, glyph: "plus" | "folder-plus
 
 function emptyState(offers: ProjectOffers, canJoin: boolean): HTMLElement {
   const buttons = (offers.templates ? emptyButton("browse", "Browse templates", "plus") : "") +
-    (offers.newBlank ? emptyButton("blank", "New blank project", "folder-plus") : "") +
+    (offers.newBlank ? emptyButton("blank", "New project", "folder-plus") : "") +
     (offers.addExisting ? emptyButton("add", "Add existing folder", "folder-open") : "") +
     (canJoin ? emptyButton("join", "Join shared project", "link") : "");
   return renderElement("div", { class: "tree-empty", html: buttons ? `No projects yet.<div class="tree-empty-actions">${buttons}</div>` : "No projects yet." });

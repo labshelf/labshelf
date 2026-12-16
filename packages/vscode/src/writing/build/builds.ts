@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 
 import { deriveRootFormat, type BuildSchedule, type BuildOptions, type FinishedBuild, type LatexEngine, type LocatedProblem, type ProjectFormat } from "@labshelf/core";
 import type { ActiveSource } from "../activeSource.js";
-import { findOwningProject, type ReadyProject } from "../projects/index.js";
+import { findOwningProject, readActiveTabUri, type ReadyProject } from "../projects/index.js";
 import type { BuildRootOf, WritingProjects } from "../projects/index.js";
 import { readAutoCompileMode } from "./autoBuild.js";
 import { writeEngine, type WriteEngineDeps } from "./toolchain.js";
@@ -165,7 +165,10 @@ interface BuildCommandDeps {
 async function buildActive(deps: BuildCommandDeps): Promise<void> {
   const project = readActiveProject(deps.projects, deps.activeSource);
   if (!project) {
-    await vscode.window.showInformationMessage("Open a file of a writing project to build it.");
+    // A notebook's editor is no source editor, so only its tab says which project the user means.
+    const shown = readActiveTabUri();
+    const notebook = shown?.scheme === "file" && findOwningProject(deps.projects, shown.fsPath)?.settings.kind === "notebook";
+    await vscode.window.showInformationMessage(notebook ? "A notebook has no PDF to build: run its cells with Run all." : "Open a file of a writing project to build it.");
     return;
   }
   await vscode.workspace.saveAll(false);

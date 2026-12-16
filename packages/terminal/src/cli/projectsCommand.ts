@@ -13,7 +13,7 @@ function describeProject(entry: ProjectEntry) {
   }
   const { settings } = entry;
   return {
-    kind: entry.kind, id: settings.id, name: settings.title ?? settings.id, format: settings.format, main: entry.main ?? null,
+    kind: entry.kind, id: settings.id, name: settings.title ?? settings.id, format: settings.kind ?? settings.format, main: entry.main ?? null,
     folder: entry.folder, location: entry.location,
   };
 }

@@ -9,7 +9,7 @@ import { BIBLIOGRAPHY_HEADER, parseBibEntries } from "../citations/index.js";
 import { deriveProjectBibEntries, type ProjectBibFile } from "./projectBibEntries.js";
 import { deriveProjectOutline } from "./projectOutline.js";
 import {
-  DEFAULT_BIBLIOGRAPHY, listBuildRootFileNames, listVersions, readOptionalText, type ProjectReadContext, type ProjectSettings,
+  DEFAULT_BIBLIOGRAPHY, deriveSourceMarkup, listBuildRootFileNames, listVersions, readOptionalText, type ProjectReadContext, type ProjectSettings,
   type ReadyProject,
 } from "../project/index.js";
 import type { BuildProblem, BuildSources, ProjectLibraryDeps } from "./projectLibrary.js";
@@ -22,14 +22,14 @@ interface ProjectSourceTexts {
   pieces: ReadingOrderPiece[];
 }
 
-/** A LaTeX project reads its include tree; a Typst project reads its main file alone. A missing main file gives no sources. */
+/** A LaTeX project reads its include tree; a Typst project or a notebook reads its main file alone. A missing main file gives no sources. */
 async function readProjectSources(
   { fs, paths }: ProjectReadContext, folder: string, settings: ProjectSettings,
 ): Promise<ProjectSourceTexts> {
   const main = settings.main;
   if (main === undefined) { return { paths: [], pieces: [] }; }
   const read = (relativePath: string): Promise<string | undefined> => readOptionalText(fs, paths.join(folder, relativePath));
-  if (settings.format === "typst") {
+  if (settings.format === "typst" || settings.kind === "notebook") {
     const text = await read(main);
     return text === undefined ? { paths: [], pieces: [] } : { paths: [main], pieces: [{ text, path: main, line: 0 }] };
   }
@@ -103,8 +103,8 @@ export async function readProjectPaneContent(context: ProjectReadContext, reques
   const sources = (await read("sources", () => readProjectSources(context, folder, settings))) ?? { paths: [], pieces: [] };
   const [pdf, bibEntries, outline, bibliography, versions, log] = await Promise.all([
     request.pdf === undefined ? undefined : read("PDF", () => pdfPages(context, request.pdfjs, request.pdf!, countUpTo)),
-    read("bibliography entries", async () => deriveProjectBibEntries(settings.format, sources.pieces, papers, await readBibFiles(context, folder, settings))),
-    read("outline", async () => deriveProjectOutline(settings.format, sources.pieces)),
+    read("bibliography entries", async () => deriveProjectBibEntries(deriveSourceMarkup(settings), sources.pieces, papers, await readBibFiles(context, folder, settings))),
+    read("outline", async () => deriveProjectOutline(deriveSourceMarkup(settings), sources.pieces)),
     read("bibliography", () => bibliographySummary(context, folder, settings)),
     read("versions", () => listVersions(context, folder)),
     request.log === undefined ? undefined : read("log", () => logName(context, request.log!)),
@@ -113,6 +113,7 @@ export async function readProjectPaneContent(context: ProjectReadContext, reques
   const check = settings.check;
   return {
     id, location: folder, build,
+    ...(settings.kind ? { kind: settings.kind } : {}),
     ...(engine === undefined ? {} : { engine }),
     ...(pdf === undefined ? {} : { pages: pdf.pages }),
     limits: {

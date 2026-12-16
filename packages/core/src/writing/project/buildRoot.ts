@@ -19,6 +19,19 @@ export function deriveRootFormat(projectFormat: ProjectFormat, root: string): Pr
   return extension === EXTENSION.typst ? "typst" : extension === EXTENSION.latex ? "latex" : projectFormat;
 }
 
+/** Tells whether a root is a notebook file, which runs its cells and never builds to a PDF. */
+export function isNotebookRoot(root: string): boolean {
+  return extensionOf(root).toLowerCase() === ".qmd";
+}
+
+export const NOTEBOOK_MAIN = "notebook.qmd";
+
+/** The notebooks at a folder's root: `notebook.qmd` first, then `index.qmd`, then alphabetical. */
+export function findNotebookCandidates(fileNames: readonly string[]): string[] {
+  const rank = (name: string): number => (name === NOTEBOOK_MAIN ? 0 : name === "index.qmd" ? 1 : 2);
+  return fileNames.filter(isNotebookRoot).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
 const CONVENTIONAL_MAIN: Record<ProjectFormat, string> = { latex: "main.tex", typst: "main.typ" };
 
 // A commented-out `% \documentclass` does not count: the line must start with the command.

@@ -4,6 +4,7 @@ import type { Node as ProseNode } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import { renderElement } from "../../ui/dom/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
+import { assignCellNames } from "../item/index.js";
 import type { CellRunEnd, NotebookCell } from "../noteRuns.js";
 import { CELL_CANCEL_EVENT, CELL_END_EVENT } from "./cellRunStatus.js";
 import { cellControlsAt, fenceCellLanguage, isNoteCell, type CellControls } from "./inlineViews.js";
@@ -20,7 +21,7 @@ export function sectionKey(level: number, text: string, occurrence: number): str
   return `${level}:${text}:${occurrence}`;
 }
 
-/** A code cell of a document: its item-local key (its label, else `cell-<n>` among all code cells), place, siblings' parent and the sections that contain it. */
+/** A code cell of a document: its item-local key (`assignCellNames`: its label, else a free `cell-<n>`), place, siblings' parent and the sections that contain it. */
 export interface DocCell { readonly key: string; readonly pos: number; readonly node: ProseNode; readonly parent: ProseNode | null; readonly index: number; readonly sectionKeys: readonly string[] }
 
 /** A heading of a document with its section key (occurrences of a level and text counted over every heading). */
@@ -45,11 +46,11 @@ export function scanDoc(doc: ProseNode): { cells: DocCell[]; headings: DocHeadin
     }
     if (node.type.name !== "code_cell") return !node.isTextblock;
     if (!isNoteCell(node)) return false;
-    const label = readCellLabel(node.attrs.options as string);
-    cells.push({ key: label || `cell-${cells.length + 1}`, pos, node, parent, index, sectionKeys: open.map((section) => section.key) });
+    cells.push({ key: readCellLabel(node.attrs.options as string), pos, node, parent, index, sectionKeys: open.map((section) => section.key) });
     return false;
   });
-  return { cells, headings };
+  const names = assignCellNames(cells.map((cell) => cell.key));
+  return { cells: cells.map((cell, index) => ({ ...cell, key: names[index]! })), headings };
 }
 
 function scan(doc: ProseNode, itemId: string): { cells: (DocCell & { readonly itemKey: string })[]; sections: NoteSection[] } {
@@ -75,11 +76,14 @@ export function notebookCells(view: EditorView, itemId: string): readonly Notebo
     const entry = scan(view.state.doc, itemId).cells.find((cell) => cell.itemKey === key);
     return entry ? cellControlsAt(view, entry.pos) : null;
   };
-  return scan(view.state.doc, itemId).cells.map(({ itemKey: key, node, sectionKeys }) => ({
+  // A fence in a language no driver runs (`bash`, `json`) is text: counting it would stop every Run all there as "missing".
+  const runnable = scan(view.state.doc, itemId).cells.filter(({ node }) => fenceCellLanguage(node.attrs.lang as string | null) !== undefined);
+  return runnable.map(({ itemKey: key, node, sectionKeys }) => ({
     key,
     itemId,
     language: fenceCellLanguage(node.attrs.lang as string | null) ?? (node.attrs.lang as string | null) ?? "",
     sectionKeys,
+    code: node.textContent,
     run: () => (view.isDestroyed || view.editable === false ? null : controls(key)?.runToEnd()) ?? Promise.resolve<CellRunEnd>("missing"),
     cancel: () => controls(key)?.cancel(),
     setQueue: (state) => controls(key)?.setQueue(state),

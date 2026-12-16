@@ -60,6 +60,10 @@ async function saveProject(deps: SaveProjectDeps, entry: ProjectEntry | undefine
       await vscode.window.showInformationMessage("Choose a project to save as a template.");
       return;
     }
+    if (project.settings.kind === "notebook") {
+      await vscode.window.showInformationMessage("Templates are for manuscripts; use Duplicate to start from this notebook.");
+      return;
+    }
     const details = await askDetails(project.settings.id);
     if (!details) { return; }
     const needsEngine = project.settings.format === "latex" && !project.settings.engine;

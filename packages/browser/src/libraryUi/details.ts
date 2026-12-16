@@ -15,7 +15,7 @@ import { createPageProjectChat } from "./projectChat";
 const extensionAvailable = (): boolean => getExtensionPort().available();
 
 export const PAGE_CAPABILITIES: LibraryUiCapabilities = {
-  addFromTabs: false, attachPdf: true, spaces: true, editFields: true,
+  addFromTabs: false, attachPdf: true, spaces: true, editFields: true, notebookFromNotes: true,
   get findPdf() { return extensionAvailable(); },
   get askAuthor() { return extensionAvailable(); },
   get importIdentifier() { return runsOnSite(); },

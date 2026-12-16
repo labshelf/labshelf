@@ -37,6 +37,8 @@ export type UiToHost =
   | { type: "paper.openFile"; id: string; name: string }
   /** Opens the paper's notes.qmd in the app's full notes editor. */
   | { type: "paper.openNotes"; id: string }
+  /** Copies the paper's notes into a notebook project of their own; the host asks its title and opens it. */
+  | { type: "paper.notebookFromNotes"; id: string }
   | { type: "paper.revealFile"; id: string; name: string }
   | { type: "paper.copyFilePath"; id: string; name: string }
   /** `replace` looks only for a better version than the paper's preprint or accepted PDF, and replaces it when found. */
@@ -282,6 +284,7 @@ const SHAPES: Record<UiToHost["type"], Record<string, FieldCheck>> = {
   "paper.describeFile": { id: isNonEmptyString, name: isEntryName, description: isString },
   "paper.openFile": { id: isNonEmptyString, name: isEntryName },
   "paper.openNotes": { id: isNonEmptyString },
+  "paper.notebookFromNotes": { id: isNonEmptyString },
   "paper.revealFile": { id: isNonEmptyString, name: isEntryName },
   "paper.copyFilePath": { id: isNonEmptyString, name: isEntryName },
   "paper.findPdf": { id: isNonEmptyString, replace: (v) => v === undefined || isBoolean(v) },

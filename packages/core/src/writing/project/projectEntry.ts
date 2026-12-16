@@ -1,7 +1,7 @@
 /** Describes a writing project folder as the host lists it, ready with its settings or broken with a reason, and reads one project folder into such an entry through a folder-scoped port. */
 import { formatError } from "../../errors/index.js";
 import type { ILogger } from "../../ports/index.js";
-import { detectEntryFile } from "./buildRoot.js";
+import { detectEntryFile, findNotebookCandidates } from "./buildRoot.js";
 import { PROJECT_FILE, parseProjectFile, type ProjectSettings } from "./projectFile.js";
 
 /** "library": under <library>/projects/; "external": a registered folder anywhere else. */
@@ -48,7 +48,9 @@ export async function readProjectEntry({ folder, location, reader, logger }: Rea
     const parsed = parseProjectFile(text);
     if (!parsed.ok) { return broken(`${PROJECT_FILE}: ${parsed.reason}`); }
     const main = parsed.settings.main
-      ?? await detectEntryFile(parsed.settings.format, await reader.rootFileNames(), (name) => reader.readOptionalText(name));
+      ?? (parsed.settings.kind === "notebook"
+        ? findNotebookCandidates(await reader.rootFileNames())[0]
+        : await detectEntryFile(parsed.settings.format, await reader.rootFileNames(), (name) => reader.readOptionalText(name)));
     return { kind: "ready", folder, location, settings: parsed.settings, main };
   } catch (error) {
     await logger.error("project", error, { folder, action: "read" });

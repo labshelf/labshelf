@@ -28,7 +28,7 @@ interface PublishProjectDeps {
 }
 
 const readyProjects = (deps: PublishProjectDeps): ReadyProject[] =>
-  deps.projects.list().filter((entry): entry is ReadyProject => entry.kind === "ready");
+  deps.projects.list().filter((entry): entry is ReadyProject => entry.kind === "ready" && entry.settings.kind !== "notebook");
 
 /** The project with its engine; a LaTeX project without one asks for it, and undefined means the user cancelled that. */
 async function toPublishable(deps: PublishProjectDeps, project: ReadyProject): Promise<PublishableProject | undefined> {
