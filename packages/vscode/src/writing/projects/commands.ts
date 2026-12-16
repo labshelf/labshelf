@@ -2,12 +2,12 @@
 import * as vscode from "vscode";
 
 import {
-  PROJECT_FILE, createBlankTemplate, detectFormat, findEntryCandidates, isInside, updateProjectFile, withProjectId,
+  PROJECT_FILE, createBlankTemplate, createNotebookText, deriveSourceMarkup, detectFormat, findEntryCandidates, findNotebookCandidates, isInside, updateProjectFile, withProjectId,
   type ILogger, type PathOps, type ProjectEntry, type ProjectFormat, type ProjectNotesStore, type TemplateFile,
 } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
 import type { ActiveSource } from "../activeSource.js";
-import { openSourceAt } from "../openSourceAt.js";
+import { openInNotesEditor } from "../notesEditor/index.js";
 import { OPEN_PROJECT_COMMAND, type WritingHost, type WritingProjects } from "./session.js";
 import { listProjectZipEntries } from "./exportInstall.js";
 
@@ -102,6 +102,9 @@ async function writeMain(deps: MainCommandsDeps, project: ReadyProject, main: st
   });
 }
 
+const mainCandidates = (project: ReadyProject, names: readonly string[]): string[] =>
+  project.settings.kind === "notebook" ? findNotebookCandidates(names) : findEntryCandidates(project.settings.format, names);
+
 async function setMain(deps: MainCommandsDeps, file: vscode.Uri | undefined): Promise<void> {
   if (!file) { return; }
   const project = findOwningProject(deps.projects, file.fsPath);
@@ -109,9 +112,9 @@ async function setMain(deps: MainCommandsDeps, file: vscode.Uri | undefined): Pr
     await vscode.window.showErrorMessage(`${deps.projects.paths.basename(file.fsPath)} is not inside a LabShelf project.`);
     return;
   }
-  if (findEntryCandidates(project.settings.format, [deps.projects.paths.basename(file.fsPath)]).length === 0) {
+  if (mainCandidates(project, [deps.projects.paths.basename(file.fsPath)]).length === 0) {
     await vscode.window.showErrorMessage(
-      `${deps.projects.paths.basename(file.fsPath)} does not match the ${project.settings.format} format of project "${project.settings.id}".`,
+      `${deps.projects.paths.basename(file.fsPath)} does not match the ${deriveSourceMarkup(project.settings)} format of project "${project.settings.id}".`,
     );
     return;
   }
@@ -121,9 +124,9 @@ async function setMain(deps: MainCommandsDeps, file: vscode.Uri | undefined): Pr
 async function pickMain(deps: MainCommandsDeps): Promise<void> {
   const project = readCurrentProject({ projects: deps.projects, ...(deps.activeSource && { activeSource: deps.activeSource }) });
   if (!project) { return; }
-  const candidates = findEntryCandidates(project.settings.format, await deps.projects.data.rootFileNames(project.folder));
+  const candidates = mainCandidates(project, await deps.projects.data.rootFileNames(project.folder));
   if (candidates.length === 0) {
-    await vscode.window.showInformationMessage(`Project "${project.settings.id}" has no ${project.settings.format} file in its folder.`);
+    await vscode.window.showInformationMessage(`Project "${project.settings.id}" has no ${deriveSourceMarkup(project.settings)} file in its folder.`);
     return;
   }
   const picked = await vscode.window.showQuickPick(
@@ -161,12 +164,16 @@ export function registerBuildRootStatusBar(
   };
 
   context.subscriptions.push(
-    item, projects.onDidChange(update), vscode.window.onDidChangeActiveTextEditor(update), ...(activeSource ? [activeSource.onDidChange(update)] : []),
+    item, projects.onDidChange(update), vscode.window.onDidChangeActiveTextEditor(update),
+    // A custom editor (a notebook, a deck) is no text editor: only its tab says which project is in front.
+    vscode.window.tabGroups.onDidChangeTabs(update), ...(activeSource ? [activeSource.onDidChange(update)] : []),
   );
   update();
 }
 
 // ---- Adding projects
+
+const NEW_MANUSCRIPT_COMMAND = "labshelf.writing.newManuscript";
 
 interface ProjectCommandsDeps {
   context: vscode.ExtensionContext;
@@ -174,18 +181,33 @@ interface ProjectCommandsDeps {
   projects: WritingProjects;
 }
 
-async function pickFormat(placeHolder: string): Promise<ProjectFormat | undefined> {
+async function pickFormat(placeHolder: string): Promise<ProjectFormat | undefined>;
+async function pickFormat(placeHolder: string, withNotebook: true): Promise<ProjectFormat | "notebook" | undefined>;
+async function pickFormat(placeHolder: string, withNotebook = false): Promise<ProjectFormat | "notebook" | undefined> {
   const picked = await vscode.window.showQuickPick(
-    [{ label: "LaTeX", format: "latex" as const }, { label: "Typst", format: "typst" as const }],
+    [
+      { label: "LaTeX", format: "latex" as const }, { label: "Typst", format: "typst" as const },
+      ...(withNotebook ? [{ label: "Notebook", format: "notebook" as const }] : []),
+    ],
     { placeHolder },
   );
   return picked?.format;
 }
 
-async function newBlankProject({ host, projects }: ProjectCommandsDeps): Promise<void> {
+/** Asks what the new project is made of, then hands over to the command that creates it. */
+async function newProject(): Promise<void> {
+  const picked = await vscode.window.showQuickPick([
+    { label: "$(file) Manuscript", description: "LaTeX or Typst, builds to a PDF", command: NEW_MANUSCRIPT_COMMAND },
+    { label: "$(notebook) Notebook", description: "Text, math and Python, R or Mathematica cells", command: "labshelf.notebook.new" },
+    { label: "$(cloud-download) Import Jupyter notebook…", description: "A notebook from an .ipynb file", command: "labshelf.notebook.importJupyter" },
+  ], { placeHolder: "What are you starting?" });
+  if (picked) { await vscode.commands.executeCommand(picked.command); }
+}
+
+async function newManuscript({ host, projects }: ProjectCommandsDeps): Promise<void> {
   const session = await host.require();
   if (!session) { return; }
-  await runSafely(session.logger, "labshelf.writing.newBlankProject", async () => {
+  await runSafely(session.logger, NEW_MANUSCRIPT_COMMAND, async () => {
     const title = (await vscode.window.showInputBox({ prompt: "Project title", placeHolder: "Deep nets survey" }))?.trim();
     if (!title) { return; }
     const format = await pickFormat("Format of the new project");
@@ -207,17 +229,18 @@ async function addFolder({ host, projects }: ProjectCommandsDeps): Promise<void>
     if (!folder) { return; }
     const names = await projects.data.rootFileNames(folder);
     // Core keeps an existing labshelf.yaml and ignores the format, so the user is not asked for it.
-    const format = detectFormat(names)
-      ?? (names.includes(PROJECT_FILE) ? "latex" : await pickFormat("This folder has no .tex or .typ file. Which format is the project?"));
+    const detected = detectFormat(names) ?? (names.includes(PROJECT_FILE) ? "latex" : findNotebookCandidates(names).length > 0 ? "notebook" : undefined);
+    const format = detected ?? await pickFormat("This folder has no .tex, .typ or .qmd file. What is the project?", true);
     if (!format) { return; }
-    await projects.data.addExistingFolder(session.root, { folder, format });
+    await projects.data.addExistingFolder(session.root, { folder, ...(format === "notebook" ? { format: "latex", kind: format } : { format }) });
     await projects.reload();
   });
 }
 
 export function registerProjectCommands(deps: ProjectCommandsDeps): void {
   deps.context.subscriptions.push(
-    vscode.commands.registerCommand("labshelf.writing.newBlankProject", () => newBlankProject(deps)),
+    vscode.commands.registerCommand("labshelf.writing.newBlankProject", () => newProject()),
+    vscode.commands.registerCommand(NEW_MANUSCRIPT_COMMAND, () => newManuscript(deps)),
     vscode.commands.registerCommand("labshelf.writing.refresh", () => deps.projects.reload()),
   );
 }
@@ -262,9 +285,9 @@ export async function copyProjectEntry({ host, projects }: Pick<ItemCommandsDeps
   const session = host.current();
   if (!session) { throw new Error("open a library before copying a project"); }
   if (entry.kind !== "ready") { throw new Error(`${entry.folder} cannot be read, so it cannot be copied`); }
-  const { id, format, engine } = entry.settings;
+  const { id, kind, format, engine } = entry.settings;
   if (!entry.main) { throw new Error(`set the main document of ${id} to copy it`); }
-  const template = { id, format, main: entry.main, ...(engine ? { engine } : {}) };
+  const template = { id, ...(kind ? { kind } : {}), format, main: entry.main, ...(engine ? { engine } : {}) };
   const copy = await projects.data.createProjectFromTemplate(session.root, { title, template, files: await copyFiles(projects, entry) });
   if (copy.kind !== "ready") { throw new Error(`the copy in ${copy.folder} cannot be read`); }
   // The original labshelf.yaml carries keys a template install does not write: figures, values, check limits, papers.
@@ -309,7 +332,7 @@ const NO_NOTES_LABEL = "No notes yet — New Note…"; // D16: QMD_VOCABULARY.it
 
 async function openNoteFile({ projects }: ProjectNoteCommandsDeps, project: ReadyProject, path: string): Promise<void> {
   const file = projects.paths.join(project.folder, ...path.split("/"));
-  await openSourceAt(vscode.Uri.file(file), undefined);
+  await openInNotesEditor(vscode.Uri.file(file));
 }
 
 async function newNote(deps: ProjectNoteCommandsDeps): Promise<void> {
@@ -319,9 +342,9 @@ async function newNote(deps: ProjectNoteCommandsDeps): Promise<void> {
     return;
   }
   await runSafely(deps.logger, NEW_NOTE_COMMAND, async () => {
-    const title = (await vscode.window.showInputBox({ prompt: "Note title" }))?.trim(); // D16: QMD_VOCABULARY.item
+    const title = (await vscode.window.showInputBox({ prompt: project.settings.kind === "notebook" ? "Title of the new notebook" : "Note title" }))?.trim(); // D16: QMD_VOCABULARY.item
     if (!title) { return; }
-    const path = await deps.store.create(project.settings.id, title);
+    const path = await deps.store.create(project.settings.id, title, ...(project.settings.kind === "notebook" ? [{ folder: "", text: createNotebookText(title) }] : []));
     await openNoteFile(deps, project, path);
   });
 }

@@ -6,6 +6,7 @@ import {
   buildInsert, buildUpdate, deriveOriginHash, deriveOriginState, derivePapersByCiteKey, diffOrigin, findOriginCommentStart,
   listNoteInsertables, listProjectCiteKeys, readOriginLatex, scanOrigins,
   type ILogger, type ManuscriptOrigin, type NoteInsertable, type NoteInsertSource, type OriginState, type PaperRecord, type ProjectNotesStore,
+  deriveSourceMarkup,
 } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
 import { findCitingProject } from "./backlinks.js";
@@ -97,7 +98,7 @@ function createNoteInsertSource(deps: NoteLinkDeps, project: ReadyProject): Note
     listCitedPaperIds: () => guarded<string[]>(deps, [], "list-cited-papers", async () => {
       const library = deps.library();
       if (!library) { return []; }
-      const keys = await listProjectCiteKeys({ fs: deps.projects.fs, paths: deps.projects.paths }, project.folder, project.settings.format);
+      const keys = await listProjectCiteKeys({ fs: deps.projects.fs, paths: deps.projects.paths }, project.folder, deriveSourceMarkup(project.settings));
       const byKey = derivePapersByCiteKey(await library.listPapers());
       const ids = new Set<string>();
       for (const key of keys) {

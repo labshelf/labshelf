@@ -125,11 +125,25 @@ export const DEFAULT_BIBLIOGRAPHY = "labshelf.bib";
 export const PROJECT_FORMATS = ["latex", "typst"] as const;
 export type ProjectFormat = (typeof PROJECT_FORMATS)[number];
 
+/** What a project is made of: a manuscript that builds to a PDF, or a notebook of `.qmd` files whose cells run. */
+export const PROJECT_KINDS = ["manuscript", "notebook"] as const;
+export type ProjectKind = (typeof PROJECT_KINDS)[number];
+
+/** The markup a project's own sources are written in: its format, or Quarto Markdown for a notebook. */
+export type SourceMarkup = ProjectFormat | "qmd";
+
+export function deriveSourceMarkup(settings: { kind?: ProjectKind | undefined; format: ProjectFormat }): SourceMarkup {
+  return settings.kind === "notebook" ? "qmd" : settings.format;
+}
+
 export const LATEX_ENGINES = ["pdflatex", "xelatex", "lualatex"] as const;
 export type LatexEngine = (typeof LATEX_ENGINES)[number];
 
 export interface ProjectSettings extends UserSettings {
   id: string;
+  /** Absent for a manuscript. */
+  kind?: "notebook" | undefined;
+  /** A notebook has no format of its own and reads as "latex"; `kind` decides first wherever the two differ. */
   format: ProjectFormat;
   /** Path of the main file, relative to the project folder. */
   main?: string | undefined;
@@ -169,7 +183,7 @@ export interface CheckLimits {
 }
 
 /** Settings LabShelf may rewrite after creation; undefined removes the key, an absent key stays as it is. Of the user keys only the check limits are LabShelf's to write. `target` writes the keys it holds, clears a key that is empty or undefined, and `null` removes the whole mapping. */
-export type ProjectSettingsUpdate = Partial<Omit<ProjectSettings, "id" | "format" | "target" | keyof UserSettings>> & {
+export type ProjectSettingsUpdate = Partial<Omit<ProjectSettings, "id" | "kind" | "format" | "target" | keyof UserSettings>> & {
   check?: { [K in keyof CheckLimits]?: CheckLimits[K] | undefined };
   target?: ProjectSubmission | null;
 };
@@ -261,13 +275,18 @@ export function parseProjectFile(text: string): ProjectFileResult {
   const raw = readMapping(text);
   if (typeof raw === "string") { return { ok: false, reason: raw }; }
   if (typeof raw["id"] !== "string" || raw["id"].trim() === "") { return { ok: false, reason: "id is missing" }; }
-  if (!isOneOf(PROJECT_FORMATS, raw["format"])) {
+  const kind = raw["kind"] ?? "manuscript";
+  if (!isOneOf(PROJECT_KINDS, kind)) {
+    return { ok: false, reason: `kind must be one of ${PROJECT_KINDS.join(", ")}; another kind may need a newer LabShelf` };
+  }
+  const format = kind === "notebook" ? raw["format"] ?? "latex" : raw["format"];
+  if (!isOneOf(PROJECT_FORMATS, format)) {
     return { ok: false, reason: `format must be one of ${PROJECT_FORMATS.join(", ")}` };
   }
   if (raw["engine"] !== undefined && !isOneOf(LATEX_ENGINES, raw["engine"])) {
     return { ok: false, reason: `engine must be one of ${LATEX_ENGINES.join(", ")}` };
   }
-  const settings: ProjectSettings = { id: raw["id"], format: raw["format"], engine: raw["engine"] };
+  const settings: ProjectSettings = { id: raw["id"], ...(kind === "notebook" ? { kind } : {}), format, engine: raw["engine"] };
   const textReason = readTextKeys(raw, settings);
   if (textReason !== undefined) { return { ok: false, reason: textReason }; }
   const targetReason = readTargetKey(raw, settings);
@@ -281,7 +300,9 @@ export function parseProjectFile(text: string): ProjectFileResult {
 
 /** The text of a new labshelf.yaml. */
 export function serializeProjectFile(settings: ProjectSettings): string {
-  const ordered = Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined));
+  // INVARIANT: a notebook stores no format. An app older than `kind` refuses the file instead of treating the .qmd as LaTeX and writing \\bibliography into it.
+  const skipped = (key: string): boolean => key === "format" && settings.kind === "notebook";
+  const ordered = Object.fromEntries(Object.entries(settings).filter(([key, value]) => value !== undefined && !skipped(key)));
   return YAML.stringify(ordered);
 }
 

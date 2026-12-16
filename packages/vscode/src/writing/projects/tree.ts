@@ -1,9 +1,10 @@
 // The Files view of the open project (rows marking its talks and posters, watcher, commands) and the registration of the project's views: Figures, Files, Outline and Checklist.
 import * as vscode from "vscode";
 
-import { createDebouncer, createDeckShortcutRows, createProjectFileRow, formatError, isDeckFileCandidate, isNotedSource, readFilesRowPath, sourceNotePath, sourceOfNotePath, listProjectDeckFiles, listVisibleEntries, type DeckKind, type ILogger, type LibraryFileSystem, type PaperRecord, type ProjectNotesStore, type ReadingStatus } from "@labshelf/core";
+import { createDebouncer, createDeckShortcutRows, createProjectFileRow, deriveSourceMarkup, formatError, isDeckFileCandidate, isNotebookRoot, isNotedSource, readFilesRowPath, sourceNotePath, sourceOfNotePath, listProjectDeckFiles, listVisibleEntries, type DeckKind, type ILogger, type LibraryFileSystem, type PaperRecord, type ProjectNotesStore, type ReadingStatus } from "@labshelf/core";
 import type { ArcIcon } from "../../ui/index.js";
 import type { ActiveSource } from "../activeSource.js";
+import { NOTES_EDITOR_VIEW_TYPE } from "../notesEditor/index.js";
 import type { BuildOutcomes } from "../build/index.js";
 import type { ProjectReadingLists } from "./readingList.js";
 import type { ReadyProject } from "./commands.js";
@@ -142,14 +143,16 @@ export class ProjectFilesProvider implements vscode.TreeDataProvider<ProjectFile
     const project = this.deps.session.project;
     const folder = isFolder(node.type);
     const path = project ? relativePath(createProjectFolderUri(project), node.uri) : node.uri.path;
-    const { kind, node: row } = createProjectFileRow(path, folder, { format: project?.settings.format, main: project?.main, decks: this.decks });
+    const { kind, node: row } = createProjectFileRow(path, folder, { format: project && deriveSourceMarkup(project.settings), main: project?.main, decks: this.decks });
     // A source with notes folds like a folder, but a click on its row still opens it; only the arrow folds.
     const item = new vscode.TreeItem(row.label, folder || node.notes ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
     item.resourceUri = node.uri;
     item.id = node.uri.toString();
     item.contextValue = { folder: "labshelfProjectFolder", file: "labshelfProjectFile", source: "labshelfProjectSource" }[kind];
     if (folder) { return item; }
-    item.command = { command: "vscode.open", title: "Open File", arguments: [node.uri] };
+    item.command = project?.settings.kind === "notebook" && isNotebookRoot(node.uri.path)
+      ? { command: "vscode.openWith", title: "Open File", arguments: [node.uri, NOTES_EDITOR_VIEW_TYPE] }
+      : { command: "vscode.open", title: "Open File", arguments: [node.uri] };
     if (row.description) { item.description = row.description; }
     return item;
   }

@@ -19,6 +19,8 @@ export interface NoteOrigin {
 export async function readNoteOrigins(sources: readonly ChecklistSource[], readNote: OriginNoteReader): Promise<NoteOrigin[]> {
   const origins: NoteOrigin[] = [];
   for (const source of sources) {
+    // Origin comments are written into manuscripts only.
+    if (source.format === "qmd") { continue; }
     for (const origin of scanOrigins(source.format, source.text)) {
       const manuscriptHash = await deriveOriginHash(readOriginLatex(source.format, source.text, origin));
       const state = deriveOriginState(origin, manuscriptHash, await readNote(origin.notePath, origin.label));

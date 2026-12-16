@@ -28,7 +28,7 @@ export interface TemplateManifest {
 }
 
 /** What installing a template needs from its manifest; a blank template has no engine. */
-export type ProjectTemplate = Pick<TemplateManifest, "id" | "format" | "main"> & Partial<Pick<TemplateManifest, "engine">>;
+export type ProjectTemplate = Pick<TemplateManifest, "id" | "format" | "main"> & Partial<Pick<TemplateManifest, "engine">> & { kind?: "notebook" | undefined };
 
 export type TemplateManifestResult = { ok: true; manifest: TemplateManifest } | { ok: false; reason: string };
 

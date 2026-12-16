@@ -116,7 +116,7 @@ function findCell(lines: readonly string[], label: string): CellLocation | undef
   const cells = findCellFences(lines);
   const own = cells.find((cell) => cell.label === label);
   if (own) { return { open: own.open, close: own.close, unlabeled: false }; }
-  const nth = cells.find((cell) => cell.label === undefined && label === `cell-${cell.position}`);
+  const nth = cells.find((cell) => cell.label === undefined && cell.name === label);
   return nth && { open: nth.open, close: nth.close, unlabeled: true };
 }
 

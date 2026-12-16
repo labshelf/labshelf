@@ -223,6 +223,10 @@ async function exportEntry({ host, projects, convertDocument, pandoc }: ExportCo
     void vscode.window.showWarningMessage(`Set the main document of ${entry.settings.id} to export it.`);
     return;
   }
+  if (entry.settings.kind === "notebook" && target !== "projectZip") {
+    void vscode.window.showInformationMessage("A notebook exports as a zip of the project or, from its editor, as a Jupyter notebook.");
+    return;
+  }
   const converter = convertDocument && { convertDocument, ...(pandoc && { pandoc: pandoc(session.logger) }) };
   await exportProject({ logger: session.logger, projects, ...converter }, entry, entry.main, target);
 }

@@ -28,7 +28,7 @@ describe("paper menu", () => {
       "Continue Reading (p. 12)", "Open in Default PDF App",
       "Copy Cite Key", "Copy BibTeX", "Copy APA Reference",
       "Mark as Unread", "Mark as Reading", "Mark as Done",
-      "Add Tag…", "Move to…", "Reveal in Explorer", "Make Searchable (OCR)", "Fetch Metadata Online", "Export Annotations…",
+      "Add Tag…", "Move to…", "Reveal in Explorer", "New Notebook from Notes…", "Make Searchable (OCR)", "Fetch Metadata Online", "Export Annotations…",
       "Move to Trash",
     ]);
     expect(item("Mark as Done").classList.contains("checked")).toBe(true);

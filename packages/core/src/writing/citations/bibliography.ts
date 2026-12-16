@@ -311,6 +311,8 @@ async function addMainLine(
   { fs, paths, logger }: ProjectReadContext, project: CitingProject, bibFile: string, open: OpenSources,
 ): Promise<BibliographyUpdate["mainLine"]> {
   if (project.main === undefined) { return "no-main"; }
+  // INVARIANT: a notebook's .qmd never gets a LaTeX or Typst line; Quarto takes the file from a `bibliography:` header the user owns.
+  if (project.settings.kind === "notebook") { return "not-needed"; }
   const mainPath = paths.join(project.folder, project.main);
   const text = open.text(mainPath) ?? await readOptionalText(fs, mainPath);
   if (text === undefined) { return "no-main"; }

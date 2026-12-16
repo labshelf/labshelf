@@ -11,8 +11,9 @@ import { readSynctexFile, type SynctexRead } from "./synctexFile.js";
 import {
   listVersions, addProjectVersion, createProjectCatalog, addExistingFolder, createProjectFromTemplate, removeProjectFolderForever,
   updateProjectSettings, readLastModified, listProjectFiles, listProjects, listBuildRootFileNames, listDirEntries, readProjectValues,
-  type MarkVersionRequest, type ProjectVersion, type ProjectEntry, type FigureRecipe, type ProjectFormat, type ProjectSettingsUpdate,
+  type MarkVersionRequest, type ProjectVersion, type ProjectEntry, type FigureRecipe, type ProjectFormat, type ProjectSettingsUpdate, type SourceMarkup,
   type OpenSources, type ProjectReadContext, type ProjectValueLeaf, type ProjectValueSource,
+  deriveSourceMarkup,
 } from "./project/index.js";
 
 // --- The port ---
@@ -23,7 +24,7 @@ export interface ProjectContentPort {
   createProjectFromTemplate(
     libraryRoot: string, request: { title: string; template: ProjectTemplate; files: readonly TemplateFile[] },
   ): Promise<ProjectEntry>;
-  addExistingFolder(libraryRoot: string, request: { folder: string; format: ProjectFormat }): Promise<ProjectEntry>;
+  addExistingFolder(libraryRoot: string, request: { folder: string; format: ProjectFormat; kind?: "notebook" | undefined }): Promise<ProjectEntry>;
   unregisterProjectFolder(libraryRoot: string, folder: string): Promise<void>;
   /** Removes a library project's folder from disk; a registered external folder is only unregistered and its files stay. */
   deleteProjectForever(libraryRoot: string, folder: string): Promise<void>;
@@ -112,7 +113,7 @@ export interface ProjectFileRow {
 
 export interface ProjectFileContext {
   /** Undefined without an open project, where no file is a source. */
-  format: ProjectFormat | undefined;
+  format: SourceMarkup | undefined;
   /** The main file's path relative to the project folder, with "/" separators. */
   main: string | undefined;
   /** The talks and posters of the project by path, which the row marks "Talk" or "Poster". */
@@ -138,7 +139,7 @@ export function createProjectFileRow(path: string, folder: boolean, context: Pro
   const name = path.split("/").pop() ?? path;
   if (folder) { return { kind: "folder", node: { key: path, label: name, icon: { kind: "glyph", name: "folder" }, children: [], open: false } }; }
   const main = context.main !== undefined && withoutDots(context.main) === path;
-  const source = context.format !== undefined && name.toLowerCase().endsWith(context.format === "latex" ? ".tex" : ".typ");
+  const source = context.format !== undefined && name.toLowerCase().endsWith({ latex: ".tex", typst: ".typ", qmd: ".qmd" }[context.format]);
   const deck = context.decks?.get(path);
   const description = [main ? "main" : undefined, deck ? DECK_LABEL[deck] : undefined].filter((part) => part !== undefined).join(" · ");
   return {
@@ -182,7 +183,7 @@ export async function listProjectFileTree(
   context: Pick<ProjectReadContext, "fs" | "paths">, project: Extract<ProjectEntry, { kind: "ready" }>, dir: string, prefix: string,
   decks?: ReadonlyMap<string, "talk" | "poster">,
 ): Promise<SidebarTreeNode[]> {
-  const rowContext = { format: project.settings.format, main: project.main, ...(decks ? { decks } : {}) };
+  const rowContext = { format: deriveSourceMarkup(project.settings), main: project.main, ...(decks ? { decks } : {}) };
   return Promise.all(listVisibleEntries(await listDirEntries(context, dir)).map(async ({ name, folder }) => {
     const row = createProjectFileRow(`${prefix}${name}`, folder, rowContext);
     if (!folder) { return row.node; }

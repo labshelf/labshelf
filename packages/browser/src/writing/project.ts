@@ -1,13 +1,14 @@
 // Adapts the project data to the library page: the All projects library, the new-project prompts, pdf.js and finding a project by id.
 import {
   createBlankTemplate, createListeners, createProjectContent, createProjectLibrary, posixPathOps,
-  type ILogger, type LibraryFileSystem, type PaperRecord, type PdfjsLoader, type PdfLoadingTask, type ProjectContentPort, type ProjectEntry, type ProjectLibraryPort,
+  type ILogger, type LibraryFileSystem, type PaperRecord, type PdfjsLoader, type PdfLoadingTask, type CreateProjectKind, type ProjectContentPort, type ProjectEntry, type ProjectLibraryPort,
   type ProjectShareFactsSource,
 } from "@labshelf/core";
 import { askInputBox, pickQuickEntry } from "@labshelf/core/dom";
 import { loadPdfjs } from "../capture";
 import { listCachedPaperRecords } from "../storage";
 import type { Workspace } from "../libraryUi/editorArea";
+import { createEmptyNotebook, importNotebookFile } from "./notebooks";
 import type { ProjectSession } from "./session";
 
 export function askProjectTitle(defaultTitle: string): Promise<string | undefined> {
@@ -65,6 +66,12 @@ export function createBrowserProjectLibrary(deps: BrowserProjectLibraryDeps): Pr
   let entries: ProjectEntry[] = [];
   const reload = async (): Promise<void> => { entries = await data.listProjects(ROOT); listeners.emit(); };
   const open = async (entry: ProjectEntry): Promise<void> => { await session.openProject(entry); };
+  const createOfKind = async (kind: CreateProjectKind): Promise<ProjectEntry | undefined> => {
+    if (kind === "notebook") return createEmptyNotebook(data);
+    if (kind === "ipynb") return importNotebookFile(fs, data);
+    const asked = kind === "blank" ? await deps.askBlank() : undefined;
+    return asked && data.createProjectFromTemplate(ROOT, { title: asked.title, ...createBlankTemplate(asked.format, asked.title) });
+  };
   const library = createProjectLibrary({
     data, fs, paths: posixPathOps, logger,
     session: () => ({ root: ROOT, logger }),
@@ -83,10 +90,8 @@ export function createBrowserProjectLibrary(deps: BrowserProjectLibraryDeps): Pr
     host: {
       openProject: open,
       createProject: async (kind) => {
-        if (kind !== "blank") return;
-        const asked = await deps.askBlank();
-        if (!asked) return;
-        const entry = await data.createProjectFromTemplate(ROOT, { title: asked.title, ...createBlankTemplate(asked.format, asked.title) });
+        const entry = await createOfKind(kind);
+        if (!entry) return;
         await reload();
         await open(entry);
       },
@@ -99,7 +104,7 @@ export function createBrowserProjectLibrary(deps: BrowserProjectLibraryDeps): Pr
       duplicate: async () => { throw new Error("Duplicate is not available in the browser yet."); },
       runCommand: async () => undefined,
       commands: () => [],
-      newKinds: () => ["blank"],
+      newKinds: () => ["blank", "notebook", "ipynb"],
       openLabel: () => "Open",
       isOpen: (entry) => session.current()?.folder === entry.folder,
       onChange: (listener) => {

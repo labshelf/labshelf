@@ -17,9 +17,9 @@ export function deriveCheckLimitsPatch(change: CheckLimitsChange): PreviewLimits
 }
 
 /** `root` is the project-relative path of the root file. A Typst root counts as its own file, since its includes are not followed. */
-export async function countBuildRootWords(reader: ProjectSourceReader, settings: Pick<ProjectSettings, "format" | "check">, root: string): Promise<number> {
+export async function countBuildRootWords(reader: ProjectSourceReader, settings: Pick<ProjectSettings, "kind" | "format" | "check">, root: string): Promise<number> {
   const countUpTo = settings.check?.countUpTo ?? "references";
-  if (settings.format === "typst") {
+  if (settings.format === "typst" || settings.kind === "notebook") {
     const text = await reader.read(root);
     return text === undefined ? 0 : countWordsUpTo([{ text }], countUpTo);
   }

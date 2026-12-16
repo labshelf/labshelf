@@ -1,7 +1,7 @@
 // Chooses the LaTeX compiler: the status bar item and quick pick for the project's engine, the engine save and the install prompt.
 import * as vscode from "vscode";
 
-import { LATEX_ENGINES, formatEngineLabel, type LatexEngine, type TexSetupAsk } from "@labshelf/core";
+import { deriveSourceMarkup, LATEX_ENGINES, formatEngineLabel, type LatexEngine, type TexSetupAsk } from "@labshelf/core";
 import { runSafely } from "../../command/index.js";
 import type { ActiveSource } from "../activeSource.js";
 import type { ReadyProject } from "../projects/index.js";
@@ -83,7 +83,7 @@ function enginePick(engine: LatexEngine, current: LatexEngine | undefined): Engi
 
 async function pickCompiler(deps: PickCompilerDeps): Promise<void> {
   const project = readActiveProject(deps.projects, deps.activeSource);
-  if (project?.settings.format !== "latex") { return; }
+  if (!project || deriveSourceMarkup(project.settings) !== "latex") { return; }
   const current = project.settings.engine;
   const picked = await vscode.window.showQuickPick(
     LATEX_ENGINES.map((engine) => enginePick(engine, current)),
@@ -107,7 +107,7 @@ export function registerCompilerStatusBar(
 
   const update = (): void => {
     const project = readActiveProject(projects, activeSource);
-    if (project?.settings.format !== "latex") {
+    if (!project || deriveSourceMarkup(project.settings) !== "latex") {
       item.hide();
       return;
     }

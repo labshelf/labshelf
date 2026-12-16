@@ -8,7 +8,8 @@ import { showMenu } from "../../ui/dom/widgets/index.js";
 import { renderIcon } from "../../ui/icons/index.js";
 import { cellMenuEntries } from "./cellMenu.js";
 import { cellLanguageName, type CellSummary, type CellSummaryState } from "./cellSummary.js";
-import { isNoteCell, renderLanguagePicker, renderRestartButton, type CellControls } from "./inlineViews.js";
+import { renderLanguagePicker, renderRestartButton, type CellControls } from "./inlineViews.js";
+import { scanDoc } from "./notebookCells.js";
 import type { NoteActions } from "./noteBar.js";
 import { formatRunTime, outputContent, readCellLabel } from "./outputView.js";
 import { shortcutLabel } from "./qmdCommands.js";
@@ -217,15 +218,9 @@ export function noteCode(view: EditorView): string {
   return codes.join("\n");
 }
 
-/** The host's address of an unlabeled cell at `pos`: `cell-<n>`, its 1-based position among the item's cells (contract qmd-items#outputs). */
+/** The host's address of the cell at `pos`: its label, else the free `cell-<n>` the file layer gives it (contract qmd-items#outputs). */
 export function positionLabel(view: EditorView, pos: number | undefined): string {
-  let position = 0;
-  view.state.doc.descendants((child, childPos) => {
-    if (pos === undefined || childPos > pos) return false;
-    if (isNoteCell(child)) position++;
-    return child.type.name !== "code_cell";
-  });
-  return `cell-${position}`;
+  return scanDoc(view.state.doc).cells.find((cell) => cell.pos === pos)?.key ?? "cell-0";
 }
 
 /** Replaces the cell of `size` at `pos` with an empty paragraph holding the caret (Backspace in an empty cell). */

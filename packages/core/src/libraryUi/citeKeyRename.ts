@@ -9,7 +9,7 @@ import type { PaperNotesStore } from "../qmd/index.js";
 import { placeOfSpace } from "../spaces/space.js";
 import type { SpaceNotesStore } from "../spaces/spaceNotesStore.js";
 import { renameInListedPapers, renameInNoteText, renameInSource, updateProjectBibliography, walkProjectSources } from "../writing/citations/index.js";
-import { updateProjectSettings, type OpenSources, type ProjectReadContext, type ReadyProject } from "../writing/project/index.js";
+import { deriveSourceMarkup, updateProjectSettings, type OpenSources, type ProjectReadContext, type ReadyProject } from "../writing/project/index.js";
 import { collectNoteTexts, type NoteSource } from "./protocol/paperUses.js";
 
 export interface CiteKeyRenameIo {
@@ -45,8 +45,8 @@ export async function countCiteKeyUses(io: CiteKeyRenameIo, key: string): Promis
   let files = 0;
   for (const project of await io.notes.projects()) {
     try {
-      for await (const source of walkProjectSources(io.project, project.folder, project.settings.format, io.open)) {
-        const { count } = renameInSource(source.text, project.settings.format, key, key);
+      for await (const source of walkProjectSources(io.project, project.folder, deriveSourceMarkup(project.settings), io.open)) {
+        const { count } = renameInSource(source.text, deriveSourceMarkup(project.settings), key, key);
         citations += count;
         if (count) { files += 1; }
       }
@@ -57,10 +57,13 @@ export async function countCiteKeyUses(io: CiteKeyRenameIo, key: string): Promis
 }
 
 async function renameInProject(io: CiteKeyRenameIo, project: ReadyProject, oldKey: string, newKey: string, papers: readonly PaperRecord[], report: CiteKeyRenameReport): Promise<void> {
-  const { format } = project.settings;
+  const format = deriveSourceMarkup(project.settings);
   let touched = false;
   for await (const source of walkProjectSources(io.project, project.folder, format, io.open)) {
-    const result = renameInSource(source.text, format, oldKey, newKey);
+    const cited = renameInSource(source.text, format, oldKey, newKey);
+    // A notebook is a source and a note at once: its `labshelf:` links change in the same write as its `@` citations.
+    const linked = format === "qmd" ? renameInNoteText(cited.text, oldKey, newKey) : { text: cited.text, count: 0 };
+    const result = { text: linked.text, count: cited.count + linked.count };
     if (!result.count) { continue; }
     try {
       if (!await io.open.replace(source.file, result.text)) { await io.project.fs.writeText(source.file, result.text); }

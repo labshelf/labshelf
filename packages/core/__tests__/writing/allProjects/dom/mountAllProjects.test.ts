@@ -57,7 +57,22 @@ it("offers only the new-project kinds the host can create", () => {
   const t = mountPage();
   t.deliver({ type: "projects", rows: [row], commands: [], newKinds: ["blank"], openLabel: "Open" });
   t.frame.querySelector<HTMLElement>('.list-header [data-act="new"]')!.click();
-  expect([...document.querySelectorAll(".ls-menu-label")].map((l) => l.textContent)).toEqual(["Blank project"]);
+  expect([...document.querySelectorAll(".ls-menu-label")].map((l) => l.textContent)).toEqual(["Blank manuscript"]);
+});
+
+it("offers a notebook and a Jupyter import where the host makes them", () => {
+  const t = mountPage();
+  t.deliver({ type: "projects", rows: [row], commands: [], newKinds: ["blank", "notebook", "template", "ipynb", "folder"], openLabel: "Open" });
+  t.frame.querySelector<HTMLElement>('.list-header [data-act="new"]')!.click();
+  expect([...document.querySelectorAll(".ls-menu-label")].map((l) => l.textContent)).toEqual(["Blank manuscript", "Notebook", "From template…", "Import Jupyter notebook…", "Add existing folder…"]);
+});
+
+it("keeps its list when the share host posts its own messages on the channel", () => {
+  const t = mountPage(undefined, true);
+  t.deliver({ type: "projects", rows: [row], commands: [], newKinds: ["blank"], openLabel: "Open" });
+  t.deliver({ type: "share.state" } as unknown as HostToAllProjects);
+  t.frame.querySelector<HTMLElement>(`.paper-row[data-id="${row.id}"] .paper-row-main`)!.click();
+  expect(t.frame.querySelector(".detail-title")?.textContent).toBe(row.title);
 });
 
 describe("Share", () => {

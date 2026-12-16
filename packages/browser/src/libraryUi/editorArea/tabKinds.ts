@@ -1,5 +1,5 @@
 // Declares what a browser tab body gets and exports, and registers each kind's body next to its core spec.
-import { TAB_KIND_SPECS, createAccountSource, noteFilesPortFor, posixPathOps, type SettingsCategoryId } from "@labshelf/core";
+import { NOTEBOOK_MAIN, TAB_KIND_SPECS, createAccountSource, noteFilesPortFor, posixPathOps, type SettingsCategoryId } from "@labshelf/core";
 import { createBrowserNoteFileIo } from "../../storage";
 import type { AccountRemote, ProjectNotesStore, ILogger, QmdViewStatePort, LibraryFileSystem, SelectionHub, ShareHost, TabKindName, TabKindSpec, TabParams } from "@labshelf/core";
 import { renderElement, type EditorTabBody } from "@labshelf/core/dom";
@@ -74,8 +74,13 @@ export interface TabKind extends TabKindSpec {
   load(): Promise<TabModule>;
 }
 
-/** The notes the notes store lists live in the project's `notes` folder. */
-const isProjectNotePath = (path: string | undefined): boolean => path !== undefined && path.startsWith("notes/") && path.endsWith(".qmd");
+/** A manuscript's notes live in its `notes` folder; in a notebook project every .qmd is one. A tab restored before its project opens knows the main notebook by its name. */
+function isProjectNotePath(path: string | undefined, ctx: TabContext, projectId: string): boolean {
+  if (path === undefined || !path.endsWith(".qmd")) return false;
+  if (path.startsWith("notes/") || path === NOTEBOOK_MAIN) return true;
+  const open = ctx.project().session.current();
+  return open?.kind === "ready" && open.settings.id === projectId && open.settings.kind === "notebook";
+}
 
 /**
  * A project note opens in the note editor, a talk's or poster's HTML file in the deck tab and any other source file in the source editor; the chunks
@@ -105,7 +110,7 @@ async function loadSource(): Promise<TabModule> {
         const folder = projectFolderOf(ctx, projectId);
         if (folder === undefined) throw new Error("project not open");
         // Reads may climb from notes/ to the project folder (`../figures/x.png`), as Quarto resolves them.
-        return noteFilesPortFor(createBrowserNoteFileIo(ctx.fs), `${folder}/notes`, folder);
+        return noteFilesPortFor(createBrowserNoteFileIo(ctx.fs), path.startsWith("notes/") ? `${folder}/notes` : posixPathOps.dirname(`${folder}/${path}`), folder);
       }),
     });
   };
@@ -118,7 +123,7 @@ async function loadSource(): Promise<TabModule> {
       const kind = path === undefined || folder === undefined ? undefined : knownDeckKind(folder, path);
       const htmlDeck = path !== undefined && /\.html$/i.test(path) && (kind !== undefined || isDeckPath(path));
       if (htmlDeck) return mountDeck(el, params, ctx);
-      return (isProjectNotePath(path) ? mountNote : mountSource)(el, params, ctx);
+      return (isProjectNotePath(path, ctx, projectId) ? mountNote : mountSource)(el, params, ctx);
     },
   };
 }

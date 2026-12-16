@@ -262,3 +262,9 @@ describe("mergeGeneratedBibliography", () => {
     expect(mergeGeneratedBibliography("", bib(SMITH))).toEqual({ text: bib(SMITH), clashes: [] });
   });
 });
+
+it("shares the kind of a notebook, so a member's copy never reads it as a manuscript", () => {
+  const shared = parseSharedSettings("id: mine\nkind: notebook\nmain: notebook.qmd\n");
+  expect(shared).toEqual({ kind: "notebook", main: "notebook.qmd" });
+  expect(applySharedSettings("id: theirs\n", shared)).toBe("id: theirs\nkind: notebook\nmain: notebook.qmd\n");
+});

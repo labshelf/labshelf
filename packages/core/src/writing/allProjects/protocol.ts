@@ -1,8 +1,8 @@
 // Declares the messages between the All projects page and its host, the channel that carries them, and validates a page message.
-import { isNonBlankString } from "../../guards/index.js";
+import { isNonBlankString, isOneOf } from "../../guards/index.js";
 import type { MessageEnd } from "../../libraryUi/protocol/index.js";
 import { isProjectPath } from "../../path/index.js";
-import type { CreateProjectKind, LibraryPaperChoice, ProjectMenuCommand, ProjectPaneContent, ProjectRow } from "./projectModel.js";
+import { CREATE_PROJECT_KINDS, type CreateProjectKind, type LibraryPaperChoice, type ProjectMenuCommand, type ProjectPaneContent, type ProjectRow } from "./projectModel.js";
 
 export type AllProjectsToHost =
   | { type: "ready" }
@@ -54,8 +54,6 @@ export type AllProjectsTransport = MessageEnd<AllProjectsToHost, HostToAllProjec
 /** The host side of the channel. */
 export type AllProjectsEndpoint = MessageEnd<HostToAllProjects, AllProjectsToHost>;
 
-const KINDS: readonly unknown[] = ["blank", "template", "folder"];
-
 const MAX_VENUE = 200;
 
 // The patch writer does not check the date, so a value like 2027-02-30 would reach labshelf.yaml.
@@ -82,7 +80,7 @@ export function parseAllProjectsMessage(raw: unknown): AllProjectsToHost | undef
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) { return undefined; }
   const { type, id, kind, title, folder, archived, trashed, command, path, line, venue, deadline, key } = raw as Record<string, unknown>;
   if (type === "ready" || type === "emptyTrash") { return { type }; }
-  if (type === "create") { return KINDS.includes(kind) ? { type, kind: kind as "blank" | "template" | "folder" } : undefined; }
+  if (type === "create") { return isOneOf(CREATE_PROJECT_KINDS, kind) ? { type, kind } : undefined; }
   if (type === "project.selected") { return id === null || isNonBlankString(id) ? { type, id } : undefined; }
   if (typeof id !== "string") { return undefined; }
   switch (type) {

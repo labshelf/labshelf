@@ -81,6 +81,8 @@ export interface LibraryHostOptions {
   openPaper?: (id: string) => Promise<void>;
   /** Shows a paper's notes.qmd in a full editor; without it the page has no notes editor and the request is ignored. */
   openPaperNotes?: (id: string) => void;
+  /** Makes a notebook project from the paper's notes and opens it. */
+  notebookFromNotes?: (paper: PaperRecord) => Promise<void>;
 }
 
 function run(ctx: HostContext, work: () => Promise<void>): void {
@@ -128,6 +130,12 @@ function dispatch(ctx: HostContext, { ui, pdf, files, migration }: Handlers, loa
     case "paper.describeFile": run(ctx, () => files.describe(m.id, m.name, m.description)); return;
     case "paper.openFile": run(ctx, () => files.open(m.id, m.name)); return;
     case "paper.openNotes": options.openPaperNotes?.(m.id); return;
+    case "paper.notebookFromNotes": run(ctx, async () => {
+      const [paper] = ctx.papers([m.id]);
+      if (!paper) return;
+      if (!options.notebookFromNotes) throw new Error("Projects are not loaded here.");
+      await options.notebookFromNotes(paper);
+    }); return;
     case "paper.copyFilePath": run(ctx, () => files.copyPath(m.id, m.name)); return;
     case "paper.details": run(ctx, () => sendPaperDetails(ui, m.id)); return;
     case "paper.setTags": run(ctx, () => setPaperTags(ui, m.ids, m.add, m.remove)); return;

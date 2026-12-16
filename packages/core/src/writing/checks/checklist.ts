@@ -3,7 +3,7 @@
 import type { ReadingStatus } from "../../library/index.js";
 import { isRecord, isTimestamp } from "../../guards/index.js";
 import { parseJsonObject } from "../../json/index.js";
-import type { ProjectFormat } from "../project/index.js";
+import type { SourceMarkup } from "../project/index.js";
 import type { TodoItem } from "./todoMarkers.js";
 import type { NoteTask } from "./noteTasks.js";
 import type { NoteOrigin } from "./noteOrigins.js";
@@ -102,7 +102,7 @@ export function removeManualItem(doc: ChecklistDocument, id: string): ChecklistD
 export interface ChecklistSource {
   /** Project-root-relative posix path. */
   path: string;
-  format: ProjectFormat;
+  format: SourceMarkup;
   text: string;
 }
 

@@ -34,6 +34,8 @@ export function createLibraryCodeSource({ fs, paths }: Pick<ProjectReadContext, 
 export async function readCodeOrigins(sources: readonly ChecklistSource[], code: CodeLinkSource): Promise<CodeOrigin[]> {
   const origins: CodeOrigin[] = [];
   for (const source of sources) {
+    // Origin comments are written into manuscripts only.
+    if (source.format === "qmd") { continue; }
     for (const { link, state } of await resolveCodeLinks(source.format, source.text, code)) {
       if (state === undefined || state === "fresh") { continue; }
       origins.push({ file: source.path, line: link.beginLine, path: link.path, anchor: describeAnchor(link.path, link.anchor), state });

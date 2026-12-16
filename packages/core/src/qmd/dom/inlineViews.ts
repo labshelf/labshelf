@@ -83,6 +83,11 @@ export function fenceCellLanguage(word: string | null | undefined): CellLanguage
   return word.toLowerCase() === "py" ? "python" : toCellLanguage(word);
 }
 
+/** The language a display block (Pandoc's ```{.python}) shows, or undefined for a cell: such code is part of the text, so it is highlighted, never run and never folded. */
+export function displayLanguageOf(word: string | null | undefined): string | undefined {
+  return word?.startsWith(".") ? word.slice(1) : undefined;
+}
+
 /** Where the caret lands when a node's own editor opens: at the start of its source or at its end. */
 export type EditSide = "start" | "end";
 

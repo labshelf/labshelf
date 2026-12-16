@@ -1,10 +1,11 @@
-// Lists the headings of a LaTeX or Typst source with their level, nests them into sections and finds the deepest section holding a position.
+// Lists the headings of a LaTeX, Typst or Quarto source with their level, nests them into sections and finds the deepest section holding a position.
 import { scanLatexSource } from "../../latex/index.js";
-import type { ProjectFormat } from "../project/index.js";
+import { scanQmdHeadings } from "../../qmd/item/index.js";
+import type { SourceMarkup } from "../project/index.js";
 import { scanTypstHeadings } from "../../typst/language/index.js";
 
 export interface OutlineHeading {
-  /** Smaller is higher; LaTeX runs from part (-1) to subparagraph (5), Typst from 1. */
+  /** Smaller is higher; LaTeX runs from part (-1) to subparagraph (5), Typst and Quarto from 1. */
   level: number;
   title: string;
   /** Zero-based line of the heading. */
@@ -12,7 +13,8 @@ export interface OutlineHeading {
 }
 
 /** Headings in text order. */
-export function findOutlineHeadings(format: ProjectFormat, text: string): OutlineHeading[] {
+export function findOutlineHeadings(format: SourceMarkup, text: string): OutlineHeading[] {
+  if (format === "qmd") { return scanQmdHeadings(text); }
   if (format === "typst") { return scanTypstHeadings(text).map(({ level, title, line }) => ({ level, title, line })); }
   return scanLatexSource(text).sections.map((section) => ({ level: section.level, title: section.title, line: section.range.start.line }));
 }

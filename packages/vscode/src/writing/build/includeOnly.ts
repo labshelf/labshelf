@@ -1,5 +1,5 @@
 // Remembers per project whether the preview builds only the focused `\include` chapter, and finds the chapter to build.
-import { readLatexProjectSources, type BuildOptions, type ProjectSourceReader } from "@labshelf/core";
+import { deriveSourceMarkup, readLatexProjectSources, type BuildOptions, type ProjectSourceReader } from "@labshelf/core";
 
 import type { ReadyProject } from "../projects/index.js";
 
@@ -46,7 +46,7 @@ export class IncludeOnlyState {
 
   // The path exactly as written in the `\include`, because `\includeonly` matches it literally.
   private async includedAs(project: ReadyProject, root: string, focusedFile: string): Promise<string | undefined> {
-    if (project.settings.format !== "latex") { return undefined; }
+    if (deriveSourceMarkup(project.settings) !== "latex") { return undefined; }
     const tree = await readLatexProjectSources(root, this.deps.readerFor(project.folder));
     for (const { facts } of tree.files) {
       for (const include of facts.includes) {

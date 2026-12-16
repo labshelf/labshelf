@@ -425,3 +425,40 @@ describe("updateProjectFile with a check patch", () => {
     expect(result.ok && result.settings.check).toMatchObject({ pages: 9, words: 3000, countUpTo: "references" });
   });
 });
+
+describe("a notebook project", () => {
+  it("needs no format and reads back what it wrote", () => {
+    const text = serializeProjectFile({ id: "nb", kind: "notebook", format: "latex", main: "notebook.qmd" });
+    // An app without `kind` must refuse this file: with a format it would write LaTeX into the .qmd.
+    expect(text).toBe("id: nb\nkind: notebook\nmain: notebook.qmd\n");
+    expect(parseProjectFile(text)).toEqual({ ok: true, settings: { id: "nb", kind: "notebook", format: "latex", main: "notebook.qmd", engine: undefined, bibliography: undefined, typst: undefined } });
+  });
+
+  it.each(["review", "\"\"", "[notebook]", "3"])("refuses the kind %s, naming the key", (kind) => {
+    const result = parseProjectFile(`id: a\nkind: ${kind}\nformat: latex\n`);
+    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("kind must be one of manuscript, notebook") });
+  });
+
+  it("reads kind: manuscript and a missing kind alike, and still asks a manuscript for its format", () => {
+    expect(parseProjectFile("id: a\nkind: manuscript\nformat: typst\n")).toEqual(parseProjectFile("id: a\nformat: typst\n"));
+    expect(parseProjectFile("id: a\nkind: manuscript\n").ok).toBe(false);
+  });
+
+  it("keeps the kind when other settings change", () => {
+    expect(updateProjectFile("id: nb\nkind: notebook # mine\n", { title: "T" })).toBe("id: nb\nkind: notebook # mine\ntitle: T\n");
+  });
+
+  const read = (files: Record<string, string>) => readProjectEntry({
+    folder: "/nb", location: "library", logger: fakeLogger(),
+    reader: { readOptionalText: async (name) => files[name], rootFileNames: async () => Object.keys(files), exists: async () => true },
+  });
+
+  it.each([
+    [{ "b.qmd": "", "a.qmd": "" }, "a.qmd"],
+    [{ "a.qmd": "", "index.qmd": "" }, "index.qmd"],
+    [{ "index.qmd": "", "notebook.qmd": "" }, "notebook.qmd"],
+    [{ "main.tex": "\\documentclass{article}" }, undefined],
+  ])("finds its main file among %j", async (files, main) => {
+    expect(await read({ "labshelf.yaml": "id: nb\nkind: notebook\n", ...files })).toMatchObject({ kind: "ready", main });
+  });
+});

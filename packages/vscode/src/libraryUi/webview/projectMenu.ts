@@ -55,7 +55,7 @@ export function showOpenProjectMenu(project: SidebarProjectItem, anchor: HTMLEle
   ];
   showProjectPanel(anchor, {
     name: project.name,
-    ...(project.format ? { detail: project.format === "latex" ? "LaTeX project" : "Typst project" } : {}),
+    ...(project.format ? { detail: { latex: "LaTeX project", typst: "Typst project", qmd: "Notebook" }[project.format] } : {}),
     sections: [...sections, { title: "Sharing", items: share.filter((e) => !e.danger).map(toItem) }],
     danger,
   });
