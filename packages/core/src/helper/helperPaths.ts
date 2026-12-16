@@ -118,6 +118,8 @@ export interface HelperCompileResult {
   pdfSha256?: string;
   pageCount?: number;
   changed: HelperPageBytes[];
+  /** The whole PDF, from a compiler that runs in the page and so has no message to keep small; `changed` is then empty. */
+  pdf?: Uint8Array;
   /** Which source unit shipped each page and where each poster block sits; present after a full LaTeX build. */
   pageMap?: DeckPageMap;
 }

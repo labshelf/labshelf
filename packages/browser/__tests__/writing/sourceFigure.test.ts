@@ -51,7 +51,7 @@ describe("addImage", () => {
     jest.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) { accepted.push(this.accept); this.dispatchEvent(new Event("cancel")); });
     await insertion(fakeFs().fs).run();
     await insertion(fakeFs().fs, { language: "typst", path: "main.typ" }).run();
-    expect(accepted).toEqual([".png,.jpg,.jpeg,.pdf,.eps", ".png,.jpg,.jpeg,.gif,.svg"]);
+    expect(accepted).toEqual([".png,.jpg,.jpeg,.pdf,.eps", ".png,.jpg,.jpeg,.gif,.svg,.webp"]);
   });
 
   it("writes the bytes into images/ and inserts the figure with the path relative to the main file", async () => {

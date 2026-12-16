@@ -1,8 +1,8 @@
 // Pins the browser cell port: results read like the desktop drivers', unsupported languages refuse, a cancel kills the session and the next run says restarted.
 import type { CellRequest } from "@labshelf/core";
 
-import { deriveRParamCode, toCellResult } from "../../../src/open/runtimes/cellResult";
-import { createCellPort, type CellSession } from "../../../src/open/runtimes/cells";
+import { deriveRParamCode, toCellResult } from "../../src/runtimes/cellResult";
+import { createCellPort, type CellSession } from "../../src/runtimes/cells";
 
 interface FakeSession extends CellSession { language: string; disposed: boolean; release(): void }
 
@@ -51,7 +51,7 @@ describe("createCellPort", () => {
   it("answers other languages with the run-on-your-computer error", async () => {
     const { open, opened } = fakeSessions();
     const result = await createCellPort(open).run(request("x", "mathematica"), signal());
-    expect(result).toEqual({ status: "error", language: "mathematica", error: "Mathematica cells run only on your computer.", durationMs: 0 });
+    expect(result).toEqual({ status: "error", language: "mathematica", error: "Mathematica cells run only on your computer, through LabShelf Helper.", durationMs: 0 });
     expect(opened).toHaveLength(0);
   });
 
@@ -117,5 +117,31 @@ describe("createCellPort", () => {
     expect((await port.run(request("b"), signal())).restarted).toBeUndefined();
     port.dispose();
     expect(opened[1]!.disposed).toBe(true);
+  });
+});
+
+describe("limits shared with the desktop", () => {
+  it("stores the head and tail of a huge output", () => {
+    const { text } = toCellResult({ printed: Array.from({ length: 50_000 }, (_, i) => String(i)).join("\n") }, "python", 1, false);
+    expect(text!.length).toBeLessThan(200_100);
+    expect(text).toMatch(/lines not shown/);
+    expect(text!.endsWith("49999")).toBe(true);
+  });
+
+  it("closes a session that stays idle, and the next run says it restarted", async () => {
+    jest.useFakeTimers();
+    try {
+      const { opened, open } = fakeSessions();
+      const port = createCellPort(open);
+      await port.run(request("1"), signal());
+      await jest.advanceTimersByTimeAsync(9 * 60_000);
+      await port.run(request("2"), signal());
+      await jest.advanceTimersByTimeAsync(9 * 60_000);
+      expect(opened.map((session) => session.disposed)).toEqual([false]);
+      await jest.advanceTimersByTimeAsync(2 * 60_000);
+      expect(opened[0]!.disposed).toBe(true);
+      expect(await port.run(request("3"), signal())).toMatchObject({ restarted: true });
+      port.dispose();
+    } finally { jest.useRealTimers(); }
   });
 });

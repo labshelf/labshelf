@@ -1,7 +1,10 @@
-// The cell runner the browser pages share: one LabShelf Helper connection per page, the Run port the core hosts call and the Python install.
-import { DEFAULT_CELL_TIMEOUT_MS, formatError, type CellLanguage, type ICellRunner, type ILogger, type RunCellPort } from "@labshelf/core";
+// The cell runner the browser pages share: one LabShelf Helper connection per page, the page's own Python and R while it is not ready, the Run port the
+// core hosts call and the Python install.
+import { DEFAULT_CELL_TIMEOUT_MS, formatError, type CellLanguage, type CellRequest, type CellResult, type ICellRunner, type ILogger, type RunCellPort } from "@labshelf/core";
 import { showToast } from "@labshelf/core/dom";
 import type { ILatexHelper } from "@labshelf/core/helper";
+import { bx } from "../platform";
+import { PAGE_CELL_NOTICE, createBrowserCellPort, type BrowserCellPort } from "../runtimes";
 import { createBrowserLatexHelper } from "./client";
 
 const MODULE = "browser.helper";
@@ -12,9 +15,9 @@ const TEMP_SCOPE = "paper:notes";
 const NO_HELPER = "LabShelf Helper is not ready. Install it from the extension's settings page, then run the cell again.";
 
 export interface BrowserCellPorts {
-  /** Runs a cell in the helper's temp folder. */
+  /** Runs a cell in the helper's temp folder, or in the page while the helper is not ready. */
   runCell: RunCellPort;
-  /** Runs a cell in the folder of the open project `projectId`. */
+  /** Runs a cell in the folder of the open project `projectId`, or in the page, without its files, while the helper is not ready. */
   runCellIn(projectId: string): RunCellPort;
   /** Drops the helper's `language` session of the note `noteKey`; it does not wait for a run in flight. */
   restartCell(noteKey: string, language: CellLanguage): Promise<void>;
@@ -40,27 +43,71 @@ export function createHelperCellRunner(helper: ILatexHelper): ICellRunner {
   };
 }
 
-function createCellPorts(createHelper: () => ILatexHelper, logger: ILogger): BrowserCellPorts {
+/** Runs a cell in the page for at most `timeoutMs`. */
+async function runInPage(cells: BrowserCellPort, request: CellRequest, signal: AbortSignal, timeoutMs: number): Promise<CellResult> {
+  const limit = AbortSignal.timeout(timeoutMs);
+  const result = await cells.run(request, AbortSignal.any([signal, limit]));
+  if (result.status !== "cancelled" || signal.aborted) { return result; }
+  return { ...result, status: "timeout", error: `The cell ran longer than ${Math.round(timeoutMs / 1000)} s and was stopped.` };
+}
+
+/** The page's interpreters, built on the first cell, which also tells the user where it runs. */
+function createPageRunner(create: () => BrowserCellPort): { run(request: CellRequest, signal: AbortSignal, timeoutMs: number): Promise<CellResult>; restart: BrowserCellPort["restart"] } {
+  let cells: BrowserCellPort | undefined;
+  return {
+    run(request, signal, timeoutMs) {
+      if (!cells) {
+        cells = create();
+        showToast(PAGE_CELL_NOTICE, "info");
+      }
+      return runInPage(cells, request, signal, timeoutMs);
+    },
+    restart: (noteKey, language) => cells?.restart(noteKey, language),
+  };
+}
+
+/** @returns an install that says how it ended; a second call while one runs does nothing. */
+function createPythonInstall(install: () => Promise<void>, logger: ILogger): () => void {
+  let installing = false;
+  return () => {
+    if (installing) { return; }
+    installing = true;
+    void install().then(
+      () => showToast("Python is installed. Press Run again on the cell.", "ok"),
+      (error: unknown) => {
+        void logger.error(MODULE, error, { action: "install python" });
+        showToast(`Python could not be installed — ${formatError(error)}`, "error");
+      },
+    ).finally(() => { installing = false; });
+  };
+}
+
+/** `createPageCells` builds the page's own interpreters, undefined where the app has none (the extension). */
+export function createCellPorts(createHelper: () => ILatexHelper, logger: ILogger, createPageCells?: () => BrowserCellPort): BrowserCellPorts {
   // The helper connection opens on the first Run or install, so hosts that never run a cell never build it.
   let helper: ILatexHelper | undefined;
   const use = (): ILatexHelper => (helper ??= createHelper());
-  const ready = async (): Promise<void> => {
+  const page = createPageCells && createPageRunner(createPageCells);
+  const isReady = async (): Promise<boolean> => {
     const state = use().status() ?? await use().connect().catch((error: unknown) => {
       void logger.log("WARN", MODULE, "LabShelf Helper is unreachable for a cell", { error: formatError(error) });
       return undefined;
     });
-    if (state?.state !== "ready") { throw new Error(NO_HELPER); }
+    return state?.state === "ready";
   };
+  const ready = async (): Promise<void> => { if (!await isReady()) { throw new Error(NO_HELPER); } };
   const runIn = (cwd: string): RunCellPort => async (request, signal) => {
-    await ready();
-    return createHelperCellRunner(use()).run(request, { cwd, signal, timeoutMs: request.preview ? PREVIEW_TIMEOUT_MS : DEFAULT_CELL_TIMEOUT_MS });
+    const timeoutMs = request.preview ? PREVIEW_TIMEOUT_MS : DEFAULT_CELL_TIMEOUT_MS;
+    if (await isReady()) { return createHelperCellRunner(use()).run(request, { cwd, signal, timeoutMs }); }
+    if (!page) { throw new Error(NO_HELPER); }
+    return page.run(request, signal, timeoutMs);
   };
-  let installing = false;
   return {
     helper: use,
     runCell: runIn(TEMP_SCOPE),
     runCellIn: runIn,
     async restartCell(noteKey, language) {
+      if (page && !await isReady()) { page.restart(noteKey, language); return; }
       await ready();
       await createHelperCellRunner(use()).restart(noteKey, language);
     },
@@ -73,17 +120,7 @@ function createCellPorts(createHelper: () => ILatexHelper, logger: ILogger): Bro
       if (helper?.status()?.state !== "ready") { return { state: "none" }; }
       return createHelperCellRunner(helper).variables!(noteKey, language);
     },
-    installPython() {
-      if (installing) { return; }
-      installing = true;
-      void ready().then(() => use().installPython(() => undefined)).then(
-        () => showToast("Python is installed. Press Run again on the cell.", "ok"),
-        (error: unknown) => {
-          void logger.error(MODULE, error, { action: "install python" });
-          showToast(`Python could not be installed — ${formatError(error)}`, "error");
-        },
-      ).finally(() => { installing = false; });
-    },
+    installPython: createPythonInstall(async () => { await ready(); await use().installPython(() => undefined); }, logger),
   };
 }
 
@@ -91,6 +128,6 @@ let shared: BrowserCellPorts | undefined;
 
 /** @returns the page's cell ports; the helper connects when the first cell runs. */
 export function getBrowserCellPorts(logger: ILogger): BrowserCellPorts {
-  shared ??= createCellPorts(() => createBrowserLatexHelper(logger), logger);
+  shared ??= createCellPorts(() => createBrowserLatexHelper(logger), logger, bx.site ? createBrowserCellPort : undefined);
   return shared;
 }

@@ -1,6 +1,11 @@
 // Pins the browser cell runner: it runs a cell through ILatexHelper.runCell and hands the caller's abort signal to the helper client, which posts cancelCell.
 import type { ILatexHelper } from "@labshelf/core/helper";
-import { createHelperCellRunner } from "../../src/helper/cellPorts";
+import type { ILogger } from "@labshelf/core";
+import { createCellPorts, createHelperCellRunner } from "../../src/helper/cellPorts";
+import type { BrowserCellPort } from "../../src/runtimes";
+
+const mockToast = jest.fn();
+jest.mock("@labshelf/core/dom", () => ({ showToast: (...args: unknown[]) => mockToast(...args) }));
 
 interface RunRequest { code: string; language: string; noteKey: string; cwd: string; timeoutMs: number; preview?: boolean }
 interface RunResult { status: string; latex?: string; text?: string; error?: string; durationMs: number }
@@ -103,5 +108,61 @@ describe("createHelperCellRunner", () => {
     controller.abort();
     runs[0]!.resolve({ status: "cancelled", durationMs: 40 });
     await expect(pending).resolves.toEqual({ status: "cancelled", durationMs: 40 });
+  });
+});
+
+describe("createCellPorts", () => {
+  const logger = { log: async () => undefined, error: async () => undefined } as unknown as ILogger;
+  const helperIn = (state: string) => ({ status: () => ({ state }), connect: async () => ({ state }), runCell: jest.fn(async () => ({ status: "ok", text: "helper", durationMs: 1 })), restartCell: jest.fn(async () => undefined) });
+  const pageCells = () => {
+    const port = { run: jest.fn(async () => ({ status: "ok", language: "python", text: "page", durationMs: 1 })), restart: jest.fn(), dispose: jest.fn() };
+    return { port, create: jest.fn(() => port as unknown as BrowserCellPort) };
+  };
+  const signal = new AbortController().signal;
+  beforeEach(() => mockToast.mockClear());
+
+  it("runs a cell through the helper while it is ready, and never builds the page's interpreters", async () => {
+    const { create } = pageCells();
+    const ports = createCellPorts(() => helperIn("ready") as unknown as ILatexHelper, logger, create);
+    await expect(ports.runCell(req("1"), signal)).resolves.toMatchObject({ text: "helper" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("runs and restarts cells in the page without a helper, and says so once", async () => {
+    const { port, create } = pageCells();
+    const helper = helperIn("not-installed");
+    const ports = createCellPorts(() => helper as unknown as ILatexHelper, logger, create);
+    await expect(ports.runCell(req("1"), signal)).resolves.toMatchObject({ text: "page" });
+    await ports.runCellIn("project-1")(req("2"), signal);
+    await ports.restartCell("note-1", "python");
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(port.restart).toHaveBeenCalledWith("note-1", "python");
+    expect(helper.restartCell).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the helper where the app has no interpreters of its own", async () => {
+    await expect(createCellPorts(() => helperIn("not-installed") as unknown as ILatexHelper, logger).runCell(req("1"), signal)).rejects.toThrow(/LabShelf Helper is not ready/);
+  });
+
+  it("reports a page cell that runs past its limit as timed out, and one the user stops as cancelled", async () => {
+    const untilAborted = (_request: unknown, stop: AbortSignal) => new Promise((resolve) => stop.addEventListener("abort", () => resolve({ status: "cancelled", language: "python", durationMs: 1 })));
+    const create = () => ({ run: untilAborted, restart: () => undefined, dispose: () => undefined }) as unknown as BrowserCellPort;
+    const ports = createCellPorts(() => helperIn("not-installed") as unknown as ILatexHelper, logger, create);
+    const limit = jest.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort());
+    const late = new AbortController();
+    const timeout = AbortSignal.any([late.signal]);
+    limit.mockReturnValueOnce(timeout);
+    const slow = ports.runCell(req("1"), signal);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    late.abort();
+    await expect(slow).resolves.toMatchObject({ status: "timeout", error: expect.stringContaining("300 s") });
+    limit.mockReturnValueOnce(new AbortController().signal);
+    const user = new AbortController();
+    const stopped = ports.runCell(req("1"), user.signal);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    user.abort();
+    await expect(stopped).resolves.toMatchObject({ status: "cancelled" });
+    limit.mockRestore();
   });
 });
