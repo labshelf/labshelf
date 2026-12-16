@@ -68,3 +68,28 @@ describe("formatPaperTabTitle", () => {
     expect(formatPaperTabTitle({ title: "  ", citeKey: "2026huge" })).toBe("2026huge");
   });
 });
+
+describe("createPaperRecord kind, description and source", () => {
+  const source = { origin: "https://github.com/ana/tool", commit: "a".repeat(40) };
+
+  it("reads the kind, the description and the source details", () => {
+    const record = createPaperRecord({ title: "T", kind: "repo", description: " A\n tool ", descriptionBy: "ai:haiku", sourceIdentity: source }, location);
+    expect(record).toMatchObject({ kind: "repo", description: "A tool", descriptionBy: "ai:haiku", source: { kind: "repo", ...source } });
+  });
+
+  it("reads an unknown kind, and the kind paper, as no kind", () => {
+    expect(createPaperRecord({ title: "T", kind: "podcast" }, location)).not.toHaveProperty("kind");
+    expect(createPaperRecord({ title: "T", kind: "paper" }, location)).not.toHaveProperty("kind");
+  });
+
+  it("ignores an invalid source block and the file name of an imported paper", () => {
+    expect(createPaperRecord({ title: "T", kind: "repo", sourceIdentity: { ...source, commit: "main" } }, location)).not.toHaveProperty("source");
+    expect(createPaperRecord({ title: "T", source: "artigo.pdf" }, location)).not.toHaveProperty("source");
+  });
+
+  it("ignores a blank description and an author without one", () => {
+    const record = createPaperRecord({ title: "T", description: " ", descriptionBy: "user" }, location);
+    expect(record).not.toHaveProperty("description");
+    expect(record).not.toHaveProperty("descriptionBy");
+  });
+});

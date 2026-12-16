@@ -1,19 +1,19 @@
 /**
- * The library UI's chrome: the frame with its sash, the list header with its places, Share and Library menus, and the column and paper menus.
+ * The library UI's chrome: the frame with its sash, the list header with its places, Add, Share and Library menus, the kind filter, and the columns menu.
  */
 import { askInputBox, renderElement, renderPageHeading, showMenu, showToast, mountPlaceHeader, type MenuAnchor, type MenuEntry } from "../../ui/dom/index.js";
-import { DEFAULT_PREFS, PANE_LIMITS, type PanePrefsPort, COLUMN_KEYS, type ListColumn, type LibraryPlace, listPlacePapers } from "../store/index.js";
+import { DEFAULT_PREFS, PANE_LIMITS, type PanePrefsPort, COLUMN_KEYS, type ListColumn, type LibraryPlace } from "../store/index.js";
 import { renderIcon, escapeHtml } from "../../ui/index.js";
-import { SYNTAX_HELP, LIBRARY_LABEL, PAPERS_DIR, deriveBreadcrumb, isUnderDir, PAPER_STATUSES, STATUS_LABEL } from "../../library/index.js";
-import { deriveScope, listPapersUnder, type ListPaper } from "../listModel.js";
-import {
-  sendAddPaperRequest, sendImportLibraryRequest, exportLibrary, attachPdf, askFindBetterPdf, askRemove, askEmptyTrash, trashPapers, restorePapers, copyCitation, findPdf, findFixablePapers, runHostFileAction, createTextLayer, openPaper, pickMoveFolder, askAddTags, setReadingStatus,
-} from "./flows/index.js";
-import { type UiContext, KEY_HINT } from "./uiContext.js";
+import { SYNTAX_HELP, LIBRARY_LABEL, PAPERS_DIR, deriveBreadcrumb, isUnderDir } from "../../library/index.js";
+import { deriveScope } from "../listModel.js";
+import { sendAddPaperRequest, sendImportLibraryRequest, exportLibrary, askEmptyTrash, SOURCE_FORMS, askAddSource } from "./flows/index.js";
+import type { UiContext } from "./uiContext.js";
 import { attachDropZone } from "./paperDrag.js";
 import { runShareFolderDialog } from "../../share/dom/index.js";
 import type { ShareHost } from "../../share/index.js";
-import { isPrePublication } from "../../model/index.js";
+import type { SourceKind } from "../../sources/index.js";
+import { ADDABLE_SOURCE_KINDS } from "../protocol/index.js";
+import { SOURCE_KIND_ICON, SOURCE_KIND_PLURAL } from "../sourceModel.js";
 
 export interface FrameSlots {
   root: HTMLElement;
@@ -22,6 +22,8 @@ export interface FrameSlots {
   /** The page name in the heading; the Library shows its folder path there. */
   heading: HTMLElement;
   header: HTMLElement;
+  /** The row of kinds under the header; hidden while the collection holds only papers. */
+  kinds: HTMLElement;
   list: HTMLElement;
   /** Present when the host asked for a citation map. */
   citationMap: HTMLElement | null;
@@ -70,12 +72,13 @@ export function buildFrame(host: HTMLElement, prefs: PanePrefsPort, options: Fra
   const pageHeading = renderPageHeading(title);
   const heading = pageHeading.querySelector("h1")!;
   const header = renderElement("div", { class: "list-header" });
+  const kinds = renderElement("div", { class: "kind-filter", role: "group", "aria-label": "Kind of source", hidden: true });
   const list = renderElement("div", { class: "list-body" });
   const citationMap = withCitationMap ? renderElement("section", { class: "citation-map", "aria-label": "Citation map", hidden: true }) : null;
-  const listPane = renderElement("section", { class: "list-pane" }, pageHeading, header, list, ...(citationMap ? [citationMap] : []));
+  const listPane = renderElement("section", { class: "list-pane" }, pageHeading, header, kinds, list, ...(citationMap ? [citationMap] : []));
   let sidebar: HTMLElement | null = null;
   if (withSidebar) {
-    sidebar = renderElement("aside", { class: "sidebar", "aria-label": "Library" });
+    sidebar = renderElement("aside", { class: "sidebar", "aria-label": "Sources" });
     sidebar.style.width = `${saved.sidebarWidth}px`;
     root.classList.toggle(SIDEBAR_COLLAPSED_CLASS, saved.sidebarCollapsed);
     root.append(sidebar, sidebarSash(root, sidebar, prefs));
@@ -90,7 +93,7 @@ export function buildFrame(host: HTMLElement, prefs: PanePrefsPort, options: Fra
     root.append(detailSash(root, detail, prefs), detail);
   }
   host.append(root);
-  return { root, sidebar, heading, header, list, citationMap, detail };
+  return { root, sidebar, heading, header, kinds, list, citationMap, detail };
 }
 
 /** The header button that shows or hides a frame's detail pane, and saves that. */
@@ -188,10 +191,10 @@ function renderCrumbs(ctx: UiContext, container: HTMLElement, folder: string, co
 const SEARCH_SYNTAX_TIP = SYNTAX_HELP.map((row) => `${row.syntax}   ${row.description}`).join("\n");
 const IN_IMPLEMENTATION = "Still in implementation.";
 
-const PLACES: { id: LibraryPlace; label: string }[] = [{ id: "papers", label: "All papers" }, { id: "trash", label: "Trash" }];
+const PLACES: { id: LibraryPlace; label: string }[] = [{ id: "papers", label: "All sources" }, { id: "trash", label: "Trash" }];
 
 function sidebarToggle(ctx: UiContext): HTMLElement {
-  const button = renderElement("button", { class: "ls-icon-btn sidebar-toggle", type: "button", title: "Show library sidebar", html: renderIcon("panel-left") });
+  const button = renderElement("button", { class: "ls-icon-btn sidebar-toggle", type: "button", title: "Show sidebar", html: renderIcon("panel-left") });
   button.addEventListener("click", () => updateSidebarOpen(ctx.root, ctx.prefs));
   return button;
 }
@@ -203,7 +206,7 @@ function folderShareBlocker(sharing: ShareHost, folder: string): string | null {
   return null;
 }
 
-/** The Share menu: the current folder through the folder share dialog, and the selected paper, which is not built yet. */
+/** The Share menu: the current folder through the folder share dialog, and the selected source, which is not built yet. */
 function showShareMenu(ctx: UiContext, sharing: ShareHost, anchor: HTMLElement): void {
   const { folder, selected } = ctx.store.get();
   const folderBlocker = folderShareBlocker(sharing, folder);
@@ -214,7 +217,7 @@ function showShareMenu(ctx: UiContext, sharing: ShareHost, anchor: HTMLElement):
       onSelect: () => void runShareFolderDialog(sharing, folder),
     },
     {
-      icon: "file-text", label: "Share selected paper…", disabled: selected.size !== 1, ...(selected.size !== 1 ? { title: "Select one paper to share" } : {}),
+      icon: "file-text", label: "Share selected source…", disabled: selected.size !== 1, ...(selected.size !== 1 ? { title: "Select one source to share" } : {}),
       onSelect: () => { showToast(IN_IMPLEMENTATION, "info"); },
     },
   ]);
@@ -230,38 +233,47 @@ async function askImportIdentifier(ctx: UiContext): Promise<void> {
   ctx.transport.post({ type: "paper.importIdentifier", input: input.trim(), folder: ctx.store.get().folder });
 }
 
-/** The Add button: straight to the open tabs on a host without identifier import, else a menu of the ways the host adds papers. */
-function onAddPaper(ctx: UiContext, anchor: HTMLElement): void {
-  if (!ctx.caps.importIdentifier) { sendAddPaperRequest(ctx); return; }
+/** The Add button: straight to `paper.add` on a host with no other way in, else a menu of the ways the host adds papers and the other kinds. */
+function onAdd(ctx: UiContext, anchor: HTMLElement): void {
+  const kinds = ADDABLE_SOURCE_KINDS.filter((kind) => ctx.caps.addSources?.includes(kind));
+  if (!ctx.caps.importIdentifier && kinds.length === 0) { sendAddPaperRequest(ctx); return; }
   const entries: MenuEntry[] = [];
-  if (ctx.caps.addFromTabs !== false) entries.push({ icon: "plus", label: "Add from Open Tab…", onSelect: () => sendAddPaperRequest(ctx) });
-  entries.push({ icon: "search", label: "Import by Identifier…", onSelect: () => { void askImportIdentifier(ctx); } });
+  if (ctx.caps.addFromTabs !== false) entries.push({ icon: "plus", label: ctx.labels.addPaper ?? "Add from Open Tab…", onSelect: () => sendAddPaperRequest(ctx) });
+  if (ctx.caps.importIdentifier) entries.push({ icon: "search", label: "Import by Identifier…", onSelect: () => { void askImportIdentifier(ctx); } });
+  if (entries.length) entries.push("separator");
+  for (const kind of kinds) entries.push({ icon: SOURCE_FORMS[kind].icon, label: SOURCE_FORMS[kind].menu, onSelect: () => askAddSource(ctx, kind) });
+  if (ctx.caps.openSources && kinds.length < ADDABLE_SOURCE_KINDS.length) {
+    entries.push({
+      label: kinds.length ? "More kinds in LabShelf for VS Code" : "Other kinds in LabShelf for VS Code", disabled: true,
+      title: "Repositories, datasets, web pages, transcripts, talks and books are added there. They need Git or the files of this computer.", onSelect: () => undefined,
+    });
+  }
   showMenu(anchor, entries);
 }
 
-/** The Library menu button beside Share: import from another tool, or export the library. */
+/** The menu button beside Share: import a library from another tool, or export the sources. */
 function libraryMenuButton(ctx: UiContext): HTMLButtonElement {
-  const button = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button", "data-act": "library", title: "Import or export the library", html: `${renderIcon("package")}<span>Library</span>` });
+  const button = renderElement("button", { class: "ls-btn ls-btn-ghost", type: "button", "data-act": "library", title: "Import a library from another tool, or export your sources", html: `${renderIcon("package")}<span>Import / Export</span>` });
   button.addEventListener("click", () => showMenu(button, [
     { icon: "download", label: "Import library…", onSelect: () => sendImportLibraryRequest(ctx) },
-    { icon: "package", label: "Export library…", onSelect: () => exportLibrary(ctx) },
+    { icon: "package", label: "Export sources…", onSelect: () => exportLibrary(ctx) },
   ]));
   return button;
 }
 
-/** Fills the list header with the shared place header and shows the folder path in `heading`, the page title: Library large, the folders after it smaller; `trailing` goes after the buttons. Returns the unmount. */
+/** Fills the list header with the shared place header and shows the folder path in `heading`, the page title: Sources large, the folders after it smaller; `trailing` goes after the buttons. Returns the unmount. */
 export function mountListHeader(ctx: UiContext, container: HTMLElement, heading: HTMLElement, trailing: readonly HTMLElement[] = []): () => void {
   const sharing = ctx.readOnly ? undefined : ctx.sharing;
   const header = mountPlaceHeader<LibraryPlace>(container, {
-    places: PLACES, ariaLabel: "Library places", placeholder: "Search papers", inputClass: "ls-library-search",
-    newLabel: "Add", newTitle: ctx.labels.addTooltip, emptyTrashTitle: "Delete every paper in the trash",
-    leading: [sidebarToggle(ctx)], trailing, searchTitle: SEARCH_SYNTAX_TIP, withNew: !ctx.readOnly && (ctx.caps.addFromTabs !== false || !!ctx.caps.importIdentifier), withShare: !!sharing,
+    places: PLACES, ariaLabel: "Places", placeholder: "Search sources", inputClass: "ls-library-search",
+    newLabel: "Add", newTitle: ctx.labels.addTooltip, emptyTrashTitle: "Delete every source in the trash",
+    leading: [sidebarToggle(ctx)], trailing, searchTitle: SEARCH_SYNTAX_TIP, withNew: !ctx.readOnly && (ctx.caps.addFromTabs !== false || !!ctx.caps.importIdentifier || !!ctx.caps.addSources?.length), withShare: !!sharing,
     // The list's own shortcuts bind "/" and select the query text.
     slashKey: false,
   }, {
     onPlace: (place) => ctx.store.setPlace(place),
     onQuery: (query) => ctx.store.set({ query }),
-    onNew: (anchor) => onAddPaper(ctx, anchor),
+    onNew: (anchor) => onAdd(ctx, anchor),
     onEmptyTrash: () => { void askEmptyTrash(ctx); },
     onLeaveSearch: (key) => {
       ctx.focusList();
@@ -280,10 +292,35 @@ export function mountListHeader(ctx: UiContext, container: HTMLElement, heading:
     const view = deriveScope(s);
     const papers = s.place === "papers" ? view.inFolder.length : deriveScope({ ...s, place: "papers" }).inFolder.length;
     header.paint(s.place, { papers, trash: s.trashed.length }, s.query);
-    renderCrumbs(ctx, heading, s.folder, s.query.length > 0 ? `${view.shown.length} / ${view.inFolder.length}` : "");
+    renderCrumbs(ctx, heading, s.folder, s.query.length > 0 || view.shown.length < view.inFolder.length ? `${view.shown.length} / ${view.inFolder.length}` : "");
   };
-  const offScope = ctx.store.select((s) => ({ folder: s.folder, papers: s.papers, trashed: s.trashed, place: s.place, query: s.query, pdfDirs: s.pdfDirs }), paint);
+  const offScope = ctx.store.select((s) => ({ folder: s.folder, papers: s.papers, trashed: s.trashed, place: s.place, query: s.query, kindFilter: s.kindFilter, pdfDirs: s.pdfDirs }), paint);
   return () => { offScope(); header.dispose(); };
+}
+
+/** Fills the row of kinds: a button per kind present with its count, hidden while the collection holds only papers. Returns the unmount. */
+export function mountKindFilter(ctx: UiContext, container: HTMLElement): () => void {
+  const button = (kind: SourceKind | null, label: string, count: number, on: boolean): HTMLElement =>
+    renderElement("button", {
+      class: "kind-btn", type: "button", "data-kind": kind ?? "all", "aria-pressed": String(on),
+      html: `${kind ? renderIcon(SOURCE_KIND_ICON[kind]) : ""}<span>${escapeHtml(label)}</span><span class="kind-count">${count}</span>`,
+    });
+  container.addEventListener("click", (event) => {
+    const kind = (event.target as HTMLElement).closest<HTMLElement>("[data-kind]")?.dataset["kind"];
+    if (kind === undefined) return;
+    const next = kind === "all" || kind === ctx.store.get().kindFilter ? null : kind as SourceKind;
+    ctx.store.set({ kindFilter: next });
+    container.querySelector<HTMLElement>(`[data-kind="${next ?? "all"}"]`)?.focus();
+  });
+  return ctx.store.select((s) => ({ folder: s.folder, papers: s.papers, trashed: s.trashed, place: s.place, query: s.query, pdfDirs: s.pdfDirs, kindFilter: s.kindFilter }), () => {
+    const s = ctx.store.get();
+    const { kinds } = deriveScope(s);
+    container.hidden = kinds === null;
+    if (!kinds) { container.replaceChildren(); return; }
+    const all = kinds.reduce((sum, { count }) => sum + count, 0);
+    container.replaceChildren(button(null, "All", all, s.kindFilter === null),
+      ...kinds.map(({ kind, count }) => button(kind, SOURCE_KIND_PLURAL[kind], count, s.kindFilter === kind)));
+  });
 }
 
 const LABEL: Record<ListColumn, string> = { creator: "Authors", venue: "Venue", year: "Year", lastRead: "Last read", status: "Status" };
@@ -301,88 +338,4 @@ function toggleColumn(ctx: UiContext, key: ListColumn): void {
 export function showColumnsMenu(ctx: UiContext, at: MenuAnchor | HTMLElement): void {
   const shown = ctx.store.get().columns;
   showMenu(at, COLUMN_KEYS.map((key) => ({ label: LABEL[key], checked: shown.includes(key), onSelect: () => toggleColumn(ctx, key) })));
-}
-
-function openEntries(ctx: UiContext, p: ListPaper): MenuEntry[] {
-  const lastPage = ctx.store.get().stats[p.id]?.lastPage ?? 0;
-  const entries: MenuEntry[] = [{
-    icon: "book-open", label: lastPage > 1 ? `Continue Reading (p. ${lastPage})` : "Open PDF", hint: "Enter",
-    disabled: !p.hasPdf, onSelect: () => openPaper(ctx, p.id),
-  }];
-  if (ctx.caps.openExternal) entries.push({ icon: "external", label: "Open in Default PDF App", disabled: !p.hasPdf, onSelect: () => runHostFileAction(ctx, "paper.openExternal", p.id) });
-  if (ctx.caps.findPdf && !p.hasPdf) entries.push({ icon: "search", label: "Find PDF", onSelect: () => findPdf(ctx, p.id) });
-  if (ctx.caps.findPdf && p.hasPdf && isPrePublication(p.pdfVersion)) {
-    entries.push({ icon: "search", label: "Find Published Version…", onSelect: () => { void askFindBetterPdf(ctx, p.id); } });
-  }
-  if (ctx.caps.attachPdf) entries.push({ icon: "paperclip", label: "Attach PDF…", onSelect: () => attachPdf(ctx, p.id) });
-  return [...entries, "separator"];
-}
-
-function copyEntries(ctx: UiContext, ids: string[]): MenuEntry[] {
-  return [
-    { icon: "key", label: ids.length > 1 ? `Copy ${ids.length} Cite Keys` : "Copy Cite Key", hint: `${KEY_HINT.mod}C`, onSelect: () => copyCitation(ctx, ids, "key") },
-    { icon: "quote", label: "Copy BibTeX", onSelect: () => copyCitation(ctx, ids, "bibtex") },
-    { label: "Copy APA Reference", onSelect: () => copyCitation(ctx, ids, "apa") },
-    "separator",
-  ];
-}
-
-function statusEntries(ctx: UiContext, ids: string[]): MenuEntry[] {
-  const byId = new Map(ctx.store.get().papers.map((p) => [p.id, p]));
-  return [...PAPER_STATUSES.map((status, i): MenuEntry => ({
-    lead: `<span class="ls-dot s-${status}"></span>`,
-    checked: ids.every((id) => byId.get(id)?.status === status),
-    label: `Mark as ${STATUS_LABEL[status]}`,
-    hint: `${KEY_HINT.alt}${i + 1}`,
-    onSelect: () => setReadingStatus(ctx, ids, status),
-  })), "separator"];
-}
-
-function organizeEntries(ctx: UiContext, ids: string[], one: ListPaper | null): MenuEntry[] {
-  const entries: MenuEntry[] = [];
-  entries.push({ icon: "tag", label: ids.length > 1 ? `Tag ${ids.length} Papers…` : "Add Tag…", onSelect: () => { void askAddTags(ctx, ids); } });
-  entries.push({ icon: "folder-move", label: "Move to…", onSelect: () => { void pickMoveFolder(ctx, ids); } });
-  if (ctx.caps.spaces) entries.push({ icon: "folder", label: "Add to Space…", onSelect: () => ctx.transport.post({ type: "paper.addToSpace", ids }) });
-  if (one && ctx.caps.reveal) entries.push({ icon: "folder", label: ctx.labels.revealPaper ?? "Reveal Folder", onSelect: () => runHostFileAction(ctx, "paper.reveal", one.id) });
-  const fix = ctx.caps.textLayer ? findFixablePapers(ctx, ids) : [];
-  if (fix.length) entries.push({ icon: "file-no-text", label: ids.length > 1 ? `Make ${fix.length} Searchable` : "Make Searchable (OCR)", onSelect: () => createTextLayer(ctx, fix) });
-  if (one && ctx.caps.fetchMetadata) entries.push({ icon: "refresh", label: "Fetch Metadata Online", onSelect: () => runHostFileAction(ctx, "paper.fetchMetadata", one.id) });
-  if (one && (ctx.store.get().stats[one.id]?.annotations ?? 0) > 0) {
-    entries.push({ icon: "download", label: "Export Annotations…", onSelect: () => runHostFileAction(ctx, "annotations.export", one.id) });
-  }
-  return [...entries, "separator"];
-}
-
-function paperMenuEntries(ctx: UiContext, ids: string[]): MenuEntry[] {
-  const s = ctx.store.get();
-  const one = ids.length === 1 ? listPapersUnder(listPlacePapers(s), PAPERS_DIR, s.pdfDirs).find((p) => p.id === ids[0]) ?? null : null;
-  if (s.place === "trash") return trashMenuEntries(ctx, ids);
-  return [
-    ...(one ? openEntries(ctx, one) : []),
-    ...copyEntries(ctx, ids),
-    ...statusEntries(ctx, ids),
-    ...organizeEntries(ctx, ids, one),
-    {
-      icon: "trash", label: ids.length > 1 ? `Move ${ids.length} Papers to Trash` : "Move to Trash", hint: KEY_HINT.remove,
-      onSelect: () => trashPapers(ctx, ids),
-    },
-  ];
-}
-
-/** The menu of papers in the Trash: Restore, copy, and Delete Forever. */
-function trashMenuEntries(ctx: UiContext, ids: string[]): MenuEntry[] {
-  return [
-    { icon: "refresh", label: ids.length > 1 ? `Restore ${ids.length} Papers` : "Restore", onSelect: () => restorePapers(ctx, ids) },
-    "separator",
-    ...copyEntries(ctx, ids),
-    {
-      icon: "trash", danger: true, label: ids.length > 1 ? `Delete ${ids.length} Papers Forever…` : "Delete Forever…", hint: KEY_HINT.remove,
-      onSelect: () => { void askRemove(ctx, ids); },
-    },
-  ];
-}
-
-export function showPaperMenu(ctx: UiContext, at: MenuAnchor | HTMLElement, onClose?: () => void): void {
-  const ids = [...ctx.store.get().selected];
-  if (ids.length > 0) showMenu(at, paperMenuEntries(ctx, ids), onClose ? { onClose } : {});
 }

@@ -13,6 +13,10 @@ export const isNumber = (value: unknown): value is number => typeof value === "n
 export const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 export const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(isString);
 export const isTimestamp = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
+/** Tells whether a value is an ISO 8601 date and time ("2026-10-15T10:00:00.000Z"), not a bare day. */
+export function isIsoTimestamp(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && Number.isFinite(Date.parse(value));
+}
 export function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === "string" && (values as readonly string[]).includes(value);
 }

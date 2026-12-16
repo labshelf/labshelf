@@ -9,7 +9,7 @@ import { mountDetails } from "../../../../src/libraryUi/dom/detailPane/detailsSu
 import { row } from "../../../writing/allProjects/dom/detailPane/fixtures";
 
 const LABELS = { addTooltip: "Add a paper", emptyHint: "Papers come in through the Add button.", revealPaper: "Reveal in Explorer" };
-const EMPTY = "Select a paper or project to see its details.";
+const EMPTY = "Select a source or project to see its details.";
 
 function paper(id: string, dir: string): PaperRecord {
   return { id, title: `Title ${id}`, path: `${dir}/${id}`, citeKey: `key-${id}`, status: "unread" };

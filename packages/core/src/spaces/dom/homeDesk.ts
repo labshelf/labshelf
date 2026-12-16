@@ -116,7 +116,7 @@ function paperCard(ctx: HomeContext, c: Extract<HomeDeskCard, { kind: "paper" }>
     const label = p.remote?.title ?? c.ref;
     return card(ctx, c, label, { missing: true,
       top: renderElement("div", { class: "hm-sheet" }, renderElement("span", { class: "hm-sheet-title", text: label })),
-      foot: [footGlyph(renderIcon("file-minus")), footText(label, "Not in your Library")] });
+      foot: [footGlyph(renderIcon("file-minus")), footText(label, "Not in your Sources")] });
   }
   const meta = p.authors.slice(0, 2).map(initialled).join(", ") + (p.authors.length > 2 ? " et al." : "");
   return card(ctx, c, p.title, {

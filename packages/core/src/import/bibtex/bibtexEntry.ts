@@ -7,6 +7,10 @@ import YAML from "yaml";
 import type { IFileSystem } from "../../ports/index.js";
 import type { PaperRecord } from "../../model/index.js";
 import { PDF_FILE, joinWith, createPaperFiles, normalizeTags } from "../../library/index.js";
+import {
+  deriveSourceEntryType, deriveSourceUrl, isSourceKind, normalizeDescription, mergeSourceDetails, parseSourceDetails, serializeSourceDetails,
+  type SourceDetails,
+} from "../../sources/index.js";
 
 const posixJoin = joinWith("/");
 
@@ -71,15 +75,22 @@ const VENUE_FIELD: Readonly<Record<string, string>> = {
   phdthesis: "school", mastersthesis: "school", techreport: "institution",
 };
 
+// The exact version a repo is cited at, such as "Tag v1.2.0, commit 8f3…".
+function formatCommitNote(source: SourceDetails | undefined): string | undefined {
+  if (source?.kind !== "repo") { return undefined; }
+  return source.tag ? `Tag ${source.tag}, commit ${source.commit}` : `Commit ${source.commit}`;
+}
+
 /**
- * Writes the paper's own entry type (article when absent) with that type's venue field, and `keywords` from the paper's
- * keywords then its tags, only when there are any.
+ * Writes the item's own entry type (the one of its kind when absent, article for a paper) with that type's venue field, and `keywords` from the paper's
+ * keywords then its tags, only when there are any. An item without a `url` takes the link of its source details, and a
+ * repo states its commit in `note`.
  * `includeFile` (default true) emits the `file = {…/paper.pdf}` line; pass false when the folder holds no paper.pdf
  * or the entry leaves this device, so it never points at a file that is not there.
  * @returns the entry text
  */
 export function createBibtexEntry(paper: PaperRecord, options: { includeFile?: boolean } = {}): string {
-  const type = paper.type ?? "article";
+  const type = deriveSourceEntryType(paper);
   const venueField = VENUE_FIELD[type];
   const keywords = normalizeTags([...(paper.keywords ?? []), ...(paper.tags ?? [])]);
   const fields: Array<[string, string | undefined]> = [
@@ -87,7 +98,8 @@ export function createBibtexEntry(paper: PaperRecord, options: { includeFile?: b
     ["year", paper.year ? String(paper.year) : undefined],
     ...(venueField ? [[venueField, paper.journal] as [string, string | undefined]] : []),
     ["publisher", paper.publisher], ["volume", paper.volume], ["number", paper.issue], ["pages", paper.pages],
-    ["edition", paper.edition], ["doi", paper.doi], ["isbn", paper.isbn], ["issn", paper.issn], ["url", paper.url],
+    ["edition", paper.edition], ["doi", paper.doi], ["isbn", paper.isbn], ["issn", paper.issn], ["url", paper.url || deriveSourceUrl(paper.source)],
+    ["note", formatCommitNote(paper.source)],
     // biblatex and natbib styles print the arXiv id from eprint.
     ["eprint", paper.arxiv], ["archivePrefix", paper.arxiv ? "arXiv" : undefined], ["primaryClass", paper.arxiv ? paper.arxivClass : undefined],
     ["language", paper.language],
@@ -170,6 +182,8 @@ function carryOverUserKeys(metadata: Record<string, unknown>, paper: PaperRecord
     delete carried["tags"];
     if (paper.tags.length) { metadata["tags"] = paper.tags; }
   }
+  applyKindAndSource(metadata, carried, paper);
+  applyDescription(metadata, carried, paper);
   if (paper.files !== undefined) {
     delete carried["files"];
     if (Object.keys(paper.files).length) { metadata["files"] = paper.files; }
@@ -191,6 +205,43 @@ function carryOverUserKeys(metadata: Record<string, unknown>, paper: PaperRecord
     if (paper.trashedAt) { metadata["trashedAt"] = paper.trashedAt; }
   }
   Object.assign(metadata, carried);
+}
+
+// A paper gets no `kind` key, and one the file states stays. A kind outside SOURCE_KINDS reads as a paper, so its key is carried over.
+// `sourceIdentity` goes with the kind: changing the kind drops the mapping of the old one.
+function applyKindAndSource(metadata: Record<string, unknown>, carried: Record<string, unknown>, paper: PaperRecord): void {
+  const raw = carried["kind"];
+  const held = isSourceKind(raw) ? raw : "paper";
+  const kind = paper.kind ?? held;
+  if (kind !== "paper") {
+    delete carried["kind"];
+    metadata["kind"] = kind;
+  } else if (held !== "paper") {
+    delete carried["kind"];
+  }
+  if (kind !== held) { delete carried["sourceIdentity"]; }
+  if (!paper.source) { return; }
+  const fields = serializeSourceDetails(kind, paper.source);
+  const current = parseSourceDetails(kind, carried["sourceIdentity"]);
+  // The file's own mapping stays when it says the same; when it does not, the keys a newer version added still do.
+  if (current && JSON.stringify(serializeSourceDetails(kind, current)) === JSON.stringify(fields)) { return; }
+  metadata["sourceIdentity"] = mergeSourceDetails(kind, paper.source, carried["sourceIdentity"]);
+  delete carried["sourceIdentity"];
+}
+
+// `description` and `descriptionBy` are replaced together, so a new text never keeps the old author. A file that
+// already says the same keeps its own wording and key order.
+function applyDescription(metadata: Record<string, unknown>, carried: Record<string, unknown>, paper: PaperRecord): void {
+  if (paper.description === undefined) { return; }
+  const lineOf = (value: unknown): string => (typeof value === "string" ? normalizeDescription(value) : "");
+  const description = lineOf(paper.description);
+  const author = lineOf(paper.descriptionBy);
+  if (description && lineOf(carried["description"]) === description && lineOf(carried["descriptionBy"]) === author) { return; }
+  delete carried["description"];
+  delete carried["descriptionBy"];
+  if (!description) { return; }
+  metadata["description"] = description;
+  if (author) { metadata["descriptionBy"] = author; }
 }
 
 /** Generates and writes metadata.yaml and bib.bib sidecar files for a paper. */

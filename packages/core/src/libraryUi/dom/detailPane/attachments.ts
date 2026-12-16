@@ -5,6 +5,7 @@
 import { buildFailedRow, buildLoadingRow, buildPaperFileRows, deriveAttachmentEntries } from "../list/tray.js";
 import { type PaneState, type PaperView, renderIconButton, renderMuted, renderSection } from "./paneState.js";
 import { escapeHtml } from "../../../ui/index.js";
+import { isReadAsPdf } from "../../sourceModel.js";
 
 function listedEntries(pane: PaneState, v: PaperView) {
   const state = pane.ctx.store.get().files[v.p.id];
@@ -16,7 +17,7 @@ export function renderAttachmentsSectionHtml(pane: PaneState, v: PaperView): str
   const body = entries && !entries.length ? renderMuted("No files") : `<div class="attach-files" data-id="${escapeHtml(v.p.id)}"></div>`;
   // The host attaches only a PDF; once there is one, replacing it is Find a Better PDF in the paper menu.
   const caps = pane.ctx.caps;
-  const attach = caps.attachPdf && !pane.ctx.readOnly && !v.p.hasPdf ? renderIconButton("attachPdf", "plus", "Attach PDF…") : "";
+  const attach = caps.attachPdf && !pane.ctx.readOnly && isReadAsPdf(v.p) && !v.p.hasPdf ? renderIconButton("attachPdf", "plus", "Attach PDF…") : "";
   // What the Info section's PDF line offered before the files moved here: the PDF in its default app, and the paper's folder.
   const external = caps.openExternal && v.p.hasPdf ? renderIconButton("openExternal", "external", "Open in the default PDF app") : "";
   const reveal = caps.reveal ? renderIconButton("reveal", "folder", pane.ctx.labels.revealPaper ?? "Reveal folder") : "";

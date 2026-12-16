@@ -128,6 +128,32 @@ describe('registerCommands — opening a paper', () => {
     return call[1];
   }
 
+  describe('from the palette', () => {
+    const items = [
+      { ...paper, id: 'p1', hasPdf: true }, { ...paper, id: 'noPdf', hasPdf: false }, { ...paper, id: 'book', kind: 'book' as const, hasPdf: true },
+      { ...paper, id: 'repo', kind: 'repo' as const, hasPdf: true },
+    ];
+    it.each([
+      ['labshelf.fetchMetadata', ['p1', 'noPdf']],
+      ['labshelf.makeSearchable', ['p1', 'book']],
+      ['labshelf.openPaperPdf', ['p1', 'book']],
+      ['labshelf.openPaperPdfExternal', ['p1', 'book']],
+      ['labshelf.openPaper', ['p1', 'noPdf', 'book', 'repo']],
+    ])('%s offers only the items it works on', async (command, ids) => {
+      registerCommands(makeContext(), makeRequireServices({ listPapers: jest.fn(async () => items) }));
+      await handlerFor(command)();
+      const offered = (vscode.window.showQuickPick as jest.Mock).mock.calls[0][0] as { paper: PaperRecord }[];
+      expect(offered.map((item) => item.paper.id)).toEqual(ids);
+    });
+
+    it('says so when no item fits', async () => {
+      registerCommands(makeContext(), makeRequireServices({ listPapers: jest.fn(async () => [items[3]!]) }));
+      await handlerFor('labshelf.fetchMetadata')();
+      expect(vscode.window.showQuickPick).not.toHaveBeenCalled();
+      expect(vscode.window.showInformationMessage).toHaveBeenCalledWith('You have no papers yet.');
+    });
+  });
+
   it('openPaperPdf opens the LabShelf reader instead of the default PDF handler', async () => {
     registerCommands(makeContext(), makeRequireServices({ listPapers: jest.fn(async () => [paper]) }));
     await handlerFor('labshelf.openPaperPdf')('p1');

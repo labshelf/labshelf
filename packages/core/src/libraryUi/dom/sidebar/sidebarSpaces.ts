@@ -34,7 +34,7 @@ function treeRow(key: string, label: string, depth: number, glyph: string, attrs
 }
 
 function referenceRow(spaceId: string, paper: ResolvedPaper, depth: number): HTMLElement {
-  const title = paper.missing ? "Not in your Library" : paper.title;
+  const title = paper.missing ? "Not in your Sources" : paper.title;
   const mark = paper.missing ? renderIcon("warning") : `<span role="img" aria-label="${STATUS_LABEL[paper.status]}">${renderReadingStatusMark(paper.status)}</span>`;
   return treeRow(`space-paper:${spaceId}/${paper.id}`, title, depth, mark, { "data-space": spaceId, "data-space-paper": paper.id });
 }
@@ -116,8 +116,8 @@ export function showSpaceMenu(e: MouseEvent, t: SidebarSpacesState, row: HTMLEle
   const folder = row.dataset["spaceFolder"];
   const paper = row.dataset["spacePaper"];
   if (actions.readOnly && !paper) return true;
-  const entries: MenuEntry[] = paper && actions.readOnly ? [{ label: "Open paper", onSelect: () => actions.openPaper(paper) }] : paper ? [
-    { label: "Open paper", onSelect: () => actions.openPaper(paper) },
+  const entries: MenuEntry[] = paper && actions.readOnly ? [{ label: "Open source", onSelect: () => actions.openPaper(paper) }] : paper ? [
+    { label: "Open source", onSelect: () => actions.openPaper(paper) },
     { label: "Remove from Space", onSelect: () => actions.removeReference(id, paper) },
   ] : folder ? [
     { label: "New folder", icon: "folder-plus", onSelect: () => actions.newFolder(id, folder) },

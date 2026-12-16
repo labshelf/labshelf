@@ -5,7 +5,7 @@ import { parseShareLink } from "../shareLink.js";
 import {
   SHARE_STAGE_TEXT,
   describeCopiedShareLink, describeRefusedShareLink, describeRevokeShareNotice, describeRevokeShareOutcome,
-  describeShareFailure, describeShareRightsNotice,
+  describeLeftOut, describeShareFailure, describeShareRightsNotice,
 } from "../folderShare.js";
 
 /** Shows an informational dialog with a single OK button. */
@@ -27,14 +27,15 @@ export async function reportFailure(action: string, run: () => Promise<void>): P
 export function runShareFolderDialog(host: ShareHost, path: string): Promise<void> {
   return reportFailure("share the folder", async () => {
     const folder = await host.shareableFolder(path);
-    if (!folder) { showToast("This folder holds no papers to share.", "info"); return; }
+    if (!folder) { showToast("This folder holds no papers or books to share.", "info"); return; }
     const notice = describeShareRightsNotice(folder);
+    const leftOut = describeLeftOut(folder.leftOut);
     await openSharePanel({
       title: `Share "${folder.label}"`,
       link: {
         heading: "Share link",
-        off: { title: "No link yet", detail: `${folder.count} ${folder.count === 1 ? "paper" : "papers"}, read-only, until you revoke the link.` },
-        on: { title: "Anyone with the link", detail: "Can open these papers and download their PDFs, until you revoke it." },
+        off: { title: "No link yet", detail: `${folder.count} ${folder.count === 1 ? "paper" : "papers"}, read-only, until you revoke the link.${leftOut && ` ${leftOut}`}` },
+        on: { title: "Anyone with the link", detail: `Can open these papers and download their PDFs, until you revoke it.${leftOut && ` ${leftOut}`}` },
         turnOnLabel: "Create link",
         busyText: "Creating the link…",
         option: { label: "Include my annotations", checked: true },

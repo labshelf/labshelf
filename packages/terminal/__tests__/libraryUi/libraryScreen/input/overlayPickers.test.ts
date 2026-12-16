@@ -50,8 +50,8 @@ describe("App folder history and jumps", () => {
 
   it("includes All papers and the library root in the picker", () => {
     press(app, "z");
-    expect(screenText(app)).toContain("All papers");
-    expect(screenText(app)).toContain("Library root (unfiled)");
+    expect(screenText(app)).toContain("All sources");
+    expect(screenText(app)).toContain("Sources root (unfiled)");
     typeText(app, "unfiled");
     press(app, "enter");
     expect(app.folder).toBe("");
@@ -74,7 +74,7 @@ describe("App folder history and jumps", () => {
   it("jumps to a paper with Z and reveals it in its folder", () => {
     press(app, "Z");
     expect(app.overlay?.kind).toBe("picker");
-    expect(screenText(app)).toContain("Jump to paper (5)");
+    expect(screenText(app)).toContain("Jump to source (5)");
     typeText(app, "bert");
     press(app, "enter");
     expect(app.folder).toBe("ML/Transformers");

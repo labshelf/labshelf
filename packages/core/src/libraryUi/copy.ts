@@ -65,8 +65,8 @@ export function createNoPdfDialogCopy(title: string, miss: PdfMiss): { title: st
     };
   }
   const message = miss.tried === 0
-    ? `No PDF link, DOI or arXiv id was found for ${quoted}. Save the reference without a PDF? You can attach one later from the library.`
-    : `Tried ${miss.tried} ${miss.tried === 1 ? "link" : "links"} from ${joinLabels(miss.sources)}. Save ${quoted} without its PDF? You can attach one later from the library.`;
+    ? `No PDF link, DOI or arXiv id was found for ${quoted}. Save the reference without a PDF? You can attach one later from Sources.`
+    : `Tried ${miss.tried} ${miss.tried === 1 ? "link" : "links"} from ${joinLabels(miss.sources)}. Save ${quoted} without its PDF? You can attach one later from Sources.`;
   return { title: "No PDF found", message: message + missHint(miss) };
 }
 
@@ -98,7 +98,7 @@ export interface OutcomeNotice {
 
 /** "1 paper" / "3 papers". */
 export function formatPaperCount(n: number): string {
-  return formatCount(n, "paper");
+  return formatCount(n, "source");
 }
 
 /** Trims tags and drops empty ones. */

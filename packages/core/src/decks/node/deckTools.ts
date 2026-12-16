@@ -2,8 +2,7 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 
-import { formatError } from "../../errors/index.js";
-import type { McpTool } from "../../mcp/index.js";
+import { ToolRefusal, createTool, optionalString, requiredString, type McpTool, type ToolArgs } from "../../mcp/index.js";
 import type { ILogger } from "../../ports/index.js";
 import { nodeFileReads } from "../../writing/project/node/index.js";
 import type { ReadyProject } from "../../writing/project/index.js";
@@ -12,13 +11,10 @@ import {
   type DeckDiagnostic, type DeckEdit, type DeckPath, type ProjectContextRequest,
 } from "../index.js";
 import { ensureDeckFolder, listDeckFiles, locateDeck, readRegularText, sameContent, writeDeckFiles, type DeckFile, type DeckLocation } from "./deckFolder.js";
-import {
-  ToolRefusal, okResult, optionalAssets, optionalEdits, optionalString, refusalResult, requiredString, type DeckAsset,
-} from "./deckToolArgs.js";
+import { optionalAssets, optionalEdits, type DeckAsset } from "./deckToolArgs.js";
 
 export interface DeckToolsDeps { logger: ILogger }
 
-type Args = Record<string, unknown>;
 type Properties = Record<string, unknown>;
 
 const LOG_MODULE = "decks/tools";
@@ -87,7 +83,7 @@ async function requireStored(project: ReadyProject, deck: string): Promise<{ loc
 function checkedDiagnostics(html: string, theme: string, files: Iterable<string>): DeckDiagnostic[] {
   const diagnostics = validateDeck(html, { theme, files: new Set(files) });
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
-    throw new ToolRefusal("The deck has errors, so nothing was written.", diagnostics);
+    throw new ToolRefusal("The deck has errors, so nothing was written.", { diagnostics });
   }
   return diagnostics;
 }
@@ -103,7 +99,7 @@ function rulesTool(): Promise<unknown> {
   });
 }
 
-function projectContext(project: ReadyProject, args: Args): Promise<unknown> {
+function projectContext(project: ReadyProject, args: ToolArgs): Promise<unknown> {
   const part = requiredString(args, "part");
   if (!PARTS.some((candidate) => candidate === part)) throw new ToolRefusal(`The argument part must be one of ${PARTS.join(", ")}.`);
   const heading = optionalString(args, "heading");
@@ -112,13 +108,13 @@ function projectContext(project: ReadyProject, args: Args): Promise<unknown> {
   return readProjectContext(nodeFileReads, project, request);
 }
 
-async function readDeck(project: ReadyProject, args: Args): Promise<unknown> {
+async function readDeck(project: ReadyProject, args: ToolArgs): Promise<unknown> {
   const { location, stored } = await requireStored(project, requiredString(args, "deck"));
   const diagnostics = validateDeck(stored.html, { theme: stored.theme, files: new Set(stored.files) });
   return { deck: location.relative, html: stored.html, theme: stored.theme, files: stored.files, diagnostics };
 }
 
-async function createDeck(project: ReadyProject, args: Args): Promise<unknown> {
+async function createDeck(project: ReadyProject, args: ToolArgs): Promise<unknown> {
   const name = requiredString(args, "name");
   const kind = requiredString(args, "kind");
   if (kind !== "talk" && kind !== "poster") throw new ToolRefusal('The argument kind must be "talk" or "poster".');
@@ -150,7 +146,7 @@ function applyEdits(html: string, edits: readonly DeckEdit[]): string {
   return current;
 }
 
-async function editDeck(project: ReadyProject, args: Args): Promise<unknown> {
+async function editDeck(project: ReadyProject, args: ToolArgs): Promise<unknown> {
   const deck = requiredString(args, "deck");
   const givenHtml = optionalString(args, "html");
   const edits = optionalEdits(args);
@@ -175,7 +171,7 @@ async function editDeck(project: ReadyProject, args: Args): Promise<unknown> {
   return { ok: true, deck: location.relative, diagnostics };
 }
 
-async function validateTool(project: ReadyProject, args: Args): Promise<unknown> {
+async function validateTool(project: ReadyProject, args: ToolArgs): Promise<unknown> {
   const deck = optionalString(args, "deck");
   const html = optionalString(args, "html");
   const theme = optionalString(args, "theme");
@@ -190,22 +186,9 @@ async function validateTool(project: ReadyProject, args: Args): Promise<unknown>
 
 /** The seven deck tools in order; each answers one JSON text and refuses a bad call with {ok: false} and isError. */
 export function createDeckTools(project: ReadyProject, deps: DeckToolsDeps): McpTool[] {
-  function tool(name: string, description: string, properties: Properties, required: string[], run: (args: Args) => Promise<unknown> | unknown): McpTool {
-    return {
-      name,
-      description,
-      inputSchema: { type: "object", properties, required, additionalProperties: false },
-      async call(args) {
-        try {
-          return okResult(await run(args));
-        } catch (error) {
-          if (error instanceof ToolRefusal) return refusalResult(error);
-          await deps.logger.error(LOG_MODULE, error, { tool: name });
-          return refusalResult(new ToolRefusal(formatError(error)));
-        }
-      },
-    };
-  }
+  const log = { logger: deps.logger, module: LOG_MODULE };
+  const tool = (name: string, description: string, properties: Properties, required: string[], run: (args: ToolArgs) => Promise<unknown> | unknown): McpTool =>
+    createTool({ name, description, properties, required, run }, log);
   return [
     tool("deck_rules", "Returns the deck folders, the deck vocabulary, the size presets and every validation rule; call it before writing a deck.", {}, [], () => rulesTool()),
     tool("project_context", "Reads the project's outline, one section by heading, figure files or bibliography entries as pages of at most 64 KB.", {

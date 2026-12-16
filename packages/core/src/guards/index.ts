@@ -3,6 +3,7 @@ export { isRecord } from "./record.js";
 export {
   isBoolean,
   isCount,
+  isIsoTimestamp,
   isNonBlankString,
   isNonEmptyString,
   isNonEmptyStringList,

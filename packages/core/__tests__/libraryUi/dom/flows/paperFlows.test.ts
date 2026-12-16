@@ -12,8 +12,8 @@ describe("confirm before remove", () => {
     t.lib.store.setPlace("trash");
     t.lib.store.set({ selected: new Set(["a", "b"]), anchor: "a", cursor: "a" });
     t.key("Delete");
-    expect(document.querySelector(".ls-dialog-title")?.textContent).toBe("Delete 2 papers forever?");
-    expect(document.querySelector(".ls-dialog-msg")?.textContent).toBe("Their folders and files are deleted from the library on this device and on every synced device.");
+    expect(document.querySelector(".ls-dialog-title")?.textContent).toBe("Delete 2 sources forever?");
+    expect(document.querySelector(".ls-dialog-msg")?.textContent).toBe("Their folders and files are deleted on this device and on every synced device.");
     [...document.querySelectorAll<HTMLButtonElement>(".ls-dialog button")].find((b) => b.textContent === "Delete Forever")!.click();
     await Promise.resolve();
     expect(t.sent.at(-1)).toEqual({ type: "paper.remove", ids: ["a", "b"] });

@@ -308,3 +308,34 @@ describe('bib.bib written with the paper', () => {
     expect(parseBibEntries(bib)[0]?.type).toBe('article');
   });
 });
+
+describe('createBibtexEntry per kind', () => {
+  const sha256 = 'b'.repeat(64);
+  const entryOf = (overrides: Partial<PaperRecord>): string => createBibtexEntry(paper({ year: 2026, ...overrides }), { includeFile: false });
+
+  it('cites a repo as @misc with its origin, year and commit', () => {
+    const commit = 'a'.repeat(40);
+    const source = { kind: 'repo' as const, origin: 'https://github.com/ana/my_tool', commit };
+    const entry = entryOf({ kind: 'repo', source });
+
+    expect(entry.startsWith('@misc{imai1986,')).toBe(true);
+    expect(entry).toContain('url = {https://github.com/ana/my_tool}');
+    expect(entry).toContain('year = {2026}');
+    expect(entry).toContain(`note = {Commit ${commit}}`);
+    expect(entryOf({ kind: 'repo', source: { ...source, tag: 'v1_0' } })).toContain(`note = {Tag v1\\_0, commit ${commit}}`);
+  });
+
+  it('cites datasets, pages, talks and transcripts as @misc with their link, and a book as @book', () => {
+    const capturedAt = '2026-10-15T10:00:00.000Z';
+    expect(entryOf({ kind: 'dataset', source: { kind: 'dataset', files: [], origin: 'https://zenodo.org/1' } })).toMatch(/^@misc[^]*url = {https:\/\/zenodo.org\/1}/);
+    expect(entryOf({ kind: 'web', source: { kind: 'web', url: 'https://distill.pub/a', capturedAt, sha256 } })).toMatch(/^@misc[^]*url = {https:\/\/distill.pub\/a}/);
+    expect(entryOf({ kind: 'talk', source: { kind: 'talk', url: 'https://a.org/talk' } })).toMatch(/^@misc[^]*url = {https:\/\/a.org\/talk}/);
+    expect(entryOf({ kind: 'transcript', source: { kind: 'transcript', sha256 } }).startsWith('@misc{')).toBe(true);
+    expect(entryOf({ kind: 'book', url: 'https://a.org/book' })).toMatch(/^@book[^]*url = {https:\/\/a.org\/book}/);
+  });
+
+  it('keeps @article and no note for a paper', () => {
+    expect(entryOf({}).startsWith('@article{')).toBe(true);
+    expect(fieldNames(entryOf({}))).not.toContain('note');
+  });
+});

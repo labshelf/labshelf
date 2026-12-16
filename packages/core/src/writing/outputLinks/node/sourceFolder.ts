@@ -4,8 +4,8 @@ import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { errorCode } from "../../../errors/index.js";
-import { checkRelativePath, isInside } from "../../../path/index.js";
-import { nodePathOps } from "../../../path/node/index.js";
+import { findFileInside } from "../../../files/node/index.js";
+import { checkRelativePath } from "../../../path/index.js";
 import { BuildCancelled, runCancellable } from "../../../latex/node/index.js";
 import type { FigureRunResult } from "../../figures/index.js";
 import { parseGitRemote } from "../gitRemote.js";
@@ -34,17 +34,9 @@ export async function listSourceFolder(folder: string): Promise<string[]> {
 export async function readSourceFile(folder: string, relative: string): Promise<Uint8Array | undefined> {
   const problem = checkRelativePath(relative);
   if (problem !== undefined) { throw new Error(`${relative} ${problem}.`); }
-  const root = await fs.realpath(folder);
-  let target: string;
-  try {
-    target = await fs.realpath(path.join(root, ...relative.split("/")));
-  } catch (error) {
-    if (errorCode(error) === "ENOENT" || errorCode(error) === "ENOTDIR") { return undefined; }
-    throw error;
-  }
-  if (!isInside(nodePathOps, root, target)) { throw new Error(`${relative} is outside the source folder.`); }
-  if (!(await fs.stat(target)).isFile()) { return undefined; }
-  return new Uint8Array(await fs.readFile(target));
+  const found = await findFileInside(folder, relative);
+  if (found === "outside") { throw new Error(`${relative} is outside the source folder.`); }
+  return found === undefined ? undefined : new Uint8Array(await fs.readFile(found));
 }
 
 const readOptional = (file: string): Promise<string | undefined> => fs.readFile(file, "utf8").catch(() => undefined);

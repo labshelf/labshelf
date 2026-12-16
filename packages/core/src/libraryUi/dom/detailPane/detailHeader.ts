@@ -9,12 +9,15 @@ import { showMenu, type MenuEntry } from "../../../ui/dom/index.js";
 import { renderIcon, renderReadingStatusMark, escapeHtml } from "../../../ui/index.js";
 import type { CitationFormat } from "../../store/index.js";
 import { CITE_LABEL, copyCitation, setReadingStatus, updateTags, splitTags, findFixablePapers } from "../flows/index.js";
-import { showPaperMenu } from "../libraryChrome.js";
+import { showPaperMenu } from "../paperMenu.js";
 import type { PaneState, PaperView } from "./paneState.js";
 import { countLibraryTags } from "../../listModel.js";
 import { hasMissingTextLayer, deriveJobProgress, describeTextLayerJob } from "../../folderModel.js";
 import type { UiContext } from "../uiContext.js";
 import { isPrePublication } from "../../../model/index.js";
+import { SOURCE_KIND_LABEL, deriveSourceKind, isPaperItem } from "../../../sources/index.js";
+import { SOURCE_KIND_ICON } from "../../sourceModel.js";
+import { renderOpenButtonsHtml } from "./sourceSections.js";
 import { ASK_AUTHOR_LABEL, formatPdfRequestedLine } from "../../copy.js";
 import { renderVersionChipHtml } from "../list/index.js";
 import { formatDateTime, formatRelativeTime } from "../../../time/index.js";
@@ -77,7 +80,7 @@ export function runHeadMenu(pane: PaneState, action: string, el: HTMLElement): b
 
 function chip(tag: string, readOnly: boolean): string {
   const hash = `<span class="tag-hash" aria-hidden="true">#</span>`;
-  const name = `<button class="tag-name" type="button" data-action="searchTag" data-tag="${escapeHtml(tag)}" title="Show papers tagged ${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
+  const name = `<button class="tag-name" type="button" data-action="searchTag" data-tag="${escapeHtml(tag)}" title="Show sources tagged ${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
   const remove = `<button class="tag-x" type="button" data-action="removeTag" data-tag="${escapeHtml(tag)}" title="Remove tag" aria-label="Remove tag ${escapeHtml(tag)}">${renderIcon("x")}</button>`;
   return `<span class="tag-chip">${hash}${name}${readOnly ? "" : remove}</span>`;
 }
@@ -174,7 +177,7 @@ const FOLDED_AUTHORS = 3;
 function bylineHtml(pane: PaneState, authors: readonly string[], venue: string): string {
   const shown = pane.authorsOpen || authors.length <= FOLD_AUTHORS_ABOVE ? authors : authors.slice(0, FOLDED_AUTHORS);
   const names = shown.map((a) =>
-    `<button class="link-btn" type="button" data-action="searchAuthor" data-q="${escapeHtml(deriveFamilyName(a))}" title="Show papers by ${escapeHtml(a)}">${escapeHtml(a)}</button>`).join(", ");
+    `<button class="link-btn" type="button" data-action="searchAuthor" data-q="${escapeHtml(deriveFamilyName(a))}" title="Show sources by ${escapeHtml(a)}">${escapeHtml(a)}</button>`).join(", ");
   const more = authors.length > shown.length
     ? ` <button class="link-btn more" type="button" data-action="toggleAuthors">+${authors.length - shown.length} more</button>`
     : pane.authorsOpen && authors.length > FOLD_AUTHORS_ABOVE ? ` <button class="link-btn more" type="button" data-action="toggleAuthors">less</button>` : "";
@@ -186,6 +189,7 @@ function bylineHtml(pane: PaneState, authors: readonly string[], venue: string):
  * without a PDF, Find PDF, Attach PDF and Ask the author where the host can, else a disabled "No PDF".
  */
 function primaryButtons(pane: PaneState, v: PaperView): string {
+  if (!isPaperItem(v.p)) return renderOpenButtonsHtml(pane, v);
   const caps = pane.ctx.caps;
   const lastPage = v.stats?.lastPage ?? 0;
   if (v.p.hasPdf) {
@@ -230,10 +234,12 @@ export function renderPaperHeadHtml(pane: PaneState, v: PaperView): string {
   const { p } = v;
   const venue = venueHtml(p);
   const byline = p.authors?.length ? bylineHtml(pane, p.authors, venue) : "";
-  return `<div class="detail-head">` + renderMoreMenuButton() + crumbHtml(p) +
+  const kind = deriveSourceKind(p);
+  const kindLine = kind === "paper" ? "" : `<div class="detail-kind">${renderIcon(SOURCE_KIND_ICON[kind])}<span>${SOURCE_KIND_LABEL[kind]}</span></div>`;
+  return `<div class="detail-head">` + renderMoreMenuButton() + crumbHtml(p) + kindLine +
     `<div class="detail-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</div>` +
     byline + metaHtml(p, byline ? "" : venue) +
-    (!p.hasPdf && p.pdfRequestedAt ? `<div class="detail-meta">${escapeHtml(formatPdfRequestedLine(p.pdfRequestedAt))}</div>` : "") +
+    (!p.hasPdf && isPaperItem(p) && p.pdfRequestedAt ? `<div class="detail-meta">${escapeHtml(formatPdfRequestedLine(p.pdfRequestedAt))}</div>` : "") +
     `<div class="detail-toolbar">${primaryButtons(pane, v)}${renderCitationMenuButton()}${renderReadingStatusMenuButton(p.status, v.stats?.lastRead)}</div>` +
     `<div class="detail-status-row">${renderTagRowHtml(pane.ctx, p.tags ?? [], pane.tagEditing)}</div>` +
     (pane.ctx.caps.textLayer ? renderTextLayerBanner(v) : "") +

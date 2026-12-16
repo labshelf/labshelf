@@ -243,3 +243,18 @@ describe("matchPaper: operators", () => {
     expect(score(paper, "attention tag:nlp is:d year:2015..2020")).toBe(0);
   });
 });
+
+describe("matchPaper: kinds and descriptions", () => {
+  it("keeps the items of any asked kind, a record without one being a paper", () => {
+    const repo = rec({ kind: "repo" });
+    expect(score(repo, "kind:repo")).toBeGreaterThan(0);
+    expect(score(repo, "kind:dataset kind:repo")).toBeGreaterThan(0);
+    expect(score(repo, "kind:paper")).toBe(0);
+    expect(score(rec(), "kind:paper")).toBeGreaterThan(0);
+    expect(score(rec(), "kind:repo")).toBe(0);
+  });
+
+  it("finds an item by its description", () => {
+    expect(score(rec({ description: "Proof assistant tactics" }), "tactics")).toBeGreaterThan(0);
+  });
+});

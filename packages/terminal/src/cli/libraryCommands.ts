@@ -1,4 +1,4 @@
-// Runs the non-interactive library subcommands (ls, search, show, add, bib, open, status, tag, mv, copy), handing other words to the project commands:
+// Runs the non-interactive library subcommands (ls, search, show, add, add-source, bib, open, status, tag, mv, copy), handing other words to the project commands:
 // each opens the library through the same composition root as the TUI and writes plain text or --json to stdout.
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
@@ -18,6 +18,7 @@ import {
   formatBytes,
   formatVenueLine,
   formatError,
+  describeTextAnchor,
   formatAnchor,
   type ItemFile,
 } from "@labshelf/core";
@@ -27,9 +28,11 @@ import { isSortField, type TerminalConfig } from "../config.js";
 import { copyToClipboard, openExternal, canReaderOpenPage } from "../platform/index.js";
 import { formatFitted, deriveStringWidth } from "../screen/index.js";
 import { STATUS_GLYPH } from "../libraryUi/index.js";
+import { runAddSource } from "./addSourceCommand.js";
 import { readStringFlag, type CliArgs } from "./args.js";
 import { runExportLibrary, runImportLibrary } from "./migrationCommands.js";
 import { runProjectCommand } from "./project/index.js";
+import { requireCollection } from "./requireCollection.js";
 import { Output, UsageError } from "./usage.js";
 
 function requirePaper(ctx: AppContext, id: string): PaperEntry {
@@ -47,7 +50,8 @@ function notesLines(notes: ItemFile): string[] {
       if (text.trim() !== "") { lines.push(...text.split("\n")); }
       continue;
     }
-    lines.push(`— ${[segment.created?.slice(0, 10), formatAnchor(segment.anchor)].filter(Boolean).join(" ")}`.trimEnd());
+    const place = segment.anchor.kind === "code" ? describeTextAnchor(segment.anchor) : formatAnchor(segment.anchor);
+    lines.push(`— ${[segment.created?.slice(0, 10), place].filter(Boolean).join(" ")}`.trimEnd());
     const body = segment.body.replace(/\r\n|\r/g, "\n").replace(/\n+$/, "");
     if (body !== "") { lines.push(...body.split("\n")); }
   }
@@ -140,12 +144,6 @@ function table(entries: PaperEntry[], columns: number): string {
   }).join("\n");
 }
 
-function requireCollection(ctx: AppContext, raw: string | undefined): string {
-  const rel = (raw ?? "").replace(/^papers\/?/, "").replace(/^\/+|\/+$/g, "");
-  if (!ctx.store.collection(rel)) { throw new UsageError(`No collection "${raw}"`); }
-  return rel;
-}
-
 /**
  * Runs one library command: computes the shared json/sort flags and dispatches to a
  * per-command function.
@@ -160,6 +158,7 @@ export async function runLibraryCommand(ctx: AppContext, args: CliArgs, io: Outp
     case "search": case "find": return runSearch(ctx, positionals, io, json, sort);
     case "show": return runShow(ctx, positionals, io, json);
     case "add": case "import": return runAdd(ctx, positionals, flags, io);
+    case "add-source": return runAddSource(ctx, args, io);
     case "bib": case "bibtex": return runBib(ctx, positionals, flags, io, sort);
     case "open": return runOpen(ctx, positionals, io);
     case "status": return runStatus(ctx, positionals, io);

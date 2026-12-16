@@ -22,14 +22,14 @@ test('renders the context, suggestions, composer and disconnected model footer',
   expect(root.childElementCount).toBe(0);
 });
 
-test('updates the context as plain text and falls back to Library without a selection', () => {
+test('updates the context as plain text and falls back to Sources without a selection', () => {
   const root = document.createElement('div');
   const chat = mountResearchChat(root, { context: null });
-  expect(root.querySelector('.chat-context-name')?.textContent).toBe('Library');
+  expect(root.querySelector('.chat-context-name')?.textContent).toBe('Sources');
   chat.setContext('<Project>');
   expect(root.querySelector('.chat-context-name')?.textContent).toBe('<Project>');
   expect(root.querySelector('project')).toBeNull();
   chat.setContext(null);
-  expect(root.querySelector('.chat-context-name')?.textContent).toBe('Library');
+  expect(root.querySelector('.chat-context-name')?.textContent).toBe('Sources');
   chat.dispose();
 });

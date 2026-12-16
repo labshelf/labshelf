@@ -121,7 +121,7 @@ describe("App command line (:)", () => {
   it("reloads the library from disk", async () => {
     await writePaper(root, { id: "new2021paper", folder: "", title: "A Brand New Paper", year: 2021, pdf: true });
     command(app, "reload");
-    await eventually(() => app.message?.text === "Library reloaded", "the reload", app);
+    await eventually(() => app.message?.text === "Sources reloaded", "the reload", app);
     expect(pane(app, "papers")).toContain("A Brand New Paper");
   });
 

@@ -292,7 +292,7 @@ export function createFolderShareLinkOps(deps: FolderShareLinkDeps, logger: ILog
   return {
     shareableFolder: async (path) => {
       const folder = eligible(path);
-      return folder && { path: folder.dir, label: folder.label, count: folder.count };
+      return folder && { path: folder.dir, label: folder.label, count: folder.count, ...(folder.leftOut && { leftOut: folder.leftOut }) };
     },
     shareFolder: shareFolderOp(deps, logger, eligible),
     shareDeck: shareDeckOp(deps, logger),

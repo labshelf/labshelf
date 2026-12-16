@@ -42,10 +42,10 @@ afterEach(() => {
 });
 
 describe("the header Library menu", () => {
-  it("4.1a lists Import library… and Export library…", () => {
+  it("4.1a lists Import library… and Export sources…", () => {
     const t = setup();
     libraryButton(t).click();
-    expect(menuLabels()).toEqual(["Import library…", "Export library…"]);
+    expect(menuLabels()).toEqual(["Import library…", "Export sources…"]);
   });
 
   it("4.1a Import library… sends importLibrary", () => {
@@ -55,10 +55,10 @@ describe("the header Library menu", () => {
     expect(library(t.sent)).toEqual([{ type: "importLibrary" }]);
   });
 
-  it("4.1a Export library… asks about highlights first and sends nothing until Export", () => {
+  it("4.1a Export sources… asks about highlights first and sends nothing until Export", () => {
     const t = setup();
     libraryButton(t).click();
-    item("Export library…").click();
+    item("Export sources…").click();
     expect(text()).toContain("Put highlights into the exported PDFs");
     expect(library(t.sent)).toEqual([]);
   });
@@ -66,7 +66,7 @@ describe("the header Library menu", () => {
   it("4.1a Export sends exportLibrary for the whole library with highlights embedded by default", () => {
     const t = setup();
     libraryButton(t).click();
-    item("Export library…").click();
+    item("Export sources…").click();
     const box = checkbox(button("Export")!);
     expect(box.checked).toBe(true);
     button("Export")!.click();
@@ -76,7 +76,7 @@ describe("the header Library menu", () => {
   it("4.1a Export sends embedHighlights false once the checkbox is cleared", () => {
     const t = setup();
     libraryButton(t).click();
-    item("Export library…").click();
+    item("Export sources…").click();
     checkbox(button("Export")!).click();
     button("Export")!.click();
     expect(library(t.sent)).toEqual([{ type: "exportLibrary", embedHighlights: false }]);
@@ -85,7 +85,7 @@ describe("the header Library menu", () => {
   it("4.1a Cancel in the export dialog sends nothing", () => {
     const t = setup();
     libraryButton(t).click();
-    item("Export library…").click();
+    item("Export sources…").click();
     button("Cancel")!.click();
     expect(library(t.sent)).toEqual([]);
     expect(button("Export")).toBeUndefined();
@@ -169,7 +169,7 @@ describe("progress and the end of a library task", () => {
   });
 });
 
-describe("showExportDialog, the one dialog behind Export library… and Export folder…", () => {
+describe("showExportDialog, the one dialog behind Export sources… and Export folder…", () => {
   const settle = async (): Promise<void> => { await Promise.resolve(); await Promise.resolve(); };
 
   it("4.1a asks about highlights with the checkbox checked, Cancel before Export", () => {

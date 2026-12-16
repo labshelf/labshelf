@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// The PDFs the LabShelf Editor webview shows, and Cite from Library's ports, as requests to the extension host (bridges.ts):
+// The PDFs the LabShelf Editor webview shows, and Cite from Sources's ports, as requests to the extension host (bridges.ts):
 // the pdf.js assets every page shares, PDF bytes sent as base64 (a paper's, a deck's built one), the citation scope store,
 // and what a paste from another application asks: a pasted image saved under figures/ and a pasted identifier's paper added.
 import type { SourceEditorDeps } from "@labshelf/core/sourceEditor";
@@ -23,7 +23,7 @@ export async function requestPdfAssets(ports: Pick<HostPorts, "request">): Promi
 export type CitationPorts = Required<Pick<SourceEditorDeps, "pdfOf" | "scopesOf" | "libraryCitation" | "saveAsset" | "importByIdentifier">>;
 
 /**
- * Cite from Library and the cite hover over the host: a paper's PDF once pdf.js is known (none before), the scope records of
+ * Cite from Sources and the cite hover over the host: a paper's PDF once pdf.js is known (none before), the scope records of
  * a file, read once and again after each saved scope, and the save. The host brings the cited paper into the bibliography
  * when it saves the scope, so refreshBibliography asks for nothing more. A pasted image and a pasted identifier's import go
  * to the host as they are.

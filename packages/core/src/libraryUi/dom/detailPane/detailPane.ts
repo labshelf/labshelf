@@ -3,6 +3,7 @@
  * change. Scroll, focus and caret survive a rebuild, and nothing is rebuilt under a button being pressed.
  */
 import type { UiContext } from "../uiContext.js";
+import { openItem } from "../flows/index.js";
 import { runDetailsAction } from "./detailPaneActions.js";
 import {
   onTagInput, onTagKeydown, renderPaperHeadHtml, renderCitationMenuButton, renderMoreMenuButton, renderSelectionBanner, renderReadingStatusMenuButton, renderTagRowHtml,
@@ -33,13 +34,13 @@ function multiDetailHtml(pane: PaneState, ids: string[]): string {
   const papers = selectedPapers(pane, ids);
   const status = papers.every((p) => p.status === papers[0]?.status) ? papers[0]?.status ?? null : null;
   return `<div class="detail-head">` +
-    `<div class="detail-title">${escapeHtml(String(ids.length))} papers selected</div>` +
+    `<div class="detail-title">${escapeHtml(String(ids.length))} sources selected</div>` +
     `<div class="detail-byline muted-text">Drag them onto a subfolder chip or a path segment, or use the actions below.</div>` +
     `<div class="detail-toolbar"><button class="ls-btn ls-button-soft" type="button" data-action="move">${renderIcon("folder-move")}<span>Move to…</span></button>` +
       renderCitationMenuButton() + `<span class="tb-spacer"></span>${renderMoreMenuButton()}</div>` +
     `<div class="detail-status-row">${renderReadingStatusMenuButton(status)}${renderTagRowHtml(pane.ctx, commonTags(papers), pane.tagEditing)}</div>` + (pane.ctx.caps.textLayer ? renderSelectionBanner(pane.ctx, ids) : "") +
   `</div>` +
-  `<div class="sel-list">${papers.map((p) => renderPaperLine(p, "selectOnly", "Show only this paper")).join("")}</div>`;
+  `<div class="sel-list">${papers.map((p) => renderPaperLine(p, "selectOnly", "Show only this source")).join("")}</div>`;
 }
 
 function singleHtml(pane: PaneState, id: string): string {
@@ -242,13 +243,13 @@ export function mountDetailPane(ctx: UiContext, container: HTMLElement): () => v
   container.addEventListener("click", (e) => onClick(pane, e));
   container.addEventListener("dblclick", (e) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>(".rel-row[data-id]");
-    if (row && !(e.target as HTMLElement).closest(".ls-icon-btn")) ctx.transport.post({ type: "paper.open", id: row.dataset["id"]! });
+    if (row && !(e.target as HTMLElement).closest(".ls-icon-btn")) openItem(ctx, row.dataset["id"]!);
   });
   container.addEventListener("keydown", (e) => onKey(pane, e));
   container.addEventListener("input", (e) => onInput(pane, e));
   const offPointer = wirePointer(pane);
   const off = ctx.store.select(
-    (s) => ({ selected: s.selected, papers: s.papers, trashed: s.trashed, place: s.place, stats: s.stats, details: s.details, similar: s.similar, jobs: s.jobs, folder: s.folder, pdfDirs: s.pdfDirs, pdfBusy: s.pdfBusy, files: s.files }),
+    (s) => ({ selected: s.selected, papers: s.papers, trashed: s.trashed, place: s.place, stats: s.stats, details: s.details, similar: s.similar, jobs: s.jobs, folder: s.folder, pdfDirs: s.pdfDirs, pdfBusy: s.pdfBusy, files: s.files, sourceChecks: s.sourceChecks }),
     () => render(pane),
   );
   // The host's actions can change while the pane is open (the website's bridge to the extension answering late).

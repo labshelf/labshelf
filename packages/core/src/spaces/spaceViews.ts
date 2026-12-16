@@ -1,4 +1,5 @@
 // Derives what Spaces screens show from a Space, the Library and the projects: papers tree, catalog and sidebar rows, checklist progress.
+import { isPaperItem, type SourceKind } from "../sources/index.js";
 import type { PaperRecord } from "../model/index.js";
 import type { ReadingStatus } from "../library/index.js";
 import { buildChecklist, type ChecklistSignals, type ReadingItem } from "../writing/index.js";
@@ -25,6 +26,8 @@ export type ResolvedPaper =
   | {
     readonly id: string;
     readonly missing: false;
+    /** Absent for a paper. */
+    readonly kind?: SourceKind;
     readonly title: string;
     readonly authors: readonly string[];
     readonly year?: number;
@@ -139,7 +142,7 @@ export function resolvePaper(id: string, library: LibraryPapers, reference?: Pic
     const remote = remoteOf(reference);
     return remote ? { id, missing: true, remote } : { id, missing: true };
   }
-  const base = { id, missing: false as const, title: record.title, authors: record.authors ?? [], status: record.status };
+  const base = { id, missing: false as const, title: record.title, authors: record.authors ?? [], status: record.status, ...(isPaperItem(record) ? {} : { kind: record.kind! }) };
   return record.year === undefined ? base : { ...base, year: record.year };
 }
 

@@ -16,6 +16,8 @@ const extensionAvailable = (): boolean => getExtensionPort().available();
 
 export const PAGE_CAPABILITIES: LibraryUiCapabilities = {
   addFromTabs: false, attachPdf: true, spaces: true, editFields: true,
+  // No Git and no files of the computer: the page adds no other kind and cannot open a repo, and it opens what the library stores of the rest.
+  openSources: ["web", "transcript", "dataset", "talk"],
   get findPdf() { return extensionAvailable(); },
   get askAuthor() { return extensionAvailable(); },
   get importIdentifier() { return runsOnSite(); },
@@ -23,11 +25,11 @@ export const PAGE_CAPABILITIES: LibraryUiCapabilities = {
 };
 
 export const PAGE_LABELS: LibraryUiLabels = {
-  addTooltip: "Add a paper",
+  addTooltip: "Add a source",
   get emptyHint() {
     return extensionAvailable()
-      ? "Open the paper's page in a tab and use the LabShelf toolbar button, or import a library from the Library menu."
-      : "Import a library from the Library menu, or install the LabShelf browser extension to add papers from your open tabs.";
+      ? "Open the paper's page in a tab and use the LabShelf toolbar button, or import a library from the Import / Export menu."
+      : "Import a library from the Import / Export menu, or install the LabShelf browser extension to add papers from your open tabs.";
   },
 };
 

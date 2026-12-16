@@ -5,6 +5,7 @@ import {
   findLibraryProjectFolder, isCaseOnlyRename, joinWith, listProjects, movePaperNotesToPaperFolders, posixPathOps, scanLibrary as scanPapers,
   type FolderTreeNode, type ILogger, type LibraryFileSystem, type LocalStat, type PaperNotesPort, type PaperRecord, type ProjectEntry, type EditorPrefsPort, type ReaderThemesPort, type SidecarPort,
 } from "@labshelf/core";
+import { createBrowserLogger } from "../platform/logging";
 import { openDb } from "./idb";
 import { createLibraryFileSystem, readLibraryLocation, type LibraryLocation } from "./libraryFileSystem";
 import { readPickedDirId } from "./pickedDir";
@@ -26,14 +27,34 @@ export async function removeCachedPaperRecord(paperId: string): Promise<void> {
 /** Returns one cached PaperRecord by id, or undefined when the library does not hold it. */
 export async function readCachedPaperRecord(paperId: string): Promise<PaperRecord | undefined> {
   const db = await openDb();
+  const row = await db.get("metadata", paperId);
+  if (!row?.outdated) { return row?.record; }
+  await rebuildOutdatedRecords();
   return (await db.get("metadata", paperId))?.record;
 }
 
 /** Returns all cached PaperRecords, unordered. */
 export async function listCachedPaperRecords(): Promise<PaperRecord[]> {
   const db = await openDb();
-  const rows = await db.getAll("metadata");
+  let rows = await db.getAll("metadata");
+  if (rows.some((row) => row.outdated)) {
+    await rebuildOutdatedRecords();
+    rows = await db.getAll("metadata");
+  }
   return rows.map((r) => r.record);
+}
+
+let rebuilding: Promise<void> | undefined;
+
+/**
+ * Reads the records again from the library files, once for all that ask. When the library cannot be reached the records of the
+ * previous version stay, so the library is not shown empty; the next full refresh, or the next start, replaces them.
+ */
+function rebuildOutdatedRecords(): Promise<void> {
+  const logger = createBrowserLogger();
+  rebuilding ??= refreshPaperRecords(createLibraryFileSystem(), logger)
+    .catch((error: unknown) => { void logger.error(REBUILD_MODULE, error, { action: "rebuild the records of an earlier version" }); });
+  return rebuilding;
 }
 
 /** Replaces the whole cache with these records in one transaction, so a reader never sees it half-filled. */

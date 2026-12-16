@@ -10,8 +10,9 @@ import { deriveListView, type ListPaper, deriveFirstSortDir } from "../../listMo
 import { hasMissingTextLayer, describeTextLayerJob } from "../../folderModel.js";
 import { COLUMN_KEYS, listPlacePapers, type ListColumn, type SortDir, type SortColumn } from "../../store/index.js";
 import { stopPaperDrag, startPaperDrag } from "../paperDrag.js";
-import { openPaper, sendAddPaperRequest, setReadingStatus } from "../flows/index.js";
-import { showPaperMenu, showColumnsMenu } from "../libraryChrome.js";
+import { openItem, sendAddPaperRequest, setReadingStatus } from "../flows/index.js";
+import { showColumnsMenu } from "../libraryChrome.js";
+import { showPaperMenu } from "../paperMenu.js";
 import { isOverlayOpen, type UiContext } from "../uiContext.js";
 import {
   GroupedRows, deriveGroupAriaLabel, derivePaperGroups, type PaperGroup, attachListShortcuts, buildPaperRow, type RowHandlers, type RowView, drawSortableHeads, renderSortableHeadHtml, attachSortableHeads,
@@ -22,11 +23,12 @@ import { createWindowedList, type WindowedList } from "./windowedList.js";
 import { renderIcon, escapeHtml, renderReadingStatusMark } from "../../../ui/index.js";
 import { renderElement, renderEmptyNotice } from "../../../ui/dom/index.js";
 import { formatCompactTime } from "../../../time/index.js";
+import { hasOtherKinds } from "../../sourceModel.js";
 import type { PaperStats, TextLayerJobView } from "../../protocol/index.js";
 
 interface EmptyStateOptions {
   narrowed: boolean;
-  /** The library holds no paper in any folder. */
+  /** The collection is empty in every folder. */
   libraryEmpty: boolean;
   query: string;
   folderLabel: string;
@@ -38,16 +40,16 @@ interface EmptyStateOptions {
 }
 
 function buildLoading(): HTMLElement {
-  return renderElement("div", { class: "list-loading", role: "status", html: `<span class="spin">${renderIcon("loader")}</span> Loading papers…` });
+  return renderElement("div", { class: "list-loading", role: "status", html: `<span class="spin">${renderIcon("loader")}</span> Loading sources…` });
 }
 
 function matchText(o: EmptyStateOptions): string {
   const query = o.query.trim();
-  return `No papers match ${query ? `“${query}” ` : ""}in ${o.folderLabel}`;
+  return `No sources match ${query ? `“${query}” ` : ""}in ${o.folderLabel}`;
 }
 
 function emptyText(o: EmptyStateOptions): string {
-  return o.libraryEmpty ? "Your library has no papers yet" : `No papers in ${o.folderLabel} yet`;
+  return o.libraryEmpty ? "You have no sources yet" : `No sources in ${o.folderLabel} yet`;
 }
 
 function buildEmptyState(o: EmptyStateOptions): HTMLElement {
@@ -105,13 +107,15 @@ interface List {
   /** What the rows of the current render are built from. */
   terms: string[];
   records: Map<string, PaperRecord>;
+  /** The rows show the kinds of their items. */
+  kinds: boolean;
   /** The columns the heads and `--w-*` tracks are built for. */
   columns: readonly ListColumn[];
 }
 
 function rowView(list: List, p: ListPaper): RowView {
   const s = list.ctx.store.get();
-  return { terms: list.terms, stats: s.stats[p.id], job: s.jobs[p.id], textLayer: !!list.ctx.caps.textLayer, columns: s.columns };
+  return { terms: list.terms, stats: s.stats[p.id], job: s.jobs[p.id], textLayer: !!list.ctx.caps.textLayer, columns: s.columns, kinds: list.kinds };
 }
 
 function rowHandlers(list: List): RowHandlers {
@@ -122,7 +126,7 @@ function rowHandlers(list: List): RowHandlers {
       else if (e.metaKey || e.ctrlKey) ctx.store.toggleSelected(id);
       else ctx.store.selectOnly(id);
     },
-    onOpen: (id) => openPaper(ctx, id),
+    onOpen: (id) => openItem(ctx, id),
     onCycleStatus: (p) => setReadingStatus(ctx, [p.id], deriveNextReadingStatus(p.status)),
     onTag: (tag) => ctx.store.searchTag(tag),
     onMenu: (id, e) => {
@@ -147,12 +151,12 @@ function placeholder(list: List, view: ReturnType<typeof deriveListView>): HTMLE
   if (view.rows.length > 0) return null;
   if (s.loading && s.papers.length === 0) return buildLoading();
   return buildEmptyState({
-    narrowed: view.terms.length > 0,
+    narrowed: s.query.trim() !== "" || s.kindFilter !== null,
     libraryEmpty: s.papers.length === 0,
     query: s.query,
     folderLabel: formatFolderLabel(PAPERS_DIR, s.folder, "/"),
     hint: ctx.labels.emptyHint,
-    onClearFilters: () => { ctx.store.set({ query: "" }); ctx.focusSearch(); },
+    onClearFilters: () => { ctx.store.set({ query: "", kindFilter: null }); ctx.focusSearch(); },
     onAdd: ctx.readOnly || ctx.caps.addFromTabs === false ? null : () => sendAddPaperRequest(ctx),
   });
 }
@@ -209,6 +213,7 @@ function render(list: List): void {
   const view = deriveListView(s);
   list.terms = view.terms;
   list.records = new Map(listPlacePapers(s).map((p) => [p.id, p]));
+  list.kinds = hasOtherKinds(listPlacePapers(s));
   paintColumns(list);
   drawSortableHeads(list.heads, s.sortKey, s.sortDir === 1);
   // The Trash is one flat list, newest first, not grouped by the folders the papers left.
@@ -242,10 +247,10 @@ export function mountPaperList(ctx: UiContext, container: HTMLElement): () => vo
   // A row renders from its record, PDF presence, location, reading stats, OCR job and the highlighted terms; anything
   // else keeps the node.
   const list: List = {
-    ctx, el, heads, order: [], lastFolder: null, terms: [], records: new Map(), columns: [], trailing: null,
+    ctx, el, heads, order: [], lastFolder: null, terms: [], records: new Map(), kinds: false, columns: [], trailing: null,
     windowed: createWindowedList({ list: el, heads, body, paint: (groups) => paintRows(list, groups), cursor: () => ctx.store.get().cursor }),
     rows: new GroupedRows(body, (groupBody) => new RowReconciler<ListPaper>(groupBody, (p) => buildPaperRow(p, rowView(list, p), handlers),
-      (p) => [list.records.get(p.id), p.hasPdf, p.relFolder, list.terms.join("\u0000"), ctx.store.get().columns, ctx.store.get().stats[p.id], ctx.store.get().jobs[p.id]]),
+      (p) => [list.records.get(p.id), p.hasPdf, p.relFolder, list.terms.join("\u0000"), list.kinds, ctx.store.get().columns, ctx.store.get().stats[p.id], ctx.store.get().jobs[p.id]]),
       { items: (g) => g.papers, ariaLabel: (g) => deriveGroupAriaLabel(g.segments, g.total) }),
   };
   const handlers = rowHandlers(list);
@@ -259,7 +264,7 @@ export function mountPaperList(ctx: UiContext, container: HTMLElement): () => vo
   const offTabStop = attachTabStop(el, () => ctx.store.get().cursor);
   const offRows = ctx.store.select(
     (s) => ({
-      folder: s.folder, papers: s.papers, trashed: s.trashed, place: s.place, query: s.query, sortKey: s.sortKey, sortDir: s.sortDir, columns: s.columns,
+      folder: s.folder, papers: s.papers, trashed: s.trashed, place: s.place, query: s.query, kindFilter: s.kindFilter, sortKey: s.sortKey, sortDir: s.sortDir, columns: s.columns,
       loading: s.loading, pdfDirs: s.pdfDirs, stats: s.stats, jobs: s.jobs, open: s.open, files: s.files,
     }),
     () => render(list),

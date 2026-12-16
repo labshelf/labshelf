@@ -3,12 +3,18 @@
 import { PDF_FILE, PAPER_NOTES_FILE } from "../../library/layout.js";
 import type { MutationContext } from "../../library/mutations/paperRecordWrite.js";
 import type { Annotation, PaperRecord } from "../../model/index.js";
+import { deriveSourceEntryType, deriveSourceUrl } from "../../sources/index.js";
 import { buildMigrationFields, deriveArxiv, uniqueKey } from "../itemBuild.js";
 import { deriveBundleNames } from "./bundleNames.js";
+import { deriveSourceNotes, listExportFiles, toAttachment, type ExportFile } from "./itemFiles.js";
 import { readNoteParts } from "./notesMarkdown.js";
 import type { MigrationCollection, MigrationItem, MigrationLibrary, MigrationNote } from "../model.js";
 
-export interface ExportPaper { item: MigrationItem; paperId: string; folder: string; bundlePath: string; pdfPath?: string | undefined; notesQmd: string; annotations: Annotation[] }
+export interface ExportPaper {
+  item: MigrationItem; paperId: string; folder: string; bundlePath: string; pdfPath?: string | undefined; notesQmd: string; annotations: Annotation[];
+  /** What the item keeps besides its PDF, and the names of the files it records but does not hold; absent without any. */
+  files?: ExportFile[] | undefined; missing?: string[] | undefined;
+}
 
 // Each kept segment of notes.qmd as a note (the rule shared with the notes Markdown of the bundle).
 function readNotes(notesQmd: string): MigrationNote[] {
@@ -60,19 +66,20 @@ export async function collectLibraryForExport(
     const pdf = ctx.paths.join(paper.path, PDF_FILE);
     const pdfPath = (await ctx.fs.exists(pdf)) ? pdf : undefined;
     const bundlePath = bundleNames.get(paper.id)!;
+    const { files, missing } = await listExportFiles(ctx, paper, bundlePath);
     const key = uniqueKey(paper.citeKey, taken);
     const url = paper.url;
     const item: MigrationItem = {
-      key, citeKey: key, entryType: paper.type ?? "article",
+      key, citeKey: key, entryType: deriveSourceEntryType(paper),
       fields: buildMigrationFields({ title: paper.title, authors: paper.authors ?? [] }, paper.editors ?? [], {
-        year: paper.year, venue: paper.journal, publisher: paper.publisher, volume: paper.volume, issue: paper.issue, pages: paper.pages, doi: paper.doi, url,
-        issn: paper.issn, isbn: paper.isbn, language: paper.language, abstract: paper.summary, arxiv: deriveArxiv(url === undefined ? [] : [url], paper.doi),
+        year: paper.year, venue: paper.journal, publisher: paper.publisher, volume: paper.volume, issue: paper.issue, pages: paper.pages, doi: paper.doi, url: url ?? deriveSourceUrl(paper.source),
+        issn: paper.issn, isbn: paper.isbn, language: paper.language, abstract: paper.summary?.trim() ? paper.summary : paper.description, arxiv: deriveArxiv(url === undefined ? [] : [url], paper.doi),
       }),
-      tags: paper.tags ?? [], keywords: paper.keywords ?? [], collectionKeys: folder === "" ? [] : [folder], notes: readNotes(notesQmd),
-      attachments: pdfPath === undefined ? [] : [{ sourcePath: `${bundlePath}.pdf`, mime: "application/pdf", title: "Full Text PDF" }],
+      tags: paper.tags ?? [], keywords: paper.keywords ?? [], collectionKeys: folder === "" ? [] : [folder], notes: [...readNotes(notesQmd), ...deriveSourceNotes(paper)],
+      attachments: [...(pdfPath === undefined ? [] : [{ sourcePath: `${bundlePath}.pdf`, mime: "application/pdf", title: "Full Text PDF" }]), ...files.map(toAttachment)],
       annotations: [],
     };
-    exported.push({ item, paperId: paper.id, folder, bundlePath, pdfPath, notesQmd, annotations: await options.readAnnotations(paper.id) });
+    exported.push({ item, paperId: paper.id, folder, bundlePath, pdfPath, notesQmd, annotations: await options.readAnnotations(paper.id), ...(files.length > 0 && { files }), ...(missing.length > 0 && { missing }) });
   }
   const library: MigrationLibrary = { source: { kind: "bibtex", name: "LabShelf" }, collections: buildCollections(folders), items: exported.map((paper) => paper.item), problems: [] };
   return { library, papers: exported };

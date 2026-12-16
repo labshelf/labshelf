@@ -127,6 +127,7 @@ function dispatch(ctx: HostContext, { ui, pdf, files, migration }: Handlers, loa
     case "paper.files": run(ctx, () => files.list(m.id)); return;
     case "paper.describeFile": run(ctx, () => files.describe(m.id, m.name, m.description)); return;
     case "paper.openFile": run(ctx, () => files.open(m.id, m.name)); return;
+    case "source.open": run(ctx, () => files.openSource(m.id, m.file)); return;
     case "paper.openNotes": options.openPaperNotes?.(m.id); return;
     case "paper.copyFilePath": run(ctx, () => files.copyPath(m.id, m.name)); return;
     case "paper.details": run(ctx, () => sendPaperDetails(ui, m.id)); return;
@@ -194,7 +195,7 @@ export async function addToSpace(
   }
   await store.addPapers(id, ids);
   void log.log("INFO", "spaces", "Added papers to Space", { spaceId: id, paperIds: ids });
-  notice("ok", `Added ${ids.length === 1 ? "paper" : "papers"} to Space`);
+  notice("ok", `Added ${ids.length === 1 ? "source" : "sources"} to Space`);
 }
 
 /** Starts answering the UI on `endpoint`. */

@@ -50,9 +50,9 @@ describe("Settings view", () => {
 
   it("lists the categories in order, shows a panel only with its mounter, and the host's settings beside the previews", () => {
     const { root } = mount(fakePort(), { account: (el) => { el.textContent = "Account cards"; } });
-    expect(tabs(root)).toEqual(["General", "Account", "Library", "Reader", "AI", "Tools"]);
+    expect(tabs(root)).toEqual(["General", "Account", "Sources", "Reader", "AI", "Tools"]);
     root.querySelector<HTMLInputElement>(".st-upcoming input")!.click();
-    expect(tabs(root)).toEqual(["General", "Account", "Library", "Finding papers", "Reader", "Writing", "AI", "Tools", "Advanced"]);
+    expect(tabs(root)).toEqual(["General", "Account", "Sources", "Finding papers", "Reader", "Writing", "AI", "Tools", "Advanced"]);
     expect(root.textContent).toContain("Account cards");
     expect(root.querySelector('[data-setting="proxies"]')).toBeNull();
     expect(shownCategories(root)).toEqual(["General"]);

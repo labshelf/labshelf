@@ -95,3 +95,8 @@ describe("deriveHighlightComments", () => {
     expect(comments.get("a1")).toBe("a\nb");
   });
 });
+
+it("names the file and lines of a note on a source's text", () => {
+  const text = '::: {#n-1 .labshelf-item anchor="code a.py#L3-L3 3f2a9c01b7de"}\nBody\n:::\n';
+  expect(formatNotesMarkdown(text, "T")).toContain("## Note 1 — a.py, line 3");
+});

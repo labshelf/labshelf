@@ -5,7 +5,7 @@
  */
 import { showToast } from "../../ui/dom/index.js";
 import type { HostToUi } from "../protocol/index.js";
-import { createLibraryTasks, onAddNoPdf, onAddSources, onAuthorNeedsAccess, onFindMiss, onImportPreview, onPdfMissing, showPaper } from "./flows/index.js";
+import { createLibraryTasks, onAddNoPdf, onAddSources, onAuthorNeedsAccess, onFindMiss, onImportPreview, onPdfMissing, onSourceReply, showPaper } from "./flows/index.js";
 import type { UiContext } from "./uiContext.js";
 import { receiveCiteKeyUses } from "./detailPane/fieldEditor.js";
 
@@ -68,6 +68,7 @@ export function attachHostMessages(ctx: UiContext): () => void {
       case "author.needsSiteAccess": void onAuthorNeedsAccess(ctx, m.id); return;
       case "add.sources": void onAddSources(ctx, m.folder, m.sources); return;
       case "add.noPdf": void onAddNoPdf(ctx, m.folder, m.sourceId, m.title, m.miss); return;
+      case "source.addResult": case "source.updateResult": case "source.verifyResult": onSourceReply(ctx, m); return;
       case "importLibraryPreview": void onImportPreview(ctx, m.preview); return;
       case "libraryTaskProgress": case "libraryTaskDone": libraryTask(m); return;
       // The Notes tab's run statuses listen for their own request ids.

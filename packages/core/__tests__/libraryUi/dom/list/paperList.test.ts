@@ -265,7 +265,7 @@ describe("empty states", () => {
   it("says the library has no papers when nothing has been added", () => {
     const t = mountForTest();
     t.snapshot([]);
-    expect(text(t)).toBe("Your library has no papers yet");
+    expect(text(t)).toBe("You have no sources yet");
     expect(t.container.querySelector(".ls-empty-hint")).not.toBeNull();
   });
 
@@ -273,14 +273,14 @@ describe("empty states", () => {
     const t = mountForTest();
     t.snapshot(libraryListStates, [], [SUB]);
     t.lib.store.openFolder("papers/Sub");
-    expect(text(t)).toBe("No papers in Sub yet");
+    expect(text(t)).toBe("No sources in Sub yet");
   });
 
   it("says nothing matches when a search finds no paper", () => {
     const t = mountForTest();
     t.snapshot(libraryListStates);
     t.lib.store.set({ query: "zzz" });
-    expect(text(t)).toBe("No papers match “zzz” in All papers");
+    expect(text(t)).toBe("No sources match “zzz” in All sources");
     expect(t.container.querySelector(".ls-empty button")?.textContent).toBe("Clear filters");
   });
 
@@ -302,7 +302,7 @@ describe("loading and failure", () => {
     const t = mountForTest();
     const loading = t.container.querySelector(".list-loading");
     expect(loading?.getAttribute("role")).toBe("status");
-    expect(loading?.textContent).toContain("Loading papers…");
+    expect(loading?.textContent).toContain("Loading sources…");
     t.snapshot(libraryListStates);
     expect(t.container.querySelector(".list-loading")).toBeNull();
   });

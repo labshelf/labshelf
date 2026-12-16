@@ -34,12 +34,12 @@ export function renderOverviewAction(label: string, onClick: () => void, disable
 function paperGoalFields(items: readonly PaperPickItem[], selected: ReadonlySet<string>): HTMLElement {
   const group = renderElement("fieldset", {}, renderElement("legend", { text: "Papers" }));
   const found = new Set(items.map(p => p.id));
-  for (const p of [...items, ...[...selected].filter(id => !found.has(id)).map(id => ({ id, title: `${id} — Not in your Library` }))]) {
+  for (const p of [...items, ...[...selected].filter(id => !found.has(id)).map(id => ({ id, title: `${id} — Not in your Sources` }))]) {
     const box = renderElement("input", { type: "checkbox", name: "paperIds", value: p.id });
     box.checked = selected.has(p.id);
     group.append(renderElement("label", {}, box, p.title));
   }
-  if (!items.length && !selected.size) group.append(renderElement("p", { text: "No papers in your Library." }));
+  if (!items.length && !selected.size) group.append(renderElement("p", { text: "No sources yet." }));
   return group;
 }
 function projectGoalFields(items: readonly SpaceProjectEntry[], selected?: string): HTMLElement {

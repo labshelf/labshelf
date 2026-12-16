@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  * @jest-environment-options {"customExportConditions": ["node", "node-addons"]}
  */
-// Cite from Library in the source tab: the scope file read and written through the library folder, and the bibliography update after a citation.
+// Cite from Sources in the source tab: the scope file read and written through the library folder, and the bibliography update after a citation.
 import { CITATION_SCOPES_FILE, formatCitationScopes, parseCitationScopes, type CitationScopeRecord, type ILogger, type LibraryFileSystem, type PaperRecord, type ProjectEntry } from "@labshelf/core";
 import { showToast } from "@labshelf/core/dom";
 import { createLibraryCitationWiring } from "../../src/writing/libraryCitation";

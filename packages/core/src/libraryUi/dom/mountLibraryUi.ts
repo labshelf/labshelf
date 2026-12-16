@@ -12,9 +12,10 @@ import { attachDropZone } from "./paperDrag.js";
 import { askRemoveFolder, askCreateFolder, askRenameFolder, exportLibrary } from "./flows/index.js";
 import { attachHostMessages } from "./hostMessages.js";
 import { mountPaperList } from "./list/index.js";
-import { buildFrame, mountListHeader, renderDetailToggle } from "./libraryChrome.js";
+import { buildFrame, mountKindFilter, mountListHeader, renderDetailToggle } from "./libraryChrome.js";
 import { mountDetailPane } from "./detailPane/index.js";
 import { renderIcon } from "../../ui/index.js";
+import { LIBRARY_LABEL } from "../../library/index.js";
 import { createUiCompositionRoot, type UiContext } from "./uiContext.js";
 
 /** Posts `paper.selected` with every selected id, empty for none; returns the stop function. */
@@ -53,20 +54,20 @@ export interface LibraryUi {
   store: LibraryViewStore;
   /** The folder prompts, so host glue offers the same New, Rename and Delete. */
   folders: { create(parent: string): void; rename(path: string): void; remove(path: string): void };
-  /** Export folder…: the same dialog and `exportLibrary` message as Export library…, for the library folder at `path`. */
+  /** Export folder…: the same dialog and `exportLibrary` message as Export sources…, for the library folder at `path`. */
   exportFolder(path: string): void;
   /** Makes `el` accept dropped papers and move them into `folder`. */
   dropTarget(el: HTMLElement, folder: string): void;
   dispose(): void;
 }
 
-const DETAIL_EMPTY = `<div class="ls-empty-icon">${renderIcon("book")}</div><div>Select a paper to see its details.</div>`;
+const DETAIL_EMPTY = `<div class="ls-empty-icon">${renderIcon("book")}</div><div>Select a source to see its details.</div>`;
 
 /** Fills the frame's detail column with the paper pane, which follows the list's selection, and the placeholder shown while nothing is selected. */
 function mountPaperDetail(ctx: UiContext, column: HTMLElement): () => void {
   const pane = document.createElement("aside");
   pane.className = "detail-pane";
-  pane.setAttribute("aria-label", "Paper details");
+  pane.setAttribute("aria-label", "Source details");
   const empty = document.createElement("div");
   empty.className = "detail-placeholder";
   empty.innerHTML = DETAIL_EMPTY;
@@ -89,12 +90,13 @@ export function mountLibraryUi(host: HTMLElement, options: LibraryUiOptions): Li
   const saved = options.prefs.load();
   const store = new LibraryViewStore({ sortKey: saved.sortKey, sortDir: saved.sortDir, columns: saved.columns });
   const { transport, prefs, capabilities: caps, labels } = options;
-  const frame = buildFrame(host, prefs, { withSidebar: options.withSidebar ?? false, withCitationMap: true, withDetail: options.withDetail ?? false, title: "Library" });
+  const frame = buildFrame(host, prefs, { withSidebar: options.withSidebar ?? false, withCitationMap: true, withDetail: options.withDetail ?? false, title: LIBRARY_LABEL });
   const ctx = createUiCompositionRoot(frame.root, { store, transport, prefs, caps, labels, readOnly: options.readOnly ?? false, sharing: options.sharing, viewState: options.viewState, requestSiteAccess: options.requestSiteAccess });
   const offs = [
     attachHostMessages(ctx),
     mountListHeader(ctx, frame.header, frame.heading, frame.detail ? [renderDetailToggle(frame.root, prefs)] : []),
     ...(frame.detail ? [mountPaperDetail(ctx, frame.detail)] : []),
+    mountKindFilter(ctx, frame.kinds),
     mountPaperList(ctx, frame.list),
     mountCitationMap(ctx, frame.citationMap!),
     reportFolder(ctx),

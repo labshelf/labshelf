@@ -114,7 +114,7 @@ interface ActionTarget {
   codeLinks?: CodeLinkActions | undefined;
   /** Link output…, the popup of the editor; undefined when the editor has no project files to link into. */
   outputLinks?: { insert(): Promise<void> } | undefined;
-  /** Cite from Library, the popup of the editor; undefined when the editor has no library to cite from. */
+  /** Cite from Sources, the popup of the editor; undefined when the editor has no library to cite from. */
   citeFromLibrary?: (() => Promise<void>) | undefined;
   /** Opens the Consult chooser, on a kind when given; undefined without the page's live files, where the popups above stand in. */
   consult?: ((kind?: ConsultKind) => void) | undefined;
@@ -154,12 +154,12 @@ export function createSourceActions({ path, language, fs, logger, target, openHi
       if (current?.entry.kind === "ready") void addImage({ edits: current.edits, language, entry: current.entry, path, fs, logger });
     } },
     { id: "searchInProject", icon: "search", label: "Search in Project", run: openSearch },
-    // Consult is the one way in: its windows cite, list code and link outputs. Cite from Library and Insert code open it on their kind.
+    // Consult is the one way in: its windows cite, list code and link outputs. Cite from Sources and Insert code open it on their kind.
     { id: "consult", icon: "book", label: "Consult", run: () => {
       const current = target();
       if (current?.consult) current.consult(); else void current?.citeFromLibrary?.();
     } },
-    { id: "citeFromLibrary", icon: "quote", label: "Cite from Library", overflow: true, run: () => {
+    { id: "citeFromLibrary", icon: "quote", label: "Cite from Sources", overflow: true, run: () => {
       const current = target();
       if (current?.consult) current.consult("paper"); else void current?.citeFromLibrary?.();
     } },

@@ -35,9 +35,9 @@ export function drawPapers(app: App, screen: Screen, rect: Rect): void {
 
 function drawEmptyHint(app: App, screen: Screen, rect: Rect): void {
   const hint: Line[] = app.filter
-    ? [[{ text: "No paper matches the filter.", style: theme.dim }], [{ text: "Esc clears it.", style: theme.dim }]]
+    ? [[{ text: "No source matches the filter.", style: theme.dim }], [{ text: "Esc clears it.", style: theme.dim }]]
     : app.search !== undefined
       ? [[{ text: "Nothing found.", style: theme.dim }]]
-      : [[{ text: "No papers here.", style: theme.dim }], [], [{ text: "a", style: theme.key }, { text: " adds a PDF, a DOI or an arXiv id", style: theme.dim }]];
+      : [[{ text: "No sources here.", style: theme.dim }], [], [{ text: "a", style: theme.key }, { text: " adds a PDF, a DOI or an arXiv id", style: theme.dim }]];
   drawLines(screen, { ...rect, x: rect.x + 1, w: rect.w - 1 }, hint);
 }

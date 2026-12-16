@@ -47,6 +47,7 @@ async function download(options: SpaceSharingOptions, ops: ReturnType<typeof cre
   const parts = [`Added ${count(outcome.added.length, "paper")}`];
   if (outcome.present.length > 0) { parts.push(`${count(outcome.present.length, "paper")} already in the library`); }
   if (outcome.missingPdfs.length > 0) { parts.push(`no peer sent the PDF of ${outcome.missingPdfs.join(", ")}`); }
+  if (outcome.withoutInfo.length > 0) { parts.push(`${outcome.withoutInfo.length} left out, since no member sent their details (only papers and books can be shared)`); }
   showToast(`${parts.join("; ")}.`, outcome.missingPdfs.length > 0 ? "info" : "ok");
 }
 

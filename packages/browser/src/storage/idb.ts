@@ -24,6 +24,8 @@ interface MetadataRow {
   record: PaperRecord;
   /** "papers/<citeKey>". */
   folderPath: string;
+  /** Written by a version whose records had another shape, so the record must be read from the files again before it is shown. */
+  outdated?: true;
 }
 
 /** The history log of one project: the serialized entries, one per line. */
@@ -57,7 +59,9 @@ export interface IdbSchema {
   };
 }
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
+/** The database version since which the cached records have their present shape. A change of what a PaperRecord holds raises this and DB_VERSION together. */
+const RECORDS_SHAPE_VERSION = 5;
 
 type UpgradeTx = IDBPTransaction<IdbSchema, string[], "versionchange">;
 
@@ -66,8 +70,14 @@ function createHistoryStores(db: IDBPDatabase<IdbSchema>): void {
   db.createObjectStore("historyObjects", { keyPath: "hash" });
 }
 
+/** Marks every cached record for a rebuild, inside the upgrade so no reader sees an old one unmarked. */
+async function markRecordsOutdated(tx: UpgradeTx): Promise<void> {
+  const store = tx.objectStore("metadata");
+  for (const row of await store.getAll()) { void store.put({ ...row, outdated: true }); }
+}
+
 /** Brings a database from `oldVersion` (0 for a new one) to DB_VERSION. */
-export function applyDbUpgrade(db: IDBPDatabase<IdbSchema>, oldVersion: number, tx: UpgradeTx): void {
+export async function applyDbUpgrade(db: IDBPDatabase<IdbSchema>, oldVersion: number, tx: UpgradeTx): Promise<void> {
   if (oldVersion < 1) {
     db.createObjectStore("files", { keyPath: "path" });
     db.createObjectStore("metadata", { keyPath: "paperId" });
@@ -86,6 +96,7 @@ export function applyDbUpgrade(db: IDBPDatabase<IdbSchema>, oldVersion: number, 
     if (db.objectStoreNames.contains("manifest" as never)) db.deleteObjectStore("manifest" as never);
   }
   if (oldVersion < 4) createHistoryStores(db);
+  if (oldVersion < RECORDS_SHAPE_VERSION) await markRecordsOutdated(tx);
 }
 
 const DB_NAME = "labshelf";

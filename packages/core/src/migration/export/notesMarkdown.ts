@@ -1,6 +1,7 @@
 /** Turns the notes.qmd of a paper into Markdown for the export zip and into the comments that go into highlights embedded in the PDF. */
 
 import { parseItemFile, type ParsedAnchor } from "../../qmd/item/itemFile.js";
+import { describeTextAnchor } from "../../sources/index.js";
 
 export interface NotePart { text: string; anchor?: ParsedAnchor | undefined; created?: string | undefined }
 
@@ -20,6 +21,7 @@ export function readNoteParts(notesQmd: string): NotePart[] {
 
 function suffixOf(anchor: ParsedAnchor | undefined): string {
   if (anchor?.kind === "point" || anchor?.kind === "box") { return ` — page ${anchor.page}`; }
+  if (anchor?.kind === "code") { return ` — ${describeTextAnchor(anchor)}`; }
   return anchor?.kind === "highlight" ? " — on a highlight" : "";
 }
 

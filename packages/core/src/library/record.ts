@@ -4,7 +4,9 @@
 // CONTRACT: documents/contracts/links.md#grammar
 import YAML from "yaml";
 
+import { isIsoTimestamp } from "../guards/index.js";
 import { BIBLIOGRAPHIC_STRING_FIELDS, isPdfVersion, parseTextLayerDetails, type PaperRecord } from "../model/index.js";
+import { isPaperItem, isSourceKind, normalizeDescription, parseSourceDetails } from "../sources/index.js";
 import { normalizeText } from "./searchText.js";
 
 // ---- metadata.yaml to record ----
@@ -67,7 +69,26 @@ export function createPaperRecord(meta: Record<string, unknown>, location: Paper
   if (isIsoDay(meta["pdfRequestedAt"])) { record.pdfRequestedAt = meta["pdfRequestedAt"]; }
   if (isIsoTimestamp(meta["statusChangedAt"])) { record.statusChangedAt = meta["statusChangedAt"]; }
   if (isIsoTimestamp(meta["trashedAt"])) { record.trashedAt = meta["trashedAt"]; }
+  Object.assign(record, readSourceFields(meta));
   return record;
+}
+
+type SourceFields = Pick<PaperRecord, "kind" | "unknownKind" | "description" | "descriptionBy" | "source">;
+
+/** @returns the kind, description and source details the file holds, each left out when absent or invalid */
+function readSourceFields(meta: Record<string, unknown>): SourceFields {
+  const out: SourceFields = {};
+  const kind = isSourceKind(meta["kind"]) ? meta["kind"] : "paper";
+  if (!isPaperItem({ kind })) { out.kind = kind; }
+  if (typeof meta["kind"] === "string" && !isSourceKind(meta["kind"])) { out.unknownKind = meta["kind"]; }
+  const source = parseSourceDetails(kind, meta["sourceIdentity"]);
+  if (source) { out.source = source; }
+  const description = typeof meta["description"] === "string" ? normalizeDescription(meta["description"]) : "";
+  if (!description) { return out; }
+  out.description = description;
+  const author = typeof meta["descriptionBy"] === "string" ? normalizeDescription(meta["descriptionBy"]) : "";
+  if (author) { out.descriptionBy = author; }
+  return out;
 }
 
 // The BibTeX entry types a record keeps; any other `type` in metadata.yaml is ignored.
@@ -78,10 +99,6 @@ const BIBTEX_ENTRY_TYPES: ReadonlySet<string> = new Set([
 
 function isBibtexEntryType(value: unknown): value is string {
   return typeof value === "string" && BIBTEX_ENTRY_TYPES.has(value);
-}
-
-function isIsoTimestamp(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && Number.isFinite(Date.parse(value));
 }
 
 function isIsoDay(value: unknown): value is string {

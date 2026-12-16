@@ -3,5 +3,5 @@ export { PdfReaderPanel, ReaderPanel, createVsCodeExportPorts, type ReaderPanelD
 export { createPaperNoteFiles, createSpaceNoteFiles, createUnavailableNoteFileIo, createVsCodeNoteFileIo } from "./noteFiles.js";
 export { buildReaderBoot, readReaderBundleDir, resolvePdfjsUris, type PdfjsLocator } from "./shell.js";
 export { createReaderEndpoint, type ReaderEndpoint } from "./endpoint.js";
-export { getReaderPrefs } from "./followNotes.js";
+export { followPaperNotes, getReaderPrefs } from "./followNotes.js";
 export { createReaderCite, createReaderCiteIo, type ReaderCite, type ReaderCiteDeps } from "./citeInProject.js";

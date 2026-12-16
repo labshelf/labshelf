@@ -7,6 +7,7 @@
  */
 import {
   PAPERS_DIR, PDF_FILE, PaperSidecarStore, arxivIdOfRecord, findInLibrary, deriveBaseName, deriveParentDir, formatAnnotationsMarkdown, formatError, formatKeptFieldNotice, formatPdfSourceLabel,
+  checkRelativePath, deriveSourceKind, isBinaryContent, type SourceKind,
   extractIdentifiersFromInput, isPdfBytes, isUnderDir, type DirectoryHandleLike, type LibraryFileSystem, type LibraryUiHost, type MissingPdfAction, type PaperRecord, type PdfAccess, type ReadingStatus, type Reference,
 } from "@labshelf/core";
 import { pickQuickEntry } from "@labshelf/core/dom";
@@ -153,7 +154,7 @@ export async function importByIdentifier(ctx: HostContext, input: string, folder
     }
     case "duplicate": {
       const [existing] = ctx.papers([outcome.existingId]);
-      ctx.notice("info", existing ? `"${existing.title}" is already in your library` : "That paper is already in your library");
+      ctx.notice("info", existing ? `"${existing.title}" is already in your sources` : "That paper is already in your sources");
       return;
     }
     case "failed": ctx.notice("error", notice ?? outcome.error); return;
@@ -189,7 +190,7 @@ async function importCapture(ctx: HostContext, port: ExtensionPort, item: InboxI
     }
     await ctx.snapshots.refresh();
     port.ack([item.id]);
-    ctx.notice("ok", existing ? `"${metadata.title}" is already in your library` : `Added "${metadata.title}"`);
+    ctx.notice("ok", existing ? `"${metadata.title}" is already in your sources` : `Added "${metadata.title}"`);
   } catch (err) {
     void ctx.log.error("libraryUi", err, { action: "importCapture", capture: item.id });
     ctx.notice("error", `Could not add "${metadata.title}" — ${formatError(err)}`);
@@ -252,6 +253,8 @@ export interface PaperFileHandlers {
   describe(id: string, name: string, description: string): Promise<void>;
   open(id: string, name: string): Promise<void>;
   copyPath(id: string, name: string): Promise<void>;
+  /** Opens the stored text of a source that is not a paper; `file` names one file of a dataset. */
+  openSource(id: string, file?: string): Promise<void>;
 }
 
 // File messages name one direct entry of the paper folder, so a name that leaves it is refused.
@@ -264,7 +267,7 @@ function resolveEntry(ctx: HostContext, id: string, name: string, action: string
   const [paper] = ctx.papers([id]);
   if (paper && isEntryName(name)) return paper;
   void ctx.log.log("WARN", "libraryUi", "File message refused", { action, id, name, knownPaper: !!paper });
-  ctx.notice("error", paper ? `"${name}" is not a file of this paper.` : "That paper is no longer in the library.");
+  ctx.notice("error", paper ? `"${name}" is not a file of this source.` : "That source is no longer in the library.");
   return undefined;
 }
 
@@ -272,7 +275,7 @@ async function listFiles(ctx: HostContext, id: string): Promise<void> {
   const [paper] = ctx.papers([id]);
   if (!paper) {
     void ctx.log.log("WARN", "libraryUi", "File listing asked for an unknown paper", { id });
-    ctx.endpoint.post({ type: "files", id, state: { status: "failed", message: "That paper is no longer in the library." } });
+    ctx.endpoint.post({ type: "files", id, state: { status: "failed", message: "That source is no longer in the library." } });
     return;
   }
   ctx.endpoint.post({ type: "files", id, state: await ctx.mutations.listFiles(paper) });
@@ -301,13 +304,60 @@ async function openFile(ctx: HostContext, fs: LibraryFileSystem, openPdf: (id: s
   const bytes = (await fs.stat(path)) ? await fs.readFile(path) : undefined;
   if (!bytes) {
     void ctx.log.log("WARN", "libraryUi", "File to open is missing", { id, name });
-    ctx.notice("error", `"${name}" is no longer in this paper's folder.`);
+    ctx.notice("error", `"${name}" is no longer in this source's folder.`);
     return;
   }
+  await openBytes(bytes, name);
+}
+
+const SHOWN_AS: Readonly<Record<string, string>> = {
+  pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",
+};
+
+/**
+ * The type a file of the library opens with. INVARIANT: never a type that runs: a blob has this page's origin, so a stored page.html
+ * or an SVG shown as itself, or guessed by the browser, would run its scripts with the page's rights. Those open as plain text.
+ */
+function deriveOpenType(name: string, bytes: Uint8Array): string {
+  const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  return SHOWN_AS[extension] ?? (isBinaryContent(bytes) ? "application/octet-stream" : "text/plain;charset=utf-8");
+}
+
+async function openBytes(bytes: Uint8Array, name: string): Promise<void> {
   // PLATFORM: the blob URL lives as long as this page, which the new tab needs while it loads.
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: deriveOpenType(name, bytes) }));
   if (runsOnSite()) window.open(url, "_blank");
   else await bx.tabs.create({ url });
+}
+
+// The stored text of each kind, in the order it is looked for; a repo's files are only in a checkout, which the browser has no way to make.
+const STORED_TEXT: Partial<Record<SourceKind, readonly string[]>> = {
+  web: ["page.md", "page.txt"], transcript: ["transcript.md", "transcript.txt", "transcript.jsonl", "transcript.json"],
+};
+
+function listStoredFiles(item: PaperRecord, file: string | undefined): readonly string[] {
+  const { source } = item;
+  if (source?.kind !== "dataset") return file === undefined ? STORED_TEXT[deriveSourceKind(item)] ?? [] : [];
+  // Only files the item declares, whatever else its folder holds.
+  const stored = source.files.filter((entry) => entry.stored).map((entry) => entry.path);
+  return file === undefined ? (stored.length === 1 ? stored : []) : stored.filter((path) => path === file);
+}
+
+/** Opens what the library keeps of a source as text in a new tab, or a talk's link. */
+async function openSource(ctx: HostContext, fs: LibraryFileSystem, id: string, file: string | undefined): Promise<void> {
+  const [item] = ctx.papers([id]);
+  if (!item) return;
+  if (item.source?.kind === "talk" && item.source.url) {
+    if (runsOnSite()) window.open(item.source.url, "_blank", "noopener");
+    else await bx.tabs.create({ url: item.source.url });
+    return;
+  }
+  for (const name of listStoredFiles(item, file)) {
+    const path = `${item.path}/${name}`;
+    const bytes = checkRelativePath(name) === undefined && (await fs.stat(path)) ? await fs.readFile(path) : undefined;
+    if (bytes) { await openBytes(bytes, name); return; }
+  }
+  ctx.notice("info", item.source?.kind === "dataset" && file === undefined ? "Open a file from the list in the details of this dataset." : "The library has no stored text of this source.");
 }
 
 /** `openPdf` is the reader route paper.pdf takes, the same one the paper's Open uses. */
@@ -317,6 +367,7 @@ export function createPaperFileHandlers(ctx: HostContext, openPdf: (id: string) 
     list: (id) => listFiles(ctx, id),
     describe: (id, name, description) => describeFile(ctx, id, name, description),
     open: (id, name) => openFile(ctx, fs, openPdf, id, name),
+    openSource: (id, file) => openSource(ctx, fs, id, file),
     async copyPath(id, name) {
       const paper = resolveEntry(ctx, id, name, "copyPath");
       if (paper) await writeClipboard(ctx, `${paper.path}/${name}`);

@@ -21,3 +21,6 @@ export function fillRandom(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuff
 export function randomHex(byteCount = 4, fill: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = fillRandom): string {
   return bytesToHex(fill(new Uint8Array(byteCount)));
 }
+
+/** A NUL byte in the first 8 KiB marks a file as binary, as git does. */
+export const isBinaryContent = (content: Uint8Array): boolean => content.subarray(0, 8192).includes(0);

@@ -1,12 +1,13 @@
 /**
- * The paper fields a user edits by hand in the detail pane (title, authors, venue, identifiers, the cite key): the
+ * The paper fields a user edits by hand in the detail pane (title, authors, venue, identifiers, the description, the cite key): the
  * patch shape, its strict guard, how a patch applies to a record, and the cite key rules.
  */
 // CONTRACT: documents/contracts/library-format.md#paper-identity
 import type { PaperRecord } from "../model/index.js";
+import { normalizeDescription } from "../sources/index.js";
 
 export const PAPER_FIELD_STRINGS = [
-  "title", "journal", "publisher", "volume", "issue", "pages", "doi", "url", "issn", "language", "summary", "citeKey",
+  "title", "journal", "publisher", "volume", "issue", "pages", "edition", "doi", "url", "issn", "isbn", "language", "summary", "description", "citeKey",
 ] as const;
 export const PAPER_FIELD_LISTS = ["authors", "keywords"] as const;
 
@@ -42,10 +43,20 @@ export function isPaperFieldsPatch(v: unknown): v is PaperFieldsPatch {
   });
 }
 
-/** @returns the record with the patch applied: strings and list entries trimmed, empty values removed */
+// An edited description is the user's own; unchanged text keeps its author. Clearing leaves "", which tells the writer
+// to remove the file's keys, where an absent description would keep them.
+function applyDescription(next: Record<string, unknown>, record: PaperRecord, value: string | null | undefined): void {
+  const text = normalizeDescription(value ?? "");
+  if (text === (record.description ?? "")) { return; }
+  next["description"] = text;
+  if (text) { next["descriptionBy"] = "user"; } else { delete next["descriptionBy"]; }
+}
+
+/** @returns the record with the patch applied: strings and list entries trimmed, empty values removed (a cleared description is "") */
 export function applyPaperFieldsPatch(record: PaperRecord, patch: PaperFieldsPatch): PaperRecord {
   const next: Record<string, unknown> = { ...record };
   for (const [key, value] of Object.entries(patch) as Array<[string, unknown]>) {
+    if (key === "description") { applyDescription(next, record, patch.description); continue; }
     const clean = typeof value === "string" ? value.trim()
       : Array.isArray(value) ? value.map((x: string) => x.trim()).filter(Boolean)
       : value;
@@ -72,5 +83,5 @@ export function checkCiteKey(key: string, id: string, papers: readonly Pick<Pape
   if (!CITE_KEY.test(key)) { return "Use only letters, digits and _ : . -"; }
   const lower = key.toLowerCase();
   const clash = papers.find((p) => p.id !== id && (p.citeKey.toLowerCase() === lower || p.id.toLowerCase() === lower));
-  return clash ? `Another paper already uses "${clash.citeKey.toLowerCase() === lower ? clash.citeKey : clash.id}".` : undefined;
+  return clash ? `Another source already uses "${clash.citeKey.toLowerCase() === lower ? clash.citeKey : clash.id}".` : undefined;
 }

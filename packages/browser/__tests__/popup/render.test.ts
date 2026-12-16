@@ -18,7 +18,7 @@ describe("popup format", () => {
   });
 
   it("names folders by their path inside the library, the root as All papers", () => {
-    expect(formatFolderName("papers")).toBe("All papers");
+    expect(formatFolderName("papers")).toBe("All sources");
     expect(formatFolderName("papers/Thesis")).toBe("Thesis");
     expect(formatFolderName("papers/Thesis/Chapter 2")).toBe("Thesis / Chapter 2");
   });

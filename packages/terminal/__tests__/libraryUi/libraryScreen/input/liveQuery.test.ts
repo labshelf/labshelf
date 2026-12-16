@@ -101,7 +101,7 @@ describe("App filter (f)", () => {
     press(app, "f");
     typeText(app, "zzzz");
     expect(ids(app)).toEqual([]);
-    expect(pane(app, "papers")).toContain("No paper matches the filter.");
+    expect(pane(app, "papers")).toContain("No source matches the filter.");
     expect(pane(app, "papers")).toContain("Esc clears it.");
   });
 
@@ -239,7 +239,7 @@ describe("App library search (s)", () => {
     typeText(app, "einstein");
     press(app, "enter", "h");
     expect(app.search).toBeUndefined();
-    expect(pane(app, "header")).toContain("All papers");
+    expect(pane(app, "header")).toContain("All sources");
   });
 
   it("shows every paper for an empty query", () => {

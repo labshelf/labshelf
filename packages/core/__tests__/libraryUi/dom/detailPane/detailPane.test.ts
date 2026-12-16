@@ -167,7 +167,7 @@ describe("multi-selection", () => {
   it("shows the common tags and the selected papers", () => {
     const t = showA();
     t.lib.store.set({ selected: new Set(["a", "b"]) });
-    expect(t.detail().querySelector(".detail-title")?.textContent).toBe("2 papers selected");
+    expect(t.detail().querySelector(".detail-title")?.textContent).toBe("2 sources selected");
     expect([...t.detail().querySelectorAll(".tag-name")].map((e) => e.textContent)).toEqual(["nlp"]);
     expect(t.detail().querySelectorAll(".sel-list .rel-row")).toHaveLength(2);
   });

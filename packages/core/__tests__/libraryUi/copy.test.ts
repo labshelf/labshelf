@@ -65,23 +65,23 @@ const titleOf = (id: string): string => `Title ${id}`;
 
 describe("papersLabel and cleanTags", () => {
   it("pluralises and trims", () => {
-    expect(formatPaperCount(1)).toBe("1 paper");
-    expect(formatPaperCount(3)).toBe("3 papers");
+    expect(formatPaperCount(1)).toBe("1 source");
+    expect(formatPaperCount(3)).toBe("3 sources");
     expect(deriveCleanTags([" ml ", "", "  "])).toEqual(["ml"]);
   });
 });
 
 describe("keptFieldNotice", () => {
   it("counts the papers and names the field and the reason", () => {
-    expect(formatKeptFieldNotice("tags", 1, "locked")).toBe("1 paper kept their tags — locked");
-    expect(formatKeptFieldNotice("status", 2, "not found")).toBe("2 papers kept their status — not found");
+    expect(formatKeptFieldNotice("tags", 1, "locked")).toBe("1 source kept their tags — locked");
+    expect(formatKeptFieldNotice("status", 2, "not found")).toBe("2 sources kept their status — not found");
   });
 });
 
 describe("moveNotice", () => {
-  it("counts the moved papers and names the folder, the root as All papers", () => {
-    expect(moveNotice(2, [], "Thesis", titleOf)).toEqual({ kind: "ok", text: "2 papers moved to Thesis" });
-    expect(moveNotice(1, [], undefined, titleOf)).toEqual({ kind: "ok", text: "1 paper moved to All papers" });
+  it("counts the moved papers and names the folder, the root as All sources", () => {
+    expect(moveNotice(2, [], "Thesis", titleOf)).toEqual({ kind: "ok", text: "2 sources moved to Thesis" });
+    expect(moveNotice(1, [], undefined, titleOf)).toEqual({ kind: "ok", text: "1 source moved to All sources" });
   });
 
   it("names the first paper that failed", () => {
@@ -97,7 +97,7 @@ describe("moveNotice", () => {
 describe("removeNotice", () => {
   it("names a single paper and counts several", () => {
     expect(removeNotice(["p1"], [], titleOf)).toEqual({ kind: "ok", text: 'Removed "Title p1"' });
-    expect(removeNotice(["p1", "p2"], [], titleOf)).toEqual({ kind: "ok", text: "Removed 2 papers" });
+    expect(removeNotice(["p1", "p2"], [], titleOf)).toEqual({ kind: "ok", text: "Removed 2 sources" });
   });
 
   it("names the first paper that failed", () => {

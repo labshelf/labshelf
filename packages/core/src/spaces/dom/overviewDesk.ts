@@ -63,8 +63,8 @@ function paperCard(ctx: OverviewContext, c: Extract<DeskCard, { kind: "paper" }>
   const paper = c.paper;
   if (paper.missing) {
     const name = paper.remote?.title ?? paper.id;
-    return card("paper", renderElement("div", { class: "ov-page" }, renderElement("span", { class: "ov-page-note", text: `${name} — Not in your Library` })),
-      { icon: renderIcon("file-minus"), title: name, sub: "Not in your Library" }, [unpin(ctx, c, name)]);
+    return card("paper", renderElement("div", { class: "ov-page" }, renderElement("span", { class: "ov-page-note", text: `${name} — Not in your Sources` })),
+      { icon: renderIcon("file-minus"), title: name, sub: "Not in your Sources" }, [unpin(ctx, c, name)]);
   }
   const byline = [...paper.authors, paper.year].filter(Boolean).join(" · ");
   const el = card("paper", renderElement("div", { class: "ov-page", "aria-hidden": "true" }, renderElement("span", { class: "ov-page-title", text: paper.title }),

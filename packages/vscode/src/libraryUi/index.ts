@@ -1,6 +1,8 @@
 /** Exports the library surface the rest of the extension uses: the list panel, sidebar and folder helpers. */
 export { ListWebviewPanel } from './listPanel.js';
 export type { ListPanelDeps } from './listPanel.js';
+export { openSourceItem } from './sources.js';
+export type { SourceOpeners, SourceReadFailure, SourceText, SourcesPort } from './sources.js';
 export { createNoteSource } from './noteSource.js';
 export { createCiteKeyRenameIo } from './citeKeyRenameIo.js';
 export { NoteLinkIndexer } from './noteIndex.js';

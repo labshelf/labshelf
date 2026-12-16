@@ -11,7 +11,7 @@ export { describeLibraryTextLayers } from "./textLayerCommands.js";
 export type { EnsureServices } from "./commandContext.js";
 export { createPaperPickItem } from "./createPaperPickItem.js";
 export { registerCommands } from "./commandRegistration.js";
-export { resolvePaper } from "./paperResolution.js";
+export { WITH_PDF, resolvePaper } from "./paperResolution.js";
 export { ensurePaperPdf } from "./paperResolution.js";
 export { runSafely } from "./commandContext.js";
 export type { ActiveServices } from "./commandContext.js";

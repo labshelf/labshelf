@@ -46,7 +46,7 @@ describe("folderPreview and libraryOverview", () => {
     const lines = text(createFolderPreview(snapshot.collections.get("ML")!, snapshot, [p1]));
     expect(lines).toEqual([
       "ML",
-      "2 papers · 1 subfolder",
+      "2 sources · 1 subfolder",
       "◐ 1 reading  ○ 0 unread  ● 1 done",
       "",
       "NLP/ 1",
@@ -61,8 +61,8 @@ describe("folderPreview and libraryOverview", () => {
 
   it("uses the singular for one paper and omits the subfolder count when there are none", () => {
     const lines = text(createFolderPreview(snapshot.collections.get("ML/NLP")!, snapshot, [p2]));
-    expect(lines[1]).toBe("1 paper");
-    expect(lines).toEqual(["NLP", "1 paper", "◐ 0 reading  ○ 0 unread  ● 1 done", "", "● Paper p2"]);
+    expect(lines[1]).toBe("1 source");
+    expect(lines).toEqual(["NLP", "1 source", "◐ 0 reading  ○ 0 unread  ● 1 done", "", "● Paper p2"]);
   });
 
   it("counts statuses over the whole subtree and over everything for the root", () => {
@@ -71,7 +71,7 @@ describe("folderPreview and libraryOverview", () => {
   });
 
   it("says when a folder is empty", () => {
-    expect(text(createFolderPreview(snapshot.collections.get("Empty")!, snapshot, []))).toEqual(["Empty", "0 papers", "", "Empty folder"]);
+    expect(text(createFolderPreview(snapshot.collections.get("Empty")!, snapshot, []))).toEqual(["Empty", "0 sources", "", "Empty folder"]);
   });
 
   it("draws papers without a PDF in the no-PDF style", () => {
@@ -83,8 +83,8 @@ describe("folderPreview and libraryOverview", () => {
 
   it("summarizes the library", () => {
     expect(text(createLibraryOverview(snapshot))).toEqual([
-      "Library",
-      "3 papers",
+      "Sources",
+      "3 sources",
       "",
       "◐ 1 reading",
       "○ 1 unread",
@@ -97,13 +97,13 @@ describe("folderPreview and libraryOverview", () => {
   it("counts only papers with a PDF here in the overview", () => {
     const withoutPdf = snapshotOf([p0, paper("p9", "done", "", { hasPdf: false })], []);
     const lines = text(createLibraryOverview(withoutPdf));
-    expect(lines[1]).toBe("2 papers");
+    expect(lines[1]).toBe("2 sources");
     expect(lines[lines.length - 1]).toBe("1 with PDF");
   });
 
   it("summarizes an empty library", () => {
     expect(text(createLibraryOverview(snapshotOf([], [])))).toEqual([
-      "Library", "0 papers", "", "◐ 0 reading", "○ 0 unread", "● 0 done", "", "0 with PDF",
+      "Sources", "0 sources", "", "◐ 0 reading", "○ 0 unread", "● 0 done", "", "0 with PDF",
     ]);
   });
 });

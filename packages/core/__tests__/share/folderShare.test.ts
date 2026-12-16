@@ -9,6 +9,7 @@ import {
   openShare,
   createShareLink,
   type ShareFolderStage,
+  describeLeftOut,
   describeShareRightsNotice,
 } from "../../src/share/index";
 import { makeHarness, PAPERS } from "../support/mutationHarness";
@@ -101,6 +102,21 @@ describe("createShareLink", () => {
   it("leaves the annotations out when the share is made without them", async () => {
     const { manifest } = await share(false);
     expect(manifest.papers.every((paper) => paper.annotations === undefined)).toBe(true);
+  });
+});
+
+describe("items that are no papers or books", () => {
+  const mixed = [record("a", "Group"), record("b", "Group", { kind: "book" }), record("r", "Group", { kind: "repo" }), record("w", "Group/Web", { kind: "web" }), record("d", "Data", { kind: "dataset" })];
+
+  it("are counted apart and left out of the folder's share", () => {
+    expect(listShareableFolders(mixed, ROOT, "/")).toEqual([{ dir: `${ROOT}/Group`, label: "Group", count: 2, leftOut: 2 }]);
+    expect(listPapersInFolder(mixed, `${ROOT}/Group`, "/").map(({ id }) => id)).toEqual(["a", "b"]);
+  });
+
+  it("are named with the reason", () => {
+    expect(describeLeftOut(undefined)).toBe("");
+    expect(describeLeftOut(1)).toBe("1 other source is left out: only papers and books can be shared.");
+    expect(describeLeftOut(2)).toContain("2 other sources are left out");
   });
 });
 

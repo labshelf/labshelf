@@ -66,9 +66,9 @@ describe("App initial frame", () => {
   it("shows the header, the folders, the papers and the preview of the first paper", () => {
     const text = screenText(app);
     expect(pane(app, "header")).toContain("LabShelf");
-    expect(pane(app, "header")).toContain("All papers");
+    expect(pane(app, "header")).toContain("All sources");
     expect(pane(app, "header")).toContain("library");
-    for (const folder of ["All papers", "Unfiled", "Empty", "ML", "Transformers", "Physics"]) {
+    for (const folder of ["All sources", "Unfiled", "Empty", "ML", "Transformers", "Physics"]) {
       expect(pane(app, "folders")).toContain(folder);
     }
     for (const title of ["Attention Is All You Need", "BERT: Pre-training", "Gradient-Based Learning", "On the Electrodynamics", "Zebra Study of Stripes"]) {
@@ -100,7 +100,7 @@ describe("App initial frame", () => {
 
   it("lists All papers, Unfiled and then the folder tree with counts", () => {
     expect(app.folderRows()).toEqual([
-      { key: ALL, label: "All papers", depth: 0, count: 5, pseudo: true },
+      { key: ALL, label: "All sources", depth: 0, count: 5, pseudo: true },
       { key: "", label: "Unfiled", depth: 0, count: 1, pseudo: true },
       { key: "Empty", label: "Empty", depth: 0, count: 0 },
       { key: "ML", label: "ML", depth: 0, count: 3 },
@@ -148,7 +148,7 @@ describe("App reacting to changes made elsewhere", () => {
   it("reloads with R", async () => {
     await writePaper(root, { id: "new2021paper", folder: "", title: "A Brand New Paper", year: 2021, pdf: true });
     press(app, "R");
-    await eventually(() => app.message?.text === "Library reloaded", "the reload", app);
+    await eventually(() => app.message?.text === "Sources reloaded", "the reload", app);
     expect(pane(app, "papers")).toContain("A Brand New Paper");
     expect(pane(app, "folders")).toContain("Unfiled");
   });

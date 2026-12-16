@@ -33,7 +33,8 @@ export type JoinProjectResult =
   | { kind: "active" | "resumed" | "joined"; id: string; name: string; place?: "space" };
 
 /** A paper folder that can be shared as a link. */
-export interface ShareFolder { path: string; label: string; count: number }
+/** `leftOut` counts the items under the folder that are no papers or books, which a share cannot hold. */
+export interface ShareFolder { path: string; label: string; count: number; leftOut?: number }
 
 export type ShareFolderResult = { kind: "shared"; link: string } | { kind: "noRelay" };
 

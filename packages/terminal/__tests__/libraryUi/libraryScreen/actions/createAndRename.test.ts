@@ -27,7 +27,7 @@ describe("App new folder (a)", () => {
   it("creates a folder on disk from the folders pane", async () => {
     press(app, "h", "a");
     expect(app.overlay?.kind).toBe("prompt");
-    expect(screenText(app)).toContain("New folder in the library root");
+    expect(screenText(app)).toContain("New folder in the root");
     typeText(app, "Chemistry");
     press(app, "enter");
     await idle(app);
@@ -50,7 +50,7 @@ describe("App new folder (a)", () => {
 
   it("creates a folder from the papers pane when the name ends with a slash", async () => {
     press(app, "a");
-    expect(screenText(app)).toContain("Add a paper to the library root");
+    expect(screenText(app)).toContain("Add a paper to the root");
     expect(screenText(app)).toContain("PDF or folder path");
     typeText(app, "Chemistry/");
     press(app, "enter");

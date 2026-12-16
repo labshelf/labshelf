@@ -5,9 +5,9 @@ import { METADATA_FILE, PAPERS_DIR, PDF_FILE } from "./layout.js";
 import { nameCollator } from "./paperOrder.js";
 import type { LibrarySnapshot, PaperEntry } from "./libraryStore.js";
 
-export const ROOT_LABEL = "All papers";
+export const ROOT_LABEL = "All sources";
 /** What a folder view and a paper's Folder field call the library root. */
-export const LIBRARY_LABEL = "Library";
+export const LIBRARY_LABEL = "Sources";
 
 /** @returns whether `paperPath` is `dirPath` or lies beneath it, for the given separator */
 export function isUnderDir(paperPath: string, dirPath: string, sep: string): boolean {
@@ -43,12 +43,12 @@ export function deriveBreadcrumb(root: string, path: string, sep: string): Crumb
   return chain;
 }
 
-/** @returns the name the UI shows for a folder: "All papers" for the root */
+/** @returns the name the UI shows for a folder: "All sources" for the root */
 export function formatFolderLabel(root: string, path: string, sep: string): string {
   return path === root || path === "" ? ROOT_LABEL : deriveBaseName(path, sep);
 }
 
-/** @returns the folder's location inside the library as the UI shows it: "Thesis / Chapter 2", or "All papers" for the root */
+/** @returns the folder's location inside the library as the UI shows it: "Thesis / Chapter 2", or "All sources" for the root */
 export function formatFolderPathLabel(root: string, path: string, sep: string): string {
   if (path === root || !isUnderDir(path, root, sep)) { return ROOT_LABEL; }
   return path.slice(root.length + sep.length).split(sep).join(" / ");

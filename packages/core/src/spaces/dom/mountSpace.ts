@@ -28,7 +28,7 @@ function shareButton({ data, end, readOnly }: OverviewContext): HTMLButtonElemen
   button.disabled = readOnly;
   button.title = !shared ? "Share this Space live with others" : data.share?.connected ? "Shared with others" : (data.share?.problem ?? "Not connected");
   button.setAttribute("aria-haspopup", "dialog");
-  button.addEventListener("click", () => { void openSpaceSharePanel({ end, id: data.space.id, name: data.space.name, share: data.share }); });
+  button.addEventListener("click", () => { void openSpaceSharePanel({ end, id: data.space.id, name: data.space.name, share: data.share, papers: data.papers }); });
   return button;
 }
 

@@ -14,6 +14,7 @@ const BUNDLES = {
   "templates/templates": "src/writing/templates/webview/galleryEntry.ts",
   "search/search": "src/writing/search/webview/searchEntry.ts",
   "history/history": "src/writing/history/webview/historyEntry.ts",
+  "sourceViewer/sourceViewer": "src/sourceViewer/webview/sourceViewerEntry.ts",
   "sourceEditor/sourceEditor": "src/writing/sourceEditor/webview/sourceEditorEntry.ts",
   // An article page's reader, imported lazily by the editor page; an entry of its own so its stylesheet has a fixed name the page links (inlineReader.ts).
   "sourceEditor/inlineReader": "src/writing/sourceEditor/webview/inlineReader.ts",

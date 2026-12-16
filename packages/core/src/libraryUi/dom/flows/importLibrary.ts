@@ -71,7 +71,7 @@ export function createLibraryTasks(ctx: UiContext): (m: TaskMessage) => void {
   const progress = (requestId: string, label: string): void => {
     const shown = running.get(requestId);
     if (shown) { shown.update(label); return; }
-    const dialog = openProgressDialog({ title: "Library", message: label, cancellable: true });
+    const dialog = openProgressDialog({ title: "Sources", message: label, cancellable: true });
     running.set(requestId, dialog);
     dialog.signal.addEventListener("abort", () => {
       running.delete(requestId);

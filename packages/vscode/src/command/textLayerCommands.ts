@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 
 import { type PaperRecord, type PaperService } from "@labshelf/core";
 import { addTextLayerJobs } from "./textLayerQueue.js";
-import { resolvePaper } from "./paperResolution.js";
+import { WITH_PDF, resolvePaper } from "./paperResolution.js";
 import { runSafely, type EnsureServices } from "./commandContext.js";
 
 export function registerTextLayerCommands(context: vscode.ExtensionContext, requireServices: EnsureServices): void {
@@ -15,7 +15,7 @@ export function registerTextLayerCommands(context: vscode.ExtensionContext, requ
       await runSafely(services.logger, "labshelf.makeSearchable", async () => {
         const papers = target !== undefined
           ? await papersByIds(services.paperService, Array.isArray(target) ? target : [target])
-          : [await resolvePaper(services.paperService, undefined, "Make a scanned paper searchable (OCR)")].filter(isPaper);
+          : [await resolvePaper(services.paperService, undefined, "Make a scanned paper searchable (OCR)", WITH_PDF)].filter(isPaper);
         if (papers.length > 0) {
           await addTextLayerJobs(services.textLayers, papers, { logger: services.logger, announceAll: true });
         }

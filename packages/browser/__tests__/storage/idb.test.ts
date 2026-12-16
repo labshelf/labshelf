@@ -25,7 +25,19 @@ function fakeDatabase(stores: Record<string, ReturnType<typeof fakeStore>>) {
   };
 }
 
+/** An upgrade transaction over the metadata store with these rows. */
+const recordsOf = (rows: object[], put = jest.fn()) => ({ objectStore: () => ({ getAll: async () => rows, put }) });
+
 describe("applyDbUpgrade", () => {
+  it("marks the records of the version before for a rebuild, and not those of this one", async () => {
+    const put = jest.fn();
+    const row = { paperId: "a", record: { id: "a" }, folderPath: "papers/a" };
+    await applyDbUpgrade({} as never, 4, recordsOf([row], put) as never);
+    expect(put.mock.calls).toEqual([[{ ...row, outdated: true }]]);
+    await applyDbUpgrade({} as never, 5, recordsOf([row], put) as never);
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
   it("creates the files, metadata and history stores in a new database", () => {
     const stores: Record<string, ReturnType<typeof fakeStore>> = {};
     const db = fakeDatabase(stores);
@@ -38,7 +50,7 @@ describe("applyDbUpgrade", () => {
     const metadata = fakeStore(["byFolder"]);
     const stores = { files, metadata, manifest: fakeStore([]) };
     const db = fakeDatabase(stores);
-    applyDbUpgrade(db as never, 1, { objectStore: (n: string) => stores[n as keyof typeof stores] } as never);
+    applyDbUpgrade(db as never, 1, { objectStore: (n: string) => ({ ...stores[n as keyof typeof stores], getAll: async () => [] }) } as never);
     expect(files.deleteIndex).toHaveBeenCalledWith("byHash");
     expect(metadata.deleteIndex).toHaveBeenCalledWith("byFolder");
     expect(Object.keys(stores)).toEqual(["files", "metadata", "historyLog", "historyObjects"]);
@@ -53,19 +65,19 @@ describe("applyDbUpgrade", () => {
     manifest.rows.set("drive", { providerId: "drive", json: "{}" });
     const stores = { files, metadata, manifest };
     const db = fakeDatabase(stores);
-    applyDbUpgrade(db as never, 2, {} as never);
+    applyDbUpgrade(db as never, 2, recordsOf([]) as never);
     expect(Object.keys(stores)).toEqual(["files", "metadata", "historyLog", "historyObjects"]);
     expect(files.rows.size).toBe(1);
     expect(metadata.rows.size).toBe(1);
     expect(files.deleteIndex).not.toHaveBeenCalled();
-    expect(DB_VERSION).toBe(4);
+    expect(DB_VERSION).toBe(5);
   });
 
   it("adds the history stores to a version 3 database without touching the others", () => {
     const files = fakeStore([]);
     const stores = { files, metadata: fakeStore([]) };
     const db = fakeDatabase(stores);
-    applyDbUpgrade(db as never, 3, {} as never);
+    applyDbUpgrade(db as never, 3, recordsOf([]) as never);
     expect(Object.keys(stores)).toEqual(["files", "metadata", "historyLog", "historyObjects"]);
   });
 });

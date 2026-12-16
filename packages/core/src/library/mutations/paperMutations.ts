@@ -191,6 +191,7 @@ async function applyPatch(ctx: MutationContext, current: PaperRecord, patch: Pap
   // `current` was just read from the file, so its status is the file's: writing it back changes nothing.
   const written = await writePaperRecord(ctx, next, { ownsStatus: true, ...owned });
   if (written.trashedAt === null) { delete written.trashedAt; }
+  if (written.description === "") { delete written.description; }
   const fields = [...Object.keys(patch).filter((key) => key !== "fields"), ...Object.keys(patch.fields ?? {})];
   await ctx.logger.log("INFO", MUTATIONS_MODULE, "Paper updated", { id: current.id, fields });
   return written;

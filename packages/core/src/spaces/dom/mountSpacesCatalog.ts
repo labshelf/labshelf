@@ -142,7 +142,7 @@ export function mountSpacesCatalog(root: HTMLElement, end: SpacesTransport, opti
     list.replaceChildren(...(visible.length ? visible.map((row) => catalogRow(row, end, readOnly)) : [emptyNotice(rows, filter, readOnly ? undefined : create)]));
   };
   const page = renderElement("div", { class: "catalog" }, renderPageHeading("Spaces"), headerRow, error, list,
-    renderElement("p", { class: "catalog-hint", text: "Spaces group references. Papers stay in your Library." }));
+    renderElement("p", { class: "catalog-hint", text: "Spaces group references. Papers stay in your Sources." }));
   root.replaceChildren(page);
   const unsubscribe = end.subscribe((message) => {
     if (message.type === "catalog") { rows = message.rows; error.hidden = true; error.textContent = ""; render(); }

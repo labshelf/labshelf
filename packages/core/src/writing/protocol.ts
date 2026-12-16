@@ -24,7 +24,7 @@ export type SourceEditorCommand =
   // A finished block (Insert Code's listing): the page places it as it places its own block inserts.
   | { kind: "insertBlock"; block: string }
   | { kind: "wrap"; style: WrapKind }
-  // Cite from Library, run by the host's command: the page opens its popup.
+  // Cite from Sources, run by the host's command: the page opens its popup.
   | { kind: "citeFromLibrary" }
   // Link Output…, run by the host's command: the page opens its own dialog.
   | { kind: "linkOutput" }
@@ -81,7 +81,7 @@ type SourceEditorRequestMethod =
   | "sourceNotesList" | "sourceNotesAdd" | "sourceNotesEdit" | "sourceNotesRemove"
   // setSelectionPopup ({ selectionPopup }): the selection popup's settings, stored in the library's editor-prefs.json for both apps.
   | "setSelectionPopup"
-  // Cite from Library and the cite hover: the pdf.js assets (the talk and poster workspace's too), a paper's PDF as base64,
+  // Cite from Sources and the cite hover: the pdf.js assets (the talk and poster workspace's too), a paper's PDF as base64,
   // saving a citation's scope ({ record }; the host then brings the paper into the bibliography) and the scope records of a project file.
   | "pdfAssets" | "paperPdf" | "saveCitationScope" | "citationScopes"
   // Pastes from other applications: an image saved under figures/ beside the file ({ name, base64 } → { path }, project-relative,

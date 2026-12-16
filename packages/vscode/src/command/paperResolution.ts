@@ -1,7 +1,7 @@
 // Finds a paper for a command, or guards the command when none is selected; every registration group calls it.
 import * as vscode from "vscode";
 
-import { type PaperRecord, type PaperService, isSafeExternalUrl, derivePaperUrl } from "@labshelf/core";
+import { type PaperRecord, type PaperService, isPaperItem, isReadAsPdf, isSafeExternalUrl, derivePaperUrl } from "@labshelf/core";
 import { createPaperPickItem } from "./createPaperPickItem.js";
 import type { ActiveServices } from "./commandContext.js";
 
@@ -41,22 +41,37 @@ function articleLink(paper: PaperRecord): string | undefined {
   return candidate && isSafeExternalUrl(candidate) ? candidate : undefined;
 }
 
-/** Returns the paper matching paperId if given, or presents a quick-pick for the user to choose from */
+/** The items a command works on, and what the user reads when the library has none of them. */
+export interface PaperChoice { includes(paper: PaperRecord): boolean; none: string }
+
+export const PAPERS_ONLY: PaperChoice = { includes: isPaperItem, none: "You have no papers yet." };
+export const WITH_PDF: PaperChoice = { includes: (paper) => isReadAsPdf(paper) && paper.hasPdf !== false, none: "No paper or book has a PDF yet." };
+
+/**
+ * Returns the paper matching paperId if given, or presents a quick-pick for the user to choose from.
+ * @param choice limits the quick-pick; an item named by its id is returned whatever it is
+ */
 export async function resolvePaper(
   paperService: PaperService,
   paperId: string | undefined,
   placeholder: string,
+  choice?: PaperChoice,
 ): Promise<PaperRecord | undefined> {
   const papers = await paperService.listPapers();
   if (papers.length === 0) {
-    await vscode.window.showInformationMessage("LabShelf library is empty.");
+    await vscode.window.showInformationMessage("You have no sources yet.");
     return undefined;
   }
 
   const direct = paperId ? papers.find((paper) => paper.id === paperId) : undefined;
   if (direct) { return direct; }
 
-  const items = papers.map(createPaperPickItem);
+  const offered = choice ? papers.filter((paper) => choice.includes(paper)) : papers;
+  if (choice && offered.length === 0) {
+    await vscode.window.showInformationMessage(choice.none);
+    return undefined;
+  }
+  const items = offered.map(createPaperPickItem);
   const picked = await vscode.window.showQuickPick(items, { placeHolder: placeholder, matchOnDescription: true });
   return picked?.paper;
 }

@@ -114,6 +114,9 @@
 .ls-library .paper-row .col-year, .ls-library .paper-row .col-read { font-family: var(--ls-mono); font-size: var(--ls-text-sm); font-variant-numeric: tabular-nums; }
 .ls-library .title-cell { display: flex; align-items: center; gap: var(--ls-space-3); min-width: 0; }
 .ls-library .title-cell > .title-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+.ls-library .title-kind { display: inline-flex; flex-shrink: 0; color: var(--ls-desc); }
+.ls-library .title-kind svg { width: var(--ls-space-6); height: var(--ls-space-6); }
+.ls-library .title-desc { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ls-desc); font-size: var(--ls-text-md); }
 /* The tags give way before the title does: their shrink factor dwarfs the title's. */
 .ls-library .row-tags { display: flex; align-items: baseline; gap: var(--ls-space-2); min-width: 0; overflow: hidden; flex: 0 1000 auto; }
 .ls-library .row-tag {
@@ -181,3 +184,16 @@
   .ls-library .file-row { flex-wrap: wrap; }
   .ls-library .file-fact { flex-basis: calc(100% - 28px - var(--ls-space-4)); margin-left: calc(28px + var(--ls-space-4)); }
 }
+
+/* ── Kind filter ── */
+.ls-library .kind-filter { display: flex; flex-wrap: wrap; gap: var(--ls-space-2); margin: 0 var(--ls-space-9) var(--ls-space-4); flex-shrink: 0; }
+.ls-library .kind-filter[hidden] { display: none; }
+.ls-library .kind-btn {
+  display: inline-flex; align-items: center; gap: var(--ls-space-2); padding: var(--ls-space-1) var(--ls-space-4); border: 1px solid transparent; border-radius: var(--ls-radius);
+  background: none; color: var(--ls-desc); font: inherit; font-size: var(--ls-text-md); cursor: pointer;
+}
+.ls-library .kind-btn:hover { background: var(--ls-toolbar-hover); }
+.ls-library .kind-btn:focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
+.ls-library .kind-btn[aria-pressed="true"] { border-color: var(--ls-border-soft); background: var(--ls-button-soft-bg); color: var(--ls-button-soft-fg); }
+.ls-library .kind-btn svg { width: var(--ls-space-6); height: var(--ls-space-6); }
+.ls-library .kind-btn .kind-count { font-variant-numeric: tabular-nums; font-size: var(--ls-text-sm); opacity: .8; }

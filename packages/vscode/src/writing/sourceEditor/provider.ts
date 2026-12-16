@@ -87,7 +87,7 @@ function bundleDirectory(extensionUri: vscode.Uri): vscode.Uri {
   return vscode.Uri.joinPath(extensionUri, "dist", "sourceEditor");
 }
 
-/** Every page may show PDF pages: a talk's or poster's workspace, and Cite from Library's popup and the cite hover in any file. An article's page also hosts the reader, whose pdf.js layers style elements inline. */
+/** Every page may show PDF pages: a talk's or poster's workspace, and Cite from Sources's popup and the cite hover in any file. An article's page also hosts the reader, whose pdf.js layers style elements inline. */
 async function sourceEditorHtml(webview: vscode.Webview, extensionUri: vscode.Uri, hostsReader = false): Promise<string> {
   const dir = bundleDirectory(extensionUri);
   const script = vscode.Uri.joinPath(dir, "sourceEditor.js");

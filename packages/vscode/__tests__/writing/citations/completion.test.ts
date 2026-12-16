@@ -1,4 +1,4 @@
-// Tests citation completion, page-argument completion, Cite from Library, reader links and the bibliography sync registered by registerCitationProviders.
+// Tests citation completion, page-argument completion, Cite from Sources, reader links and the bibliography sync registered by registerCitationProviders.
 import * as vscode from "vscode";
 import { CitationCompletionProvider, registerCitationFromLibrary, CitationProvider, registerCitationProviders } from "../../../src/writing/citations/completion";
 import { UPDATE_BIBLIOGRAPHY_COMMAND } from "../../../src/writing/citations/completionItems";

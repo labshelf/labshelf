@@ -278,7 +278,7 @@ function bindSidebar(slot: HTMLElement, o: LibrarySidebarOptions, t: SidebarStat
   o.sharing?.onOffersChange(() => render(t));
   slot.classList.add("tree");
   slot.setAttribute("role", "tree");
-  slot.setAttribute("aria-label", "Library");
+  slot.setAttribute("aria-label", "Sources");
   slot.tabIndex = 0;
   slot.addEventListener("click", (e) => onClick(e, t));
   slot.addEventListener("dblclick", (e) => { const path = rowAt(e)?.dataset["path"]; if (path) t.actions.renameFolder(path); });

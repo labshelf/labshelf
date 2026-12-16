@@ -56,7 +56,7 @@ function dispatchNavigate(app: App, binding: Binding, page: number): boolean {
     case "home": app.historyNav.jumpToFolder(ALL); return true;
     case "toggleFlatten":
       app.flatten = !app.flatten;
-      app.taskStatus.notify(app.flatten ? "Including papers from subfolders" : "Showing only the papers directly in each folder");
+      app.taskStatus.notify(app.flatten ? "Including sources from subfolders" : "Showing only the sources directly in each folder");
       return true;
     case "previewDown": app.previewScroll += 3; return true;
     case "previewUp": app.previewScroll = Math.max(0, app.previewScroll - 3); return true;
@@ -119,7 +119,7 @@ function dispatchPapers(app: App, binding: Binding): boolean {
 function dispatchApp(app: App, binding: Binding): void {
   switch (binding.action) {
     case "escape": return escape(app);
-    case "reload": void app.ctx.store.reload().then(() => app.taskStatus.notify("Library reloaded")); return;
+    case "reload": void app.ctx.store.reload().then(() => app.taskStatus.notify("Sources reloaded")); return;
     case "command":
       openAsk(app, "command", "Command", "",
         "reload · export <file> · mkdir <name> · add <input> · sort <key> [desc] · cd <folder> · where · q");

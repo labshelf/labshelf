@@ -8,7 +8,7 @@ A library is a folder the user owns, moved between devices by their sync tool. E
 
 ```
 <library root>/
-  papers/<folder>/…/<paper id>/    the user's folders, any depth; a folder holding metadata.yaml is a paper
+  papers/<folder>/…/<paper id>/    the user's folders, any depth; a folder holding metadata.yaml is an item
     metadata.yaml  paper.pdf  bib.bib (generated)  and the user's attachments, kept and moved with the paper
     notes.qmd                      the paper's notes, see qmd-items.md; created empty with the paper
     glossary.json                  the paper glossary, see Paper glossary below; absent until a term is saved
@@ -25,6 +25,8 @@ A library is a folder the user owns, moved between devices by their sync tool. E
     sources/arxiv/<arxiv id>       cached arXiv e-prints; rebuildable
 ```
 
+An item is a paper, a repo, a dataset, a web page, a book, a talk or a transcript, told by the `kind` key of its `metadata.yaml`. Every kind uses the same folder, sidecar and notes rules, so "paper" below means an item of any kind unless a rule names a kind.
+
 The browser without a folder keeps the same tree in IndexedDB under the same relative paths.
 
 Paper glossary: `glossary.json` in the paper's folder (`PAPER_GLOSSARY_FILE`, the same name as a Space's glossary in another place) holds the paper's terms in the Space glossary format, `{version: 1, terms, generated?}` ([spaces.md](spaces.md)), and moves with the paper. A missing file is an empty glossary that can be written. A file that is not valid JSON, not an object or of a newer version reads as an empty glossary that is read-only, with the reason shown, and is never written. Writes to one file run one at a time, each on the latest file, and a write that would leave the bytes unchanged is skipped. A paper without a folder has an empty glossary that cannot be written.
@@ -35,9 +37,10 @@ An empty `notes.qmd` is a paper without notes. Older versions kept the notes at 
 
 - The paper id is the folder name and starts out equal to the cite key. It never changes, also when the paper moves or its cite key is edited. The sidecar is keyed by id and the notes live in the paper folder, so annotations and notes follow the paper and a move orphans nothing.
 - A new id is `authorYearWord` (`vaswani2017attention`). The surname comes only from a registry record or the PDF's XMP, never from a guess, and is the last word of the first author's family name, so "Kowalski, Andres M." and "Andres M. Kowalski" give the same key. Authors are stored as "Given Family" from every registry. A new id never collides, case-insensitively, with any paper or folder. Existing ids are never regenerated.
+- An item of another kind than paper without an author gets an id from its name: a repo `<repo name><year>` (the year only when known), a web page its host and first title word (`distillpubfeature`), a dataset its title cut at 40 characters, and the others the year and first title word.
 - The user may edit the cite key (the Details tab): only `citekey` in metadata.yaml and the bib.bib entry change, never the folder, so the cite key may differ from the id afterwards. An edited key uses only `[A-Za-z0-9_:.-]` (the `labshelf:` link grammar) and must not equal, case-insensitively, another paper's cite key or id; a case-only change of the paper's own key is allowed.
 - When two papers share a cite key (a hand edit, a sync), the paper that owns the key (its id equals the key) wins in every lookup, labshelf.bib included; otherwise the smallest id wins. A later paper never replaces the owner's entry, and the generated bibliography reports the shared key (`duplicateKeys`: the key, the id kept and the others) with a `WARN` when labshelf.bib is written.
-- Every add path (Add by identifier, a PDF link, a local PDF, a batch) runs one identity check before writing (`findInLibrary`, given to imports as `ImportDeps.findPaper`): the same DOI; the same arXiv id, read from an arXiv id, the paper's `arxiv` key, a `10.48550/arXiv.` DOI or an arxiv.org link on either side; or the same normalised title (20 characters or more) with years at most one apart. A match returns `duplicate` with the existing id and writes nothing.
+- Every add path (Add by identifier, a PDF link, a local PDF, a batch) runs one identity check before writing (`findInLibrary`, given to imports as `ImportDeps.findPaper`): the same DOI; the same arXiv id, read from an arXiv id, the paper's `arxiv` key, a `10.48550/arXiv.` DOI or an arxiv.org link on either side; or the same normalised title (20 characters or more) with years at most one apart and the same kind. An item without a kind is a paper, and a paper and a book count as one kind here, the same kind first. An item whose `kind` this version does not know matches by DOI or arXiv id, never by title. Four kinds are identified only by their `sourceIdentity`, never by DOI, arXiv id or title: a repo by its origin (lower-case host, no trailing `/` or `.git`) and commit, so two commits of one origin are two items, the versions of that repo; a web page or a talk by its address without the fragment (a talk without one matches nothing); a transcript by its `sha256`. A match returns `duplicate` with the existing id and writes nothing.
 
 ## metadata.yaml
 
@@ -51,9 +54,40 @@ The source of truth for a paper; every paper list is rebuilt from it. Each key b
 - `files` (name to description) belongs to the action that describes files, which also drops names missing on disk.
 - `hasPdf` is derived on each device and never written.
 - `type` (the BibTeX entry type, lower case: article, book, booklet, inbook, incollection, inproceedings, manual, mastersthesis, misc, phdthesis, proceedings, techreport or unpublished; absent means article and any other value is ignored), `isbn`, `edition` (as the source wrote it, `2`) and `editors` (a list of display names) belong to the metadata refresh and the import, like `journal` and `authors`. `type` is not written for an article.
+- `kind` says what the item is: repo, dataset, web, book, talk or transcript. It is not written for a paper, and a `kind: paper` in the file stays. A value outside this set reads as a paper, and a rewrite keeps the key. It is separate from `type`, which only names the BibTeX entry.
+- `description` is one line of at most 300 characters saying what the item is, and `descriptionBy` who wrote it: `user`, or the label of a generator (`ai:<model>`). The two are replaced and removed together, by the action that describes the item; a description the user edits gets `user`.
+- `source` is the name of the imported file.
+- `sourceIdentity` says where an item of another kind than paper came from: a mapping whose fields depend on `kind`. A mapping with a missing or invalid field reads as absent. A rewrite that does not change the kind or the details keeps the mapping as the file holds it. A rewrite that changes details keeps every unknown key of the mapping, and those of a dataset file whose `path` and `sha256` stay the same. A change of kind removes the mapping. Papers and books have no mapping. No link in it carries a user name or password.
+
+  | kind | fields (`?` is optional) |
+  | --- | --- |
+  | repo | `origin` (https, without query or fragment), `commit` (40 or 64 hex digits), `ref?`, `tag?`, `license?`, `toolchain?` |
+  | dataset | `files`: a list of `path` (relative to the item's folder, `/`-separated, never outside it), `bytes`, `sha256`, `columns?` (names), `stored` (whether the bytes are in the folder); `origin?` |
+  | web | `url`, `capturedAt` (ISO timestamp), `sha256` |
+  | talk | `url?`, `durationSeconds?` |
+  | transcript | `tool?`, `model?`, `sha256` |
 - `arxiv` (the arXiv id without version, `1602.03837` or `hep-th/9711200`) and `arxivClass` (its primary category, `gr-qc`) belong to the import like `doi`. An arXiv import stores `url` as the unversioned `https://arxiv.org/abs/<id>`; when the arXiv record names a DOI, `journal`, `volume`, `issue`, `pages`, `publisher` and `year` come from that DOI's Crossref record, not from arXiv's free-text `journal_ref` or submission year.
 
-`metadata.yaml` and `bib.bib` are written together. `bib.bib` uses the paper's `type` and that type's venue field for `journal`: `journal` for article and misc, `booktitle` for inproceedings, incollection and inbook, `school` for phdthesis and mastersthesis, `institution` for techreport, and none for the other types, whose `publisher` carries it. The summary goes to `abstract`. `arxiv` goes to `eprint` with `archivePrefix = {arXiv}` and `arxivClass` to `primaryClass`. `keywords` lists the paper's keywords then its tags, without repeats ignoring case, and is left out when there are none.
+`metadata.yaml` and `bib.bib` are written together. `bib.bib` uses the paper's `type`, or without one `book` for a book, `misc` for every other kind and `article` for a paper, and that type's venue field for `journal`: `journal` for article and misc, `booktitle` for inproceedings, incollection and inbook, `school` for phdthesis and mastersthesis, `institution` for techreport, and none for the other types, whose `publisher` carries it. `url` falls back to the link in `sourceIdentity`, and a repo's tag and commit go to `note`. The summary goes to `abstract`. `arxiv` goes to `eprint` with `archivePrefix = {arXiv}` and `arxivClass` to `primaryClass`. `keywords` lists the paper's keywords then its tags, without repeats ignoring case, and is left out when there are none.
+
+## Files of each kind
+
+Besides `metadata.yaml`, `bib.bib` and `notes.qmd`, the folder of an item added from a source holds:
+
+| kind | files |
+| --- | --- |
+| repo | none; the files of the commit are in the [device cache](#device-local-files) |
+| dataset | `data/` with the stored files under their relative paths |
+| web | `page.html` and `page.md` (its readable text as Markdown), or only `page.txt` for a plain text address |
+| book | `paper.pdf` when the user gave one |
+| talk | none |
+| transcript | `transcript.md`, `.txt`, `.json` or `.jsonl`, an exact copy of the user's file |
+
+- A dataset file of at most 25 MiB is copied (`stored: true`). A larger one is only recorded in `sourceIdentity` (`stored: false`), and where it is on a computer stays in that computer's state. Both have a `path` starting with `data/`. A backslash or control character in a name becomes `_`. A name that repeats another ignoring case, or equals `metadata.yaml`, `paper.pdf`, `bib.bib` or `notes.qmd` at any depth, gets a number before its extension (`metadata 2.yaml`), so a user's file never reads as an item. Hidden entries and links in an added folder are left out, and a dataset has at most 5000 files.
+- Two datasets are the same item when their sets of file hashes are equal, whatever their titles. A picked folder that holds the library, or lies inside it, is refused.
+- `columns` are the first record of a `.csv` or `.tsv` file, at most 500 names; absent when they are all numbers or empty, or when the record is longer than 64 KiB.
+- `page.html` is data and no app renders it. It is the page decoded to UTF-8 with a Content-Security-Policy in front that keeps a browser from running its scripts or loading anything remote. The `sha256` of a web page is that of `page.md` or `page.txt`.
+- A description copied from the source itself (a README, a page's meta tags) has `descriptionBy: source`.
 
 ## labshelf.yaml
 
@@ -185,8 +219,11 @@ The user's personal Home desk, one file at the library root, synced with the lib
 What belongs to one device lives outside the library, because a sync tool would copy it to devices where it is wrong or make conflict copies of it.
 
 - Each library has a folder named by its library key: the first 16 hex characters of the SHA-256 of the normalised root (absolute, symlinks resolved, Windows drive letter upper case) so VS Code and the terminal derive the same key. Moving the library gives it a new key.
-- The cache side (`$XDG_CACHE_HOME/labshelf`, else the platform default) holds only what is rebuilt: the text index and the OpenAlex citation cache. The cache is rebuilt when it grows stale or a paper's DOI changes, and a cache file that is incomplete reads as missing.
-- The state side (`$XDG_STATE_HOME/labshelf`, else the platform default) holds the `device-id` UUID, `projects.json` (absolute paths of project folders registered outside the library; removing a project never removes the folder), `merge-bases/`, `conflict-dismissals.json`, `collab/` ([collaboration.md](collaboration.md)), `shares.json` ([share-link.md](share-link.md)), `mirror.json`, `ai-key-records.json` and the logs.
+- The cache side (`$XDG_CACHE_HOME/labshelf`, else the platform default) holds only what is rebuilt: the text index, the OpenAlex citation cache and `sources/<origin>/<commit>/`, the files of each repo item at its commit (`<origin>` is the first 16 hex characters of the SHA-256 of the normalised origin). The cache is rebuilt when it grows stale or a paper's DOI changes, and a cache file that is incomplete reads as missing.
+- The state side (`$XDG_STATE_HOME/labshelf`, else the platform default) holds the `device-id` UUID, `projects.json` (absolute paths of project folders registered outside the library; removing a project never removes the folder), `merge-bases/`, `conflict-dismissals.json`, `collab/` ([collaboration.md](collaboration.md)), `shares.json` ([share-link.md](share-link.md)), `mirror.json`, `dataset-files.json`, `ai-key-records.json` and the logs.
+- A commit folder in the cache exists only when it is complete; a fetch in progress is a `.partial-<UUID>` folder beside it. It holds plain files: no `.git`, no submodules, and a symbolic link as a text file with its target. When it is missing the commit is fetched again, and nothing in it is ever run.
+- Files of the commit whose names the file system takes for one (`README` and `readme`, two spellings of `é`, a file `lib` beside a folder `Lib`) are not in the commit folder, because only one of them would fit, under any of the names. `<commit>.ambiguous.json` beside the folder lists their paths (`{"version": 1, "files": [<path>]}`), and reading one fails with that reason. It is absent when the file system keeps every file.
+- `dataset-files.json` says where the dataset files that are not in the library are on this computer: `{"version": 1, "items": {<item id>: {<path in sourceIdentity>: <absolute path>}}}`. A file without an entry counts as missing on this computer.
 - The folder of each linked output source on this device, a command of its own and the commands confirmed here: VS Code's `globalState` and `workspaceState`, the browser's extension storage, never the project ([linked outputs](#per-device)).
 - `mirror.json` is VS Code's mirror hash table for [remote library](remote-library.md): `{"version": 2, "generation": string, "rows": {<row path>: {hash, size, kind}}}`, what this device last pushed to the Mirror. A file that does not parse reads as missing, and a different Mirror `generation` (a cleared Mirror or a store change; a relay rotation keeps it) resets the table; either way the next run pushes every row again. Turning Remote access off deletes the file.
 - `ai-key-records.json` is at the device state root, not per library: the records of which app holds an AI key for which provider, each `{provider, app, date}`, and per app the providers the user chose not to use here. It never holds a key, part of one or a hash. VS Code reads and writes it; the browser reaches it through the Helper ([helper.md](helper.md)).

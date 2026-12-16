@@ -4,7 +4,7 @@ import { provideSettingsDesktop } from "../settingsPanel.js";
 
 import { registerLibraryImportCommands } from "../../command/node/libraryImportCommands.js";
 import { registerCollab } from "../../collab/node/index.js";
-import { applyLibraryChoice, listSidebarLibraryChoices, nodeSharedLibraryConfig, offerLibraryMove, runMoveLibraryCommand } from "../../library/node/index.js";
+import { applyLibraryChoice, createSourcesPort, listSidebarLibraryChoices, nodeSharedLibraryConfig, offerLibraryMove, runMoveLibraryCommand } from "../../library/node/index.js";
 import { createPendingImport } from "../../library/node/sharedLibraryConfig.js";
 import { registerShareLinks } from "../../share/node/index.js";
 import { sharingWebviews } from "../../share/index.js";
@@ -152,6 +152,10 @@ export function createDesktopPlatform(context: vscode.ExtensionContext): Extensi
     libraryChoices: { list: listSidebarLibraryChoices, choose: (id) => applyLibraryChoice(id, libraryChoiceDeps) },
     afterSavedLibraryOpened: offerLibraryMove,
     createCellHosts,
+    createSources: (services) => createSourcesPort({
+      env: () => ({ libraryRoot: path.dirname(services.mutations.papersRoot), ctx: services.mutations, deps: services.importer.sourceDeps() }),
+      reindex: services.reindexLibrary,
+    }),
     // One pix2tex runner for the extension, built on the first call (it keeps that call's logger): its worker process is shared by every reader and stops with the extension.
     createEquationPort: (deps: EquationPortDeps): EquationPort => createVsCodeEquationPort({ ...deps, pix2tex: pix2texHost(deps.logger), ai }),
     // The crops run pdf.js on the native canvas in this process; tables read from an image use the same AI settings as equations.

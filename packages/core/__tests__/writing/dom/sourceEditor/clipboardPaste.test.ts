@@ -44,7 +44,7 @@ const clip = (...items: ClipItem[]): Record<string, string> => ({ [CLIP_MIME]: s
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("pasting LabShelf's payload into a LaTeX source", () => {
-  it("writes a quote as Cite from Library writes a passage, saves its scope and refreshes the bibliography", async () => {
+  it("writes a quote as Cite from Sources writes a passage, saves its scope and refreshes the bibliography", async () => {
     const { editor, view, saved, refreshed } = await mount("As said ", { library: [paper("p1", "smith2020")] });
     view.dispatch({ selection: { anchor: 8 } });
     const event = paste(view, clip({ kind: "quote", paper: clipPaper("smith2020", "p1"), text: "the passage", page: 5 }));

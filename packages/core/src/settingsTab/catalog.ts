@@ -16,7 +16,7 @@ export interface SettingsCategory {
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: "general", title: "General", icon: "gear", description: "Where your library lives and how LabShelf looks." },
   { id: "account", title: "Account", icon: "user", description: "Your name, your Cloudflare connection and remote access to your library." },
-  { id: "library", title: "Library", icon: "library", description: "The library list, new papers, deleting, and reading scanned PDFs." },
+  { id: "library", title: "Sources", icon: "library", description: "The sources list, new papers, deleting, and reading scanned PDFs." },
   { id: "papers", title: "Finding papers", icon: "search", description: "How LabShelf looks for PDFs and asks authors for them." },
   { id: "reader", title: "Reader", icon: "book-open", description: "How papers open, move and preview in the PDF reader." },
   { id: "writing", title: "Writing", icon: "edit", description: "Building LaTeX and Typst projects, the source editor, export and posters." },
@@ -224,20 +224,20 @@ const tools: SettingsItem[] = [
 
 const library: SettingsItem[] = [
   {
-    type: "field", kind: "pick", id: "library.defaultSort", category: "library", group: "Library list", label: "Sort by", keywords: "order",
+    type: "field", kind: "pick", id: "library.defaultSort", category: "library", group: "Sources list", label: "Sort by", keywords: "order",
     description: "The order of the library list. Sorting by a column you hide sorts by title instead.",
     options: options([["title", "Title"], ["creator", "Authors"], ["venue", "Venue"], ["year", "Year"], ["lastRead", "Last read"], ["status", "Status"]]),
   },
-  { type: "field", kind: "segmented", id: "library.sortDirection", category: "library", group: "Library list", label: "Direction", description: "Ascending sorts A to Z and oldest first.", options: options([["asc", "Ascending"], ["desc", "Descending"]]) },
+  { type: "field", kind: "segmented", id: "library.sortDirection", category: "library", group: "Sources list", label: "Direction", description: "Ascending sorts A to Z and oldest first.", options: options([["asc", "Ascending"], ["desc", "Descending"]]) },
   {
-    type: "field", kind: "multi", id: "library.columns", category: "library", group: "Library list", label: "Columns", keywords: "show hide fields",
+    type: "field", kind: "multi", id: "library.columns", category: "library", group: "Sources list", label: "Columns", keywords: "show hide fields",
     description: "The columns beside the title, which always shows.",
     options: options([["creator", "Authors"], ["venue", "Venue"], ["year", "Year"], ["lastRead", "Last read"], ["status", "Status"]]),
   },
   {
     type: "field", kind: "multi", id: "library.sidebarSections", category: "library", group: "Sidebar", label: "Sections", keywords: "projects",
     description: "What the library page sidebar shows. A hidden section loads nothing; one always stays on. Reload the library page to apply.",
-    options: options([["library", "Library"], ["projects", "Projects"]]),
+    options: options([["library", "Sources"], ["projects", "Projects"]]),
   },
   {
     type: "field", kind: "segmented", id: "library.newStatus", category: "library", group: "New papers", label: "Status of a new paper", mock: true, default: "unread", keywords: "import read",

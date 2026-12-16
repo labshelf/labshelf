@@ -201,3 +201,129 @@ describe('BibTeXService.writePaperArtifacts statusChangedAt', () => {
     expect(metadata(fs)).not.toHaveProperty('statusChangedAt');
   });
 });
+
+describe('BibTeXService.writePaperArtifacts for items of every kind', () => {
+  const FOLDER = '/lib/papers/imai1986';
+  const FILE = `${FOLDER}/metadata.yaml`;
+  const source = { kind: 'repo' as const, origin: 'https://github.com/ana/tool', commit: 'a'.repeat(40), tag: 'v1' };
+  const read = (fs: ReturnType<typeof memoryFs>): PaperRecord =>
+    createPaperRecord(parsePaperMetadata(fs.files.get(FILE)!)!, { id: 'imai1986', path: FOLDER, hasPdf: false });
+  const write = (fs: ReturnType<typeof memoryFs>, record: PaperRecord) => new BibtexService(fs).writePaperArtifacts(FOLDER, record, `${FOLDER}/paper.pdf`);
+  const rewrite = async (text: string, change: Partial<PaperRecord> = {}): Promise<string> => {
+    const fs = memoryFs({ [FILE]: text });
+    await write(fs, { ...read(fs), ...change });
+    return fs.files.get(FILE)!;
+  };
+
+  it('rewrites the metadata.yaml of a paper byte for byte', async () => {
+    const text = [
+      'title: Efficient Algorithms', 'authors:', '  - Hiroshi Imai', 'year: 1986', `path: ${FOLDER}`, 'citekey: imai1986', 'status: done',
+      'source: artigo-comp.pdf', 'doi: 10.1/x', 'tags:', '  - geometry', 'statusChangedAt: 2026-10-15T10:00:00.000Z', 'description: |', '  my own', '  note', 'rating: 5', '',
+    ].join('\n');
+
+    expect(await rewrite(text)).toBe(text);
+  });
+
+  it('writes no kind for a paper', async () => {
+    const fs = memoryFs();
+    await write(fs, paper({ kind: 'paper' }));
+
+    expect(metadata(fs)).not.toHaveProperty('kind');
+  });
+
+  it('writes kind, description and source, reads them back and keeps the bytes on the next rewrite', async () => {
+    const fs = memoryFs();
+    const fields = { kind: 'repo' as const, description: 'A tool', descriptionBy: 'ai:haiku', source };
+    await write(fs, paper(fields));
+    const first = fs.files.get(FILE)!;
+
+    expect(metadata(fs)).toMatchObject({ kind: 'repo', sourceIdentity: { origin: source.origin, commit: source.commit, tag: 'v1' } });
+    expect(metadata(fs).sourceIdentity).not.toHaveProperty('kind');
+    expect(read(fs)).toMatchObject(fields);
+    expect(await rewrite(first)).toBe(first);
+  });
+
+  it('keeps them when a record that does not know them changes the status', async () => {
+    const fs = memoryFs();
+    await write(fs, paper({ kind: 'repo', description: 'A tool', descriptionBy: 'user', source }));
+    await write(fs, paper({ status: 'done' }));
+
+    expect(read(fs)).toMatchObject({ status: 'done', kind: 'repo', description: 'A tool', descriptionBy: 'user', source });
+  });
+
+  it('keeps the imported file name in source beside sourceIdentity', async () => {
+    const identity = { origin: source.origin, commit: source.commit };
+    const text = YAML.stringify({ title: 'T', source: 'tool.zip', kind: 'repo', sourceIdentity: identity });
+
+    expect(YAML.parse(await rewrite(text, { status: 'done' }))).toMatchObject({ status: 'done', source: 'tool.zip', sourceIdentity: identity });
+    const moved = { ...source, commit: 'b'.repeat(40) };
+    const { kind: _kind, ...fields } = moved;
+    expect(YAML.parse(await rewrite(text, { source: moved }))).toMatchObject({ source: 'tool.zip', sourceIdentity: fields });
+  });
+
+  it('drops sourceIdentity when the kind changes, and keeps the file name', async () => {
+    const text = YAML.stringify({ title: 'T', source: 'tool.zip', kind: 'repo', sourceIdentity: { origin: source.origin, commit: source.commit } });
+    const after = YAML.parse(await rewrite(text, { kind: 'paper', source: undefined }));
+
+    expect(after.source).toBe('tool.zip');
+    expect(after).not.toHaveProperty('kind');
+    expect(after).not.toHaveProperty('sourceIdentity');
+  });
+
+  it('keeps an unknown kind and its source block', async () => {
+    const text = 'title: T\nkind: podcast\nsourceIdentity:\n  feed: https://a.org/feed\n';
+    const after = YAML.parse(await rewrite(text, { status: 'done' }));
+
+    expect(after).toMatchObject({ status: 'done', kind: 'podcast', sourceIdentity: { feed: 'https://a.org/feed' } });
+  });
+
+  it('keeps an invalid source block and the keys a newer version added to a valid one', async () => {
+    const invalid = YAML.parse(await rewrite('title: T\nkind: repo\nsourceIdentity:\n  origin: nowhere\n'));
+    expect(invalid.sourceIdentity).toEqual({ origin: 'nowhere' });
+
+    const newer = { origin: source.origin, commit: source.commit, submodules: true };
+    expect(YAML.parse(await rewrite(YAML.stringify({ title: 'T', kind: 'repo', sourceIdentity: newer }))).sourceIdentity).toEqual(newer);
+  });
+
+  it('keeps unknown keys of the source block when a known field changes', async () => {
+    const text = YAML.stringify({ title: 'T', kind: 'repo', sourceIdentity: { origin: source.origin, submodules: true, commit: source.commit, tag: 'v1' } });
+    const { tag: _tag, ...untagged } = source;
+    const after = YAML.parse(await rewrite(text, { source: { ...untagged, commit: 'b'.repeat(40) } }));
+
+    expect(after.sourceIdentity).toEqual({ origin: source.origin, submodules: true, commit: 'b'.repeat(40) });
+  });
+
+  it('keeps unknown keys of the dataset files whose path and content stay', async () => {
+    const file = (path: string, digit: string) => ({ path, bytes: 1, sha256: digit.repeat(64), stored: true });
+    const text = YAML.stringify({ title: 'T', kind: 'dataset', sourceIdentity: { files: [{ ...file('data/a', 'a'), rows: 7, columns: ['x'] }, { ...file('data/b', 'b'), rows: 8 }], schema: 2 } });
+    const after = YAML.parse(await rewrite(text, { source: { kind: 'dataset', files: [file('data/b', 'c'), { ...file('data/a', 'a'), bytes: 2 }] } }));
+
+    expect(after.sourceIdentity).toEqual({ files: [file('data/b', 'c'), { ...file('data/a', 'a'), bytes: 2, rows: 7 }], schema: 2 });
+  });
+
+  it('keeps an explicit kind: paper as it is', async () => {
+    expect(await rewrite('title: T\nkind: paper\n', { status: 'done' })).toContain('\nkind: paper\n');
+    expect(await rewrite('title: T\nkind: paper\n', { kind: 'paper' })).toContain('\nkind: paper\n');
+    expect(YAML.parse(await rewrite('title: T\nkind: paper\n', { kind: 'book' })).kind).toBe('book');
+  });
+
+  it('replaces the description with its author, and removes both for an empty one', async () => {
+    const text = 'title: T\ndescription: Old\ndescriptionBy: ai:haiku\n';
+
+    const replaced = YAML.parse(await rewrite(text, { description: 'New\nline', descriptionBy: undefined }));
+    expect(replaced.description).toBe('New line');
+    expect(replaced).not.toHaveProperty('descriptionBy');
+
+    const cleared = YAML.parse(await rewrite(text, { description: '' }));
+    expect(cleared).not.toHaveProperty('description');
+    expect(cleared).not.toHaveProperty('descriptionBy');
+  });
+
+  it('refuses to write source details that are not valid', async () => {
+    const fs = memoryFs();
+    const origin = 'https://ana:secret@github.com/ana/tool';
+
+    await expect(write(fs, paper({ kind: 'repo', source: { ...source, origin } }))).rejects.toThrow(/not valid/);
+    expect(fs.files.has(FILE)).toBe(false);
+  });
+});

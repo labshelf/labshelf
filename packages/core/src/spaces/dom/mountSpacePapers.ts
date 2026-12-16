@@ -16,7 +16,7 @@ function paperRow(ctx: PapersContext, paper: ResolvedPaper): HTMLElement {
   if (paper.missing) {
     row.classList.add('pp-missing');
     if (paper.remote) return remoteRow(ctx, row, paper.id, paper.remote, remove);
-    row.append(renderElement('span', { text: `${paper.id} — Not in your Library` }), remove); return row;
+    row.append(renderElement('span', { text: `${paper.id} — Not in your Sources` }), remove); return row;
   }
   const title = renderElement('button', { type: 'button', class: 'pp-title', title: paper.title, text: paper.title });
   title.addEventListener('click', () => ctx.end.post({ type: 'selectPaper', paperId: paper.id }));
@@ -34,7 +34,7 @@ function paperRow(ctx: PapersContext, paper: ResolvedPaper): HTMLElement {
 }
 /** A paper the Space's members shared: shown from what they wrote, with a Download when the host can fetch it. */
 function remoteRow(ctx: PapersContext, row: HTMLElement, paperId: string, remote: RemotePaper, remove: HTMLElement): HTMLElement {
-  const meta = [...remote.authors, remote.year, 'Not in your Library'].filter(Boolean).join(' · ');
+  const meta = [...remote.authors, remote.year, 'Not in your Sources'].filter(Boolean).join(' · ');
   row.append(renderElement('div', { class: 'pp-main' }, renderElement('span', { class: 'pp-title', title: remote.title, text: remote.title }), renderElement('div', { class: 'pp-meta', text: meta })),
     renderElement('div', { class: 'pp-acts pp-acts-keep' }, ...(remote.downloadable ? downloadControl(ctx, 'Download', { kind: 'paper', paperId }) : []), remove));
   return row;
@@ -63,7 +63,7 @@ function folderNav(ctx: PapersContext, select: (id?: string) => void): HTMLEleme
       renderElement('span', { class: 'pp-folder-name', text: label }), renderElement('span', { class: 'tree-count', text: String(count) }));
     button.addEventListener('click', () => select(id)); wireDrop(button, ctx, id); return button;
   };
-  nav.append(item('All papers', ctx.data.space.papers.length));
+  nav.append(item('All sources', ctx.data.space.papers.length));
   const add = (folders: readonly PapersTreeFolder[], parent: HTMLElement): void => {
     for (const f of folders) {
       parent.append(item(f.name, f.papers.length, f.id));
@@ -105,7 +105,7 @@ function papersSurface(ctx: PapersContext, select: (id?: string) => void): HTMLE
   const add = action(ctx, 'Add papers', () => openPaperPicker(ctx));
   const everything = hasDownloadablePapers(ctx.data.papers) ? downloadControl(ctx, 'Download all', { kind: 'space' }) : [];
   const bar = renderElement('div', { class: 'pp-bar' }, renderElement('div', {}, renderElement('h2', { text: 'Papers' }),
-    renderElement('p', { class: 'pp-hint', text: 'Papers stay in your Library.' })), renderElement('div', { class: 'pp-acts' }, ...everything, add));
+    renderElement('p', { class: 'pp-hint', text: 'Papers stay in your Sources.' })), renderElement('div', { class: 'pp-acts' }, ...everything, add));
   const groups = renderElement('div', { class: 'pp-groups' });
   const folder = ctx.data.space.folders.find(f => f.id === ctx.folder);
   const node = folder && findFolder(ctx.data.papers.folders, folder.id);
@@ -143,7 +143,7 @@ function askRemoval(ctx: PapersContext, item: { paperId: string } | { folderId: 
   const label = folder ? 'Delete' : 'Remove';
   const form = renderElement('form', { class: 'ls-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': folder ? 'Delete folder' : 'Remove from Space' },
     renderElement('h2', { text: folder ? 'Delete folder?' : 'Remove from Space?' }),
-    renderElement('p', { text: folder ? 'References and child folders move to the parent folder.' : 'The paper stays in your Library.' }));
+    renderElement('p', { text: folder ? 'References and child folders move to the parent folder.' : 'The paper stays in your Sources.' }));
   const { close } = mountOverlay(form, () => {}, ctx.signal ? { signal: ctx.signal } : {});
   const cancel = renderElement('button', { type: 'button', class: 'ls-btn', text: 'Cancel' }); cancel.addEventListener('click', close);
   form.append(renderElement('div', { class: 'ls-dialog-actions' }, cancel, renderElement('button', { type: 'submit', class: 'ls-btn ls-btn-danger', text: label })));
@@ -159,7 +159,7 @@ function askRemoval(ctx: PapersContext, item: { paperId: string } | { folderId: 
 function openPaperPicker(ctx: PapersContext): void {
   if (ctx.readOnly || ctx.signal?.aborted) return;
   const selected = new Set<string>();
-  const search = renderElement('input', { type: 'search', class: 'ls-input', 'aria-label': 'Search Library papers', placeholder: 'Search papers' });
+  const search = renderElement('input', { type: 'search', class: 'ls-input', 'aria-label': 'Search sources', placeholder: 'Search papers' });
   const list = renderElement('div', { class: 'pp-picker-list' });
   const form = renderElement('form', { class: 'ls-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add papers' },
     renderElement('h2', { text: 'Add papers' }), search, list);

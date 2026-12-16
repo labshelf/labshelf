@@ -295,7 +295,7 @@ export interface DetailsOptions {
   viewState?: QmdViewStatePort;
 }
 
-const EMPTY = `<div class="ls-empty-icon">${renderIcon("book")}</div><div>Select a paper or project to see its details.</div>`;
+const EMPTY = `<div class="ls-empty-icon">${renderIcon("book")}</div><div>Select a source or project to see its details.</div>`;
 
 function slot(kind: string, label: string): HTMLElement {
   const el = document.createElement("aside");

@@ -26,7 +26,7 @@ export class ListModel {
     const snapshot = this.app.ctx.store.snapshot;
     if (this.foldersCache?.key === snapshot.scannedAt) { return this.foldersCache.rows; }
     const root = snapshot.collections.get("");
-    const rows: FolderRow[] = [{ key: ALL, label: "All papers", depth: 0, count: snapshot.papers.size, pseudo: true }];
+    const rows: FolderRow[] = [{ key: ALL, label: "All sources", depth: 0, count: snapshot.papers.size, pseudo: true }];
     if (root?.paperIds.length) { rows.push({ key: "", label: "Unfiled", depth: 0, count: root.paperIds.length, pseudo: true }); }
     const walk = (rels: string[], depth: number): void => {
       for (const rel of rels) {

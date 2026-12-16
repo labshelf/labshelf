@@ -105,7 +105,7 @@ function writeTextItem(view: EditorView, item: Exclude<ClipItem, { kind: "quote"
   }
 }
 
-/** A quote as Cite from Library writes a passage: the quotation, the citation of its page, the scope saved; a paper the library lacks is cited as text only. */
+/** A quote as Cite from Sources writes a passage: the quotation, the citation of its page, the scope saved; a paper the library lacks is cited as text only. */
 async function writeQuote(view: EditorView, item: Extract<ClipItem, { kind: "quote" }>, range: PendingRange, deps: ClipboardPasteDeps): Promise<void> {
   const scope: CitationScope = item.page === undefined ? { kind: "paper" } : { kind: "passage", page: item.page, text: item.text };
   const key = item.paper.citeKey;

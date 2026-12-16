@@ -77,8 +77,8 @@
         "steps": [
           {
             "id": "library",
-            "title": "Choose where your library lives",
-            "description": "Your papers live in a folder you pick. Keep it local, or put it in Dropbox, iCloud or Google Drive to use it on every computer.\n[Open LabShelf](command:labshelf.openSidebar)",
+            "title": "Choose where your sources live",
+            "description": "Your sources live in a folder you pick. Keep it local, or put it in Dropbox, iCloud or Google Drive to use it on every computer.\n[Open LabShelf](command:labshelf.openSidebar)",
             "media": {
               "image": "media/walkthrough/overview.jpg",
               "altText": "The LabShelf sidebar with the library, projects and spaces, beside a LaTeX manuscript and its PDF"
@@ -89,11 +89,11 @@
           },
           {
             "id": "papers",
-            "title": "Add your papers",
+            "title": "Add your sources",
             "description": "Paste a DOI or an arXiv link, add PDFs, or bring your whole library from Zotero, Mendeley or Paperpile.\n[Add by DOI or Link](command:labshelf.addPaperByIdentifier)\nOr [add a PDF](command:labshelf.addPaper) · [import a library](command:labshelf.importLibrary)",
             "media": {
               "image": "media/walkthrough/overview.jpg",
-              "altText": "The LabShelf library in the sidebar"
+              "altText": "Your sources in the LabShelf sidebar"
             },
             "completionEvents": [
               "onCommand:labshelf.addPaperByIdentifier",
@@ -116,7 +116,7 @@
           {
             "id": "cite",
             "title": "Cite the exact passage",
-            "description": "Highlight a passage in a paper, then cite the highlight from your manuscript. Months later, hover the citation to see why you cited it. LabShelf keeps the project's `labshelf.bib` in sync.\n[Cite from Library](command:labshelf.writing.citeFromLibrary)",
+            "description": "Highlight a passage in a paper, then cite the highlight from your manuscript. Months later, hover the citation to see why you cited it. LabShelf keeps the project's `labshelf.bib` in sync.\n[Cite from Sources](command:labshelf.writing.citeFromLibrary)",
             "media": {
               "image": "media/walkthrough/cite.gif",
               "altText": "Highlighting a passage in a paper, citing the highlight and hovering the citation"
@@ -152,7 +152,7 @@
           {
             "id": "more",
             "title": "Write together and go further",
-            "description": "Share a project to edit live with coauthors, turn it into slides or a poster, or open your library from the browser.\n[Share Project…](command:labshelf.collab.share)\nOr [make a talk or poster](command:labshelf.decks.new) · [connect the browser](command:labshelf.connectBrowser) · [ask on Discord](https://discord.gg/TE8nbeZdxf)",
+            "description": "Share a project to edit live with coauthors, turn it into slides or a poster, or open your sources from the browser.\n[Share Project…](command:labshelf.collab.share)\nOr [make a talk or poster](command:labshelf.decks.new) · [connect the browser](command:labshelf.connectBrowser) · [ask on Discord](https://discord.gg/TE8nbeZdxf)",
             "media": {
               "image": "media/walkthrough/together.gif",
               "altText": "Two coauthors editing the same manuscript live"
@@ -319,7 +319,7 @@
       },
       {
         "command": "labshelf.exportLibrary",
-        "title": "Export Library…",
+        "title": "Export Sources…",
         "category": "LabShelf",
         "icon": "$(export)"
       },
@@ -335,7 +335,7 @@
       },
       {
         "command": "labshelf.openPaper",
-        "title": "Open Paper",
+        "title": "Open from Sources…",
         "category": "LabShelf"
       },
       {
@@ -345,7 +345,7 @@
       },
       {
         "command": "labshelf.searchLibrary",
-        "title": "Search Library",
+        "title": "Search Sources",
         "category": "LabShelf"
       },
       {
@@ -365,7 +365,7 @@
       },
       {
         "command": "labshelf.openPaperFolder",
-        "title": "Reveal Paper Folder",
+        "title": "Reveal Source Folder",
         "category": "LabShelf"
       },
       {
@@ -386,7 +386,7 @@
       },
       {
         "command": "labshelf.newFolderAtRoot",
-        "title": "New Folder at Library Root",
+        "title": "New Folder in Sources",
         "category": "LabShelf",
         "icon": "$(new-folder)"
       },
@@ -425,17 +425,17 @@
       },
       {
         "command": "labshelf.deletePaper",
-        "title": "Remove Paper",
+        "title": "Remove Source",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.configureLibrary",
-        "title": "Configure Library",
+        "title": "Configure Library Folder",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.moveLibrary",
-        "title": "Move Library…",
+        "title": "Move Library Folder…",
         "category": "LabShelf"
       },
       {
@@ -856,7 +856,7 @@
       },
       {
         "command": "labshelf.writing.citeFromLibrary",
-        "title": "Cite from Library",
+        "title": "Cite from Sources",
         "category": "LabShelf",
         "icon": "$(quote)"
       },
@@ -1039,12 +1039,12 @@
       },
       {
         "command": "labshelf.writing.linkLibraryFolder",
-        "title": "Link Library Folder to Project…",
+        "title": "Link Sources Folder to Project…",
         "category": "LabShelf"
       },
       {
         "command": "labshelf.writing.unlinkLibraryFolder",
-        "title": "Unlink Library Folder…",
+        "title": "Unlink Sources Folder…",
         "category": "LabShelf"
       },
       {
@@ -1871,20 +1871,20 @@
           "type": "string",
           "default": "title",
           "enum": ["title", "creator", "venue", "year", "lastRead", "status"],
-          "description": "The order a newly opened library list starts in. Sorting by a hidden column sorts by title instead."
+          "description": "The order a newly opened sources list starts in. Sorting by a hidden column sorts by title instead."
         },
         "labshelf.library.sortDirection": {
           "type": "string",
           "default": "asc",
           "enum": ["asc", "desc"],
-          "description": "Whether a newly opened library list sorts ascending or descending."
+          "description": "Whether a newly opened sources list sorts ascending or descending."
         },
         "labshelf.library.columns": {
           "type": "array",
           "default": ["creator", "year", "status"],
           "items": { "type": "string", "enum": ["creator", "venue", "year", "lastRead", "status"] },
           "uniqueItems": true,
-          "description": "The columns a newly opened library list shows beside the title."
+          "description": "The columns a newly opened sources list shows beside the title."
         }
       }
     },

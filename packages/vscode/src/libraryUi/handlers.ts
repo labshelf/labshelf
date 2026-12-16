@@ -47,6 +47,7 @@ import {
 } from '@labshelf/core';
 import { createPaperNoteFiles, createUnavailableNoteFileIo } from '../reader/index.js';
 import { LOG_MODULE, importCitationWork, showCitationMap } from './citationMap.js';
+import { answerSourceMessage } from './sources.js';
 import { onEntryMessage, openNote, openPaperNotes, openSpace, resolveBelow } from './noteOpen.js';
 import type { ListPanelDeps } from './listPanel.js';
 import type { LibraryPaths } from './paths.js';
@@ -85,7 +86,7 @@ export async function openProjectSource(ctx: ListHostContext, project: string, f
   await vscode.window.showTextDocument(vscode.Uri.file(target), { selection: new vscode.Range(position, position) });
 }
 
-const NO_PORT: PaperFilesState = { status: 'failed', message: 'This window cannot list paper files' };
+const NO_PORT: PaperFilesState = { status: 'failed', message: 'This window cannot list these files' };
 
 async function sendFiles(ctx: ListHostContext, id: string): Promise<void> {
   const port = ctx.deps.paperFiles;
@@ -109,7 +110,7 @@ async function describeFile(ctx: ListHostContext, id: string, name: string, desc
   const port = ctx.deps.paperFiles;
   if (!port) { await sendFiles(ctx, id); return; }
   const state = await port.describe(id, name, description);
-  if (!state) { ctx.notice('error', `Could not describe "${name}" — it is not a file of this paper`); return; }
+  if (!state) { ctx.notice('error', `Could not describe "${name}" — it is not a file of this source`); return; }
   await ctx.post({ type: 'files', id, state });
 }
 
@@ -241,7 +242,7 @@ function libraryUiHost(ctx: ListHostContext): LibraryUiHost {
     refresh: async () => {},
     editTags: (ids, add, remove) => service.editTags([...ids], add, remove),
     setFields: async (id, fields) => {
-      if (!(await service.updatePaperFields(id, { fields }))) { throw new Error('the paper is not in the library'); }
+      if (!(await service.updatePaperFields(id, { fields }))) { throw new Error('the source is not in the library'); }
     },
     library: () => service.listPapers(),
     ...(ctx.deps.citeKeyRename ? { citeKeyRename: ctx.deps.citeKeyRename } : {}),
@@ -278,10 +279,11 @@ async function runCommand(ctx: ListHostContext, command: string, ...args: unknow
 }
 
 const FAILURE: Partial<Record<UiToHost['type'], string>> = {
-  'paper.addToSpace': 'Could not add papers to Space',
+  'paper.addToSpace': 'Could not add sources to Space',
   'folder.create': 'Could not create the folder', 'folder.rename': 'Could not rename the folder', 'folder.delete': 'Could not delete the folder',
-  'paper.move': 'Could not move the papers', 'paper.remove': 'Could not remove the papers', 'paper.trash': 'Could not move the papers to the Trash', 'paper.restore': 'Could not restore the papers', 'paper.setStatus': 'Could not change the status',
-  'paper.setTags': 'Could not change the tags', 'paper.setFields': 'Could not save the paper', 'project.openSource': 'Could not open the source', 'note.open': 'Could not open the note', 'space.open': 'Could not open the Space', 'clipboard.write': 'Could not copy',
+  'paper.move': 'Could not move the sources', 'paper.remove': 'Could not remove the sources', 'paper.trash': 'Could not move the sources to the Trash', 'paper.restore': 'Could not restore the sources', 'paper.setStatus': 'Could not change the status',
+  'paper.setTags': 'Could not change the tags', 'paper.setFields': 'Could not save the source', 'project.openSource': 'Could not open the source', 'note.open': 'Could not open the note', 'space.open': 'Could not open the Space', 'clipboard.write': 'Could not copy',
+  'source.open': 'Could not open the source', 'source.verify': 'Could not verify the files',
   'paper.describeFile': 'Could not save the file description', 'paper.openFile': 'Could not open the file',
   'paper.addNote': 'Could not add the note', 'paper.editNote': 'Could not save the note', 'paper.removeNote': 'Could not remove the note',
   'paper.revealFile': 'Could not reveal the file', 'paper.copyFilePath': 'Could not copy the path',
@@ -308,7 +310,7 @@ async function onFolderMessage(ctx: ListHostContext, m: UiToHost, toDisk: (ui: s
 
 /** A note change for a paper that is not in the library writes nothing; the throw reaches the action's failure notice. */
 async function requirePaper(ctx: ListHostContext, id: string): Promise<void> {
-  if (!(await ctx.papers([id])).length) { throw new Error('the paper is not in the library'); }
+  if (!(await ctx.papers([id])).length) { throw new Error('the source is not in the library'); }
 }
 
 async function onPaperMessage(ctx: ListHostContext, m: UiToHost): Promise<boolean> {
@@ -364,6 +366,7 @@ export async function answerListMessage(ctx: ListHostContext, raw: unknown): Pro
     if (await onPaperMessage(ctx, m)) { return; }
     if (paths && await onFolderMessage(ctx, m, (ui) => paths.fromUi(ui))) { return; }
     if (await onPaperFileMessage(ctx, m)) { return; }
+    if (await answerSourceMessage(ctx, m, paths ? (ui) => paths.fromUi(ui) : undefined)) { return; }
     // Find PDF, Attach PDF and adding from a source are browser capabilities this panel does not declare.
     await ctx.deps.logger.log('WARN', LOG_MODULE, 'List webview sent a message this host does not offer', { type: m.type });
   } catch (error) {

@@ -181,7 +181,7 @@ describe("App tags (t)", () => {
 
   it("edits the tags of several selected papers at once with +tag and -tag", async () => {
     press(app, "space", "space", "t");
-    expect(screenText(app)).toContain("Tags of 2 papers");
+    expect(screenText(app)).toContain("Tags of 2 sources");
     typeText(app, "foo -nlp");
     press(app, "enter");
     await idle(app);

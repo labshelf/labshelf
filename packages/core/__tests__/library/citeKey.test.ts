@@ -33,3 +33,30 @@ describe('DataCite author form (QA A6)', () => {
     expect((await fetchDataciteByDoi({}, '10.48550/arXiv.2611.38187'))?.authors).toEqual(['Andres M. Kowalski']);
   });
 });
+
+describe('createCiteKey for an item without an author', () => {
+  const repo = { kind: 'repo' as const, source: { kind: 'repo' as const, origin: 'https://github.com/ana/My-Tool.git', commit: 'a'.repeat(40) } };
+
+  it('names a repo after its origin, with the year when known', () => {
+    expect(createCiteKey({ ...repo, year: 2026, title: 'Some headline' }, '')).toBe('mytool2026');
+    expect(createCiteKey(repo, '')).toBe('mytool');
+  });
+
+  it('names a page after its host and first title word', () => {
+    expect(createCiteKey({ kind: 'web', url: 'https://www.distill.pub/2017/x', title: 'The Feature Visualization' }, '')).toBe('distillpubfeature');
+  });
+
+  it('names a dataset after its title, cut to a readable length', () => {
+    expect(createCiteKey({ kind: 'dataset', title: 'MNIST digits' }, '')).toBe('mnistdigits');
+    expect(createCiteKey({ kind: 'dataset', title: 'word '.repeat(30) }, '')).toHaveLength(40);
+  });
+
+  it('uses the name when no word of it stands alone', () => {
+    expect(createCiteKey({ kind: 'talk', title: 'On A' }, '')).toBe('ona');
+  });
+
+  it('keeps authorYearWord when there is an author, and for papers', () => {
+    expect(createCiteKey({ ...repo, authors: ['Ana Silva'], year: 2026, title: 'Tool' }, '')).toBe('silva2026tool');
+    expect(createCiteKey({ year: 2026, title: 'Tool' }, '')).toBe('2026tool');
+  });
+});

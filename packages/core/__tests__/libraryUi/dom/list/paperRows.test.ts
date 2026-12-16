@@ -95,7 +95,7 @@ describe("folder groups in a folder scope", () => {
 
   it("makes each subfolder a rowgroup named by its full path and paper count", () => {
     const t = mounted();
-    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["deep, 2 papers", "rl › policy, 1 paper"]);
+    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["deep, 2 sources", "rl › policy, 1 source"]);
     expect(groups(t)[0]!.querySelectorAll(".paper-row")).toHaveLength(2);
   });
 
@@ -140,7 +140,7 @@ describe("folder groups in a folder scope", () => {
     const label = labels(t)[0]!;
     expect([...label.querySelectorAll(".group-parent, .group-gap, .group-last")].map((e) => e.textContent)).toEqual(["a", "…", "c", "d"]);
     expect([label, ...label.querySelectorAll("[title]")].some((e) => e.getAttribute("title") === "a › b › c › d")).toBe(true);
-    expect(groups(t)[0]!.getAttribute("aria-label")).toBe("a › b › c › d, 1 paper");
+    expect(groups(t)[0]!.getAttribute("aria-label")).toBe("a › b › c › d, 1 source");
   });
 
   it("opens the folder of a clicked label segment", () => {
@@ -160,14 +160,14 @@ describe("folder groups across scopes", () => {
     t.snapshot([...library, top], [...PDFS, top.path]);
     t.lib.store.set({ folder: "papers" });
     expect(t.rowIds()).toEqual(["top", "own1", "own2", "d1", "d2", "r1"]);
-    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["ml, 2 papers", "ml › deep, 2 papers", "ml › rl › policy, 1 paper"]);
+    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["ml, 2 sources", "ml › deep, 2 sources", "ml › rl › policy, 1 source"]);
   });
 
   it("keeps grouping while a search narrows the list", () => {
     const t = mounted();
     t.lib.store.set({ query: "deep" });
     expect(t.rowIds()).toEqual(["d1", "d2"]);
-    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["deep, 2 papers"]);
+    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["deep, 2 sources"]);
   });
 });
 
@@ -178,7 +178,7 @@ describe("re-rendering groups", () => {
     t.snapshot([...library, paper("d3", "papers/ml/deep", { title: "F deep" })], [...PDFS, "papers/ml/deep/d3"]);
     expect(t.rowIds()).toEqual(["own1", "own2", "d1", "d2", "d3", "r1"]);
     expect(labels(t)).toHaveLength(2);
-    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["deep, 3 papers", "rl › policy, 1 paper"]);
+    expect(groups(t).map((g) => g.getAttribute("aria-label"))).toEqual(["deep, 3 sources", "rl › policy, 1 source"]);
   });
 });
 

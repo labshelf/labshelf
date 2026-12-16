@@ -1,4 +1,4 @@
-// pdf.js for the LabShelf Editor webview, shared by the talk and poster workspace and Cite from Library: the folders the
+// pdf.js for the LabShelf Editor webview, shared by the talk and poster workspace and Cite from Sources: the folders the
 // page may load from and the asset URLs its pdfAssets request answers.
 import * as vscode from "vscode";
 

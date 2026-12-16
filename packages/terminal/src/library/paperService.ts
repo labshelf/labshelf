@@ -35,7 +35,7 @@ import {
   type PdfImportParser,
   type ResolvedMetadata,
 } from "@labshelf/core";
-import { NodeLibraryFileSystem, nodePathOps } from "@labshelf/core/node";
+import { NodeLibraryFileSystem, nodePathOps, type SourcesEnv } from "@labshelf/core/node";
 
 import type { LibraryRoot } from "./libraryRoot.js";
 import { resolveHomePath } from "../platform/index.js";
@@ -101,6 +101,9 @@ export class TerminalPaperService {
 
   /** @returns the context every library write goes through, so the migration commands write the way the other commands do */
   mutationContext(): MutationContext { return this.ctx; }
+
+  /** @returns what the core needs to add sources that are not papers, over the same writes and identity check as imports */
+  sourcesEnv(): SourcesEnv { return { libraryRoot: this.paths.root, ctx: this.ctx, deps: this.importDeps() }; }
 
   private async changed(): Promise<void> {
     await this.deps.store.reload();

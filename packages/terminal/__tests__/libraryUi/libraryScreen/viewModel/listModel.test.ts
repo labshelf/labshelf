@@ -141,7 +141,7 @@ describe("App folders pane", () => {
     expect(pane(app, "papers")).not.toContain("Attention Is All You Need");
     press(app, "j");
     expect(app.folder).toBe("Empty");
-    expect(pane(app, "papers")).toContain("No papers here.");
+    expect(pane(app, "papers")).toContain("No sources here.");
     press(app, "j");
     expect(app.folder).toBe("ML");
     expect(pane(app, "papers")).toContain("Gradient-Based Learning");
@@ -158,7 +158,7 @@ describe("App folders pane", () => {
     press(app, "h", "j", "j", "j");
     expect(app.folder).toBe("ML");
     const preview = pane(app, "preview");
-    expect(preview).toContain("3 papers · 1 subfolder");
+    expect(preview).toContain("3 sources · 1 subfolder");
     expect(preview).toContain("Transformers/ 2");
     expect(preview).toContain("Gradient-Based Learning");
   });
@@ -166,8 +166,8 @@ describe("App folders pane", () => {
   it("shows a library overview in the preview while All papers is hovered", () => {
     press(app, "h");
     const preview = pane(app, "preview");
-    expect(preview).toContain("Library");
-    expect(preview).toContain("5 papers");
+    expect(preview).toContain("Sources");
+    expect(preview).toContain("5 sources");
     expect(preview).toContain("4 with PDF");
   });
 
@@ -228,12 +228,12 @@ describe("App folders pane", () => {
     expect(app.flatten).toBe(true);
     expect(ids(app)).toEqual([ATTENTION, BERT, LECUN]);
     expect(pane(app, "header")).toContain("+ subfolders");
-    expect(pane(app, "status")).toContain("Including papers from subfolders");
+    expect(pane(app, "status")).toContain("Including sources from subfolders");
     press(app, ".");
     expect(app.flatten).toBe(false);
     expect(ids(app)).toEqual([LECUN]);
     expect(pane(app, "header")).not.toContain("+ subfolders");
-    expect(pane(app, "status")).toContain("Showing only the papers directly in each folder");
+    expect(pane(app, "status")).toContain("Showing only the sources directly in each folder");
   });
 
   it("names the folder each paper lives in when listing several folders at once", () => {

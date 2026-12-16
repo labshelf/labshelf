@@ -6,6 +6,7 @@ import { compareNotesByPlace, listBodiesBefore, ReaderCellRuns } from "./cellRun
 import { barToolsOf, mountNoteBar, mountNoteTools, mountQmdEditor, QMD_VOCABULARY, type NoteTools, type QmdEditorHandle } from "../../qmd/dom/index.js";
 import { type QmdViewStatePort } from "../../qmd/index.js";
 import { parseAnchor, sameItemBody } from "../../qmd/item/index.js";
+import { describeTextAnchor } from "../../sources/index.js";
 import { renderIcon } from "../../ui/index.js";
 import { attachHoverCard, renderElement } from "../../ui/dom/index.js";
 import type { ReaderNote } from "../protocol/index.js";
@@ -20,7 +21,7 @@ const SAVE_DELAY_MS = 400;
 const ITEM = QMD_VOCABULARY.item;
 const ITEMS = `${ITEM}s`;
 type Filter = "all" | "page" | "highlights" | "boxes" | "unanchored";
-type PlacementKind = "highlight" | "point" | "box" | "none";
+type PlacementKind = "highlight" | "point" | "box" | "lines" | "none";
 interface Placement { page: number | null; kind: PlacementKind; label: string; annotation?: Annotation | undefined; quote?: string | undefined }
 interface ActiveNote { id: string; editor: QmdEditorHandle; bar: ReturnType<typeof mountNoteBar>; tools?: NoteTools; root: HTMLElement; latest: string; lastSent: string; save: Debouncer<[]> }
 const FILTERS: ReadonlyArray<[string, string]> = [["all", "All"], ["page", "This page"], ["highlights", "Highlights"], ["boxes", "Text boxes"], ["unanchored", "Unanchored"]];
@@ -43,6 +44,8 @@ export interface NotesLayout {
 }
 
 const KIND_ICON: Partial<Record<PlacementKind, [string, string]>> = { point: ["pin", "Page note"], box: ["text-box", "Text box"] };
+
+const describeGroup = ({ kind, label, page }: Placement): string => kind === "lines" ? label : page === null ? "Unanchored" : `Page ${page}`;
 
 export class NotesTab implements SidebarPanel {
   readonly el = renderElement("div", { class: "rd-panel rd-notes", role: "tabpanel" });
@@ -269,6 +272,7 @@ export class NotesTab implements SidebarPanel {
       return { page: annotation?.pageNumber ?? null, kind: "highlight", label: annotation ? "Highlight" : "Highlight not found", annotation, quote: annotation?.content };
     }
     if (anchor.kind === "point" || anchor.kind === "box") { return { page: anchor.page, kind: anchor.kind, label: anchor.kind === "point" ? "Page note" : "Text box" }; }
+    if (anchor.kind === "code") { return { page: null, kind: "lines", label: describeTextAnchor(anchor) }; }
     return { page: null, kind: "none", label: "Unanchored", quote: anchor.kind === "quote" ? anchor.quote : undefined };
   }
 
@@ -281,7 +285,7 @@ export class NotesTab implements SidebarPanel {
       case "page": return placement.page === this.currentPage();
       case "highlights": return placement.kind === "highlight";
       case "boxes": return placement.kind === "box";
-      case "unanchored": return placement.page === null;
+      case "unanchored": return placement.page === null && placement.kind !== "lines";
       default: return true;
     }
   }
@@ -296,7 +300,7 @@ export class NotesTab implements SidebarPanel {
     let previous = "";
     for (const note of visible) {
       const placement = this.place(note);
-      const { label: group, current } = this.layout?.group(note) ?? { label: placement.page === null ? "Unanchored" : `Page ${placement.page}`, current: false };
+      const { label: group, current } = this.layout?.group(note) ?? { label: describeGroup(placement), current: false };
       if (group !== previous) { children.push(renderElement("div", { class: `rd-notes-group${current ? " rd-notes-group-current" : ""}` }, group)); previous = group; }
       children.push(this.preview(note, placement));
     }

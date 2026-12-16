@@ -57,6 +57,6 @@ it("follows the active Space and its renamed title", () => {
   fixture.rename("Spectral graphs");
   expect(shell.chat.querySelector(".chat-context-name")!.textContent).toBe("Spectral graphs");
   pane.activateTab("library");
-  expect(shell.chat.querySelector(".chat-context-name")!.textContent).toBe("Library");
+  expect(shell.chat.querySelector(".chat-context-name")!.textContent).toBe("Sources");
   pane.dispose();
 });

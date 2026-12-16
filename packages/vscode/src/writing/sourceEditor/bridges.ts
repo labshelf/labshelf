@@ -63,7 +63,7 @@ export interface SourceBridgeDeps {
   dictionaries?: DictionaryStore | undefined;
   /** Where the typing helpers' switches are stored for both apps; undefined where there is none, so a switch lasts for the session. */
   editorPrefs?: { setTyping(next: TypingHelpers): Promise<void>; setSelectionPopup(next: SelectionPopupPrefs): Promise<void> } | undefined;
-  /** Cite from Library and the cite hover: the project's citations.json and the page's pdf.js assets; without it those requests reject. */
+  /** Cite from Sources and the cite hover: the project's citations.json and the page's pdf.js assets; without it those requests reject. */
   citations?: { store: CitationScopeStoreDeps; pdfAssets(): PdfjsAssets } | undefined;
   /** Linked outputs: the project's files and this machine's source port; without it (a file in no project, the web) those requests reject. */
   outputs?: OutputBridgeDeps | undefined;

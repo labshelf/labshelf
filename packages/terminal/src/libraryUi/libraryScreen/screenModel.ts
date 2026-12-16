@@ -21,7 +21,7 @@ export interface TerminalLike {
   stopJob(): void;
 }
 
-/** The folders pane key of the "All papers" row; every other key is a folder path relative to papers/ ("" = Unfiled). */
+/** The folders pane key of the "All sources" row; every other key is a folder path relative to papers/ ("" = Unfiled). */
 export const ALL = "*all";
 
 export type Focus = "folders" | "papers" | "writing";
@@ -60,7 +60,7 @@ export function deriveParentFolder(rel: string): string {
 }
 
 export function formatFolderTitle(key: string): string {
-  if (key === ALL) { return "All papers"; }
+  if (key === ALL) { return "All sources"; }
   if (key === "") { return "Unfiled"; }
   return key.split("/").join(" › ");
 }

@@ -15,7 +15,9 @@ const IMPLIED: ReadonlyMap<string, { closes: string[]; stops: string[] }> = new 
   ["th", { closes: ["td", "th"], stops: ["tr", "table"] }],
   ["tr", { closes: ["tr"], stops: ["table", "thead", "tbody", "tfoot"] }],
 ]);
-const TAG = /<(\/?)([A-Za-z][A-Za-z0-9:_.-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/y;
+const TAG_NAME = /<(\/?)([A-Za-z][A-Za-z0-9:_.-]*)/y;
+// Deeper elements become siblings, as in a browser, so no reader of the tree runs out of stack.
+const MAX_DEPTH = 512;
 const ATTRIBUTE = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 
 /** Decodes numeric character references and the named ones in `entities`; unknown references stay as written. */
@@ -47,12 +49,42 @@ function closeImplied(stack: HtmlElement[], name: string, blocks: ReadonlySet<st
   }
 }
 
+/**
+ * Finds the `>` that ends a tag, past quoted attribute values; -1 without one.
+ * INVARIANT: a position an earlier failed search passed outside quotes fails again at once, so all searches together are linear.
+ */
+function createTagEndSearch(html: string): (from: number) => number {
+  let passed: Uint8Array | undefined;
+  return (from) => {
+    passed ??= new Uint8Array(html.length);
+    for (let at = from; at < html.length && passed[at] === 0; at++) {
+      const char = html[at]!;
+      if (char === ">") { return at; }
+      passed[at] = 1;
+      if (char === "\"" || char === "'") {
+        at = html.indexOf(char, at + 1);
+        if (at === -1) { return -1; }
+      }
+    }
+    return -1;
+  };
+}
+
+/** @returns the position after the comment, doctype or instruction at `at`, undefined when there is none */
+function skipDeclaration(html: string, at: number): number | undefined {
+  const isComment = html.startsWith("<!--", at);
+  if (!isComment && html[at + 1] !== "!" && html[at + 1] !== "?") { return undefined; }
+  const end = isComment ? html.indexOf("-->", at + 4) : html.indexOf(">", at);
+  return end === -1 ? html.length : end + (isComment ? 3 : 1);
+}
+
 /** @returns the node tree of `html`; comments, declarations and the content of the `skipped` elements are dropped. */
 export function parseHtmlTree(html: string, options: HtmlTreeOptions): HtmlNode[] {
   const root: HtmlElement = { type: "el", name: "#root", attrs: new Map(), children: [] };
   const stack: HtmlElement[] = [root];
   const add = (node: HtmlNode): void => { stack.at(-1)!.children.push(node); };
   const lower = html.toLowerCase();
+  const findTagEnd = createTagEndSearch(html);
   let at = 0;
   let text = "";
   const flushText = (): void => { if (text !== "") { add({ type: "text", text: decodeHtmlEntities(text, options.entities) }); text = ""; } };
@@ -64,21 +96,15 @@ export function parseHtmlTree(html: string, options: HtmlTreeOptions): HtmlNode[
       at = end;
       continue;
     }
-    if (html.startsWith("<!--", at)) {
-      const end = html.indexOf("-->", at + 4);
-      at = end === -1 ? html.length : end + 3;
-      continue;
-    }
-    if (html[at + 1] === "!" || html[at + 1] === "?") {
-      const end = html.indexOf(">", at);
-      at = end === -1 ? html.length : end + 1;
-      continue;
-    }
-    TAG.lastIndex = at;
-    const match = TAG.exec(html);
-    if (match === null) { text += "<"; at += 1; continue; }
+    const pastDeclaration = skipDeclaration(html, at);
+    if (pastDeclaration !== undefined) { at = pastDeclaration; continue; }
+    TAG_NAME.lastIndex = at;
+    const match = TAG_NAME.exec(html);
+    const tagEnd = match === null ? -1 : findTagEnd(at + match[0].length);
+    if (match === null || tagEnd === -1) { text += "<"; at += 1; continue; }
     flushText();
-    at += match[0].length;
+    const inside = html.slice(at + match[0].length, tagEnd);
+    at = tagEnd + 1;
     const name = match[2]!.toLowerCase();
     if (match[1] === "/") {
       for (let open = stack.length - 1; open > 0; open--) {
@@ -86,7 +112,7 @@ export function parseHtmlTree(html: string, options: HtmlTreeOptions): HtmlNode[
       }
       continue;
     }
-    const selfClosing = match[3]!.trimEnd().endsWith("/");
+    const selfClosing = inside.trimEnd().endsWith("/");
     if (options.skipped.has(name) && !selfClosing) {
       const close = lower.indexOf(`</${name}`, at);
       const end = close === -1 ? -1 : html.indexOf(">", close);
@@ -94,9 +120,9 @@ export function parseHtmlTree(html: string, options: HtmlTreeOptions): HtmlNode[
       continue;
     }
     closeImplied(stack, name, options.blocks);
-    const element: HtmlElement = { type: "el", name, attrs: parseAttributes(match[3]!, options.entities), children: [] };
+    const element: HtmlElement = { type: "el", name, attrs: parseAttributes(inside, options.entities), children: [] };
     add(element);
-    if (!VOID.has(name) && !selfClosing) { stack.push(element); }
+    if (!VOID.has(name) && !selfClosing && stack.length < MAX_DEPTH) { stack.push(element); }
   }
   flushText();
   return root.children;

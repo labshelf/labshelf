@@ -1,4 +1,4 @@
-// The source tab's side of Cite from Library: the project's .labshelf/citations.json read and written through the library folder,
+// The source tab's side of Cite from Sources: the project's .labshelf/citations.json read and written through the library folder,
 // the bibliography update after a citation, and the scope hover's reads (plan editor-cite-popup D5).
 import {
   CITATION_SCOPES_FILE, answerReaderCite, formatCitationScopes, formatError, listProjectFiles, parseCitationScopes, posixPathOps, pruneCitationScopes, reanchorCitationScopes, withListedPaper,
@@ -21,7 +21,7 @@ export interface LibraryCitationContext {
   papers(): Promise<PaperRecord[]>;
 }
 
-/** What the editor's deps get for Cite from Library and the scope hover, and the re-anchoring the tab runs on each save. */
+/** What the editor's deps get for Cite from Sources and the scope hover, and the re-anchoring the tab runs on each save. */
 export interface LibraryCitationWiring {
   libraryCitation: NonNullable<SourceEditorDeps["libraryCitation"]>;
   scopesOf: NonNullable<SourceEditorDeps["scopesOf"]>;
@@ -85,7 +85,7 @@ async function listReady(fs: LibraryFileSystem, logger: ILogger): Promise<ReadyP
   return entries.filter((entry): entry is ReadyProject => entry.kind === "ready");
 }
 
-// ---------- the reader's side of Cite from Library ----------
+// ---------- the reader's side of Cite from Sources ----------
 // The browser reader's cite port (plan reader-cite-popup D5): core's answerReaderCite over the library's projects, reading and writing their files through the library file system.
 
 /**

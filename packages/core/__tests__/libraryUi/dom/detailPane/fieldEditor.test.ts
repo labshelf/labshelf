@@ -89,7 +89,7 @@ describe("the editable record", () => {
     const t = show();
     row(t, "citeKey")!.click();
     type(t, "Taken2020");
-    expect(t.detail().querySelector(".field-error")?.textContent).toMatch(/Another paper/);
+    expect(t.detail().querySelector(".field-error")?.textContent).toMatch(/Another source/);
     expect(t.sent.some((m) => m.type === "paper.setFields")).toBe(false);
   });
 

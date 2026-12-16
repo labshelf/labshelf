@@ -7,7 +7,7 @@ import type { AnnotationColor } from "../../../model/index.js";
 import { formatAnnotationsMarkdown, formatQuoteWithCitation } from "../../../reader/index.js";
 import { createAuthorQuery, createKeywordQuery, type DetailsTab } from "../../store/index.js";
 import {
-  sendCopyRequest, attachPdf, updateTags, askFindBetterPdf, copyText, findPdf, findFixablePapers, runHostFileAction, createTextLayer, openPaper, openSource, pickMoveFolder, showPaper,
+  sendCopyRequest, attachPdf, updateTags, askFindBetterPdf, copyText, findPdf, findFixablePapers, runHostFileAction, createTextLayer, openItem, openSource, addSourceVersion, checkSourceUpdate, verifySource, pickMoveFolder, showPaper,
 } from "../flows/index.js";
 import { openTagMenu, runHeadMenu } from "./detailHeader.js";
 import type { PaneState } from "./paneState.js";
@@ -32,7 +32,11 @@ function paperAction(pane: PaneState, a: string, el: HTMLElement): boolean {
   const id = sel[0]!;
   const data = el.dataset;
   switch (a) {
-    case "open": openPaper(ctx, data["id"] ?? id, data["page"] ? Number(data["page"]) : undefined); return true;
+    case "open": openItem(ctx, data["id"] ?? id, data["page"] ? { page: Number(data["page"]) } : {}); return true;
+    case "openSourceFile": openItem(ctx, id, { file: data["file"] ?? "" }); return true;
+    case "checkUpdate": checkSourceUpdate(ctx, id); return true;
+    case "addVersion": addSourceVersion(ctx, id); return true;
+    case "verifyDataset": verifySource(ctx, id); return true;
     case "openExternal": runHostFileAction(ctx, "paper.openExternal", id); return true;
     case "reveal": runHostFileAction(ctx, "paper.reveal", id); return true;
     case "exportAnnotations": runHostFileAction(ctx, "annotations.export", id); return true;

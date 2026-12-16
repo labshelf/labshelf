@@ -8,6 +8,7 @@ import {
   type ItemSegment,
   type Segment,
 } from "../../../src/qmd/item/itemFile";
+import { setItemBody } from "../../../src/qmd/item";
 import { qmdFixtures, readQmdFixture } from "../fixtures/qmdFixtures";
 
 describe("itemAnchor", () => {
@@ -16,6 +17,8 @@ describe("itemAnchor", () => {
     ["p10 box 0.12 0.4 0.3 0.1", { kind: "box", page: 10, x: 0.12, y: 0.4, w: 0.3, h: 0.1 }],
     ["p4 point 0.12 0.4", { kind: "point", page: 4, x: 0.12, y: 0.4 }],
     ["p1 point 0 1", { kind: "point", page: 1, x: 0, y: 1 }],
+    ["code src/My%20File.lean#L10-L14 3f2a9c01b7de sym=Foo.bar", { kind: "code", path: "src/My File.lean", lines: { start: 10, end: 14 }, hash: "3f2a9c01b7de", symbol: "Foo.bar" }],
+    ["code a.py#L3-L3 3f2a9c01b7de", { kind: "code", path: "a.py", lines: { start: 3, end: 3 }, hash: "3f2a9c01b7de" }],
     ["p1 box 0 0 1 1", { kind: "box", page: 1, x: 0, y: 0, w: 1, h: 1 }],
   ])("parses and writes %s", (text, anchor) => {
     expect(parseAnchor(text)).toEqual(anchor);
@@ -58,9 +61,20 @@ describe("itemAnchor", () => {
     `quote:${Buffer.from("[1,2]").toString("base64url")}`,
     "hl:",
     "somewhere new",
+    "code ../a.py#L1-L2 3f2a9c01b7de",
+    "code a.py#L4-L2 3f2a9c01b7de",
+    "code a.py#L1-L2 3F2A",
   ])("keeps a malformed anchor verbatim: %s", (text) => {
     expect(parseAnchor(text)).toEqual({ kind: "unknown", raw: text });
     expect(formatAnchor({ kind: "unknown", raw: text })).toBe(text);
+  });
+
+  it("keeps the bytes of an item on lines, escapes it would write otherwise included", () => {
+    const text = '::: {#n-1 .labshelf-item anchor="code a%2db.py#L1-L2 3f2a9c01b7de" author="ana"}\nOld\n:::\n';
+    const file = parseItemFile(text);
+    expect(file.segments[0]).toMatchObject({ anchor: { kind: "code", path: "a-b.py" } });
+    expect(serializeItemFile(file)).toBe(text);
+    expect(serializeItemFile(setItemBody(file, "n-1", "New\n"))).toBe(text.replace("Old", "New"));
   });
 
   it("refuses to write an invalid anchor", () => {

@@ -42,8 +42,8 @@ describe("checkCiteKey", () => {
   const papers = [{ id: "p1", citeKey: "p1" }, { id: "smith2020", citeKey: "Jones" }];
 
   it("refuses another paper's key or id, ignoring case, and allows a case change of the own key", () => {
-    expect(checkCiteKey("jones", "p1", papers)).toMatch(/Another paper/);
-    expect(checkCiteKey("SMITH2020", "p1", papers)).toMatch(/Another paper/);
+    expect(checkCiteKey("jones", "p1", papers)).toMatch(/Another source/);
+    expect(checkCiteKey("SMITH2020", "p1", papers)).toMatch(/Another source/);
     expect(checkCiteKey("P1", "p1", papers)).toBeUndefined();
     expect(checkCiteKey("fresh", "p1", papers)).toBeUndefined();
   });
@@ -70,6 +70,23 @@ describe("updatePaperFields with fields", () => {
     await h.seedPaper(P1, META);
     await updatePaperFields(h.ctx, P1, { fields: { year: null } });
     expect(await h.readMeta(P1)).toMatchObject({ year: null });
+  });
+
+  it("sets a description as the user's and clears it with its author", async () => {
+    const h = makeHarness();
+    await h.seedPaper(P1, { ...META, description: "Generated", descriptionBy: "ai:haiku" });
+    await updatePaperFields(h.ctx, P1, { fields: { description: "Generated", title: "New title" } });
+    expect(await h.readMeta(P1)).toMatchObject({ title: "New title", description: "Generated", descriptionBy: "ai:haiku" });
+
+    const edited = await updatePaperFields(h.ctx, P1, { fields: { description: " My\n words " } });
+    expect(edited).toMatchObject({ description: "My words", descriptionBy: "user" });
+    expect(await h.readMeta(P1)).toMatchObject({ description: "My words", descriptionBy: "user" });
+
+    const cleared = await updatePaperFields(h.ctx, P1, { fields: { description: null } });
+    for (const held of [cleared, await h.readMeta(P1)]) {
+      expect(held).not.toHaveProperty("description");
+      expect(held).not.toHaveProperty("descriptionBy");
+    }
   });
 
   it("writes nothing for a patch that changes nothing", async () => {

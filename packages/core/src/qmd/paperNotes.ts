@@ -13,6 +13,7 @@ import {
   parseDivOpener,
   parseItemFile,
   removeItem,
+  sameItemBody,
   serializeItemFile,
   setItemBody,
   type ItemAnchor,
@@ -99,9 +100,15 @@ export class PaperNotesStore {
     });
   }
 
-  /** Rejects, writing nothing, when no item has the id. */
-  editItem(paperId: string, id: string, body: string): Promise<void> {
-    return this.mutate(paperId, (file) => ({ file: setItemBody(file, id, body), result: undefined }));
+  /**
+   * Rejects, writing nothing, when no item has the id.
+   * @param expected the body the user was looking at; a stored body that is another one by now rejects too
+   */
+  editItem(paperId: string, id: string, body: string, expected?: string): Promise<void> {
+    return this.mutate(paperId, (file) => {
+      assertBody(file, id, expected);
+      return { file: setItemBody(file, id, body), result: undefined };
+    });
   }
 
   /** Re-anchors an item; the anchor `{ kind: "none" }` drops it. Rejects, writing nothing, when no item has the id. */
@@ -118,9 +125,20 @@ export class PaperNotesStore {
     return this.mutate(paperId, (file) => ({ file: replaceItem(file, id, (item) => withAttrs(item, replaceAttr(item.attrs, key, value, "last"))), result: undefined }));
   }
 
-  /** Rejects, writing nothing, when no item has the id. */
-  removeItem(paperId: string, id: string): Promise<void> {
-    return this.mutate(paperId, (file) => ({ file: removeItem(file, id), result: undefined }));
+  /** Rejects, writing nothing, when no item has the id; `expected` as for `editItem`. */
+  removeItem(paperId: string, id: string, expected?: string): Promise<void> {
+    return this.mutate(paperId, (file) => {
+      assertBody(file, id, expected);
+      return { file: removeItem(file, id), result: undefined };
+    });
+  }
+}
+
+function assertBody(file: ItemFile, id: string, expected: string | undefined): void {
+  if (expected === undefined) { return; }
+  const item = file.segments.find((segment) => segment.kind === "item" && segment.id === id);
+  if (item?.kind !== "item" || !sameItemBody(item.body, expected)) {
+    throw new Error("This note was changed or deleted somewhere else. Look at it again before you change it.");
   }
 }
 

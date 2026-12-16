@@ -14,10 +14,6 @@ import { copyFlavoursNow } from "../../../clipboard/dom/copyNow.js";
 import { formatCitations } from "../../../library/index.js";
 import type { CitationFormat } from "../../store/index.js";
 
-export function openPaper(ctx: UiContext, id: string, page?: number): void {
-  ctx.transport.post(page ? { type: "paper.open", id, page } : { type: "paper.open", id });
-}
-
 /** Opens a writing project's source at a zero-based line. */
 export function openSource(ctx: UiContext, project: string, file: string, line: number): void {
   ctx.transport.post({ type: "project.openSource", project, file, line });
@@ -80,7 +76,7 @@ export function runHostFileAction(ctx: UiContext, type: FileAction, id: string):
 
 export async function askAddTags(ctx: UiContext, ids: readonly string[]): Promise<void> {
   const text = await askInputBox({
-    title: ids.length > 1 ? `Tag ${ids.length} papers` : "Add tag",
+    title: ids.length > 1 ? `Tag ${ids.length} sources` : "Add tag",
     prompt: "Tag; commas add several",
     placeholder: "e.g. to-read",
   });
@@ -116,8 +112,8 @@ export async function askRemoveFolder(ctx: UiContext, path: string): Promise<voi
   const ok = await askDialog(
     `Delete "${deriveBaseName(path, "/")}"?`,
     count > 0
-      ? `The folder and the ${count} paper${count === 1 ? "" : "s"} inside it are deleted from the library on this device and on every synced device.`
-      : "The folder is empty. It is deleted from the library on this device and on every synced device.",
+      ? `The folder and the ${count} source${count === 1 ? "" : "s"} inside it are deleted on this device and on every synced device.`
+      : "The folder is empty. It is deleted on this device and on every synced device.",
     "Delete",
     true,
   );
@@ -150,10 +146,10 @@ export async function askRemove(ctx: UiContext, ids: readonly string[]): Promise
   if (papers.length === 0) return;
   const one = papers.length === 1;
   const choice = await showDialog({
-    title: one ? `Delete "${papers[0]!.title}" forever?` : `Delete ${papers.length} papers forever?`,
+    title: one ? `Delete "${papers[0]!.title}" forever?` : `Delete ${papers.length} sources forever?`,
     message: one
-      ? "Its folder and files are deleted from the library on this device and on every synced device."
-      : "Their folders and files are deleted from the library on this device and on every synced device.",
+      ? "Its folder and files are deleted on this device and on every synced device."
+      : "Their folders and files are deleted on this device and on every synced device.",
     severity: "danger",
     buttons: [{ id: "remove", label: "Delete Forever", primary: true, danger: true }],
   });
@@ -167,8 +163,8 @@ export async function askEmptyTrash(ctx: UiContext): Promise<void> {
   const ids = ctx.store.get().trashed.map((p) => p.id);
   if (ids.length === 0) return;
   const ok = await askDialog(
-    `Delete the ${ids.length === 1 ? "paper" : `${ids.length} papers`} in the Trash forever?`,
-    "Their folders and files are deleted from the library on this device and on every synced device.",
+    `Delete the ${ids.length === 1 ? "source" : `${ids.length} sources`} in the Trash forever?`,
+    "Their folders and files are deleted on this device and on every synced device.",
     "Empty Trash",
     true,
   );
@@ -220,7 +216,7 @@ export function copyText(ctx: UiContext, text: string, label: string): void {
 export async function pickMoveFolder(ctx: UiContext, ids: readonly string[]): Promise<void> {
   const items = [{ label: ROOT_LABEL, path: PAPERS_DIR }, ...listFolderPaths(ctx.store.get().folders)]
     .map((f) => ({ label: f.label, icon: (f.path === PAPERS_DIR ? "library" : "folder") as "library" | "folder", value: f.path }));
-  const target = await pickQuickEntry(items, { placeholder: `Move ${ids.length === 1 ? "paper" : `${ids.length} papers`} to…` });
+  const target = await pickQuickEntry(items, { placeholder: `Move ${ids.length === 1 ? "source" : `${ids.length} sources`} to…` });
   if (target) ctx.transport.post({ type: "paper.move", ids: [...ids], target });
 }
 
@@ -228,9 +224,10 @@ export function showPaper(ctx: UiContext, id: string): void {
   const s = ctx.store.get();
   const paper = s.papers.find((p) => p.id === id);
   if (!paper) return;
+  if (s.place === "trash") ctx.store.setPlace("papers");
   if (s.folder !== PAPERS_DIR && !isUnderDir(paper.path, s.folder, "/")) ctx.store.openFolder(deriveParentDir(paper.path, "/"));
-  else if (!deriveListView(ctx.store.get()).rows.some((p) => p.id === id)) {
-    ctx.store.set({ query: "" });
+  if (!deriveListView(ctx.store.get()).rows.some((p) => p.id === id)) {
+    ctx.store.set({ query: "", kindFilter: null });
   }
   ctx.store.selectOnly(id);
   ctx.store.openPaper(id);

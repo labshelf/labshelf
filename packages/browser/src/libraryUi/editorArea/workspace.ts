@@ -340,7 +340,7 @@ const DETAILS_LIMITS = { min: 260, max: 760, collapseAt: 180 };
 export function createPageShell(host: HTMLElement, prefs: PagePrefs): PageShell {
   const saved = { ...prefs.load(), ...prefs.detailPane() };
   const root = renderElement("div", { class: "ls-library has-sidebar ls-pane-frame" });
-  const sidebar = renderElement("aside", { class: "sidebar", "aria-label": "Library" });
+  const sidebar = renderElement("aside", { class: "sidebar", "aria-label": "Sources" });
   const sash = renderElement("div", { class: "sash sash-sidebar", title: "Drag to resize" });
   const centre = renderElement("div", { class: "ls-workspace-centre" });
   const right = renderElement("aside", { class: "ls-page-details ls-pane", "aria-label": "Details" });

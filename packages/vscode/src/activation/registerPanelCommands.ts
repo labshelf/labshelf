@@ -2,10 +2,13 @@
 // annotation export and the reader's own contributed keybindings.
 import * as vscode from "vscode";
 
-import { PaperFileService, exportAnnotations, findSimilarPapers, type AiService, type EquationPort, type HostToUi, type ILogger, type LibraryUiHost, type PaperObjectsPort, type PaperSourceFactsPort, type ReaderCommandId, type ReaderHostPorts, type RunCellPort } from "@labshelf/core";
+import { isReadAsPdf, PaperFileService, exportAnnotations, findSimilarPapers, type AiService, type EquationPort, type HostToUi, type ILogger, type LibraryUiHost, type PaperObjectsPort, type PaperSourceFactsPort, type ReaderCommandId, type ReaderHostPorts, type RunCellPort } from "@labshelf/core";
 import { PdfReaderPanel, ReaderPanel, createVsCodeExportPorts, createVsCodeNoteFileIo, type ReaderCite } from "../reader/index.js";
+import { SourceViewers, type SourceViewerDeps } from "../sourceViewer/index.js";
 import {
   ListWebviewPanel,
+  openSourceItem,
+  type SourcesPort,
   createCitationMapPorts,
   createCiteKeyRenameIo,
   type LibraryNode,
@@ -13,7 +16,7 @@ import {
 } from "../libraryUi/index.js";
 import { currentSourceFileComments, currentSourceFileSuggestions } from "../collab/index.js";
 import type { LibraryEvents } from "../library/index.js";
-import { importPaperByIdentifier, resolvePaper, ensurePaperPdf, createFolderActions, type FolderCommandHost, type ActiveServices, listTextLayerJobs, onTextLayerJobsChanged } from "../command/index.js";
+import { importPaperByIdentifier, WITH_PDF, resolvePaper, ensurePaperPdf, createFolderActions, type FolderCommandHost, type ActiveServices, listTextLayerJobs, onTextLayerJobsChanged } from "../command/index.js";
 import type { ActiveSource } from "../writing/index.js";
 import type { WritingProjects } from "../writing/projects/index.js";
 import { registerSourceEditor, type EditorPrefsHost } from "../writing/sourceEditor/index.js";
@@ -61,6 +64,8 @@ export interface PanelCommandsDeps {
   /** Stops a note's process of one language. */
   restartCell?: NonNullable<LibraryUiHost["restartCell"]>;
   installPython?: () => void;
+  /** Builds the port that adds, checks and reads sources of other kinds than papers; absent on the web. */
+  createSources?: (services: ActiveServices) => SourcesPort;
   /** Builds the reader's equation port over the open library's services; absent where the reader cannot extract equations. */
   createEquationPort?: (services: ActiveServices) => EquationPort | undefined;
   /** Builds the reader's source-facts port over the open library; absent where arXiv cannot be fetched locally (the web). */
@@ -77,13 +82,23 @@ export interface PanelCommandsDeps {
   sourceEditor: Pick<SourceEditorProviderDeps, "paperNotes" | "noteSource" | "openNotes" | "dictionaries" | "outputSources">;
 }
 
-function listPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): ListPanelDeps {
+/** The kinds that are not read as a PDF: their port over the open library, and the tabs that show them. */
+function sourcesOf(deps: PanelCommandsDeps, viewers: SourceViewers, services: ActiveServices): Pick<ListPanelDeps, "sources" | "sourceViewer"> {
+  const sources = deps.createSources?.(services);
+  if (!sources) { return {}; }
+  const viewerDeps: SourceViewerDeps = {
+    extensionUri: deps.context.extensionUri, sources, notes: services.paperNotesStore, records: () => services.paperService.listPapers(), logger: services.logger,
+  };
+  return { sources, sourceViewer: { show: (item, file) => viewers.show(viewerDeps, item, file) } };
+}
+
+function listPanelDeps(deps: PanelCommandsDeps, viewers: SourceViewers, services: ActiveServices): ListPanelDeps {
   const { context, events, papersRootUri, folderHost, showFolderInSidebar, getAiService, similarCount, adapters, projectBacklinks } = deps;
   return {
     extensionUri: context.extensionUri, paperService: services.paperService, events, logger: services.logger, pathOps: adapters.paths,
     getPapersRoot: () => papersRootUri()?.fsPath ?? null,
     getSnapshot: () => services.library.snapshot, folders: createFolderActions(folderHost),
-    citationMap: createCitationMapPorts(services),
+    citationMap: createCitationMapPorts(services), ...sourcesOf(deps, viewers, services),
     onDidNavigate: showFolderInSidebar,
     textLayerJobs: { current: listTextLayerJobs, onDidChange: onTextLayerJobsChanged },
     loadSidecar: (paperId) => services.paperDataStore.load(paperId),
@@ -101,32 +116,32 @@ function listPanelDeps(deps: PanelCommandsDeps, services: ActiveServices): ListP
   };
 }
 
-function registerOpenListTabCommand(deps: PanelCommandsDeps): void {
+function registerOpenListTabCommand(deps: PanelCommandsDeps, viewers: SourceViewers): void {
   const { context, requireServices } = deps;
 
   context.subscriptions.push(
     vscode.commands.registerCommand("labshelf.openListTab", async (node?: LibraryNode) => {
       const services = await requireServices();
       if (!services) { return; }
-      ListWebviewPanel.createOrShow(listPanelDeps(deps, services), node);
+      ListWebviewPanel.createOrShow(listPanelDeps(deps, viewers, services), node);
     }),
     // Run by the Library sidebar's paper rows only, so they have no package.json contribution.
     vscode.commands.registerCommand("labshelf.revealPaper", async (paperId: string) => {
       const services = await requireServices();
-      if (services) { await ListWebviewPanel.revealPaper(listPanelDeps(deps, services), paperId); }
+      if (services) { await ListWebviewPanel.revealPaper(listPanelDeps(deps, viewers, services), paperId); }
     }),
     // Run by commands that answer in the library view (the library import's preview), so it has no package.json contribution.
     vscode.commands.registerCommand("labshelf.postToListTab", async (message: HostToUi) => {
       const services = await requireServices();
-      if (services) { await ListWebviewPanel.postMessage(listPanelDeps(deps, services), message); }
+      if (services) { await ListWebviewPanel.postMessage(listPanelDeps(deps, viewers, services), message); }
     }),
     vscode.commands.registerCommand("labshelf.searchListTag", async (tag: string) => {
       const services = await requireServices();
-      if (services) { await ListWebviewPanel.showTag(listPanelDeps(deps, services), tag); }
+      if (services) { await ListWebviewPanel.showTag(listPanelDeps(deps, viewers, services), tag); }
     }),
     vscode.commands.registerCommand("labshelf.showCitationMap", async () => {
       const services = await requireServices();
-      if (services) { ListWebviewPanel.showCitationMap(listPanelDeps(deps, services)); }
+      if (services) { ListWebviewPanel.showCitationMap(listPanelDeps(deps, viewers, services)); }
     }),
   );
 }
@@ -178,15 +193,19 @@ function readerConsultOf(deps: PanelCommandsDeps, services: ActiveServices, post
   return { handle: (message) => files.handle(message), dispose() { files.dispose(); autosave.dispose(); } };
 }
 
-function registerReaderPanelCommands(deps: PanelCommandsDeps): void {
+function registerReaderPanelCommands(deps: PanelCommandsDeps, viewers: SourceViewers): void {
   const { context, requireServices } = deps;
 
   context.subscriptions.push(
     vscode.commands.registerCommand("labshelf.openPdfViewer", async (paperId?: string, page?: number) => {
       const services = await requireServices();
       if (!services) { return; }
-      const paper = await resolvePaper(services.paperService, paperId, "Open paper in the reader"); // no id (palette): the user picks
+      const paper = await resolvePaper(services.paperService, paperId, "Open a source"); // no id (palette): the user picks
       if (!paper) { return; }
+      if (!isReadAsPdf(paper)) {
+        await openSourceItem({ viewer: sourcesOf(deps, viewers, services).sourceViewer, notify: (text) => { void vscode.window.showInformationMessage(`LabShelf: ${text}`); } }, paper);
+        return;
+      }
       // One guard covers every reader entry point (double-click, Enter, child
       // row, detail button, palette): a PDF-less paper warns and opens nothing.
       if (!(await ensurePaperPdf(services, paper))) { return; }
@@ -196,7 +215,7 @@ function registerReaderPanelCommands(deps: PanelCommandsDeps): void {
     vscode.commands.registerCommand("labshelf.exportAnnotations", async (paperId?: string, to?: "file") => {
       const services = await requireServices();
       if (!services) { return; }
-      const paper = await resolvePaper(services.paperService, paperId, "Export annotations to Markdown");
+      const paper = await resolvePaper(services.paperService, paperId, "Export annotations to Markdown", WITH_PDF);
       if (!paper) { return; }
       const target = to ?? (await vscode.window.showQuickPick(
         [{ label: "Copy to clipboard", target: "clipboard" as const }, { label: "Save as file...", target: "file" as const }],
@@ -213,8 +232,10 @@ function registerReaderPanelCommands(deps: PanelCommandsDeps): void {
 }
 
 export function registerPanelCommands(deps: PanelCommandsDeps): void {
-  registerOpenListTabCommand(deps);
-  registerReaderPanelCommands(deps);
+  const viewers = new SourceViewers();
+  deps.context.subscriptions.push(viewers);
+  registerOpenListTabCommand(deps, viewers);
+  registerReaderPanelCommands(deps, viewers);
   registerSourceEditor(deps.context, {
     extensionUri: deps.context.extensionUri, projects: deps.projects, logger: deps.logger, activeSource: deps.activeSource, editorPrefs: deps.editorPrefs,
     ...(deps.diskMerge ? { diskMerge: deps.diskMerge } : {}),

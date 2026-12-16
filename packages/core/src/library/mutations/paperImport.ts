@@ -5,6 +5,7 @@
  */
 import { BIBLIOGRAPHIC_STRING_FIELDS, type BibliographicFields, type PaperRecord } from "../../model/index.js";
 import { formatError } from "../../errors/index.js";
+import type { SourceIdentityFields } from "../../sources/index.js";
 import { stemOf } from "../../path/index.js";
 import { deriveCiteKeySlug, ensureCiteKey } from "../citeKey.js";
 import { BIB_FILE, METADATA_FILE, PAPER_NOTES_FILE, PDF_FILE } from "../layout.js";
@@ -135,10 +136,9 @@ export async function createPaper(
 export type PdfParse = (bytes: Uint8Array, fileStem: string) => Promise<ParsedImport>;
 
 /** What an import knows about the paper it is adding, for the identity check against the library. */
-export interface PaperIdentityQuery {
+export interface PaperIdentityQuery extends SourceIdentityFields {
   doi?: string | undefined;
   arxivId?: string | undefined;
-  url?: string | undefined;
   title?: string | undefined;
   year?: number | undefined;
 }
@@ -150,7 +150,7 @@ export interface ImportDeps {
   findByDoi(doi: string): string | undefined;
   /**
    * The library's identity check (`createPaperFinder`, documents/contracts/library-format.md#paper-identity): same DOI,
-   * same arXiv id, or same title and year.
+   * same arXiv id, or same title and year; the same source for a repo, web page, talk or transcript.
    * @returns the id of the paper the query describes
    */
   findPaper(query: PaperIdentityQuery): string | undefined;

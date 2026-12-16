@@ -15,7 +15,7 @@ export const PROJECT_COMMANDS: readonly ProjectCommand[] = [
   { command: "labshelf.writing.markVersion", label: "Mark Version", group: 1 },
   { command: "labshelf.writing.compareVersions", label: "Compare Versions", group: 1 },
   { command: "labshelf.installProjectPapers", label: "Install Project Papers", group: 1 },
-  { command: "labshelf.writing.linkLibraryFolder", label: "Link Library Folder…", group: 1 },
+  { command: "labshelf.writing.linkLibraryFolder", label: "Link Sources Folder…", group: 1 },
   { command: "labshelf.writing.unlinkLibraryFolder", label: "Unlink Library Folder…", group: 1 },
   { command: "labshelf.writing.importBibliography", label: "Import a .bib File…", group: 1 },
   { command: "labshelf.templates.saveProject", label: "Save Project as Template…", group: 1 },

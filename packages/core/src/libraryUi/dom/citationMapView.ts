@@ -2,6 +2,7 @@
 import { renderIcon, escapeHtml } from "../../ui/index.js";
 import type { CitationMapState, CitationMapView } from "../protocol/index.js";
 import type { UiContext } from "./uiContext.js";
+import { openItem } from "./flows/index.js";
 
 interface GraphNode {
   /** A paper id, or a missing work's id from {@link createMissingGraphNodeId}. */
@@ -177,7 +178,7 @@ function rowMarkup(work: MissingWork, titles: ReadonlyMap<string, string>, expan
 function missingWorkList(map: CitationMapView, open: ReadonlySet<string>): string {
   const titles = new Map(map.papers.map((p) => [p.id, p.title]));
   const html = map.missing.map((w) => rowMarkup(w, titles, open.has(w.workId))).join("");
-  return `<ul class="cm-list" aria-label="Often cited by your papers, not in your library">${html}</ul>`;
+  return `<ul class="cm-list" aria-label="Often cited by your papers, not in your sources">${html}</ul>`;
 }
 
 /** Shows each Import button as busy while its work is being imported. */
@@ -196,7 +197,7 @@ const BOX = { width: 640, height: 360, padding: MAX_RADIUS + 2 };
 const round = (n: number): string => n.toFixed(1);
 
 function nodeTitle(node: GraphNode, citing: number): string {
-  return node.kind === "paper" ? node.title : `${node.title} (cited by ${citing} of your papers, not in your library)`;
+  return node.kind === "paper" ? node.title : `${node.title} (cited by ${citing} of your papers, not in your sources)`;
 }
 
 function nodeMarkup(node: GraphNode, at: Point, citing: number): string {
@@ -222,7 +223,7 @@ function citationGraphSvg(map: CitationMapView): string {
     return `<line class="cm-edge${kind}" x1="${round(at[a]!.x)}" y1="${round(at[a]!.y)}" x2="${round(at[b]!.x)}" y2="${round(at[b]!.y)}"/>`;
   });
   const nodes = graph.nodes.map((n, i) => nodeMarkup(n, at[i]!, citing.get(n.ref) ?? 0));
-  const label = `Citation graph of ${map.papers.length} of your papers and ${map.missing.length} works not in your library`;
+  const label = `Citation graph of ${map.papers.length} of your papers and ${map.missing.length} works not in your sources`;
   return `<svg class="cm-graph" viewBox="0 0 ${BOX.width} ${BOX.height}" role="img" aria-label="${escapeHtml(label)}">` +
     `<g class="cm-edges">${edges.join("")}</g><g class="cm-nodes">${nodes.join("")}</g></svg>`;
 }
@@ -240,7 +241,7 @@ function failedMarkup(message: string): string {
 
 function emptyMarkup(): string {
   return `<div class="ls-empty"><div class="ls-empty-icon">${renderIcon("link")}</div>` +
-    `<div class="ls-empty-text">No often-cited works are missing from your library</div>` +
+    `<div class="ls-empty-text">No often-cited works are missing from your sources</div>` +
     `<div class="ls-empty-hint">Works cited by at least 3 of your papers appear here. Only papers with a DOI are looked up, ` +
     `so add DOIs to papers that lack one.</div></div>`;
 }
@@ -248,7 +249,7 @@ function emptyMarkup(): string {
 const HIGHLIGHT_MS = 1600;
 
 const headerHtml = `
-  <button class="crumb" type="button" data-act="back" title="Back to the paper list">${renderIcon("arrow-left")}<span>Papers</span></button>
+  <button class="crumb" type="button" data-act="back" title="Back to the list">${renderIcon("arrow-left")}<span>Sources</span></button>
   <h2 class="cm-title-bar">Citation map</h2>
   <span class="tb-spacer"></span>
   <button class="ls-icon-btn" type="button" data-act="refresh" title="Look the citations up again">${renderIcon("refresh")}</button>`;
@@ -256,7 +257,7 @@ const headerHtml = `
 function readyMarkup(map: CitationMapView, graph: string, open: ReadonlySet<string>): string {
   const list = map.missing.length ? missingWorkList(map, open) : emptyMarkup();
   return (graph ? `<div class="cm-graph-wrap">${graph}</div>` : "") +
-    `<h3 class="cm-heading">Often cited by your papers, not in your library</h3>${list}`;
+    `<h3 class="cm-heading">Often cited by your papers, not in your sources</h3>${list}`;
 }
 
 // The row a graph node stands for comes into view and flashes, and takes focus so its buttons are a Tab away.
@@ -282,7 +283,7 @@ function onAction(ctx: UiContext, body: HTMLElement, target: HTMLElement): void 
       ctx.store.setCitationImporting(work, true);
       ctx.transport.post({ type: "citationMap.import", workId: work, doi });
       return;
-    case "open": if (id) ctx.transport.post({ type: "paper.open", id }); return;
+    case "open": if (id) openItem(ctx, id); return;
     case "show-work": if (work) showWork(body, work); return;
   }
 }

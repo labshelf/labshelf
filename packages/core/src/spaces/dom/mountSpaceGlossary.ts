@@ -30,7 +30,7 @@ function termSource(ctx: OverviewContext, term: GlossaryTerm, papers?: readonly 
   const title = project ?? (papers ? papers.find(paper => paper.id === source.paperId)?.title : paperTitle(ctx.data.papers, source.paperId));
   const label = `${isAdoptedTerm(term) ? "From " : ""}${title ?? source.paperId}${source.page === undefined ? "" : `, p. ${source.page}`}`;
   const missing = papers && !title && !isProject(ctx, source.paperId);
-  return renderElement("div", { class: "gl-src" }, sourceLink(ctx, label, source.paperId), missing ? renderElement("span", { text: "Not in your Library" }) : null);
+  return renderElement("div", { class: "gl-src" }, sourceLink(ctx, label, source.paperId), missing ? renderElement("span", { text: "Not in your Sources" }) : null);
 }
 
 function termList(ctx: OverviewContext, terms: readonly GlossaryTerm[], edit: (term: GlossaryTerm) => void, remove: (term: GlossaryTerm) => void, papers?: readonly PaperPickItem[]): HTMLElement {
@@ -70,7 +70,7 @@ function termFields(term?: GlossaryTerm) {
     const selected = initialized ? paper.value : term?.source?.paperId ?? "";
     initialized = true;
     paper.replaceChildren(renderElement("option", { value: "", text: "No source paper" }));
-    if (selected && !papers.some(item => item.id === selected)) paper.append(renderElement("option", { value: selected, text: loaded ? `${selected} — Not in your Library` : selected }));
+    if (selected && !papers.some(item => item.id === selected)) paper.append(renderElement("option", { value: selected, text: loaded ? `${selected} — Not in your Sources` : selected }));
     for (const item of papers) paper.append(renderElement("option", { value: item.id, text: item.title }));
     paper.value = selected;
     page.disabled = !selected;

@@ -1,0 +1,130 @@
+/*
+ * Styles the source viewer (mountSourceViewer.ts): the head, the files and outline pane, the open file and the notes pane under .ls-source-viewer,
+ * and the Bring notes dialog (.sv-bring), which mounts on the body. A host loads it with tokens, code-themes and base; the
+ * note editor's sheets come with it.
+ */
+@import "../../qmd/dom/qmd-editor.css";
+@import "../../qmd/dom/qmd-note-ui.css";
+
+.ls-source-viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--ls-fg); background: var(--ls-bg); font-family: var(--ls-font); font-size: var(--ls-font-size); }
+.ls-source-viewer [hidden], .sv-bring [hidden] { display: none; }
+.sv-spring { flex: 1; }
+
+/* ── Head ───────────────────────────────────────────────────────── */
+.sv-head { display: flex; align-items: flex-start; gap: var(--ls-space-4); padding: var(--ls-space-4); border-bottom: 1px solid var(--ls-border); }
+.sv-head-main { flex: 1; min-width: 0; }
+.sv-head h1 { margin: 0; font-size: var(--ls-text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.sv-facts, .sv-versions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-1) var(--ls-space-4); margin-top: var(--ls-space-1); font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.sv-tag { padding: 0 var(--ls-space-2); border: 1px solid var(--ls-border); border-radius: var(--ls-radius-sm); }
+.sv-link { padding: 0; border: none; background: none; color: var(--ls-link); cursor: pointer; overflow-wrap: anywhere; text-align: start; }
+.sv-link:hover { text-decoration: underline; }
+.sv-head-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ls-space-1); max-width: 40%; }
+.sv-head-status { font-size: var(--ls-text-sm); color: var(--ls-desc); text-align: end; }
+
+/* These show only in the narrow head below. */
+.sv-pane-label, .sv-head-more { display: none; }
+.sv-pane-icon { display: inline-flex; }
+
+/* ── Layout ─────────────────────────────────────────────────────── */
+.sv-main { position: relative; flex: 1; display: flex; min-height: 0; }
+.sv-side { flex: 0 0 clamp(200px, 22%, 340px); display: flex; flex-direction: column; min-height: 0; background: var(--ls-sidebar-bg); }
+.sv-left { border-inline-end: 1px solid var(--ls-border); }
+.sv-right { flex-basis: clamp(240px, 26%, 400px); border-inline-start: 1px solid var(--ls-border); }
+.sv-centre { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.sv-pane-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.sv-pane-status { padding: var(--ls-space-2) var(--ls-space-4); font-size: var(--ls-text-sm); color: var(--ls-desc); }
+
+.sv-tabs { display: flex; gap: var(--ls-space-1); padding: var(--ls-space-2) var(--ls-space-4); }
+.sv-tab { padding: var(--ls-space-1) var(--ls-space-3); border: none; border-radius: var(--ls-radius-sm); background: none; color: var(--ls-desc); cursor: pointer; font-size: var(--ls-text-sm); }
+.sv-tab:hover { background: var(--ls-toolbar-hover); }
+.sv-tab[aria-selected="true"] { background: var(--ls-toolbar-active); color: var(--ls-fg); font-weight: 600; }
+.ls-source-viewer :is(button, .sv-list, .sv-note, .sv-rendered):focus-visible { outline: 1px solid var(--ls-focus); outline-offset: -1px; }
+
+/* ── Files and outline ──────────────────────────────────────────── */
+.sv-filter { padding: 0 var(--ls-space-4) var(--ls-space-2); }
+.sv-list { flex: 1; min-height: 0; overflow: auto; outline: none; }
+.sv-rows { position: relative; }
+/* The height is ROW_HEIGHT of rowList.ts, which places the rows. */
+.sv-row { position: absolute; inset-inline: 0; box-sizing: border-box; height: 22px; display: flex; align-items: center; gap: var(--ls-space-2); padding-inline-end: var(--ls-space-2); cursor: pointer; white-space: nowrap; }
+.sv-row:hover { background: var(--ls-list-hover); }
+.sv-row[aria-selected="true"] { background: var(--ls-list-inactive-bg); }
+.sv-list:focus .sv-row.active { outline: 1px solid var(--ls-list-focus-outline); outline-offset: -1px; }
+.sv-twisty, .sv-row-icon { flex: 0 0 14px; display: inline-flex; color: var(--ls-desc); }
+.sv-twisty svg, .sv-row-icon svg { width: 14px; height: 14px; }
+.sv-row-name { overflow: hidden; text-overflow: ellipsis; }
+.sv-row-kind { margin-inline-start: auto; font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.sv-mark { flex-shrink: 0; padding: 0 var(--ls-space-1); border: 1px solid var(--ls-warning-border); border-radius: var(--ls-radius-sm); background: var(--ls-warning-bg); font-size: var(--ls-text-xs); }
+
+/* ── The open file ──────────────────────────────────────────────── */
+.sv-file-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-1) var(--ls-space-3); min-height: 32px; padding: 0 var(--ls-space-4); border-bottom: 1px solid var(--ls-border-soft); }
+.sv-file-bar .sv-tabs { padding: 0; }
+.sv-path { font-family: var(--ls-code-font); font-size: var(--ls-text-sm); overflow-wrap: anywhere; }
+.sv-lines { font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.sv-file { flex: 1; min-height: 0; overflow: hidden; }
+.sv-file .cm-lineNumbers .cm-gutterElement { cursor: pointer; }
+.sv-note-gutter { min-width: 18px; }
+.sv-note-mark { display: inline-flex; color: var(--ls-link); cursor: pointer; }
+.sv-note-mark svg { width: 14px; height: 14px; }
+.sv-note-mark.differs { color: var(--ls-warning); border-bottom: 1px dashed currentcolor; }
+.sv-state { display: flex; flex-direction: column; align-items: center; gap: var(--ls-space-4); max-width: 460px; margin: 15vh auto 0; padding: var(--ls-space-4); text-align: center; color: var(--ls-desc); }
+.sv-state p { margin: 0; }
+.sv-rendered { height: 100%; box-sizing: border-box; overflow: auto; padding: var(--ls-space-6) max(var(--ls-space-6), calc(50% - 380px)); line-height: 1.6; overflow-wrap: anywhere; }
+.sv-rendered pre, .sv-rendered code { font-family: var(--ls-code-font); background: var(--ls-code-bg); border-radius: var(--ls-radius-sm); }
+.sv-rendered pre { padding: var(--ls-space-4); overflow: auto; overflow-wrap: normal; }
+.sv-rendered a { color: var(--ls-link); }
+.sv-rendered table { border-collapse: collapse; }
+.sv-rendered :is(th, td) { padding: var(--ls-space-1) var(--ls-space-3); border: 1px solid var(--ls-border); }
+.sv-image { color: var(--ls-desc); }
+
+/* ── Notes ──────────────────────────────────────────────────────── */
+.sv-right .sv-pane-body { overflow: auto; }
+.sv-note { margin: 0 var(--ls-space-4) var(--ls-space-3); padding: var(--ls-space-3); border: 1px solid var(--ls-border); border-radius: var(--ls-radius); background: var(--ls-bg); }
+.sv-note-head { display: flex; align-items: center; gap: var(--ls-space-1); font-size: var(--ls-text-sm); overflow-wrap: anywhere; }
+.sv-note-place { padding: 0; border: none; background: none; color: var(--ls-link); cursor: pointer; text-align: start; overflow-wrap: anywhere; }
+.sv-note-place:hover { text-decoration: underline; }
+.sv-note-meta { font-size: var(--ls-text-sm); color: var(--ls-desc); overflow-wrap: anywhere; }
+.sv-differs { display: flex; align-items: flex-start; gap: var(--ls-space-2); margin: var(--ls-space-2) 0; padding: var(--ls-space-1) var(--ls-space-2); border: 1px solid var(--ls-warning-border); border-radius: var(--ls-radius-sm); background: var(--ls-warning-bg); font-size: var(--ls-text-sm); }
+.sv-differs svg { width: 14px; height: 14px; flex-shrink: 0; }
+.sv-note-input { margin: var(--ls-space-2) 0; border: 1px solid var(--ls-input-border); border-radius: var(--ls-radius-sm); background: var(--ls-input-bg); }
+.sv-note-actions { display: flex; justify-content: flex-end; gap: var(--ls-space-2); }
+.sv-error { color: var(--ls-error); font-size: var(--ls-text-sm); }
+.sv-error:empty { display: none; }
+.sv-empty { margin: var(--ls-space-4); }
+
+/* ── Bring notes ────────────────────────────────────────────────── */
+.ls-dialog.sv-bring { width: min(960px, 94vw); max-height: 88vh; box-sizing: border-box; display: flex; flex-direction: column; }
+.sv-bring h2 { margin: 0; }
+.sv-bring-body { flex: 1; min-height: 0; overflow: auto; margin-top: var(--ls-space-4); }
+.sv-bring-group h3 { margin: var(--ls-space-4) 0 0; font-size: var(--ls-font-size); }
+.sv-bring-about, .sv-bring-label, .sv-bring-none { margin: 0; font-size: var(--ls-text-sm); color: var(--ls-desc); }
+.sv-bring-row { margin-top: var(--ls-space-3); padding: var(--ls-space-3); border: 1px solid var(--ls-border); border-radius: var(--ls-radius); }
+.sv-bring-head { display: flex; align-items: baseline; gap: var(--ls-space-2); font-weight: 600; overflow-wrap: anywhere; }
+.sv-bring-partial { margin: 0; padding: var(--ls-space-2); border: 1px solid var(--ls-warning-border); background: var(--ls-warning-bg); }
+.sv-bring-places { display: flex; flex-direction: column; gap: var(--ls-space-1); margin: var(--ls-space-2) 0; padding: 0; border: none; }
+.sv-bring-texts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: var(--ls-space-3); margin-top: var(--ls-space-2); }
+.sv-bring-text { min-width: 0; }
+.sv-bring-text pre { margin: var(--ls-space-1) 0 0; padding: var(--ls-space-2); max-height: 220px; overflow: auto; background: var(--ls-code-bg); border-radius: var(--ls-radius-sm); font-family: var(--ls-code-font); font-size: var(--ls-text-sm); }
+
+/* ── Narrow: the side panes lie over the file (NARROW_PX of sidePanes.ts), and the head keeps to two lines ── */
+.ls-source-viewer { container-type: inline-size; }
+@container (width < 760px) {
+  .sv-side { position: absolute; inset-block: 0; z-index: 5; width: min(340px, 90%); box-shadow: var(--ls-pane-shadow); }
+  .sv-left { inset-inline-start: 0; }
+  .sv-right { inset-inline-end: 0; }
+  .sv-head {
+    display: grid; align-items: center; gap: 0 var(--ls-space-2); padding: var(--ls-space-2) var(--ls-space-4);
+    grid-template: "title title check more" auto "left facts right right" auto "status status status status" auto / auto minmax(0, 1fr) auto auto;
+  }
+  .sv-head-main, .sv-head-side { display: contents; }
+  .sv-head h1 { grid-area: title; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sv-facts { grid-area: facts; flex-wrap: nowrap; margin: 0; overflow: hidden; white-space: nowrap; }
+  .sv-facts :is(.sv-kind, .sv-origin), .sv-versions, .sv-check-label { display: none; }
+  .sv-tag { overflow: hidden; text-overflow: ellipsis; }
+  .sv-check { grid-area: check; padding: var(--ls-space-2); }
+  .sv-head-more { grid-area: more; display: inline-flex; }
+  .sv-head-status { grid-area: status; text-align: start; }
+  .sv-pane-btn { width: auto; gap: var(--ls-space-2); padding: 0 var(--ls-space-3); font-size: var(--ls-text-sm); }
+  .sv-pane-btn-left { grid-area: left; }
+  .sv-pane-btn-right { grid-area: right; justify-self: end; }
+  .sv-pane-label { display: inline; }
+}

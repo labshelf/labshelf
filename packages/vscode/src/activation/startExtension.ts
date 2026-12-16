@@ -97,7 +97,7 @@ export async function startExtension(context: vscode.ExtensionContext, platform:
     cite: createReaderCite({ projects: writing.projects, activeSource: writing.activeSource }), projects: writing.projects, activeSource: writing.activeSource,
     sourceEditor: { ...libraryEditorDeps(controller, noteSource, platform.createDictionaries?.(context, writing.logger)), ...(outputSources ? { outputSources } : {}) },
     ...(platform.createEquationPort ? { createEquationPort: equationPortOf(context, controller, platform), createSourceFacts: sourceFactsOf(context, controller, platform) } : {}),
-    ...(paperObjects ? { paperObjects } : {}),
+    ...(paperObjects ? { paperObjects } : {}), ...(platform.createSources ? { createSources: platform.createSources } : {}),
     createGlossary: (services) => glossaryHost(services).port,
   });
 

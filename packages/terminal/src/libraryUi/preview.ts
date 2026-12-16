@@ -187,7 +187,7 @@ export function createFolderPreview(
   const total = options.directOnly ? papers.length : node.total;
   const subs = children.length;
   lines.push([
-    { text: `${total} paper${total === 1 ? "" : "s"}`, style: theme.dim },
+    { text: `${total} source${total === 1 ? "" : "s"}`, style: theme.dim },
     { text: subs ? ` · ${subs} subfolder${subs === 1 ? "" : "s"}` : "", style: theme.dim },
   ]);
   const counts = countByStatus(options.directOnly ? papers : listPapersUnderFolder(snapshot, node.rel));
@@ -223,8 +223,8 @@ export function createLibraryOverview(snapshot: LibrarySnapshot): Line[] {
   const counts = countByStatus(snapshot.papers.values());
   const withPdf = [...snapshot.papers.values()].filter(({ record }) => record.hasPdf !== false).length;
   const lines: Line[] = [
-    [{ text: "Library", style: theme.bold }],
-    [{ text: `${snapshot.papers.size} papers`, style: theme.dim }],
+    [{ text: "Sources", style: theme.bold }],
+    [{ text: `${snapshot.papers.size} sources`, style: theme.dim }],
     [],
     [{ text: `${STATUS_GLYPH.reading} ${counts.reading} reading`, style: theme.status.reading }],
     [{ text: `${STATUS_GLYPH.unread} ${counts.unread} unread`, style: theme.status.unread }],

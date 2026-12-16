@@ -64,6 +64,19 @@ body, #root { display: flex; flex-direction: column; }
 .ls-library.detail-collapsed .sash-detail:hover { background: var(--ls-focus); }
 /* PLATFORM: the pane and the placeholder set display, which beats the hidden attribute, so hidden is restated here. */
 .ls-tab-details > :is(.detail-pane, .detail-placeholder)[hidden] { display: none; }
+/* Below 640px the two columns do not fit, so the details lie under the list; the toggle in the list header still hides them. */
+.ls-library.has-detail { container: list-frame / inline-size; position: relative; }
+@container list-frame (max-width: 640px) {
+  .ls-library:not(.has-sidebar) > :is(.list-pane, .ls-tab-details) { --split: max(50%, min(300px, 65%)); position: absolute; left: 0; right: 0; }
+  .ls-library:not(.has-sidebar) > .list-pane { top: 0; bottom: calc(100% - var(--split)); }
+  .ls-library:not(.has-sidebar) > .ls-tab-details { top: var(--split); bottom: 0; min-width: 100%; max-width: 100%; border-left: none; border-top: 1px solid var(--ls-sidebar-border); }
+  .ls-library.detail-collapsed > .list-pane { bottom: 0; }
+  .ls-library:not(.has-sidebar) > .sash-detail { display: none; }
+  .ls-library:not(.has-sidebar) > .list-pane > .ls-page-heading { padding-top: var(--ls-space-5); }
+  .ls-library:not(.has-sidebar) .list-header { margin-bottom: var(--ls-space-4); }
+  .ls-library:not(.has-sidebar) .kind-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ls-library:not(.has-sidebar) .kind-btn { flex-shrink: 0; }
+}
 .ls-library .detail-toggle { margin-left: var(--ls-space-1); }
 
 /* ── Details surface ────────────────────────────────────────────── */
@@ -124,6 +137,11 @@ body, #root { display: flex; flex-direction: column; }
 .ls-library .list-header .ls-search:focus-within { border-color: var(--ls-focus); background: var(--ls-input-bg); }
 .ls-library .list-header .ls-search input { font-size: var(--ls-text-md); }
 .ls-library .list-header .ls-search > svg { width: 14px; height: 14px; }
+/* In a narrow list Share and Import / Export show only their icon, so Add and the details toggle stay in view; their names remain for a screen reader. */
+@container list-pane (max-width: 470px) {
+  .ls-library .list-header { margin-inline: var(--ls-space-7); }
+  .ls-library .list-header > .ls-btn:not([data-act="new"], [data-act="empty-trash"]) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .ls-library .ls-search-key {
   padding: 0 var(--ls-space-3); border: none; border-radius: var(--ls-radius); background: color-mix(in srgb, var(--ls-fg) 9%, transparent); color: var(--ls-desc);
   font-family: var(--ls-mono); font-size: var(--ls-text-sm); line-height: 16px;
@@ -165,3 +183,12 @@ body, #root { display: flex; flex-direction: column; }
 }
 .ls-pane-frame .sash::before,
 .ls-pane-frame .ls-editor-sash::before { inset: 0; }
+
+/* ── Add a source (a form dialog, mounted on the body) ── */
+.ls-source-form { display: flex; flex-direction: column; gap: var(--ls-space-5); }
+.ls-source-field { display: flex; flex-direction: column; gap: var(--ls-space-2); }
+.ls-source-field > label { color: var(--ls-desc); font-size: var(--ls-text-md); }
+.ls-source-hint { color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.ls-source-error { color: var(--ls-error); font-size: var(--ls-text-sm); }
+.ls-source-status { display: flex; align-items: center; gap: var(--ls-space-3); color: var(--ls-desc); }
+.ls-source-status[hidden], .ls-source-error[hidden] { display: none; }

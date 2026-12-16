@@ -6,6 +6,7 @@
 // CONTRACT: documents/contracts/collaboration.md#space-papers
 import type { Map as YMap } from "yjs";
 import type { ShareConnection } from "../collab/session/index.js";
+import { isShareableItem } from "../sources/index.js";
 import { formatInvite } from "../collab/index.js";
 import { deriveSha256Hex } from "../hash/index.js";
 import { isRecord } from "../guards/index.js";
@@ -121,14 +122,14 @@ function deriveInfo(record: PaperRecord, pdf: HeldPdf | undefined): SpacePaperIn
   };
 }
 
-/** Writes `info` for every paper of the Space this library holds, and remembers which PDF each hash names. */
+/** Writes `info` for every paper and book of the Space this library holds, and remembers which PDF each hash names. */
 async function publishPapers(deps: SpaceShareDeps, spaceId: string, held: Map<string, HeldPdf | null>, served: Map<string, string>): Promise<void> {
   const space = await readSpace(deps, spaceId);
   if (!space) { return; }
   const library = deps.papers();
   for (const ref of space.papers) {
     const record = library.get(ref.id)?.record;
-    if (!record || record.trashedAt) { continue; }
+    if (!record || record.trashedAt || !isShareableItem(record)) { continue; }
     if (!held.has(ref.id)) {
       const bytes = await deps.readPdf(ref.id);
       held.set(ref.id, bytes ? { sha256: await deriveSha256Hex(bytes), bytes: bytes.length } : null);
@@ -192,13 +193,15 @@ export interface DownloadSpacePapersOutcome {
   present: string[];
   /** Titles of papers imported without their PDF, since no peer could send it. */
   missingPdfs: string[];
+  /** Items no member sent the details of, such as a kind that cannot be shared; nothing was imported for them. */
+  withoutInfo: string[];
 }
 
 /** A Space folder becomes a library folder of the same name, its subfolders inside it; a single paper goes in as it is. */
 export async function downloadSpacePapers(connection: ShareConnection, deps: SpaceShareDeps, request: DownloadSpacePapersRequest): Promise<DownloadSpacePapersOutcome> {
   const space = await readSpace(deps, request.spaceId);
   if (!space) { throw new Error("This Space cannot be read, so its papers cannot be downloaded."); }
-  const outcome: DownloadSpacePapersOutcome = { added: [], present: [], missingPdfs: [] };
+  const outcome: DownloadSpacePapersOutcome = { added: [], present: [], missingPdfs: [], withoutInfo: [] };
   const library = deps.papers();
   const taken = [...library.keys()];
   const { what, ctx } = request;
@@ -207,15 +210,16 @@ export async function downloadSpacePapers(connection: ShareConnection, deps: Spa
     if (!ref) { return; }
     if (library.has(paperId) || taken.includes(paperId)) { outcome.present.push(paperId); return; }
     const info = readPaperInfo(ref);
+    if (!info) { outcome.withoutInfo.push(paperId); return; }
     let pdf: Uint8Array | undefined;
-    if (info?.pdf) {
+    if (info.pdf) {
       pdf = await fetchPdf(connection, info.pdf.sha256, deps, paperId);
       if (!pdf) { outcome.missingPdfs.push(info.title); }
     }
     const record = await createPaper(ctx, taken, dir, {
       citeKey: paperId,
-      fields: { title: info?.title ?? paperId, ...(info?.authors ? { authors: [...info.authors] } : {}), ...(info?.year === undefined ? {} : { year: info.year }),
-        ...(info?.doi ? { doi: info.doi } : {}), ...(info?.url ? { url: info.url } : {}) },
+      fields: { title: info.title, ...(info.authors ? { authors: [...info.authors] } : {}), ...(info.year === undefined ? {} : { year: info.year }),
+        ...(info.doi ? { doi: info.doi } : {}), ...(info.url ? { url: info.url } : {}) },
       pdf,
       sourceName: `Space "${space.name}"`,
     });
@@ -236,7 +240,7 @@ export async function downloadSpacePapers(connection: ShareConnection, deps: Spa
   }
   if (what.kind === "space") { await downloadFolder(undefined, await freeFolder(ctx, request.destination, space.name)); }
   await ctx.logger.log("INFO", LOG_MODULE, "Downloaded papers of a shared Space", {
-    spaceId: request.spaceId, added: outcome.added.length, present: outcome.present.length, missingPdfs: outcome.missingPdfs.length,
+    spaceId: request.spaceId, added: outcome.added.length, present: outcome.present.length, missingPdfs: outcome.missingPdfs.length, withoutInfo: outcome.withoutInfo.length,
   });
   return outcome;
 }

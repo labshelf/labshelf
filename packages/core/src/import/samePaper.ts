@@ -1,6 +1,7 @@
 // Decides whether records describe the same work: two bibliographic records, a queried paper against the library, and a PDF against the library's papers without one.
 import { deriveFamilyName, normalizeText, normalizeTitleForMatch, type PaperIdentityQuery } from "../library/index.js";
 import type { PaperRecord } from "../model/index.js";
+import { deriveSourceIdentity, deriveSourceKind, type SourceKind } from "../sources/index.js";
 import { countCommon } from "../text/index.js";
 import {
   arxivIdOfRecord,
@@ -92,21 +93,38 @@ export function deriveSurname(name: string): string {
   return folded.replace(/[^a-z\s-]/g, " ").trim().split(/\s+/).pop() ?? "";
 }
 
-// Library lookup: a DOI or arXiv id settles it; otherwise the normalised title must match and the years must not disagree.
+// Library lookup: a repo, web page, talk or transcript is settled by its source; for the other kinds a DOI or arXiv id settles it, else the
+// normalised title must match within comparable kinds and the years must not disagree.
 // CONTRACT: documents/contracts/library-format.md#paper-identity
 
 /** What the lookup reads of a library paper; a record with fewer fields only matches on the ones it has. */
-export type LibraryPaperIdentity = Pick<PaperRecord, "id"> & Partial<Pick<PaperRecord, "doi" | "url" | "arxiv" | "title" | "year">>;
+export type LibraryPaperIdentity = Pick<PaperRecord, "id"> & Partial<Pick<PaperRecord, "doi" | "url" | "arxiv" | "title" | "year" | "kind" | "unknownKind" | "source">>;
 
 // Shorter titles ("Introduction", "Editorial") are too common to identify a paper.
 const MIN_TITLE_CHARS = 20;
 
 /**
  * The library's one identity check, used by every add path: the same DOI, the same arXiv id (from an arXiv id, a
- * 10.48550 DOI or an arxiv.org link on either side), or the same normalised title with years at most one apart.
+ * 10.48550 DOI or an arxiv.org link on either side), or the same normalised title with years at most one apart and the
+ * same kind, where a paper and a book count as one (an item whose kind this version does not know never matches by
+ * title). A repo matches only the same origin and commit, a web page or talk only the same address, and a
+ * transcript only the same content hash; none of them ever matches by DOI, arXiv id or title, so two commits of a repo
+ * stay two items.
  * @returns the library record describing the queried paper, if any
  */
 export function findInLibrary<T extends LibraryPaperIdentity>(records: readonly T[], query: PaperIdentityQuery): T | undefined {
+  const kind = deriveSourceKind(query);
+  if (isIdentifiedBySource(kind)) {
+    const identity = deriveSourceIdentity(query);
+    return identity === undefined ? undefined : records.find((r) => deriveSourceIdentity(r) === identity);
+  }
+  return findByIdsOrTitle(records.filter((r) => !isIdentifiedBySource(deriveSourceKind(r))), query, kind);
+}
+
+const KINDS_IDENTIFIED_BY_SOURCE: ReadonlySet<SourceKind> = new Set<SourceKind>(["repo", "dataset", "web", "talk", "transcript"]);
+const isIdentifiedBySource = (kind: SourceKind): boolean => KINDS_IDENTIFIED_BY_SOURCE.has(kind);
+
+function findByIdsOrTitle<T extends LibraryPaperIdentity>(records: readonly T[], query: PaperIdentityQuery, kind: SourceKind): T | undefined {
   const doi = query.doi ? (extractDoi(query.doi) ?? query.doi).toLowerCase() : undefined;
   if (doi) {
     const hit = records.find((r) => r.doi?.toLowerCase() === doi);
@@ -119,9 +137,15 @@ export function findInLibrary<T extends LibraryPaperIdentity>(records: readonly 
   }
   const title = query.title ? normalizeTitleForMatch(query.title) : "";
   if (title.length < MIN_TITLE_CHARS) return undefined;
-  return records.find((r) =>
-    r.title !== undefined && normalizeTitleForMatch(r.title) === title && !(query.year && r.year && Math.abs(query.year - r.year) > 1));
+  const alike = records.filter((r) =>
+    r.title !== undefined && areTitlesComparable(r, kind) && normalizeTitleForMatch(r.title) === title && !(query.year && r.year && Math.abs(query.year - r.year) > 1));
+  return alike.find((r) => deriveSourceKind(r) === kind) ?? alike[0];
 }
+
+// A book's PDF is often imported as a paper, so the two compare with each other.
+const titleGroup = (kind: SourceKind): SourceKind => (kind === "book" ? "paper" : kind);
+const areTitlesComparable = (record: LibraryPaperIdentity, kind: SourceKind): boolean =>
+  record.unknownKind === undefined && titleGroup(deriveSourceKind(record)) === titleGroup(kind);
 
 /** @returns an ImportDeps `findPaper` over the papers an app knows: the id `findInLibrary` finds for a query */
 export function createPaperFinder(papers: readonly LibraryPaperIdentity[]): (query: PaperIdentityQuery) => string | undefined {

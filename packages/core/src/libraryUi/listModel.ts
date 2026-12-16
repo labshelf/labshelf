@@ -5,6 +5,8 @@ import {
 import type { PaperRecord } from "../model/index.js";
 import type { LibraryViewState, SortDir, SortColumn } from "./store/index.js";
 import type { PaperStats, SimilarPaper } from "./protocol/index.js";
+import { deriveSourceKind } from "../sources/index.js";
+import { countKinds, hasOtherKinds, isReadAsPdf, type KindCount } from "./sourceModel.js";
 
 const SEP = "/";
 
@@ -14,7 +16,7 @@ export interface ListPaper extends PaperRecord {
   folderPath: string;
   /** Holder folder relative to the open folder, " / "-joined; empty when directly inside. */
   relFolder: string;
-  /** Whether the paper's folder holds its PDF. */
+  /** Whether the item is read as a PDF and its folder holds one. */
   hasPdf: boolean;
 }
 
@@ -24,7 +26,7 @@ const NO_PDF_DIRS: ReadonlySet<string> = new Set();
 export function listPapersUnder(all: readonly PaperRecord[], folder: string, pdfDirs: ReadonlySet<string> = NO_PDF_DIRS): ListPaper[] {
   return all
     .filter((p) => isUnderDir(p.path, folder, SEP) && p.path !== folder)
-    .map((p) => ({ ...p, folderPath: deriveParentDir(p.path, SEP), relFolder: deriveRelativeFolder(p.path, folder, SEP), hasPdf: pdfDirs.has(p.path) }));
+    .map((p) => ({ ...p, folderPath: deriveParentDir(p.path, SEP), relFolder: deriveRelativeFolder(p.path, folder, SEP), hasPdf: isReadAsPdf(p) && pdfDirs.has(p.path) }));
 }
 
 /** Papers a search lets through. A search also matches the folder path shown in the row. */
@@ -36,8 +38,10 @@ export function findPapersInScope(papers: ListPaper[], query: Query): ListPaper[
 export interface ListScope {
   /** Every paper under the open folder, nested ones included. */
   inFolder: ListPaper[];
-  /** The papers the search lets through, unsorted. */
+  /** The items the search and the kind filter let through, unsorted. */
   shown: ListPaper[];
+  /** The kinds the search finds, with their counts, before the kind filter; null when the collection holds only papers. */
+  kinds: KindCount[] | null;
   /** The search terms to highlight. */
   terms: string[];
 }
@@ -47,14 +51,18 @@ export interface ListView extends ListScope {
   rows: ListPaper[];
 }
 
-type ScopeInputs = Pick<LibraryViewState, "papers" | "folder" | "pdfDirs" | "query"> & Partial<Pick<LibraryViewState, "place" | "trashed">>;
+type ScopeInputs = Pick<LibraryViewState, "papers" | "folder" | "pdfDirs" | "query"> & Partial<Pick<LibraryViewState, "place" | "trashed" | "kindFilter">>;
 
 /** In Trash the scope is every trashed paper across all folders; elsewhere the papers under the open folder. */
 export function deriveScope(s: ScopeInputs): ListScope {
   const query = parseQuery(s.query);
   const inFolder = s.place === "trash" ? listPapersUnder(s.trashed ?? [], PAPERS_DIR, s.pdfDirs) : listPapersUnder(s.papers, s.folder, s.pdfDirs);
-  const shown = findPapersInScope(inFolder, query);
-  return { inFolder, shown, terms: query.terms };
+  const found = findPapersInScope(inFolder, query);
+  // A collection of papers alone shows no filter, so one left over from before must not hide anything.
+  const mixed = hasOtherKinds(s.place === "trash" ? s.trashed ?? [] : s.papers);
+  const filter = mixed ? s.kindFilter ?? null : null;
+  const shown = filter === null ? found : found.filter((p) => deriveSourceKind(p) === filter);
+  return { inFolder, shown, kinds: mixed ? countKinds(found, filter) : null, terms: query.terms };
 }
 
 export function deriveListView(s: ScopeInputs & Pick<LibraryViewState, "sortKey" | "sortDir" | "stats">): ListView {

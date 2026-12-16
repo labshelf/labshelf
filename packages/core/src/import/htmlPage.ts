@@ -1,4 +1,5 @@
 // Reads HTML into evidence about a paper: tolerant tag reading without a DOM, the RawPage shape the in-tab probe also produces, and the author-address evidence on a page.
+import { dropBetween } from "../encoding/index.js";
 import type { DetectedIds } from "./identifiers/index.js";
 import type { ResolvedMetadata } from "./registries/index.js";
 
@@ -85,10 +86,35 @@ export function decodeEntities(text: string): string {
 /** Attributes of one tag, keys lower-cased, values entity-decoded. */
 function parseAttributes(tag: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of tag.matchAll(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) {
+  for (const m of tag.matchAll(/(?<![-a-zA-Z0-9_:.])([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) {
     out[m[1]!.toLowerCase()] = decodeEntities(m[3] ?? m[4] ?? m[5] ?? "");
   }
   return out;
+}
+
+/**
+ * Walks the opening tags of `names`, in document order.
+ * SECURITY: a page repeats what it likes, so the walk ends at a tag without a `>`, which no later one can have either.
+ */
+function* walkTags(html: string, names: string): Generator<{ tag: string; start: number; end: number }> {
+  const opener = new RegExp(`<(?:${names})\\b`, "gi");
+  for (let found = opener.exec(html); found !== null; found = opener.exec(html)) {
+    const end = html.indexOf(">", found.index) + 1;
+    if (end === 0) { return; }
+    yield { tag: html.slice(found.index, end), start: found.index, end };
+    opener.lastIndex = end;
+  }
+}
+
+const MAX_LINK_TEXT = 300;
+
+/** The `<a>` elements whose content is short enough to be a label. */
+function* walkLinks(html: string): Generator<{ tag: string; content: string; start: number; end: number }> {
+  for (const { tag, start, end } of walkTags(html, "a")) {
+    const after = html.slice(end, end + MAX_LINK_TEXT + "</a>".length);
+    const length = after.search(/<\/a>/i);
+    if (length >= 0) { yield { tag, content: after.slice(0, length), start, end: end + length + "</a>".length }; }
+  }
 }
 
 /** @returns the URL resolved against `base`, or undefined for a script, blob, data or non-http(s) link */
@@ -104,8 +130,8 @@ function resolveAbsoluteHttpUrl(raw: string | undefined, base: string): string |
 
 /** @returns each non-empty `<meta>` as its lowercased name or property and its trimmed content, in document order */
 function* walkMetaPairs(html: string): Generator<{ key: string; value: string }> {
-  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
-    const a = parseAttributes(m[0]);
+  for (const { tag } of walkTags(html, "meta")) {
+    const a = parseAttributes(tag);
     const key = (a["name"] ?? a["property"] ?? "").trim().toLowerCase();
     const value = (a["content"] ?? "").trim();
     if (value) yield { key, value };
@@ -132,13 +158,12 @@ function plainText(html: string): string {
 /** @returns the page's mailto links, each with the text around it, capped */
 function findMailtos(html: string): RawMailto[] {
   const links: RawMailto[] = [];
-  for (const m of html.matchAll(/<a\b([^>]*)>([\s\S]{0,300}?)<\/a>/gi)) {
-    const href = parseAttributes(m[1] ?? "")["href"];
+  for (const { tag, content, start, end } of walkLinks(html)) {
+    const href = parseAttributes(tag)["href"];
     if (!href || !/^mailto:/i.test(href)) continue;
-    const start = m.index ?? 0;
     const before = plainText(html.slice(Math.max(0, start - 3 * WINDOW_BEFORE), start)).slice(-WINDOW_BEFORE);
-    const text = plainText(m[2] ?? "");
-    const after = plainText(html.slice(start + m[0].length, start + m[0].length + 3 * WINDOW_AFTER)).slice(0, WINDOW_AFTER);
+    const text = plainText(content);
+    const after = plainText(html.slice(end, end + 3 * WINDOW_AFTER)).slice(0, WINDOW_AFTER);
     links.push({ href, text, context: `${before} ${text} ${after}` });
     if (links.length === MAX_LINKS) break;
   }
@@ -177,8 +202,12 @@ export function parseHtmlPage(html: string, pageUrl: string): RawPage {
 
 // TRAP: IEEE Xplore's Angular shell ships `<title><!----><!----></title>` ahead of the real title.
 function firstNonEmptyTitle(html: string): string {
-  for (const m of html.matchAll(/<title[^>]*>([\s\S]*?)<\/title>/gi)) {
-    const text = decodeEntities(m[1]!.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim());
+  const closer = /<\/title>/gi;
+  for (const { end } of walkTags(html, "title")) {
+    closer.lastIndex = end;
+    const close = closer.exec(html)?.index;
+    if (close === undefined) return "";
+    const text = decodeEntities(dropBetween(html.slice(end, close), "<!--", "-->", "").replace(/\s+/g, " ").trim());
     if (text) return text;
   }
   return "";
@@ -202,20 +231,20 @@ function pdfLinksOf(html: string, pageUrl: string): RawPdfCandidate[] {
     pdfLinks.push({ url, kind });
   };
 
-  for (const m of html.matchAll(/<(embed|iframe|object)\b[^>]*>/gi)) {
-    const a = parseAttributes(m[0]);
+  for (const { tag } of walkTags(html, "embed|iframe|object")) {
+    const a = parseAttributes(tag);
     const src = a["src"] ?? a["data"];
     if (a["type"] === "application/pdf" || (src && /\.pdf|\/pdf/i.test(src))) add(src, "embed");
   }
-  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
-    const a = parseAttributes(m[0]);
+  for (const { tag } of walkTags(html, "link")) {
+    const a = parseAttributes(tag);
     if ((a["rel"] ?? "").toLowerCase() === "alternate" && a["type"] === "application/pdf") add(a["href"], "alternate");
   }
-  for (const m of html.matchAll(/<a\b([^>]*)>([\s\S]{0,300}?)<\/a>/gi)) {
-    const a = parseAttributes(m[1] ?? "");
+  for (const { tag, content } of walkLinks(html)) {
+    const a = parseAttributes(tag);
     const href = a["href"];
     if (!href) continue;
-    const label = `${(m[2] ?? "").replace(/<[^>]+>/g, " ")} ${a["title"] ?? ""} ${a["aria-label"] ?? ""} ${a["class"] ?? ""}`;
+    const label = `${content.replace(/<[^>]+>/g, " ")} ${a["title"] ?? ""} ${a["aria-label"] ?? ""} ${a["class"] ?? ""}`;
     if (a["type"] === "application/pdf" || /(^|[^a-z])pdf([^a-z]|$)/i.test(label)) add(href, "labelled");
     else if (/\.pdf(?:[?#]|$)|\/pdf(?:direct|ft)?\/|\/epdf\//i.test(href)) add(href, "href");
   }
@@ -223,8 +252,8 @@ function pdfLinksOf(html: string, pageUrl: string): RawPdfCandidate[] {
 }
 
 function doiLinksOf(html: string): string[] {
-  return [...html.matchAll(/href\s*=\s*["']([^"']*doi\.org\/10\.[^"']+)["']/gi)]
-    .map((m) => decodeEntities(m[1]!))
+  return [...html.matchAll(/href\s*=\s*["']([^"']*)["']/gi)]
+    .flatMap((m) => (/doi\.org\/10\../i.test(m[1]!) ? [decodeEntities(m[1]!)] : []))
     .slice(0, 20);
 }
 
@@ -235,8 +264,9 @@ function doiLinksOf(html: string): string[] {
  */
 export function findRedirectUrls(html: string, pageUrl: string): string[] {
   const out: string[] = [];
-  for (const m of html.matchAll(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi)) {
-    const content = parseAttributes(m[0])["content"] ?? "";
+  for (const { tag } of walkTags(html, "meta")) {
+    if (!/http-equiv\s*=\s*["']?refresh/i.test(tag)) continue;
+    const content = parseAttributes(tag)["content"] ?? "";
     const target = /url\s*=\s*['"]?([^'"]+)/i.exec(content)?.[1];
     const url = resolveAbsoluteHttpUrl(target, pageUrl);
     if (url) out.push(url);

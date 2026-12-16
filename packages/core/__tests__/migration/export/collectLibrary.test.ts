@@ -3,6 +3,8 @@ import type { Annotation, PaperRecord } from "@labshelf/core";
 
 import { collectLibraryForExport } from "../../../src/migration/export/collectLibrary";
 import type { MigrationCollection } from "../../../src/migration/model";
+import { buildLibraryExport } from "../../../src/migration/export/buildLibraryExport";
+import { unzipSync, strFromU8 } from "fflate";
 import { makeHarness, PAPERS, pdfBytes, type MutationHarness } from "../../support/mutationHarness";
 
 type Seed = Partial<PaperRecord> & { id: string; title: string };
@@ -312,5 +314,46 @@ describe("collectLibraryForExport PDF and bundle path", () => {
     const van = await seed(h, "van", { id: "v", title: "Sonata", authors: ["Ludwig van Beethoven"], year: 1801 }, { pdf: true });
     const result = await collectLibraryForExport(h.ctx, [van], options);
     expect(result.papers[0]!.bundlePath).toBe("files/van Beethoven 1801 - Sonata");
+  });
+});
+
+describe("items that are not papers", () => {
+  const COMMIT = "a".repeat(40);
+  const sha256 = "b".repeat(64);
+
+  async function build() {
+    const h = makeHarness();
+    const web = await seed(h, "page", { id: "page", title: "A page", kind: "web", description: "What the page says", source: { kind: "web", url: "https://example.org/", capturedAt: "2026-01-01T00:00:00.000Z", sha256 } });
+    const talk = await seed(h, "log", { id: "log", title: "A log", kind: "transcript", summary: "The abstract", description: "One line", source: { kind: "transcript", sha256 } });
+    const repo = await seed(h, "repo", { id: "repo", title: "A repo", kind: "repo", source: { kind: "repo", origin: "https://example.org/a/b", commit: COMMIT, tag: "v1" } });
+    const file = (path: string, stored: boolean) => ({ path, bytes: 3, sha256, stored });
+    const data = await seed(h, "data", { id: "data", title: "Some data", kind: "dataset", source: { kind: "dataset", files: [file("data/sub/a.csv", true), file("data/big.bin", false), file("data/gone.csv", true)] } });
+    for (const [path, text] of [["page/page.md", "# Page"], ["page/page.html", "<p>"], ["page/metadata.yaml", "x"], ["log/transcript.jsonl", "{}"], ["data/data/sub/a.csv", "a,b"]] as const) {
+      const target = `${PAPERS}/${path}`;
+      await h.fs.ensureDir(target.slice(0, target.lastIndexOf("/")));
+      await h.fs.writeText(target, text);
+    }
+    const built = await buildLibraryExport(h.ctx, [web, talk, repo, data], { embed: false, date: new Date(2026, 0, 2), readAnnotations: async () => [] });
+    return Object.fromEntries(Object.entries(unzipSync(built.bytes)).map(([name, bytes]) => [name, strFromU8(bytes)]));
+  }
+
+  it("export their stored files as attachments and name the ones the library does not hold", async () => {
+    const entries = await build();
+    const root = "files/Unknown - ";
+    expect(Object.keys(entries).filter((name) => name.startsWith("files/")).sort()).toEqual([`${root}A log/transcript.jsonl`, `${root}A page/page.html`, `${root}A page/page.md`, `${root}Some data/data/sub/a.csv`]);
+    expect(entries[`${root}Some data/data/sub/a.csv`]).toBe("a,b");
+    for (const file of ["library.bib", "library.ris", "library.rdf"]) { expect(entries[file]).toContain(`${root}A page/page.md`); }
+    expect(entries["README.txt"]).toContain("data/big.bin");
+    expect(entries["README.txt"]).toContain("data/gone.csv");
+    expect(entries["README.txt"]).not.toContain("a.csv\n    - data/sub");
+  });
+
+  it("export the description, and the origin and commit of a repo", async () => {
+    const entries = await build();
+    const items = new Map((JSON.parse(entries["library.json"]!) as { id: string; abstract?: string; note?: string }[]).map((item) => [item.id, item]));
+    expect(items.get("page")).toMatchObject({ abstract: "What the page says" });
+    expect(items.get("log")).toMatchObject({ abstract: "The abstract", note: "One line" });
+    expect(items.get("repo")!.note).toBe(`Repository: https://example.org/a/b\nCommit: ${COMMIT}\nTag: v1`);
+    for (const file of ["library.bib", "library.ris"]) { expect(entries[file]).toContain(`Commit: ${COMMIT}`); }
   });
 });

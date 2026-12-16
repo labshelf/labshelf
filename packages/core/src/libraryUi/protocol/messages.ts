@@ -9,6 +9,7 @@ import { readRequestParams } from "../../qmd/item/index.js";
 import { isNoteFileRequest, type NoteFileReply, type NoteFileRequest } from "../../qmd/index.js";
 import { isBoolean, isCount, isNonEmptyString, isNonEmptyStringList, isString, isStringArray } from "../../guards/index.js";
 import { isLibraryPath, isProjectPath } from "../../path/index.js";
+import { isSourceAddForm, type SourceAddForm, type SourceAddResult, type SourceUpdateResult, type SourceVerifyResult } from "./sources.js";
 import { type AllProjectsToHost, type HostToAllProjects, parseAllProjectsMessage } from "../../writing/allProjects/index.js";
 
 /** What the host shows before an import writes anything: counts, the target folder and every item with its state. */
@@ -76,6 +77,18 @@ export type UiToHost =
   /** An identifier (arXiv id, DOI, dblp key, PMC id or PMID) or a link naming one, imported into `folder`. */
   | { type: "paper.importIdentifier"; input: string; folder: string }
   | { type: "paper.addFrom"; folder: string; sourceId: string; ifNoPdf: MissingPdfAction; retryPdf: boolean }
+  /** Adds a source of another kind than paper into `folder`; the view makes `requestId` and the host echoes it in `source.addResult`. The host asks for files itself. */
+  | { type: "source.add"; requestId: string; folder: string; form: SourceAddForm }
+  /** Adds the commit the repo's branch points to now as an item of its own; answered with `source.addResult`. */
+  | { type: "source.addVersion"; requestId: string; id: string }
+  /** Stops a running `source.add` or `source.addVersion`. */
+  | { type: "source.cancel"; requestId: string }
+  /** Asks whether a repo has a newer commit; answered with `source.updateResult`. */
+  | { type: "source.checkUpdate"; id: string }
+  /** Compares a dataset's files with what was added; answered with `source.verifyResult`. */
+  | { type: "source.verify"; id: string }
+  /** Opens a source that is not read in the PDF reader, for reading only; `file` names one file of a repo or dataset. */
+  | { type: "source.open"; id: string; file?: string }
   | { type: "annotations.export"; id: string }
   | { type: "project.openSource"; project: string; file: string; line: number }
   /** Opens a note listed under Used in. */
@@ -115,6 +128,9 @@ export type HostToUi =
   /** Answers a `paper.noteFile` with the same `requestId`. */
   | NoteFileReply
   | { type: "similar"; id: string; items: SimilarPaper[] }
+  | { type: "source.addResult"; requestId: string; result: SourceAddResult }
+  | { type: "source.updateResult"; id: string; result: SourceUpdateResult }
+  | { type: "source.verifyResult"; id: string; result: SourceVerifyResult }
   /** Answers `paper.citeKeyUses`: the citations of the paper's cite key in project sources, the files holding them, and the notes linking to it. */
   | { type: "citeKeyUses"; id: string; citations: number; files: number; notes: number }
   | { type: "sidecarChanged"; id: string | null }
@@ -311,6 +327,12 @@ const SHAPES: Record<UiToHost["type"], Record<string, FieldCheck>> = {
   "paper.add": { folder: isLibraryPath },
   "paper.importIdentifier": { input: isNonEmptyString, folder: isLibraryPath },
   "paper.addFrom": { folder: isLibraryPath, sourceId: isNonEmptyString, ifNoPdf: (v) => v === "ask" || v === "save" || v === "open" || v === "author", retryPdf: isBoolean },
+  "source.add": { requestId: isNonEmptyString, folder: isLibraryPath, form: isSourceAddForm },
+  "source.addVersion": { requestId: isNonEmptyString, id: isNonEmptyString },
+  "source.cancel": { requestId: isNonEmptyString },
+  "source.checkUpdate": { id: isNonEmptyString },
+  "source.verify": { id: isNonEmptyString },
+  "source.open": { id: isNonEmptyString, file: (v) => v === undefined || isProjectPath(v) },
   "annotations.export": { id: isNonEmptyString },
   "project.openSource": { project: isNonEmptyString, file: isProjectPath, line: isCount },
   "note.open": { ref: isNoteRef },

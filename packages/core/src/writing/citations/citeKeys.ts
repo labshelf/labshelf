@@ -1,4 +1,4 @@
-/** Finds and writes the cite keys of a project's sources: scanning a LaTeX or Typst source for citations and headings, where a key is being typed, the citation text and page argument, the words of the Cite from Library pickers, the suggestion for an undefined key, and papers by cite key. */
+/** Finds and writes the cite keys of a project's sources: scanning a LaTeX or Typst source for citations and headings, where a key is being typed, the citation text and page argument, the words of the Cite from Sources pickers, the suggestion for an undefined key, and papers by cite key. */
 
 import type { Annotation, PaperRecord } from "../../model/index.js";
 import { deriveCiteKeySlug, STATUS_LABEL } from "../../library/index.js";
@@ -256,7 +256,7 @@ export interface PickText {
 
 export const CITE_WITHOUT_PAGE = "Cite without a page";
 
-/** The label, description and detail the Cite from Library picker shows for a paper. */
+/** The label, description and detail the Cite from Sources picker shows for a paper. */
 export function derivePaperPickText(paper: PaperRecord): PickText {
   return {
     label: paper.title,

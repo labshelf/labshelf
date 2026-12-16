@@ -2,9 +2,9 @@
 import { promises as fs, type Stats } from "node:fs";
 import * as path from "node:path";
 
+import { ToolRefusal } from "../../mcp/index.js";
 import { isInside } from "../../path/index.js";
 import { deckRootOf, type DeckPath } from "../index.js";
-import { ToolRefusal } from "./deckToolArgs.js";
 
 const OUTSIDE = "The deck folder resolves outside the project.";
 

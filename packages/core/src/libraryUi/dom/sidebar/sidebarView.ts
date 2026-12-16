@@ -167,7 +167,7 @@ const renderNoLibraryNote = (): HTMLElement => renderElement("p", { class: "tree
 
 function appendLibrary(t: SidebarState, tree: LibraryTree, frag: DocumentFragment): void {
   const open = !t.collapsed.has("library");
-  const body = appendPane(frag, "library", renderSectionRow("library", "Library", open), open);
+  const body = appendPane(frag, "library", renderSectionRow("library", "Sources", open), open);
   if (!open) return;
   body.classList.add("tree-pane-stack");
   body.append(renderAllPapersRow(tree.total(), t.current === PAPERS_DIR));
@@ -183,7 +183,7 @@ function appendLibrary(t: SidebarState, tree: LibraryTree, frag: DocumentFragmen
 /** The Library heading with the choices in its body: drawn even before a library tree exists. */
 function appendNoLibraryLibrary(t: SidebarState, choices: readonly SidebarLibraryChoice[], frag: DocumentFragment): void {
   const open = !t.collapsed.has("library");
-  const body = appendPane(frag, "library", renderSectionRow("library", "Library", open), open);
+  const body = appendPane(frag, "library", renderSectionRow("library", "Sources", open), open);
   if (open) body.append(renderNoLibrary(choices));
 }
 
@@ -306,7 +306,7 @@ function renderFolderRow(name: string, path: string, s: FolderRowState): HTMLEle
 
 /** A tag over the whole library; `current` when the list's search is exactly that tag. */
 function renderTagRow(tag: string, count: number, current: boolean): HTMLElement {
-  return renderTreeItem(`tag:${tag}`, GROUP_ROW_DEPTH, current, { "data-tag": tag, "aria-current": current ? "true" : undefined, "aria-selected": "false", title: `Show papers tagged ${tag}` },
+  return renderTreeItem(`tag:${tag}`, GROUP_ROW_DEPTH, current, { "data-tag": tag, "aria-current": current ? "true" : undefined, "aria-selected": "false", title: `Show sources tagged ${tag}` },
     `<span class="tree-twisty leaf">${renderIcon("chevron-down")}</span><span class="tree-label"><span class="tree-hash" aria-hidden="true">#</span>${escapeHtml(tag)}</span>${countHtml(count)}`);
 }
 

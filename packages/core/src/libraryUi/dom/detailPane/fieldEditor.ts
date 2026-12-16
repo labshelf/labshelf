@@ -7,6 +7,7 @@
 import { extractDoi, normalizeDoiCandidate } from "../../../import/identifiers/index.js";
 import { applyPaperFieldsPatch, checkCiteKey, isPaperFieldsChange, type PaperFieldsPatch } from "../../../library/index.js";
 import type { PaperRecord } from "../../../model/index.js";
+import { DESCRIPTION_MAX_LENGTH, deriveSourceKind } from "../../../sources/index.js";
 import { escapeHtml } from "../../../ui/index.js";
 import { showDialog } from "../../../ui/dom/index.js";
 import type { HostToUi } from "../../protocol/index.js";
@@ -28,8 +29,15 @@ const PUBLICATION_FIELDS: readonly FieldDef[] = [
 ];
 const IDENTIFIER_FIELDS: readonly FieldDef[] = [F("doi", "DOI", "doi"), F("url", "URL", "url"), F("issn", "ISSN"), F("citeKey", "Cite key", "citeKey")];
 const OTHER_FIELDS: readonly FieldDef[] = [F("language", "Language"), F("keywords", "Keywords", "comma")];
+// A book has an edition and an ISBN but no volume, issue, pages or ISSN; the other kinds of source have an address, and their own section says the rest.
+const ADDRESS = F("url", "Address", "url");
+const BOOK_PUBLICATION: readonly FieldDef[] = [F("title", "Title", "long"), F("authors", "Authors", "lines"), F("publisher", "Publisher"), F("edition", "Edition"), F("year", "Year", "year")];
+const BOOK_IDENTIFIERS: readonly FieldDef[] = [F("doi", "DOI", "doi"), F("isbn", "ISBN"), ADDRESS, F("citeKey", "Cite key", "citeKey")];
+const SOURCE_PUBLICATION: readonly FieldDef[] = [F("title", "Title", "long"), F("authors", "Authors", "lines"), F("year", "Year", "year")];
+const SOURCE_IDENTIFIERS: readonly FieldDef[] = [ADDRESS, F("citeKey", "Cite key", "citeKey")];
 const SUMMARY = F("summary", "Abstract", "long");
-const ALL = [...PUBLICATION_FIELDS, ...IDENTIFIER_FIELDS, ...OTHER_FIELDS, SUMMARY];
+const DESCRIPTION = F("description", "Description", "long");
+const ALL = [...PUBLICATION_FIELDS, ...IDENTIFIER_FIELDS, ...OTHER_FIELDS, ...BOOK_PUBLICATION, ...BOOK_IDENTIFIERS, SUMMARY, DESCRIPTION];
 
 /** The pane may edit fields: the host can write them and the pane is not read-only. */
 export function canEditFields(pane: PaneState): boolean {
@@ -50,7 +58,7 @@ function linkLine(href: string, text: string, cls: string, label: string, copy: 
 // The value as the row shows it; empty when the field is not set.
 function displayHtml(p: PaperRecord, f: FieldDef): string {
   if (f.kind === "doi") return p.doi ? linkLine(`https://doi.org/${p.doi}`, p.doi, "mono", "DOI", p.doi) : "";
-  if (f.kind === "url") return p.url ? linkLine(p.url, p.url.replace(/^https?:\/\/(www\.)?/, ""), "url", "URL", p.url) : "";
+  if (f.kind === "url") return p.url && !/^https?:\/\//i.test(p.url) ? escapeHtml(p.url) : p.url ? linkLine(p.url, p.url.replace(/^https?:\/\/(www\.)?/, ""), "url", "URL", p.url) : "";
   if (f.kind === "citeKey") return `<span class="mono">${escapeHtml(p.citeKey)}</span>${copyBtn(p.citeKey, "cite key")}`;
   if (f.kind === "lines") return (p.authors ?? []).map((a) => `<span class="kv-author">${escapeHtml(a)}</span>`).join("");
   const text = draftOf(p, f.key);
@@ -61,7 +69,7 @@ function editorHtml(edit: FieldEdit, f: FieldDef): string {
   const attrs = `class="field-input mini-input" data-field="${f.key}" aria-label="${escapeHtml(f.label)}" spellcheck="${f.kind === "long"}"`;
   const multi = f.kind === "long" || f.kind === "lines";
   const field = multi
-    ? `<textarea ${attrs} rows="${f.key === "summary" ? 8 : 3}">${escapeHtml(edit.draft)}</textarea>`
+    ? `<textarea ${attrs}${f.key === "description" ? ` maxlength="${DESCRIPTION_MAX_LENGTH}"` : ""} rows="${f.key === "summary" ? 8 : 3}">${escapeHtml(edit.draft)}</textarea>`
     : `<input ${attrs} value="${escapeHtml(edit.draft)}"${f.kind === "year" ? ` inputmode="numeric"` : ""}/>`;
   const hint = f.kind === "lines" ? "One author per line" : f.kind === "comma" ? "Separate keywords with commas" : "";
   return field + (edit.error ? `<div class="field-error" role="alert">${escapeHtml(edit.error)}</div>`
@@ -85,17 +93,27 @@ function renderFieldRow(pane: PaneState, p: PaperRecord, f: FieldDef): string {
     `<span class="kv-line">${shown || EMPTY}</span></div>`;
 }
 
-/** The record's groups, each its own folding section; `extra` closes the Other group (the text layer line). */
+/**
+ * The record's groups, each its own folding section; `extra` closes the Other group (the text layer line).
+ * Only the fields that make sense for the item's kind are shown; a value in another field stays in the record, untouched by edits here.
+ */
 export function renderRecordSectionsHtml(pane: PaneState, v: PaperView, extra: string): string {
   const grid = (fields: readonly FieldDef[], more = ""): string => `<div class="kv-grid">${fields.map((f) => renderFieldRow(pane, v.p, f)).join("")}${more}</div>`;
-  return renderSection("infoPublication", "Publication", grid(PUBLICATION_FIELDS), pane.collapsed) +
-    renderSection("infoIds", "Identifiers", grid(IDENTIFIER_FIELDS), pane.collapsed) +
-    renderSection("infoOther", "Other", grid(OTHER_FIELDS, extra), pane.collapsed);
+  const kind = deriveSourceKind(v.p);
+  if (kind === "paper") {
+    return renderSection("infoPublication", "Publication", grid(PUBLICATION_FIELDS), pane.collapsed) +
+      renderSection("infoIds", "Identifiers", grid(IDENTIFIER_FIELDS), pane.collapsed) +
+      renderSection("infoOther", "Other", grid(OTHER_FIELDS, extra), pane.collapsed);
+  }
+  const book = kind === "book";
+  return renderSection("infoPublication", book ? "Publication" : "Source", grid(book ? BOOK_PUBLICATION : SOURCE_PUBLICATION), pane.collapsed) +
+    renderSection("infoIds", "Identifiers", grid(book ? BOOK_IDENTIFIERS : SOURCE_IDENTIFIERS), pane.collapsed) +
+    (extra ? renderSection("infoOther", "Other", grid([], extra), pane.collapsed) : "");
 }
 
-/** The abstract while it is edited, or undefined when it is not. */
-export function renderAbstractEditorHtml(pane: PaneState): string | undefined {
-  return pane.edit?.key === "summary" ? editorHtml(pane.edit, SUMMARY) : undefined;
+/** The abstract or the description while it is edited, or undefined when it is not. */
+export function renderFieldEditorHtml(pane: PaneState, key: "summary" | "description"): string | undefined {
+  return pane.edit?.key === key ? editorHtml(pane.edit, key === "summary" ? SUMMARY : DESCRIPTION) : undefined;
 }
 
 type FieldParse = { patch: PaperFieldsPatch } | { error: string };
@@ -191,7 +209,7 @@ async function chooseCiteKeyUpdate(pane: PaneState, p: PaperRecord, to: string):
   const what = uses ? `${usesText(uses)} use` : "Citations and labshelf: links may use";
   const choice = await showDialog({
     title: "Change the cite key?",
-    message: `${what} "${p.citeKey}". Update them to "${to}"? The paper's folder keeps its name.`,
+    message: `${what} "${p.citeKey}". Update them to "${to}"? The source's folder keeps its name.`,
     buttons: [{ id: "rename", label: "Only rename the key" }, { id: "update", label: "Update all", primary: true }],
   });
   return choice === undefined ? undefined : choice === "update";

@@ -1,4 +1,4 @@
-// Completes and inserts citations: the cite-key and page-argument completion, Cite from Library, and the provider registration with its bibliography sync.
+// Completes and inserts citations: the cite-key and page-argument completion, Cite from Sources, and the provider registration with its bibliography sync.
 import * as vscode from "vscode";
 import { currentProjectGlossaries, findTexGlossaryEntry } from "../../glossary/projectGlossaryHost.js";
 import { findOwningProject } from "../projects/index.js";
@@ -94,7 +94,7 @@ function chooseHighlight(highlights: readonly Annotation[]): Promise<HighlightCh
       choice = picked;
       picker.hide();
     };
-    picker.title = "Cite from Library";
+    picker.title = "Cite from Sources";
     picker.placeholder = "Pick a highlight to cite its page";
     picker.matchOnDescription = true;
     picker.items = pickItems(highlights);
@@ -120,7 +120,7 @@ async function pickPaper(session: CitationSession): Promise<PaperRecord | undefi
     return undefined;
   }
   const picked = await vscode.window.showQuickPick(papers.map(createPaperPickItem), {
-    title: "Cite from Library", placeHolder: "Pick the paper to cite", matchOnDescription: true, matchOnDetail: true,
+    title: "Cite from Sources", placeHolder: "Pick the paper to cite", matchOnDescription: true, matchOnDetail: true,
   });
   return picked?.paper;
 }

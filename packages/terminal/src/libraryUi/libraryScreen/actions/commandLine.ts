@@ -17,7 +17,7 @@ export function runCommand(app: App, line: string): void {
   switch (name) {
     case "": return;
     case "q": case "quit": case "wq": void app.quit(); return;
-    case "reload": case "r": void app.ctx.store.reload().then(() => app.taskStatus.notify("Library reloaded")); return;
+    case "reload": case "r": void app.ctx.store.reload().then(() => app.taskStatus.notify("Sources reloaded")); return;
     case "help": case "h": app.overlay = { kind: "help", scroll: 0 }; return;
     case "export":
       if (!rest) { app.taskStatus.notify("Usage: :export <file.bib>", "warn"); return; }
@@ -96,5 +96,5 @@ async function askImportLibrary(app: App, picked: string): Promise<void> {
 async function exportLibrary(app: App, file: string): Promise<void> {
   const target = path.resolve(file);
   const count = await writeLibraryExport(app.ctx, target, { embed: true });
-  app.taskStatus.notify(`Exported ${count} ${count === 1 ? "paper" : "papers"} to ${target}`);
+  app.taskStatus.notify(`Exported ${count} ${count === 1 ? "source" : "sources"} to ${target}`);
 }

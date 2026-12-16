@@ -40,7 +40,7 @@ describe("setPaperTags", () => {
   it("refreshes even when papers failed, then names the first error", async () => {
     const { host, events } = fakeHost({ editTags: async () => ({ failed: [{ id: "a", error: "locked" }, { id: "b", error: "gone" }] }) });
     await setPaperTags(host, ["a", "b"], ["x"], []);
-    expect(events).toEqual(["refresh", "error: 2 papers kept their tags — locked"]);
+    expect(events).toEqual(["refresh", "error: 2 sources kept their tags — locked"]);
   });
 });
 
@@ -99,13 +99,13 @@ describe("movePaperFolders", () => {
     const { host, events } = fakeHost();
     await movePaperFolders(host, ["a", "ghost"], "papers/ML");
     expect(host.movePapers).toHaveBeenCalledWith(["a", "ghost"], "papers/ML");
-    expect(events).toEqual(["refresh", "ok: 2 papers moved to ML"]);
+    expect(events).toEqual(["refresh", "ok: 2 sources moved to ML"]);
   });
 
   it("names the root when folderName answers undefined", async () => {
     const { host, events } = fakeHost();
     await movePaperFolders(host, ["a"], "papers");
-    expect(events).toEqual(["refresh", `ok: 1 paper moved to ${ROOT_LABEL}`]);
+    expect(events).toEqual(["refresh", `ok: 1 source moved to ${ROOT_LABEL}`]);
   });
 
   it("does not refresh when nothing moved, and says nothing when nothing failed", async () => {
@@ -135,7 +135,7 @@ describe("setPapersInTrash", () => {
   it("restores papers", async () => {
     const { host, events } = fakeHost();
     await setPapersInTrash(host, ["a", "b"], false);
-    expect(events).toEqual(["refresh", "ok: Restored 2 papers"]);
+    expect(events).toEqual(["refresh", "ok: Restored 2 sources"]);
   });
 });
 

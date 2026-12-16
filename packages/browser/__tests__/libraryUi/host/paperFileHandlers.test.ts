@@ -17,7 +17,11 @@ const mockMutations = { listFiles: jest.fn(), describeFile: jest.fn() };
 const mockBytes = new Map<string, Uint8Array>();
 jest.mock("../../../src/storage", () => ({
   createLibraryMutations: () => mockMutations,
-  listCachedPaperRecords: async () => [{ id: "p1", title: "P1", citeKey: "p1", path: "papers/ml/p1", status: "unread" }],
+  listCachedPaperRecords: async () => [
+    { id: "p1", title: "P1", citeKey: "p1", path: "papers/ml/p1", status: "unread" },
+    { id: "w1", title: "W1", citeKey: "w1", path: "papers/w1", status: "unread", kind: "web" },
+    { id: "d1", title: "D1", citeKey: "d1", path: "papers/d1", status: "unread", kind: "dataset", source: { kind: "dataset", files: [{ path: "t/a.csv", bytes: 1, sha256: "b".repeat(64), stored: true }] } },
+  ],
   scanLibrary: async () => ({ tree: [], pdfDirs: new Set() }),
   createBrowserNoteFileIo: () => ({}),
   createLibraryFileSystem: () => ({
@@ -187,5 +191,35 @@ describe("paper.selected", () => {
     await tick();
     expect(logs.filter((l) => l[2] === "Unhandled library UI message")).toEqual([]);
     expect(received).toEqual([]);
+  });
+});
+
+describe("sources of other kinds", () => {
+  const opened = (): string[] => (URL.createObjectURL as jest.Mock).mock.calls.map(([blob]) => (blob as Blob).type);
+  beforeEach(() => { (URL.createObjectURL as jest.Mock).mockClear(); mockBytes.clear(); });
+
+  it("never opens a stored page as HTML or SVG, whose scripts would run with this page's rights", async () => {
+    const { ui } = await setup();
+    const html = new TextEncoder().encode("<script>alert(1)</script>");
+    for (const name of ["page.html", "figure.svg", "page.xhtml", "noextension"]) {
+      mockBytes.set(`papers/w1/${name}`, html);
+      ui.post({ type: "paper.openFile", id: "w1", name });
+      await tick();
+    }
+    expect(opened()).toEqual(Array(4).fill("text/plain;charset=utf-8"));
+  });
+
+  it("opens a page's stored text and the files a dataset declares, and says when there is none", async () => {
+    const { ui, received } = await setup();
+    mockBytes.set("papers/w1/page.md", new TextEncoder().encode("# Page"));
+    mockBytes.set("papers/d1/t/a.csv", new TextEncoder().encode("x"));
+    ui.post({ type: "source.open", id: "w1" });
+    ui.post({ type: "source.open", id: "d1", file: "t/a.csv" });
+    await tick();
+    expect(opened()).toHaveLength(2);
+    ui.post({ type: "source.open", id: "d1", file: "metadata.yaml" });
+    await tick();
+    expect(opened()).toHaveLength(2);
+    expect(received).toContainEqual({ type: "notice", kind: "info", text: "The library has no stored text of this source." });
   });
 });

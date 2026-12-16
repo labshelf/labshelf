@@ -31,7 +31,7 @@ test('selects, opens, focuses and moves a reference', () => {
 });
 test('missing references have Remove only and confirmation retains Library paper', () => {
   const c = setup(); const row = c.root.querySelector('[data-paper-id="gone"]')!;
-  expect(row.textContent).toContain('Not in your Library'); expect(row.querySelectorAll('button')).toHaveLength(1);
+  expect(row.textContent).toContain('Not in your Sources'); expect(row.querySelectorAll('button')).toHaveLength(1);
   click('Remove', row); click('Remove', document.querySelector('[role="dialog"]')!);
   expect(c.sent).toEqual([{ type: 'removePaper', id: 's', paperId: 'gone' }]); c.body.dispose();
 });

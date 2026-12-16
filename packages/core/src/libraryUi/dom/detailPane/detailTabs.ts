@@ -14,8 +14,11 @@ import { compareAnnotations } from "../../../reader/index.js";
 import { escapeHtml, renderIcon } from "../../../ui/index.js";
 import { formatAuthors, STATUS_LABEL } from "../../../library/index.js";
 import { renderAttachmentsSectionHtml } from "./attachments.js";
-import { canEditFields, renderAbstractEditorHtml, renderRecordSectionsHtml } from "./fieldEditor.js";
+import { canEditFields, renderFieldEditorHtml, renderRecordSectionsHtml } from "./fieldEditor.js";
 import { renderAbstractTextHtml } from "./abstractMath.js";
+import { renderDescriptionSectionHtml, renderSourceFactsHtml } from "./sourceSections.js";
+import { deriveSourceKind, isPaperItem } from "../../../sources/index.js";
+import { isReadAsPdf } from "../../sourceModel.js";
 import type { Backlink } from "../../../writing/index.js";
 
 export interface TabSpec {
@@ -144,7 +147,7 @@ function notesBody(pane: PaneState, v: PaperView, items: readonly PaperNoteView[
 
 // The PDF's text layer; the PDF itself is a row of Attachments.
 function textField(pane: PaneState, v: PaperView): string {
-  return v.p.hasPdf && pane.ctx.caps.textLayer ? renderField("Text", `<span class="tl-field">${escapeHtml(describeTextLayer(v.p, v.job))}</span>`) : "";
+  return v.p.hasPdf && isReadAsPdf(v.p) && pane.ctx.caps.textLayer ? renderField("Text", `<span class="tl-field">${escapeHtml(describeTextLayer(v.p, v.job))}</span>`) : "";
 }
 
 function projectUseRow(link: Backlink): string {
@@ -169,7 +172,7 @@ function spaceUseRow(use: SpaceUse): string {
     ...(use.desk ? ["On the desk"] : []),
     ...use.reading.map((title) => `Reading: ${title}`),
   ];
-  const sub = where.length ? where.join(" · ") : "In the Space's papers";
+  const sub = where.length ? where.join(" · ") : "In the Space's sources";
   return `<button class="rel-row" type="button" data-action="openSpace" data-id="${escapeHtml(use.id)}" title="Open this Space">` +
     `<span class="rel-main"><span class="rel-title">${escapeHtml(use.name)}${use.archived ? ` <span class="rel-why">Archived</span>` : ""}</span>` +
     `<span class="rel-sub">${escapeHtml(sub)}</span></span></button>`;
@@ -189,11 +192,11 @@ function useGroup(pane: PaneState, id: string, label: string, rows: readonly str
 
 /** The Used in tab: the projects, notes and Spaces that use the paper, each kind under its own section. */
 export function renderUsedInTabHtml(pane: PaneState, v: PaperView): string {
-  if (!v.details) return renderLoading("Looking for where this paper is used…");
+  if (!v.details) return renderLoading("Looking for where this source is used…");
   const uses = v.details.usedIn;
-  if (!uses) return renderMuted("This app does not track where papers are used.");
+  if (!uses) return renderMuted("This app does not track where sources are used.");
   if (!countPaperUses(uses)) {
-    return `<div class="tab-empty">${renderIcon("link")}<div>Not used anywhere yet.</div><div class="muted-text">Projects that cite this paper, notes that link to it and Spaces that hold it appear here.</div></div>`;
+    return `<div class="tab-empty">${renderIcon("link")}<div>Not used anywhere yet.</div><div class="muted-text">Projects that cite this source, notes that link to it and Spaces that hold it appear here.</div></div>`;
   }
   return useGroup(pane, "projects", "Projects", uses.projects.map(projectUseRow)) +
     useGroup(pane, "notes", "Notes", uses.notes.map(noteUseRow)) +
@@ -207,11 +210,11 @@ const ABSTRACT_CLAMP_AT = 300;
 function abstractBody(pane: PaneState, v: PaperView): string {
   const summary = v.p.summary;
   const keywords = v.p.keywords?.length ? keywordsBody(v.p.keywords) : "";
-  const editor = renderAbstractEditorHtml(pane);
+  const editor = renderFieldEditorHtml(pane, "summary");
   if (editor) return editor + keywords;
   const edit = canEditFields(pane) ? ` data-action="editField" data-field="summary" role="button" tabindex="0" title="Edit the abstract"` : "";
   if (!summary) {
-    const hint = pane.ctx.caps.fetchMetadata ? "No abstract. Fetch Metadata Online in the paper menu can often find one." : "No abstract.";
+    const hint = pane.ctx.caps.fetchMetadata && isPaperItem(v.p) ? "No abstract. Fetch Metadata Online in its menu can often find one." : "No abstract.";
     return (edit ? `<div class="muted-note kv-editable"${edit}>${escapeHtml(hint)} Click to add one.</div>` : renderMuted(hint)) + keywords;
   }
   const long = summary.length > ABSTRACT_CLAMP_AT;
@@ -221,12 +224,15 @@ function abstractBody(pane: PaneState, v: PaperView): string {
 
 function keywordsBody(keywords: readonly string[]): string {
   return `<div class="kw-list">${keywords.map((k) =>
-    `<button class="kw" type="button" data-action="searchKeyword" data-keyword="${escapeHtml(k)}" title="Find papers with this keyword">${escapeHtml(k)}</button>`).join("")}</div>`;
+    `<button class="kw" type="button" data-action="searchKeyword" data-keyword="${escapeHtml(k)}" title="Find sources with this keyword">${escapeHtml(k)}</button>`).join("")}</div>`;
 }
 
 export function renderDetailsTabHtml(pane: PaneState, v: PaperView): string {
   const copyAbstract = v.p.summary ? renderIconButton("copyAbstract", "copy", "Copy abstract") : "";
-  return renderSection("abstract", "Abstract", abstractBody(pane, v), pane.collapsed, { actions: copyAbstract }) +
+  // Only a paper is expected to have an abstract; another item shows the section when it has one.
+  const abstract = deriveSourceKind(v.p) === "paper" || v.p.summary || v.p.keywords?.length
+    ? renderSection("abstract", "Abstract", abstractBody(pane, v), pane.collapsed, { actions: copyAbstract }) : "";
+  return renderDescriptionSectionHtml(pane, v) + renderSourceFactsHtml(pane, v) + abstract +
     renderRecordSectionsHtml(pane, v, textField(pane, v)) +
     renderAttachmentsSectionHtml(pane, v);
 }
@@ -237,10 +243,10 @@ export function renderPaperLine(q: PaperRecord, action: string, title: string, w
     `<span class="ls-dot s-${q.status}" title="${STATUS_LABEL[q.status]}"></span>` +
     `<div class="rel-main"><div class="rel-title">${escapeHtml(q.title)}</div>` +
       `<div class="rel-sub">${escapeHtml([formatAuthors(q.authors), q.year].filter(Boolean).join(" · "))}${why ? `<span class="rel-why">${escapeHtml(why)}</span>` : ""}</div></div>` +
-    (action === "openRelated" ? renderIconButton("open", "book-open", "Open PDF", ` data-id="${escapeHtml(q.id)}"`) : "") + `</div>`;
+    (action === "openRelated" ? renderIconButton("open", "book-open", isPaperItem(q) ? "Open PDF" : "Open", ` data-id="${escapeHtml(q.id)}"`) : "") + `</div>`;
 }
 
-const relRow = (q: PaperRecord, why = ""): string => renderPaperLine(q, "openRelated", "Show this paper — double-click to open it", why);
+const relRow = (q: PaperRecord, why = ""): string => renderPaperLine(q, "openRelated", "Show this source — double-click to open it", why);
 
 export function renderRelatedTabHtml(pane: PaneState, v: PaperView): string {
   const g = deriveRelatedGroups(v.p, v.library, v.similar ?? []);
@@ -251,5 +257,5 @@ export function renderRelatedTabHtml(pane: PaneState, v: PaperView): string {
   if (g.authors.length) html += renderSection("relAuthors", "Same authors", g.authors.map((q) => relRow(q)).join(""), c, { count: g.authors.length });
   if (g.shared.length) html += renderSection("relShared", "Shared tags & keywords", g.shared.map((x) => relRow(x.paper, x.common.join(", "))).join(""), c, { count: g.shared.length });
   if (g.venue.length) html += renderSection("relVenue", "Same venue", g.venue.map((q) => relRow(q)).join(""), c, { count: g.venue.length });
-  return html || `<div class="tab-empty">${renderIcon("link")}<div>No related papers yet.</div><div class="muted-text">Papers that share authors, tags or keywords, or the venue with this one appear here. Tagging papers helps.</div></div>`;
+  return html || `<div class="tab-empty">${renderIcon("link")}<div>No related sources yet.</div><div class="muted-text">Sources that share authors, tags or keywords, or the venue with this one appear here. Tagging them helps.</div></div>`;
 }

@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  * @jest-environment-options {"customExportConditions": ["node", "node-addons"]}
  */
-// Tests Cite from Library in the source editor: the popup's footer shows the exact citation of each pick (the paper, a
+// Tests Cite from Sources in the source editor: the popup's footer shows the exact citation of each pick (the paper, a
 // page, a selected passage, a highlight, a note), and Insert writes it at the cursor with a scope record whose anchor
 // resolves to the inserted command.
 import { EditorState } from "@codemirror/state";
@@ -83,7 +83,7 @@ describe("pickLibraryCitation", () => {
     const memory: CitePickMemory = {};
     const result = pickLibraryCitation(deps(), memory);
     await flush();
-    expect(document.querySelector(".rd-cite-dialog-title")!.textContent).toBe("Cite from Library");
+    expect(document.querySelector(".rd-cite-dialog-title")!.textContent).toBe("Cite from Sources");
     expect(button("Insert").disabled).toBe(true);
     await pickPaper("@vaswani");
     expect(pages?.annotations).toEqual([highlight]);

@@ -45,7 +45,7 @@ export function askTags(app: App): void {
     openAsk(app, "tags", `Tags of ${formatTruncated(record.title, 50)}`, (record.tags ?? []).join(", ") + (record.tags?.length ? ", " : ""),
       "Comma-separated; Tab completes existing tags", [record.id]);
   } else {
-    openAsk(app, "tagsBatch", `Tags of ${papers.length} papers`, "+", "+tag adds, -tag removes; Tab completes", papers.map((p) => p.record.id));
+    openAsk(app, "tagsBatch", `Tags of ${papers.length} sources`, "+", "+tag adds, -tag removes; Tab completes", papers.map((p) => p.record.id));
   }
 }
 

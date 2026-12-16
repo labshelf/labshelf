@@ -65,7 +65,7 @@ describe("paper menu actions", () => {
     t.snapshot(library);
     t.lib.store.set({ selected: new Set(["a", "b"]), anchor: "a", cursor: "a" });
     rightClick(t, "a");
-    item("Tag 2 Papers…").click();
+    item("Tag 2 Sources…").click();
     const input = document.querySelector<HTMLInputElement>(".ls-quick input")!;
     input.value = "ml, vision";
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
@@ -126,14 +126,14 @@ describe("list header title", () => {
   it("reads Library alone in the root folder, the same name its crumb has inside a folder", () => {
     const t = mountForTest();
     t.snapshot(libraryListHeader, [], folders);
-    expect(crumbs(t).textContent).toBe("Library");
+    expect(crumbs(t).textContent).toBe("Sources");
   });
 
   it("reads Library then each folder inside a nested folder", () => {
     const t = mountForTest();
     t.snapshot(libraryListHeader, [], folders);
     t.lib.store.openFolder("papers/A");
-    expect([...crumbs(t).querySelectorAll(".crumb")].map((c) => c.textContent?.trim())).toEqual(["Library", "A"]);
+    expect([...crumbs(t).querySelectorAll(".crumb")].map((c) => c.textContent?.trim())).toEqual(["Sources", "A"]);
   });
 });
 
@@ -156,25 +156,25 @@ const toasts = (): string[] => [...document.querySelectorAll(".ls-toast .msg")].
 describe("list header places", () => {
   afterEach(() => document.querySelectorAll(".ls-toasts").forEach((n) => n.remove()));
 
-  it("shows All papers with the folder's count and Trash at zero, in the shared place header", () => {
+  it("shows All sources with the folder's count and Trash at zero, in the shared place header", () => {
     const t = mountForTest();
     t.snapshot(libraryListHeader, [], folders);
     const header = t.container.querySelector<HTMLElement>(".list-header")!;
     expect(header.classList.contains("ls-place-header")).toBe(true);
     const tabs = () => [...header.querySelectorAll<HTMLElement>(".ls-place-tab")];
-    expect(tabs().map((tab) => tab.textContent)).toEqual(["All papers2", "Trash0"]);
+    expect(tabs().map((tab) => tab.textContent)).toEqual(["All sources2", "Trash0"]);
     t.lib.store.openFolder("papers/A");
-    expect(tabs()[0]!.textContent).toBe("All papers1");
+    expect(tabs()[0]!.textContent).toBe("All sources1");
   });
 
-  it("opens the Trash: trashed papers newest first, Add hidden, Empty trash shown; a folder returns to All papers", () => {
+  it("opens the Trash: trashed papers newest first, Add hidden, Empty trash shown; a folder returns to All sources", () => {
     const t = mountForTest();
     t.snapshot([
       ...libraryListHeader,
       paper("old", "papers/A", { title: "Old", trashedAt: "2025-01-01T00:00:00.000Z" }),
       paper("new", "papers", { title: "New", trashedAt: "2025-06-01T00:00:00.000Z" }),
     ], [], folders);
-    expect([...t.container.querySelectorAll(".ls-place-tab")].map((tab) => tab.textContent)).toEqual(["All papers2", "Trash2"]);
+    expect([...t.container.querySelectorAll(".ls-place-tab")].map((tab) => tab.textContent)).toEqual(["All sources2", "Trash2"]);
     t.lib.store.set({ selected: new Set(["r"]), anchor: "r", cursor: "r" });
     t.container.querySelector<HTMLElement>('.list-header [data-place="trash"]')!.click();
     const selected = [...t.container.querySelectorAll<HTMLElement>(".ls-place-tab")].map((tab) => tab.getAttribute("aria-selected"));
@@ -237,7 +237,7 @@ describe("share menu", () => {
   it("disables Share folder at the library root and without a link offer", () => {
     const root = setup({ projects: true, links: true });
     root.button()!.click();
-    expect(menuLabels()).toEqual(["Share folder…", "Share selected paper…"]);
+    expect(menuLabels()).toEqual(["Share folder…", "Share selected source…"]);
     expect(item("Share folder…").disabled).toBe(true);
     const off = setup({ projects: false, links: false });
     off.t.lib.store.openFolder("papers/ml");
@@ -256,14 +256,14 @@ describe("share menu", () => {
   it("enables Share selected paper only for exactly one selected paper, which shows the toast", () => {
     const { t, button } = setup({ projects: false, links: true });
     button()!.click();
-    expect(item("Share selected paper…").disabled).toBe(true);
+    expect(item("Share selected source…").disabled).toBe(true);
     t.lib.store.set({ selected: new Set(["r", "x"]), anchor: "r", cursor: "r" });
     button()!.click();
-    expect(item("Share selected paper…").disabled).toBe(true);
+    expect(item("Share selected source…").disabled).toBe(true);
     t.lib.store.set({ selected: new Set(["r"]), anchor: "r", cursor: "r" });
     button()!.click();
-    expect(item("Share selected paper…").disabled).toBe(false);
-    item("Share selected paper…").click();
+    expect(item("Share selected source…").disabled).toBe(false);
+    item("Share selected source…").click();
     expect(toasts()).toContain("Still in implementation.");
   });
 });
@@ -362,7 +362,7 @@ describe("extension-only actions", () => {
   it("6.4a renders no empty-state Add a paper when the host declares addFromTabs unavailable, and keeps it otherwise", () => {
     const off = mountForTest({}, { addFromTabs: false, findPdf: false, askAuthor: false, attachPdf: true });
     off.snapshot([], []);
-    expect(off.container.querySelector(".ls-empty-text")?.textContent).toBe("Your library has no papers yet");
+    expect(off.container.querySelector(".ls-empty-text")?.textContent).toBe("You have no sources yet");
     expect(off.container.querySelector(".ls-empty button")).toBeNull();
     const on = mountForTest({}, { addFromTabs: true, findPdf: true, askAuthor: true, attachPdf: true });
     on.snapshot([], []);

@@ -73,7 +73,7 @@ export interface SourceEditorDeps {
   codeLinks?: CodeFileSource;
   /** The project's files and this device's sources of linked outputs, for "Link output…" and the preview, Run and Update over each reference; without it the editor offers none of them. */
   outputLinks?: OutputLinkSupport;
-  /** Where Cite from Library saves a citation's scope and refreshes the bibliography; the popup reads `papers`, `pdfOf`, `highlightsOf` and `notes`. Without it the editor offers no Cite from Library. */
+  /** Where Cite from Sources saves a citation's scope and refreshes the bibliography; the popup reads `papers`, `pdfOf`, `highlightsOf` and `notes`. Without it the editor offers no Cite from Sources. */
   libraryCitation?: Pick<LibraryCitationDeps, "saveScope" | "refreshBibliography">;
   /** Saves a pasted or dropped image under the name (or the first free one) in figures/ beside the file, resolving to its project-relative path; without it an image paste is CodeMirror's. */
   saveAsset?(name: string, bytes: Uint8Array): Promise<string>;
@@ -128,9 +128,9 @@ export interface SourceEditor extends SourceUpdates {
   refreshSymbolTable(): void;
   /** Link output…; undefined without deps.outputLinks. */
   outputLinks: OutputLinkActions | undefined;
-  /** Cite from Library: the popup, then the citation at the cursor and its scope saved; undefined without deps.libraryCitation. */
+  /** Cite from Sources: the popup, then the citation at the cursor and its scope saved; undefined without deps.libraryCitation. */
   citeFromLibrary: (() => Promise<void>) | undefined;
-  /** Citing a scope picked in a consult window: its exact text, and the citation written at the cursor as Cite from Library writes it; undefined without deps.libraryCitation. */
+  /** Citing a scope picked in a consult window: its exact text, and the citation written at the cursor as Cite from Sources writes it; undefined without deps.libraryCitation. */
   scopedCiting: { text(paperId: string, scope: CitationScope, quoted: boolean): Promise<string>; cite(paperId: string, scope: CitationScope, quoted: boolean): Promise<void> } | undefined;
   /** Writes the listing of a code excerpt at the cursor as Insert code does; undefined without deps.codeLinks. */
   insertCodeExcerpt: ((excerpt: CodeExcerpt) => Promise<void>) | undefined;

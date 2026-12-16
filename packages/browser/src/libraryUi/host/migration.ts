@@ -148,6 +148,7 @@ export function createBrowserMigration(deps: BrowserMigrationDeps): BrowserMigra
         const path = pdfPaths.get(id);
         return path === undefined ? undefined : deps.mutations.fs.readFile(path).catch(() => undefined);
       },
+      readFile: (path) => deps.mutations.fs.readFile(path).catch(() => undefined),
       embed: embed ? embedAnnotations : undefined,
       date: (deps.now ?? (() => new Date()))(),
       onProgress: (done, total) => { deps.post({ type: "libraryTaskProgress", requestId, done, total, label: `Exporting ${done} of ${total}` }); },

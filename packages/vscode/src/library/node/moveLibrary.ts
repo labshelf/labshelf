@@ -1,4 +1,4 @@
-// Moves the open library to a new folder: the "Move Library…" command, the progress flow behind it, and the offer to move a local-only library into a sync folder that appeared.
+// Moves the open library to a new folder: the "Move Library Folder…" command, the progress flow behind it, and the offer to move a local-only library into a sync folder that appeared.
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";

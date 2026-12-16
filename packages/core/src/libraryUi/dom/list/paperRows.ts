@@ -7,12 +7,14 @@ import { deriveVenue } from "../../../model/index.js";
 import { renderElement, renderHighlightedHtml } from "../../../ui/dom/index.js";
 import { escapeHtml, renderIcon } from "../../../ui/index.js";
 import type { ListPaper } from "../../listModel.js";
+import { SOURCE_KIND_LABEL, deriveSourceKind } from "../../../sources/index.js";
+import { SOURCE_KIND_ICON } from "../../sourceModel.js";
 import { COLUMN_KEYS, type ListColumn } from "../../store/index.js";
 import type { PaperStats, TextLayerJobView } from "../../protocol/index.js";
 import { renderLastReadHtml, renderTextLayerIconHtml, renderReadingStatusMarkHtml, RowReconciler } from "./paperList.js";
 import { deriveListShortcutAction, type ListShortcutAction } from "../../listModel.js";
-import { askRemove, copyPaperClip, openPaper, setReadingStatus, trashPapers } from "../flows/index.js";
-import { showPaperMenu } from "../libraryChrome.js";
+import { askRemove, copyPaperClip, openItem, setReadingStatus, trashPapers } from "../flows/index.js";
+import { showPaperMenu } from "../paperMenu.js";
 import { isOverlayOpen, type ListCursor, type UiContext } from "../uiContext.js";
 import { closeOrLeave, openOrEnter, findFocusedChildRow, findPaperRow } from "./tree.js";
 
@@ -35,17 +37,26 @@ export interface RowView {
   job: TextLayerJobView | undefined;
   textLayer: boolean;
   columns: readonly ListColumn[];
+  /** The collection holds other kinds than papers: the title gets its kind's icon and the description. */
+  kinds: boolean;
 }
 
 function tagsHtml(tags: readonly string[] | undefined): string {
   if (!tags?.length) return "";
-  const buttons = tags.map((t) => `<button type="button" class="row-tag" data-tag="${escapeHtml(t)}" tabindex="-1" title="Show papers tagged ${escapeHtml(t)}">` +
+  const buttons = tags.map((t) => `<button type="button" class="row-tag" data-tag="${escapeHtml(t)}" tabindex="-1" title="Show sources tagged ${escapeHtml(t)}">` +
     `<span class="row-tag-hash">#</span>${escapeHtml(t)}</button>`);
   return `<span class="row-tags">${buttons.join("")}</span>`;
 }
 
+function kindIconHtml(p: ListPaper): string {
+  const kind = deriveSourceKind(p);
+  return `<span class="title-kind" role="img" aria-label="${SOURCE_KIND_LABEL[kind]}" title="${SOURCE_KIND_LABEL[kind]}">${renderIcon(SOURCE_KIND_ICON[kind])}</span>`;
+}
+
 function titleCell(p: ListPaper, v: RowView): string {
-  return `<div class="col-title title-cell" title="${escapeHtml(p.title)}"><span class="title-text">${renderHighlightedHtml(p.title, v.terms)}</span>` +
+  const described = v.kinds && p.description ? p.description : "";
+  return `<div class="col-title title-cell" title="${escapeHtml(described ? `${p.title}\n${described}` : p.title)}">${v.kinds ? kindIconHtml(p) : ""}<span class="title-text">${renderHighlightedHtml(p.title, v.terms)}</span>` +
+    (described ? `<span class="title-desc">${renderHighlightedHtml(described, v.terms)}</span>` : "") +
     renderTextLayerIconHtml(p, v.job, v.textLayer) + tagsHtml(p.tags) + `</div>`;
 }
 
@@ -170,9 +181,9 @@ export function deriveGroupLabel(segments: readonly string[]): { shown: number[]
   return { shown: n <= MAX_SEGMENTS ? segments.map((_, i) => i) : [0, n - 2, n - 1], title: segments.join(LABEL_SEP) };
 }
 
-/** The accessible name of a group: its full path and paper count. */
+/** The accessible name of a group: its full path and item count. */
 export function deriveGroupAriaLabel(segments: readonly string[], count: number): string {
-  return `${segments.join(LABEL_SEP)}, ${count} ${count === 1 ? "paper" : "papers"}`;
+  return `${segments.join(LABEL_SEP)}, ${count} ${count === 1 ? "source" : "sources"}`;
 }
 
 const SEP_HTML = `<span class="group-sep">${renderIcon("chevron-right")}</span>`;
@@ -300,7 +311,7 @@ function perform(ctx: UiContext, cursor: ListCursor, action: ListShortcutAction)
     case "open": {
       // A child row acts as its own click does, so each kind of child row decides what opening it means.
       const child = findFocusedChildRow(ctx.root);
-      if (child) child.click(); else if (s.cursor) openPaper(ctx, s.cursor);
+      if (child) child.click(); else if (s.cursor) openItem(ctx, s.cursor);
       return true;
     }
     case "expand": return openOrEnter(ctx.root, s.cursor);

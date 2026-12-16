@@ -4,6 +4,8 @@ import type * as vscode from "vscode";
 import type { CellLanguage, DictionaryStore, EquationPort, ILogger, LibraryUiHost, PaperObjectsPort, PdfTextSource, RunCellPort, SidebarLibraryChoice, VariablesResult } from "@labshelf/core";
 
 import type { EquationPortDeps } from "../equations/equationPort.js";
+import type { ActiveServices } from "../command/index.js";
+import type { SourcesPort } from "../libraryUi/index.js";
 import type { VsCodePaperObjectsDeps } from "../library/index.js";
 import type { SpacesService } from "../spaces/index.js";
 import type { WritingProjects } from "../writing/index.js";
@@ -35,6 +37,8 @@ export interface ExtensionPlatform {
   registerPlatformCommands?(context: vscode.ExtensionContext, controller: LibraryRootController, projects: WritingProjects, spaces: SpacesService): void;
   /** Builds the cell runner and the Python installer once per activation; absent where cells cannot run locally (the web). */
   createCellHosts?(context: vscode.ExtensionContext, logger: ILogger): CellHosts;
+  /** Builds the port that adds, checks and reads sources of other kinds than papers over the open library; absent without Git and a disk (the web). */
+  createSources?(services: ActiveServices): SourcesPort;
   /** Builds the reader's equation port over the open library; absent where the extension cannot fetch arXiv sources locally (the web). */
   createEquationPort?(deps: EquationPortDeps): EquationPort;
   /** Builds the notes' "From paper…" port over the open library; absent where PDF regions cannot be rendered (the web). */

@@ -5,6 +5,8 @@ export { parseSidebarMessage } from "./sidebarMessages.js";
 export { buildCitationMap, createCitationMapView } from "./citationMap/index.js";
 export type { CitationMap, CitationMapEnv, CitationMapOptions, MissingWork, CitationEdge } from "./citationMap/index.js";
 export * from "./store/index.js";
+export { SOURCE_KIND_ICON, SOURCE_KIND_PLURAL, countKinds, deriveOpenBlocker, describeDescriptionAuthor, hasOtherKinds, isReadAsPdf } from "./sourceModel.js";
+export type { KindCount } from "./sourceModel.js";
 export { listPapersUnder, findPapersInScope } from "./listModel.js";
 export type { ListPaper } from "./listModel.js";
 export { deriveFirstSortDir, orderPapers } from "./listModel.js";

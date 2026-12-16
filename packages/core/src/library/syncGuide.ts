@@ -122,7 +122,7 @@ export const syncGuide: SyncGuide = {
   afterSetup: {
     title: "After setup",
     steps: [
-      "On the first computer, move or create the library inside the synced folder: in VS Code run \"LabShelf: Move Library…\", in the terminal run labshelf move <path>.",
+      "On the first computer, move or create the library inside the synced folder: in VS Code run \"LabShelf: Move Library Folder…\", in the terminal run labshelf move <path>.",
       "On each other computer, choose that same folder as the library once the sync tool has finished copying it.",
     ],
     conflictNote:

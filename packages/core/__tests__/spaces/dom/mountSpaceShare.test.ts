@@ -50,6 +50,15 @@ describe('Space header share control', () => {
     c.dispose();
   });
 
+  it('says how many items of the Space cannot be shared', () => {
+    const row = { missing: false as const, authors: [], status: 'unread' as const, focus: false };
+    const papers = { folders: [{ id: 'f', name: 'Folder', folders: [], papers: [{ ...row, id: 'repo', title: 'Repo', kind: 'repo' as const }] }], papers: [{ ...row, id: 'p', title: 'Paper' }, { ...row, id: 'b', title: 'Book', kind: 'book' as const }] };
+    const c = mountPage(snapshot({ canShare: true, share: { shared: false, connected: false }, papers }));
+    button(c.root, 'Share')!.click();
+    expect(document.body.textContent).toContain('1 other source is left out: only papers and books can be shared.');
+    c.dispose();
+  });
+
   it('cancels the host share when the dialog closes while it runs', async () => {
     const c = mountPage(snapshot({ canShare: true, share: { shared: false, connected: false } }));
     button(c.root, 'Share')!.click();
@@ -106,7 +115,7 @@ describe('papers tab download controls', () => {
     const row = c.root.querySelector('[data-paper-id="r"]')!;
     expect(row.textContent).toContain('Remote paper');
     expect(row.textContent).toContain('Ana · Bo · 2024');
-    expect(row.textContent).not.toContain('— Not in your Library');
+    expect(row.textContent).not.toContain('— Not in your Sources');
     button(row, 'Download')!.click();
     expect(c.sent).toEqual([{ type: 'downloadSpacePapers', id: 's', what: { kind: 'paper', paperId: 'r' } }]);
     c.body.dispose();

@@ -1,6 +1,7 @@
 // Reads and writes qmd item files: lines, code fences, fenced divs, attributes, anchors, and the items parsed from them.
 // CONTRACT: documents/contracts/qmd-items.md#items
 import { base64UrlToBytes, bytesToBase64Url } from "../../encoding/index.js";
+import { formatTextAnchor, parseTextAnchor, type TextAnchorRef } from "../../sources/anchors/anchorAttribute.js";
 
 // ---- Parsed shape
 
@@ -252,7 +253,8 @@ export type ItemAnchor =
   | { readonly kind: "point"; readonly page: number; readonly x: number; readonly y: number }
   | { readonly kind: "highlight"; readonly annotationId: string }
   | { readonly kind: "box"; readonly page: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-  | { readonly kind: "quote"; readonly quote: string; readonly prefix: string; readonly suffix: string };
+  | { readonly kind: "quote"; readonly quote: string; readonly prefix: string; readonly suffix: string }
+  | { readonly kind: "code" } & Readonly<TextAnchorRef>;
 
 /** An anchor in no known form, or a known form that breaks its rules; kept verbatim. */
 export interface UnknownAnchor { readonly kind: "unknown"; readonly raw: string }
@@ -285,14 +287,17 @@ export function parseAnchor(attr: string | undefined, options: AnchorOptions = {
   }
   const quote = QUOTE.exec(attr);
   if (quote) { return parseQuote(quote[1]!, options) ?? unknown(attr); }
+  const lines = parseTextAnchor(attr);
+  if (lines) { return { kind: "code", ...lines }; }
   return unknown(attr);
 }
 
-/** Throws when a box or quote breaks the contract's rules, so an invalid anchor is never written. */
+/** Throws when a box, a quote or an anchor to lines breaks the contract's rules, so an invalid anchor is never written. */
 export function formatAnchor(anchor: ParsedAnchor, options: AnchorOptions = {}): string {
   switch (anchor.kind) {
     case "none": return "";
     case "unknown": return anchor.raw;
+    case "code": return formatTextAnchor(anchor);
     case "highlight":
       if (!/^\S+$/.test(anchor.annotationId)) { throw new Error(`Anchor: invalid annotation id "${anchor.annotationId}"`); }
       return `hl:${anchor.annotationId}`;

@@ -5,7 +5,7 @@ import { registerImportCommands } from "./importCommands.js";
 import { registerTextLayerCommands } from "./textLayerCommands.js";
 import { type EnsureServices, runSafely } from "./commandContext.js";
 import { type PaperRecord, type PaperService, createPaperFiles } from "@labshelf/core";
-import { ensurePaperPdf, resolvePaper } from "./paperResolution.js";
+import { PAPERS_ONLY, WITH_PDF, ensurePaperPdf, resolvePaper } from "./paperResolution.js";
 import { fetchMetadataForPaper, resolveMissingMetadata } from "./fetchMetadata.js";
 
 const REMOVE = "Remove";
@@ -15,7 +15,7 @@ async function removePapers(paperService: PaperService, papers: PaperRecord[]): 
   if (papers.length === 0) { return; }
   const what = papers.length === 1 ? `"${papers[0]!.title}"` : `${papers.length} papers`;
   const choice = await vscode.window.showWarningMessage(
-    `Remove ${what} from the library?`,
+    `Remove ${what} from your sources?`,
     { modal: true, detail: "The folder and its files move to the trash, on this device and on every synced device." },
     REMOVE,
   );
@@ -40,7 +40,7 @@ function registerMetadataCommands(context: vscode.ExtensionContext, requireServi
       await runSafely(services.logger, "labshelf.fetchMetadata", async () => {
         const paper = paperId
           ? (await services.paperService.listPapers()).find((entry) => entry.id === paperId)
-          : await resolvePaper(services.paperService, undefined, "Select the paper to look up");
+          : await resolvePaper(services.paperService, undefined, "Select the paper to look up", PAPERS_ONLY);
         if (!paper) { return; }
         await fetchMetadataForPaper(services.paperService, paper, services.logger);
       });
@@ -56,7 +56,7 @@ function registerMetadataCommands(context: vscode.ExtensionContext, requireServi
       const services = await requireServices();
       if (!services) { return; }
       await runSafely(services.logger, "labshelf.deletePaper", async () => {
-        const paper = await resolvePaper(services.paperService, paperId, "Remove paper from library");
+        const paper = await resolvePaper(services.paperService, paperId, "Remove a source");
         if (!paper) {
           return;
         }
@@ -72,7 +72,7 @@ function registerReaderOpenCommands(context: vscode.ExtensionContext, requireSer
       const services = await requireServices();
       if (!services) { return; }
       await runSafely(services.logger, "labshelf.openPaper", async () => {
-        const paper = await resolvePaper(services.paperService, undefined, "Open paper");
+        const paper = await resolvePaper(services.paperService, undefined, "Open a source");
         if (paper) {
           await openPaperPdf(paper);
         }
@@ -82,7 +82,7 @@ function registerReaderOpenCommands(context: vscode.ExtensionContext, requireSer
       const services = await requireServices();
       if (!services) { return; }
       await runSafely(services.logger, "labshelf.searchLibrary", async () => {
-        const paper = await resolvePaper(services.paperService, undefined, "Search library");
+        const paper = await resolvePaper(services.paperService, undefined, "Search sources");
         if (paper) {
           await openPaperPdf(paper);
         }
@@ -92,7 +92,7 @@ function registerReaderOpenCommands(context: vscode.ExtensionContext, requireSer
       const services = await requireServices();
       if (!services) { return; }
       await runSafely(services.logger, "labshelf.openPaperPdfExternal", async () => {
-        const paper = await resolvePaper(services.paperService, paperId, "Open paper PDF in default viewer");
+        const paper = await resolvePaper(services.paperService, paperId, "Open paper PDF in default viewer", WITH_PDF);
         if (paper && await ensurePaperPdf(services, paper)) {
           await openPaperPdfExternal(paper);
         }
@@ -102,7 +102,7 @@ function registerReaderOpenCommands(context: vscode.ExtensionContext, requireSer
       const services = await requireServices();
       if (!services) { return; }
       await runSafely(services.logger, "labshelf.openPaperPdf", async () => {
-        const paper = await resolvePaper(services.paperService, paperId, "Open paper PDF");
+        const paper = await resolvePaper(services.paperService, paperId, "Open paper PDF", WITH_PDF);
         if (paper) {
           await openPaperPdf(paper);
         }
@@ -117,7 +117,7 @@ function registerFolderAndCitationCommands(context: vscode.ExtensionContext, req
       const services = await requireServices();
       if (!services) { return; }
       await runSafely(services.logger, "labshelf.openPaperFolder", async () => {
-        const paper = await resolvePaper(services.paperService, paperId, "Reveal paper folder");
+        const paper = await resolvePaper(services.paperService, paperId, "Reveal a source's folder");
         if (paper) {
           await vscode.commands.executeCommand("revealInExplorer", vscode.Uri.file(paper.path));
         }

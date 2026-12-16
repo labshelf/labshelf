@@ -137,7 +137,7 @@ export function parseTags(text: string): string[] {
   return normalizeTags(text.split(/[,;]/).map((raw) => raw.trim().replace(/^#/, "")));
 }
 
-/** The folder's display name: its path inside the library ("Thesis / Chapter 2"), "All papers" for the root. */
+/** The folder's display name: its path inside the library ("Thesis / Chapter 2"), "All sources" for the root. */
 export function formatFolderName(path: string): string {
   return formatFolderPathLabel(PAPERS_DIR, path, "/");
 }

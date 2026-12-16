@@ -57,7 +57,7 @@ describe("sidebar tree glue", () => {
   it("opens the library root and shows the Library tab when All papers is clicked", () => {
     const { slot, store, openTab } = mount();
     store.openFolder("papers/Z");
-    rowWithText(slot, "All papers").click();
+    rowWithText(slot, "All sources").click();
     expect(store.get().folder).toBe(PAPERS_DIR);
     expect(openTab).toHaveBeenCalledWith("library");
   });

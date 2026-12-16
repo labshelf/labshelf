@@ -1,5 +1,6 @@
 /** Defines the search query language shared by the apps: its structured form, parsing, per-paper documents, matching and the syntax help. */
 import type { PaperRecord } from "../model/index.js";
+import { deriveSourceKind, type SourceKind } from "../sources/index.js";
 import type { ReadingStatus } from "./record.js";
 import { normalizeText } from "./searchText.js";
 
@@ -25,6 +26,8 @@ export interface Query {
   fields: FieldFilter[];
   /** A paper matches any of these; empty means every status. */
   statuses: ReadingStatus[];
+  /** An item is of any of these kinds; empty means every kind. */
+  kinds: SourceKind[];
   yearMin?: number;
   yearMax?: number;
   has: HasField[];
@@ -32,14 +35,14 @@ export interface Query {
 }
 
 function createEmptyQuery(): Query {
-  return { terms: [], excluded: [], tags: [], fields: [], statuses: [], has: [], missing: [] };
+  return { terms: [], excluded: [], tags: [], fields: [], statuses: [], kinds: [], has: [], missing: [] };
 }
 
 /**
  * @returns true when the query has no conditions at all
  */
 export function isEmptyQuery(q: Query): boolean {
-  return !q.terms.length && !q.excluded.length && !q.tags.length && !q.fields.length && !q.statuses.length
+  return !q.terms.length && !q.excluded.length && !q.tags.length && !q.fields.length && !q.statuses.length && !q.kinds.length
     && q.yearMin === undefined && q.yearMax === undefined && !q.has.length && !q.missing.length;
 }
 
@@ -91,6 +94,7 @@ function parseYearBounds(value: string): YearBounds | undefined {
 
 const TAG_KEYS: ReadonlySet<string> = new Set(["tag", "t"]);
 const STATUS_KEYS: ReadonlySet<string> = new Set(["status", "is", "s"]);
+const KIND_KEYS: ReadonlySet<string> = new Set(["kind", "source"]);
 const YEAR_KEYS: ReadonlySet<string> = new Set(["year", "y"]);
 const HAS_KEYS: ReadonlySet<string> = new Set(["has"]);
 const MISSING_KEYS: ReadonlySet<string> = new Set(["no"]);
@@ -111,6 +115,16 @@ const STATUS_ALIASES: ReadonlyMap<string, ReadingStatus> = new Map<string, Readi
   ["d", "done"], ["done", "done"], ["read", "done"],
 ]);
 
+const KIND_ALIASES: ReadonlyMap<string, SourceKind> = new Map<string, SourceKind>([
+  ["paper", "paper"], ["papers", "paper"],
+  ["repo", "repo"], ["repos", "repo"], ["repository", "repo"], ["code", "repo"],
+  ["dataset", "dataset"], ["datasets", "dataset"], ["data", "dataset"],
+  ["web", "web"], ["page", "web"], ["website", "web"],
+  ["book", "book"], ["books", "book"],
+  ["talk", "talk"], ["talks", "talk"],
+  ["transcript", "transcript"], ["transcripts", "transcript"],
+]);
+
 const HAS_ALIASES: ReadonlyMap<string, HasField> = new Map<string, HasField>([
   ["pdf", "pdf"], ["note", "note"], ["notes", "note"], ["doi", "doi"], ["tag", "tags"], ["tags", "tags"],
   ["abstract", "abstract"], ["summary", "abstract"],
@@ -118,7 +132,7 @@ const HAS_ALIASES: ReadonlyMap<string, HasField> = new Map<string, HasField>([
 
 /** @returns whether `key` is an operator of the query language, whatever its value */
 function isOperatorKey(key: string): boolean {
-  return TAG_KEYS.has(key) || STATUS_KEYS.has(key) || YEAR_KEYS.has(key) || HAS_KEYS.has(key) || MISSING_KEYS.has(key)
+  return TAG_KEYS.has(key) || STATUS_KEYS.has(key) || KIND_KEYS.has(key) || YEAR_KEYS.has(key) || HAS_KEYS.has(key) || MISSING_KEYS.has(key)
     || FIELD_KEYS.has(key);
 }
 
@@ -141,6 +155,8 @@ function applyOperator(token: string, q: Query): boolean {
   if (field) { q.fields.push({ field, value: normalizeText(value) }); return true; }
   const status = STATUS_ALIASES.get(lower);
   if (STATUS_KEYS.has(key) && status) { q.statuses.push(status); return true; }
+  const kind = KIND_ALIASES.get(lower);
+  if (KIND_KEYS.has(key) && kind) { q.kinds.push(kind); return true; }
   if (YEAR_KEYS.has(key)) {
     const bounds = parseYearBounds(value);
     if (!bounds) { return false; }
@@ -162,6 +178,7 @@ function applyOperator(token: string, q: Query): boolean {
 //   -survey                      exclude a word
 //   tag:nlp  #nlp                has exactly this tag
 //   status:reading  is:unread    reading status
+//   kind:repo  source:dataset    paper, repo, dataset, web, book, talk, transcript
 //   year:2017  year:2015..2020   year:>2018  year:<2000
 //   author:vaswani               one field: author, kw, venue, note, key, abstract
 //   has:pdf  no:pdf              has:note, has:doi, has:tags, has:abstract
@@ -199,7 +216,7 @@ export interface SearchExtra {
  */
 export function searchDoc(record: PaperRecord, extra: SearchExtra = {}): SearchDoc {
   const rest = [
-    record.id, record.citeKey, record.journal, record.publisher, record.doi, record.url, record.summary, extra.notesText,
+    record.id, record.citeKey, record.journal, record.publisher, record.doi, record.url, record.description, record.summary, extra.notesText,
     record.year?.toString(), ...(record.keywords ?? []), ...(record.tags ?? []), extra.annotations, extra.folder,
   ].filter(Boolean).join("\n");
   return {
@@ -227,6 +244,7 @@ function has(record: PaperRecord, doc: SearchDoc, what: HasField): boolean {
 
 function passesFilters(record: PaperRecord, doc: SearchDoc, q: Query): boolean {
   if (q.statuses.length && !q.statuses.includes(record.status)) { return false; }
+  if (q.kinds.length && !q.kinds.includes(deriveSourceKind(record))) { return false; }
   if (q.yearMin !== undefined && (record.year === undefined || record.year < q.yearMin)) { return false; }
   if (q.yearMax !== undefined && (record.year === undefined || record.year > q.yearMax)) { return false; }
   if (q.tags.some((tag) => !doc.tags.includes(tag))) { return false; }
@@ -282,6 +300,7 @@ export const SYNTAX_HELP: readonly SyntaxHelpRow[] = [
   { syntax: "word \"a phrase\"", description: "every word must match; -word excludes" },
   { syntax: "tag:nlp  #nlp", description: "has a tag" },
   { syntax: "status:reading  is:r", description: "unread, reading, done" },
+  { syntax: "kind:repo", description: "paper, repo, dataset, web, book, talk, transcript" },
   { syntax: "year:2015..2020", description: "publication year; also year:2017, >2018, <2000" },
   { syntax: "author:vaswani", description: "author" },
   { syntax: "kw:graphs  note:todo", description: "keywords, notes (notes.qmd); also venue:, key:, abstract:" },

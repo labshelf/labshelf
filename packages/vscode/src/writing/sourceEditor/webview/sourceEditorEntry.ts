@@ -91,7 +91,7 @@ const logger: ILogger = {
 
 // The editor's papers, notes, files and problems are requests to the host.
 const ports = createHostPorts(post);
-/** Cite from Library's popup and the cite hover's scopes and page thumbnails. */
+/** Cite from Sources's popup and the cite hover's scopes and page thumbnails. */
 const citations = createCitationPorts(ports);
 
 // ---- The peers
@@ -137,7 +137,7 @@ function createPageConsult(): { consult: Consult; receive: ReturnType<typeof cre
 
 type MountedEditor = Awaited<ReturnType<typeof mountSourceEditor>>;
 
-/** Cite from Library opens Consult on its papers, whose windows cite; the popup stands in only when there is no consult. */
+/** Cite from Sources opens Consult on its papers, whose windows cite; the popup stands in only when there is no consult. */
 function citeFromLibrary(target: MountedEditor): void {
   if (consult) { consult.choose("paper"); } else { void target.citeFromLibrary?.(); }
 }
@@ -278,7 +278,7 @@ const PREVIEW_TOGGLE: SourceToolbarButton = { get label() { return previewOpen ?
 /** The ⋯ menu's own entries; the spell check switch is stored in the labshelf.writing.spelling setting and the typing helpers in the library's editor-prefs.json. */
 const moreEntries = (): MenuEntry[] => [
   // Shortcuts into Consult on one kind, and Link output's own popup.
-  { label: "Cite from Library", icon: "quote", onSelect: () => commands.run({ kind: "citeFromLibrary" }) },
+  { label: "Cite from Sources", icon: "quote", onSelect: () => commands.run({ kind: "citeFromLibrary" }) },
   { label: "Insert Code", icon: "code", onSelect: () => { if (consult) { consult.choose("code"); } else { void mountedEditor?.codeLinks?.insert(); } } },
   { label: "Link Output…", icon: "link", onSelect: () => commands.run({ kind: "linkOutput" }) },
   ...(mountedEditor?.noteLinks && !editorPath.endsWith(".typ") ? [{ label: "Insert from Note…", icon: "note" as const, onSelect: () => commands.run({ kind: "insertFromNote" }) }] : []),

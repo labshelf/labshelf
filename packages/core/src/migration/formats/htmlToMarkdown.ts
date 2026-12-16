@@ -111,7 +111,7 @@ function renderList(element: ElementNode): Block[] {
 }
 
 function renderPre(element: ElementNode): Block[] {
-  const code = textContent(element.children).replace(/^\r?\n/, "").replace(/\s+$/, "");
+  const code = textContent(element.children).replace(/^\r?\n/, "").replace(/(?<!\s)\s+$/, "");
   if (code.trim() === "") { return []; }
   const fence = "`".repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map((run) => run[0].length + 1)));
   return [{ text: `${fence}\n${code}\n${fence}`, list: false }];
@@ -166,5 +166,10 @@ function renderBlock(element: ElementNode): Block[] {
 
 /** @returns the Markdown for `html`: blocks separated by one blank line, trimmed, no trailing spaces and no final newline. */
 export function htmlToMarkdown(html: string): string {
-  return joinBlocks(renderBlocks(parseHtml(html))).replace(/[ \t]+$/gm, "").trim();
+  return htmlNodesToMarkdown(parseHtml(html));
+}
+
+/** Like htmlToMarkdown, for a tree the caller has parsed and filtered. */
+export function htmlNodesToMarkdown(nodes: HtmlNode[]): string {
+  return joinBlocks(renderBlocks(nodes)).replace(/(?<![ \t])[ \t]+$/gm, "").trim();
 }

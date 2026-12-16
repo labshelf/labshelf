@@ -46,7 +46,7 @@ describe("App cut and paste (x, p)", () => {
   it("moves a paper folder on disk to the folder hovered when p is pressed", async () => {
     press(app, "G", "x");
     expect(app.cut).toEqual([`p:${ZEBRA}`]);
-    expect(app.message?.text).toBe("1 paper cut — go to a folder and press p");
+    expect(app.message?.text).toBe("1 source cut — go to a folder and press p");
     expect(pane(app, "status")).toContain("1 cut");
     press(app, "h", "j", "j");
     expect(app.folder).toBe("Empty");
@@ -115,7 +115,7 @@ describe("App cut and paste (x, p)", () => {
 
   it("explains that there is nothing to paste", () => {
     press(app, "p");
-    expect(app.message?.text).toBe("Nothing to paste — cut papers or a folder with x first");
+    expect(app.message?.text).toBe("Nothing to paste — cut sources or a folder with x first");
   });
 
   it("moves a whole folder when a folder is cut", async () => {
@@ -162,7 +162,7 @@ describe("App move to folder (M)", () => {
   it("opens a folder picker and moves the selected papers", async () => {
     press(app, "G", "M");
     expect(app.overlay?.kind).toBe("picker");
-    expect(screenText(app)).toContain("Move 1 paper to");
+    expect(screenText(app)).toContain("Move 1 source to");
     expect(screenText(app)).not.toContain("All papers (");
     typeText(app, "empty");
     press(app, "enter");
@@ -229,7 +229,7 @@ describe("App trash (d) asks for confirmation", () => {
 
   it("names the number of papers when several are selected", () => {
     press(app, "space", "space", "d");
-    expect(screenText(app)).toContain("Move 2 papers to the trash?");
+    expect(screenText(app)).toContain("Move 2 sources to the trash?");
     press(app, "n");
     expect(app.selection.size).toBe(2);
     expect(mocked.moveToTrash).not.toHaveBeenCalled();
@@ -238,13 +238,13 @@ describe("App trash (d) asks for confirmation", () => {
   it("asks about the whole folder when a folder is hovered", () => {
     goToFolder(app, "Physics");
     press(app, "d");
-    expect(screenText(app)).toContain('Move folder "Physics" and its 1 paper to the trash?');
+    expect(screenText(app)).toContain('Move folder "Physics" and its 1 source to the trash?');
     press(app, "n");
     expect(app.overlay).toBeUndefined();
     expect(app.folder).toBe("Physics");
     goToFolder(app, "ML");
     press(app, "d");
-    expect(screenText(app)).toContain('Move folder "ML" and its 3 papers to the trash?');
+    expect(screenText(app)).toContain('Move folder "ML" and its 3 sources to the trash?');
     press(app, "n");
     expect(mocked.moveToTrash).not.toHaveBeenCalled();
   });

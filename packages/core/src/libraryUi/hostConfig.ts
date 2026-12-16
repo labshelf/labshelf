@@ -1,4 +1,7 @@
 // Declares optional host actions available to the library UI.
+import type { AddableSourceKind } from "./protocol/index.js";
+import type { SourceKind } from "../sources/index.js";
+
 export interface LibraryUiCapabilities {
   /** Knows which PDFs lack a text layer, runs OCR (`paper.makeSearchable`) and reports its `jobs`. */
   textLayer?: boolean;
@@ -21,6 +24,12 @@ export interface LibraryUiCapabilities {
   addFromTabs?: boolean;
   /** Drafts an email asking the authors for a copy of a paper without a PDF (`paper.askAuthor`). */
   askAuthor?: boolean;
+  /** The kinds the host adds through a form (`source.add`); the Add menu offers these and says where the others are added. */
+  addSources?: readonly AddableSourceKind[];
+  /** The kinds the host opens itself (`source.open`). */
+  openSources?: readonly SourceKind[];
+  /** Reaches repos and the files of datasets: Check for updates, Add new version and Verify. */
+  checkSources?: boolean;
   spaces?: boolean;
   /** Edits the paper's bibliographic fields and cite key in the Details tab (`paper.setFields`). */
   editFields?: boolean;
@@ -36,7 +45,9 @@ export interface LibraryUiCapabilities {
 export interface LibraryUiLabels {
   /** Tooltip of the header's Add button. */
   addTooltip: string;
-  /** The line under "No papers here yet" that says how papers get in. */
+  /** The Add menu's entry for `paper.add`; "Add from Open Tab…" when absent. */
+  addPaper?: string;
+  /** The line under "No sources here yet" that says how papers get in. */
   emptyHint: string;
   /** The menu label of the reveal capability, in the words the host's users know (such as "Reveal in Explorer"). */
   revealPaper?: string;

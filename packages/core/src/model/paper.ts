@@ -3,6 +3,7 @@
  * fields it shares with registry answers and parsed PDFs, and the venue derived for display and sorting.
  */
 import type { ReadingStatus } from "../library/index.js";
+import type { SourceDetails, SourceKind } from "../sources/index.js";
 import type { TextLayerDetails } from "./annotation.js";
 import type { PdfVersion } from "./pdf.js";
 
@@ -48,6 +49,21 @@ export interface PaperRecord extends BibliographicFields {
   // The lower-case BibTeX entry type (a standard type, see createPaperRecord); absent means article.
   // CONTRACT: documents/contracts/library-format.md#metadatayaml
   type?: string | undefined;
+  // What the item is; absent means paper. An unknown kind in the file reads as absent, and a rewrite keeps its key.
+  // CONTRACT: documents/contracts/library-format.md#metadatayaml
+  kind?: SourceKind | undefined;
+  // The `kind` the file holds when this version does not know it; such an item has no `kind` here and is not compared with papers by title.
+  unknownKind?: string | undefined;
+  // One line saying what the item is (see normalizeDescription). Undefined means "not known here": a rewrite keeps the
+  // file's key. An empty string removes it, with descriptionBy.
+  // CONTRACT: documents/contracts/library-format.md#metadatayaml
+  description?: string | undefined;
+  // Who wrote the description: "user", or a generator's label such as "ai:<model>".
+  descriptionBy?: string | undefined;
+  // Where the item came from, per kind (`sourceIdentity` in the file, where `source` is the imported file's name); its `kind` equals the record's. Absent when the file has none or it is invalid,
+  // and a rewrite then keeps the file's block.
+  // CONTRACT: documents/contracts/library-format.md#metadatayaml
+  source?: SourceDetails | undefined;
   // Absent until the PDF has been checked (papers imported before this existed).
   textLayer?: TextLayerDetails;
   // The user's own labels, set when saving from the browser.

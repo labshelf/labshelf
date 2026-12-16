@@ -12,6 +12,7 @@ import { createTabIcon, hasBundleFile, renderBundleMissingHtml, renderHtmlShell,
 import { answerListMessage, type ListHostContext } from './handlers.js';
 import { showCitationMap, type CitationMapPorts } from './citationMap.js';
 import { createFeedHostCompositionRoot, LibraryFeed } from './feed.js';
+import type { SourceOpeners, SourcesPort } from './sources.js';
 import { createLibraryRootNode, type LibraryNode } from './paths.js';
 
 /** The slice of a paper's reader sidecar the panel reads. */
@@ -61,6 +62,10 @@ export interface ListPanelDeps {
   getSnapshot: () => LibrarySnapshot;
   folders: ListFolderActions;
   citationMap: CitationMapPorts;
+  /** Adds, checks and reads the kinds that are not papers; absent where there is no Git and no disk (the web). */
+  sources?: SourcesPort;
+  /** Shows a source's files and the notes on them in a tab of its own. */
+  sourceViewer?: SourceOpeners['viewer'];
   /** Called whenever the panel shows a different folder, so the sidebar tree can follow. */
   onDidNavigate?: (folder: LibraryNode) => void;
   /** Papers waiting for or undergoing OCR, shown on their rows while it runs. */
@@ -103,11 +108,11 @@ export function readLibraryBundleDir(extensionUri: vscode.Uri): vscode.Uri {
 
 const REOPEN = { library: 'the list', sidebar: 'the sidebar' } as const;
 
-export async function listPanelHtml(webview: vscode.Webview, extensionUri: vscode.Uri, bundle: 'library' | 'sidebar' = 'library'): Promise<string> {
+export async function listPanelHtml(webview: vscode.Webview, extensionUri: vscode.Uri, bundle: 'library' | 'sidebar' = 'library', withSources = false): Promise<string> {
   const dir = readLibraryBundleDir(extensionUri);
   const script = vscode.Uri.joinPath(dir, `${bundle}.js`);
   if (!(await hasBundleFile(script))) {
-    return renderBundleMissingHtml({ title: 'LabShelf', heading: 'Library bundle not built', file: `dist/library/${bundle}.js`, reopen: REOPEN[bundle] });
+    return renderBundleMissingHtml({ title: 'LabShelf', heading: 'Sources bundle not built', file: `dist/library/${bundle}.js`, reopen: REOPEN[bundle] });
   }
   return renderHtmlShell({
     nonce: createNonce(),
@@ -116,7 +121,7 @@ export async function listPanelHtml(webview: vscode.Webview, extensionUri: vscod
     stylesheetUrl: webview.asWebviewUri(vscode.Uri.joinPath(dir, `${bundle}.css`)).toString(),
     scriptUrl: webview.asWebviewUri(script).toString(),
     images: 'qmd',
-    ...(bundle === 'library' ? { rootData: { 'library-defaults': JSON.stringify(readLibraryListDefaults()) } } : {}),
+    ...(bundle === 'library' ? { rootData: { 'library-defaults': JSON.stringify(readLibraryListDefaults()), ...(withSources ? { 'library-sources': 'true' } : {}) } } : {}),
   });
 }
 
@@ -162,7 +167,7 @@ export class ListWebviewPanel {
       void ListWebviewPanel.currentPanel.navigateTo(folder);
       return;
     }
-    const panel = vscode.window.createWebviewPanel('labshelfList', folder?.label ?? 'Library', vscode.ViewColumn.One, {
+    const panel = vscode.window.createWebviewPanel('labshelfList', folder?.label ?? 'Sources', vscode.ViewColumn.One, {
       enableScripts: true,
       retainContextWhenHidden: true,
       localResourceRoots: [readLibraryBundleDir(deps.extensionUri), webviewChunksDir(deps.extensionUri)],
@@ -203,7 +208,7 @@ export class ListWebviewPanel {
     this._feed = new LibraryFeed(_deps, (message) => this._panel.webview.postMessage(message), () => this._resolveFolder());
     this._host = this._hostContext();
     // The shell is rendered once; folder changes and paper events arrive as messages, so the UI keeps its state.
-    void listPanelHtml(this._panel.webview, _deps.extensionUri).then((html) => {
+    void listPanelHtml(this._panel.webview, _deps.extensionUri, 'library', _deps.sources !== undefined).then((html) => {
       if (!this._disposed) { this._panel.webview.html = html; }
     });
     this._panel.webview.onDidReceiveMessage((raw: unknown) => answerListMessage(this._host, raw), null, this._disposables);
@@ -256,7 +261,7 @@ export class ListWebviewPanel {
   // Shows `folder` in the tab title and the sidebar tree; `tellUi` also opens it in the UI when the UI is elsewhere.
   private _showFolder(folder: LibraryNode, tellUi: boolean): void {
     this._folder = folder;
-    this._panel.title = folder.isRoot ? 'Library' : folder.label;
+    this._panel.title = folder.isRoot ? 'Sources' : folder.label;
     const ui = this._feed.paths()?.toUi(folder.dirPath) ?? undefined;
     if (tellUi && ui && ui !== this._uiFolder) { void this._feed.queue.post({ type: 'navigate', folder: ui }); }
     this._uiFolder = ui;

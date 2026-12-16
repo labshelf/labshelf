@@ -1,6 +1,8 @@
 // Opens the share dialog of a Space page: the invite link the host makes (or reads, for a Space shared already) and Stop sharing on this device.
 import { askDialog, openSharePanel, type ShareLinkOutcome } from "../../ui/dom/index.js";
-import { LIVE_SHARE_FOOTNOTE } from "../../share/folderShare.js";
+import { describeLeftOut, LIVE_SHARE_FOOTNOTE } from "../../share/folderShare.js";
+import { isShareableItem } from "../../sources/index.js";
+import type { PapersTree } from "../spaceViews.js";
 import type { SpaceShareOutcome, SpaceShareView, SpacesTransport } from "../spacesProtocol.js";
 
 let shareRequests = 0;
@@ -49,10 +51,17 @@ export interface SpaceShareTarget {
   id: string;
   name: string;
   share: SpaceShareView | undefined;
+  papers: PapersTree;
 }
 
-export function openSpaceSharePanel({ end, id, name, share }: SpaceShareTarget): Promise<void> {
+function countLeftOut(tree: Pick<PapersTree, "folders" | "papers">): number {
+  const here = tree.papers.filter((paper) => !paper.missing && !isShareableItem(paper)).length;
+  return tree.folders.reduce((count, folder) => count + countLeftOut(folder), here);
+}
+
+export function openSpaceSharePanel({ end, id, name, share, papers }: SpaceShareTarget): Promise<void> {
   const shared = share?.shared === true;
+  const leftOut = describeLeftOut(countLeftOut(papers));
   const problem = shared ? share?.problem : undefined;
   return openSharePanel({
     title: `Share "${name}"`,
@@ -60,8 +69,8 @@ export function openSpaceSharePanel({ end, id, name, share }: SpaceShareTarget):
     link: {
       startOn: shared,
       heading: "General access",
-      off: { title: "Link sharing is off", detail: "Nobody else can open this Space yet." },
-      on: { title: "Anyone with the link", detail: "Can read and edit its notes, papers and projects, and pass the link on." },
+      off: { title: "Link sharing is off", detail: `Nobody else can open this Space yet.${leftOut && ` ${leftOut}`}` },
+      on: { title: "Anyone with the link", detail: `Can read and edit its notes, papers and projects, and pass the link on.${leftOut && ` ${leftOut}`}` },
       turnOnLabel: "Turn on",
       busyText: shared ? "Reading the invite link…" : "Turning on link sharing…",
       turnOn: async (signal) => toLinkOutcome(await requestShare(end, id, signal)),

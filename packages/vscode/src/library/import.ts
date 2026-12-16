@@ -68,6 +68,13 @@ export class PaperImporter {
     return outcome;
   }
 
+  /** What adding a source of another kind needs of the library, read again at each call since an add can take minutes. */
+  sourceDeps(): Pick<ImportDeps, "findPaper" | "takenIds" | "parse"> {
+    return {
+      parse: this.parse, findPaper: (identity) => createPaperFinder(this.records())(identity), takenIds: () => this.records().map((paper) => paper.id),
+    };
+  }
+
   private records(): PaperRecord[] {
     return [...this.store.snapshot.papers.values()].map((entry) => entry.record);
   }

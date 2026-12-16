@@ -55,7 +55,7 @@ describe("createSourceActions", () => {
       ["insertImage", "Insert Image", "file-media", false],
       ["searchInProject", "Search in Project", "search", false],
       ["consult", "Consult", "book", false],
-      ["citeFromLibrary", "Cite from Library", "quote", true],
+      ["citeFromLibrary", "Cite from Sources", "quote", true],
       ["indentDocument", "Indent Document", "indent", false],
       ["bold", "Bold", "bold", true],
       ["italic", "Italic", "italic", true],
@@ -90,7 +90,7 @@ describe("createSourceActions", () => {
     expect(openSearch).toHaveBeenCalledTimes(1);
   });
 
-  it("opens Consult, on papers or code from Cite from Library and Insert code", () => {
+  it("opens Consult, on papers or code from Cite from Sources and Insert code", () => {
     const consult = jest.fn();
     const entry = { kind: "ready", settings: { id: "p" } } as unknown as ProjectEntry;
     const { run, citeFromLibrary } = setup({ target: () => ({ edits: {} as never, entry, citeFromLibrary: jest.fn(), consult }) });
@@ -101,7 +101,7 @@ describe("createSourceActions", () => {
     expect(citeFromLibrary).not.toHaveBeenCalled();
   });
 
-  it("without Consult, opens the editor's Cite from Library popup, and does nothing when the editor has none", () => {
+  it("without Consult, opens the editor's Cite from Sources popup, and does nothing when the editor has none", () => {
     const { run, citeFromLibrary } = setup();
     run("citeFromLibrary");
     expect(citeFromLibrary).toHaveBeenCalledTimes(1);

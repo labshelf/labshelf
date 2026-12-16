@@ -94,6 +94,20 @@ function toCell(text: string, delimiter: Delimiter): number | string | null {
   return toNumber(text, delimiter) ?? text;
 }
 
+/**
+ * Reads the names in the first record of CSV text, which may be only the start of the file.
+ * @param delimiter the one the file uses; detected when absent
+ * @returns undefined when the text is empty, the record does not end in it, or every name is empty or a number (data, not a header)
+ */
+export function parseCsvHeader(text: string, delimiter?: Delimiter): string[] | undefined {
+  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const used = delimiter ?? sniff(body);
+  const { rows: [head], errors } = tokenize(body, used, 1);
+  if (head === undefined || errors.length > 0) { return undefined; }
+  const names = head.map((name) => name.replace(/\s+/g, " ").trim());
+  return names.every((name) => name === "" || toNumber(name, used) !== null) ? undefined : names;
+}
+
 /** Parses CSV text into a table; the first row names the columns when it is all text, else columns are named A, B, … and every row is data. */
 export function parseCsv(text: string): { table: ChartTable; delimiter: ',' | ';' | '\t'; header: boolean; errors: { row: number; message: string }[] } {
   const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;

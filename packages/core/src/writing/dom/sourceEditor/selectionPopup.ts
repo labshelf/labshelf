@@ -33,7 +33,7 @@ export interface SelectionPopupDeps {
   papers(): Promise<readonly PaperRecord[]>;
   openPaper?(paperId: string): void;
   openNotes?(paperId: string): void;
-  /** Cite from Library at the cursor; without it neither the overflow menu nor a click offers Cite…. */
+  /** Cite from Sources at the cursor; without it neither the overflow menu nor a click offers Cite…. */
   citeFromLibrary?(): void;
   /** The host's Insert Table, Insert Image and Insert Symbol, which a click on a blank line (Symbol: also in math) offers; each is absent without it. */
   inserts?: SourceInserts;

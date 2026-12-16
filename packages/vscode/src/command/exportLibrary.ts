@@ -59,7 +59,7 @@ export async function exportLibrary(deps: ExportLibraryDeps, options: { folder?:
     return destination.fsPath;
   } catch (error) {
     void services.logger.error("command", error, { operation: "exportLibrary" });
-    void window.showErrorMessage(`Could not export the library: ${error instanceof Error ? error.message : String(error)}`);
+    void window.showErrorMessage(`Could not export your sources: ${error instanceof Error ? error.message : String(error)}`);
     return undefined;
   }
 }

@@ -339,7 +339,7 @@ describe("citation card actions", () => {
 
   it("offers a plain open when no page is cited", () => {
     const { button, open } = render(noPage);
-    button("Open paper")!.click();
+    button("Open source")!.click();
     expect(open).toHaveBeenCalledWith("p1");
   });
 

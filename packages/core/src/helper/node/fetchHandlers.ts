@@ -5,6 +5,7 @@
 // CONTRACT: documents/contracts/helper.md#messages
 import { formatError } from "../../errors/index.js";
 import type { ILogger } from "../../ports/index.js";
+import { readCappedBody } from "../../url/index.js";
 import { MAX_SOCKET_MESSAGE_BYTES, PROTOCOL_VERSION, type ToHelperMessage } from "../helperMessages.js";
 import type { HelperHandlers, HelperSend } from "./helperHandlers.js";
 import { isCompanionFetchUrl } from "../../metadata/companionHosts.js";
@@ -19,29 +20,6 @@ class FetchRefused extends Error {
   constructor(readonly code: "invalid-field" | "limit" | "failed", message: string) { super(message); }
 }
 
-async function readCapped(response: Response): Promise<Uint8Array> {
-  const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > MAX_FETCH_BYTES) throw new FetchRefused("limit", `The response is over ${MAX_FETCH_BYTES / (1024 * 1024)} MB`);
-  const reader = response.body?.getReader();
-  if (!reader) return new Uint8Array(0);
-  const parts: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.length;
-    if (total > MAX_FETCH_BYTES) {
-      void reader.cancel();
-      throw new FetchRefused("limit", `The response is over ${MAX_FETCH_BYTES / (1024 * 1024)} MB`);
-    }
-    parts.push(value);
-  }
-  const body = new Uint8Array(total);
-  let offset = 0;
-  for (const part of parts) { body.set(part, offset); offset += part.length; }
-  return body;
-}
-
 async function answerFetchUrl(message: Extract<ToHelperMessage, { type: "fetchUrl" }>, send: HelperSend, fetchFn: typeof fetch): Promise<void> {
   const method = (message.method ?? "GET").toUpperCase();
   if (method !== "GET") throw new FetchRefused("invalid-field", `fetchUrl allows GET only, not ${method}`);
@@ -54,7 +32,8 @@ async function answerFetchUrl(message: Extract<ToHelperMessage, { type: "fetchUr
   }
   const finalUrl = response.url || message.url;
   if (!isCompanionFetchUrl(finalUrl)) throw new FetchRefused("invalid-field", "fetchUrl was redirected off its host list");
-  const body = await readCapped(response);
+  const body = await readCappedBody(response, MAX_FETCH_BYTES);
+  if (body === undefined) throw new FetchRefused("limit", `The response is over ${MAX_FETCH_BYTES / (1024 * 1024)} MB`);
   const contentType = response.headers.get("content-type") ?? undefined;
   const head = { v: PROTOCOL_VERSION, id: message.id, type: "fetchUrlResult" as const, status: response.status, url: finalUrl, ...(contentType ? { contentType } : {}) };
   let offset = 0;

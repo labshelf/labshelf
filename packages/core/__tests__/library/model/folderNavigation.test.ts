@@ -10,7 +10,7 @@ describe("folder navigation", () => {
 
     it("builds a root-first breadcrumb", () => {
       expect(deriveBreadcrumb(root, deep, sep)).toEqual([
-        { label: "All papers", path: root, isRoot: true },
+        { label: "All sources", path: root, isRoot: true },
         { label: "ML", path: join(root, "ML"), isRoot: false },
         { label: "Vision", path: deep, isRoot: false },
       ]);
@@ -24,7 +24,7 @@ describe("folder navigation", () => {
     it("finds parents, names and labels", () => {
       expect(deriveParentDir(deep, sep)).toBe(join(root, "ML"));
       expect(deriveBaseName(deep, sep)).toBe("Vision");
-      expect(formatFolderLabel(root, root, sep)).toBe("All papers");
+      expect(formatFolderLabel(root, root, sep)).toBe("All sources");
       expect(formatFolderLabel(root, deep, sep)).toBe("Vision");
     });
 
@@ -36,8 +36,8 @@ describe("folder navigation", () => {
 
     it("labels a folder by its path inside the library, the root as All papers", () => {
       expect(formatFolderPathLabel(root, deep, sep)).toBe("ML / Vision");
-      expect(formatFolderPathLabel(root, root, sep)).toBe("All papers");
-      expect(formatFolderPathLabel(root, join(root + "-other", "x"), sep)).toBe("All papers");
+      expect(formatFolderPathLabel(root, root, sep)).toBe("All sources");
+      expect(formatFolderPathLabel(root, join(root + "-other", "x"), sep)).toBe("All sources");
     });
 
     it("names the holder folder relative to the open one, joined with ' / '", () => {
@@ -49,7 +49,7 @@ describe("folder navigation", () => {
   });
 
   it("treats the empty path as the root", () => {
-    expect(formatFolderLabel("papers", "", "/")).toBe("All papers");
+    expect(formatFolderLabel("papers", "", "/")).toBe("All sources");
   });
 
   it("keeps a path without a separator as its own parent", () => {

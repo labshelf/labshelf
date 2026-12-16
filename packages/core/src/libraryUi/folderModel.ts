@@ -1,6 +1,8 @@
 // Derives the folders and trees the sidebar shows: the library tree, the folder tree, folder rules, project rows, text-layer state and the open project's trees.
 import { PAPERS_DIR, type FolderTreeNode, type LibrarySnapshot, findNode, checkFolderName } from "../library/index.js";
 import type { PaperRecord, TextLayerDetails } from "../model/index.js";
+import type { SourceKind } from "../sources/index.js";
+import { isReadAsPdf } from "./sourceModel.js";
 import type { ProjectEntry } from "../writing/project/index.js";
 import type { LibraryFolderCount, ReadingList } from "../writing/citations/index.js";
 import type { TextLayerJobView } from "./protocol/index.js";
@@ -81,7 +83,7 @@ export function checkSiblingFolderName(lib: FolderContext, parent: string, name:
   if (trimmed === current) return null;
   const siblings = parent === PAPERS_DIR ? lib.folders : findNode(lib.folders, parent)?.children ?? [];
   if (siblings.some((s) => s.name.toLowerCase() === trimmed.toLowerCase())) return `A folder named "${trimmed}" already exists here.`;
-  if (lib.papers.some((p) => p.path === `${parent}/${trimmed}`)) return "A paper already uses that name here.";
+  if (lib.papers.some((p) => p.path === `${parent}/${trimmed}`)) return "A source already uses that name here.";
   return null;
 }
 
@@ -167,10 +169,10 @@ export function createBrokenProjectItem(entry: BrokenEntry): SidebarProjectItem 
   };
 }
 
-/** A paper whose PDF is a scan nobody has read yet, or whose OCR failed; a paper without a PDF never counts. */
-export function hasMissingTextLayer(p: { hasPdf: boolean; textLayer?: TextLayerDetails | undefined }): boolean {
+/** A paper or book whose PDF is a scan nobody has read yet, or whose OCR failed; one without a PDF never counts. */
+export function hasMissingTextLayer(p: { hasPdf: boolean; kind?: SourceKind | undefined; textLayer?: TextLayerDetails | undefined }): boolean {
   const state = p.textLayer?.state;
-  return p.hasPdf && (state === "missing" || state === "failed");
+  return p.hasPdf && isReadAsPdf(p) && (state === "missing" || state === "failed");
 }
 
 export function describeTextLayerJob(job: TextLayerJobView): string {

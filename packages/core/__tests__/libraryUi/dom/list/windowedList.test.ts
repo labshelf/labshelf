@@ -71,7 +71,7 @@ describe("windowed paper list", () => {
     expect(t.container.querySelectorAll(".group-label")).toHaveLength(1);
     expect(t.rowIds()[0]).toBe(`d${id(19)}`);
     expect(t.pad("Top")).toBe(70 * ROW - ROW);
-    expect(t.container.querySelector('[role="rowgroup"][aria-label]')!.getAttribute("aria-label")).toBe("deep, 100 papers");
+    expect(t.container.querySelector('[role="rowgroup"][aria-label]')!.getAttribute("aria-label")).toBe("deep, 100 sources");
   });
 
   it("shifts the top spacer by the open tray's height once the open paper is above the window", async () => {

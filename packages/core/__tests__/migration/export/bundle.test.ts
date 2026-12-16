@@ -53,7 +53,7 @@ const libraryOf = (papers: ExportPaper[], collections: MigrationCollection[] = [
 });
 
 function input(papers: ExportPaper[], extra: Partial<BuildInput> = {}, collections: MigrationCollection[] = []): BuildInput {
-  return { library: libraryOf(papers, collections), papers, readPdf: async (paperId) => pdfOf(paperId), date: DATE, ...extra };
+  return { library: libraryOf(papers, collections), papers, readPdf: async (paperId) => pdfOf(paperId), readFile: async () => undefined, date: DATE, ...extra };
 }
 
 async function entriesOf(options: BuildInput): Promise<Record<string, Uint8Array>> {

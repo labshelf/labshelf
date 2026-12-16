@@ -4,6 +4,8 @@ export type {
   AddSource, CitationMapState, CitationMapView, MissingPdfAction, LibraryUiSnapshot, PaperDetails, PaperFile, PaperFilesState, PaperNoteView, PaperStats, PdfAccess, PdfMiss, SimilarPaper, TextLayerJobView,
 } from "./messages.js";
 export type { HostEndpoint, LibraryTransport, MessageEnd } from "./transport.js";
+export { ADDABLE_SOURCE_KINDS, isSourceAddForm } from "./sources.js";
+export type { AddableSourceKind, SourceAddForm, SourceAddResult, SourceFileCheck, SourceUpdateResult, SourceVerifyResult } from "./sources.js";
 export { createLoopbackTransport } from "./transport.js";
 export { parseUiMessage, parseDetailsMessage } from "./messages.js";
 export { indexNoteLinks, deriveNoteUses, deriveSpaceUses, countPaperUses, collectNoteTexts } from "./paperUses.js";

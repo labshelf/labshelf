@@ -143,7 +143,7 @@ export function describeImportResult(result: MigrationResult): string[] {
 }
 
 /** Aborts the controller on Ctrl-C (and when `signal` aborts) until the returned function is called. */
-function abortOnInterrupt(signal: AbortSignal | undefined): { controller: AbortController; release: () => void } {
+export function abortOnInterrupt(signal: AbortSignal | undefined): { controller: AbortController; release: () => void } {
   const controller = new AbortController();
   const abort = (): void => controller.abort();
   if (signal?.aborted) { abort(); }

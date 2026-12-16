@@ -27,10 +27,10 @@ function mount(collapsed: string[] = []) {
 const buttons = (el: ParentNode): HTMLElement[] => [...el.querySelectorAll<HTMLElement>("button[data-choice]")];
 
 describe("no-library state", () => {
-  it("draws the three headings; Library holds the welcome view, Projects and Spaces only the note", () => {
+  it("draws the three headings; Sources holds the welcome view, Projects and Spaces only the note", () => {
     const { slot, sidebar } = mount();
     sidebar.setNoLibrary(choices);
-    expect([...slot.querySelectorAll(".tree-section-label")].map((e) => e.textContent)).toEqual(["Library", "Projects", "Spaces"]);
+    expect([...slot.querySelectorAll(".tree-section-label")].map((e) => e.textContent)).toEqual(["Sources", "Projects", "Spaces"]);
     expect(slot.classList.contains("no-library")).toBe(true);
     const library = slot.querySelector('[data-pane="library"]')!.lastElementChild!;
     expect(library.textContent).toContain("Pick a folder for your LabShelf.");

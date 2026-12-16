@@ -99,9 +99,9 @@ test('unlocks edits after a readable glossary snapshot arrives', () => {
 test('retains missing source on edit but preserves an explicit clear during picker refresh', () => {
   const c = mount(); click('Edit');
   expect(document.querySelector<HTMLSelectElement>('[name="paperId"]')?.value).toBe('paper');
-  expect(document.querySelector('select')?.textContent).not.toContain('Not in your Library');
+  expect(document.querySelector('select')?.textContent).not.toContain('Not in your Sources');
   c.receive({ type: 'papers', items: [] });
-  expect(document.querySelector('select')?.textContent).toContain('Not in your Library');
+  expect(document.querySelector('select')?.textContent).toContain('Not in your Sources');
   const paper = document.querySelector<HTMLSelectElement>('[name="paperId"]')!;
   paper.value = ''; paper.dispatchEvent(new Event('change'));
   c.receive({ type: 'papers', items: [] }); submit();
@@ -114,16 +114,16 @@ test('retains missing source on edit but preserves an explicit clear during pick
 test('resolves sources across the Library without treating papers outside the Space as missing', () => {
   const c = mount();
   expect(c.sent).toContainEqual({ type: 'listPapers' });
-  expect(c.root.textContent).not.toContain('Not in your Library');
+  expect(c.root.textContent).not.toContain('Not in your Sources');
   click('Add term'); field('term', 'Draft');
   c.receive({ type: 'papers', items: [{ id: 'paper', title: 'Outside the Space', authors: [], status: 'unread', missing: false }] });
   expect(c.root.textContent).toContain('Outside the Space, p. 4');
-  expect(c.root.textContent).not.toContain('Not in your Library');
+  expect(c.root.textContent).not.toContain('Not in your Sources');
   expect(document.querySelector<HTMLInputElement>('[name="term"]')?.value).toBe('Draft');
   click('Outside the Space, p. 4');
   expect(c.sent).toContainEqual({ type: 'openPaper', paperId: 'paper' });
   c.receive({ type: 'papers', items: [] });
-  expect(c.root.textContent).toContain('Not in your Library'); c.dispose();
+  expect(c.root.textContent).toContain('Not in your Sources'); c.dispose();
   c.receive({ type: 'papers', items: [] }); expect(c.root.childElementCount).toBe(0);
 });
 

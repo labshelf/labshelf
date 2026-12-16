@@ -1,4 +1,4 @@
-// The Cite from Library popup of the source editor, laid out as Insert code: pick a paper, see its pages with highlights
+// The Cite from Sources popup of the source editor, laid out as Insert code: pick a paper, see its pages with highlights
 // and note pins, pick what the citation cites (a selected passage or highlight, a note, the page in view, or the whole
 // paper), read the exact citation in the footer, Insert. Loaded on first use (libraryCitation.ts imports it lazily).
 // It writes nothing itself (plan editor-cite-popup D3).
@@ -38,7 +38,7 @@ const isModEnter = (event: KeyboardEvent): boolean => event.key === "Enter" && (
 
 type PaperShown = { paper: PaperRecord; lookups: CitationScopeLookups; scope: CitationScope };
 
-/** One open Cite from Library popup; `resolve` answers `pickLibraryCitation` once, when it closes. */
+/** One open Cite from Sources popup; `resolve` answers `pickLibraryCitation` once, when it closes. */
 class CitePickPopup {
   private papers: readonly PaperRecord[] = [];
   private shown: PaperShown | undefined;
@@ -54,7 +54,7 @@ class CitePickPopup {
   private readonly cancel = renderTextButton("Cancel", "ls-btn");
   private readonly insert = renderTextButton("Insert", "ls-btn ls-btn-primary");
   private readonly dialog = renderPickerDialog({
-    heading: "Cite from Library", pickers: [{ label: "Paper", control: this.picker.root }], leading: [this.preview], trailing: [this.copy, this.cancel, this.insert], onDismiss: () => this.finish(undefined),
+    heading: "Cite from Sources", pickers: [{ label: "Paper", control: this.picker.root }], leading: [this.preview], trailing: [this.copy, this.cancel, this.insert], onDismiss: () => this.finish(undefined),
   });
   private readonly thisPage = renderTextButton("This page", "ls-btn");
   private readonly wholePaper = renderTextButton("Whole paper", "ls-btn");
@@ -209,7 +209,7 @@ class CitePickPopup {
 }
 
 /**
- * Opens the Cite from Library popup.
+ * Opens the Cite from Sources popup.
  * @returns the pick to insert, or undefined when the popup was closed without inserting
  */
 export function pickLibraryCitation(source: CitePickSource, memory: CitePickMemory): Promise<CitePick | undefined> {

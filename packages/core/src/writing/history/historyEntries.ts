@@ -1,7 +1,7 @@
 /** Records, lists, restores and shows the snapshots of a project's local history: the log line format, the storage port, the changes of an entry, the line diff and the rows a history page shows. */
 import { isProjectPath } from "../../path/index.js";
 import { parseJsonObject } from "../../json/index.js";
-import { randomHex } from "../../encoding/index.js";
+import { isBinaryContent, randomHex } from "../../encoding/index.js";
 import { deriveSha256Hex } from "../../hash/index.js";
 import type { ILogger } from "../../ports/index.js";
 import { listProjectFiles, type ProjectReadContext } from "../project/index.js";
@@ -202,9 +202,6 @@ export { compareLines, type DiffLine, type DiffLineKind } from "../../text/index
 
 // --- History page views ---
 
-/** A NUL byte in the first 8 KiB marks a file as binary, as git does. */
-const isBinary = (content: Uint8Array): boolean => content.subarray(0, 8192).includes(0);
-
 /** @returns the rows, newest first */
 export async function readHistoryRows(storage: HistoryStorage, logger: ILogger): Promise<HistoryRow[]> {
   const entries = await readHistory(storage, logger);
@@ -220,7 +217,7 @@ export async function readHistoryDiff(storage: HistoryStorage, id: string, file:
   if (index < 0) { return []; }
   const read = async (hash: string | undefined): Promise<Uint8Array> => (hash ? storage.readObject(hash) : new Uint8Array());
   const [before, after] = await Promise.all([read(entries[index - 1]?.files[file]), read(entries[index]!.files[file])]);
-  if (isBinary(before) || isBinary(after)) { return null; }
+  if (isBinaryContent(before) || isBinaryContent(after)) { return null; }
   const decoder = new TextDecoder();
   return compareLines(decoder.decode(before), decoder.decode(after));
 }

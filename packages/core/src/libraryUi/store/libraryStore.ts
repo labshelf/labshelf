@@ -5,8 +5,9 @@
  */
 import { PAPERS_DIR, type FolderTreeNode, deriveEditedTags, type ReadingStatus } from "../../library/index.js";
 import type { PaperRecord } from "../../model/index.js";
+import type { SourceKind } from "../../sources/index.js";
 import type {
-  CitationMapState, PaperDetails, PaperFilesState, PaperStats, SimilarPaper, TextLayerJobView, LibraryUiSnapshot,
+  CitationMapState, PaperDetails, PaperFilesState, PaperStats, SimilarPaper, SourceUpdateResult, SourceVerifyResult, TextLayerJobView, LibraryUiSnapshot,
 } from "../protocol/index.js";
 import { DEFAULT_COLUMNS, type ListColumn } from "./prefs.js";
 
@@ -14,6 +15,12 @@ export type SortColumn = "title" | "creator" | "venue" | "year" | "lastRead" | "
 export type SortDir = 1 | -1;
 /** The Library's places: every paper not in the Trash, or the papers moved to the Trash. */
 export type LibraryPlace = "papers" | "trash";
+
+/** What the host last said about a repo's newer commit or a dataset's files; "busy" while it looks. */
+export interface SourceCheckState {
+  update?: "busy" | SourceUpdateResult;
+  verify?: "busy" | SourceVerifyResult;
+}
 
 export interface LibraryViewState {
   folders: FolderTreeNode[];
@@ -28,6 +35,8 @@ export interface LibraryViewState {
   /** "papers/foo/bar"-style path; "papers" is the library root. */
   folder: string;
   query: string;
+  /** The one kind the list shows; null shows every kind. Ignored while the collection holds only papers. */
+  kindFilter: SourceKind | null;
   sortKey: SortColumn;
   sortDir: SortDir;
   /** The optional columns the list shows, in display order. */
@@ -56,6 +65,8 @@ export interface LibraryViewState {
   citationMap: CitationMapState | null;
   /** Work ids of the missing works being imported from the citation map. */
   citationImporting: ReadonlySet<string>;
+  /** Checks of repos and datasets by item id. */
+  sourceChecks: Readonly<Record<string, SourceCheckState>>;
 }
 
 const INITIAL_VIEW_STATE: LibraryViewState = {
@@ -66,6 +77,7 @@ const INITIAL_VIEW_STATE: LibraryViewState = {
   stats: {},
   folder: PAPERS_DIR,
   query: "",
+  kindFilter: null,
   sortKey: "title",
   sortDir: 1,
   columns: DEFAULT_COLUMNS,
@@ -82,6 +94,7 @@ const INITIAL_VIEW_STATE: LibraryViewState = {
   similar: {},
   citationMap: null,
   citationImporting: new Set(),
+  sourceChecks: {},
 };
 
 type SnapshotSlices = Pick<LibraryViewState, "folders" | "papers" | "trashed" | "pdfDirs" | "stats">;
@@ -230,6 +243,17 @@ export class LibraryViewStore {
   /** Keeps a paper's similar papers; null marks a search in flight. */
   setSimilar(id: string, items: SimilarPaper[] | null): void {
     this.set({ similar: { ...this.state.similar, [id]: items } });
+  }
+
+  /** Keeps the outcome of one check of a source, or marks it as running. */
+  setSourceCheck(id: string, patch: SourceCheckState): void {
+    this.set({ sourceChecks: { ...this.state.sourceChecks, [id]: { ...this.state.sourceChecks[id], ...patch } } });
+  }
+
+  /** Forgets a newer commit that has just been added. */
+  clearSourceUpdate(id: string): void {
+    const { update: _update, ...rest } = this.state.sourceChecks[id] ?? {};
+    this.set({ sourceChecks: { ...this.state.sourceChecks, [id]: rest } });
   }
 
   /** Marks a paper's PDF search as running or done. */

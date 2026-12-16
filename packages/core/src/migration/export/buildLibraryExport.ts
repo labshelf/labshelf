@@ -22,7 +22,7 @@ export async function buildLibraryExport(
     return pdfPath === undefined ? undefined : await ctx.fs.readFile(pdfPath);
   };
   const bundle = await buildExportBundle({
-    library: collected.library, papers: collected.papers, readPdf, embed: options.embed ? embedAnnotations : undefined,
+    library: collected.library, papers: collected.papers, readPdf, readFile: (path) => ctx.fs.readFile(path).catch(() => undefined), embed: options.embed ? embedAnnotations : undefined,
     date: options.date, signal: options.signal, onProgress: options.onProgress,
   });
   return { ...bundle, count: collected.papers.length };

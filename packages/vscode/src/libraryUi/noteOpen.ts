@@ -51,7 +51,7 @@ export async function openSpace(ctx: ListHostContext, id: string): Promise<void>
 async function entryUri(ctx: ListHostContext, id: string, name: string): Promise<vscode.Uri | undefined> {
   if (!isOneSegment(name)) {
     await ctx.deps.logger.log('WARN', LOG_MODULE, 'List sent a file name that leaves the paper folder', { id, name });
-    ctx.notice('error', `"${name}" is not a file of this paper`);
+    ctx.notice('error', `"${name}" is not a file of this source`);
     return undefined;
   }
   const [paper] = await ctx.papers([id]);

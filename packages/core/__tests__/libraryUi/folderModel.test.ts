@@ -136,7 +136,7 @@ describe("folderNameProblem", () => {
 
   it("rejects a sibling name in any casing and a name a paper uses", () => {
     expect(checkSiblingFolderName(lib, "papers", "thesis")).toBe('A folder named "thesis" already exists here.');
-    expect(checkSiblingFolderName(lib, "papers", "Taken")).toBe("A paper already uses that name here.");
+    expect(checkSiblingFolderName(lib, "papers", "Taken")).toBe("A source already uses that name here.");
   });
 
   it("allows keeping the current name on rename", () => {

@@ -51,14 +51,14 @@ describe("mountLibrarySidebar", () => {
 
   it("shows the All papers row first, with the paper count", () => {
     const { slot } = mount();
-    expect(compact(rows(slot)[0]!)).toMatch(/^Allpapers5/);
+    expect(compact(rows(slot)[0]!)).toMatch(/^Allsources5/);
     expect(rows(slot).some((r) => r.dataset["scope"] !== undefined)).toBe(false);
   });
 
   it("places the Library section header first and the Folders heading between All papers and folders", () => {
     const { slot } = mount();
     const [library, foldersHeading] = [...slot.querySelectorAll(".tree-heading")];
-    expect(library?.textContent).toBe("Library");
+    expect(library?.textContent).toBe("Sources");
     expect(library?.getAttribute("data-section")).toBe("library");
     expect(library?.nextElementSibling?.firstElementChild?.hasAttribute("data-all-papers")).toBe(true);
     expect(foldersHeading?.textContent).toBe("Folders");
@@ -235,7 +235,7 @@ describe("mountLibrarySidebar", () => {
       const { slot } = mount([], ["library", "projects"], true);
       expect(rows(slot)).toHaveLength(0);
       expect([...slot.querySelectorAll(".tree-section")].map((h) => h.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
-      expect([...slot.children].map((c) => c.textContent)).toEqual(["Library", "Projects"]);
+      expect([...slot.children].map((c) => c.textContent)).toEqual(["Sources", "Projects"]);
     });
 
     it("toggles a section from the keyboard", () => {

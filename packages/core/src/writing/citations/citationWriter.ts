@@ -1,5 +1,5 @@
 /**
- * The one writer of a new citation into a LaTeX or Typst source, used by every insert path (Cite from Library, consult
+ * The one writer of a new citation into a LaTeX or Typst source, used by every insert path (Cite from Sources, consult
  * windows, the reader's Cite in a project): the project's own cite command, a space or `~` before it, and a merge into an
  * adjacent citation of the same key.
  */

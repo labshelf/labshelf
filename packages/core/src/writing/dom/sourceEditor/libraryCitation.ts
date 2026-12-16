@@ -1,4 +1,4 @@
-// Cite from Library in the source editor: opens the popup (loaded on first use), writes the citation at the cursor, and
+// Cite from Sources in the source editor: opens the popup (loaded on first use), writes the citation at the cursor, and
 // hands the host the scope record anchored to the inserted command (plan editor-cite-popup D1, D3).
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
@@ -15,7 +15,7 @@ import { reviewEdit } from "./review.js";
 
 const MODULE = "editor.libraryCitation";
 
-/** What a host gives Cite from Library: the library's papers and their PDF, highlights and notes, and where scopes and the bibliography go. */
+/** What a host gives Cite from Sources: the library's papers and their PDF, highlights and notes, and where scopes and the bibliography go. */
 export interface LibraryCitationDeps {
   format: ProjectFormat;
   papers(): Promise<readonly PaperRecord[]>;
@@ -69,7 +69,7 @@ export async function saveCitationScopes(
   await deps.refreshBibliography();
 }
 
-/** Writes the pick at the range (the cursor by default), saves its scope and brings the paper into the bibliography, as Cite from Library and a pasted quote do. */
+/** Writes the pick at the range (the cursor by default), saves its scope and brings the paper into the bibliography, as Cite from Sources and a pasted quote do. */
 export async function writeScopedCitation(
   view: EditorView, deps: Pick<LibraryCitationDeps, "format" | "saveScope" | "refreshBibliography">, pick: CitePick,
   { file, logger, ...options }: { file: string; logger: ILogger } & CitationInsertOptions,
@@ -80,7 +80,7 @@ export async function writeScopedCitation(
 }
 
 /**
- * The editor's Cite from Library action for the project-relative source `file`; the paper last picked opens first, for
+ * The editor's Cite from Sources action for the project-relative source `file`; the paper last picked opens first, for
  * this action's life. A scope that cannot be saved leaves the citation in place, as a citation without a scope.
  */
 export function createLibraryCitation(deps: LibraryCitationDeps, { file, logger }: { file: string; logger: ILogger }): (view: EditorView) => Promise<void> {
@@ -98,7 +98,7 @@ export function createLibraryCitation(deps: LibraryCitationDeps, { file, logger 
   };
 }
 
-/** Citing a paper by id with a scope chosen elsewhere (a consult window): the exact text first, then the citation written as Cite from Library writes it. */
+/** Citing a paper by id with a scope chosen elsewhere (a consult window): the exact text first, then the citation written as Cite from Sources writes it. */
 export interface ScopedCiting {
   text(view: EditorView, paperId: string, scope: CitationScope, quoted: boolean): Promise<string>;
   cite(view: EditorView, paperId: string, scope: CitationScope, quoted: boolean): Promise<void>;
@@ -148,7 +148,7 @@ export function editorCitationDeps(deps: SourceEditorDeps): LibraryCitationDeps 
   };
 }
 
-/** The Cite from Library action of a mounted source editor; undefined without `deps.libraryCitation`. */
+/** The Cite from Sources action of a mounted source editor; undefined without `deps.libraryCitation`. */
 export function createEditorLibraryCitation(deps: SourceEditorDeps): ((view: EditorView) => Promise<void>) | undefined {
   const citation = editorCitationDeps(deps);
   return citation && createLibraryCitation(citation, { file: deps.path, logger: deps.logger });

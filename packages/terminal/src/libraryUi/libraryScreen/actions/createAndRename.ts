@@ -16,11 +16,11 @@ export function readAddFolder(app: App): string {
 export function askAdd(app: App): void {
   if (app.focus === "folders") {
     const parent = app.folder === ALL ? "" : app.folder;
-    openAsk(app, "add", `New folder in ${parent ? formatFolderTitle(parent) : "the library root"}`, "", "Folder name", [parent, "folder"]);
+    openAsk(app, "add", `New folder in ${parent ? formatFolderTitle(parent) : "the root"}`, "", "Folder name", [parent, "folder"]);
     return;
   }
   const target = readAddFolder(app);
-  openAsk(app, "add", `Add a paper to ${target ? formatFolderTitle(target) : "the library root"}`, "",
+  openAsk(app, "add", `Add a paper to ${target ? formatFolderTitle(target) : "the root"}`, "",
     "PDF or folder path (Tab completes), PDF URL, DOI or arXiv id — or name/ for a new folder", [target]);
 }
 

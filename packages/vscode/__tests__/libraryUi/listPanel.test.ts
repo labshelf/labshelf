@@ -163,7 +163,7 @@ describe('ListWebviewPanel — paper actions', () => {
     await h.fire({ type: 'ready' });
     await h.fire({ type: 'paper.move', ids: ['p1'], target: 'papers/A/B' });
     expect(h.paperService.movePapers).toHaveBeenCalledWith(['p1'], `${ROOT}/A/B`);
-    expect(h.last('notice')).toEqual({ type: 'notice', kind: 'ok', text: '1 paper moved to B' });
+    expect(h.last('notice')).toEqual({ type: 'notice', kind: 'ok', text: '1 source moved to B' });
     h.paperService.movePapers.mockResolvedValue({ done: [], failed: [{ id: 'p1', error: 'exists' }], moves: [] });
     await h.fire({ type: 'paper.move', ids: ['p1'], target: 'papers' });
     expect(h.last('notice')).toEqual({ type: 'notice', kind: 'error', text: '0 moved, 1 failed — "Title p1" — exists' });
@@ -418,7 +418,7 @@ describe('listPanelHtml (shell)', () => {
 
       const html = await listPanelHtml(webview(), vscode.Uri.file('/ext'));
 
-      expect(html).toContain('Library bundle not built');
+      expect(html).toContain('Sources bundle not built');
       expect(html).not.toContain('<script');
     });
   });

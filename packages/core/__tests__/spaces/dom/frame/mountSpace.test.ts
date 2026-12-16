@@ -135,7 +135,7 @@ test('preserves missing papers while editing a reading goal', () => {
   const c = mount(data);
   click('Edit');
   c.receive({ type: 'papers', items: [] });
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('missing — Not in your Library');
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('missing — Not in your Sources');
   expect(document.querySelector<HTMLInputElement>('[name="paperIds"]')?.checked).toBe(true);
   click('Save');
   expect(c.sent).toContainEqual({ type: 'updateDate', id: 'research', dateId: 'task1',
@@ -174,7 +174,7 @@ test('opens each kind of desk card and unpins a missing paper', () => {
   click('Paper title'); click('Unpin missing');
   expect(c.sent).toContainEqual({ type: 'openPaper', paperId: 'present' });
   expect(c.sent).toContainEqual({ type: 'unpinFromDesk', id: 'research', kind: 'paper', ref: 'missing' });
-  expect(c.root.textContent).toContain('missing — Not in your Library');
+  expect(c.root.textContent).toContain('missing — Not in your Sources');
   click('RIP condition');
   expect(c.root.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Notes');
   expect(c.sent).toContainEqual({ type: 'readSpaceQmd', spaceId: 'research', path: 'notes/rip.qmd' });

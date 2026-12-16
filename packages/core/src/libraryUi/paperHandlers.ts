@@ -85,7 +85,7 @@ export async function setPaperFields(host: LibraryUiHost, id: string, patch: Pap
   let failure: string | undefined;
   const [old] = await host.papers([id]);
   const key = patch.citeKey ?? undefined;
-  if (!host.setFields) { failure = "this app cannot edit paper fields"; } else {
+  if (!host.setFields) { failure = "this app cannot edit these fields"; } else {
     try {
       const problem = key === undefined ? undefined : await citeKeyProblem(host, old, id, key);
       if (problem) throw new Error(problem);
@@ -102,7 +102,7 @@ export async function setPaperFields(host: LibraryUiHost, id: string, patch: Pap
   }
   await host.refresh();
   await sendPaperDetails(host, id);
-  if (failure) host.notice("error", `The paper could not be saved — ${failure}`);
+  if (failure) host.notice("error", `The source could not be saved — ${failure}`);
 }
 
 async function changeNotes(host: LibraryUiHost, run: (notes: PaperNotesStore) => Promise<void>): Promise<boolean> {

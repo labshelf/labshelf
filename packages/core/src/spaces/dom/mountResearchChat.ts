@@ -19,8 +19,8 @@ export function mountResearchChat(root: HTMLElement, options: { context: string 
     renderElement("div", { class: "chat-messages", "aria-live": "polite" }, welcome), composer(),
     renderElement("p", { class: "chat-privacy", text: "No model connected" }));
   const setContext = (value: string | null): void => {
-    name.textContent = value ?? "Library";
-    name.title = value ?? "Library";
+    name.textContent = value ?? "Sources";
+    name.title = value ?? "Sources";
   };
   setContext(options.context);
   root.replaceChildren(panel);

@@ -86,10 +86,11 @@ export function attachSpaceShareOf(share: ShareConnection, deps: () => SpaceShar
 
 const nameOf = (ports: ShareFlowPorts, spaceId: string): string => ports.spaces?.list().find((space) => space.id === spaceId)?.name ?? spaceId;
 
-function describeDownload({ added, present, missingPdfs }: DownloadSpacePapersOutcome): string {
+function describeDownload({ added, present, missingPdfs, withoutInfo }: DownloadSpacePapersOutcome): string {
   const parts = [`${added.length} paper${added.length === 1 ? "" : "s"} added`];
   if (present.length > 0) { parts.push(`${present.length} already in the library`); }
   if (missingPdfs.length > 0) { parts.push(`${missingPdfs.length} without the PDF, since no member could send it: ${missingPdfs.join(", ")}`); }
+  if (withoutInfo.length > 0) { parts.push(`${withoutInfo.length} left out, since no member sent their details (only papers and books can be shared)`); }
   return `${parts.join("; ")}.`;
 }
 

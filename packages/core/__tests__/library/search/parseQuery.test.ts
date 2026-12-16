@@ -101,7 +101,7 @@ describe("parseQuery", () => {
       excluded: ["survey"],
       tags: ["nlp", "vision"],
       fields: [{ field: "authors", value: "vaswani" }],
-      statuses: ["reading"],
+      kinds: [], statuses: ["reading"],
       yearMin: 2015,
       yearMax: 2020,
       has: ["pdf"],
@@ -175,5 +175,19 @@ describe("year operator", () => {
       expect(q.yearMin).toBeUndefined();
       expect(q.terms).toEqual([bad]);
     }
+  });
+});
+
+describe("parseQuery kinds", () => {
+  it.each([["kind:repo", "repo"], ["source:repository", "repo"], ["KIND:Datasets", "dataset"], ["kind:website", "web"], ["kind:paper", "paper"]])("reads %s as kind %s", (query, kind) => {
+    const q = parseQuery(query);
+    expect(q.kinds).toEqual([kind]);
+    expect(q.terms).toEqual([]);
+    expect(isEmptyQuery(q)).toBe(false);
+  });
+
+  it("keeps an unknown kind as a plain term and drops a half-typed operator", () => {
+    expect(parseQuery("kind:podcast")).toMatchObject({ kinds: [], terms: ["kind:podcast"] });
+    expect(isEmptyQuery(parseQuery("kind:"))).toBe(true);
   });
 });

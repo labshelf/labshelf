@@ -1,7 +1,7 @@
 // The files tray under an open paper: its rows from the paper's record and file listing, the hover buttons and context menu of a row, and the request for the files.
 // The detail pane's Attachments section builds its rows here too, so a file row behaves the same in both places.
 import type { PaperRecord } from "../../../model/index.js";
-import { openPaper } from "../flows/index.js";
+import { openItem } from "../flows/index.js";
 import type { UiContext } from "../uiContext.js";
 import { renderElement, askInputBox, showMenu, type MenuEntry } from "../../../ui/dom/index.js";
 import type { PaperFile, PaperNoteView } from "../../protocol/index.js";
@@ -70,7 +70,7 @@ function addShortNote(ctx: UiContext, id: string, e: TrayEntry, row: HTMLElement
 const built = new WeakMap<HTMLElement, unknown[]>();
 
 function activate(ctx: UiContext, id: string, e: TrayEntry): void {
-  if (e.kind === "pdf") openPaper(ctx, id);
+  if (e.kind === "pdf") openItem(ctx, id);
   else if (e.kind === "file") ctx.transport.post({ type: "paper.openFile", id, name: e.name });
   else if (e.kind === "folder") ctx.transport.post({ type: "paper.revealFile", id, name: e.name });
   // The Note row opens the paper's notes.qmd in the app's notes editor.

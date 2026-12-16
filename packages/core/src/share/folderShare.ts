@@ -1,4 +1,5 @@
 // Shares a library folder as a link: reads what the share holds, encrypts and uploads it to the owner's relay, and holds the words of the messages and confirmations every app shows for share links.
+import { isShareableItem } from "../sources/index.js";
 import { countPapersUnder, formatFolderPathLabel, isUnderDir, createPaperFiles } from "../library/index.js";
 import type { PathOps } from "../path/index.js";
 import type { Annotation, PaperRecord } from "../model/index.js";
@@ -14,11 +15,13 @@ export interface FolderShareSources {
   annotations(paperId: string): Promise<Annotation[]>;
 }
 
-export interface ShareableFolder { dir: string; label: string; count: number }
+/** `leftOut` counts the items under the folder that a share cannot hold; absent without any. */
+export interface ShareableFolder { dir: string; label: string; count: number; leftOut?: number }
 
-/** Every folder below the library root that holds a paper at any depth, by its label. */
+/** Every folder below the library root that holds a paper or book at any depth, by its label. */
 export function listShareableFolders(papers: readonly PaperRecord[], papersRoot: string, sep: string): ShareableFolder[] {
-  const paths = papers.map((paper) => paper.path);
+  const paths = papers.filter(isShareableItem).map((paper) => paper.path);
+  const others = papers.filter((paper) => !isShareableItem(paper)).map((paper) => paper.path);
   const dirs = new Set<string>();
   for (const path of paths) {
     for (let dir = path.slice(0, path.lastIndexOf(sep)); dir !== papersRoot && isUnderDir(dir, papersRoot, sep); dir = dir.slice(0, dir.lastIndexOf(sep))) {
@@ -26,12 +29,16 @@ export function listShareableFolders(papers: readonly PaperRecord[], papersRoot:
     }
   }
   return [...dirs]
-    .map((dir) => ({ dir, label: formatFolderPathLabel(papersRoot, dir, sep), count: countPapersUnder(paths, dir, sep) }))
+    .map((dir) => {
+      const leftOut = countPapersUnder(others, dir, sep);
+      return { dir, label: formatFolderPathLabel(papersRoot, dir, sep), count: countPapersUnder(paths, dir, sep), ...(leftOut > 0 && { leftOut }) };
+    })
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** The papers and books under the folder; a share holds no other kind. */
 export function listPapersInFolder(papers: readonly PaperRecord[], dir: string, sep: string): PaperRecord[] {
-  return papers.filter((paper) => paper.path !== dir && isUnderDir(paper.path, dir, sep));
+  return papers.filter((paper) => isShareableItem(paper) && paper.path !== dir && isUnderDir(paper.path, dir, sep));
 }
 
 /** buildShare keeps only the shareable fields of each record, so the user's status, tags and note never leave. */
@@ -104,7 +111,12 @@ export function describeSharedImport(summary: SharedImportOutcome, folderName: s
 
 export interface ShareNoticeText { message: string; detail: string }
 
-/** The notice of the share dialog of a folder. */
+/** Says how many items a share leaves out and why; "" when it holds them all. */
+export function describeLeftOut(leftOut: number | undefined): string {
+  if (!leftOut) { return ""; }
+  return leftOut === 1 ? "1 other source is left out: only papers and books can be shared." : `${leftOut} other sources are left out: only papers and books can be shared.`;
+}
+
 /** The page that explains how sharing works: the relay in the Cloudflare account of whoever connects one, and the end-to-end encryption. */
 export const SHARING_GUIDE_URL = "https://labshelf.org/#s9";
 

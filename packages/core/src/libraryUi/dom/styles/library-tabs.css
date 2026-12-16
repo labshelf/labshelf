@@ -202,3 +202,19 @@
 /* Used in: Show all under a long section of places. */
 .ls-details .use-more { margin-top: var(--ls-space-2); }
 .ls-details .sel-list { padding: var(--ls-space-2) var(--pane-x) var(--ls-space-7); border-top: 1px solid var(--ls-border-soft); }
+
+/* ── What a source is: its kind, description and facts ── */
+.ls-details .detail-kind { display: flex; align-items: center; gap: var(--ls-space-2); color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.ls-details .detail-kind svg { width: var(--ls-space-6); height: var(--ls-space-6); }
+.ls-details .source-description { max-width: 70ch; font-size: var(--ls-text-lg); line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
+.ls-details .source-by, .ls-details .source-file-facts, .ls-details .source-file-columns { color: var(--ls-desc); font-size: var(--ls-text-sm); }
+.ls-details .source-by { margin-top: var(--ls-space-2); }
+.ls-details .source-actions { display: flex; flex-wrap: wrap; gap: var(--ls-space-3); margin-top: var(--ls-space-5); }
+.ls-details .source-result { margin-top: var(--ls-space-3); font-size: var(--ls-text-md); }
+.ls-details .source-result.is-error, .ls-details .source-check.c-changed { color: var(--ls-error); }
+.ls-details .source-check.c-missing { color: var(--ls-warning); }
+.ls-details .source-sub { margin: var(--ls-space-5) 0 var(--ls-space-2); color: var(--ls-desc); font-size: var(--ls-text-md); }
+.ls-details .source-files { margin: 0; padding: 0; list-style: none; }
+.ls-details .source-file { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ls-space-1); padding: var(--ls-space-2) 0; overflow-wrap: anywhere; }
+.ls-details .source-file-columns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ls-space-1); max-width: 100%; }
+.ls-details .source-column { padding: 0 var(--ls-space-2); border: 1px solid var(--ls-border-soft); border-radius: var(--ls-radius-sm); font-family: var(--ls-font-mono, monospace); overflow-wrap: anywhere; }
